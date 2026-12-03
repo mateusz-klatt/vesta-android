@@ -142,13 +142,54 @@ class HestiaReceiptSubmissionApiTest {
         assertEquals(HestiaFailureKind.InvalidResponse, (malformed as HestiaFailure).kind)
 
         val noRequests = api { error("No request expected for invalid text") }
-        for (invalid in listOf("   ", "ł".repeat(16_385), "line\n".repeat(501))) {
+        for (invalid in listOf("   ", "ł".repeat(16_385), "line\n".repeat(501), "\"".repeat(30_000))) {
             assertTrue(runCatching { noRequests.parseText(invalid, HestiaReceiptTextSource.Paste) }
                 .exceptionOrNull() is IllegalArgumentException)
         }
         assertThrows(IllegalArgumentException::class.java) {
             HestiaReceiptConfirmation(HestiaReceiptKind.Purchase, LocalDate.of(2026, 12, 3), cardNumber, "PLN", HestiaReceiptPayment.Card)
         }
+    }
+
+    @Test
+    fun partialOrStaleConfirmReplyCannotAcknowledgeAReceipt() = runTest {
+        val replies = listOf(
+            """{"ok":true}""",
+            confirmReply().replace("\"ok\":true", "\"ok\":false"),
+            confirmReply().replace(receiptId, "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"),
+            confirmReply().replace("\"version\":2", "\"version\":1"),
+            confirmReply().replace("\"confirmed\"", "\"imported\""),
+        )
+        for (reply in replies) {
+            val api = api { request ->
+                HestiaResponse(200, if (request.path.endsWith("/parse-text")) parseReply() else reply)
+            }
+            val draft = api.parseText("Fixture receipt", HestiaReceiptTextSource.Paste)
+            val failure = runCatching { api.confirm(draft, review()) }.exceptionOrNull() as HestiaFailure
+            assertEquals(HestiaFailureKind.InvalidResponse, failure.kind)
+        }
+    }
+
+    @Test
+    fun confirmationSeparatesAnEmptyReviewedFieldFromAnOmittedField() = runTest {
+        var sent: JsonObject? = null
+        val flow = api { request ->
+            if (request.path.endsWith("/parse-text")) {
+                HestiaResponse(200, parseReply())
+            } else {
+                sent = json(checkNotNull(request.body))
+                HestiaResponse(200, confirmReply())
+            }
+        }
+        val bound = flow.parseText("Fixture receipt", HestiaReceiptTextSource.Paste)
+        flow.confirm(bound, HestiaReceiptConfirmation(
+            HestiaReceiptKind.Purchase, LocalDate.of(2026, 12, 3), "4.50", "PLN", HestiaReceiptPayment.Cash,
+            taxNumber = "",
+        ))
+        val body = checkNotNull(sent)
+        assertEquals(JsonNull, body["receipt_time"])
+        assertFalse(body.containsKey("raw_shop_name"))
+        assertEquals(JsonPrimitive(""), body["raw_nip"])
     }
 
     private fun api(transport: HestiaTransport) = HestiaReceiptSubmissionApi(authorization, credential(), { true }, transport)
