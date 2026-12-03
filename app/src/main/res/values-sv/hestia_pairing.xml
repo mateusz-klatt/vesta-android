@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">Kvitton</string>
+    <string name="hestia_pairing_paired">Parkopplad</string>
+    <string name="hestia_pairing_not_paired">Inte parkopplad</string>
+    <string name="hestia_pairing_pair_again">Parkoppla igen</string>
+    <string name="hestia_pairing_cancel">Avbryt</string>
+    <string name="hestia_pairing_pair_device">Parkoppla enheten</string>
+    <string name="hestia_pairing_unpair_device">Ta bort parkopplingen</string>
+    <string name="hestia_pairing_unpair_consequence">Den här enheten förlorar åtkomst till kvitton.</string>
+</resources>

@@ -63,8 +63,8 @@ internal fun HestiaConnectionScreen(
 ) {
     val state by viewModel.ui.collectAsState()
     val calendar by viewModel.calendar.ui.collectAsState()
-    var showSettings by rememberSaveable { mutableStateOf(false) }
     val home = state.page as? HestiaConnectionPage.Home
+    var showSettings by rememberSaveable(home != null) { mutableStateOf(false) }
     if (home != null) {
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         LaunchedEffect(lifecycle, home.origin, home.identity, viewModel) {
@@ -99,6 +99,7 @@ internal fun HestiaConnectionScreen(
                 showSettings = false
                 viewModel.signOut()
             },
+            devicePairing = viewModel.devicePairing,
         )
         return
     }
@@ -157,7 +158,10 @@ internal fun HestiaConnectionScreen(
                                     Text(stringResource(R.string.hestia_calendar_open))
                                 }
                             }
-                            TextButton(onClick = { showSettings = true }) {
+                            TextButton(onClick = {
+                                viewModel.openDevicePairing()
+                                showSettings = true
+                            }) {
                                 Text(stringResource(R.string.display_settings_title))
                             }
                         }

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_storage_problem">Couldn’t update pairing on this device.</string>
+    <string name="hestia_pairing_occupied_problem">This device is paired with another account or server. Unpair it there first.</string>
+    <string name="hestia_pairing_uncertain_problem">Pairing may have completed. Check paired devices in Hestia before trying again.</string>
+    <string name="hestia_pairing_rejected_problem">Hestia rejected pairing for this device.</string>
+    <string name="hestia_pairing_checked_devices">I checked paired devices</string>
+</resources>

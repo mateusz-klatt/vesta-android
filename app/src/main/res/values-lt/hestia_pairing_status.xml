@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_storage_problem">Nepavyko atnaujinti susiejimo šiame įrenginyje.</string>
+    <string name="hestia_pairing_occupied_problem">Šis įrenginys susietas su kita paskyra arba serveriu. Pirmiausia atsiekite jį ten.</string>
+    <string name="hestia_pairing_uncertain_problem">Susiejimas galėjo būti baigtas. Prieš bandydami dar kartą, patikrinkite susietus įrenginius programoje „Hestia“.</string>
+    <string name="hestia_pairing_rejected_problem">„Hestia“ atmetė šio įrenginio susiejimą.</string>
+    <string name="hestia_pairing_checked_devices">Susietus įrenginius patikrinau</string>
+</resources>

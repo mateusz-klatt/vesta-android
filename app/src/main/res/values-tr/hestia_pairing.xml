@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">Fişler</string>
+    <string name="hestia_pairing_paired">Eşlendi</string>
+    <string name="hestia_pairing_not_paired">Eşlenmedi</string>
+    <string name="hestia_pairing_pair_again">Yeniden eşle</string>
+    <string name="hestia_pairing_cancel">İptal</string>
+    <string name="hestia_pairing_pair_device">Cihazı eşleştir</string>
+    <string name="hestia_pairing_unpair_device">Cihazın eşlemesini kaldır</string>
+    <string name="hestia_pairing_unpair_consequence">Bu cihaz artık fişlere erişemeyecek.</string>
+</resources>

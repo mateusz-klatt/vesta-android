@@ -23,6 +23,9 @@ import okhttp3.RequestBody
 import okhttp3.Response
 import okio.BufferedSink
 
+internal const val HestiaDeviceSelfRevokePath = "/api/budget/receipts/device-token/revoke"
+internal const val HestiaDeviceRevocationDenialMaxBytes = 4 * 1024
+
 internal class HestiaRequest(
     val origin: HestiaOrigin,
     val method: String,
@@ -30,6 +33,7 @@ internal class HestiaRequest(
     val bearerToken: String? = null,
     val body: String? = null,
     val query: Map<String, String> = emptyMap(),
+    val captureDeviceRevocationDenial: Boolean = false,
 ) {
     fun url(): HttpUrl = origin.url(path).toExternalForm().toHttpUrl().newBuilder().apply {
         query.forEach { (name, value) -> addQueryParameter(name, value) }
@@ -65,9 +69,11 @@ internal class HttpsHestiaTransport(
         val isScene = request.method == "POST" && request.path == "/api/scene"
         val timeoutMillis = if (isScene) SceneTimeoutMillis else TimeoutMillis
         val factory = callFactory ?: if (isScene) sceneClient else defaultClient
+        val captureDenial = request.captureDeviceRevocationDenial && request.method == "POST" &&
+            request.path == HestiaDeviceSelfRevokePath && request.query.isEmpty() && request.bearerToken != null
         return try {
             // Include time queued by the HTTP dispatcher in the deadline.
-            withTimeoutOrNull(timeoutMillis) { awaitResponse(factory, request.toHttpRequest()) }
+            withTimeoutOrNull(timeoutMillis) { awaitResponse(factory, request.toHttpRequest(), captureDenial) }
                 ?: throw HestiaFailure(HestiaFailureKind.Network)
         } catch (_: CharacterCodingException) {
             throw HestiaFailure(HestiaFailureKind.InvalidResponse)
@@ -90,7 +96,7 @@ internal class HttpsHestiaTransport(
         return builder.build()
     }
 
-    private suspend fun awaitResponse(factory: Call.Factory, request: Request): HestiaResponse =
+    private suspend fun awaitResponse(factory: Call.Factory, request: Request, captureDenial: Boolean): HestiaResponse =
         suspendCancellableCoroutine { continuation ->
             val call = factory.newCall(request)
             continuation.invokeOnCancellation { call.cancel() }
@@ -104,7 +110,9 @@ internal class HttpsHestiaTransport(
                     val result = runCatching {
                         response.use {
                             if (!continuation.isActive) return
-                            it.readBounded()
+                            val sameRequest = captureDenial && it.request.url == request.url &&
+                                it.request.method == request.method && it.priorResponse == null
+                            it.readBounded(sameRequest)
                         }
                     }
                     continuation.resumeWith(result)
@@ -112,13 +120,28 @@ internal class HttpsHestiaTransport(
             })
         }
 
-    private fun Response.readBounded(): HestiaResponse {
+    private fun Response.readBounded(captureDenial: Boolean): HestiaResponse {
+        if (captureDenial && code == HttpURLConnection.HTTP_UNAUTHORIZED) {
+            return HestiaResponse(code, deviceRevocationDenialBody())
+        }
         if (code != HttpURLConnection.HTTP_OK) return HestiaResponse(code)
         val bytes = body.byteStream().readNBytes(MaxResponseBytes + 1)
         if (bytes.size > MaxResponseBytes) {
             throw HestiaFailure(HestiaFailureKind.InvalidResponse)
         }
         return HestiaResponse(code, bytes.decodeToString(throwOnInvalidSequence = true))
+    }
+
+    private fun Response.deviceRevocationDenialBody(): String {
+        val type = body.contentType()
+        if (type?.type != "application" || type.subtype != "json" ||
+            body.contentLength() > HestiaDeviceRevocationDenialMaxBytes) return ""
+        return try {
+            val bytes = body.byteStream().readNBytes(HestiaDeviceRevocationDenialMaxBytes + 1)
+            if (bytes.size > HestiaDeviceRevocationDenialMaxBytes) "" else bytes.decodeToString(throwOnInvalidSequence = true)
+        } catch (_: IOException) {
+            ""
+        }
     }
 
     // Requests with side effects must never be replayed automatically after a response.

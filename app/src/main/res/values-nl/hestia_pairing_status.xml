@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_storage_problem">De koppeling op dit apparaat kon niet worden bijgewerkt.</string>
+    <string name="hestia_pairing_occupied_problem">Dit apparaat is gekoppeld aan een ander account of een andere server. Ontkoppel het eerst daar.</string>
+    <string name="hestia_pairing_uncertain_problem">De koppeling is mogelijk al voltooid. Controleer de gekoppelde apparaten in Hestia voordat je het opnieuw probeert.</string>
+    <string name="hestia_pairing_rejected_problem">Hestia heeft de koppeling van dit apparaat geweigerd.</string>
+    <string name="hestia_pairing_checked_devices">Gekoppelde apparaten gecontroleerd</string>
+</resources>

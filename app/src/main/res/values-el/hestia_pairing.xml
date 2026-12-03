@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">Αποδείξεις</string>
+    <string name="hestia_pairing_paired">Έχει ζευγοποιηθεί</string>
+    <string name="hestia_pairing_not_paired">Δεν έχει ζευγοποιηθεί</string>
+    <string name="hestia_pairing_pair_again">Ζευγοποίηση ξανά</string>
+    <string name="hestia_pairing_cancel">Ακύρωση</string>
+    <string name="hestia_pairing_pair_device">Σύζευξη συσκευής</string>
+    <string name="hestia_pairing_unpair_device">Αποζευγοποίηση συσκευής</string>
+    <string name="hestia_pairing_unpair_consequence">Αυτή η συσκευή δεν θα έχει πλέον πρόσβαση στις αποδείξεις.</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_storage_problem">Neizdevās atjaunināt šīs ierīces savienojumu pārī.</string>
+    <string name="hestia_pairing_occupied_problem">Šī ierīce ir savienota pārī ar citu kontu vai serveri. Vispirms atvienojiet to tur.</string>
+    <string name="hestia_pairing_uncertain_problem">Ierīce, iespējams, jau ir savienota pārī. Pirms mēģināt vēlreiz, pārbaudiet pārī savienotās ierīces lietotnē Hestia.</string>
+    <string name="hestia_pairing_rejected_problem">Hestia noraidīja šīs ierīces savienošanu pārī.</string>
+    <string name="hestia_pairing_checked_devices">Pārbaudīju pārī savienotās ierīces</string>
+</resources>

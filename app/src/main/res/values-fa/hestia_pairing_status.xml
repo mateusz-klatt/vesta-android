@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_storage_problem">جفت‌سازی در این دستگاه به‌روزرسانی نشد.</string>
+    <string name="hestia_pairing_occupied_problem">این دستگاه با حساب یا سرور دیگری جفت شده است. ابتدا جفت‌سازی را در همان‌جا لغو کنید.</string>
+    <string name="hestia_pairing_uncertain_problem">ممکن است جفت‌سازی انجام شده باشد. پیش از تلاش دوباره، دستگاه‌های جفت‌شده را در Hestia بررسی کنید.</string>
+    <string name="hestia_pairing_rejected_problem">Hestia جفت‌سازی این دستگاه را نپذیرفت.</string>
+    <string name="hestia_pairing_checked_devices">دستگاه‌های جفت‌شده را بررسی کردم</string>
+</resources>

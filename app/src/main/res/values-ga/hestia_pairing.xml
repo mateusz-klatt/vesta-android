@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">Admhálacha</string>
+    <string name="hestia_pairing_paired">Péireáilte</string>
+    <string name="hestia_pairing_not_paired">Gan péireáil</string>
+    <string name="hestia_pairing_pair_again">Péireáil arís</string>
+    <string name="hestia_pairing_cancel">Cealaigh</string>
+    <string name="hestia_pairing_pair_device">Péireáil an gléas</string>
+    <string name="hestia_pairing_unpair_device">Díphéireáil an gléas</string>
+    <string name="hestia_pairing_unpair_consequence">Ní bheidh rochtain ag an ngléas seo ar admhálacha a thuilleadh.</string>
+</resources>

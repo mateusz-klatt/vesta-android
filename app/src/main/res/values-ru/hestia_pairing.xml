@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">Чеки</string>
+    <string name="hestia_pairing_paired">Пара создана</string>
+    <string name="hestia_pairing_not_paired">Пара не создана</string>
+    <string name="hestia_pairing_pair_again">Создать пару снова</string>
+    <string name="hestia_pairing_cancel">Отмена</string>
+    <string name="hestia_pairing_pair_device">Создать пару с устройством</string>
+    <string name="hestia_pairing_unpair_device">Разорвать пару с устройством</string>
+    <string name="hestia_pairing_unpair_consequence">Это устройство потеряет доступ к чекам.</string>
+</resources>

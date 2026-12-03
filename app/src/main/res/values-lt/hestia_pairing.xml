@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">Kvitai</string>
+    <string name="hestia_pairing_paired">Susieta</string>
+    <string name="hestia_pairing_not_paired">Nesusieta</string>
+    <string name="hestia_pairing_pair_again">Susieti iš naujo</string>
+    <string name="hestia_pairing_cancel">Atšaukti</string>
+    <string name="hestia_pairing_pair_device">Susieti įrenginį</string>
+    <string name="hestia_pairing_unpair_device">Atsieti įrenginį</string>
+    <string name="hestia_pairing_unpair_consequence">Šis įrenginys nebegalės pasiekti kvitų.</string>
+</resources>

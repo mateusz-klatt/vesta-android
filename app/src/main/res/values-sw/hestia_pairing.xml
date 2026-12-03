@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">Risiti</string>
+    <string name="hestia_pairing_paired">Imeoanishwa</string>
+    <string name="hestia_pairing_not_paired">Haijaoanishwa</string>
+    <string name="hestia_pairing_pair_again">Oanisha tena</string>
+    <string name="hestia_pairing_cancel">Ghairi</string>
+    <string name="hestia_pairing_pair_device">Oanisha kifaa</string>
+    <string name="hestia_pairing_unpair_device">Ondoa uoanishaji wa kifaa</string>
+    <string name="hestia_pairing_unpair_consequence">Kifaa hiki hakitaweza tena kufikia risiti.</string>
+</resources>

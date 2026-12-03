@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_storage_problem">อัปเดตการจับคู่บนอุปกรณ์นี้ไม่ได้</string>
+    <string name="hestia_pairing_occupied_problem">อุปกรณ์นี้จับคู่กับบัญชีหรือเซิร์ฟเวอร์อื่นอยู่ ให้เลิกจับคู่จากที่นั่นก่อน</string>
+    <string name="hestia_pairing_uncertain_problem">การจับคู่อาจเสร็จแล้ว โปรดตรวจสอบอุปกรณ์ที่จับคู่ใน Hestia ก่อนลองอีกครั้ง</string>
+    <string name="hestia_pairing_rejected_problem">Hestia ปฏิเสธการจับคู่อุปกรณ์นี้</string>
+    <string name="hestia_pairing_checked_devices">ตรวจสอบอุปกรณ์ที่จับคู่แล้ว</string>
+</resources>

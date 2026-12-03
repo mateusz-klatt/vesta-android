@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">रसीदें</string>
+    <string name="hestia_pairing_paired">पेयर किया गया</string>
+    <string name="hestia_pairing_not_paired">पेयर नहीं किया गया</string>
+    <string name="hestia_pairing_pair_again">फिर पेयर करें</string>
+    <string name="hestia_pairing_cancel">रद्द करें</string>
+    <string name="hestia_pairing_pair_device">डिवाइस पेयर करें</string>
+    <string name="hestia_pairing_unpair_device">डिवाइस को अनपेयर करें</string>
+    <string name="hestia_pairing_unpair_consequence">इस डिवाइस से अब रसीदें नहीं देखी जा सकेंगी।</string>
+</resources>

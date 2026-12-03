@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">Paragony</string>
+    <string name="hestia_pairing_paired">Sparowany</string>
+    <string name="hestia_pairing_not_paired">Niesparowany</string>
+    <string name="hestia_pairing_pair_again">Sparuj ponownie</string>
+    <string name="hestia_pairing_cancel">Anuluj</string>
+    <string name="hestia_pairing_pair_device">Sparuj urządzenie</string>
+    <string name="hestia_pairing_unpair_device">Rozparuj urządzenie</string>
+    <string name="hestia_pairing_unpair_consequence">To urządzenie straci dostęp do paragonów.</string>
+</resources>

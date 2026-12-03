@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">レシート</string>
+    <string name="hestia_pairing_paired">ペアリング済み</string>
+    <string name="hestia_pairing_not_paired">未ペアリング</string>
+    <string name="hestia_pairing_pair_again">再ペアリング</string>
+    <string name="hestia_pairing_cancel">キャンセル</string>
+    <string name="hestia_pairing_pair_device">デバイスをペアリング</string>
+    <string name="hestia_pairing_unpair_device">デバイスのペアリングを解除</string>
+    <string name="hestia_pairing_unpair_consequence">このデバイスからレシートにアクセスできなくなります。</string>
+</resources>

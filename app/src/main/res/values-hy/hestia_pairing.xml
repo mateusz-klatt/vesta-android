@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">Անդորրագրեր</string>
+    <string name="hestia_pairing_paired">Զուգակցված է</string>
+    <string name="hestia_pairing_not_paired">Զուգակցված չէ</string>
+    <string name="hestia_pairing_pair_again">Կրկին զուգակցել</string>
+    <string name="hestia_pairing_cancel">Չեղարկել</string>
+    <string name="hestia_pairing_pair_device">Զուգակցել սարքը</string>
+    <string name="hestia_pairing_unpair_device">Չեղարկել սարքի զուգակցումը</string>
+    <string name="hestia_pairing_unpair_consequence">Այս սարքն այլևս չի կարողանա մուտք գործել անդորրագրեր։</string>
+</resources>

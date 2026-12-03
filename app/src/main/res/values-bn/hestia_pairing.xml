@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">রসিদ</string>
+    <string name="hestia_pairing_paired">পেয়ার করা আছে</string>
+    <string name="hestia_pairing_not_paired">পেয়ার করা নেই</string>
+    <string name="hestia_pairing_pair_again">আবার পেয়ার করুন</string>
+    <string name="hestia_pairing_cancel">বাতিল</string>
+    <string name="hestia_pairing_pair_device">ডিভাইস পেয়ার করুন</string>
+    <string name="hestia_pairing_unpair_device">ডিভাইস আনপেয়ার করুন</string>
+    <string name="hestia_pairing_unpair_consequence">এই ডিভাইস থেকে আর রসিদ দেখা যাবে না।</string>
+</resources>

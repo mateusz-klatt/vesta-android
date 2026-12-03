@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_storage_problem">Çiftimi në këtë pajisje nuk mund të përditësohej.</string>
+    <string name="hestia_pairing_occupied_problem">Kjo pajisje është çiftuar me një llogari ose server tjetër. Hiqe çiftimin atje fillimisht.</string>
+    <string name="hestia_pairing_uncertain_problem">Çiftimi mund të ketë përfunduar. Kontrollo pajisjet e çiftuara në Hestia para se të provosh përsëri.</string>
+    <string name="hestia_pairing_rejected_problem">Hestia e refuzoi çiftimin e kësaj pajisjeje.</string>
+    <string name="hestia_pairing_checked_devices">I kontrollova pajisjet e çiftuara</string>
+</resources>

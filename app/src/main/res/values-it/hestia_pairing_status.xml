@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_storage_problem">Impossibile aggiornare l’abbinamento su questo dispositivo.</string>
+    <string name="hestia_pairing_occupied_problem">Questo dispositivo è abbinato a un altro account o server. Annulla prima l’abbinamento da quell’account o server.</string>
+    <string name="hestia_pairing_uncertain_problem">L’abbinamento potrebbe essere già completato. Controlla i dispositivi abbinati in Hestia prima di riprovare.</string>
+    <string name="hestia_pairing_rejected_problem">Hestia ha rifiutato l’abbinamento di questo dispositivo.</string>
+    <string name="hestia_pairing_checked_devices">Ho controllato i dispositivi abbinati</string>
+</resources>

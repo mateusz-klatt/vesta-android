@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">קבלות</string>
+    <string name="hestia_pairing_paired">מקושר</string>
+    <string name="hestia_pairing_not_paired">לא מקושר</string>
+    <string name="hestia_pairing_pair_again">קשר שוב</string>
+    <string name="hestia_pairing_cancel">ביטול</string>
+    <string name="hestia_pairing_pair_device">קישור מכשיר</string>
+    <string name="hestia_pairing_unpair_device">ביטול קישור למכשיר</string>
+    <string name="hestia_pairing_unpair_consequence">למכשיר הזה לא תהיה יותר גישה לקבלות.</string>
+</resources>

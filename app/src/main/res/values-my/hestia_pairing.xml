@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">ပြေစာများ</string>
+    <string name="hestia_pairing_paired">တွဲချိတ်ထားသည်</string>
+    <string name="hestia_pairing_not_paired">တွဲချိတ်မထားပါ</string>
+    <string name="hestia_pairing_pair_again">ပြန်တွဲချိတ်ရန်</string>
+    <string name="hestia_pairing_cancel">ပယ်ဖျက်ရန်</string>
+    <string name="hestia_pairing_pair_device">စက်ကို တွဲချိတ်ရန်</string>
+    <string name="hestia_pairing_unpair_device">စက်တွဲချိတ်မှု ဖြုတ်ရန်</string>
+    <string name="hestia_pairing_unpair_consequence">ဤစက်တွင် ပြေစာများကို ကြည့်ရှုနိုင်တော့မည် မဟုတ်ပါ။</string>
+</resources>

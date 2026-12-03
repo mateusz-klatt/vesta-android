@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">Receipts</string>
+    <string name="hestia_pairing_paired">Paired</string>
+    <string name="hestia_pairing_not_paired">Not paired</string>
+    <string name="hestia_pairing_pair_again">Pair again</string>
+    <string name="hestia_pairing_cancel">Cancel</string>
+    <string name="hestia_pairing_pair_device">Pair device</string>
+    <string name="hestia_pairing_unpair_device">Unpair device</string>
+    <string name="hestia_pairing_unpair_consequence">This device will lose access to receipts.</string>
+</resources>

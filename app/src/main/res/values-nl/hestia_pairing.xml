@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">Bonnen</string>
+    <string name="hestia_pairing_paired">Gekoppeld</string>
+    <string name="hestia_pairing_not_paired">Niet gekoppeld</string>
+    <string name="hestia_pairing_pair_again">Opnieuw koppelen</string>
+    <string name="hestia_pairing_cancel">Annuleer</string>
+    <string name="hestia_pairing_pair_device">Apparaat koppelen</string>
+    <string name="hestia_pairing_unpair_device">Apparaat ontkoppelen</string>
+    <string name="hestia_pairing_unpair_consequence">Dit apparaat heeft hierna geen toegang meer tot bonnen.</string>
+</resources>

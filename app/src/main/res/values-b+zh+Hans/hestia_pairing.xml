@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">收据</string>
+    <string name="hestia_pairing_paired">已配对</string>
+    <string name="hestia_pairing_not_paired">未配对</string>
+    <string name="hestia_pairing_pair_again">重新配对</string>
+    <string name="hestia_pairing_cancel">取消</string>
+    <string name="hestia_pairing_pair_device">配对设备</string>
+    <string name="hestia_pairing_unpair_device">取消设备配对</string>
+    <string name="hestia_pairing_unpair_consequence">此设备将无法再访问收据。</string>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">Resit</string>
+    <string name="hestia_pairing_paired">Dipasangkan</string>
+    <string name="hestia_pairing_not_paired">Belum dipasangkan</string>
+    <string name="hestia_pairing_pair_again">Pasangkan semula</string>
+    <string name="hestia_pairing_cancel">Batal</string>
+    <string name="hestia_pairing_pair_device">Pasangkan peranti</string>
+    <string name="hestia_pairing_unpair_device">Nyahpasangkan peranti</string>
+    <string name="hestia_pairing_unpair_consequence">Peranti ini tidak lagi dapat mengakses resit.</string>
+</resources>

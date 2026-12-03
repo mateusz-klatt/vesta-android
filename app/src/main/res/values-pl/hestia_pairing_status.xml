@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_storage_problem">Nie udało się zaktualizować parowania na tym urządzeniu.</string>
+    <string name="hestia_pairing_occupied_problem">To urządzenie jest sparowane z innym kontem lub serwerem. Najpierw rozparuj je tam.</string>
+    <string name="hestia_pairing_uncertain_problem">Parowanie mogło się zakończyć. Przed ponowną próbą sprawdź sparowane urządzenia w Hestii.</string>
+    <string name="hestia_pairing_rejected_problem">Hestia odrzuciła próbę sparowania tego urządzenia.</string>
+    <string name="hestia_pairing_checked_devices">Sprawdzono sparowane urządzenia</string>
+</resources>

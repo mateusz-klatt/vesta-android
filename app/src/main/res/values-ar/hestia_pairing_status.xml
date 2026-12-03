@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_storage_problem">تعذّر تحديث الإقران على هذا الجهاز.</string>
+    <string name="hestia_pairing_occupied_problem">هذا الجهاز مقترن بحساب أو خادم آخر. ألغِ إقرانه هناك أولًا.</string>
+    <string name="hestia_pairing_uncertain_problem">ربما اكتمل الإقران. تحقّق من الأجهزة المقترنة في Hestia قبل المحاولة مرة أخرى.</string>
+    <string name="hestia_pairing_rejected_problem">رفضت Hestia إقران هذا الجهاز.</string>
+    <string name="hestia_pairing_checked_devices">تحقّقت من الأجهزة المقترنة</string>
+</resources>

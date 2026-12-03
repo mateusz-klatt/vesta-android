@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_storage_problem">ဤစက်တွင် တွဲချိတ်မှုကို အပ်ဒိတ်လုပ်၍ မရပါ။</string>
+    <string name="hestia_pairing_occupied_problem">ဤစက်ကို အခြားအကောင့် သို့မဟုတ် ဆာဗာတစ်ခုနှင့် တွဲချိတ်ထားပါသည်။ ထိုနေရာတွင် တွဲချိတ်မှုကို အရင် ဖြုတ်ပါ။</string>
+    <string name="hestia_pairing_uncertain_problem">တွဲချိတ်မှု ပြီးစီးသွားနိုင်ပါသည်။ ထပ်မံမကြိုးစားမီ Hestia ရှိ တွဲချိတ်ထားသော စက်များကို စစ်ဆေးပါ။</string>
+    <string name="hestia_pairing_rejected_problem">Hestia က ဤစက်ကို တွဲချိတ်ရန် ငြင်းပယ်ခဲ့ပါသည်။</string>
+    <string name="hestia_pairing_checked_devices">တွဲချိတ်ထားသော စက်များကို စစ်ဆေးပြီးပါပြီ</string>
+</resources>

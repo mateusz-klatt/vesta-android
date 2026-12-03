@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">Belege</string>
+    <string name="hestia_pairing_paired">Gekoppelt</string>
+    <string name="hestia_pairing_not_paired">Nicht gekoppelt</string>
+    <string name="hestia_pairing_pair_again">Erneut koppeln</string>
+    <string name="hestia_pairing_cancel">Abbrechen</string>
+    <string name="hestia_pairing_pair_device">Gerät koppeln</string>
+    <string name="hestia_pairing_unpair_device">Gerät entkoppeln</string>
+    <string name="hestia_pairing_unpair_consequence">Dieses Gerät verliert den Zugriff auf Belege.</string>
+</resources>

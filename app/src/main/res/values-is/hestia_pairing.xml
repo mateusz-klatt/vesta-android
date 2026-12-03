@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">Kvittanir</string>
+    <string name="hestia_pairing_paired">Parað</string>
+    <string name="hestia_pairing_not_paired">Óparað</string>
+    <string name="hestia_pairing_pair_again">Para aftur</string>
+    <string name="hestia_pairing_cancel">Hætta við</string>
+    <string name="hestia_pairing_pair_device">Para tæki</string>
+    <string name="hestia_pairing_unpair_device">Afpara tæki</string>
+    <string name="hestia_pairing_unpair_consequence">Þetta tæki mun ekki lengur hafa aðgang að kvittunum.</string>
+</resources>
