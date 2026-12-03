@@ -88,7 +88,7 @@ internal class ReceiptScanner(context: Context) : Closeable {
         }
         // Cancelling the coroutine stops waiting, but the model can still read this bitmap.
         recognition.addOnCompleteListener(DIRECT_EXECUTOR) { bitmap.recycle() }
-        recognition.await().text
+        PANRedactor.redact(recognition.await().text)
     }
 
     override fun close() {

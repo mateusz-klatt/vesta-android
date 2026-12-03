@@ -48,7 +48,7 @@ class LocalReceiptOcrTest {
     }
 
     @Test
-    fun recognizesSyntheticReceiptThroughCaptureProvider() {
+    fun recognizesAndRedactsSyntheticReceiptThroughCaptureProvider() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         ReceiptScanner(context).use { scanner ->
             val receipt = scanner.createCapture()
@@ -66,6 +66,10 @@ class LocalReceiptOcrTest {
                 assertTrue("The OCR output should include the receipt header", text.contains("PARAGON"))
                 assertTrue("The OCR output should include the deposit", text.contains("1,00"))
                 assertTrue("The OCR output should include the payable amount", text.contains("119,42"))
+                assertTrue(
+                    "The recognized card field should be redacted",
+                    Regex("CARD\\s+\\[REDACTED\\]").containsMatchIn(text),
+                )
             } finally {
                 scanner.deleteCapture(receipt)
             }
@@ -73,7 +77,7 @@ class LocalReceiptOcrTest {
     }
 
     private fun syntheticReceipt(): Bitmap {
-        val bitmap = Bitmap.createBitmap(800, 360, Bitmap.Config.ARGB_8888)
+        val bitmap = Bitmap.createBitmap(800, 450, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(Color.WHITE)
         val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -84,6 +88,7 @@ class LocalReceiptOcrTest {
         canvas.drawText("PARAGON TESTOWY", 30f, 85f, ink)
         canvas.drawText("KAUCJA          1,00", 30f, 170f, ink)
         canvas.drawText("DO ZAPŁATY    119,42", 30f, 255f, ink)
+        canvas.drawText("CARD 4111 1111 1111 1111", 30f, 340f, ink)
         return bitmap
     }
 }
