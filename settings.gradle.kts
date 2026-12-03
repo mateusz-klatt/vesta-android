@@ -23,6 +23,7 @@ dependencyResolutionManagement {
                 content {
                     includeGroup("org.jacoco")
                     includeGroup("org.ow2.asm")
+                    includeModule("org.ow2", "ow2")
                     includeGroup("org.robolectric")
                 }
             }
