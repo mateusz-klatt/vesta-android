@@ -206,6 +206,15 @@ internal fun HestiaConnectionScreen(
                         }
                     }
 
+                    is HestiaConnectionPage.SigningOut -> {
+                        Button(onClick = viewModel::retrySignOut, enabled = !state.isBusy) {
+                            Text(stringResource(when (page.destination) {
+                                HestiaSignOutDestination.SignIn -> R.string.hestia_sign_out
+                                HestiaSignOutDestination.Address -> R.string.hestia_change_server
+                            }))
+                        }
+                    }
+
                     is HestiaConnectionPage.Home -> {
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),

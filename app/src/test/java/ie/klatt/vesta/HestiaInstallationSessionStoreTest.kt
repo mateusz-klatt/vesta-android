@@ -2,6 +2,7 @@ package ie.klatt.vesta
 
 import java.io.File
 import java.security.KeyStoreException
+import java.security.ProviderException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import javax.crypto.AEADBadTagException
@@ -15,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -113,6 +115,56 @@ class HestiaInstallationSessionStoreTest {
         assertFalse(store.save(session(bearer = ReplacementBearer)))
         assertArrayEquals(envelope, file.readBytes())
         assertEquals(1, keys.creations)
+    }
+
+    @Test
+    fun authenticatedMalformedRecordsAreRejectedWithoutClearingThem() = runTest {
+        val store = store()
+        assertTrue(store.save(session()))
+        val malformed = mapOf(
+            "invalid UTF-8" to byteArrayOf(0xc3.toByte(), 0x28),
+            "invalid JSON" to "{".encodeToByteArray(),
+            "non-object JSON" to "[]".encodeToByteArray(),
+            "missing field" to "{}".encodeToByteArray(),
+            "nested origin" to record(origin = JsonArray(emptyList())),
+            "numeric actor" to record(actor = JsonPrimitive(123)),
+            "boolean bearer" to record(token = JsonPrimitive(true)),
+            "insecure origin" to record(origin = JsonPrimitive("http://hestia.example")),
+            "noncanonical origin" to record(origin = JsonPrimitive("HTTPS://HESTIA.EXAMPLE:443/")),
+            "oversized origin" to record(origin = JsonPrimitive("https://${"synthetic.".repeat(205)}hestia.example")),
+            "oversized actor" to record(actor = JsonPrimitive("x".repeat(1_025))),
+            "control character in actor" to record(actor = JsonPrimitive("synthetic\u0000actor")),
+            "invalid bearer" to record(token = JsonPrimitive("invalid synthetic bearer")),
+        )
+        for ((description, plain) in malformed) {
+            val envelope = sealRecord(plain)
+            file.writeBytes(envelope)
+
+            assertEquals(description, HestiaInstallationSessionRead.Corrupt, store.read())
+            assertEquals(description, HestiaInstallationSessionRemoval.Unavailable, store.clearIfCurrent(session()))
+            assertArrayEquals(description, envelope, file.readBytes())
+        }
+    }
+
+    @Test
+    fun keystoreProviderFailuresLeaveTheSessionAvailableAfterRecovery() = runTest {
+        val store = store()
+        assertTrue(store.save(session()))
+        val saved = file.readBytes()
+
+        for (failure in listOf(ProviderException("Synthetic provider failure"), SecurityException("Synthetic denial"))) {
+            val unavailableKeys = object : HestiaInstallationSessionKeys {
+                override fun current(): SecretKey? = throw failure
+
+                override fun getOrCreate(): SecretKey = throw failure
+            }
+            val unavailableStore = HestiaInstallationSessionStore(folder.root, unavailableKeys)
+            assertEquals(HestiaInstallationSessionRead.Unavailable, unavailableStore.read())
+            assertEquals(HestiaInstallationSessionRemoval.Unavailable, unavailableStore.clearIfCurrent(session()))
+            assertFalse(unavailableStore.save(session(bearer = ReplacementBearer)))
+            assertArrayEquals(saved, file.readBytes())
+        }
+        assertSession(session(), store().restored())
     }
 
     @Test
@@ -238,6 +290,24 @@ class HestiaInstallationSessionStoreTest {
     }
 
     private fun store() = HestiaInstallationSessionStore(folder.root, keys)
+
+    private fun record(
+        origin: JsonElement = JsonPrimitive(Origin.address),
+        actor: JsonElement = JsonPrimitive(Actor),
+        token: JsonElement = JsonPrimitive(Bearer),
+    ): ByteArray = buildJsonObject {
+        put("origin", origin)
+        put("actor", actor)
+        put("token", token)
+    }.toString().encodeToByteArray()
+
+    private fun sealRecord(plain: ByteArray): ByteArray {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
+            init(Cipher.ENCRYPT_MODE, checkNotNull(keys.key))
+            updateAAD("Vesta Hestia installation session v1".encodeToByteArray())
+        }
+        return byteArrayOf(1) + cipher.iv + cipher.doFinal(plain)
+    }
 
     private suspend fun HestiaInstallationSessionStore.restored(): HestiaSession =
         (read() as HestiaInstallationSessionRead.Found).session

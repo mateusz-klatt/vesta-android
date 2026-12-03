@@ -48,7 +48,7 @@ internal class HestiaResponse(val status: Int, val body: String = "") {
             HttpURLConnection.HTTP_UNAUTHORIZED -> throw HestiaFailure(HestiaFailureKind.Unauthorized)
             HttpURLConnection.HTTP_FORBIDDEN -> throw HestiaFailure(HestiaFailureKind.Forbidden)
             in 300..399 -> throw HestiaFailure(HestiaFailureKind.Redirect)
-            else -> throw HestiaFailure(HestiaFailureKind.InvalidResponse)
+            else -> throw HestiaFailure(HestiaFailureKind.InvalidResponse, httpStatus = status)
         }
         return try {
             Json.parseToJsonElement(body) as? JsonObject ?: throw HestiaFailure(HestiaFailureKind.InvalidResponse)

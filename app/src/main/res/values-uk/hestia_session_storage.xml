@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hestia_session_storage_error">Не вдалося зберегти сеанс входу на цьому пристрої.</string>
+    <string name="hestia_sign_out_pending">Вихід з облікового запису не завершено. Спробуйте ще раз.</string>
 </resources>

@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hestia_session_storage_error">Oturum bu cihaza kaydedilemedi.</string>
+    <string name="hestia_sign_out_pending">Oturum kapatma işlemi tamamlanmadı. Tekrar deneyin.</string>
 </resources>

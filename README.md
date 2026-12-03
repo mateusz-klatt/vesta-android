@@ -13,7 +13,9 @@ Install Android SDK Platform 37.2 and use a JDK supported by Android Gradle Plug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-With an Android 17 device connected, run `./gradlew :app:connectedDebugAndroidTest` to check the bundled OCR on a synthetic receipt.
+With an Android 17 emulator or device connected, run `./gradlew :app:connectedDebugAndroidTest` to check the bundled OCR, Android Keystore storage, and installation session recovery on a fresh startup.
+
+A verified installation login is restored from Android Keystore-encrypted, no-backup storage. The app verifies the stored bearer and account with Hestia before opening Home. If sign-out or Change Server cannot clear the saved session, the app keeps the action pending across restarts and offers a retry.
 
 ## Hestia connection contract
 

@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hestia_session_storage_error">Die Anmeldung konnte auf diesem Gerät nicht gespeichert werden.</string>
+    <string name="hestia_sign_out_pending">Die Abmeldung ist noch nicht abgeschlossen. Versuche es erneut.</string>
 </resources>

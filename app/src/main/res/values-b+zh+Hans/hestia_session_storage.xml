@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hestia_session_storage_error">无法在此设备上保存登录状态。</string>
+    <string name="hestia_sign_out_pending">退出登录尚未完成。请重试。</string>
 </resources>

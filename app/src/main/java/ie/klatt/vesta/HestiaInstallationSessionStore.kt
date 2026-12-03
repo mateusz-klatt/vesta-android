@@ -11,6 +11,9 @@ import java.nio.file.Files
 import java.nio.file.NoSuchFileException
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import java.nio.file.StandardOpenOption.CREATE_NEW
+import java.nio.file.StandardOpenOption.SYNC
+import java.nio.file.StandardOpenOption.WRITE
 import java.security.GeneralSecurityException
 import java.security.KeyStore
 import java.security.KeyStoreException
@@ -33,6 +36,7 @@ import kotlinx.serialization.json.put
 
 internal sealed interface HestiaInstallationSessionRead {
     data class Found(val session: HestiaSession) : HestiaInstallationSessionRead
+    data class PendingSignOut(val destination: HestiaSignOutDestination) : HestiaInstallationSessionRead
     data object Missing : HestiaInstallationSessionRead
     data object Corrupt : HestiaInstallationSessionRead
     data object Unavailable : HestiaInstallationSessionRead
@@ -42,21 +46,29 @@ internal enum class HestiaInstallationSessionRemoval {
     Cleared, Missing, DifferentSession, Unavailable,
 }
 
+internal enum class HestiaSignOutDestination { SignIn, Address }
+
 /** Stores one verified installation login and restores it as a candidate for server verification. */
 internal class HestiaInstallationSessionStore(
     noBackupDirectory: File,
     private val keys: HestiaInstallationSessionKeys,
+    signOutDirectory: File = noBackupDirectory,
 ) {
-    constructor(context: Context) : this(context.noBackupFilesDir, AndroidHestiaInstallationSessionKeys)
+    constructor(context: Context) : this(
+        context.noBackupFilesDir, AndroidHestiaInstallationSessionKeys, context.filesDir,
+    )
 
     private val file = File(noBackupDirectory, "hestia-installation-session.v1")
     private val staging = File(noBackupDirectory, "hestia-installation-session.v1.tmp")
+    private val signOut = File(signOutDirectory, "hestia-installation-sign-out.v1")
 
     suspend fun read(): HestiaInstallationSessionRead =
-        storageOperation(HestiaInstallationSessionRead.Unavailable) { readRecord() }
+        storageOperation(HestiaInstallationSessionRead.Unavailable) {
+            signOutDestination()?.let { HestiaInstallationSessionRead.PendingSignOut(it) } ?: readRecord()
+        }
 
     suspend fun save(session: HestiaSession): Boolean = storageOperation(false) { checkCurrent ->
-        if (!session.canPersist()) return@storageOperation false
+        if (!session.canPersist() || signOutDestination() != null) return@storageOperation false
         val cipher = newCipher().apply {
             init(Cipher.ENCRYPT_MODE, keys.getOrCreate())
             updateAAD(AssociatedData)
@@ -88,19 +100,52 @@ internal class HestiaInstallationSessionStore(
 
     suspend fun clearIfCurrent(expected: HestiaSession): HestiaInstallationSessionRemoval =
         storageOperation(HestiaInstallationSessionRemoval.Unavailable) { checkCurrent ->
-            when (val stored = readRecord()) {
-                HestiaInstallationSessionRead.Missing -> HestiaInstallationSessionRemoval.Missing
-                HestiaInstallationSessionRead.Corrupt, HestiaInstallationSessionRead.Unavailable ->
-                    HestiaInstallationSessionRemoval.Unavailable
-                is HestiaInstallationSessionRead.Found -> if (stored.session.matches(expected)) {
+            removeRecord(expected, checkCurrent)
+        }
+
+    // Keep the intent independently of the key and encrypted record so either can recover later.
+    suspend fun beginSignOut(destination: HestiaSignOutDestination): Boolean = storageOperation(false) {
+        if (signOutDestination() == null) {
+            val flag = if (destination == HestiaSignOutDestination.Address) ChangeServerFlag else SignOutFlag
+            Files.write(signOut.toPath(), byteArrayOf(flag.toByte()), CREATE_NEW, WRITE, SYNC)
+        }
+        true
+    }
+
+    suspend fun readForSignOut(): HestiaInstallationSessionRead =
+        storageOperation(HestiaInstallationSessionRead.Unavailable) { readRecord() }
+
+    suspend fun finishSignOut(expected: HestiaSession?): Boolean = storageOperation(false) { checkCurrent ->
+        if (removeRecord(expected, checkCurrent) == HestiaInstallationSessionRemoval.Unavailable) {
+            return@storageOperation false
+        }
+        checkCurrent()
+        Files.deleteIfExists(signOut.toPath())
+        true
+    }
+
+    private fun signOutDestination(): HestiaSignOutDestination? = try {
+        Files.newInputStream(signOut.toPath()).use {
+            if (it.read() == ChangeServerFlag) HestiaSignOutDestination.Address else HestiaSignOutDestination.SignIn
+        }
+    } catch (_: NoSuchFileException) {
+        null
+    }
+
+    private fun removeRecord(expected: HestiaSession?, checkCurrent: () -> Unit): HestiaInstallationSessionRemoval =
+        when (val stored = readRecord()) {
+            HestiaInstallationSessionRead.Missing -> HestiaInstallationSessionRemoval.Missing
+            is HestiaInstallationSessionRead.Found -> when {
+                expected == null -> HestiaInstallationSessionRemoval.Unavailable
+                !stored.session.matches(expected) -> HestiaInstallationSessionRemoval.DifferentSession
+                else -> {
                     checkCurrent()
                     Files.deleteIfExists(staging.toPath())
                     Files.deleteIfExists(file.toPath())
                     HestiaInstallationSessionRemoval.Cleared
-                } else {
-                    HestiaInstallationSessionRemoval.DifferentSession
                 }
             }
+            else -> HestiaInstallationSessionRemoval.Unavailable
         }
 
     private fun readRecord(): HestiaInstallationSessionRead {
@@ -158,6 +203,8 @@ internal class HestiaInstallationSessionStore(
 
     companion object {
         private const val FormatVersion: Byte = 1
+        private const val SignOutFlag = 1
+        private const val ChangeServerFlag = 2
         private const val IvBytes = 12
         private const val TagBytes = 16
         private const val HeaderBytes = 1 + IvBytes

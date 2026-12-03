@@ -21,6 +21,7 @@ import kotlinx.coroutines.withContext
 internal sealed interface HestiaConnectionPage {
     data object Address : HestiaConnectionPage
     data class SignIn(val origin: HestiaOrigin) : HestiaConnectionPage
+    data class SigningOut(val destination: HestiaSignOutDestination) : HestiaConnectionPage
     data class Home(
         val origin: HestiaOrigin,
         val identity: HestiaIdentity,
@@ -57,6 +58,7 @@ internal class HestiaConnectionViewModel(
 
     // Keep a bearer in memory and use it only through the session's immutable origin.
     private var session: HestiaSession? = null
+    private var signingOutSession: HestiaSession? = null
     private var generation = 0L
     private var request: Job? = null
     private val discoveryLock = Mutex()
@@ -94,17 +96,24 @@ internal class HestiaConnectionViewModel(
     private fun restoreInstallation() {
         val store = installationSessions ?: return
         startRequest { revision ->
-            val saved = (store.read() as? HestiaInstallationSessionRead.Found)?.session
+            val stored = store.read()
             requireCurrent(revision)
-            if (saved == null) return@startRequest Outcome(HestiaConnectionPage.Address)
+            val saved = when (stored) {
+                is HestiaInstallationSessionRead.Found -> stored.session
+                is HestiaInstallationSessionRead.PendingSignOut -> return@startRequest Outcome(
+                    HestiaConnectionPage.SigningOut(stored.destination),
+                    message = R.string.hestia_sign_out_pending,
+                )
+                else -> return@startRequest Outcome(HestiaConnectionPage.Address)
+            }
             state.value = state.value.copy(address = saved.origin.address)
             try {
                 verifiedInstallation(saved, revision)
             } catch (failure: HestiaFailure) {
                 requireCurrent(revision)
-                if (failure.kind != HestiaFailureKind.Unauthorized && failure.kind != HestiaFailureKind.InvalidResponse) {
-                    throw failure
-                }
+                // Discovery reports its own errors in Home. An invalid identity reply can reject the saved login.
+                val invalidIdentity = failure.kind == HestiaFailureKind.InvalidResponse && failure.httpStatus == null
+                if (!invalidIdentity && failure.kind != HestiaFailureKind.Unauthorized) throw failure
                 forgetInstallation(saved)
                 requireCurrent(revision)
                 Outcome(HestiaConnectionPage.SignIn(saved.origin))
@@ -222,14 +231,16 @@ internal class HestiaConnectionViewModel(
         if (identity !is HestiaIdentity.User || identity.name != candidate.user) {
             throw HestiaFailure(HestiaFailureKind.InvalidResponse)
         }
+        var message: Int? = null
         val summary = try {
             api.discovery(origin, candidate)
         } catch (failure: HestiaFailure) {
-            if (failure.kind != HestiaFailureKind.Forbidden) throw failure
+            if (failure.kind == HestiaFailureKind.Unauthorized) throw failure
+            if (failure.kind != HestiaFailureKind.Forbidden) message = failure.messageResource()
             null
         }
         requireCurrent(revision)
-        return Outcome(HestiaConnectionPage.Home(origin, identity, summary), candidate)
+        return Outcome(HestiaConnectionPage.Home(origin, identity, summary), candidate, message)
     }
 
     private suspend fun saveInstallation(candidate: HestiaSession, revision: Long) {
@@ -249,49 +260,72 @@ internal class HestiaConnectionViewModel(
         }
     }
 
-    private suspend fun forgetInstallation(previous: HestiaSession): Boolean =
+    private suspend fun forgetInstallation(previous: HestiaSession) {
         installationChanges.withLock {
-            installationSessions?.clearIfCurrent(previous) != HestiaInstallationSessionRemoval.Unavailable
+            installationSessions?.clearIfCurrent(previous)
         }
+    }
 
     fun changeServer() {
-        leaveInstallation(HestiaConnectionUi(address = state.value.address))
+        leaveInstallation(HestiaSignOutDestination.Address)
     }
 
     fun signOut() {
-        val page = state.value.page as? HestiaConnectionPage.Home ?: return
-        val next = HestiaConnectionUi(
-            address = page.origin.address,
-            page = if (session != null) HestiaConnectionPage.SignIn(page.origin) else HestiaConnectionPage.Address,
-        )
-        leaveInstallation(next)
+        if (state.value.page !is HestiaConnectionPage.Home) return
+        leaveInstallation(HestiaSignOutDestination.SignIn)
     }
 
-    private fun leaveInstallation(next: HestiaConnectionUi) {
+    private fun leaveInstallation(destination: HestiaSignOutDestination) {
+        val current = state.value
+        if (current.page is HestiaConnectionPage.SigningOut) return
         val previous = session
         stopRequest()
         session = null
         if (previous == null || installationSessions == null) {
-            state.value = next
+            state.value = HestiaConnectionUi(address = current.address, page = signedOutPage(destination, previous))
             logOutRemotely(previous)
             return
         }
-        val revision = generation
-        state.value = next.copy(isBusy = true)
-        requests.launch {
-            val forgotten = forgetInstallation(previous)
-            if (forgotten && revision == generation) state.value = next
-            val failure = try {
-                api.logout(previous)
-                null
-            } catch (failure: HestiaFailure) {
-                failure.takeUnless { it.kind == HestiaFailureKind.Unauthorized }
+        signingOutSession = previous
+        state.value = HestiaConnectionUi(address = current.address, page = HestiaConnectionPage.SigningOut(destination))
+        retrySignOut()
+    }
+
+    fun retrySignOut() {
+        val current = state.value
+        val page = current.page as? HestiaConnectionPage.SigningOut ?: return
+        val store = installationSessions ?: return
+        if (current.isBusy) return
+        startRequest { revision ->
+            val pending = Outcome(page, message = R.string.hestia_sign_out_pending)
+            // Record the user's intent before clearing locally or asking the server to revoke the bearer.
+            if (!store.beginSignOut(page.destination)) return@startRequest pending
+            requireCurrent(revision)
+            val previous = signingOutSession ?: when (val stored = store.readForSignOut()) {
+                is HestiaInstallationSessionRead.Found -> stored.session
+                HestiaInstallationSessionRead.Missing -> null
+                else -> return@startRequest pending
             }
-            if (!forgotten && revision == generation) {
-                state.value = next.copy(message = failure?.messageResource())
+            requireCurrent(revision)
+            if (previous != null) state.value = state.value.copy(address = previous.origin.address)
+            val finished = installationChanges.withLock { store.finishSignOut(previous) }
+            requireCurrent(revision)
+            if (!finished) {
+                val failure = previous?.let { revokeInstallation(it) }
+                return@startRequest Outcome(page, message = failure?.messageResource() ?: pending.message)
             }
+            signingOutSession = null
+            if (previous != null) requests.launch { revokeInstallation(previous) }
+            Outcome(signedOutPage(page.destination, previous))
         }
     }
+
+    private fun signedOutPage(destination: HestiaSignOutDestination, previous: HestiaSession?): HestiaConnectionPage =
+        if (destination == HestiaSignOutDestination.SignIn && previous != null) {
+            HestiaConnectionPage.SignIn(previous.origin)
+        } else {
+            HestiaConnectionPage.Address
+        }
 
     fun refreshHome() {
         val page = state.value.page as? HestiaConnectionPage.Home ?: return
@@ -546,7 +580,7 @@ internal class HestiaConnectionViewModel(
                 val outcome = operation(revision)
                 requireCurrent(revision)
                 session = outcome.session
-                state.value = state.value.copy(page = outcome.page, isBusy = false)
+                state.value = state.value.copy(page = outcome.page, isBusy = false, message = outcome.message)
             } catch (_: InstallationStorageFailure) {
                 if (revision == generation) state.value = state.value.copy(message = R.string.hestia_session_storage_error)
             } catch (failure: HestiaFailure) {
@@ -581,15 +615,22 @@ internal class HestiaConnectionViewModel(
         if (previous == null) return
         requests.launch {
             forgetInstallation(previous)
-            try {
-                api.logout(previous)
-            } catch (_: HestiaFailure) {
-                // Local sign-out already completed.
-            }
+            revokeInstallation(previous)
         }
     }
 
-    private class Outcome(val page: HestiaConnectionPage, val session: HestiaSession? = null)
+    private suspend fun revokeInstallation(previous: HestiaSession): HestiaFailure? = try {
+        api.logout(previous)
+        null
+    } catch (failure: HestiaFailure) {
+        failure.takeUnless { it.kind == HestiaFailureKind.Unauthorized }
+    }
+
+    private class Outcome(
+        val page: HestiaConnectionPage,
+        val session: HestiaSession? = null,
+        @StringRes val message: Int? = null,
+    )
     private class InstallationStorageFailure : Exception()
 
     private companion object {

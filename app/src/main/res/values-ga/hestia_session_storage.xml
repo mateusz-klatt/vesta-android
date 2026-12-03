@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hestia_session_storage_error">Níorbh fhéidir an seisiún sínithe isteach a shábháil ar an ngléas seo.</string>
+    <string name="hestia_sign_out_pending">Níor críochnaíodh an síniú amach. Bain triail eile as.</string>
 </resources>

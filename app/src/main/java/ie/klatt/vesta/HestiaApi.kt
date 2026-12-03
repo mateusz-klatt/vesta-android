@@ -52,7 +52,10 @@ internal data class HestiaHomeSummary(
 
 internal enum class HestiaFailureKind { Unauthorized, Forbidden, Redirect, Network, InvalidResponse, DeviceUnavailable }
 
-internal class HestiaFailure(val kind: HestiaFailureKind) : Exception(kind.name)
+internal class HestiaFailure(
+    val kind: HestiaFailureKind,
+    val httpStatus: Int? = null,
+) : Exception(kind.name)
 
 internal class HestiaApi(
     private val transport: HestiaTransport = HttpsHestiaTransport(),

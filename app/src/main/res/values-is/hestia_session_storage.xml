@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hestia_session_storage_error">Ekki tókst að vista innskráninguna á þessu tæki.</string>
+    <string name="hestia_sign_out_pending">Útskráningu er ekki lokið. Reyndu aftur.</string>
 </resources>
