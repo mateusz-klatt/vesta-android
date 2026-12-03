@@ -26,4 +26,4 @@ git -C ../hestia show "${revision}:docs/api/openapi.json" > "$schema"
 python3 scripts/hestia_contract.py "$schema" --revision "$revision" --check
 ```
 
-Omit `--check` to regenerate the subset when adopting a reviewed Hestia revision. This command checks reproducibility against the pinned source. Compatibility with a newer server needs separate tests against the contract of each platform's last published client. Android 0.1.0 is an offline OCR pilot. Its released API baseline starts with the first published networked client.
+Omit `--check` to regenerate the subset when adopting a reviewed Hestia revision. CI runs the same check against the exact upstream commit recorded in the subset. Compatibility with a newer server needs separate tests against the contract of each platform's last published client. Android 0.1.0 is an offline OCR pilot. Its released API baseline starts with the first published networked client.
