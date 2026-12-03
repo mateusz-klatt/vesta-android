@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_rooms">Phòng</string>
+    <string name="hestia_no_room">Không có phòng</string>
+    <string name="hestia_node">Nút %1$s</string>
+    <string name="hestia_refresh_home">Làm mới</string>
+</resources>

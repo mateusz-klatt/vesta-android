@@ -30,6 +30,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -44,6 +46,10 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import java.text.Collator
 
 @Composable
 internal fun HestiaConnectionScreen(
@@ -97,7 +103,17 @@ internal fun HestiaConnectionScreen(
                     }
 
                     is HestiaConnectionPage.Home -> {
+                        val lifecycle = LocalLifecycleOwner.current.lifecycle
+                        LaunchedEffect(lifecycle, page.origin, page.identity, viewModel) {
+                            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                                viewModel.watchHome()
+                            }
+                        }
                         HomeSummary(page)
+                        TextButton(onClick = viewModel::refreshHome, enabled = !state.isBusy) {
+                            Text(stringResource(R.string.hestia_refresh_home))
+                        }
+                        HomeRooms(page.summary.rooms)
                         OutlinedButton(onClick = viewModel::signOut, modifier = Modifier.fillMaxWidth()) {
                             Text(
                                 stringResource(
@@ -114,7 +130,7 @@ internal fun HestiaConnectionScreen(
                         }
                     }
                 }
-                if (state.isBusy) {
+                if (state.isBusy && state.page !is HestiaConnectionPage.Home) {
                     Row(
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         verticalAlignment = Alignment.CenterVertically,
@@ -179,6 +195,28 @@ private fun HomeSummary(page: HestiaConnectionPage.Home) {
     Text(stringResource(R.string.hestia_confirmed, page.summary.confirmed))
     Text(stringResource(R.string.hestia_unknown, page.summary.unknown))
     page.summary.mode?.let { Text(stringResource(R.string.hestia_mode, it)) }
+}
+
+@Composable
+private fun HomeRooms(rooms: List<HestiaRoom>) {
+    if (rooms.isEmpty()) return
+    val unassigned = stringResource(R.string.hestia_no_room)
+    val locale = LocalConfiguration.current.locales[0]
+    val sorted = remember(rooms, unassigned, locale) {
+        val collator = Collator.getInstance(locale)
+        rooms.sortedWith { left, right ->
+            collator.compare(left.name ?: unassigned, right.name ?: unassigned)
+        }
+    }
+    Text(stringResource(R.string.hestia_rooms), style = MaterialTheme.typography.titleLarge)
+    sorted.forEach { room ->
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(room.name ?: unassigned, style = MaterialTheme.typography.titleMedium)
+            room.devices.forEach { device ->
+                Text(device.name ?: stringResource(R.string.hestia_node, device.node))
+            }
+        }
+    }
 }
 
 @Composable

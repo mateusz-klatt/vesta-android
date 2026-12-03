@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_rooms">Kambariai</string>
+    <string name="hestia_no_room">Nėra kambario</string>
+    <string name="hestia_node">Mazgas %1$s</string>
+    <string name="hestia_refresh_home">Atnaujinti</string>
+</resources>

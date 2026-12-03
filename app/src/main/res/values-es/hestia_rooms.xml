@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_rooms">Habitaciones</string>
+    <string name="hestia_no_room">Sin habitación</string>
+    <string name="hestia_node">Nodo %1$s</string>
+    <string name="hestia_refresh_home">Actualizar</string>
+</resources>

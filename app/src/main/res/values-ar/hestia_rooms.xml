@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_rooms">الغرف</string>
+    <string name="hestia_no_room">بلا غرفة</string>
+    <string name="hestia_node">العقدة %1$s</string>
+    <string name="hestia_refresh_home">تحديث</string>
+</resources>

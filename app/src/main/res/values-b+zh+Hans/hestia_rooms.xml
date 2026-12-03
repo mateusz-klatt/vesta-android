@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_rooms">房间</string>
+    <string name="hestia_no_room">无房间</string>
+    <string name="hestia_node">节点 %1$s</string>
+    <string name="hestia_refresh_home">刷新</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_rooms">ঘর</string>
+    <string name="hestia_no_room">ঘর নেই</string>
+    <string name="hestia_node">নোড %1$s</string>
+    <string name="hestia_refresh_home">রিফ্রেশ করুন</string>
+</resources>
