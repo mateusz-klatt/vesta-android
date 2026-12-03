@@ -61,8 +61,27 @@ internal fun HestiaConnectionScreen(
     onReceipts: () -> Unit,
 ) {
     val state by viewModel.ui.collectAsState()
+    val calendar by viewModel.calendar.ui.collectAsState()
     var showSettings by rememberSaveable { mutableStateOf(false) }
     val home = state.page as? HestiaConnectionPage.Home
+    if (home != null) {
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        LaunchedEffect(lifecycle, home.origin, home.identity, viewModel) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.refreshCalendarBinding()
+                viewModel.watchHome()
+            }
+        }
+        calendar.agenda?.let { agenda ->
+            HestiaCalendarScreen(
+                state = agenda,
+                onGroupChanged = viewModel.calendar::selectGroup,
+                onRefresh = viewModel.calendar::refresh,
+                onClose = viewModel.calendar::close,
+            )
+            return
+        }
+    }
     if (showSettings && home != null) {
         DisplaySettingsScreen(
             page = home,
@@ -124,14 +143,18 @@ internal fun HestiaConnectionScreen(
                     }
 
                     is HestiaConnectionPage.Home -> {
-                        val lifecycle = LocalLifecycleOwner.current.lifecycle
-                        LaunchedEffect(lifecycle, page.origin, page.identity, viewModel) {
-                            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                                viewModel.watchHome()
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            if (calendar.isAvailable) {
+                                TextButton(onClick = viewModel.calendar::open) {
+                                    Text(stringResource(R.string.hestia_calendar_open))
+                                }
                             }
-                        }
-                        TextButton(onClick = { showSettings = true }, modifier = Modifier.align(Alignment.End)) {
-                            Text(stringResource(R.string.display_settings_title))
+                            TextButton(onClick = { showSettings = true }) {
+                                Text(stringResource(R.string.display_settings_title))
+                            }
                         }
                         HomeSummary(page)
                         TextButton(onClick = viewModel::refreshHome, enabled = !state.isBusy) {

@@ -35,6 +35,11 @@ internal class HestiaSession(
     internal val bearerToken: String,
 )
 
+internal fun HestiaSession?.tokenFor(origin: HestiaOrigin): String? {
+    if (this != null && this.origin != origin) throw HestiaFailure(HestiaFailureKind.Unauthorized)
+    return this?.bearerToken
+}
+
 internal data class HestiaHomeSummary(
     val total: Int,
     val confirmed: Int,
@@ -51,6 +56,8 @@ internal class HestiaApi(
     private val transport: HestiaTransport = HttpsHestiaTransport(),
     private val eventSource: HestiaEventSource = HttpsHestiaEventSource(),
 ) {
+    val calendar = HestiaCalendarApi(transport)
+
     suspend fun whoami(origin: HestiaOrigin, session: HestiaSession? = null): HestiaIdentity {
         val response = transport.execute(HestiaRequest(origin, "GET", "/api/whoami", session.tokenFor(origin)))
         if (response.status == HttpURLConnection.HTTP_UNAUTHORIZED && session == null) {
@@ -129,26 +136,6 @@ internal class HestiaApi(
 
     fun updates(origin: HestiaOrigin, session: HestiaSession?): Flow<Unit> =
         eventSource.updates(origin, session.tokenFor(origin))
-
-    private fun HestiaSession?.tokenFor(origin: HestiaOrigin): String? {
-        if (this != null && this.origin != origin) throw HestiaFailure(HestiaFailureKind.Unauthorized)
-        return this?.bearerToken
-    }
-
-    private fun HestiaResponse.json(): JsonObject {
-        when (status) {
-            HttpURLConnection.HTTP_OK -> Unit
-            HttpURLConnection.HTTP_UNAUTHORIZED -> throw HestiaFailure(HestiaFailureKind.Unauthorized)
-            HttpURLConnection.HTTP_FORBIDDEN -> throw HestiaFailure(HestiaFailureKind.Forbidden)
-            in 300..399 -> throw HestiaFailure(HestiaFailureKind.Redirect)
-            else -> throw HestiaFailure(HestiaFailureKind.InvalidResponse)
-        }
-        return try {
-            Json.parseToJsonElement(body) as? JsonObject ?: throw HestiaFailure(HestiaFailureKind.InvalidResponse)
-        } catch (_: SerializationException) {
-            throw HestiaFailure(HestiaFailureKind.InvalidResponse)
-        }
-    }
 
     private fun JsonObject.string(field: String): String? =
         (this[field] as? JsonPrimitive)?.takeIf { it.isString }?.content

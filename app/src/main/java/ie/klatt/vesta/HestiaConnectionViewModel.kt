@@ -48,6 +48,12 @@ internal class HestiaConnectionViewModel(
     private var generation = 0L
     private var request: Job? = null
     private val discoveryLock = Mutex()
+    val calendar = HestiaCalendarStore(requests, api.calendar, onUnauthorized = ::expireCalendarSession)
+
+    fun refreshCalendarBinding() {
+        val page = state.value.page as? HestiaConnectionPage.Home ?: return
+        if (!calendar.bind(page.origin, page.identity, session)) calendar.refreshAvailability()
+    }
 
     fun editAddress(address: String) {
         val current = state.value
@@ -123,6 +129,7 @@ internal class HestiaConnectionViewModel(
     fun refreshHome() {
         val page = state.value.page as? HestiaConnectionPage.Home ?: return
         if (state.value.isBusy) return
+        calendar.refreshAvailability()
         val candidate = session
         val revision = generation
         state.value = state.value.copy(isBusy = true, message = null)
@@ -230,6 +237,13 @@ internal class HestiaConnectionViewModel(
         if (failure.kind == HestiaFailureKind.Forbidden) logOutRemotely(candidate)
     }
 
+    private fun expireCalendarSession(origin: HestiaOrigin, candidate: HestiaSession?) {
+        val page = state.value.page as? HestiaConnectionPage.Home ?: return
+        if (page.origin == origin && session === candidate) {
+            clearHomeAccess(origin, candidate, HestiaFailure(HestiaFailureKind.Unauthorized))
+        }
+    }
+
     private fun startRequest(operation: suspend (Long) -> Outcome) {
         val revision = ++generation
         state.value = state.value.copy(isBusy = true, message = null)
@@ -260,6 +274,7 @@ internal class HestiaConnectionViewModel(
         generation++
         request?.cancel()
         request = null
+        calendar.unbind()
     }
 
     private fun logOutRemotely(previous: HestiaSession?) {
