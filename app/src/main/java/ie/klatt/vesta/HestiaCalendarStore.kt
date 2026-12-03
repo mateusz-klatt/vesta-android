@@ -31,12 +31,13 @@ internal class HestiaCalendarStore(
     private var availabilityRequest: Job? = null
     private var agendaRequest: Job? = null
 
-    fun bind(origin: HestiaOrigin, identity: HestiaIdentity, session: HestiaSession?) {
+    fun bind(origin: HestiaOrigin, identity: HestiaIdentity, session: HestiaSession?): Boolean {
         val next = Connection(origin, identity, session)
-        if (next == connection) return
+        if (next == connection) return false
         unbind()
         connection = next
         refreshAvailability()
+        return true
     }
 
     fun unbind() {
