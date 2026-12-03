@@ -10,16 +10,23 @@ import org.junit.Test
 
 class HestiaBudgetTransactionsTransportTest {
     @Test
-    fun keepsOnlyTheExactVersionedDeviceCursorConflictBody() = runBlocking {
+    fun keepsErrorBodiesOnlyForVersionedDeviceContinuationRequests() = runBlocking {
+        val errors = mapOf(
+            409 to """{"ok":false,"error":"budget_analytics_stale_cursor"}""",
+            400 to """{"ok":false,"error":"budget_analytics_invalid_request"}""",
+        )
+        errors.forEach { (status, body) -> checkErrorBodyScope(status, body) }
+    }
+
+    private suspend fun checkErrorBodyScope(status: Int, body: String) {
         val origin = requireNotNull(HestiaOrigin.parse("https://budget.example.test"))
         val path = "/api/budget/analytics/transactions"
         val cursor = mapOf("cursor" to "fixture-cursor")
-        val body = """{"ok":false,"error":"budget_analytics_stale_cursor"}"""
         val client = HttpsHestiaTransport.defaultClient.newBuilder().addInterceptor { chain ->
             Response.Builder()
                 .request(chain.request())
                 .protocol(Protocol.HTTP_1_1)
-                .code(409)
+                .code(status)
                 .message("Synthetic response")
                 .body(body.toResponseBody("application/json".toMediaType()))
                 .build()
@@ -27,7 +34,7 @@ class HestiaBudgetTransactionsTransportTest {
         val transport = HttpsHestiaTransport(client)
         val page = HestiaRequest(origin, "GET", path, "fixture-device", query = cursor, contractVersion = "0.60.0")
         val response = transport.execute(page)
-        assertEquals(409, response.status)
+        assertEquals(status, response.status)
         assertEquals(body, response.body)
 
         val other = listOf(

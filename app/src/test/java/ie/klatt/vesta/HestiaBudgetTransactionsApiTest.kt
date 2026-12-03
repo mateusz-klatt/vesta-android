@@ -110,7 +110,7 @@ class HestiaBudgetTransactionsApiTest {
     }
 
     @Test
-    fun signalsOnlyTheRecognizedStaleContinuationWithoutRequestingAnotherPage() = runTest {
+    fun signalsOnlyRecognizedContinuationRejectionsWithoutRequestingAnotherPage() = runTest {
         val requests = mutableListOf<HestiaRequest>()
         var response = page(debit, cursor = OpaqueCursor, total = 2)
         val api = HestiaBudgetTransactionsApi(HestiaTransport {
@@ -119,17 +119,21 @@ class HestiaBudgetTransactionsApiTest {
         })
         val access = access()
         val cursor = requireNotNull(api.transactions(access, March, limit = 1) { true }.nextCursor)
-        response = HestiaResponse(409, StaleCursor)
-        fails<HestiaBudgetTransactionsStaleCursor> {
-            api.transactions(access, March, cursor = cursor, limit = 1) { true }
+        val rejected = listOf(
+            Triple(409, StaleCursor, HestiaBudgetFailureKind.Unavailable),
+            Triple(400, InvalidRequest, HestiaBudgetFailureKind.InvalidRequest),
+        )
+        for ((status, body, firstPageFailure) in rejected) {
+            response = HestiaResponse(status, body)
+            fails<HestiaBudgetTransactionsStaleCursor> {
+                api.transactions(access, March, cursor = cursor, limit = 1) { true }
+            }
+            assertEquals(OpaqueCursor, requests.last().query["cursor"])
+            assertEquals(firstPageFailure, fails<HestiaBudgetFailure> {
+                api.transactions(access, March, limit = 1) { true }
+            }.kind)
+            assertNull(requests.last().query["cursor"])
         }
-        assertEquals(2, requests.size)
-        assertEquals(OpaqueCursor, requests.last().query["cursor"])
-
-        assertEquals(HestiaBudgetFailureKind.Unavailable, fails<HestiaBudgetFailure> {
-            api.transactions(access, March, limit = 1) { true }
-        }.kind)
-        assertNull(requests.last().query["cursor"])
 
         val otherBodies = listOf(
             "", """{"ok":false,"error":"some_other_conflict"}""", """{"ok":"false","error":"budget_analytics_stale_cursor"}""",
@@ -141,7 +145,11 @@ class HestiaBudgetTransactionsApiTest {
                 api.transactions(access, March, cursor = cursor, limit = 1) { true }
             }.kind)
         }
-        assertEquals(3 + otherBodies.size, requests.size)
+        response = HestiaResponse(400, StaleCursor)
+        assertEquals(HestiaBudgetFailureKind.InvalidRequest, fails<HestiaBudgetFailure> {
+            api.transactions(access, March, cursor = cursor, limit = 1) { true }
+        }.kind)
+        assertEquals(2 + 2 * rejected.size + otherBodies.size, requests.size)
     }
 
     @Test
@@ -252,6 +260,7 @@ class HestiaBudgetTransactionsApiTest {
         const val OpaqueCursor = "synthetic_cursor/+=="
         const val ReceiptId = "add4cf12-b8cd-4ec1-b46c-6318dfadb133"
         const val StaleCursor = """{"ok":false,"error":"budget_analytics_stale_cursor"}"""
+        const val InvalidRequest = """{"ok":false,"error":"budget_analytics_invalid_request"}"""
         val March = YearMonth.of(2026, 3)
         val Origin = requireNotNull(HestiaOrigin.parse("https://budget.example.test"))
         const val DeviceBearer = "synthetic-device-token/+=="

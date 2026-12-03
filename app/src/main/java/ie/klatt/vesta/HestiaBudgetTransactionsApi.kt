@@ -101,7 +101,7 @@ internal class HestiaBudgetTransactionsApi(private val transport: HestiaTranspor
         return try {
             val response = transport.execute(request)
             requireCurrentTransactions(isCurrent)
-            if (response.status == 409 && continuation != null && response.isStaleBudgetCursor()) {
+            if (continuation != null && response.isRejectedBudgetCursor()) {
                 throw HestiaBudgetTransactionsStaleCursor()
             }
             if (response.status != 200) throw response.status.transactionFailure()
@@ -230,7 +230,13 @@ private fun JsonObject.transactionText(field: String): String? = this[field].tra
 private fun JsonElement?.transactionString(): String? =
     (this as? JsonPrimitive)?.takeIf { it.isString }?.content
 
-private fun HestiaResponse.isStaleBudgetCursor(): Boolean {
+private fun HestiaResponse.isRejectedBudgetCursor(): Boolean {
+    // Hestia reports an expired cursor as an invalid request.
+    val expectedError = when (status) {
+        400 -> "budget_analytics_invalid_request"
+        409 -> "budget_analytics_stale_cursor"
+        else -> return false
+    }
     if (body.length !in 1..TransactionErrorMaxLength || body.any { it.code > 127 }) return false
     val envelope = try {
         Json.parseToJsonElement(body) as? JsonObject
@@ -238,7 +244,7 @@ private fun HestiaResponse.isStaleBudgetCursor(): Boolean {
         null
     }
     return envelope?.get("ok") == JsonPrimitive(false) &&
-        envelope.transactionText("error") == "budget_analytics_stale_cursor"
+        envelope.transactionText("error") == expectedError
 }
 
 private fun Int.transactionFailure(): HestiaBudgetFailure = HestiaBudgetFailure(when (this) {
