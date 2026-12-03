@@ -10,7 +10,10 @@ from pathlib import Path
 
 
 OPERATIONS = {
+    "/api/auth/features": "get",
+    "/api/calendars/instances": "get",
     "/api/login": "post",
+    "/api/me/capabilities": "get",
     "/api/whoami": "get",
     "/api/discovery": "get",
     "/api/events": "get",
