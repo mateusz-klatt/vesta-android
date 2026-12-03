@@ -1,3 +1,5 @@
+import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
+
 plugins {
     id("com.android.application") version "9.5.3"
     id("org.jetbrains.kotlin.plugin.compose") version "2.4.10"
@@ -34,10 +36,24 @@ android {
     buildFeatures {
         compose = true
     }
+
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        if (providers.gradleProperty("sonarCoverage").orNull == "true") {
+            unitTests.all { test ->
+                test.extensions.configure<JacocoTaskExtension> {
+                    // Robolectric loads app classes without a code source.
+                    isIncludeNoLocationClasses = true
+                    includes = listOf("ie.klatt.vesta.*")
+                }
+            }
+        }
+    }
 }
 
 dependencies {
-    implementation(platform("androidx.compose:compose-bom:2026.11.01"))
+    val composeBom = platform("androidx.compose:compose-bom:2026.11.01")
+    implementation(composeBom)
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
@@ -49,8 +65,12 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
 
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
+    testImplementation("org.robolectric:robolectric:4.18")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test:runner:1.7.0")
 }

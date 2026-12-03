@@ -1,0 +1,186 @@
+package ie.klatt.vesta
+
+import androidx.annotation.StringRes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [37], qualifiers = "en-w480dp-h1000dp")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class HestiaConnectionScreenTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val requestScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val requests = mutableListOf<HestiaRequest>()
+
+    @After
+    fun cancelRequests() = requestScope.cancel()
+
+    @Test
+    fun invalidAddressCanBeCorrectedAndConnectionDisablesSubmitWhilePending() {
+        val identity = CompletableDeferred<HestiaResponse>()
+        showScreen { request ->
+            check(request.path == "/api/whoami")
+            identity.await()
+        }
+
+        node(R.string.hestia_connect).assertIsNotEnabled()
+        field(R.string.hestia_server_address).performTextReplacement("http://hestia.example")
+        node(R.string.hestia_connect).performClick()
+        node(R.string.hestia_invalid_address).assertIsDisplayed()
+        compose.runOnIdle { assertTrue(requests.isEmpty()) }
+
+        enterServer()
+        node(R.string.hestia_invalid_address).assertDoesNotExist()
+        node(R.string.hestia_connect).performClick()
+        node(R.string.hestia_connect).assertIsNotEnabled()
+        node(R.string.hestia_connecting).assertIsDisplayed()
+        compose.runOnIdle {
+            assertEquals(listOf("/api/whoami"), requests.map { it.path })
+            identity.complete(HestiaResponse(401))
+        }
+
+        field(R.string.hestia_username).assertIsDisplayed()
+        node(R.string.hestia_connecting).assertDoesNotExist()
+    }
+
+    @Test
+    fun failedSignInClearsPasswordAndSuccessfulRetryShowsOverviewAndSignsOut() {
+        val rejectedLogin = CompletableDeferred<HestiaResponse>()
+        var loginAttempts = 0
+        showScreen { request ->
+            when (request.path) {
+                "/api/whoami" -> if (request.bearerToken == null) {
+                    HestiaResponse(401)
+                } else {
+                    HestiaResponse(200, """{"user":"viewer","role":"viewer"}""")
+                }
+                "/api/login" -> if (++loginAttempts == 1) {
+                    rejectedLogin.await()
+                } else {
+                    HestiaResponse(200, """{"ok":true,"user":"viewer","token":"fake-session-token"}""")
+                }
+                "/api/discovery" -> HestiaResponse(
+                    200, """{"summary":{"total":3,"confirmed":2,"unknown":1},"mode":"home"}""",
+                )
+                "/api/logout" -> HestiaResponse(200, """{"ok":true}""")
+                else -> error("Unexpected route ${request.path}")
+            }
+        }
+
+        enterServer()
+        node(R.string.hestia_connect).performClick()
+        field(R.string.hestia_username).performTextInput("viewer")
+        node(R.string.hestia_sign_in).assertIsNotEnabled()
+        field(R.string.hestia_password).performTextInput("fake-incorrect-password")
+        node(R.string.hestia_sign_in).performClick()
+        node(R.string.hestia_connecting).assertIsDisplayed()
+        node(R.string.hestia_sign_in).assertIsNotEnabled()
+        compose.runOnIdle { rejectedLogin.complete(HestiaResponse(401)) }
+
+        node(R.string.hestia_unauthorized).assertIsDisplayed()
+        node(R.string.hestia_sign_in).assertIsNotEnabled()
+        field(R.string.hestia_password).performTextInput("fake-correct-password")
+        node(R.string.hestia_sign_in).performClick()
+
+        node(R.string.hestia_signed_in_as, "viewer").assertIsDisplayed()
+        node(R.string.hestia_device_total, 3).assertIsDisplayed()
+        node(R.string.hestia_confirmed, 2).assertIsDisplayed()
+        node(R.string.hestia_unknown, 1).assertIsDisplayed()
+        node(R.string.hestia_mode, "home").assertIsDisplayed()
+        node(R.string.hestia_unauthorized).assertDoesNotExist()
+        node(R.string.hestia_sign_out).performClick()
+
+        field(R.string.hestia_username).assertIsDisplayed()
+        node(R.string.hestia_sign_in).assertIsNotEnabled()
+        compose.runOnIdle {
+            val logout = requests.single { it.path == "/api/logout" }
+            assertEquals(Server, logout.origin.address)
+            assertEquals("fake-session-token", logout.bearerToken)
+        }
+    }
+
+    @Test
+    fun authenticationOffCanDisconnectAndReconnectForANewOverview() {
+        val snapshots = ArrayDeque(listOf(
+            HestiaResponse(200, """{"summary":{"total":1,"confirmed":1,"unknown":0},"mode":"home"}"""),
+            HestiaResponse(200, """{"summary":{"total":2,"confirmed":1,"unknown":1}}"""),
+        ))
+        showScreen { request ->
+            when (request.path) {
+                "/api/whoami" -> HestiaResponse(200, """{"user":null,"role":null}""")
+                "/api/discovery" -> snapshots.removeFirst()
+                else -> error("Unexpected route ${request.path}")
+            }
+        }
+
+        enterServer()
+        node(R.string.hestia_connect).performClick()
+        node(R.string.hestia_auth_off).assertIsDisplayed()
+        node(R.string.hestia_device_total, 1).assertIsDisplayed()
+        node(R.string.hestia_mode, "home").assertIsDisplayed()
+        node(R.string.hestia_disconnect).performClick()
+
+        field(R.string.hestia_server_address).assertIsDisplayed()
+        node(R.string.hestia_connect).performClick()
+        node(R.string.hestia_device_total, 2).assertIsDisplayed()
+        node(R.string.hestia_mode, "home").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(
+                listOf("/api/whoami", "/api/discovery", "/api/whoami", "/api/discovery"),
+                requests.map { it.path },
+            )
+            assertTrue(requests.all { it.bearerToken == null })
+        }
+    }
+
+    private fun showScreen(reply: suspend (HestiaRequest) -> HestiaResponse) {
+        val api = HestiaApi(HestiaTransport {
+            requests += it
+            reply(it)
+        })
+        val viewModel = HestiaConnectionViewModel(api, requestScope)
+        compose.setContent {
+            MaterialTheme { HestiaConnectionScreen(viewModel, onReceipts = {}) }
+        }
+    }
+
+    private fun enterServer() = field(R.string.hestia_server_address).performTextReplacement(Server)
+
+    private fun node(@StringRes res: Int, vararg args: Any) = compose.onNodeWithText(string(res, *args))
+
+    private fun field(@StringRes res: Int) = hasText(string(res)).let { label ->
+        compose.onNode(hasSetTextAction() and (label or hasAnyDescendant(label)))
+    }
+
+    private fun string(@StringRes res: Int, vararg args: Any) =
+        RuntimeEnvironment.getApplication().getString(res, *args)
+
+    private companion object {
+        const val Server = "https://hestia.example"
+    }
+}
