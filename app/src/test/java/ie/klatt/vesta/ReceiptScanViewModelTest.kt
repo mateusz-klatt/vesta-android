@@ -12,8 +12,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -24,6 +26,12 @@ class ReceiptScanViewModelTest {
     private val application: Application = ApplicationProvider.getApplicationContext()
     private val firstPhoto = Uri.parse("content://fixture.example.test/first")
     private val secondPhoto = Uri.parse("content://fixture.example.test/second")
+
+    @Before
+    fun prepareCaptureProvider() {
+        // Refresh FileProvider's cached path when Robolectric supplies a new app cache directory.
+        Robolectric.setupContentProvider(ReceiptCaptureProvider::class.java)
+    }
 
     @Test
     fun abandonedOcrCannotReplaceALaterAddAttemptOrClearOfflineText() {
