@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_on_device">Nolasiet čeku šajā tālrunī.</string>
+    <string name="take_receipt_photo">Uzņemiet fotoattēlu</string>
+    <string name="pick_receipt_photo">Izvēlieties fotoattēlu</string>
+    <string name="reading_receipt">Notiek čeka nolasīšana…</string>
+    <string name="recognized_text">Atpazītais teksts</string>
+    <string name="camera_unavailable">Neizdevās atvērt kameru.</string>
+    <string name="photo_picker_unavailable">Neizdevās atvērt fotoattēlu atlasi.</string>
+    <string name="receipt_no_text">Nav salasāma teksta. Mēģiniet uzņemt asāku fotoattēlu no tuvāka attāluma.</string>
+    <string name="receipt_unreadable">Neizdevās nolasīt šo fotoattēlu. Mēģiniet ar citu.</string>
+</resources>

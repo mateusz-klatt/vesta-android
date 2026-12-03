@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_on_device">Læs en kvittering på denne telefon.</string>
+    <string name="take_receipt_photo">Tag et foto</string>
+    <string name="pick_receipt_photo">Vælg et foto</string>
+    <string name="reading_receipt">Læser kvitteringen…</string>
+    <string name="recognized_text">Genkendt tekst</string>
+    <string name="camera_unavailable">Kameraet kunne ikke åbnes.</string>
+    <string name="photo_picker_unavailable">Fotovælgeren kunne ikke åbnes.</string>
+    <string name="receipt_no_text">Ingen læsbar tekst. Prøv et skarpere foto taget tættere på.</string>
+    <string name="receipt_unreadable">Dette foto kunne ikke læses. Prøv et andet.</string>
+</resources>

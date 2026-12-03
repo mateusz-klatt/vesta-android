@@ -9,6 +9,12 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
+        if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
+            // Hosted runners can get rate limited on Maven Central's primary endpoint.
+            maven("https://maven-central.storage-download.googleapis.com/maven2/") {
+                content { includeGroup("org.jacoco") }
+            }
+        }
         google()
         mavenCentral()
     }

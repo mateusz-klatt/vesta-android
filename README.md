@@ -14,3 +14,16 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 With an Android 17 device connected, run `./gradlew :app:connectedDebugAndroidTest` to check the bundled OCR on a synthetic receipt.
+
+## Hestia connection contract
+
+[`contracts/hestia-connection.openapi.json`](contracts/hestia-connection.openapi.json) is a pinned OpenAPI input for generating types for login, session identity, discovery, and logout. Its version identifies the source schema. These connection operations use the unversioned HTTP contract. The file records the source commit and SHA-256 of Hestia's original OpenAPI file. Run the following from the Android checkout with Hestia checked out alongside it.
+
+```sh
+revision=f53cb9d2948ceebdd8b13deb3f164ddd278a65ef
+schema=$(mktemp)
+git -C ../hestia show "${revision}:docs/api/openapi.json" > "$schema"
+python3 scripts/hestia_contract.py "$schema" --revision "$revision" --check
+```
+
+Omit `--check` to regenerate the subset when adopting a reviewed Hestia revision. CI runs the same check against the exact upstream commit recorded in the subset. Compatibility with a newer server needs separate tests against the contract of each platform's last published client. Android 0.1.0 is an offline OCR pilot. Its released API baseline starts with the first published networked client.

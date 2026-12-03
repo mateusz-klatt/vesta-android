@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_on_device">Soma risiti kwenye simu hii.</string>
+    <string name="take_receipt_photo">Piga picha</string>
+    <string name="pick_receipt_photo">Chagua picha</string>
+    <string name="reading_receipt">Inasoma risiti…</string>
+    <string name="recognized_text">Maandishi yaliyotambuliwa</string>
+    <string name="camera_unavailable">Imeshindikana kufungua kamera.</string>
+    <string name="photo_picker_unavailable">Imeshindikana kufungua sehemu ya kuchagua picha.</string>
+    <string name="receipt_no_text">Hakuna maandishi yanayosomeka. Jaribu kupiga picha iliyo wazi zaidi ukiwa karibu zaidi.</string>
+    <string name="receipt_unreadable">Imeshindikana kusoma picha hii. Jaribu picha nyingine.</string>
+</resources>

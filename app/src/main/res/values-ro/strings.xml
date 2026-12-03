@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_on_device">Citește un bon pe acest telefon.</string>
+    <string name="take_receipt_photo">Fă o poză</string>
+    <string name="pick_receipt_photo">Alege o poză</string>
+    <string name="reading_receipt">Se citește bonul…</string>
+    <string name="recognized_text">Text recunoscut</string>
+    <string name="camera_unavailable">Camera nu a putut fi deschisă.</string>
+    <string name="photo_picker_unavailable">Selectorul de fotografii nu a putut fi deschis.</string>
+    <string name="receipt_no_text">Nu s-a găsit text lizibil. Încearcă o poză mai clară, făcută de mai aproape.</string>
+    <string name="receipt_unreadable">Nu s-a putut citi textul din această poză. Încearcă alta.</string>
+</resources>

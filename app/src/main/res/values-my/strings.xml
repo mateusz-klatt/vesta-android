@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_on_device">ဤဖုန်းဖြင့် ပြေစာကို ဖတ်ပါ။</string>
+    <string name="take_receipt_photo">ဓာတ်ပုံရိုက်ရန်</string>
+    <string name="pick_receipt_photo">ဓာတ်ပုံရွေးရန်</string>
+    <string name="reading_receipt">ပြေစာကို ဖတ်နေသည်…</string>
+    <string name="recognized_text">ဖတ်ယူထားသော စာသား</string>
+    <string name="camera_unavailable">ကင်မရာကို ဖွင့်၍မရပါ။</string>
+    <string name="photo_picker_unavailable">ဓာတ်ပုံရွေးချယ်သည့် မျက်နှာပြင်ကို ဖွင့်၍မရပါ။</string>
+    <string name="receipt_no_text">ဖတ်ရှုနိုင်သော စာသားမရှိပါ။ ပိုနီးကပ်၍ ပိုပြတ်သားသော ဓာတ်ပုံကို ရိုက်ကြည့်ပါ။</string>
+    <string name="receipt_unreadable">ဤဓာတ်ပုံကို ဖတ်၍မရပါ။ အခြားဓာတ်ပုံတစ်ပုံကို စမ်းကြည့်ပါ။</string>
+</resources>

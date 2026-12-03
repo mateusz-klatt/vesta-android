@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_on_device">在這部手機上讀取收據。</string>
+    <string name="take_receipt_photo">拍照</string>
+    <string name="pick_receipt_photo">選擇照片</string>
+    <string name="reading_receipt">正在讀取收據…</string>
+    <string name="recognized_text">辨識出的文字</string>
+    <string name="camera_unavailable">無法開啟相機。</string>
+    <string name="photo_picker_unavailable">無法開啟照片選擇器。</string>
+    <string name="receipt_no_text">找不到可辨識的文字。請靠近一些，拍一張更清晰的照片。</string>
+    <string name="receipt_unreadable">無法讀取這張照片。請試試其他照片。</string>
+</resources>
