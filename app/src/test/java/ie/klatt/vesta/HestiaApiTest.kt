@@ -51,7 +51,7 @@ class HestiaApiTest {
     @Test
     fun legacyLoginDiscoveryAndLogoutUseTheExpectedWireContract(): Unit = runBlocking {
         val transport = StubTransport(
-            HestiaResponse(200, """{"ok":true,"user":"viewer","token":"fake-session-token"}"""),
+            HestiaResponse(200, """{"ok":true,"user":"viewer","token":"fake-session-token","future":{"scope":[]}}"""),
             HestiaResponse(200, """{"user":"viewer","role":"viewer"}"""),
             HestiaResponse(200, """
                 {"devices":{},"summary":{"total":0,"confirmed":0,"unknown":0},
@@ -139,10 +139,16 @@ class HestiaApiTest {
         val api = HestiaApi(StubTransport(
             HestiaResponse(200, """{"ok":true,"user":"demo"}"""),
             HestiaResponse(200, """{"ok":true,"user":"demo","token":"fake-token\nextra"}"""),
+            HestiaResponse(200, """{"ok":"true","user":"demo","token":"fake-session-token"}"""),
+            HestiaResponse(200, """{"ok":true,"user":7,"token":"fake-session-token"}"""),
+            HestiaResponse(200, """{"ok":true,"user":"demo","token":7}"""),
             HestiaResponse(200, """{"summary":{"total":"2","unknown":0,"confirmed":2}}"""),
             HestiaResponse(200, "["),
         ))
 
+        assertFailure(HestiaFailureKind.InvalidResponse) { api.login(origin, "demo", "fake-password") }
+        assertFailure(HestiaFailureKind.InvalidResponse) { api.login(origin, "demo", "fake-password") }
+        assertFailure(HestiaFailureKind.InvalidResponse) { api.login(origin, "demo", "fake-password") }
         assertFailure(HestiaFailureKind.InvalidResponse) { api.login(origin, "demo", "fake-password") }
         assertFailure(HestiaFailureKind.InvalidResponse) { api.login(origin, "demo", "fake-password") }
         assertFailure(HestiaFailureKind.InvalidResponse) { api.discovery(origin) }
