@@ -61,7 +61,7 @@ internal class HestiaDevicePairingController(
             } catch (_: HestiaDeviceRequestFailure) {
                 null
             }
-            if (binding !== current || authorization?.canAddReceipt != true) return@launch
+            if (binding !== current || authorization == null) return@launch
             current.authorization = authorization
             current.needsSignIn = false
             current.message = null
@@ -72,7 +72,7 @@ internal class HestiaDevicePairingController(
 
     fun pair() {
         val current = binding ?: return
-        val authorization = current.authorization ?: return
+        val authorization = current.authorization?.takeIf { it.canAddReceipt } ?: return
         if (!mutableState.value.canPair) return
         mutate(current) {
             // Acquire the lease without a cancellation gap that could leak the open lock.
@@ -114,9 +114,16 @@ internal class HestiaDevicePairingController(
 
     fun unpair() {
         val current = binding ?: return
-        val credential = current.credential ?: return
-        if (current.authorization == null || current.attempt != HestiaPairingAttemptRead.Missing) return
+        val credential = current.ownedCredential ?: return
+        if (current.authorization == null) return
         mutate(current) {
+            val attempt = readAttempt(current)
+            current.attempt = attempt
+            if (binding !== current || attempt == HestiaPairingAttemptRead.Unavailable ||
+                (attempt is HestiaPairingAttemptRead.Pending && attempt.inFlight)
+            ) {
+                return@mutate
+            }
             try {
                 api.revoke(credential)
             } catch (failure: HestiaDeviceRequestFailure) {
@@ -170,6 +177,10 @@ internal class HestiaDevicePairingController(
         withContext(NonCancellable) {
             when (result) {
                 is HestiaDeviceExchangeResult.Issued -> install(current, result.credential, lease)
+                is HestiaDeviceExchangeResult.RejectedIssuance -> {
+                    current.problem = HestiaDevicePairingProblem.RequestRejected
+                    settleUnused(result.credential, lease)
+                }
                 is HestiaDeviceExchangeResult.Superseded -> settleUnused(result.credential, lease)
             }
         }
@@ -193,14 +204,14 @@ internal class HestiaDevicePairingController(
         when (store.saveIfEmpty(credential)) {
             HestiaDeviceCredentialSave.Saved -> {
                 if (binding === current) {
-                    current.credential = credential
+                    current.ownedCredential = credential
                     lease.clear()
                 } else {
                     settleUnused(credential, lease, clearStored = true)
                 }
             }
             HestiaDeviceCredentialSave.AlreadyInstalled -> {
-                if (binding === current) current.credential = credential
+                if (binding === current) current.ownedCredential = credential
                 lease.clear()
             }
             HestiaDeviceCredentialSave.DifferentCredential -> {
@@ -238,10 +249,11 @@ internal class HestiaDevicePairingController(
     }
 
     private suspend fun restore(current: Binding) {
-        current.credential = null
+        current.ownedCredential = null
         current.problem = when (val record = store.read(current.session.origin, current.session.user)) {
-            is HestiaDeviceCredentialRead.Found -> if (current.permits(record.credential)) {
-                current.credential = record.credential
+            is HestiaDeviceCredentialRead.Found -> if (current.owns(record.credential)) {
+                // Receipt grants govern use and issuance. This record remains revocable by its owner.
+                current.ownedCredential = record.credential
                 null
             } else {
                 HestiaDevicePairingProblem.Occupied
@@ -252,7 +264,7 @@ internal class HestiaDevicePairingController(
         }
         current.attempt = readAttempt(current)
         val marker = (current.attempt as? HestiaPairingAttemptRead.Pending)?.attempt
-        val credential = current.credential
+        val credential = current.ownedCredential
         if (binding === current && marker != null && credential != null && marker.matches(credential.tokenId)) {
             attemptStore.clearIfIdle(current.session.origin, current.session.user, marker)
             current.attempt = readAttempt(current)
@@ -279,8 +291,13 @@ internal class HestiaDevicePairingController(
         attemptStore.read(current.session.origin, current.session.user)
 
     private fun publish(current: Binding) {
-        if (binding !== current || current.authorization == null) return
-        val paired = current.credential != null
+        if (binding !== current) return
+        val authorization = current.authorization ?: return
+        val paired = current.ownedCredential != null
+        if (!paired && !authorization.canAddReceipt) {
+            mutableState.value = HestiaDevicePairingState()
+            return
+        }
         val status = if (paired) HestiaDevicePairingStatus.Paired else HestiaDevicePairingStatus.NotPaired
         val busy = current.key in mutations
         val problem = when (current.attempt) {
@@ -298,9 +315,9 @@ internal class HestiaDevicePairingController(
                 message = current.message,
                 accessGeneration = current.generation,
             ),
-            canPair = !paired && !busy && !current.needsSignIn && problem == null,
+            canPair = authorization.canAddReceipt && !paired && !busy && !current.needsSignIn && problem == null,
             problem = problem,
-            canResetAttempt = !paired && !busy && !current.needsSignIn &&
+            canResetAttempt = authorization.canAddReceipt && !paired && !busy && !current.needsSignIn &&
                 current.problem == null && (current.attempt as? HestiaPairingAttemptRead.Pending)?.inFlight == false,
         )
     }
@@ -308,16 +325,19 @@ internal class HestiaDevicePairingController(
     private class Binding(val session: HestiaSession, var generation: Long) {
         val key = CredentialScope(session.origin, session.user)
         var authorization: HestiaDeviceAuthorization? = null
-        var credential: HestiaDeviceCredential? = null
+        var ownedCredential: HestiaDeviceCredential? = null
         var attempt: HestiaPairingAttemptRead = HestiaPairingAttemptRead.Unavailable
         var problem: HestiaDevicePairingProblem? = null
         var needsSignIn = false
         @StringRes var message: Int? = null
 
+        fun owns(candidate: HestiaDeviceCredential): Boolean =
+            candidate.origin == session.origin && candidate.actor == session.user && candidate.token != session.bearerToken
+
         fun permits(candidate: HestiaDeviceCredential): Boolean =
-            authorization?.let {
+            owns(candidate) && authorization?.let {
                 it.admits(candidate) && "budget.receipts.add" in it.receiptGrants(candidate)
-            } == true && candidate.token != session.bearerToken
+            } == true
     }
 
     private data class CredentialScope(val origin: HestiaOrigin, val actor: String)
