@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="display_settings_title">সেটিংস</string>
+    <string name="display_settings_done">সম্পন্ন</string>
+    <string name="display_settings_server">সার্ভার</string>
+    <string name="display_settings_display">প্রদর্শন</string>
+    <string name="display_settings_temperature">তাপমাত্রা</string>
+    <string name="display_settings_celsius">সেলসিয়াস (°C)</string>
+    <string name="display_settings_fahrenheit">ফারেনহাইট (°F)</string>
+    <string name="display_settings_language">ভাষা</string>
+    <string name="display_settings_system">সিস্টেম</string>
+</resources>

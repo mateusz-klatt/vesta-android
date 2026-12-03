@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="display_settings_title">Ρυθμίσεις</string>
+    <string name="display_settings_done">Τέλος</string>
+    <string name="display_settings_server">Διακομιστής</string>
+    <string name="display_settings_display">Εμφάνιση</string>
+    <string name="display_settings_temperature">Θερμοκρασία</string>
+    <string name="display_settings_celsius">Κελσίου (°C)</string>
+    <string name="display_settings_fahrenheit">Φαρενάιτ (°F)</string>
+    <string name="display_settings_language">Γλώσσα</string>
+    <string name="display_settings_system">Σύστημα</string>
+</resources>

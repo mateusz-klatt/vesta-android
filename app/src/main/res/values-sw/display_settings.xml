@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="display_settings_title">Mipangilio</string>
+    <string name="display_settings_done">Imekamilika</string>
+    <string name="display_settings_server">Seva</string>
+    <string name="display_settings_display">Onyesho</string>
+    <string name="display_settings_temperature">Halijoto</string>
+    <string name="display_settings_celsius">Selsiasi (°C)</string>
+    <string name="display_settings_fahrenheit">Fahrenhaiti (°F)</string>
+    <string name="display_settings_language">Lugha</string>
+    <string name="display_settings_system">Mfumo</string>
+</resources>

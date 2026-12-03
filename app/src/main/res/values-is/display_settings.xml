@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="display_settings_title">Stillingar</string>
+    <string name="display_settings_done">Lokið</string>
+    <string name="display_settings_server">Þjónn</string>
+    <string name="display_settings_display">Birting</string>
+    <string name="display_settings_temperature">Hitastig</string>
+    <string name="display_settings_celsius">Celsíus (°C)</string>
+    <string name="display_settings_fahrenheit">Fahrenheit (°F)</string>
+    <string name="display_settings_language">Tungumál</string>
+    <string name="display_settings_system">Kerfi</string>
+</resources>

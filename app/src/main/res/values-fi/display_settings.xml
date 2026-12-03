@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="display_settings_title">Asetukset</string>
+    <string name="display_settings_done">Valmis</string>
+    <string name="display_settings_server">Palvelin</string>
+    <string name="display_settings_display">Näyttö</string>
+    <string name="display_settings_temperature">Lämpötila</string>
+    <string name="display_settings_celsius">Celsius (°C)</string>
+    <string name="display_settings_fahrenheit">Fahrenheit (°F)</string>
+    <string name="display_settings_language">Kieli</string>
+    <string name="display_settings_system">Järjestelmä</string>
+</resources>

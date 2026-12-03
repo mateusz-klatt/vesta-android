@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="display_settings_title">Iestatījumi</string>
+    <string name="display_settings_done">Gatavs</string>
+    <string name="display_settings_server">Serveris</string>
+    <string name="display_settings_display">Displejs</string>
+    <string name="display_settings_temperature">Temperatūra</string>
+    <string name="display_settings_celsius">Celsijs (°C)</string>
+    <string name="display_settings_fahrenheit">Fārenheits (°F)</string>
+    <string name="display_settings_language">Valoda</string>
+    <string name="display_settings_system">Sistēma</string>
+</resources>

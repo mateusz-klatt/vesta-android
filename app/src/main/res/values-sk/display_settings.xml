@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="display_settings_title">Nastavenia</string>
+    <string name="display_settings_done">Hotovo</string>
+    <string name="display_settings_server">Server</string>
+    <string name="display_settings_display">Zobrazenie</string>
+    <string name="display_settings_temperature">Teplota</string>
+    <string name="display_settings_celsius">Celzia (°C)</string>
+    <string name="display_settings_fahrenheit">Fahrenheit (°F)</string>
+    <string name="display_settings_language">Jazyk</string>
+    <string name="display_settings_system">Systém</string>
+</resources>

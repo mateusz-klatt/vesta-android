@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="display_settings_title">Настройки</string>
+    <string name="display_settings_done">Готово</string>
+    <string name="display_settings_server">Сервер</string>
+    <string name="display_settings_display">Отображение</string>
+    <string name="display_settings_temperature">Температура</string>
+    <string name="display_settings_celsius">Цельсий (°C)</string>
+    <string name="display_settings_fahrenheit">Фаренгейт (°F)</string>
+    <string name="display_settings_language">Язык</string>
+    <string name="display_settings_system">Система</string>
+</resources>

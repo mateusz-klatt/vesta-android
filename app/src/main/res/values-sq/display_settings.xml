@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="display_settings_title">Cilësimet</string>
+    <string name="display_settings_done">U krye</string>
+    <string name="display_settings_server">Serveri</string>
+    <string name="display_settings_display">Shfaqja</string>
+    <string name="display_settings_temperature">Temperatura</string>
+    <string name="display_settings_celsius">Celsius (°C)</string>
+    <string name="display_settings_fahrenheit">Fahrenheit (°F)</string>
+    <string name="display_settings_language">Gjuha</string>
+    <string name="display_settings_system">Sistemi</string>
+</resources>

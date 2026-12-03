@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="display_settings_title">Cài đặt</string>
+    <string name="display_settings_done">Xong</string>
+    <string name="display_settings_server">Máy chủ</string>
+    <string name="display_settings_display">Hiển thị</string>
+    <string name="display_settings_temperature">Nhiệt độ</string>
+    <string name="display_settings_celsius">Độ C (°C)</string>
+    <string name="display_settings_fahrenheit">Độ F (°F)</string>
+    <string name="display_settings_language">Ngôn ngữ</string>
+    <string name="display_settings_system">Hệ thống</string>
+</resources>

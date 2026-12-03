@@ -25,7 +25,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -38,6 +37,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +61,23 @@ internal fun HestiaConnectionScreen(
     onReceipts: () -> Unit,
 ) {
     val state by viewModel.ui.collectAsState()
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    val home = state.page as? HestiaConnectionPage.Home
+    if (showSettings && home != null) {
+        DisplaySettingsScreen(
+            page = home,
+            onDone = { showSettings = false },
+            onChangeServer = {
+                showSettings = false
+                viewModel.changeServer()
+            },
+            onSignOut = {
+                showSettings = false
+                viewModel.signOut()
+            },
+        )
+        return
+    }
     Scaffold { insets ->
         Box(
             modifier = Modifier.fillMaxSize().padding(insets).imePadding(),
@@ -113,6 +130,9 @@ internal fun HestiaConnectionScreen(
                                 viewModel.watchHome()
                             }
                         }
+                        TextButton(onClick = { showSettings = true }, modifier = Modifier.align(Alignment.End)) {
+                            Text(stringResource(R.string.display_settings_title))
+                        }
                         HomeSummary(page)
                         TextButton(onClick = viewModel::refreshHome, enabled = !state.isBusy) {
                             Text(stringResource(R.string.hestia_refresh_home))
@@ -122,20 +142,6 @@ internal fun HestiaConnectionScreen(
                             switchEnabled = page.identity.allowsSwitchControl && !state.switchControlDenied && !state.isBusy,
                             onSwitch = viewModel::setSwitch,
                         )
-                        OutlinedButton(onClick = viewModel::signOut, modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                stringResource(
-                                    if (page.identity is HestiaIdentity.User) {
-                                        R.string.hestia_sign_out
-                                    } else {
-                                        R.string.hestia_disconnect
-                                    },
-                                ),
-                            )
-                        }
-                        TextButton(onClick = viewModel::changeServer) {
-                            Text(stringResource(R.string.hestia_change_server))
-                        }
                     }
                 }
                 if (state.isBusy && state.page !is HestiaConnectionPage.Home) {

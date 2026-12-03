@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="display_settings_title">הגדרות</string>
+    <string name="display_settings_done">סיום</string>
+    <string name="display_settings_server">שרת</string>
+    <string name="display_settings_display">תצוגה</string>
+    <string name="display_settings_temperature">טמפרטורה</string>
+    <string name="display_settings_celsius">צלזיוס (°C)</string>
+    <string name="display_settings_fahrenheit">פרנהייט (°F)</string>
+    <string name="display_settings_language">שפה</string>
+    <string name="display_settings_system">מערכת</string>
+</resources>

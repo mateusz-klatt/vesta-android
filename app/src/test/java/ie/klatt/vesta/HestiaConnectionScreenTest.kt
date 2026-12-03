@@ -13,6 +13,7 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import kotlinx.coroutines.CompletableDeferred
@@ -119,7 +120,8 @@ class HestiaConnectionScreenTest {
         node(R.string.hestia_unknown, 1).assertIsDisplayed()
         node(R.string.hestia_mode, "home").assertIsDisplayed()
         node(R.string.hestia_unauthorized).assertDoesNotExist()
-        node(R.string.hestia_sign_out).performClick()
+        node(R.string.display_settings_title).performScrollTo().performClick()
+        node(R.string.hestia_sign_out).performScrollTo().performClick()
 
         field(R.string.hestia_username).assertIsDisplayed()
         node(R.string.hestia_sign_in).assertIsNotEnabled()
@@ -149,7 +151,8 @@ class HestiaConnectionScreenTest {
         node(R.string.hestia_auth_off).assertIsDisplayed()
         node(R.string.hestia_device_total, 1).assertIsDisplayed()
         node(R.string.hestia_mode, "home").assertIsDisplayed()
-        node(R.string.hestia_disconnect).performClick()
+        node(R.string.display_settings_title).performScrollTo().performClick()
+        node(R.string.hestia_disconnect).performScrollTo().performClick()
 
         field(R.string.hestia_server_address).assertIsDisplayed()
         node(R.string.hestia_connect).performClick()

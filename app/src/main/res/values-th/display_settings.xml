@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="display_settings_title">การตั้งค่า</string>
+    <string name="display_settings_done">เสร็จสิ้น</string>
+    <string name="display_settings_server">เซิร์ฟเวอร์</string>
+    <string name="display_settings_display">การแสดงผล</string>
+    <string name="display_settings_temperature">อุณหภูมิ</string>
+    <string name="display_settings_celsius">เซลเซียส (°C)</string>
+    <string name="display_settings_fahrenheit">ฟาเรนไฮต์ (°F)</string>
+    <string name="display_settings_language">ภาษา</string>
+    <string name="display_settings_system">ระบบ</string>
+</resources>

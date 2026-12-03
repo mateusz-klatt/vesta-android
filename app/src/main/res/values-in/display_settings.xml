@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="display_settings_title">Pengaturan</string>
+    <string name="display_settings_done">Selesai</string>
+    <string name="display_settings_server">Server</string>
+    <string name="display_settings_display">Tampilan</string>
+    <string name="display_settings_temperature">Suhu</string>
+    <string name="display_settings_celsius">Celsius (°C)</string>
+    <string name="display_settings_fahrenheit">Fahrenheit (°F)</string>
+    <string name="display_settings_language">Bahasa</string>
+    <string name="display_settings_system">Sistem</string>
+</resources>

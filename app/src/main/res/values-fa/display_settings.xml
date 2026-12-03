@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="display_settings_title">تنظیمات</string>
+    <string name="display_settings_done">انجام شد</string>
+    <string name="display_settings_server">سرور</string>
+    <string name="display_settings_display">نمایش</string>
+    <string name="display_settings_temperature">دما</string>
+    <string name="display_settings_celsius">سلسیوس (°C)</string>
+    <string name="display_settings_fahrenheit">فارنهایت (°F)</string>
+    <string name="display_settings_language">زبان</string>
+    <string name="display_settings_system">سیستم</string>
+</resources>
