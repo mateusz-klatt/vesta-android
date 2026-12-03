@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Vesta</string>
+    <string name="scan_on_device">Read a receipt on this phone.</string>
+    <string name="take_receipt_photo">Take a photo</string>
+    <string name="pick_receipt_photo">Choose a photo</string>
+    <string name="reading_receipt">Reading the receipt…</string>
+    <string name="recognized_text">Recognized text</string>
+    <string name="camera_unavailable">Could not open the camera.</string>
+    <string name="photo_picker_unavailable">Could not open the photo picker.</string>
+    <string name="receipt_no_text">No readable text. Try a closer, sharper photo.</string>
+    <string name="receipt_unreadable">Could not read this photo. Try a different one.</string>
+</resources>
