@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_sensor_door">Pintu</string>
+    <string name="hestia_sensor_motion_detector">Penderia gerakan</string>
+    <string name="hestia_sensor_leak_detector">Penderia kebocoran air</string>
+    <string name="hestia_sensor_smoke_detector">Penderia asap</string>
+    <string name="hestia_sensor_unknown">Tidak diketahui</string>
+    <string name="hestia_sensor_open">Terbuka</string>
+    <string name="hestia_sensor_closed">Tertutup</string>
+    <string name="hestia_sensor_motion">gerakan</string>
+    <string name="hestia_sensor_no_motion">tiada gerakan</string>
+    <string name="hestia_climate_crib">Katil bayi</string>
+    <string name="hestia_climate_outdoor">Luar rumah</string>
+    <string name="hestia_climate_low_battery">Bateri lemah</string>
+</resources>

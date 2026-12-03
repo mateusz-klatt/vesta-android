@@ -193,9 +193,12 @@ internal fun HestiaConnectionScreen(
                             Text(stringResource(R.string.hestia_refresh_home))
                         }
                         page.summary?.let { summary ->
+                            val context = LocalContext.current
+                            val temperatureScale = remember(context) { DisplaySettings(context).temperature }
                             val controlEnabled = page.identity.allowsSwitchControl &&
                                 !state.switchControlDenied && !state.isBusy
                             key(page.origin) {
+                                summary.climate?.let { HestiaClimateHeader(it, temperatureScale) }
                                 HestiaHomeScenes(
                                     summary = summary,
                                     enabled = controlEnabled,
@@ -204,6 +207,7 @@ internal fun HestiaConnectionScreen(
                                 )
                                 HomeRooms(
                                     rooms = summary.rooms,
+                                    temperatureScale = temperatureScale,
                                     controlEnabled = controlEnabled,
                                     onSwitch = viewModel::setSwitch,
                                     onBlindPosition = viewModel::setBlindPosition,
@@ -289,6 +293,7 @@ private fun HomeSummary(page: HestiaConnectionPage.Home) {
 @Composable
 private fun HomeRooms(
     rooms: List<HestiaRoom>,
+    temperatureScale: TemperatureScale,
     controlEnabled: Boolean,
     onSwitch: (String, Int?, Boolean) -> Unit,
     onBlindPosition: (String, Int) -> Unit,
@@ -297,8 +302,6 @@ private fun HomeRooms(
 ) {
     if (rooms.isEmpty()) return
     val unassigned = stringResource(R.string.hestia_no_room)
-    val context = LocalContext.current
-    val temperatureScale = remember(context) { DisplaySettings(context).temperature }
     val locale = LocalConfiguration.current.locales[0]
     val sorted = remember(rooms, unassigned, locale) {
         val collator = Collator.getInstance(locale)
@@ -316,6 +319,7 @@ private fun HomeRooms(
                 val blindLevel = device.blindLevel
                 val aggregateState = device.aggregateSwitchState
                 val thermostat = device.thermostat
+                val sensor = device.sensor
                 if (thermostat != null) {
                     key(device.node) {
                         HestiaThermostatRow(
@@ -337,6 +341,8 @@ private fun HomeRooms(
                     DeviceSwitch(label, checked = aggregateState, enabled = controlEnabled) {
                         onSwitch(device.node, null, it)
                     }
+                } else if (sensor != null) {
+                    HestiaSensorRow(label, sensor, temperatureScale)
                 } else {
                     Text(label)
                     if (device.switchNode != null) {

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_sensor_door">दरवाज़ा</string>
+    <string name="hestia_sensor_motion_detector">मोशन सेंसर</string>
+    <string name="hestia_sensor_leak_detector">पानी रिसाव सेंसर</string>
+    <string name="hestia_sensor_smoke_detector">धुआँ सेंसर</string>
+    <string name="hestia_sensor_unknown">अज्ञात</string>
+    <string name="hestia_sensor_open">खुला</string>
+    <string name="hestia_sensor_closed">बंद</string>
+    <string name="hestia_sensor_motion">हलचल</string>
+    <string name="hestia_sensor_no_motion">कोई हलचल नहीं</string>
+    <string name="hestia_climate_crib">शिशु का पालना</string>
+    <string name="hestia_climate_outdoor">बाहर</string>
+    <string name="hestia_climate_low_battery">बैटरी कम है</string>
+</resources>

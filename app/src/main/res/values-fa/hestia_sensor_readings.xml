@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_sensor_door">در</string>
+    <string name="hestia_sensor_motion_detector">حسگر حرکت</string>
+    <string name="hestia_sensor_leak_detector">حسگر نشتی آب</string>
+    <string name="hestia_sensor_smoke_detector">حسگر دود</string>
+    <string name="hestia_sensor_unknown">ناشناخته</string>
+    <string name="hestia_sensor_open">باز</string>
+    <string name="hestia_sensor_closed">بسته</string>
+    <string name="hestia_sensor_motion">حرکت</string>
+    <string name="hestia_sensor_no_motion">بدون حرکت</string>
+    <string name="hestia_climate_crib">تخت نوزاد</string>
+    <string name="hestia_climate_outdoor">بیرون</string>
+    <string name="hestia_climate_low_battery">شارژ باتری کم است</string>
+</resources>

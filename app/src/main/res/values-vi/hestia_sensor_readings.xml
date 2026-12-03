@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_sensor_door">Cửa</string>
+    <string name="hestia_sensor_motion_detector">Cảm biến chuyển động</string>
+    <string name="hestia_sensor_leak_detector">Cảm biến rò rỉ nước</string>
+    <string name="hestia_sensor_smoke_detector">Cảm biến khói</string>
+    <string name="hestia_sensor_unknown">Không xác định</string>
+    <string name="hestia_sensor_open">Mở</string>
+    <string name="hestia_sensor_closed">Đã đóng</string>
+    <string name="hestia_sensor_motion">chuyển động</string>
+    <string name="hestia_sensor_no_motion">không có chuyển động</string>
+    <string name="hestia_climate_crib">Cũi em bé</string>
+    <string name="hestia_climate_outdoor">Ngoài trời</string>
+    <string name="hestia_climate_low_battery">Pin yếu</string>
+</resources>

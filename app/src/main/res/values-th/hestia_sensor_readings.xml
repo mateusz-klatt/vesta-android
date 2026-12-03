@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_sensor_door">ประตู</string>
+    <string name="hestia_sensor_motion_detector">เซ็นเซอร์ตรวจจับการเคลื่อนไหว</string>
+    <string name="hestia_sensor_leak_detector">เซ็นเซอร์น้ำรั่ว</string>
+    <string name="hestia_sensor_smoke_detector">เซ็นเซอร์ควัน</string>
+    <string name="hestia_sensor_unknown">ไม่ทราบ</string>
+    <string name="hestia_sensor_open">เปิด</string>
+    <string name="hestia_sensor_closed">ปิด</string>
+    <string name="hestia_sensor_motion">มีการเคลื่อนไหว</string>
+    <string name="hestia_sensor_no_motion">ไม่มีการเคลื่อนไหว</string>
+    <string name="hestia_climate_crib">เตียงเด็ก</string>
+    <string name="hestia_climate_outdoor">กลางแจ้ง</string>
+    <string name="hestia_climate_low_battery">แบตเตอรี่ต่ำ</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_sensor_door">Durys</string>
+    <string name="hestia_sensor_motion_detector">Judesio jutiklis</string>
+    <string name="hestia_sensor_leak_detector">Vandens nuotėkio jutiklis</string>
+    <string name="hestia_sensor_smoke_detector">Dūmų jutiklis</string>
+    <string name="hestia_sensor_unknown">Nežinoma</string>
+    <string name="hestia_sensor_open">Atidaryta</string>
+    <string name="hestia_sensor_closed">Uždaryta</string>
+    <string name="hestia_sensor_motion">judesys</string>
+    <string name="hestia_sensor_no_motion">nėra judesio</string>
+    <string name="hestia_climate_crib">Kūdikio lovelė</string>
+    <string name="hestia_climate_outdoor">Lauke</string>
+    <string name="hestia_climate_low_battery">Senka baterija</string>
+</resources>

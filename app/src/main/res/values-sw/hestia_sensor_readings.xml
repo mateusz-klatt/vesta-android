@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_sensor_door">Mlango</string>
+    <string name="hestia_sensor_motion_detector">Kihisi cha mwendo</string>
+    <string name="hestia_sensor_leak_detector">Kihisi cha uvujaji wa maji</string>
+    <string name="hestia_sensor_smoke_detector">Kihisi cha moshi</string>
+    <string name="hestia_sensor_unknown">Haijulikani</string>
+    <string name="hestia_sensor_open">Wazi</string>
+    <string name="hestia_sensor_closed">Imefungwa</string>
+    <string name="hestia_sensor_motion">mwendo</string>
+    <string name="hestia_sensor_no_motion">hakuna mwendo</string>
+    <string name="hestia_climate_crib">Kitanda cha mtoto</string>
+    <string name="hestia_climate_outdoor">Nje</string>
+    <string name="hestia_climate_low_battery">Betri ina chaji kidogo</string>
+</resources>
