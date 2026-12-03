@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hestia_budget_transactions_title">取引</string>
+    <string name="hestia_budget_transactions_title">計上済みの取引</string>
+    <string name="hestia_budget_transactions_booking_date">計上日基準</string>
     <string name="hestia_budget_transactions_empty">取引なし</string>
     <string name="hestia_budget_transactions_next_page">さらに読み込む</string>
     <string name="hestia_budget_transactions_row">取引</string>

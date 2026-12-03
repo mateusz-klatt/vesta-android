@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hestia_budget_transactions_title">লেনদেনসমূহ</string>
+    <string name="hestia_budget_transactions_title">হিসাবে নথিভুক্ত লেনদেন</string>
+    <string name="hestia_budget_transactions_booking_date">নথিভুক্তির তারিখ অনুযায়ী</string>
     <string name="hestia_budget_transactions_empty">লেনদেন নেই</string>
     <string name="hestia_budget_transactions_next_page">আরও লোড করুন</string>
     <string name="hestia_budget_transactions_row">লেনদেন</string>

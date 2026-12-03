@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hestia_budget_transactions_title">Գործարքներ</string>
+    <string name="hestia_budget_transactions_title">Հաշվառված գործարքներ</string>
+    <string name="hestia_budget_transactions_booking_date">Ըստ հաշվառման ամսաթվի</string>
     <string name="hestia_budget_transactions_empty">Գործարքներ չկան</string>
     <string name="hestia_budget_transactions_next_page">Բեռնել ավելին</string>
     <string name="hestia_budget_transactions_row">Գործարք</string>

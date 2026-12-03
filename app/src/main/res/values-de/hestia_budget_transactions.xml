@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hestia_budget_transactions_title">Transaktionen</string>
+    <string name="hestia_budget_transactions_title">Gebuchte Umsätze</string>
+    <string name="hestia_budget_transactions_booking_date">Nach Buchungsdatum</string>
     <string name="hestia_budget_transactions_empty">Keine Transaktionen</string>
     <string name="hestia_budget_transactions_next_page">Mehr laden</string>
     <string name="hestia_budget_transactions_row">Transaktion</string>

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hestia_budget_transactions_title">Συναλλαγές</string>
+    <string name="hestia_budget_transactions_title">Καταχωρισμένες συναλλαγές</string>
+    <string name="hestia_budget_transactions_booking_date">Κατά ημερομηνία καταχώρισης</string>
     <string name="hestia_budget_transactions_empty">Δεν υπάρχουν συναλλαγές</string>
     <string name="hestia_budget_transactions_next_page">Φόρτωση περισσότερων</string>
     <string name="hestia_budget_transactions_row">Συναλλαγή</string>

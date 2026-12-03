@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hestia_budget_transactions_title">Операції</string>
+    <string name="hestia_budget_transactions_title">Проведені операції</string>
+    <string name="hestia_budget_transactions_booking_date">За датою проведення</string>
     <string name="hestia_budget_transactions_empty">Немає операцій</string>
     <string name="hestia_budget_transactions_next_page">Завантажити ще</string>
     <string name="hestia_budget_transactions_row">Операція</string>

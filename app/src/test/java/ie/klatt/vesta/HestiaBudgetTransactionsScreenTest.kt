@@ -58,6 +58,7 @@ class HestiaBudgetTransactionsScreenTest {
             }
         }
         compose.onNodeWithText("Uncategorised").assertIsDisplayed()
+        compose.onNodeWithText("By booking date").assertIsDisplayed()
         compose.onNodeWithText("Fixture payee").assertIsDisplayed()
         compose.onNodeWithText("Fixture detail").assertIsDisplayed()
         compose.onNodeWithText("2026-03-10").assertExists()
@@ -84,7 +85,8 @@ class HestiaBudgetTransactionsScreenTest {
         compose.setContent {
             MaterialTheme { HestiaBudgetTransactionsCard(state.value, {}, {}) }
         }
-        compose.onNodeWithText("Transactions").assertIsDisplayed()
+        compose.onNodeWithText("Booked transactions").assertIsDisplayed()
+        compose.onNodeWithText("By booking date").assertIsDisplayed()
         compose.onNode(SemanticsMatcher.expectValue(
             SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate,
         )).assertIsDisplayed()
@@ -94,6 +96,27 @@ class HestiaBudgetTransactionsScreenTest {
         }
         compose.onNodeWithText("No transactions").assertIsDisplayed()
         compose.onNodeWithText("0").assertIsDisplayed()
+    }
+
+    @Test
+    fun categoryListUsesBookingBasisAcrossTheMonthBoundary() {
+        val query = TransactionQuery.copy(category = HestiaBudgetTransactionCategory("fixture-groceries", "Fixture category"))
+        val row = transaction("boundary").copy(
+            details = "Purchase: 2026-02-28",
+            bookingDate = LocalDate.of(2026, 3, 1),
+        )
+        compose.setContent {
+            MaterialTheme {
+                HestiaBudgetTransactionsScreen(
+                    HestiaBudgetTransactionsUi(query, listOf(row), filteredTotal = 1, loading = null),
+                    onLoadMore = {}, onRetry = {}, onRefresh = {}, onClose = {},
+                )
+            }
+        }
+        compose.onNodeWithText("Fixture category").assertIsDisplayed()
+        compose.onNodeWithText("By booking date").assertIsDisplayed()
+        compose.onNodeWithText("2026-03-01").assertIsDisplayed()
+        compose.onNodeWithText("Purchase: 2026-02-28").assertIsDisplayed()
     }
 }
 

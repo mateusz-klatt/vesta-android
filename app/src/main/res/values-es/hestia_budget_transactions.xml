@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hestia_budget_transactions_title">Transacciones</string>
+    <string name="hestia_budget_transactions_title">Transacciones contabilizadas</string>
+    <string name="hestia_budget_transactions_booking_date">Por fecha de contabilización</string>
     <string name="hestia_budget_transactions_empty">Sin transacciones</string>
     <string name="hestia_budget_transactions_next_page">Cargar más</string>
     <string name="hestia_budget_transactions_row">Transacción</string>

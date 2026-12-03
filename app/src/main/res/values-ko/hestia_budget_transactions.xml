@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hestia_budget_transactions_title">거래 내역</string>
+    <string name="hestia_budget_transactions_title">장부에 반영된 거래</string>
+    <string name="hestia_budget_transactions_booking_date">거래 반영일 기준</string>
     <string name="hestia_budget_transactions_empty">거래 없음</string>
     <string name="hestia_budget_transactions_next_page">더 불러오기</string>
     <string name="hestia_budget_transactions_row">거래</string>

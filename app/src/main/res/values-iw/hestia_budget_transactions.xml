@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hestia_budget_transactions_title">עסקאות</string>
+    <string name="hestia_budget_transactions_title">עסקאות שנרשמו בחשבון</string>
+    <string name="hestia_budget_transactions_booking_date">לפי תאריך הרישום בחשבון</string>
     <string name="hestia_budget_transactions_empty">אין עסקאות</string>
     <string name="hestia_budget_transactions_next_page">טעינה נוספת</string>
     <string name="hestia_budget_transactions_row">עסקה</string>

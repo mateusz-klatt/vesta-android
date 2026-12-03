@@ -95,6 +95,7 @@ internal fun HestiaBudgetTransactionsScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                item { BudgetBookingDateCaption() }
                 itemsIndexed(state.transactions, key = { _, row -> row.id }) { index, transaction ->
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (index > 0) HorizontalDivider()
@@ -110,17 +111,25 @@ internal fun HestiaBudgetTransactionsScreen(
 @Composable
 private fun BudgetTransactionsTitle(filteredTotal: Int?) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            stringResource(R.string.hestia_budget_transactions_title),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.weight(1f).semantics { heading() },
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                stringResource(R.string.hestia_budget_transactions_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() },
+            )
+            BudgetBookingDateCaption()
+        }
         if (filteredTotal != null) {
             val locale = LocalLocale.current.platformLocale
             val total = remember(locale, filteredTotal) { NumberFormat.getIntegerInstance(locale).format(filteredTotal) }
             Text(total, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+@Composable
+private fun BudgetBookingDateCaption() {
+    BudgetTransactionCaption(stringResource(R.string.hestia_budget_transactions_booking_date))
 }
 
 @Composable

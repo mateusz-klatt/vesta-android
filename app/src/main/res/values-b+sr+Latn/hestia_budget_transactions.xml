@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hestia_budget_transactions_title">Transakcije</string>
+    <string name="hestia_budget_transactions_title">Proknjižene transakcije</string>
+    <string name="hestia_budget_transactions_booking_date">Prema datumu knjiženja</string>
     <string name="hestia_budget_transactions_empty">Nema transakcija</string>
     <string name="hestia_budget_transactions_next_page">Učitaj još</string>
     <string name="hestia_budget_transactions_row">Transakcija</string>
