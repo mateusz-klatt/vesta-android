@@ -13,19 +13,21 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,6 +46,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SAVED_STATE_REGISTRY_OWNER_KEY
 import androidx.lifecycle.SavedStateViewModelFactory
@@ -90,6 +93,7 @@ class MainActivity : ComponentActivity() {
                         state = scan.ui,
                         onCamera = ::openCamera,
                         onPhotoPicker = ::openPhotoPicker,
+                        onEditText = scan::editText,
                         onHestia = { showHestia = true },
                     )
                 }
@@ -125,10 +129,11 @@ private fun ReceiptScreen(
     onCamera: () -> Unit,
     onPhotoPicker: () -> Unit,
     onHestia: () -> Unit,
+    onEditText: (String) -> Unit,
 ) {
     Scaffold { insets ->
         Box(
-            modifier = Modifier.fillMaxSize().padding(insets),
+            modifier = Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding(),
             contentAlignment = Alignment.TopCenter,
         ) {
             Column(
@@ -173,16 +178,20 @@ private fun ReceiptScreen(
                     )
                 }
                 state.text?.let { text ->
-                    Text(stringResource(R.string.recognized_text), style = MaterialTheme.typography.titleMedium)
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        SelectionContainer {
-                            Text(
-                                text = text,
-                                modifier = Modifier.padding(16.dp),
-                                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                            )
-                        }
-                    }
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = onEditText,
+                        enabled = !state.isBusy,
+                        label = { Text(stringResource(R.string.recognized_text)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 5,
+                        maxLines = 12,
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.None,
+                            autoCorrectEnabled = false,
+                        ),
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                    )
                 }
             }
         }
