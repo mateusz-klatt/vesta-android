@@ -68,6 +68,8 @@ internal fun HestiaConnectionScreen(
     val pairing = viewModel.devicePairing?.state?.collectAsState()?.value
     val inbox by viewModel.receiptInbox.ui.collectAsState()
     val budget by viewModel.budget.ui.collectAsState()
+    val budgetTransactions by viewModel.budget.transactions.ui.collectAsState()
+    val budgetCategory by viewModel.budget.categoryTransactions.ui.collectAsState()
     LaunchedEffect(pairing) {
         viewModel.receiptInbox.bind()
         viewModel.budget.bind()
@@ -88,6 +90,16 @@ internal fun HestiaConnectionScreen(
             }
         }
         if (pairing?.canReadNativeBudget == true && viewModel.budget.hasCurrentScope()) {
+            budgetCategory?.let { screen ->
+                HestiaBudgetTransactionsScreen(
+                    state = screen,
+                    onLoadMore = viewModel.budget.categoryTransactions::loadMore,
+                    onRetry = viewModel.budget.categoryTransactions::retry,
+                    onRefresh = viewModel.budget.categoryTransactions::refresh,
+                    onClose = viewModel.budget.categoryTransactions::close,
+                )
+                return
+            }
             budget?.let { screen ->
                 HestiaBudgetScreen(
                     state = screen,
@@ -96,6 +108,16 @@ internal fun HestiaConnectionScreen(
                     onSelectCurrency = viewModel.budget::selectCurrency,
                     onRefresh = viewModel.budget::refresh,
                     onClose = viewModel.budget::close,
+                    onCategory = viewModel.budget::openCategory,
+                    transactions = {
+                        budgetTransactions?.let { page ->
+                            HestiaBudgetTransactionsCard(
+                                state = page,
+                                onLoadMore = viewModel.budget.transactions::loadMore,
+                                onRetry = viewModel.budget.transactions::retry,
+                            )
+                        }
+                    },
                 )
                 return
             }

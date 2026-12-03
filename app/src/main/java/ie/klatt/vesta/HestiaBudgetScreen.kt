@@ -4,6 +4,7 @@ import android.icu.text.DateFormat
 import android.icu.util.TimeZone
 import android.icu.util.ULocale
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -87,6 +88,8 @@ internal fun HestiaBudgetScreen(
     onSelectCurrency: (String) -> Unit,
     onRefresh: () -> Unit,
     onClose: () -> Unit,
+    onCategory: ((HestiaBudgetCategory) -> Unit)? = null,
+    transactions: @Composable () -> Unit = {},
 ) {
     BackHandler(onBack = onClose)
     Scaffold(
@@ -109,7 +112,9 @@ internal fun HestiaBudgetScreen(
                 onRefresh = onRefresh,
                 modifier = body,
             ) {
-                MonthlyBudget(content.monthly, state.canGoNext, onPreviousMonth, onNextMonth, onSelectCurrency)
+                MonthlyBudget(
+                    content.monthly, state.canGoNext, onPreviousMonth, onNextMonth, onSelectCurrency, onCategory, transactions,
+                )
             }
             is HestiaBudgetContent.Failed -> Box(body.padding(24.dp), contentAlignment = Alignment.Center) {
                 BudgetStatus(content, onRefresh)
@@ -125,6 +130,8 @@ private fun MonthlyBudget(
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onSelectCurrency: (String) -> Unit,
+    onCategory: ((HestiaBudgetCategory) -> Unit)?,
+    transactions: @Composable () -> Unit,
 ) {
     val locale = LocalLocale.current.platformLocale
     val formats = remember(locale, monthly.currency) { BudgetFormats(locale, monthly.currency) }
@@ -140,7 +147,8 @@ private fun MonthlyBudget(
         }
         item { BudgetSummaryCard(monthly.summary, formats) }
         monthly.pace?.let { pace -> item { BudgetPaceCard(pace, formats) } }
-        item { BudgetCategoryCard(monthly.categories, formats) }
+        item { BudgetCategoryCard(monthly.categories, formats, onCategory) }
+        item { transactions() }
         monthly.ledgerAsOf?.let { stamp ->
             item {
                 BudgetLabeledValue(R.string.hestia_budget_data_as_of, formats.dateTime.format(Date.from(stamp)))
@@ -258,7 +266,11 @@ private fun BudgetPaceCard(pace: HestiaBudgetPace, formats: BudgetFormats) {
 }
 
 @Composable
-private fun BudgetCategoryCard(categories: List<HestiaBudgetCategory>, formats: BudgetFormats) {
+private fun BudgetCategoryCard(
+    categories: List<HestiaBudgetCategory>,
+    formats: BudgetFormats,
+    onCategory: ((HestiaBudgetCategory) -> Unit)?,
+) {
     BudgetCard {
         Text(
             stringResource(R.string.hestia_budget_categories),
@@ -270,17 +282,19 @@ private fun BudgetCategoryCard(categories: List<HestiaBudgetCategory>, formats: 
         }
         categories.forEachIndexed { index, category ->
             if (index > 0) HorizontalDivider()
-            BudgetCategoryRow(category, formats)
+            val onClick = onCategory?.takeUnless { category.isOneOff }?.let { { it(category) } }
+            BudgetCategoryRow(category, formats, onClick)
         }
     }
 }
 
 @Composable
-private fun BudgetCategoryRow(category: HestiaBudgetCategory, formats: BudgetFormats) {
+private fun BudgetCategoryRow(category: HestiaBudgetCategory, formats: BudgetFormats, onClick: (() -> Unit)?) {
     val limit = category.limit
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     val progressColor = if (limit?.isOver == true) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val modifier = Modifier.fillMaxWidth().let { if (onClick == null) it else it.clickable(onClick = onClick) }
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             category.colorHue?.let { hue ->
                 Box(Modifier.size(8.dp).background(Color.hsv(hue.toFloat(), 0.65f, 0.85f), CircleShape))

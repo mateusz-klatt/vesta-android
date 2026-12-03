@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_transactions_title">Transaksione të kontabilizuara</string>
+    <string name="hestia_budget_transactions_booking_date">Sipas datës së kontabilizimit</string>
+    <string name="hestia_budget_transactions_empty">Pa transaksione</string>
+    <string name="hestia_budget_transactions_next_page">Ngarko më shumë</string>
+    <string name="hestia_budget_transactions_row">Transaksioni</string>
+</resources>

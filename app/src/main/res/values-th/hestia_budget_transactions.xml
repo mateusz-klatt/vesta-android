@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_transactions_title">รายการที่บันทึกบัญชีแล้ว</string>
+    <string name="hestia_budget_transactions_booking_date">ตามวันที่บันทึกบัญชี</string>
+    <string name="hestia_budget_transactions_empty">ไม่มีธุรกรรม</string>
+    <string name="hestia_budget_transactions_next_page">โหลดเพิ่ม</string>
+    <string name="hestia_budget_transactions_row">ธุรกรรม</string>
+</resources>

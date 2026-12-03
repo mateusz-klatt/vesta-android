@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_transactions_title">Tranzacții contabilizate</string>
+    <string name="hestia_budget_transactions_booking_date">După data contabilizării</string>
+    <string name="hestia_budget_transactions_empty">Fără tranzacții</string>
+    <string name="hestia_budget_transactions_next_page">Încarcă mai multe</string>
+    <string name="hestia_budget_transactions_row">Tranzacție</string>
+</resources>

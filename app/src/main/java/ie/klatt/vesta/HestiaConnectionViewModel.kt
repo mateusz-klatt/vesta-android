@@ -73,6 +73,7 @@ internal class HestiaConnectionViewModel(
     val budget = HestiaBudgetStore(
         requests,
         api.budget,
+        api.budgetTransactions,
         currentAccess = { devicePairing?.nativeBudgetAccess() },
         onDenied = { devicePairing?.refresh() },
     )

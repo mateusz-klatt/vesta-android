@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_transactions_title">Transaksi yang telah dibukukan</string>
+    <string name="hestia_budget_transactions_booking_date">Menurut tanggal pembukuan</string>
+    <string name="hestia_budget_transactions_empty">Tidak ada transaksi</string>
+    <string name="hestia_budget_transactions_next_page">Muat lagi</string>
+    <string name="hestia_budget_transactions_row">Transaksi</string>
+</resources>

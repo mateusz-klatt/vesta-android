@@ -62,6 +62,7 @@ internal class HestiaApi(
     val deviceExchange = HestiaDeviceExchangeApi(transport)
     val receiptInbox = HestiaReceiptInboxApi(transport)
     val budget = HestiaBudgetApi(transport)
+    val budgetTransactions = HestiaBudgetTransactionsApi(transport)
 
     fun receiptSubmission(access: HestiaPairedDeviceAccess, isCurrent: () -> Boolean) =
         HestiaReceiptSubmissionApi(access.authorization, access.credential, isCurrent, transport)

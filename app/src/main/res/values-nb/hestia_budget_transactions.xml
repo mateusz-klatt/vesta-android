@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_transactions_title">Bokførte transaksjoner</string>
+    <string name="hestia_budget_transactions_booking_date">Etter bokføringsdato</string>
+    <string name="hestia_budget_transactions_empty">Ingen transaksjoner</string>
+    <string name="hestia_budget_transactions_next_page">Last inn flere</string>
+    <string name="hestia_budget_transactions_row">Transaksjon</string>
+</resources>
