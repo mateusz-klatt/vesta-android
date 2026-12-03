@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">Σύνδεση με το Hestia</string>
+    <string name="hestia_back_to_receipts">Επιστροφή στις αποδείξεις</string>
+    <string name="hestia_server_address">Διεύθυνση διακομιστή</string>
+    <string name="hestia_connect">Σύνδεση με τον διακομιστή</string>
+    <string name="hestia_change_server">Αλλαγή διακομιστή</string>
+    <string name="hestia_username">Όνομα χρήστη</string>
+    <string name="hestia_password">Κωδικός πρόσβασης</string>
+    <string name="hestia_sign_in">Σύνδεση</string>
+    <string name="hestia_sign_out">Αποσύνδεση</string>
+    <string name="hestia_disconnect">Τερματισμός σύνδεσης</string>
+    <string name="hestia_connecting">Γίνεται επικοινωνία με το Hestia…</string>
+    <string name="hestia_local_network">Να επιτρέπεται η πρόσβαση στο τοπικό δίκτυο</string>
+    <string name="hestia_local_network_denied">Για πρόσβαση σε τοπικό διακομιστή, επιτρέψτε την πρόσβαση στο τοπικό δίκτυο στις Ρυθμίσεις.</string>
+    <string name="hestia_summary">Επισκόπηση σπιτιού</string>
+    <string name="hestia_mode">Λειτουργία: %1$s</string>
+    <string name="hestia_device_total">Συσκευές: %1$d</string>
+    <string name="hestia_confirmed">Επιβεβαιωμένες: %1$d</string>
+    <string name="hestia_unknown">Άγνωστες: %1$d</string>
+    <string name="hestia_signed_in_as">Συνδεδεμένος χρήστης: %1$s</string>
+    <string name="hestia_auth_off">Αυτός ο διακομιστής δεν απαιτεί σύνδεση χρήστη.</string>
+    <string name="hestia_invalid_address">Εισαγάγετε τη διεύθυνση HTTPS του διακομιστή, για παράδειγμα https://hestia.example.</string>
+    <string name="hestia_unauthorized">Δεν ήταν δυνατή η σύνδεσή σας στο Hestia. Ελέγξτε το όνομα χρήστη και τον κωδικό πρόσβασής σας.</string>
+    <string name="hestia_forbidden">Το Hestia δεν επέτρεψε την πρόσβαση στην επισκόπηση σπιτιού.</string>
+    <string name="hestia_redirect">Το Hestia ανακατεύθυνε αυτό το αίτημα. Ελέγξτε τη διεύθυνση του διακομιστή.</string>
+    <string name="hestia_network_unavailable">Δεν ήταν δυνατή η επικοινωνία με το Hestia μέσω HTTPS. Ελέγξτε τη διεύθυνση και τη σύνδεση δικτύου.</string>
+    <string name="hestia_invalid_response">Το Hestia επέστρεψε μια μη αναμενόμενη απόκριση.</string>
+</resources>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">Kumonekta sa Hestia</string>
+    <string name="hestia_back_to_receipts">Bumalik sa mga resibo</string>
+    <string name="hestia_server_address">Address ng server</string>
+    <string name="hestia_connect">Kumonekta</string>
+    <string name="hestia_change_server">Palitan ang server</string>
+    <string name="hestia_username">Pangalan ng gumagamit</string>
+    <string name="hestia_password">Password</string>
+    <string name="hestia_sign_in">Mag-login</string>
+    <string name="hestia_sign_out">Mag-sign out</string>
+    <string name="hestia_disconnect">Idiskonekta</string>
+    <string name="hestia_connecting">Kumokonekta sa Hestia…</string>
+    <string name="hestia_local_network">Payagan ang access sa lokal na network</string>
+    <string name="hestia_local_network_denied">Para maabot ang lokal na server, payagan ang access sa lokal na network sa Mga Setting.</string>
+    <string name="hestia_summary">Pangkalahatang-ideya ng tahanan</string>
+    <string name="hestia_mode">Mode ng sistema: %1$s</string>
+    <string name="hestia_device_total">Mga device: %1$d</string>
+    <string name="hestia_confirmed">Nakumpirma: %1$d</string>
+    <string name="hestia_unknown">Hindi kilala: %1$d</string>
+    <string name="hestia_signed_in_as">Naka-sign in bilang %1$s</string>
+    <string name="hestia_auth_off">Hindi kailangang mag-sign in sa server na ito.</string>
+    <string name="hestia_invalid_address">Ilagay ang HTTPS address ng server, halimbawa https://hestia.example.</string>
+    <string name="hestia_unauthorized">Hindi ka na-sign in sa Hestia. Suriin ang pangalan ng gumagamit at password mo.</string>
+    <string name="hestia_forbidden">Hindi pinayagan ng Hestia ang pag-access sa pangkalahatang-ideya ng tahanan.</string>
+    <string name="hestia_redirect">Inilipat ng Hestia ang kahilingang ito sa ibang address. Suriin ang address ng server.</string>
+    <string name="hestia_network_unavailable">Hindi makakonekta sa Hestia gamit ang HTTPS. Suriin ang address at koneksyon sa network.</string>
+    <string name="hestia_invalid_response">Nagbigay ang Hestia ng hindi inaasahang tugon.</string>
+</resources>

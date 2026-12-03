@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">Connexion à Hestia</string>
+    <string name="hestia_back_to_receipts">Retour aux tickets</string>
+    <string name="hestia_server_address">Adresse du serveur</string>
+    <string name="hestia_connect">Établir la connexion</string>
+    <string name="hestia_change_server">Changer de serveur</string>
+    <string name="hestia_username">Nom d\'utilisateur</string>
+    <string name="hestia_password">Mot de passe</string>
+    <string name="hestia_sign_in">Se connecter</string>
+    <string name="hestia_sign_out">Se déconnecter</string>
+    <string name="hestia_disconnect">Couper la connexion</string>
+    <string name="hestia_connecting">Connexion à Hestia en cours…</string>
+    <string name="hestia_local_network">Autoriser l’accès au réseau local</string>
+    <string name="hestia_local_network_denied">Pour accéder à un serveur local, autorisez l’accès au réseau local dans les paramètres.</string>
+    <string name="hestia_summary">Vue d’ensemble du domicile</string>
+    <string name="hestia_mode">Mode : %1$s</string>
+    <string name="hestia_device_total">Appareils : %1$d</string>
+    <string name="hestia_confirmed">Confirmés : %1$d</string>
+    <string name="hestia_unknown">Inconnus : %1$d</string>
+    <string name="hestia_signed_in_as">Connecté en tant que %1$s</string>
+    <string name="hestia_auth_off">Ce serveur ne nécessite pas de connexion à un compte.</string>
+    <string name="hestia_invalid_address">Saisissez l’adresse HTTPS du serveur, par exemple https://hestia.example.</string>
+    <string name="hestia_unauthorized">La connexion à votre compte Hestia a échoué. Vérifiez votre nom d’utilisateur et votre mot de passe.</string>
+    <string name="hestia_forbidden">Hestia a refusé l’accès à la vue d’ensemble du domicile.</string>
+    <string name="hestia_redirect">Hestia a redirigé cette requête. Vérifiez l’adresse du serveur.</string>
+    <string name="hestia_network_unavailable">Impossible de joindre Hestia via HTTPS. Vérifiez l’adresse et la connexion réseau.</string>
+    <string name="hestia_invalid_response">Hestia a renvoyé une réponse inattendue.</string>
+</resources>

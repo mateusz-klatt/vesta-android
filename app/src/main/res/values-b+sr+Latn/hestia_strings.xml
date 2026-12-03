@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">Poveži se sa serverom Hestia</string>
+    <string name="hestia_back_to_receipts">Nazad na račune</string>
+    <string name="hestia_server_address">Adresa servera</string>
+    <string name="hestia_connect">Poveži se</string>
+    <string name="hestia_change_server">Promeni server</string>
+    <string name="hestia_username">Korisničko ime</string>
+    <string name="hestia_password">Lozinka</string>
+    <string name="hestia_sign_in">Prijavi se</string>
+    <string name="hestia_sign_out">Odjavi se</string>
+    <string name="hestia_disconnect">Prekini vezu</string>
+    <string name="hestia_connecting">Povezivanje sa serverom Hestia…</string>
+    <string name="hestia_local_network">Dozvoli pristup lokalnoj mreži</string>
+    <string name="hestia_local_network_denied">Za povezivanje sa lokalnim serverom dozvoli pristup lokalnoj mreži u podešavanjima.</string>
+    <string name="hestia_summary">Pregled doma</string>
+    <string name="hestia_mode">Režim: %1$s</string>
+    <string name="hestia_device_total">Uređaji: %1$d</string>
+    <string name="hestia_confirmed">Potvrđeni: %1$d</string>
+    <string name="hestia_unknown">Nepoznati: %1$d</string>
+    <string name="hestia_signed_in_as">Prijavljeni korisnik: %1$s</string>
+    <string name="hestia_auth_off">Ovaj server ne zahteva prijavu.</string>
+    <string name="hestia_invalid_address">Unesi HTTPS adresu servera, na primer https://hestia.example.</string>
+    <string name="hestia_unauthorized">Prijava na server Hestia nije uspela. Proveri korisničko ime i lozinku.</string>
+    <string name="hestia_forbidden">Hestia je odbila pristup pregledu doma.</string>
+    <string name="hestia_redirect">Hestia je preusmerila ovaj zahtev. Proveri adresu servera.</string>
+    <string name="hestia_network_unavailable">Povezivanje sa serverom Hestia preko HTTPS-a nije uspelo. Proveri adresu i mrežnu vezu.</string>
+    <string name="hestia_invalid_response">Hestia je vratila neočekivan odgovor.</string>
+</resources>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">Tengjast Hestia</string>
+    <string name="hestia_back_to_receipts">Til baka í kvittanir</string>
+    <string name="hestia_server_address">Vistfang þjóns</string>
+    <string name="hestia_connect">Tengjast</string>
+    <string name="hestia_change_server">Skipta um þjón</string>
+    <string name="hestia_username">Notandanafn</string>
+    <string name="hestia_password">Lykilorð</string>
+    <string name="hestia_sign_in">Skrá inn</string>
+    <string name="hestia_sign_out">Skrá út</string>
+    <string name="hestia_disconnect">Rjúfa tengingu</string>
+    <string name="hestia_connecting">Tengist Hestia…</string>
+    <string name="hestia_local_network">Leyfa aðgang að staðarneti</string>
+    <string name="hestia_local_network_denied">Til að tengjast þjóni á staðarnetinu skaltu leyfa aðgang að staðarneti í stillingum.</string>
+    <string name="hestia_summary">Yfirlit heimilis</string>
+    <string name="hestia_mode">Stilling: %1$s</string>
+    <string name="hestia_device_total">Tæki: %1$d</string>
+    <string name="hestia_confirmed">Staðfest: %1$d</string>
+    <string name="hestia_unknown">Óþekkt: %1$d</string>
+    <string name="hestia_signed_in_as">Skráð inn sem %1$s</string>
+    <string name="hestia_auth_off">Ekki þarf að skrá sig inn á þennan þjón.</string>
+    <string name="hestia_invalid_address">Sláðu inn HTTPS-vistfang þjónsins, til dæmis https://hestia.example.</string>
+    <string name="hestia_unauthorized">Ekki tókst að skrá þig inn á Hestia. Athugaðu notandanafn og lykilorð.</string>
+    <string name="hestia_forbidden">Hestia hafnaði aðgangi að yfirliti heimilisins.</string>
+    <string name="hestia_redirect">Hestia áframsendi beiðnina. Athugaðu vistfang þjónsins.</string>
+    <string name="hestia_network_unavailable">Ekki tókst að tengjast Hestia yfir HTTPS. Athugaðu vistfangið og nettenginguna.</string>
+    <string name="hestia_invalid_response">Óvænt svar barst frá Hestia.</string>
+</resources>

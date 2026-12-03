@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">Připojit se k Hestii</string>
+    <string name="hestia_back_to_receipts">Zpět k účtenkám</string>
+    <string name="hestia_server_address">Adresa serveru</string>
+    <string name="hestia_connect">Připojit se</string>
+    <string name="hestia_change_server">Změnit server</string>
+    <string name="hestia_username">Uživatelské jméno</string>
+    <string name="hestia_password">Heslo</string>
+    <string name="hestia_sign_in">Přihlásit se</string>
+    <string name="hestia_sign_out">Odhlásit se</string>
+    <string name="hestia_disconnect">Odpojit se</string>
+    <string name="hestia_connecting">Navazování spojení s Hestií…</string>
+    <string name="hestia_local_network">Povolit přístup k místní síti</string>
+    <string name="hestia_local_network_denied">Pro přístup k místnímu serveru povolte v nastavení přístup k místní síti.</string>
+    <string name="hestia_summary">Přehled domácnosti</string>
+    <string name="hestia_mode">Režim: %1$s</string>
+    <string name="hestia_device_total">Zařízení: %1$d</string>
+    <string name="hestia_confirmed">Potvrzená: %1$d</string>
+    <string name="hestia_unknown">Neznámá: %1$d</string>
+    <string name="hestia_signed_in_as">Přihlášený uživatel: %1$s</string>
+    <string name="hestia_auth_off">Tento server nevyžaduje přihlášení.</string>
+    <string name="hestia_invalid_address">Zadejte adresu HTTPS serveru, například https://hestia.example.</string>
+    <string name="hestia_unauthorized">Přihlášení do Hestie se nezdařilo. Zkontrolujte uživatelské jméno a heslo.</string>
+    <string name="hestia_forbidden">Hestia odepřela přístup k přehledu domácnosti.</string>
+    <string name="hestia_redirect">Hestia tento požadavek přesměrovala. Zkontrolujte adresu serveru.</string>
+    <string name="hestia_network_unavailable">Hestii se nepodařilo kontaktovat přes HTTPS. Zkontrolujte adresu a připojení k síti.</string>
+    <string name="hestia_invalid_response">Hestia vrátila neočekávanou odpověď.</string>
+</resources>

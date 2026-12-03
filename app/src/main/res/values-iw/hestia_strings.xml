@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">יצירת חיבור ל-Hestia</string>
+    <string name="hestia_back_to_receipts">חזרה לקבלות</string>
+    <string name="hestia_server_address">כתובת השרת</string>
+    <string name="hestia_connect">התחברות לשרת</string>
+    <string name="hestia_change_server">החלפת שרת</string>
+    <string name="hestia_username">שם משתמש</string>
+    <string name="hestia_password">סיסמה</string>
+    <string name="hestia_sign_in">כניסה</string>
+    <string name="hestia_sign_out">יציאה</string>
+    <string name="hestia_disconnect">ניתוק החיבור</string>
+    <string name="hestia_connecting">מתחבר ל-Hestia…</string>
+    <string name="hestia_local_network">אפשר גישה לרשת המקומית</string>
+    <string name="hestia_local_network_denied">כדי להגיע לשרת מקומי, אפשר גישה לרשת המקומית בהגדרות.</string>
+    <string name="hestia_summary">סקירת הבית</string>
+    <string name="hestia_mode">מצב: %1$s</string>
+    <string name="hestia_device_total">מכשירים: %1$d</string>
+    <string name="hestia_confirmed">מאושרים: %1$d</string>
+    <string name="hestia_unknown">לא מוכרים: %1$d</string>
+    <string name="hestia_signed_in_as">מחובר בתור %1$s</string>
+    <string name="hestia_auth_off">השרת הזה אינו דורש כניסה לחשבון.</string>
+    <string name="hestia_invalid_address">הזן את כתובת ה-HTTPS של השרת, לדוגמה https://hestia.example.</string>
+    <string name="hestia_unauthorized">הכניסה ל-Hestia נכשלה. בדוק את שם המשתמש והסיסמה.</string>
+    <string name="hestia_forbidden">Hestia דחה את הגישה לסקירת הבית.</string>
+    <string name="hestia_redirect">הבקשה הזו הופנתה לכתובת אחרת על ידי Hestia. בדוק את כתובת השרת.</string>
+    <string name="hestia_network_unavailable">לא ניתן להגיע אל Hestia דרך HTTPS. בדוק את הכתובת ואת החיבור לרשת.</string>
+    <string name="hestia_invalid_response">התקבלה מ-Hestia תגובה לא צפויה.</string>
+</resources>

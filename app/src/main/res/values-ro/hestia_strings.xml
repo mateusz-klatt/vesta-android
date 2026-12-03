@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">Conectează-te la Hestia</string>
+    <string name="hestia_back_to_receipts">Înapoi la bonuri</string>
+    <string name="hestia_server_address">Adresa serverului</string>
+    <string name="hestia_connect">Conectează</string>
+    <string name="hestia_change_server">Schimbă serverul</string>
+    <string name="hestia_username">Nume de utilizator</string>
+    <string name="hestia_password">Parolă</string>
+    <string name="hestia_sign_in">Autentificare</string>
+    <string name="hestia_sign_out">Deconectare</string>
+    <string name="hestia_disconnect">Întrerupe conexiunea</string>
+    <string name="hestia_connecting">Se stabilește conexiunea cu Hestia…</string>
+    <string name="hestia_local_network">Permite accesul la rețeaua locală</string>
+    <string name="hestia_local_network_denied">Pentru a accesa un server local, permite accesul la rețeaua locală în Setări.</string>
+    <string name="hestia_summary">Prezentarea locuinței</string>
+    <string name="hestia_mode">Mod: %1$s</string>
+    <string name="hestia_device_total">Dispozitive: %1$d</string>
+    <string name="hestia_confirmed">Confirmate: %1$d</string>
+    <string name="hestia_unknown">Necunoscute: %1$d</string>
+    <string name="hestia_signed_in_as">Autentificat ca %1$s</string>
+    <string name="hestia_auth_off">Acest server nu necesită autentificare.</string>
+    <string name="hestia_invalid_address">Introdu adresa HTTPS a serverului, de exemplu https://hestia.example.</string>
+    <string name="hestia_unauthorized">Nu te-ai putut autentifica în Hestia. Verifică numele de utilizator și parola.</string>
+    <string name="hestia_forbidden">Hestia a refuzat accesul la prezentarea locuinței.</string>
+    <string name="hestia_redirect">Hestia a redirecționat această cerere. Verifică adresa serverului.</string>
+    <string name="hestia_network_unavailable">Conexiunea la Hestia prin HTTPS nu a reușit. Verifică adresa și conexiunea la rețea.</string>
+    <string name="hestia_invalid_response">Hestia a returnat un răspuns neașteptat.</string>
+</resources>

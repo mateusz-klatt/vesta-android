@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">เชื่อมต่อกับ Hestia</string>
+    <string name="hestia_back_to_receipts">กลับไปที่ใบเสร็จ</string>
+    <string name="hestia_server_address">ที่อยู่เซิร์ฟเวอร์</string>
+    <string name="hestia_connect">เชื่อมต่อ</string>
+    <string name="hestia_change_server">เปลี่ยนเซิร์ฟเวอร์</string>
+    <string name="hestia_username">ชื่อผู้ใช้</string>
+    <string name="hestia_password">รหัสผ่าน</string>
+    <string name="hestia_sign_in">เข้าสู่ระบบ</string>
+    <string name="hestia_sign_out">ออกจากระบบ</string>
+    <string name="hestia_disconnect">ยกเลิกการเชื่อมต่อ</string>
+    <string name="hestia_connecting">กำลังติดต่อ Hestia…</string>
+    <string name="hestia_local_network">อนุญาตให้เข้าถึงเครือข่ายภายใน</string>
+    <string name="hestia_local_network_denied">หากต้องการเข้าถึงเซิร์ฟเวอร์ในเครือข่ายภายใน ให้อนุญาตการเข้าถึงเครือข่ายภายในในการตั้งค่า</string>
+    <string name="hestia_summary">ภาพรวมบ้าน</string>
+    <string name="hestia_mode">โหมด: %1$s</string>
+    <string name="hestia_device_total">อุปกรณ์: %1$d</string>
+    <string name="hestia_confirmed">ยืนยันแล้ว: %1$d</string>
+    <string name="hestia_unknown">ไม่ทราบ: %1$d</string>
+    <string name="hestia_signed_in_as">ลงชื่อเข้าใช้ในชื่อ %1$s แล้ว</string>
+    <string name="hestia_auth_off">เซิร์ฟเวอร์นี้ไม่ต้องลงชื่อเข้าใช้</string>
+    <string name="hestia_invalid_address">ป้อนที่อยู่ HTTPS ของเซิร์ฟเวอร์ เช่น https://hestia.example</string>
+    <string name="hestia_unauthorized">ลงชื่อเข้าใช้ Hestia ไม่สำเร็จ โปรดตรวจสอบชื่อผู้ใช้และรหัสผ่าน</string>
+    <string name="hestia_forbidden">Hestia ปฏิเสธการเข้าถึงภาพรวมบ้าน</string>
+    <string name="hestia_redirect">Hestia เปลี่ยนเส้นทางคำขอนี้ โปรดตรวจสอบที่อยู่เซิร์ฟเวอร์</string>
+    <string name="hestia_network_unavailable">ติดต่อ Hestia ผ่าน HTTPS ไม่ได้ โปรดตรวจสอบที่อยู่และการเชื่อมต่อเครือข่าย</string>
+    <string name="hestia_invalid_response">Hestia ส่งการตอบกลับที่ไม่คาดคิด</string>
+</resources>

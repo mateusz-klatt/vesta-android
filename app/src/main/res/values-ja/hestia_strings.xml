@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">Hestiaに接続</string>
+    <string name="hestia_back_to_receipts">レシートに戻る</string>
+    <string name="hestia_server_address">サーバーアドレス</string>
+    <string name="hestia_connect">接続</string>
+    <string name="hestia_change_server">サーバーを変更</string>
+    <string name="hestia_username">ユーザー名</string>
+    <string name="hestia_password">パスワード</string>
+    <string name="hestia_sign_in">サインイン</string>
+    <string name="hestia_sign_out">サインアウト</string>
+    <string name="hestia_disconnect">接続を解除</string>
+    <string name="hestia_connecting">Hestiaに接続中…</string>
+    <string name="hestia_local_network">ローカルネットワークへのアクセスを許可</string>
+    <string name="hestia_local_network_denied">ローカルサーバーに接続するには、設定でローカルネットワークへのアクセスを許可してください。</string>
+    <string name="hestia_summary">ホームの概要</string>
+    <string name="hestia_mode">モード: %1$s</string>
+    <string name="hestia_device_total">デバイス数: %1$d</string>
+    <string name="hestia_confirmed">確認済み: %1$d</string>
+    <string name="hestia_unknown">不明: %1$d</string>
+    <string name="hestia_signed_in_as">%1$sとしてサインイン中</string>
+    <string name="hestia_auth_off">このサーバーではサインインは不要です。</string>
+    <string name="hestia_invalid_address">サーバーのHTTPSアドレスを入力してください。例: https://hestia.example</string>
+    <string name="hestia_unauthorized">Hestiaにサインインできませんでした。ユーザー名とパスワードを確認してください。</string>
+    <string name="hestia_forbidden">Hestiaがホームの概要へのアクセスを拒否しました。</string>
+    <string name="hestia_redirect">Hestiaがこのリクエストをリダイレクトしました。サーバーアドレスを確認してください。</string>
+    <string name="hestia_network_unavailable">HTTPSでHestiaに接続できませんでした。アドレスとネットワーク接続を確認してください。</string>
+    <string name="hestia_invalid_response">Hestiaから予期しない応答が返されました。</string>
+</resources>

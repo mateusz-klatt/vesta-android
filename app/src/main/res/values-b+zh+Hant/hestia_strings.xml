@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">連線至 Hestia</string>
+    <string name="hestia_back_to_receipts">返回收據</string>
+    <string name="hestia_server_address">伺服器地址</string>
+    <string name="hestia_connect">連線</string>
+    <string name="hestia_change_server">變更伺服器</string>
+    <string name="hestia_username">用戶名稱</string>
+    <string name="hestia_password">密碼</string>
+    <string name="hestia_sign_in">登入</string>
+    <string name="hestia_sign_out">登出</string>
+    <string name="hestia_disconnect">中斷連線</string>
+    <string name="hestia_connecting">正在聯絡 Hestia…</string>
+    <string name="hestia_local_network">允許存取區域網路</string>
+    <string name="hestia_local_network_denied">若要連線至區域網路的伺服器，請在設定中允許存取區域網路。</string>
+    <string name="hestia_summary">住家概覽</string>
+    <string name="hestia_mode">模式：%1$s</string>
+    <string name="hestia_device_total">裝置：%1$d</string>
+    <string name="hestia_confirmed">已確認：%1$d</string>
+    <string name="hestia_unknown">未知：%1$d</string>
+    <string name="hestia_signed_in_as">已登入為 %1$s</string>
+    <string name="hestia_auth_off">此伺服器不需要登入。</string>
+    <string name="hestia_invalid_address">請輸入伺服器的 HTTPS 位址，例如 https://hestia.example。</string>
+    <string name="hestia_unauthorized">無法登入 Hestia。請檢查使用者名稱和密碼。</string>
+    <string name="hestia_forbidden">Hestia 拒絕存取住家概覽。</string>
+    <string name="hestia_redirect">Hestia 將此請求重新導向。請檢查伺服器位址。</string>
+    <string name="hestia_network_unavailable">無法透過 HTTPS 存取 Hestia。請檢查位址和網路連線。</string>
+    <string name="hestia_invalid_response">Hestia 傳回非預期的回應。</string>
+</resources>

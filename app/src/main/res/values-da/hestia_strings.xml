@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">Opret forbindelse til Hestia</string>
+    <string name="hestia_back_to_receipts">Tilbage til kvitteringer</string>
+    <string name="hestia_server_address">Serveradresse</string>
+    <string name="hestia_connect">Opret forbindelse</string>
+    <string name="hestia_change_server">Skift server</string>
+    <string name="hestia_username">Brugernavn</string>
+    <string name="hestia_password">Adgangskode</string>
+    <string name="hestia_sign_in">Log ind</string>
+    <string name="hestia_sign_out">Log ud</string>
+    <string name="hestia_disconnect">Afbryd forbindelsen</string>
+    <string name="hestia_connecting">Kontakter Hestia…</string>
+    <string name="hestia_local_network">Tillad adgang til det lokale netværk</string>
+    <string name="hestia_local_network_denied">Tillad adgang til det lokale netværk i Indstillinger for at nå en lokal server.</string>
+    <string name="hestia_summary">Oversigt over hjemmet</string>
+    <string name="hestia_mode">Tilstand: %1$s</string>
+    <string name="hestia_device_total">Enheder: %1$d</string>
+    <string name="hestia_confirmed">Bekræftede: %1$d</string>
+    <string name="hestia_unknown">Ukendte: %1$d</string>
+    <string name="hestia_signed_in_as">Logget ind som %1$s</string>
+    <string name="hestia_auth_off">Denne server kræver ikke login.</string>
+    <string name="hestia_invalid_address">Indtast serverens HTTPS-adresse, f.eks. https://hestia.example.</string>
+    <string name="hestia_unauthorized">Hestia kunne ikke logge dig ind. Tjek dit brugernavn og din adgangskode.</string>
+    <string name="hestia_forbidden">Hestia nægtede adgang til oversigten over hjemmet.</string>
+    <string name="hestia_redirect">Hestia omdirigerede denne anmodning. Tjek serveradressen.</string>
+    <string name="hestia_network_unavailable">Kunne ikke kontakte Hestia via HTTPS. Tjek adressen og netværksforbindelsen.</string>
+    <string name="hestia_invalid_response">Hestia sendte et uventet svar.</string>
+</resources>

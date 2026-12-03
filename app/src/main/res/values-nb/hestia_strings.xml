@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">Koble til Hestia</string>
+    <string name="hestia_back_to_receipts">Tilbake til kvitteringene</string>
+    <string name="hestia_server_address">Serveradresse</string>
+    <string name="hestia_connect">Koble til</string>
+    <string name="hestia_change_server">Bytt server</string>
+    <string name="hestia_username">Brukernavn</string>
+    <string name="hestia_password">Passord</string>
+    <string name="hestia_sign_in">Logg inn</string>
+    <string name="hestia_sign_out">Logg ut</string>
+    <string name="hestia_disconnect">Koble fra</string>
+    <string name="hestia_connecting">Kobler til Hestia…</string>
+    <string name="hestia_local_network">Tillat tilgang til det lokale nettverket</string>
+    <string name="hestia_local_network_denied">For å nå en lokal server må du tillate tilgang til det lokale nettverket i innstillingene.</string>
+    <string name="hestia_summary">Oversikt over hjemmet</string>
+    <string name="hestia_mode">Modus: %1$s</string>
+    <string name="hestia_device_total">Enheter: %1$d</string>
+    <string name="hestia_confirmed">Bekreftet: %1$d</string>
+    <string name="hestia_unknown">Ukjent: %1$d</string>
+    <string name="hestia_signed_in_as">Logget inn som %1$s</string>
+    <string name="hestia_auth_off">Denne serveren krever ikke innlogging.</string>
+    <string name="hestia_invalid_address">Skriv inn serverens HTTPS-adresse, for eksempel https://hestia.example.</string>
+    <string name="hestia_unauthorized">Kunne ikke logge deg inn på Hestia. Sjekk brukernavn og passord.</string>
+    <string name="hestia_forbidden">Hestia nektet tilgang til oversikten over hjemmet.</string>
+    <string name="hestia_redirect">Hestia omdirigerte denne forespørselen. Sjekk serveradressen.</string>
+    <string name="hestia_network_unavailable">Kunne ikke nå Hestia over HTTPS. Sjekk adressen og nettverkstilkoblingen.</string>
+    <string name="hestia_invalid_response">Hestia ga et uventet svar.</string>
+</resources>

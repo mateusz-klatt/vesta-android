@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">Izveidot savienojumu ar Hestia</string>
+    <string name="hestia_back_to_receipts">Atpakaļ pie čekiem</string>
+    <string name="hestia_server_address">Servera adrese</string>
+    <string name="hestia_connect">Izveidot savienojumu</string>
+    <string name="hestia_change_server">Mainīt serveri</string>
+    <string name="hestia_username">Lietotājvārds</string>
+    <string name="hestia_password">Parole</string>
+    <string name="hestia_sign_in">Pieteikties</string>
+    <string name="hestia_sign_out">Izrakstīties</string>
+    <string name="hestia_disconnect">Pārtraukt savienojumu</string>
+    <string name="hestia_connecting">Notiek savienojuma izveide ar Hestia…</string>
+    <string name="hestia_local_network">Atļaut piekļuvi lokālajam tīklam</string>
+    <string name="hestia_local_network_denied">Lai piekļūtu lokālajam serverim, iestatījumos atļaujiet piekļuvi lokālajam tīklam.</string>
+    <string name="hestia_summary">Mājokļa pārskats</string>
+    <string name="hestia_mode">Režīms: %1$s</string>
+    <string name="hestia_device_total">Ierīces: %1$d</string>
+    <string name="hestia_confirmed">Apstiprinātas: %1$d</string>
+    <string name="hestia_unknown">Nezināmas: %1$d</string>
+    <string name="hestia_signed_in_as">Aktīvais konts: %1$s</string>
+    <string name="hestia_auth_off">Šajā serverī nav jāpiesakās.</string>
+    <string name="hestia_invalid_address">Ievadiet servera HTTPS adresi, piemēram, https://hestia.example.</string>
+    <string name="hestia_unauthorized">Neizdevās pieteikties Hestia. Pārbaudiet lietotājvārdu un paroli.</string>
+    <string name="hestia_forbidden">Hestia liedza piekļuvi mājokļa pārskatam.</string>
+    <string name="hestia_redirect">Hestia novirzīja šo pieprasījumu. Pārbaudiet servera adresi.</string>
+    <string name="hestia_network_unavailable">Neizdevās sasniegt Hestia, izmantojot HTTPS. Pārbaudiet adresi un tīkla savienojumu.</string>
+    <string name="hestia_invalid_response">Hestia atgrieza negaidītu atbildi.</string>
+</resources>

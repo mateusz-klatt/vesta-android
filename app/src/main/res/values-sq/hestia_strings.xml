@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">Lidhu me Hestia</string>
+    <string name="hestia_back_to_receipts">Kthehu te faturat</string>
+    <string name="hestia_server_address">Adresa e serverit</string>
+    <string name="hestia_connect">Lidhu</string>
+    <string name="hestia_change_server">Ndrysho serverin</string>
+    <string name="hestia_username">Emër përdoruesi</string>
+    <string name="hestia_password">Fjalëkalim</string>
+    <string name="hestia_sign_in">Hyr</string>
+    <string name="hestia_sign_out">Dil</string>
+    <string name="hestia_disconnect">Shkëputu nga serveri</string>
+    <string name="hestia_connecting">Po lidhet me Hestia…</string>
+    <string name="hestia_local_network">Lejo qasjen në rrjetin lokal</string>
+    <string name="hestia_local_network_denied">Për t’u lidhur me një server lokal, lejo qasjen në rrjetin lokal te cilësimet.</string>
+    <string name="hestia_summary">Përmbledhje e shtëpisë</string>
+    <string name="hestia_mode">Modaliteti: %1$s</string>
+    <string name="hestia_device_total">Pajisje: %1$d</string>
+    <string name="hestia_confirmed">Të konfirmuara: %1$d</string>
+    <string name="hestia_unknown">Të panjohura: %1$d</string>
+    <string name="hestia_signed_in_as">Je identifikuar si %1$s</string>
+    <string name="hestia_auth_off">Ky server nuk kërkon identifikim.</string>
+    <string name="hestia_invalid_address">Shkruaj adresën HTTPS të serverit, për shembull https://hestia.example.</string>
+    <string name="hestia_unauthorized">Identifikimi në Hestia dështoi. Kontrollo emrin e përdoruesit dhe fjalëkalimin.</string>
+    <string name="hestia_forbidden">Hestia refuzoi qasjen në përmbledhjen e shtëpisë.</string>
+    <string name="hestia_redirect">Hestia e ridrejtoi këtë kërkesë. Kontrollo adresën e serverit.</string>
+    <string name="hestia_network_unavailable">Nuk u arrit lidhja me Hestia nëpërmjet HTTPS. Kontrollo adresën dhe lidhjen me rrjetin.</string>
+    <string name="hestia_invalid_response">Hestia ktheu një përgjigje të papritur.</string>
+</resources>

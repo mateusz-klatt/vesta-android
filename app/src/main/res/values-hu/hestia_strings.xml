@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">Csatlakozás a Hestiához</string>
+    <string name="hestia_back_to_receipts">Vissza a nyugtákhoz</string>
+    <string name="hestia_server_address">Szerver címe</string>
+    <string name="hestia_connect">Csatlakozás</string>
+    <string name="hestia_change_server">Szerver módosítása</string>
+    <string name="hestia_username">Felhasználónév</string>
+    <string name="hestia_password">Jelszó</string>
+    <string name="hestia_sign_in">Bejelentkezés</string>
+    <string name="hestia_sign_out">Kijelentkezés</string>
+    <string name="hestia_disconnect">Kapcsolat bontása</string>
+    <string name="hestia_connecting">Kapcsolódás a Hestiához…</string>
+    <string name="hestia_local_network">Hozzáférés engedélyezése a helyi hálózathoz</string>
+    <string name="hestia_local_network_denied">A helyi szerver eléréséhez engedélyezze a helyi hálózat használatát a beállításokban.</string>
+    <string name="hestia_summary">Otthon áttekintése</string>
+    <string name="hestia_mode">Mód: %1$s</string>
+    <string name="hestia_device_total">Eszközök: %1$d</string>
+    <string name="hestia_confirmed">Megerősített: %1$d</string>
+    <string name="hestia_unknown">Ismeretlen: %1$d</string>
+    <string name="hestia_signed_in_as">Bejelentkezve mint %1$s</string>
+    <string name="hestia_auth_off">Ez a szerver nem igényel bejelentkezést.</string>
+    <string name="hestia_invalid_address">Adja meg a szerver HTTPS-címét, például: https://hestia.example.</string>
+    <string name="hestia_unauthorized">Nem sikerült bejelentkezni a Hestiába. Ellenőrizze a felhasználónevet és a jelszót.</string>
+    <string name="hestia_forbidden">A Hestia megtagadta a hozzáférést az otthon áttekintéséhez.</string>
+    <string name="hestia_redirect">A Hestia átirányította a kérést. Ellenőrizze a szerver címét.</string>
+    <string name="hestia_network_unavailable">A Hestia nem érhető el HTTPS-en. Ellenőrizze a címet és a hálózati kapcsolatot.</string>
+    <string name="hestia_invalid_response">A Hestia váratlan választ adott.</string>
+</resources>

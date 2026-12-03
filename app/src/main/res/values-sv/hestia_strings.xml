@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">Anslut till Hestia</string>
+    <string name="hestia_back_to_receipts">Tillbaka till kvitton</string>
+    <string name="hestia_server_address">Serveradress</string>
+    <string name="hestia_connect">Anslut</string>
+    <string name="hestia_change_server">Byt server</string>
+    <string name="hestia_username">Användarnamn</string>
+    <string name="hestia_password">Lösenord</string>
+    <string name="hestia_sign_in">Logga in</string>
+    <string name="hestia_sign_out">Logga ut</string>
+    <string name="hestia_disconnect">Koppla från</string>
+    <string name="hestia_connecting">Kontaktar Hestia…</string>
+    <string name="hestia_local_network">Tillåt åtkomst till det lokala nätverket</string>
+    <string name="hestia_local_network_denied">Tillåt åtkomst till det lokala nätverket i Inställningar om du vill nå en lokal server.</string>
+    <string name="hestia_summary">Översikt över hemmet</string>
+    <string name="hestia_mode">Läge: %1$s</string>
+    <string name="hestia_device_total">Enheter: %1$d</string>
+    <string name="hestia_confirmed">Bekräftade: %1$d</string>
+    <string name="hestia_unknown">Okända: %1$d</string>
+    <string name="hestia_signed_in_as">Inloggad som %1$s</string>
+    <string name="hestia_auth_off">Den här servern kräver ingen inloggning.</string>
+    <string name="hestia_invalid_address">Ange serverns HTTPS-adress, till exempel https://hestia.example.</string>
+    <string name="hestia_unauthorized">Det gick inte att logga in på Hestia. Kontrollera användarnamnet och lösenordet.</string>
+    <string name="hestia_forbidden">Hestia nekade åtkomst till översikten över hemmet.</string>
+    <string name="hestia_redirect">Hestia omdirigerade den här begäran. Kontrollera serveradressen.</string>
+    <string name="hestia_network_unavailable">Det gick inte att nå Hestia via HTTPS. Kontrollera adressen och nätverksanslutningen.</string>
+    <string name="hestia_invalid_response">Hestia returnerade ett oväntat svar.</string>
+</resources>
