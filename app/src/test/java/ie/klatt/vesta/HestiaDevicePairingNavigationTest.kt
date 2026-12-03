@@ -45,7 +45,7 @@ class HestiaDevicePairingNavigationTest {
     fun cancelRequests() = requestScope.cancel()
 
     @Test
-    fun settingsRequiresConfirmationAndUsesDistinctInstallationAndDeviceBearers() {
+    fun delegatedAccountWithoutRoomsPairsFromSettingsAndUsesDistinctBearers() {
         val keys = object : HestiaDeviceCredentialKeys {
             private val key = SecretKeySpec(ByteArray(32) { it.toByte() }, "AES")
             override fun current(): SecretKey = key
@@ -65,6 +65,7 @@ class HestiaDevicePairingNavigationTest {
         }
         compose.onNodeWithText("Username").assertIsDisplayed()
         compose.runOnIdle { viewModel.signIn(Actor, "synthetic-password") }
+        compose.onNodeWithText("You don’t have access to rooms.").assertIsDisplayed()
         compose.onNodeWithText("Settings").performClick()
 
         awaitText("Not paired")
@@ -107,14 +108,14 @@ class HestiaDevicePairingNavigationTest {
             "/api/whoami" -> if (request.bearerToken == null) HestiaResponse(401)
             else HestiaResponse(200, """{"user":"$Actor","role":"viewer"}""")
             "/api/login" -> HestiaResponse(200, """{"ok":true,"user":"$Actor","token":"$InstallationBearer"}""")
-            "/api/discovery" -> HestiaResponse(200, """{"summary":{"total":0,"confirmed":0,"unknown":0}}""")
+            "/api/discovery" -> HestiaResponse(403)
             "/api/auth/features" -> HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange"]}""")
             "/api/me/capabilities" -> HestiaResponse(200, """
-                {"user":"$Actor","own_budget":{"can_view":false,"can_use_receipts":true,
-                   "permissions":["budget.receipts.add"]},"delegated_receipts":null}
+                {"user":"$Actor","own_budget":null,"delegated_receipts":
+                   {"can_use":true,"permissions":["budget.receipts.add"]}}
             """.trimIndent())
             Exchange -> HestiaResponse(200, """
-                {"token":"$DeviceBearer","token_id":"test-slot","scope":"receipts","actor":"$Actor","owner":"$Actor",
+                {"token":"$DeviceBearer","token_id":"test-slot","scope":"receipts","actor":"$Actor","owner":"fixture-owner",
                    "owner_key":"${"a".repeat(43)}","issued_permissions":["budget.receipts.add"],
                    "expires_at":"2099-01-02T00:00:00Z"}
             """.trimIndent())
@@ -130,7 +131,7 @@ class HestiaDevicePairingNavigationTest {
     }
 
     private companion object {
-        const val Actor = "fixture-owner"
+        const val Actor = "fixture-delegate"
         const val InstallationBearer = "fixture-installation-token"
         const val DeviceBearer = "fixture-device-token"
         const val Exchange = "/api/auth/device-token"
