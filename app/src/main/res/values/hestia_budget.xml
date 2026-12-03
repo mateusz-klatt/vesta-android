@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">Budget</string>
+    <string name="hestia_budget_previous_month">Previous month</string>
+    <string name="hestia_budget_next_month">Next month</string>
+    <string name="hestia_budget_currency">Currency</string>
+    <string name="hestia_budget_spent">Spent</string>
+    <string name="hestia_budget_remaining">Remaining</string>
+    <string name="hestia_budget_no_configuration">No budget configured for this month.</string>
+    <string name="hestia_budget_pace">Pace</string>
+    <string name="hestia_budget_projected_spend">Projected month spend</string>
+    <string name="hestia_budget_exhaustion_day">Budget runs out on day</string>
+    <string name="hestia_budget_no_budget">No budget</string>
+    <string name="hestia_budget_reached">Budget reached</string>
+    <string name="hestia_budget_no_spending_pace">No spending pace</string>
+    <string name="hestia_budget_over_budget_pace">Over budget pace</string>
+    <string name="hestia_budget_within_budget">Within budget</string>
+    <string name="hestia_budget_categories">Categories</string>
+    <string name="hestia_budget_no_categories">No categories</string>
+    <string name="hestia_budget_uncategorised">Uncategorised</string>
+    <string name="hestia_budget_no_limit">No limit</string>
+    <string name="hestia_budget_used">Budget used</string>
+    <string name="hestia_budget_data_as_of">Data as of</string>
+    <string name="hestia_budget_retry">Try again</string>
+    <string name="hestia_budget_unknown">Unknown</string>
+    <string name="hestia_budget_unavailable">Budget unavailable</string>
+    <string name="hestia_budget_unavailable_message">The server’s budget module is not available right now.</string>
+    <string name="hestia_budget_forbidden">Not allowed</string>
+    <string name="hestia_budget_forbidden_message">Only an admin can view the household budget.</string>
+</resources>

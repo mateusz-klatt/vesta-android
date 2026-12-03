@@ -25,6 +25,7 @@ internal class HestiaDeviceAuthorization private constructor(
 ) {
     val canAddReceipt: Boolean get() = ReceiptAdd in ownReceiptGrants || ReceiptAdd in delegatedReceiptGrants
     val canReadBudget: Boolean get() = budgetReadAdvertised && ownBudgetView
+    val canPairDevice: Boolean get() = canAddReceipt || canReadBudget
 
     fun receiptGrants(credential: HestiaDeviceCredential): Set<String> =
         if (matches(credential)) receiptGrantsFor(credential).intersect(credential.issuedPermissions) else emptySet()
@@ -134,7 +135,7 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
     ): HestiaDeviceExchangeResult {
         val session = authorization.session
         requireCurrent(session, isCurrent)
-        if (!authorization.canAddReceipt && !authorization.canReadBudget) {
+        if (!authorization.canPairDevice) {
             throw HestiaFailure(HestiaFailureKind.Forbidden)
         }
         if (prior != null && (prior.origin != session.origin || prior.actor != session.user)) {

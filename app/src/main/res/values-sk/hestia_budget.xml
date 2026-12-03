@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">Rozpočet</string>
+    <string name="hestia_budget_previous_month">Predchádzajúci mesiac</string>
+    <string name="hestia_budget_next_month">Ďalší mesiac</string>
+    <string name="hestia_budget_currency">Mena</string>
+    <string name="hestia_budget_spent">Minuté</string>
+    <string name="hestia_budget_remaining">Zostáva</string>
+    <string name="hestia_budget_no_configuration">Na tento mesiac nie je nastavený rozpočet.</string>
+    <string name="hestia_budget_pace">Tempo výdavkov</string>
+    <string name="hestia_budget_projected_spend">Odhad výdavkov za mesiac</string>
+    <string name="hestia_budget_exhaustion_day">Deň vyčerpania rozpočtu</string>
+    <string name="hestia_budget_no_budget">Bez rozpočtu</string>
+    <string name="hestia_budget_reached">Rozpočet vyčerpaný</string>
+    <string name="hestia_budget_no_spending_pace">Výdavky nerastú</string>
+    <string name="hestia_budget_over_budget_pace">Tempo prekračuje rozpočet</string>
+    <string name="hestia_budget_within_budget">V rámci rozpočtu</string>
+    <string name="hestia_budget_categories">Kategórie</string>
+    <string name="hestia_budget_no_categories">Žiadne kategórie</string>
+    <string name="hestia_budget_uncategorised">Bez kategórie</string>
+    <string name="hestia_budget_no_limit">Bez limitu</string>
+    <string name="hestia_budget_used">Čerpanie rozpočtu</string>
+    <string name="hestia_budget_data_as_of">Údaje k</string>
+    <string name="hestia_budget_retry">Skúsiť znova</string>
+    <string name="hestia_budget_unknown">Neznáme</string>
+    <string name="hestia_budget_unavailable">Rozpočet nie je k dispozícii</string>
+    <string name="hestia_budget_unavailable_message">Rozpočtový modul servera momentálne nie je k dispozícii.</string>
+    <string name="hestia_budget_forbidden">Nie je povolené</string>
+    <string name="hestia_budget_forbidden_message">Rozpočet domácnosti môže zobraziť iba správca.</string>
+</resources>

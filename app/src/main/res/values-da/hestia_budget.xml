@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">Budget</string>
+    <string name="hestia_budget_previous_month">Forrige måned</string>
+    <string name="hestia_budget_next_month">Næste måned</string>
+    <string name="hestia_budget_currency">Valuta</string>
+    <string name="hestia_budget_spent">Brugt</string>
+    <string name="hestia_budget_remaining">Tilbage</string>
+    <string name="hestia_budget_no_configuration">Der er ikke angivet et budget for denne måned.</string>
+    <string name="hestia_budget_pace">Forbrugstempo</string>
+    <string name="hestia_budget_projected_spend">Forventet månedsforbrug</string>
+    <string name="hestia_budget_exhaustion_day">Budgettet opbruges på dag</string>
+    <string name="hestia_budget_no_budget">Intet budget</string>
+    <string name="hestia_budget_reached">Budget nået</string>
+    <string name="hestia_budget_no_spending_pace">Intet forbrugstempo</string>
+    <string name="hestia_budget_over_budget_pace">Tempo over budget</string>
+    <string name="hestia_budget_within_budget">Inden for budgettet</string>
+    <string name="hestia_budget_categories">Kategorier</string>
+    <string name="hestia_budget_no_categories">Ingen kategorier</string>
+    <string name="hestia_budget_uncategorised">Uden kategori</string>
+    <string name="hestia_budget_no_limit">Ingen grænse</string>
+    <string name="hestia_budget_used">Brugt budget</string>
+    <string name="hestia_budget_data_as_of">Data pr.</string>
+    <string name="hestia_budget_retry">Prøv igen</string>
+    <string name="hestia_budget_unknown">Ukendt</string>
+    <string name="hestia_budget_unavailable">Budget ikke tilgængeligt</string>
+    <string name="hestia_budget_unavailable_message">Serverens budgetmodul er ikke tilgængeligt lige nu.</string>
+    <string name="hestia_budget_forbidden">Ikke tilladt</string>
+    <string name="hestia_budget_forbidden_message">Kun en administrator kan se husstandens budget.</string>
+</resources>

@@ -567,10 +567,46 @@ class HestiaDevicePairingControllerTest {
         assertNull(narrowToken.controller.receiptInboxAccess())
     }
 
+    @Test
+    fun budgetOwnerWithoutReceiptsCanPairAndReadOnlyBudget() = runTest {
+        val fixture = Fixture(
+            backgroundScope,
+            permitsReceipts = false,
+            receiptPermissions = emptyList(),
+            permitsBudget = true,
+            features = {
+                HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"]}""")
+            },
+            exchange = { exchangeReply(permissions = listOf(BudgetView), scope = "device") },
+        )
+        fixture.bindReady()
+        assertTrue(fixture.current.canPair)
+        assertTrue(fixture.current.ui?.budgetOnly == true)
+        fixture.controller.pair()
+        fixture.await { it.canReadNativeBudget }
+        val proof = requireNotNull(fixture.controller.nativeBudgetAccess())
+        assertEquals(HestiaDeviceScope.Device, proof.credential.scope)
+        assertEquals(setOf(BudgetView), proof.credential.issuedPermissions)
+        assertNull(fixture.controller.receiptSubmissionAccess())
+        assertNull(fixture.controller.receiptInboxAccess())
+        assertEquals(listOf(ExchangePath), fixture.posts.map { it.path })
+
+        fixture.permitsBudget = false
+        fixture.controller.refresh()
+        assertNull(fixture.controller.nativeBudgetAccess())
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired }
+        assertFalse(fixture.current.canReadNativeBudget)
+        assertNull(fixture.controller.nativeBudgetAccess())
+        fixture.controller.unpair()
+        fixture.await { it.ui == null }
+        assertEquals(listOf(ExchangePath, RevokePath), fixture.posts.map { it.path })
+    }
+
     private inner class Fixture(
         scope: CoroutineScope,
         var permitsReceipts: Boolean = true,
         var receiptPermissions: List<String> = listOf(ReceiptAdd),
+        var permitsBudget: Boolean = false,
         features: suspend (HestiaRequest) -> HestiaResponse = { Modern },
         exchange: suspend (HestiaRequest) -> HestiaResponse = { exchangeReply() },
         revoke: suspend (HestiaRequest) -> HestiaResponse = { Revoked },
@@ -586,7 +622,7 @@ class HestiaDevicePairingControllerTest {
                 requests += request
                 when (request.path) {
                     FeaturesPath -> features(request)
-                    CapabilitiesPath -> capabilities(permitsReceipts, receiptPermissions)
+                    CapabilitiesPath -> capabilities(permitsReceipts, receiptPermissions, permitsBudget)
                     ExchangePath -> exchange(request)
                     RevokePath -> revoke(request).also { revoked.complete(Unit) }
                     else -> error("Unexpected request")
@@ -627,6 +663,7 @@ class HestiaDevicePairingControllerTest {
         const val OneDevice = "device-synthetic"
         const val ReceiptAdd = "budget.receipts.add"
         const val ReceiptView = "budget.receipts.view"
+        const val BudgetView = "budget.view"
         const val FeaturesPath = "/api/auth/features"
         const val CapabilitiesPath = "/api/me/capabilities"
         const val ExchangePath = "/api/auth/device-token"
@@ -637,16 +674,17 @@ class HestiaDevicePairingControllerTest {
         val Modern = HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange"]}""")
         val Revoked = HestiaResponse(200, """{"ok":true}""")
 
-        fun capabilities(receipts: Boolean, permissions: List<String>) = HestiaResponse(200, """
-            {"user":"$Actor","own_budget":{"permissions":${permissions.toJsonArray()},"can_use_receipts":$receipts,
-              "can_view":false},"delegated_receipts":null}
+        fun capabilities(receipts: Boolean, permissions: List<String>, budget: Boolean = false) = HestiaResponse(200, """
+            {"user":"$Actor","own_budget":{"permissions":${(if (budget) permissions + BudgetView else permissions).toJsonArray()},
+              "can_use_receipts":$receipts,"can_view":$budget},"delegated_receipts":null}
         """.trimIndent())
 
         fun exchangeReply(
             token: String = OneDevice,
             permissions: List<String> = listOf(ReceiptAdd),
+            scope: String = "receipts",
         ) = HestiaResponse(200, """
-            {"scope":"receipts","token":"$token","token_id":"fixture-slot","actor":"$Actor","owner":"$Actor",
+            {"scope":"$scope","token":"$token","token_id":"fixture-slot","actor":"$Actor","owner":"$Actor",
               "owner_key":"${"a".repeat(43)}","expires_at":"2035-01-02T03:04:05Z",
               "issued_permissions":${permissions.toJsonArray()}}
         """.trimIndent())

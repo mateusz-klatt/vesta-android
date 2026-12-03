@@ -67,7 +67,11 @@ internal fun HestiaConnectionScreen(
     val calendar by viewModel.calendar.ui.collectAsState()
     val pairing = viewModel.devicePairing?.state?.collectAsState()?.value
     val inbox by viewModel.receiptInbox.ui.collectAsState()
-    LaunchedEffect(pairing) { viewModel.receiptInbox.bind() }
+    val budget by viewModel.budget.ui.collectAsState()
+    LaunchedEffect(pairing) {
+        viewModel.receiptInbox.bind()
+        viewModel.budget.bind()
+    }
     val home = state.page as? HestiaConnectionPage.Home
     var showSettings by rememberSaveable(home != null) { mutableStateOf(false) }
     if (home != null) {
@@ -81,6 +85,19 @@ internal fun HestiaConnectionScreen(
         if (home.summary != null) {
             LaunchedEffect(lifecycle, home.origin, home.identity, viewModel) {
                 lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.watchHome() }
+            }
+        }
+        if (pairing?.canReadNativeBudget == true && viewModel.budget.hasCurrentScope()) {
+            budget?.let { screen ->
+                HestiaBudgetScreen(
+                    state = screen,
+                    onPreviousMonth = viewModel.budget::previousMonth,
+                    onNextMonth = viewModel.budget::nextMonth,
+                    onSelectCurrency = viewModel.budget::selectCurrency,
+                    onRefresh = viewModel.budget::refresh,
+                    onClose = viewModel.budget::close,
+                )
+                return
             }
         }
         if (pairing?.canReviewReceipts == true && viewModel.receiptInbox.hasCurrentScope()) {
@@ -175,6 +192,11 @@ internal fun HestiaConnectionScreen(
                             if (pairing?.canSubmitReceipt == true && onAddReceipt != null) {
                                 TextButton(onClick = onAddReceipt) {
                                     Text(stringResource(R.string.hestia_submission_title))
+                                }
+                            }
+                            if (pairing?.canReadNativeBudget == true) {
+                                TextButton(onClick = viewModel::openBudget) {
+                                    Text(stringResource(R.string.hestia_budget_title))
                                 }
                             }
                             if (pairing?.canReviewReceipts == true) {

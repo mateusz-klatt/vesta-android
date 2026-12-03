@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">Budget</string>
+    <string name="hestia_budget_previous_month">Mese precedente</string>
+    <string name="hestia_budget_next_month">Mese successivo</string>
+    <string name="hestia_budget_currency">Valuta</string>
+    <string name="hestia_budget_spent">Speso</string>
+    <string name="hestia_budget_remaining">Rimanente</string>
+    <string name="hestia_budget_no_configuration">Nessun budget impostato per questo mese.</string>
+    <string name="hestia_budget_pace">Ritmo</string>
+    <string name="hestia_budget_projected_spend">Spesa mensile prevista</string>
+    <string name="hestia_budget_exhaustion_day">Giorno di esaurimento budget</string>
+    <string name="hestia_budget_no_budget">Nessun budget</string>
+    <string name="hestia_budget_reached">Budget raggiunto</string>
+    <string name="hestia_budget_no_spending_pace">Nessun ritmo di spesa</string>
+    <string name="hestia_budget_over_budget_pace">Ritmo oltre il budget</string>
+    <string name="hestia_budget_within_budget">Entro il budget</string>
+    <string name="hestia_budget_categories">Categorie</string>
+    <string name="hestia_budget_no_categories">Nessuna categoria</string>
+    <string name="hestia_budget_uncategorised">Senza categoria</string>
+    <string name="hestia_budget_no_limit">Nessun limite</string>
+    <string name="hestia_budget_used">Budget utilizzato</string>
+    <string name="hestia_budget_data_as_of">Dati al</string>
+    <string name="hestia_budget_retry">Riprova</string>
+    <string name="hestia_budget_unknown">Sconosciuto</string>
+    <string name="hestia_budget_unavailable">Budget non disponibile</string>
+    <string name="hestia_budget_unavailable_message">Il modulo budget del server non è disponibile al momento.</string>
+    <string name="hestia_budget_forbidden">Non consentito</string>
+    <string name="hestia_budget_forbidden_message">Solo un amministratore può vedere il budget familiare.</string>
+</resources>

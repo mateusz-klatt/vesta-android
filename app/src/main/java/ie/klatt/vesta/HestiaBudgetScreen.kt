@@ -1,0 +1,388 @@
+package ie.klatt.vesta
+
+import android.icu.text.DateFormat
+import android.icu.util.TimeZone
+import android.icu.util.ULocale
+import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.text.NumberFormat
+import java.time.YearMonth
+import java.time.ZoneId
+import java.util.Currency
+import java.util.Date
+import java.util.Locale
+
+internal data class HestiaBudgetUi(
+    val content: HestiaBudgetContent = HestiaBudgetContent.Loading,
+    val canGoNext: Boolean = false,
+    val isRefreshing: Boolean = false,
+)
+
+internal sealed interface HestiaBudgetContent {
+    data object Loading : HestiaBudgetContent
+    data class Loaded(val monthly: HestiaBudgetMonthly) : HestiaBudgetContent
+    data class Failed(
+        @StringRes val title: Int,
+        @StringRes val message: Int? = null,
+        val retryable: Boolean = true,
+    ) : HestiaBudgetContent
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun HestiaBudgetScreen(
+    state: HestiaBudgetUi,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    onSelectCurrency: (String) -> Unit,
+    onRefresh: () -> Unit,
+    onClose: () -> Unit,
+) {
+    BackHandler(onBack = onClose)
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.hestia_budget_title)) },
+                actions = {
+                    TextButton(onClick = onClose) { Text(stringResource(R.string.display_settings_done)) }
+                },
+            )
+        },
+    ) { insets ->
+        val body = Modifier.fillMaxSize().padding(insets)
+        when (val content = state.content) {
+            HestiaBudgetContent.Loading -> Box(body, contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            is HestiaBudgetContent.Loaded -> PullToRefreshBox(
+                isRefreshing = state.isRefreshing,
+                onRefresh = onRefresh,
+                modifier = body,
+            ) {
+                MonthlyBudget(content.monthly, state.canGoNext, onPreviousMonth, onNextMonth, onSelectCurrency)
+            }
+            is HestiaBudgetContent.Failed -> Box(body.padding(24.dp), contentAlignment = Alignment.Center) {
+                BudgetStatus(content, onRefresh)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MonthlyBudget(
+    monthly: HestiaBudgetMonthly,
+    canGoNext: Boolean,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    onSelectCurrency: (String) -> Unit,
+) {
+    val locale = LocalLocale.current.platformLocale
+    val formats = remember(locale, monthly.currency) { BudgetFormats(locale, monthly.currency) }
+    val monthTitle = remember(locale, monthly.period) { formatHestiaBudgetMonth(monthly.period, locale) }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            BudgetMonthSwitcher(monthTitle, monthly, canGoNext, onPreviousMonth, onNextMonth, onSelectCurrency)
+        }
+        item { BudgetSummaryCard(monthly.summary, formats) }
+        monthly.pace?.let { pace -> item { BudgetPaceCard(pace, formats) } }
+        item { BudgetCategoryCard(monthly.categories, formats) }
+        monthly.ledgerAsOf?.let { stamp ->
+            item {
+                BudgetLabeledValue(R.string.hestia_budget_data_as_of, formats.dateTime.format(Date.from(stamp)))
+            }
+        }
+    }
+}
+
+@Composable
+private fun BudgetMonthSwitcher(
+    title: String,
+    monthly: HestiaBudgetMonthly,
+    canGoNext: Boolean,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    onSelectCurrency: (String) -> Unit,
+) {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        BudgetMonthButton(R.string.hestia_budget_previous_month, if (rtl) "›" else "‹", true, onPreviousMonth)
+        Text(
+            title,
+            modifier = Modifier.weight(1f).semantics { heading() },
+            style = MaterialTheme.typography.titleLarge,
+            textAlign = TextAlign.Center,
+        )
+        BudgetMonthButton(R.string.hestia_budget_next_month, if (rtl) "‹" else "›", canGoNext, onNextMonth)
+        if (monthly.availableCurrencies.size > 1) {
+            BudgetCurrencyMenu(monthly.currency, monthly.availableCurrencies, onSelectCurrency)
+        }
+    }
+}
+
+@Composable
+private fun BudgetMonthButton(@StringRes label: Int, symbol: String, enabled: Boolean, onClick: () -> Unit) {
+    val description = stringResource(label)
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.semantics { contentDescription = description }) {
+        Text(symbol, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.headlineSmall)
+    }
+}
+
+@Composable
+private fun BudgetCurrencyMenu(currency: String, currencies: List<String>, onSelectCurrency: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val description = stringResource(R.string.hestia_budget_currency)
+    Box {
+        TextButton(onClick = { expanded = true }, modifier = Modifier.semantics { contentDescription = description }) {
+            Text(currency)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            currencies.forEach { option ->
+                val isSelected = option == currency
+                DropdownMenuItem(
+                    text = { Text(option) },
+                    leadingIcon = { RadioButton(selected = isSelected, onClick = null) },
+                    modifier = Modifier.semantics { selected = isSelected },
+                    onClick = {
+                        expanded = false
+                        onSelectCurrency(option)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BudgetSummaryCard(summary: HestiaBudgetSummary?, formats: BudgetFormats) {
+    BudgetCard {
+        if (summary == null) {
+            Text(stringResource(R.string.hestia_budget_no_configuration), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BudgetMetric(R.string.hestia_budget_spent, formats.amount(summary.spent), Modifier.weight(1f))
+                BudgetMetric(R.string.hestia_budget_title, formats.amount(summary.startBudget), Modifier.weight(1f))
+                BudgetMetric(
+                    R.string.hestia_budget_remaining,
+                    formats.amount(summary.remaining),
+                    Modifier.weight(1f),
+                    overBudget = summary.remaining.signum() < 0,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BudgetMetric(@StringRes label: Int, amount: String, modifier: Modifier, overBudget: Boolean = false) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            amount,
+            style = MaterialTheme.typography.titleMedium,
+            color = if (overBudget) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+@Composable
+private fun BudgetPaceCard(pace: HestiaBudgetPace, formats: BudgetFormats) {
+    val status = when (pace.status) {
+        HestiaBudgetPaceStatus.Historical -> R.string.hestia_budget_previous_month
+        HestiaBudgetPaceStatus.NoBudget -> R.string.hestia_budget_no_budget
+        HestiaBudgetPaceStatus.AlreadyReached -> R.string.hestia_budget_reached
+        HestiaBudgetPaceStatus.NoPositivePace -> R.string.hestia_budget_no_spending_pace
+        HestiaBudgetPaceStatus.RunsOut -> R.string.hestia_budget_over_budget_pace
+        HestiaBudgetPaceStatus.WithinBudget -> R.string.hestia_budget_within_budget
+        HestiaBudgetPaceStatus.Unknown -> R.string.hestia_budget_unknown
+    }
+    BudgetCard {
+        BudgetLabeledValue(R.string.hestia_budget_pace, stringResource(status))
+        pace.projectedMonthSpend?.let { BudgetLabeledValue(R.string.hestia_budget_projected_spend, formats.amount(it)) }
+        pace.exhaustionDay?.let { BudgetLabeledValue(R.string.hestia_budget_exhaustion_day, formats.wholeNumber.format(it)) }
+    }
+}
+
+@Composable
+private fun BudgetCategoryCard(categories: List<HestiaBudgetCategory>, formats: BudgetFormats) {
+    BudgetCard {
+        Text(
+            stringResource(R.string.hestia_budget_categories),
+            modifier = Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleMedium,
+        )
+        if (categories.isEmpty()) {
+            Text(stringResource(R.string.hestia_budget_no_categories), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        categories.forEachIndexed { index, category ->
+            if (index > 0) HorizontalDivider()
+            BudgetCategoryRow(category, formats)
+        }
+    }
+}
+
+@Composable
+private fun BudgetCategoryRow(category: HestiaBudgetCategory, formats: BudgetFormats) {
+    val limit = category.limit
+    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
+    val progressColor = if (limit?.isOver == true) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            category.colorHue?.let { hue ->
+                Box(Modifier.size(8.dp).background(Color.hsv(hue.toFloat(), 0.65f, 0.85f), CircleShape))
+            }
+            Text(category.name ?: stringResource(R.string.hestia_budget_uncategorised), style = MaterialTheme.typography.bodyLarge)
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(formats.amount(category.netSpending), style = MaterialTheme.typography.bodyMedium)
+                limit?.let {
+                    Text("/ ${formats.amount(it.monthlyLimit)}", style = MaterialTheme.typography.bodyMedium, color = secondary)
+                }
+            }
+            if (limit == null) {
+                Text(stringResource(R.string.hestia_budget_no_limit), style = MaterialTheme.typography.bodyMedium, color = secondary)
+            } else {
+                Text(
+                    formats.percent.format(limit.percentUsedFloor.setScale(0, RoundingMode.DOWN).movePointLeft(2)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (limit.isOver) progressColor else secondary,
+                )
+            }
+        }
+        if (limit != null) {
+            val progress = limit.percentUsedFloor.movePointLeft(2).toFloat().coerceIn(0f, 1f)
+            val label = stringResource(R.string.hestia_budget_used)
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+                color = progressColor,
+            )
+        }
+    }
+}
+
+@Composable
+private fun BudgetCard(content: @Composable () -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun BudgetLabeledValue(@StringRes label: Int, value: String) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            stringResource(label),
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(value, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End)
+    }
+}
+
+@Composable
+private fun BudgetStatus(content: HestiaBudgetContent.Failed, onRetry: () -> Unit) {
+    Column(
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(stringResource(content.title), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        content.message?.let {
+            Text(
+                stringResource(it),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
+        if (content.retryable) {
+            TextButton(onClick = onRetry) { Text(stringResource(R.string.hestia_budget_retry)) }
+        }
+    }
+}
+
+private val budgetTimeZone = ZoneId.of("Europe/Warsaw")
+
+internal fun formatHestiaBudgetMonth(month: YearMonth, locale: Locale): String {
+    val calendarLocale = ULocale.forLocale(locale).setKeywordValue("calendar", "gregorian")
+    return DateFormat.getInstanceForSkeleton("yMMMM", calendarLocale).apply {
+        timeZone = TimeZone.getTimeZone(budgetTimeZone.id)
+    }.format(Date.from(month.atDay(1).atStartOfDay(budgetTimeZone).toInstant()))
+}
+
+private class BudgetFormats(locale: Locale, private val code: String) {
+    val wholeNumber: NumberFormat = NumberFormat.getIntegerInstance(locale)
+    val percent: NumberFormat = NumberFormat.getPercentInstance(locale)
+    val dateTime: DateFormat = DateFormat.getInstanceForSkeleton("yMMMdjm", locale)
+    private val money = runCatching { Currency.getInstance(code) }.getOrNull()?.let { currency ->
+        NumberFormat.getCurrencyInstance(locale).apply {
+            this.currency = currency
+            val digits = currency.defaultFractionDigits
+            if (digits >= 0) {
+                minimumFractionDigits = digits
+                maximumFractionDigits = digits
+            }
+        }
+    }
+
+    fun amount(value: BigDecimal): String = money?.format(value) ?: "${value.toPlainString()} $code"
+}

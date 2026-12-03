@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">Buxheti</string>
+    <string name="hestia_budget_previous_month">Muaji i kaluar</string>
+    <string name="hestia_budget_next_month">Muaji i ardhshëm</string>
+    <string name="hestia_budget_currency">Monedha</string>
+    <string name="hestia_budget_spent">Shpenzuar</string>
+    <string name="hestia_budget_remaining">Mbetur</string>
+    <string name="hestia_budget_no_configuration">Nuk është caktuar buxhet për këtë muaj.</string>
+    <string name="hestia_budget_pace">Ritmi</string>
+    <string name="hestia_budget_projected_spend">Shpenzimet mujore të parashikuara</string>
+    <string name="hestia_budget_exhaustion_day">Buxheti mbaron më datë</string>
+    <string name="hestia_budget_no_budget">Pa buxhet</string>
+    <string name="hestia_budget_reached">Buxheti u arrit</string>
+    <string name="hestia_budget_no_spending_pace">Pa ritëm shpenzimesh</string>
+    <string name="hestia_budget_over_budget_pace">Ritëm mbi buxhet</string>
+    <string name="hestia_budget_within_budget">Brenda buxhetit</string>
+    <string name="hestia_budget_categories">Kategoritë</string>
+    <string name="hestia_budget_no_categories">Pa kategori</string>
+    <string name="hestia_budget_uncategorised">Pa kategori</string>
+    <string name="hestia_budget_no_limit">Pa kufi</string>
+    <string name="hestia_budget_used">Buxheti i përdorur</string>
+    <string name="hestia_budget_data_as_of">Të dhëna më</string>
+    <string name="hestia_budget_retry">Provo përsëri</string>
+    <string name="hestia_budget_unknown">E panjohur</string>
+    <string name="hestia_budget_unavailable">Buxheti nuk është i disponueshëm</string>
+    <string name="hestia_budget_unavailable_message">Moduli i buxhetit të serverit nuk është i disponueshëm tani.</string>
+    <string name="hestia_budget_forbidden">Nuk lejohet</string>
+    <string name="hestia_budget_forbidden_message">Vetëm një administrator mund të shohë buxhetin e familjes.</string>
+</resources>

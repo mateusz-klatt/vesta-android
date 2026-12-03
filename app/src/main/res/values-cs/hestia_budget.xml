@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">Rozpočet</string>
+    <string name="hestia_budget_previous_month">Předchozí měsíc</string>
+    <string name="hestia_budget_next_month">Další měsíc</string>
+    <string name="hestia_budget_currency">Měna</string>
+    <string name="hestia_budget_spent">Utraceno</string>
+    <string name="hestia_budget_remaining">Zbývá</string>
+    <string name="hestia_budget_no_configuration">Pro tento měsíc není nastaven rozpočet.</string>
+    <string name="hestia_budget_pace">Tempo výdajů</string>
+    <string name="hestia_budget_projected_spend">Odhad měsíčních výdajů</string>
+    <string name="hestia_budget_exhaustion_day">Den vyčerpání rozpočtu</string>
+    <string name="hestia_budget_no_budget">Bez rozpočtu</string>
+    <string name="hestia_budget_reached">Rozpočet vyčerpán</string>
+    <string name="hestia_budget_no_spending_pace">Žádné tempo výdajů</string>
+    <string name="hestia_budget_over_budget_pace">Tempo překračuje rozpočet</string>
+    <string name="hestia_budget_within_budget">V rámci rozpočtu</string>
+    <string name="hestia_budget_categories">Kategorie</string>
+    <string name="hestia_budget_no_categories">Žádné kategorie</string>
+    <string name="hestia_budget_uncategorised">Nezařazeno</string>
+    <string name="hestia_budget_no_limit">Bez limitu</string>
+    <string name="hestia_budget_used">Vyčerpání rozpočtu</string>
+    <string name="hestia_budget_data_as_of">Údaje k</string>
+    <string name="hestia_budget_retry">Zkusit znovu</string>
+    <string name="hestia_budget_unknown">Neznámé</string>
+    <string name="hestia_budget_unavailable">Rozpočet není k dispozici</string>
+    <string name="hestia_budget_unavailable_message">Rozpočtový modul serveru není momentálně k dispozici.</string>
+    <string name="hestia_budget_forbidden">Není povoleno</string>
+    <string name="hestia_budget_forbidden_message">Rozpočet domácnosti může zobrazit pouze správce.</string>
+</resources>

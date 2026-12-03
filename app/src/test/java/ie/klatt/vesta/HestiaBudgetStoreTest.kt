@@ -1,0 +1,151 @@
+package ie.klatt.vesta
+
+import java.time.YearMonth
+import javax.crypto.SecretKey
+import javax.crypto.spec.SecretKeySpec
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class HestiaBudgetStoreTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    @Test
+    fun budgetOwnerWithoutReceiptsCanPairAndReadOnlyBudget() = runTest {
+        var budget = true
+        val paths = mutableListOf<String>()
+        val keys = object : HestiaDeviceCredentialKeys {
+            private val key = SecretKeySpec(ByteArray(32), "AES")
+            override fun current(): SecretKey = key
+            override fun getOrCreate(): SecretKey = key
+        }
+        val root = folder.newFolder()
+        val pairing = HestiaDevicePairingController(
+            backgroundScope,
+            HestiaDeviceCredentialStore(root, keys),
+            FileHestiaDevicePairingAttemptStore(root),
+            HestiaDeviceExchangeApi(HestiaTransport { request ->
+                paths += request.path
+                when (request.path) {
+                    "/api/auth/features" -> HestiaResponse(200, Features)
+                    "/api/me/capabilities" -> HestiaResponse(200, capabilities(budget))
+                    "/api/auth/device-token" -> HestiaResponse(200, Exchange)
+                    HestiaDeviceSelfRevokePath -> HestiaResponse(200, """{"ok":true}""")
+                    else -> error("Unexpected route")
+                }
+            }),
+        )
+        pairing.bind(Session)
+        assertTrue(pairing.state.first { it.canPair }.ui?.budgetOnly == true)
+        pairing.pair()
+        pairing.state.first { it.canReadNativeBudget }
+        val proof = requireNotNull(pairing.nativeBudgetAccess())
+        assertEquals(HestiaDeviceScope.Device, proof.credential.scope)
+        assertEquals(setOf("budget.view"), proof.credential.issuedPermissions)
+        assertNull(pairing.receiptSubmissionAccess())
+        assertNull(pairing.receiptInboxAccess())
+        assertEquals(1, paths.count { it == "/api/auth/device-token" })
+
+        budget = false
+        pairing.refresh()
+        assertNull(pairing.nativeBudgetAccess())
+        pairing.state.first { it.ui?.status == HestiaDevicePairingStatus.Paired }
+        assertFalse(pairing.state.value.canReadNativeBudget)
+        pairing.unpair()
+        pairing.state.first { it.ui == null }
+        assertEquals(1, paths.count { it == HestiaDeviceSelfRevokePath })
+    }
+
+    @Test
+    fun monthAndCurrencyFollowTheBoundAccountAndDenialClearsTheSnapshot() = runTest {
+        var access: HestiaPairedDeviceAccess? = access(1)
+        var status = 200
+        var denials = 0
+        val requests = mutableListOf<HestiaRequest>()
+        val store = HestiaBudgetStore(
+            backgroundScope,
+            HestiaBudgetApi(HestiaTransport { request ->
+                requests += request
+                if (request.path == "/api/budget/analytics/categories") {
+                    return@HestiaTransport HestiaResponse(status, """
+                        {"categories":[{"id":"fixture-category","color_hue":210}]}
+                    """.trimIndent())
+                }
+                val period = request.query["period"] ?: "2030-07"
+                val currency = request.query["currency"] ?: "EUR"
+                HestiaResponse(status, """
+                    {"period":"$period","current_month":"2030-07","currency":"$currency",
+                     "available_currencies":["EUR","PLN"],"summary":null,"pace":null,
+                     "category_spend":[{"category_id":"fixture-category","net_spending":"25.125"}]}
+                """.trimIndent())
+            }),
+            { access },
+            { denials++ },
+        )
+        store.open()
+        runCurrent()
+        val month = (store.ui.value?.content as HestiaBudgetContent.Loaded).monthly
+        assertEquals(YearMonth.of(2030, 7), month.period)
+        assertEquals(210, month.categories.single().colorHue)
+        assertFalse(requireNotNull(store.ui.value).canGoNext)
+        store.nextMonth()
+        store.previousMonth()
+        runCurrent()
+        assertEquals(mapOf("period" to "2030-06", "currency" to "EUR"), requests.last().query)
+        assertTrue(requireNotNull(store.ui.value).canGoNext)
+        store.selectCurrency("PLN")
+        runCurrent()
+        assertEquals(mapOf("period" to "2030-06", "currency" to "PLN"), requests.last().query)
+        assertTrue(requests.all { it.bearerToken == DeviceToken && it.origin == Origin })
+
+        status = 403
+        store.refresh()
+        runCurrent()
+        assertNull(store.ui.value)
+        assertEquals(1, denials)
+        assertFalse(store.hasCurrentScope())
+        status = 200
+        store.open()
+        runCurrent()
+        access = access(2)
+        assertFalse(store.hasCurrentScope())
+        store.bind()
+        assertNull(store.ui.value)
+    }
+
+    private companion object {
+        val Origin = requireNotNull(HestiaOrigin.parse("https://budget.example.test"))
+        val Session = HestiaSession(Origin, "fixture-owner", "fixture-installation")
+        const val DeviceToken = "fixture-device"
+        const val Features = """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"]}"""
+        val Exchange = """
+            {"token":"$DeviceToken","token_id":"test-slot","scope":"device","actor":"fixture-owner",
+             "owner":"fixture-owner","owner_key":"${"A".repeat(43)}","issued_permissions":["budget.view"],
+             "expires_at":"2099-01-03T00:00:00Z"}
+        """.trimIndent()
+
+        fun capabilities(budget: Boolean) = """
+            {"user":"fixture-owner","own_budget":{"can_view":$budget,"can_use_receipts":false,
+              "permissions":["budget.view"]},"delegated_receipts":null}
+        """.trimIndent()
+
+        fun access(generation: Long): HestiaPairedDeviceAccess {
+            val authorization = HestiaDeviceAuthorization.decode(Session, json(capabilities(true)), budgetReadAdvertised = true)
+            val credential = requireNotNull(HestiaDeviceCredential.fromExchange(Session, json(Exchange)))
+            return HestiaPairedDeviceAccess(credential, authorization, generation)
+        }
+
+        fun json(source: String) = Json.parseToJsonElement(source) as JsonObject
+    }
+}
