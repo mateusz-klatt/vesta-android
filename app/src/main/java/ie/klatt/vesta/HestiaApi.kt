@@ -1,5 +1,7 @@
 package ie.klatt.vesta
 
+import ie.klatt.vesta.generated.hestia.LoginRequest
+import ie.klatt.vesta.generated.hestia.LoginSuccess
 import java.net.HttpURLConnection
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -7,9 +9,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.put
 
 internal enum class HestiaRole { Viewer, Operator, Admin, Unknown }
 
@@ -57,16 +57,21 @@ internal class HestiaApi(private val transport: HestiaTransport = HttpsHestiaTra
     }
 
     suspend fun login(origin: HestiaOrigin, user: String, password: String): HestiaSession {
-        val body = buildJsonObject {
-            put("user", user)
-            put("password", password)
-            put("bearer", true)
-        }.toString()
+        val body = LoginWireJson.encodeToString(
+            LoginRequest.serializer(),
+            LoginRequest(user = user, password = password, bearer = true),
+        )
         val reply = transport.execute(HestiaRequest(origin, "POST", "/api/login", body = body)).json()
+        // The typed decoder also accepts quoted booleans.
         if (!reply.isOk()) throw HestiaFailure(HestiaFailureKind.InvalidResponse)
-        val authenticatedUser = reply.string("user")?.takeIf { it.isNotBlank() }
+        val success = try {
+            LoginWireJson.decodeFromJsonElement(LoginSuccess.serializer(), reply)
+        } catch (_: SerializationException) {
+            throw HestiaFailure(HestiaFailureKind.InvalidResponse)
+        }
+        val authenticatedUser = success.user.takeIf { it.isNotBlank() }
             ?: throw HestiaFailure(HestiaFailureKind.InvalidResponse)
-        val token = reply.string("token")?.takeIf(BearerTokenPattern::matches)
+        val token = success.token?.takeIf(BearerTokenPattern::matches)
             ?: throw HestiaFailure(HestiaFailureKind.InvalidResponse)
         return HestiaSession(origin, authenticatedUser, token)
     }
@@ -122,6 +127,7 @@ internal class HestiaApi(private val transport: HestiaTransport = HttpsHestiaTra
             ?: throw HestiaFailure(HestiaFailureKind.InvalidResponse)
 
     private companion object {
+        val LoginWireJson = Json { ignoreUnknownKeys = true }
         val BearerTokenPattern = Regex("[A-Za-z0-9._~+/-]+=*")
     }
 }

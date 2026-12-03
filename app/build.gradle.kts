@@ -1,8 +1,11 @@
 import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
+import org.openapitools.generator.gradle.plugin.tasks.GenerateTask
 
 plugins {
     id("com.android.application") version "9.5.3"
     id("org.jetbrains.kotlin.plugin.compose") version "2.4.10"
+    id("org.jetbrains.kotlin.plugin.serialization") version "2.4.10"
+    id("org.openapi.generator") version "7.28.0"
 }
 
 android {
@@ -48,6 +51,36 @@ android {
                 }
             }
         }
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val variantName = variant.name.replaceFirstChar(Char::uppercaseChar)
+        val generateLoginModels = tasks.register<GenerateTask>("generate${variantName}HestiaLoginModels") {
+            inputSpec.set(rootProject.layout.projectDirectory.file("contracts/hestia-connection.openapi.json"))
+            outputDir.set(layout.buildDirectory.dir("generated/hestiaOpenApi/${variant.name}"))
+            generatorName.set("kotlin")
+            library.set("jvm-retrofit2")
+            modelPackage.set("ie.klatt.vesta.generated.hestia")
+            configOptions.set(
+                mapOf(
+                    "serializationLibrary" to "kotlinx_serialization",
+                    "sourceFolder" to ".",
+                    "hideGenerationTimestamp" to "true",
+                    "nonPublicApi" to "true",
+                ),
+            )
+            globalProperties.set(
+                mapOf(
+                    "models" to "LoginRequest,LoginSuccess",
+                    "modelDocs" to "false",
+                    "modelTests" to "false",
+                ),
+            )
+            cleanupOutput.set(true)
+        }
+        checkNotNull(variant.sources.kotlin).addGeneratedSourceDirectory(generateLoginModels, GenerateTask::outputDir)
     }
 }
 
