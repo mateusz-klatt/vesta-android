@@ -30,4 +30,6 @@
     <string name="hestia_submission_access">你没有使用此功能的权限。</string>
     <string name="hestia_submission_rejected">服务器无法接受这张收据。</string>
     <string name="hestia_submission_uncertain">收据可能已保存。请先在 Hestia 中查看，再试一次。</string>
+    <string name="hestia_submission_scan">扫描收据</string>
+    <string name="hestia_submission_paste">粘贴文本</string>
 </resources>

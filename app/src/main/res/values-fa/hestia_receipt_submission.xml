@@ -30,4 +30,6 @@
     <string name="hestia_submission_access">اجازهٔ استفاده از این قابلیت را ندارید.</string>
     <string name="hestia_submission_rejected">سرور نتوانست این رسید را بپذیرد.</string>
     <string name="hestia_submission_uncertain">ممکن است رسید قبلاً ذخیره شده باشد. پیش از تلاش دوباره، Hestia را بررسی کنید.</string>
+    <string name="hestia_submission_scan">اسکن رسید</string>
+    <string name="hestia_submission_paste">چسباندن متن</string>
 </resources>

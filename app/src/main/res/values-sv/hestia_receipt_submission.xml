@@ -30,4 +30,6 @@
     <string name="hestia_submission_access">Du har inte behörighet att använda den här funktionen.</string>
     <string name="hestia_submission_rejected">Servern kunde inte ta emot det här kvittot.</string>
     <string name="hestia_submission_uncertain">Kvittot kan redan ha sparats. Kontrollera i Hestia innan du försöker igen.</string>
+    <string name="hestia_submission_scan">Skanna kvitto</string>
+    <string name="hestia_submission_paste">Klistra in text</string>
 </resources>

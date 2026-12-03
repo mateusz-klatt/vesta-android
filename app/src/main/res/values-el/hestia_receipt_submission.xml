@@ -30,4 +30,6 @@
     <string name="hestia_submission_access">Δεν έχετε άδεια να χρησιμοποιήσετε αυτή τη λειτουργία.</string>
     <string name="hestia_submission_rejected">Ο διακομιστής δεν μπόρεσε να αποδεχτεί αυτή την απόδειξη.</string>
     <string name="hestia_submission_uncertain">Η απόδειξη μπορεί να έχει ήδη αποθηκευτεί. Ελέγξτε στο Hestia πριν δοκιμάσετε ξανά.</string>
+    <string name="hestia_submission_scan">Σάρωση απόδειξης</string>
+    <string name="hestia_submission_paste">Επικόλληση κειμένου</string>
 </resources>

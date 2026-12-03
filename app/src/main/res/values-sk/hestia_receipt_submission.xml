@@ -30,4 +30,6 @@
     <string name="hestia_submission_access">Nemáte oprávnenie používať túto funkciu.</string>
     <string name="hestia_submission_rejected">Server nemohol prijať túto účtenku.</string>
     <string name="hestia_submission_uncertain">Účtenka už možno bola uložená. Pred ďalším pokusom ju skontrolujte v Hestii.</string>
+    <string name="hestia_submission_scan">Naskenovať účtenku</string>
+    <string name="hestia_submission_paste">Vložiť text</string>
 </resources>

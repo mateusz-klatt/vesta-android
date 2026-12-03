@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.ViewModelProvider
 import com.google.mlkit.common.MlKit
@@ -29,6 +30,8 @@ class ReceiptEditorTest {
 
     @Test
     fun recognizedTextIsEditableAndItsCorrectionsSurviveAPendingPhotoPicker() {
+        compose.onNodeWithText("Server address").assertIsDisplayed()
+        compose.onNodeWithText("Scan receipt").performClick()
         val scan = viewModel()
         compose.runOnIdle {
             scan.editText("No receipt yet")

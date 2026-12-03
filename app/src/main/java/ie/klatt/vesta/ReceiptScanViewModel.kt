@@ -92,6 +92,10 @@ internal class ReceiptScanViewModel(
         }
     }
 
+    fun clearText() {
+        if (!ui.isBusy) ui = ReceiptScanUi()
+    }
+
     fun editText(text: String) {
         if (ui.text != null && !ui.isBusy) ui = ui.copy(text = text)
     }

@@ -30,4 +30,6 @@
     <string name="hestia_submission_access">Þú hefur ekki heimild til að nota þennan eiginleika.</string>
     <string name="hestia_submission_rejected">Þjónninn gat ekki samþykkt þessa kvittun.</string>
     <string name="hestia_submission_uncertain">Kvittunin gæti þegar verið vistuð. Athugaðu í Hestia áður en þú reynir aftur.</string>
+    <string name="hestia_submission_scan">Skanna kvittun</string>
+    <string name="hestia_submission_paste">Límdu texta</string>
 </resources>

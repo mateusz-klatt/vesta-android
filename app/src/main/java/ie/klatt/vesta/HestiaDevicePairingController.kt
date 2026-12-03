@@ -21,13 +21,16 @@ internal data class HestiaDevicePairingState(
     val problem: HestiaDevicePairingProblem? = null,
     val canResetAttempt: Boolean = false,
     val canReviewReceipts: Boolean = false,
+    val canSubmitReceipt: Boolean = false,
 )
 
-internal class HestiaReceiptInboxAccess(
+internal class HestiaReceiptDeviceAccess(
     val credential: HestiaDeviceCredential,
-    val grants: Set<String>,
+    val authorization: HestiaDeviceAuthorization,
     val generation: Long,
-)
+) {
+    val grants: Set<String> get() = authorization.receiptGrants(credential)
+}
 
 @MainThread
 internal class HestiaDevicePairingController(
@@ -79,8 +82,11 @@ internal class HestiaDevicePairingController(
         }
     }
 
-    fun receiptInboxAccess(): HestiaReceiptInboxAccess? =
-        if (state.value.canReviewReceipts) binding?.reviewAccess() else null
+    fun receiptInboxAccess(): HestiaReceiptDeviceAccess? =
+        if (state.value.canReviewReceipts) binding?.receiptAccess() else null
+
+    fun receiptSubmissionAccess(): HestiaReceiptDeviceAccess? =
+        if (state.value.canSubmitReceipt) binding?.receiptAccess() else null
 
     fun pair() {
         val current = binding ?: return
@@ -318,6 +324,7 @@ internal class HestiaDevicePairingController(
             is HestiaPairingAttemptRead.Pending -> HestiaDevicePairingProblem.ExchangeUncertain
         }
         val canRecover = current.problem == null || current.problem == HestiaDevicePairingProblem.RequestRejected
+        val receiptAccess = current.receiptAccess()
         mutableState.value = HestiaDevicePairingState(
             ui = HestiaDevicePairingUi(
                 status = status,
@@ -332,16 +339,17 @@ internal class HestiaDevicePairingController(
             problem = problem,
             canResetAttempt = authorization.canAddReceipt && !paired && !busy && !current.needsSignIn &&
                 canRecover && (current.attempt as? HestiaPairingAttemptRead.Pending)?.inFlight == false,
-            canReviewReceipts = current.reviewAccess() != null,
+            canReviewReceipts = receiptAccess?.grants?.containsAll(ReceiptReviewPermissions) == true,
+            canSubmitReceipt = receiptAccess != null,
         )
     }
 
-    private fun Binding.reviewAccess(): HestiaReceiptInboxAccess? {
+    private fun Binding.receiptAccess(): HestiaReceiptDeviceAccess? {
         if (key in mutations || needsSignIn || attempt != HestiaPairingAttemptRead.Missing) return null
         val credential = ownedCredential ?: return null
-        val grants = authorization?.receiptGrants(credential) ?: return null
-        if (!grants.containsAll(ReceiptReviewPermissions)) return null
-        return HestiaReceiptInboxAccess(credential, grants, generation)
+        val verifiedAuthorization = authorization ?: return null
+        if ("budget.receipts.add" !in verifiedAuthorization.receiptGrants(credential)) return null
+        return HestiaReceiptDeviceAccess(credential, verifiedAuthorization, generation)
     }
 
     private class Binding(val session: HestiaSession, var generation: Long) {

@@ -30,4 +30,6 @@
     <string name="hestia_submission_access">Vous n’avez pas l’autorisation d’utiliser cette fonctionnalité.</string>
     <string name="hestia_submission_rejected">Le serveur n’a pas pu accepter ce ticket.</string>
     <string name="hestia_submission_uncertain">Le ticket a peut-être déjà été enregistré. Vérifiez dans Hestia avant de réessayer.</string>
+    <string name="hestia_submission_scan">Scanner le ticket</string>
+    <string name="hestia_submission_paste">Coller le texte</string>
 </resources>

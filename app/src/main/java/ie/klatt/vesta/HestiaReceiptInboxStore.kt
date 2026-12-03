@@ -11,7 +11,7 @@ import kotlinx.coroutines.launch
 internal class HestiaReceiptInboxStore(
     private val requests: CoroutineScope,
     private val api: HestiaReceiptInboxApi,
-    private val currentAccess: () -> HestiaReceiptInboxAccess?,
+    private val currentAccess: () -> HestiaReceiptDeviceAccess?,
     private val onDenied: () -> Unit,
 ) {
     private val mutableUi = MutableStateFlow<HestiaReceiptInboxUi?>(null)
@@ -122,7 +122,7 @@ internal class HestiaReceiptInboxStore(
             latest.credential === opened.access.credential
     }
 
-    private class Active(val access: HestiaReceiptInboxAccess, val scope: HestiaReceiptInboxScope) {
+    private class Active(val access: HestiaReceiptDeviceAccess, val scope: HestiaReceiptInboxScope) {
         var filter = HestiaReceiptInboxFilter.NeedsAction
     }
 

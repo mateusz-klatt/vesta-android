@@ -30,4 +30,6 @@
     <string name="hestia_submission_access">You don’t have permission to use this feature.</string>
     <string name="hestia_submission_rejected">The server could not accept this receipt.</string>
     <string name="hestia_submission_uncertain">The receipt may already be saved. Check Hestia before trying again.</string>
+    <string name="hestia_submission_scan">Scan receipt</string>
+    <string name="hestia_submission_paste">Paste text</string>
 </resources>

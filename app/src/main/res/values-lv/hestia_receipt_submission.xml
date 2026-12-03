@@ -30,4 +30,6 @@
     <string name="hestia_submission_access">Jums nav atļaujas izmantot šo funkciju.</string>
     <string name="hestia_submission_rejected">Serveris nevarēja pieņemt šo čeku.</string>
     <string name="hestia_submission_uncertain">Čeks, iespējams, jau ir saglabāts. Pirms mēģināt vēlreiz, pārbaudiet to lietotnē Hestia.</string>
+    <string name="hestia_submission_scan">Skenēt čeku</string>
+    <string name="hestia_submission_paste">Ielīmēt tekstu</string>
 </resources>

@@ -30,4 +30,6 @@
     <string name="hestia_submission_access">आपको इस सुविधा का इस्तेमाल करने की अनुमति नहीं है।</string>
     <string name="hestia_submission_rejected">सर्वर इस रसीद को स्वीकार नहीं कर सका।</string>
     <string name="hestia_submission_uncertain">हो सकता है रसीद पहले ही सेव हो गई हो। दोबारा कोशिश करने से पहले Hestia में देखें।</string>
+    <string name="hestia_submission_scan">रसीद स्कैन करें</string>
+    <string name="hestia_submission_paste">टेक्स्ट चिपकाएँ</string>
 </resources>

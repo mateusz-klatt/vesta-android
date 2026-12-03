@@ -30,4 +30,6 @@
     <string name="hestia_submission_access">Bạn không có quyền sử dụng tính năng này.</string>
     <string name="hestia_submission_rejected">Máy chủ không thể chấp nhận hóa đơn này.</string>
     <string name="hestia_submission_uncertain">Hóa đơn có thể đã được lưu. Hãy kiểm tra trong Hestia trước khi thử lại.</string>
+    <string name="hestia_submission_scan">Quét hóa đơn</string>
+    <string name="hestia_submission_paste">Dán văn bản</string>
 </resources>

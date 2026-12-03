@@ -30,4 +30,6 @@
     <string name="hestia_submission_access">Sinulla ei ole oikeutta käyttää tätä toimintoa.</string>
     <string name="hestia_submission_rejected">Palvelin ei voinut hyväksyä tätä kuittia.</string>
     <string name="hestia_submission_uncertain">Kuitti on ehkä jo tallennettu. Tarkista tilanne Hestiasta ennen kuin yrität uudelleen.</string>
+    <string name="hestia_submission_scan">Skannaa kuitti</string>
+    <string name="hestia_submission_paste">Liitä teksti</string>
 </resources>

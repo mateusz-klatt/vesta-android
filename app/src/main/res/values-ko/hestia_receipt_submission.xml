@@ -30,4 +30,6 @@
     <string name="hestia_submission_access">이 기능을 사용할 권한이 없습니다.</string>
     <string name="hestia_submission_rejected">서버에서 이 영수증을 수락하지 못했습니다.</string>
     <string name="hestia_submission_uncertain">영수증이 이미 저장되었을 수 있습니다. 다시 시도하기 전에 Hestia에서 확인하세요.</string>
+    <string name="hestia_submission_scan">영수증 스캔</string>
+    <string name="hestia_submission_paste">텍스트 붙여넣기</string>
 </resources>

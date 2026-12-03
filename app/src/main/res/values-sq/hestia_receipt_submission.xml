@@ -30,4 +30,6 @@
     <string name="hestia_submission_access">Nuk ke leje ta përdorësh këtë funksion.</string>
     <string name="hestia_submission_rejected">Serveri nuk mundi ta pranonte këtë faturë.</string>
     <string name="hestia_submission_uncertain">Fatura mund të jetë ruajtur tashmë. Kontrollo në Hestia para se të provosh përsëri.</string>
+    <string name="hestia_submission_scan">Skano faturën</string>
+    <string name="hestia_submission_paste">Ngjit tekstin</string>
 </resources>

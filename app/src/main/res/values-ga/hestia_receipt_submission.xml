@@ -30,4 +30,6 @@
     <string name="hestia_submission_access">Níl cead agat an ghné seo a úsáid.</string>
     <string name="hestia_submission_rejected">Níorbh fhéidir leis an bhfreastalaí glacadh leis an admháil seo.</string>
     <string name="hestia_submission_uncertain">Seans gur sábháladh an admháil cheana. Seiceáil in Hestia sula ndéanfaidh tú iarracht eile.</string>
+    <string name="hestia_submission_scan">Scan admháil</string>
+    <string name="hestia_submission_paste">Greamaigh an téacs</string>
 </resources>

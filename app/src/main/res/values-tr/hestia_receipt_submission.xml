@@ -30,4 +30,6 @@
     <string name="hestia_submission_access">Bu özelliği kullanma izniniz yok.</string>
     <string name="hestia_submission_rejected">Sunucu bu fişi kabul edemedi.</string>
     <string name="hestia_submission_uncertain">Fiş zaten kaydedilmiş olabilir. Tekrar denemeden önce Hestia’dan kontrol edin.</string>
+    <string name="hestia_submission_scan">Fişi tara</string>
+    <string name="hestia_submission_paste">Metni yapıştır</string>
 </resources>

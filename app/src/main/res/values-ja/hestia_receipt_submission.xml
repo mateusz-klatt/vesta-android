@@ -30,4 +30,6 @@
     <string name="hestia_submission_access">この機能を使用する権限がありません。</string>
     <string name="hestia_submission_rejected">サーバーはこのレシートを受け付けられませんでした。</string>
     <string name="hestia_submission_uncertain">レシートはすでに保存されている可能性があります。再試行する前にHestiaで確認してください。</string>
+    <string name="hestia_submission_scan">レシートをスキャン</string>
+    <string name="hestia_submission_paste">テキストをペースト</string>
 </resources>

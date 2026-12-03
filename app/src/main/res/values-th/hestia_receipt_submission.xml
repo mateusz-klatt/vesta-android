@@ -30,4 +30,6 @@
     <string name="hestia_submission_access">คุณไม่มีสิทธิ์ใช้ฟีเจอร์นี้</string>
     <string name="hestia_submission_rejected">เซิร์ฟเวอร์ไม่สามารถรับใบเสร็จนี้ได้</string>
     <string name="hestia_submission_uncertain">ใบเสร็จอาจบันทึกแล้ว โปรดตรวจสอบใน Hestia ก่อนลองอีกครั้ง</string>
+    <string name="hestia_submission_scan">สแกนใบเสร็จ</string>
+    <string name="hestia_submission_paste">วางข้อความ</string>
 </resources>

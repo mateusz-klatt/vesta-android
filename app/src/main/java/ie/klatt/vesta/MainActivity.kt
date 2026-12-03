@@ -1,5 +1,6 @@
 package ie.klatt.vesta
 
+import android.content.ClipboardManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -34,6 +35,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -97,21 +100,57 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) DarkScheme else LightScheme) {
-                var showHestia by rememberSaveable { mutableStateOf(false) }
-                if (showHestia) {
-                    BackHandler { showHestia = false }
-                    HestiaConnectionScreen(viewModel = hestia, onReceipts = { showHestia = false })
-                } else {
-                    ReceiptScreen(
-                        state = scan.ui,
-                        onCamera = ::openCamera,
-                        onPhotoPicker = ::openPhotoPicker,
-                        onEditText = scan::editText,
-                        onHestia = { showHestia = true },
+                var showHestia by rememberSaveable { mutableStateOf(true) }
+                var scanForSubmission by rememberSaveable { mutableStateOf(false) }
+                val submission by hestia.receiptSubmission.collectAsState()
+                val pairing = hestia.devicePairing?.state?.collectAsState()?.value
+                val returnToHestia = {
+                    hestia.closeReceiptSubmission()
+                    if (scanForSubmission) scan.clearText()
+                    scanForSubmission = false
+                    showHestia = true
+                }
+                val current = submission?.takeIf(hestia::isCurrentReceiptSubmission)
+                LaunchedEffect(pairing, submission) {
+                    if (submission != null && current == null) returnToHestia()
+                }
+                when {
+                    current != null -> HestiaReceiptSubmissionScreen(current.store, returnToHestia)
+                    showHestia -> HestiaConnectionScreen(
+                        viewModel = hestia,
+                        onReceipts = { showHestia = false },
+                        onAddReceipt = {
+                            scan.clearText()
+                            scanForSubmission = true
+                            showHestia = false
+                        },
                     )
+                    else -> {
+                        BackHandler(onBack = returnToHestia)
+                        ReceiptScreen(
+                            state = scan.ui,
+                            onCamera = ::openCamera,
+                            onPhotoPicker = ::openPhotoPicker,
+                            onEditText = scan::editText,
+                            onHestia = returnToHestia,
+                            onPaste = if (scanForSubmission) ::pasteReceiptText else null,
+                            onReview = if (scanForSubmission) ::reviewScannedText else null,
+                        )
+                    }
                 }
             }
         }
+    }
+
+    private fun pasteReceiptText() {
+        val clip = getSystemService(ClipboardManager::class.java)?.primaryClip
+        val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text
+        hestia.openReceiptSubmission(text?.toString().orEmpty(), HestiaReceiptTextSource.Paste)
+    }
+
+    private fun reviewScannedText() {
+        val text = scan.ui.text ?: return
+        hestia.openReceiptSubmission(text, HestiaReceiptTextSource.LocalOcr)
     }
 
     private fun openCamera() {
@@ -143,6 +182,8 @@ private fun ReceiptScreen(
     onPhotoPicker: () -> Unit,
     onHestia: () -> Unit,
     onEditText: (String) -> Unit,
+    onPaste: (() -> Unit)?,
+    onReview: (() -> Unit)?,
 ) {
     Scaffold { insets ->
         Box(
@@ -157,7 +198,8 @@ private fun ReceiptScreen(
                     .padding(horizontal = 24.dp, vertical = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge)
+                val title = if (onPaste == null) R.string.app_name else R.string.hestia_submission_title
+                Text(stringResource(title), style = MaterialTheme.typography.headlineLarge)
                 Text(stringResource(R.string.scan_on_device), style = MaterialTheme.typography.bodyLarge)
                 Button(onClick = onCamera, enabled = !state.isBusy, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.take_receipt_photo))
@@ -169,8 +211,14 @@ private fun ReceiptScreen(
                 ) {
                     Text(stringResource(R.string.pick_receipt_photo))
                 }
+                if (onPaste != null) {
+                    TextButton(onClick = onPaste, enabled = !state.isBusy) {
+                        Text(stringResource(R.string.hestia_submission_paste))
+                    }
+                }
                 TextButton(onClick = onHestia) {
-                    Text(stringResource(R.string.hestia_open))
+                    val label = if (onPaste == null) R.string.hestia_open else R.string.hestia_pairing_cancel
+                    Text(stringResource(label))
                 }
 
                 if (state.isReading) {
@@ -205,6 +253,11 @@ private fun ReceiptScreen(
                         ),
                         textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                     )
+                    if (onReview != null) {
+                        Button(onClick = onReview, enabled = !state.isBusy && text.isNotBlank()) {
+                            Text(stringResource(R.string.hestia_submission_text))
+                        }
+                    }
                 }
             }
         }

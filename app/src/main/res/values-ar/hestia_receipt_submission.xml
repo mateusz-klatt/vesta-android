@@ -30,4 +30,6 @@
     <string name="hestia_submission_access">ليس لديك إذن باستخدام هذه الميزة.</string>
     <string name="hestia_submission_rejected">تعذر على الخادم قبول هذا الإيصال.</string>
     <string name="hestia_submission_uncertain">ربما حُفظ الإيصال بالفعل. تحقّق من Hestia قبل المحاولة مرة أخرى.</string>
+    <string name="hestia_submission_scan">مسح الإيصال ضوئيًا</string>
+    <string name="hestia_submission_paste">لصق النص</string>
 </resources>

@@ -30,4 +30,6 @@
     <string name="hestia_submission_access">Nincs engedélyed a funkció használatára.</string>
     <string name="hestia_submission_rejected">A szerver nem tudta elfogadni ezt a nyugtát.</string>
     <string name="hestia_submission_uncertain">Lehet, hogy a nyugta már el lett mentve. Újabb próbálkozás előtt ellenőrizd a Hestiában.</string>
+    <string name="hestia_submission_scan">Nyugta beszkennelése</string>
+    <string name="hestia_submission_paste">Szöveg beillesztése</string>
 </resources>

@@ -30,4 +30,6 @@
     <string name="hestia_submission_access">Nie masz uprawnień do korzystania z tej funkcji.</string>
     <string name="hestia_submission_rejected">Serwer nie mógł przyjąć tego paragonu.</string>
     <string name="hestia_submission_uncertain">Paragon mógł już zostać zapisany. Sprawdź w Hestii przed ponowną próbą.</string>
+    <string name="hestia_submission_scan">Zeskanuj paragon</string>
+    <string name="hestia_submission_paste">Wklej tekst</string>
 </resources>
