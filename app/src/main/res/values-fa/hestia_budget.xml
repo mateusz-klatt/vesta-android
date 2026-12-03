@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">بودجه</string>
+    <string name="hestia_budget_previous_month">ماه قبل</string>
+    <string name="hestia_budget_next_month">ماه بعد</string>
+    <string name="hestia_budget_currency">واحد پول</string>
+    <string name="hestia_budget_spent">خرج‌شده</string>
+    <string name="hestia_budget_remaining">باقی‌مانده</string>
+    <string name="hestia_budget_no_configuration">برای این ماه بودجه‌ای تنظیم نشده است.</string>
+    <string name="hestia_budget_pace">روند هزینه‌کرد</string>
+    <string name="hestia_budget_projected_spend">هزینه پیش‌بینی‌شده ماه</string>
+    <string name="hestia_budget_exhaustion_day">روز اتمام بودجه</string>
+    <string name="hestia_budget_no_budget">بدون بودجه</string>
+    <string name="hestia_budget_reached">بودجه به سقف رسید</string>
+    <string name="hestia_budget_no_spending_pace">بدون روند هزینه‌کرد</string>
+    <string name="hestia_budget_over_budget_pace">روند فراتر از بودجه</string>
+    <string name="hestia_budget_within_budget">در محدوده بودجه</string>
+    <string name="hestia_budget_categories">دسته‌ها</string>
+    <string name="hestia_budget_no_categories">بدون دسته</string>
+    <string name="hestia_budget_uncategorised">بدون دسته‌بندی</string>
+    <string name="hestia_budget_no_limit">بدون سقف</string>
+    <string name="hestia_budget_used">بودجه مصرف‌شده</string>
+    <string name="hestia_budget_data_as_of">داده‌ها تا</string>
+    <string name="hestia_budget_retry">دوباره تلاش کنید</string>
+    <string name="hestia_budget_unknown">ناشناخته</string>
+    <string name="hestia_budget_unavailable">بودجه در دسترس نیست</string>
+    <string name="hestia_budget_unavailable_message">ماژول بودجهٔ سرور در حال حاضر در دسترس نیست.</string>
+    <string name="hestia_budget_forbidden">مجاز نیست</string>
+    <string name="hestia_budget_forbidden_message">فقط مدیر می‌تواند بودجه خانوار را ببیند.</string>
+</resources>

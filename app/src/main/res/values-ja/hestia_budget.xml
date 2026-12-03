@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">予算</string>
+    <string name="hestia_budget_previous_month">前月</string>
+    <string name="hestia_budget_next_month">翌月</string>
+    <string name="hestia_budget_currency">通貨</string>
+    <string name="hestia_budget_spent">支出済み</string>
+    <string name="hestia_budget_remaining">残り</string>
+    <string name="hestia_budget_no_configuration">今月の予算は設定されていません。</string>
+    <string name="hestia_budget_pace">ペース</string>
+    <string name="hestia_budget_projected_spend">月間支出予測</string>
+    <string name="hestia_budget_exhaustion_day">予算を使い切る日</string>
+    <string name="hestia_budget_no_budget">予算なし</string>
+    <string name="hestia_budget_reached">予算額に到達</string>
+    <string name="hestia_budget_no_spending_pace">支出ペースなし</string>
+    <string name="hestia_budget_over_budget_pace">予算超過ペース</string>
+    <string name="hestia_budget_within_budget">予算内</string>
+    <string name="hestia_budget_categories">カテゴリ</string>
+    <string name="hestia_budget_no_categories">カテゴリなし</string>
+    <string name="hestia_budget_uncategorised">未分類</string>
+    <string name="hestia_budget_no_limit">上限なし</string>
+    <string name="hestia_budget_used">予算使用率</string>
+    <string name="hestia_budget_data_as_of">データ基準日時</string>
+    <string name="hestia_budget_retry">再試行</string>
+    <string name="hestia_budget_unknown">不明</string>
+    <string name="hestia_budget_unavailable">予算を利用できません</string>
+    <string name="hestia_budget_unavailable_message">サーバーの予算モジュールは現在利用できません。</string>
+    <string name="hestia_budget_forbidden">許可されていません</string>
+    <string name="hestia_budget_forbidden_message">家計予算を表示できるのは管理者のみです。</string>
+</resources>

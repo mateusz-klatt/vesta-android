@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">Orçamento</string>
+    <string name="hestia_budget_previous_month">Mês anterior</string>
+    <string name="hestia_budget_next_month">Próximo mês</string>
+    <string name="hestia_budget_currency">Moeda</string>
+    <string name="hestia_budget_spent">Gasto</string>
+    <string name="hestia_budget_remaining">Restante</string>
+    <string name="hestia_budget_no_configuration">Nenhum orçamento definido para este mês.</string>
+    <string name="hestia_budget_pace">Ritmo de gastos</string>
+    <string name="hestia_budget_projected_spend">Gasto mensal previsto</string>
+    <string name="hestia_budget_exhaustion_day">Orçamento acaba no dia</string>
+    <string name="hestia_budget_no_budget">Sem orçamento</string>
+    <string name="hestia_budget_reached">Orçamento atingido</string>
+    <string name="hestia_budget_no_spending_pace">Sem ritmo de gastos</string>
+    <string name="hestia_budget_over_budget_pace">Ritmo acima do orçamento</string>
+    <string name="hestia_budget_within_budget">Dentro do orçamento</string>
+    <string name="hestia_budget_categories">Categorias</string>
+    <string name="hestia_budget_no_categories">Sem categorias</string>
+    <string name="hestia_budget_uncategorised">Sem categoria</string>
+    <string name="hestia_budget_no_limit">Sem limite</string>
+    <string name="hestia_budget_used">Orçamento usado</string>
+    <string name="hestia_budget_data_as_of">Dados de</string>
+    <string name="hestia_budget_retry">Tentar novamente</string>
+    <string name="hestia_budget_unknown">Desconhecido</string>
+    <string name="hestia_budget_unavailable">Orçamento indisponível</string>
+    <string name="hestia_budget_unavailable_message">O módulo de orçamento do servidor não está disponível no momento.</string>
+    <string name="hestia_budget_forbidden">Não permitido</string>
+    <string name="hestia_budget_forbidden_message">Somente um administrador pode ver o orçamento da casa.</string>
+</resources>

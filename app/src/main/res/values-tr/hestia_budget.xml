@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">Bütçe</string>
+    <string name="hestia_budget_previous_month">Önceki ay</string>
+    <string name="hestia_budget_next_month">Sonraki ay</string>
+    <string name="hestia_budget_currency">Para birimi</string>
+    <string name="hestia_budget_spent">Harcanan</string>
+    <string name="hestia_budget_remaining">Kalan</string>
+    <string name="hestia_budget_no_configuration">Bu ay için bütçe belirlenmemiş.</string>
+    <string name="hestia_budget_pace">Harcama hızı</string>
+    <string name="hestia_budget_projected_spend">Tahmini aylık harcama</string>
+    <string name="hestia_budget_exhaustion_day">Bütçenin tükeneceği gün</string>
+    <string name="hestia_budget_no_budget">Bütçe yok</string>
+    <string name="hestia_budget_reached">Bütçe sınırına ulaşıldı</string>
+    <string name="hestia_budget_no_spending_pace">Harcama hızı yok</string>
+    <string name="hestia_budget_over_budget_pace">Bütçeyi aşan hız</string>
+    <string name="hestia_budget_within_budget">Bütçe dahilinde</string>
+    <string name="hestia_budget_categories">Kategoriler</string>
+    <string name="hestia_budget_no_categories">Kategori yok</string>
+    <string name="hestia_budget_uncategorised">Kategorisiz</string>
+    <string name="hestia_budget_no_limit">Sınır yok</string>
+    <string name="hestia_budget_used">Kullanılan bütçe</string>
+    <string name="hestia_budget_data_as_of">Veri tarihi</string>
+    <string name="hestia_budget_retry">Tekrar dene</string>
+    <string name="hestia_budget_unknown">Bilinmiyor</string>
+    <string name="hestia_budget_unavailable">Bütçe kullanılamıyor</string>
+    <string name="hestia_budget_unavailable_message">Sunucunun bütçe modülü şu anda kullanılamıyor.</string>
+    <string name="hestia_budget_forbidden">İzin verilmiyor</string>
+    <string name="hestia_budget_forbidden_message">Hane bütçesini yalnızca yönetici görebilir.</string>
+</resources>

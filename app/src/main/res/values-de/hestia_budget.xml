@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">Budget</string>
+    <string name="hestia_budget_previous_month">Vorheriger Monat</string>
+    <string name="hestia_budget_next_month">Nächster Monat</string>
+    <string name="hestia_budget_currency">Währung</string>
+    <string name="hestia_budget_spent">Ausgegeben</string>
+    <string name="hestia_budget_remaining">Verbleibend</string>
+    <string name="hestia_budget_no_configuration">Für diesen Monat ist kein Budget festgelegt.</string>
+    <string name="hestia_budget_pace">Ausgabentempo</string>
+    <string name="hestia_budget_projected_spend">Erwartete Monatsausgaben</string>
+    <string name="hestia_budget_exhaustion_day">Budget aufgebraucht am Tag</string>
+    <string name="hestia_budget_no_budget">Kein Budget</string>
+    <string name="hestia_budget_reached">Budget erreicht</string>
+    <string name="hestia_budget_no_spending_pace">Kein Ausgabentempo</string>
+    <string name="hestia_budget_over_budget_pace">Ausgabentempo zu hoch</string>
+    <string name="hestia_budget_within_budget">Im Budget</string>
+    <string name="hestia_budget_categories">Kategorien</string>
+    <string name="hestia_budget_no_categories">Keine Kategorien</string>
+    <string name="hestia_budget_uncategorised">Ohne Kategorie</string>
+    <string name="hestia_budget_no_limit">Kein Limit</string>
+    <string name="hestia_budget_used">Verbrauchtes Budget</string>
+    <string name="hestia_budget_data_as_of">Datenstand</string>
+    <string name="hestia_budget_retry">Erneut versuchen</string>
+    <string name="hestia_budget_unknown">Unbekannt</string>
+    <string name="hestia_budget_unavailable">Budget nicht verfügbar</string>
+    <string name="hestia_budget_unavailable_message">Das Budgetmodul des Servers ist derzeit nicht verfügbar.</string>
+    <string name="hestia_budget_forbidden">Nicht erlaubt</string>
+    <string name="hestia_budget_forbidden_message">Nur ein Administrator kann das Haushaltsbudget sehen.</string>
+</resources>

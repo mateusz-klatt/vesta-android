@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">Belanjawan</string>
+    <string name="hestia_budget_previous_month">Bulan sebelumnya</string>
+    <string name="hestia_budget_next_month">Bulan seterusnya</string>
+    <string name="hestia_budget_currency">Mata wang</string>
+    <string name="hestia_budget_spent">Dibelanjakan</string>
+    <string name="hestia_budget_remaining">Baki</string>
+    <string name="hestia_budget_no_configuration">Tiada belanjawan ditetapkan untuk bulan ini.</string>
+    <string name="hestia_budget_pace">Kadar</string>
+    <string name="hestia_budget_projected_spend">Unjuran perbelanjaan bulanan</string>
+    <string name="hestia_budget_exhaustion_day">Belanjawan habis pada hari</string>
+    <string name="hestia_budget_no_budget">Tiada belanjawan</string>
+    <string name="hestia_budget_reached">Had belanjawan dicapai</string>
+    <string name="hestia_budget_no_spending_pace">Tiada kadar perbelanjaan</string>
+    <string name="hestia_budget_over_budget_pace">Kadar melebihi belanjawan</string>
+    <string name="hestia_budget_within_budget">Dalam belanjawan</string>
+    <string name="hestia_budget_categories">Kategori</string>
+    <string name="hestia_budget_no_categories">Tiada kategori</string>
+    <string name="hestia_budget_uncategorised">Tanpa kategori</string>
+    <string name="hestia_budget_no_limit">Tiada had</string>
+    <string name="hestia_budget_used">Belanjawan digunakan</string>
+    <string name="hestia_budget_data_as_of">Data setakat</string>
+    <string name="hestia_budget_retry">Cuba lagi</string>
+    <string name="hestia_budget_unknown">Tidak diketahui</string>
+    <string name="hestia_budget_unavailable">Belanjawan tidak tersedia</string>
+    <string name="hestia_budget_unavailable_message">Modul bajet pelayan tidak tersedia buat masa ini.</string>
+    <string name="hestia_budget_forbidden">Tidak dibenarkan</string>
+    <string name="hestia_budget_forbidden_message">Hanya pentadbir boleh melihat belanjawan isi rumah.</string>
+</resources>

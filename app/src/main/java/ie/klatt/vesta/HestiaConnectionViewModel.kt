@@ -28,7 +28,7 @@ internal sealed interface HestiaConnectionPage {
 }
 
 internal class HestiaReceiptSubmissionSession(
-    val access: HestiaReceiptDeviceAccess,
+    val access: HestiaPairedDeviceAccess,
     val store: HestiaReceiptSubmissionStore,
 )
 
@@ -70,6 +70,17 @@ internal class HestiaConnectionViewModel(
         currentAccess = { devicePairing?.receiptInboxAccess() },
         onDenied = { devicePairing?.refresh() },
     )
+    val budget = HestiaBudgetStore(
+        requests,
+        api.budget,
+        currentAccess = { devicePairing?.nativeBudgetAccess() },
+        onDenied = { devicePairing?.refresh() },
+    )
+
+    fun openBudget() {
+        if (state.value.page !is HestiaConnectionPage.Home) return
+        devicePairing?.refresh { budget.open() }
+    }
 
     fun openReceiptInbox() {
         if (state.value.page !is HestiaConnectionPage.Home) return
@@ -106,7 +117,7 @@ internal class HestiaConnectionViewModel(
     fun isCurrentReceiptSubmission(candidate: HestiaReceiptSubmissionSession): Boolean =
         submission.value === candidate && isCurrentReceiptAccess(candidate.access)
 
-    private fun isCurrentReceiptAccess(expected: HestiaReceiptDeviceAccess): Boolean {
+    private fun isCurrentReceiptAccess(expected: HestiaPairedDeviceAccess): Boolean {
         val current = devicePairing?.receiptSubmissionAccess() ?: return false
         return current.generation == expected.generation && current.credential === expected.credential
     }
@@ -479,6 +490,7 @@ internal class HestiaConnectionViewModel(
         request = null
         calendar.unbind()
         receiptInbox.close()
+        budget.close()
         closeReceiptSubmission()
         devicePairing?.bind(null)
     }

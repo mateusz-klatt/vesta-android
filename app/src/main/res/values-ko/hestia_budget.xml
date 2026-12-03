@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">예산</string>
+    <string name="hestia_budget_previous_month">이전 달</string>
+    <string name="hestia_budget_next_month">다음 달</string>
+    <string name="hestia_budget_currency">통화</string>
+    <string name="hestia_budget_spent">지출액</string>
+    <string name="hestia_budget_remaining">남은 금액</string>
+    <string name="hestia_budget_no_configuration">이번 달에 설정된 예산이 없습니다.</string>
+    <string name="hestia_budget_pace">지출 속도</string>
+    <string name="hestia_budget_projected_spend">월 예상 지출</string>
+    <string name="hestia_budget_exhaustion_day">예산 소진일</string>
+    <string name="hestia_budget_no_budget">예산 없음</string>
+    <string name="hestia_budget_reached">예산 한도 도달</string>
+    <string name="hestia_budget_no_spending_pace">지출 속도 없음</string>
+    <string name="hestia_budget_over_budget_pace">예산 초과 예상</string>
+    <string name="hestia_budget_within_budget">예산 이내</string>
+    <string name="hestia_budget_categories">카테고리</string>
+    <string name="hestia_budget_no_categories">카테고리 없음</string>
+    <string name="hestia_budget_uncategorised">미분류</string>
+    <string name="hestia_budget_no_limit">한도 없음</string>
+    <string name="hestia_budget_used">사용한 예산</string>
+    <string name="hestia_budget_data_as_of">데이터 기준일</string>
+    <string name="hestia_budget_retry">다시 시도</string>
+    <string name="hestia_budget_unknown">알 수 없음</string>
+    <string name="hestia_budget_unavailable">예산을 사용할 수 없음</string>
+    <string name="hestia_budget_unavailable_message">서버의 예산 모듈을 현재 사용할 수 없습니다.</string>
+    <string name="hestia_budget_forbidden">허용되지 않음</string>
+    <string name="hestia_budget_forbidden_message">관리자만 가계 예산을 볼 수 있습니다.</string>
+</resources>

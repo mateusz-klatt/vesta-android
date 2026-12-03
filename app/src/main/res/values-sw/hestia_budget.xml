@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">Bajeti</string>
+    <string name="hestia_budget_previous_month">Mwezi uliopita</string>
+    <string name="hestia_budget_next_month">Mwezi ujao</string>
+    <string name="hestia_budget_currency">Sarafu</string>
+    <string name="hestia_budget_spent">Iliyotumika</string>
+    <string name="hestia_budget_remaining">Iliyobaki</string>
+    <string name="hestia_budget_no_configuration">Hakuna bajeti iliyowekwa kwa mwezi huu.</string>
+    <string name="hestia_budget_pace">Kasi ya matumizi</string>
+    <string name="hestia_budget_projected_spend">Makadirio ya matumizi ya mwezi</string>
+    <string name="hestia_budget_exhaustion_day">Bajeti itaisha siku ya</string>
+    <string name="hestia_budget_no_budget">Hakuna bajeti</string>
+    <string name="hestia_budget_reached">Kikomo cha bajeti kimefikiwa</string>
+    <string name="hestia_budget_no_spending_pace">Hakuna kasi ya matumizi</string>
+    <string name="hestia_budget_over_budget_pace">Kasi inayozidi bajeti</string>
+    <string name="hestia_budget_within_budget">Ndani ya bajeti</string>
+    <string name="hestia_budget_categories">Makundi</string>
+    <string name="hestia_budget_no_categories">Hakuna makundi</string>
+    <string name="hestia_budget_uncategorised">Bila kundi</string>
+    <string name="hestia_budget_no_limit">Hakuna kikomo</string>
+    <string name="hestia_budget_used">Bajeti iliyotumika</string>
+    <string name="hestia_budget_data_as_of">Taarifa kufikia</string>
+    <string name="hestia_budget_retry">Jaribu tena</string>
+    <string name="hestia_budget_unknown">Haijulikani</string>
+    <string name="hestia_budget_unavailable">Bajeti haipatikani</string>
+    <string name="hestia_budget_unavailable_message">Moduli ya bajeti ya seva haipatikani kwa sasa.</string>
+    <string name="hestia_budget_forbidden">Hairuhusiwi</string>
+    <string name="hestia_budget_forbidden_message">Ni msimamizi pekee anayeweza kuona bajeti ya kaya.</string>
+</resources>

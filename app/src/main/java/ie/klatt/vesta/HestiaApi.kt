@@ -61,8 +61,9 @@ internal class HestiaApi(
     val calendar = HestiaCalendarApi(transport)
     val deviceExchange = HestiaDeviceExchangeApi(transport)
     val receiptInbox = HestiaReceiptInboxApi(transport)
+    val budget = HestiaBudgetApi(transport)
 
-    fun receiptSubmission(access: HestiaReceiptDeviceAccess, isCurrent: () -> Boolean) =
+    fun receiptSubmission(access: HestiaPairedDeviceAccess, isCurrent: () -> Boolean) =
         HestiaReceiptSubmissionApi(access.authorization, access.credential, isCurrent, transport)
 
     suspend fun whoami(origin: HestiaOrigin, session: HestiaSession? = null): HestiaIdentity {

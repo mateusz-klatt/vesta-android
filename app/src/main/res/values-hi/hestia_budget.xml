@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">बजट</string>
+    <string name="hestia_budget_previous_month">पिछला महीना</string>
+    <string name="hestia_budget_next_month">अगला महीना</string>
+    <string name="hestia_budget_currency">मुद्रा</string>
+    <string name="hestia_budget_spent">खर्च हुआ</string>
+    <string name="hestia_budget_remaining">शेष</string>
+    <string name="hestia_budget_no_configuration">इस महीने के लिए बजट तय नहीं है।</string>
+    <string name="hestia_budget_pace">खर्च की गति</string>
+    <string name="hestia_budget_projected_spend">महीने का अनुमानित खर्च</string>
+    <string name="hestia_budget_exhaustion_day">बजट खत्म होने का दिन</string>
+    <string name="hestia_budget_no_budget">बजट नहीं</string>
+    <string name="hestia_budget_reached">बजट सीमा तक खर्च</string>
+    <string name="hestia_budget_no_spending_pace">खर्च की गति नहीं</string>
+    <string name="hestia_budget_over_budget_pace">बजट से अधिक खर्च की गति</string>
+    <string name="hestia_budget_within_budget">बजट के भीतर</string>
+    <string name="hestia_budget_categories">श्रेणियाँ</string>
+    <string name="hestia_budget_no_categories">कोई श्रेणी नहीं</string>
+    <string name="hestia_budget_uncategorised">बिना श्रेणी</string>
+    <string name="hestia_budget_no_limit">कोई सीमा नहीं</string>
+    <string name="hestia_budget_used">इस्तेमाल हुआ बजट</string>
+    <string name="hestia_budget_data_as_of">डेटा की तारीख</string>
+    <string name="hestia_budget_retry">फिर कोशिश करें</string>
+    <string name="hestia_budget_unknown">अज्ञात</string>
+    <string name="hestia_budget_unavailable">बजट उपलब्ध नहीं है</string>
+    <string name="hestia_budget_unavailable_message">सर्वर का बजट मॉड्यूल अभी उपलब्ध नहीं है।</string>
+    <string name="hestia_budget_forbidden">अनुमति नहीं है</string>
+    <string name="hestia_budget_forbidden_message">घर का बजट केवल एडमिन देख सकता है।</string>
+</resources>

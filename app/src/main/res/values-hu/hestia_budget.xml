@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">Költségvetés</string>
+    <string name="hestia_budget_previous_month">Előző hónap</string>
+    <string name="hestia_budget_next_month">Következő hónap</string>
+    <string name="hestia_budget_currency">Pénznem</string>
+    <string name="hestia_budget_spent">Elköltve</string>
+    <string name="hestia_budget_remaining">Fennmaradó</string>
+    <string name="hestia_budget_no_configuration">Erre a hónapra nincs beállítva költségvetés.</string>
+    <string name="hestia_budget_pace">Ütem</string>
+    <string name="hestia_budget_projected_spend">Becsült havi kiadás</string>
+    <string name="hestia_budget_exhaustion_day">A keret elfogyásának napja</string>
+    <string name="hestia_budget_no_budget">Nincs költségvetés</string>
+    <string name="hestia_budget_reached">Keret elérve</string>
+    <string name="hestia_budget_no_spending_pace">Nincs költési ütem</string>
+    <string name="hestia_budget_over_budget_pace">Keretet túllépő ütem</string>
+    <string name="hestia_budget_within_budget">Kereten belül</string>
+    <string name="hestia_budget_categories">Kategóriák</string>
+    <string name="hestia_budget_no_categories">Nincsenek kategóriák</string>
+    <string name="hestia_budget_uncategorised">Kategória nélkül</string>
+    <string name="hestia_budget_no_limit">Nincs korlát</string>
+    <string name="hestia_budget_used">Felhasznált keret</string>
+    <string name="hestia_budget_data_as_of">Adatok dátuma</string>
+    <string name="hestia_budget_retry">Próbáld újra</string>
+    <string name="hestia_budget_unknown">Ismeretlen</string>
+    <string name="hestia_budget_unavailable">A költségvetés nem érhető el</string>
+    <string name="hestia_budget_unavailable_message">A szerver költségvetési modulja jelenleg nem érhető el.</string>
+    <string name="hestia_budget_forbidden">Nem engedélyezett</string>
+    <string name="hestia_budget_forbidden_message">Csak rendszergazda tekintheti meg a háztartás költségvetését.</string>
+</resources>

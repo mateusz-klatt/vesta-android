@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">Badyet</string>
+    <string name="hestia_budget_previous_month">Nakaraang buwan</string>
+    <string name="hestia_budget_next_month">Susunod na buwan</string>
+    <string name="hestia_budget_currency">Salapi</string>
+    <string name="hestia_budget_spent">Nagastos</string>
+    <string name="hestia_budget_remaining">Natitira</string>
+    <string name="hestia_budget_no_configuration">Walang nakatakdang badyet para sa buwang ito.</string>
+    <string name="hestia_budget_pace">Rate ng gastos</string>
+    <string name="hestia_budget_projected_spend">Tinatayang gastos sa buwan</string>
+    <string name="hestia_budget_exhaustion_day">Araw na mauubos ang badyet</string>
+    <string name="hestia_budget_no_budget">Walang badyet</string>
+    <string name="hestia_budget_reached">Naabot na ang badyet</string>
+    <string name="hestia_budget_no_spending_pace">Walang rate ng gastos</string>
+    <string name="hestia_budget_over_budget_pace">Rate lampas sa badyet</string>
+    <string name="hestia_budget_within_budget">Pasok sa badyet</string>
+    <string name="hestia_budget_categories">Mga kategorya</string>
+    <string name="hestia_budget_no_categories">Walang kategorya</string>
+    <string name="hestia_budget_uncategorised">Walang kategorya</string>
+    <string name="hestia_budget_no_limit">Walang limitasyon</string>
+    <string name="hestia_budget_used">Nagamit na badyet</string>
+    <string name="hestia_budget_data_as_of">Datos hanggang</string>
+    <string name="hestia_budget_retry">Subukan ulit</string>
+    <string name="hestia_budget_unknown">Hindi alam</string>
+    <string name="hestia_budget_unavailable">Hindi magagamit ang badyet</string>
+    <string name="hestia_budget_unavailable_message">Hindi available ngayon ang budget module ng server.</string>
+    <string name="hestia_budget_forbidden">Hindi pinapayagan</string>
+    <string name="hestia_budget_forbidden_message">Admin lang ang makakakita ng badyet ng sambahayan.</string>
+</resources>

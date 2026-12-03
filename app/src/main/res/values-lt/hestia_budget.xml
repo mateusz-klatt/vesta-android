@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">Biudžetas</string>
+    <string name="hestia_budget_previous_month">Ankstesnis mėnuo</string>
+    <string name="hestia_budget_next_month">Kitas mėnuo</string>
+    <string name="hestia_budget_currency">Valiuta</string>
+    <string name="hestia_budget_spent">Išleista</string>
+    <string name="hestia_budget_remaining">Liko</string>
+    <string name="hestia_budget_no_configuration">Šiam mėnesiui biudžetas nenustatytas.</string>
+    <string name="hestia_budget_pace">Tempas</string>
+    <string name="hestia_budget_projected_spend">Prognozuojamos mėnesio išlaidos</string>
+    <string name="hestia_budget_exhaustion_day">Biudžeto išsekimo diena</string>
+    <string name="hestia_budget_no_budget">Nėra biudžeto</string>
+    <string name="hestia_budget_reached">Biudžeto riba pasiekta</string>
+    <string name="hestia_budget_no_spending_pace">Nėra išlaidų tempo</string>
+    <string name="hestia_budget_over_budget_pace">Biudžetą viršijantis tempas</string>
+    <string name="hestia_budget_within_budget">Biudžeto ribose</string>
+    <string name="hestia_budget_categories">Kategorijos</string>
+    <string name="hestia_budget_no_categories">Nėra kategorijų</string>
+    <string name="hestia_budget_uncategorised">Be kategorijos</string>
+    <string name="hestia_budget_no_limit">Be limito</string>
+    <string name="hestia_budget_used">Panaudotas biudžetas</string>
+    <string name="hestia_budget_data_as_of">Duomenų data</string>
+    <string name="hestia_budget_retry">Bandyti dar kartą</string>
+    <string name="hestia_budget_unknown">Nežinoma</string>
+    <string name="hestia_budget_unavailable">Biudžetas nepasiekiamas</string>
+    <string name="hestia_budget_unavailable_message">Serverio biudžeto modulis šiuo metu neprieinamas.</string>
+    <string name="hestia_budget_forbidden">Neleidžiama</string>
+    <string name="hestia_budget_forbidden_message">Tik administratorius gali peržiūrėti namų ūkio biudžetą.</string>
+</resources>

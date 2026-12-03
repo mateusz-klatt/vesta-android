@@ -70,6 +70,9 @@ internal class HttpsHestiaTransport(
         val isScene = request.method == "POST" && request.path == "/api/scene"
         val timeoutMillis = if (isScene) SceneTimeoutMillis else TimeoutMillis
         val factory = callFactory ?: if (isScene) sceneClient else defaultClient
+        val responseLimit = if (request.method == "GET" && request.path == "/api/budget/analytics/monthly-budget" &&
+            request.bearerToken != null
+        ) MaxBudgetResponseBytes else MaxResponseBytes
         val captureDenial = request.captureDeviceRevocationDenial && request.method == "POST" &&
             request.path == HestiaDeviceSelfRevokePath && request.query.isEmpty() && request.bearerToken != null
         val captureReceiptReadError = request.bearerToken != null && request.contractVersion != null &&
@@ -85,7 +88,7 @@ internal class HttpsHestiaTransport(
         }
         return try {
             // Include time queued by the HTTP dispatcher in the deadline.
-            withTimeoutOrNull(timeoutMillis) { awaitResponse(factory, request.toHttpRequest(), capturedErrors) }
+            withTimeoutOrNull(timeoutMillis) { awaitResponse(factory, request.toHttpRequest(), capturedErrors, responseLimit) }
                 ?: throw HestiaFailure(HestiaFailureKind.Network)
         } catch (_: CharacterCodingException) {
             throw HestiaFailure(HestiaFailureKind.InvalidResponse)
@@ -109,7 +112,12 @@ internal class HttpsHestiaTransport(
         return builder.build()
     }
 
-    private suspend fun awaitResponse(factory: Call.Factory, request: Request, capturedErrors: Set<Int>): HestiaResponse =
+    private suspend fun awaitResponse(
+        factory: Call.Factory,
+        request: Request,
+        capturedErrors: Set<Int>,
+        responseLimit: Int,
+    ): HestiaResponse =
         suspendCancellableCoroutine { continuation ->
             val call = factory.newCall(request)
             continuation.invokeOnCancellation { call.cancel() }
@@ -125,7 +133,8 @@ internal class HttpsHestiaTransport(
                             if (!continuation.isActive) return
                             val sameRequest = it.request.url == request.url && it.request.method == request.method &&
                                 it.priorResponse == null
-                            it.readBounded(sameRequest && it.code in capturedErrors)
+                            val limit = if (sameRequest) responseLimit else MaxResponseBytes
+                            it.readBounded(sameRequest && it.code in capturedErrors, limit)
                         }
                     }
                     continuation.resumeWith(result)
@@ -133,13 +142,13 @@ internal class HttpsHestiaTransport(
             })
         }
 
-    private fun Response.readBounded(captureError: Boolean): HestiaResponse {
+    private fun Response.readBounded(captureError: Boolean, responseLimit: Int): HestiaResponse {
         if (captureError) {
             return HestiaResponse(code, boundedJsonError())
         }
         if (code != HttpURLConnection.HTTP_OK) return HestiaResponse(code)
-        val bytes = body.byteStream().readNBytes(MaxResponseBytes + 1)
-        if (bytes.size > MaxResponseBytes) {
+        val bytes = body.byteStream().readNBytes(responseLimit + 1)
+        if (bytes.size > responseLimit) {
             throw HestiaFailure(HestiaFailureKind.InvalidResponse)
         }
         return HestiaResponse(code, bytes.decodeToString(throwOnInvalidSequence = true))
@@ -171,6 +180,7 @@ internal class HttpsHestiaTransport(
         private const val TimeoutMillis = 10_000L
         private const val SceneTimeoutMillis = 60_000L
         private const val MaxResponseBytes = 2 * 1024 * 1024
+        private const val MaxBudgetResponseBytes = 4 * 1024 * 1024
         private const val MaxJsonErrorBytes = HestiaDeviceRevocationDenialMaxBytes
         private val DeviceRevocationErrors = setOf(HttpURLConnection.HTTP_UNAUTHORIZED)
         private val ReceiptReadErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_NOT_FOUND)

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">Buiséad</string>
+    <string name="hestia_budget_previous_month">An mhí roimhe</string>
+    <string name="hestia_budget_next_month">An chéad mhí eile</string>
+    <string name="hestia_budget_currency">Airgeadra</string>
+    <string name="hestia_budget_spent">Caite</string>
+    <string name="hestia_budget_remaining">Fágtha</string>
+    <string name="hestia_budget_no_configuration">Níl buiséad socraithe don mhí seo.</string>
+    <string name="hestia_budget_pace">Ráta caiteachais</string>
+    <string name="hestia_budget_projected_spend">Caiteachas míosúil réamh-mheasta</string>
+    <string name="hestia_budget_exhaustion_day">Lá a n-ídítear an buiséad</string>
+    <string name="hestia_budget_no_budget">Gan buiséad</string>
+    <string name="hestia_budget_reached">Buiséad sroichte</string>
+    <string name="hestia_budget_no_spending_pace">Gan ráta caiteachais</string>
+    <string name="hestia_budget_over_budget_pace">Ráta caiteachais ró-ard</string>
+    <string name="hestia_budget_within_budget">Laistigh den bhuiséad</string>
+    <string name="hestia_budget_categories">Catagóirí</string>
+    <string name="hestia_budget_no_categories">Gan catagóirí</string>
+    <string name="hestia_budget_uncategorised">Gan chatagóir</string>
+    <string name="hestia_budget_no_limit">Gan teorainn</string>
+    <string name="hestia_budget_used">Buiséad úsáidte</string>
+    <string name="hestia_budget_data_as_of">Sonraí amhail</string>
+    <string name="hestia_budget_retry">Bain triail eile as</string>
+    <string name="hestia_budget_unknown">Anaithnid</string>
+    <string name="hestia_budget_unavailable">Níl an buiséad ar fáil</string>
+    <string name="hestia_budget_unavailable_message">Níl modúl buiséid an fhreastalaí ar fáil faoi láthair.</string>
+    <string name="hestia_budget_forbidden">Ní cheadaítear</string>
+    <string name="hestia_budget_forbidden_message">Ní féidir ach le riarthóir buiséad an teaghlaigh a fheiceáil.</string>
+</resources>

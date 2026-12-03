@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">Бюджет</string>
+    <string name="hestia_budget_previous_month">Предыдущий месяц</string>
+    <string name="hestia_budget_next_month">Следующий месяц</string>
+    <string name="hestia_budget_currency">Валюта</string>
+    <string name="hestia_budget_spent">Потрачено</string>
+    <string name="hestia_budget_remaining">Осталось</string>
+    <string name="hestia_budget_no_configuration">На этот месяц бюджет не задан.</string>
+    <string name="hestia_budget_pace">Темп расходов</string>
+    <string name="hestia_budget_projected_spend">Прогноз расходов за месяц</string>
+    <string name="hestia_budget_exhaustion_day">День исчерпания бюджета</string>
+    <string name="hestia_budget_no_budget">Нет бюджета</string>
+    <string name="hestia_budget_reached">Бюджет исчерпан</string>
+    <string name="hestia_budget_no_spending_pace">Расходы не растут</string>
+    <string name="hestia_budget_over_budget_pace">Темп ведёт к перерасходу</string>
+    <string name="hestia_budget_within_budget">В пределах бюджета</string>
+    <string name="hestia_budget_categories">Категории</string>
+    <string name="hestia_budget_no_categories">Нет категорий</string>
+    <string name="hestia_budget_uncategorised">Без категории</string>
+    <string name="hestia_budget_no_limit">Без лимита</string>
+    <string name="hestia_budget_used">Использовано бюджета</string>
+    <string name="hestia_budget_data_as_of">Данные на</string>
+    <string name="hestia_budget_retry">Повторить</string>
+    <string name="hestia_budget_unknown">Неизвестно</string>
+    <string name="hestia_budget_unavailable">Бюджет недоступен</string>
+    <string name="hestia_budget_unavailable_message">Бюджетный модуль сервера сейчас недоступен.</string>
+    <string name="hestia_budget_forbidden">Нет разрешения</string>
+    <string name="hestia_budget_forbidden_message">Только администратор может просматривать бюджет домохозяйства.</string>
+</resources>

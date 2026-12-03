@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">Ngân sách</string>
+    <string name="hestia_budget_previous_month">Tháng trước</string>
+    <string name="hestia_budget_next_month">Tháng sau</string>
+    <string name="hestia_budget_currency">Tiền tệ</string>
+    <string name="hestia_budget_spent">Đã chi</string>
+    <string name="hestia_budget_remaining">Còn lại</string>
+    <string name="hestia_budget_no_configuration">Chưa thiết lập ngân sách cho tháng này.</string>
+    <string name="hestia_budget_pace">Tốc độ chi tiêu</string>
+    <string name="hestia_budget_projected_spend">Chi tiêu dự kiến trong tháng</string>
+    <string name="hestia_budget_exhaustion_day">Ngân sách hết vào ngày</string>
+    <string name="hestia_budget_no_budget">Chưa có ngân sách</string>
+    <string name="hestia_budget_reached">Đã đạt giới hạn ngân sách</string>
+    <string name="hestia_budget_no_spending_pace">Không có tốc độ chi tiêu</string>
+    <string name="hestia_budget_over_budget_pace">Tốc độ vượt ngân sách</string>
+    <string name="hestia_budget_within_budget">Trong ngân sách</string>
+    <string name="hestia_budget_categories">Danh mục</string>
+    <string name="hestia_budget_no_categories">Chưa có danh mục</string>
+    <string name="hestia_budget_uncategorised">Chưa phân loại</string>
+    <string name="hestia_budget_no_limit">Không giới hạn</string>
+    <string name="hestia_budget_used">Ngân sách đã dùng</string>
+    <string name="hestia_budget_data_as_of">Dữ liệu tính đến</string>
+    <string name="hestia_budget_retry">Thử lại</string>
+    <string name="hestia_budget_unknown">Không xác định</string>
+    <string name="hestia_budget_unavailable">Ngân sách không khả dụng</string>
+    <string name="hestia_budget_unavailable_message">Mô-đun ngân sách của máy chủ hiện không khả dụng.</string>
+    <string name="hestia_budget_forbidden">Không được phép</string>
+    <string name="hestia_budget_forbidden_message">Chỉ quản trị viên mới có thể xem ngân sách hộ gia đình.</string>
+</resources>
