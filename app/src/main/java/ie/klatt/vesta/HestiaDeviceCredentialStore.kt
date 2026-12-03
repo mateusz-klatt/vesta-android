@@ -106,7 +106,7 @@ internal enum class HestiaDeviceCredentialAvailability {
 }
 
 internal enum class HestiaDeviceCredentialSave {
-    Saved, DifferentCredential, Unavailable,
+    Saved, AlreadyInstalled, DifferentCredential, Unavailable,
 }
 
 internal class HestiaDeviceCredentialStore(
@@ -164,7 +164,7 @@ internal class HestiaDeviceCredentialStore(
                 }
                 is HestiaDeviceCredentialRead.Found -> {
                     if (stored.credential.matchesBearer(credential)) {
-                        HestiaDeviceCredentialSave.Saved
+                        HestiaDeviceCredentialSave.AlreadyInstalled
                     } else {
                         HestiaDeviceCredentialSave.DifferentCredential
                     }

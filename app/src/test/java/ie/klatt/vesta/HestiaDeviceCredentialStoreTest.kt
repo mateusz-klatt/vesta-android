@@ -253,7 +253,7 @@ class HestiaDeviceCredentialStoreTest {
         val saved = file.readBytes()
         assertEquals(HestiaDeviceCredentialAvailability.Present, store.availability())
         assertEquals(HestiaDeviceCredentialRead.Missing, store.read(loser.origin, actor))
-        assertEquals(HestiaDeviceCredentialSave.Saved, store.saveIfEmpty(winner))
+        assertEquals(HestiaDeviceCredentialSave.AlreadyInstalled, store.saveIfEmpty(winner))
         assertEquals(HestiaDeviceCredentialSave.DifferentCredential, store.saveIfEmpty(loser))
         assertArrayEquals(saved, file.readBytes())
     }
