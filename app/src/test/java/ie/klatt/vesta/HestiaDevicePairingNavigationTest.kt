@@ -223,7 +223,8 @@ class HestiaDevicePairingNavigationTest {
             ParseReceipt -> HestiaResponse(200, """
                 {"receipt_id":"$ReceiptId","version":1,"draft":{"receipt_id":"$ReceiptId","version":1,
                  "status":"draft","raw_shop_name":"Fixture receipt shop","receipt_date":"2030-01-03",
-                 "total_amount":"4.50","currency":"PLN","receipt_kind":"purchase","payment_method":"cash"}}
+                 "total_amount":"4.50","currency":"PLN","receipt_kind":"purchase","payment_method":"cash",
+                 "lines":[{"raw_name":"Fixture item","net_line_total":"4.50"}]}}
             """.trimIndent())
             ConfirmReceipt -> HestiaResponse(200, """
                 {"ok":true,"receipt":{"receipt_id":"$ReceiptId","version":2,"status":"confirmed"}}
