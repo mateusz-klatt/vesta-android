@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_inbox_open">Bonnen controleren</string>
+    <string name="hestia_receipt_inbox_receipts">Bonnen</string>
+    <string name="hestia_receipt_inbox_receipt">Bon</string>
+    <string name="hestia_receipt_inbox_empty">Geen bonnen om te controleren</string>
+    <string name="hestia_receipt_inbox_unknown_merchant">Onbekende winkel</string>
+    <string name="hestia_receipt_inbox_imported">Geïmporteerd</string>
+    <string name="hestia_receipt_inbox_needs_review">Te controleren</string>
+    <string name="hestia_receipt_inbox_draft">Concept</string>
+    <string name="hestia_receipt_inbox_confirmed">Bon bewaard</string>
+    <string name="hestia_receipt_inbox_unknown">Onbekend</string>
+    <string name="hestia_receipt_inbox_shop">Winkel</string>
+    <string name="hestia_receipt_inbox_date">Datum</string>
+    <string name="hestia_receipt_inbox_total">Totaal</string>
+    <string name="hestia_receipt_inbox_payment">Betaling</string>
+    <string name="hestia_receipt_inbox_payment_without_document">Betaling zonder document — download het van %1$s</string>
+    <string name="hestia_receipt_inbox_finish_on_web">Rond deze bon af in de webversie.</string>
+    <string name="hestia_receipt_inbox_retry">Probeer opnieuw</string>
+    <string name="hestia_receipt_inbox_receipt_amount">Bonbedrag</string>
+    <string name="hestia_receipt_inbox_booked_amount">Geboekt bedrag</string>
+    <string name="hestia_receipt_inbox_nbp_rate">NBP-wisselkoers</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Gekoppelde transactie</string>
+    <string name="hestia_receipt_inbox_unavailable">Budget niet beschikbaar</string>
+    <string name="hestia_receipt_inbox_rejected">Bon afgewezen</string>
+</resources>

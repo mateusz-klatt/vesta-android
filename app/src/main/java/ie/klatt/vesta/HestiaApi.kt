@@ -59,6 +59,7 @@ internal class HestiaApi(
 ) {
     val calendar = HestiaCalendarApi(transport)
     val deviceExchange = HestiaDeviceExchangeApi(transport)
+    val receiptInbox = HestiaReceiptInboxApi(transport)
 
     suspend fun whoami(origin: HestiaOrigin, session: HestiaSession? = null): HestiaIdentity {
         val response = transport.execute(HestiaRequest(origin, "GET", "/api/whoami", session.tokenFor(origin)))

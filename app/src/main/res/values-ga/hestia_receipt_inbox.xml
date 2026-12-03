@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_inbox_open">Athbhreithnigh admhálacha</string>
+    <string name="hestia_receipt_inbox_receipts">Admhálacha</string>
+    <string name="hestia_receipt_inbox_receipt">Admháil</string>
+    <string name="hestia_receipt_inbox_empty">Níl aon admháil le hathbhreithniú</string>
+    <string name="hestia_receipt_inbox_unknown_merchant">Ceannaí anaithnid</string>
+    <string name="hestia_receipt_inbox_imported">Iompórtáilte</string>
+    <string name="hestia_receipt_inbox_needs_review">Le hathbhreithniú</string>
+    <string name="hestia_receipt_inbox_draft">Dréacht</string>
+    <string name="hestia_receipt_inbox_confirmed">Sábháladh an admháil</string>
+    <string name="hestia_receipt_inbox_unknown">Anaithnid</string>
+    <string name="hestia_receipt_inbox_shop">Siopa</string>
+    <string name="hestia_receipt_inbox_date">Dáta</string>
+    <string name="hestia_receipt_inbox_total">Iomlán</string>
+    <string name="hestia_receipt_inbox_payment">Íocaíocht</string>
+    <string name="hestia_receipt_inbox_payment_without_document">Íocaíocht gan doiciméad — íoslódáil é ó %1$s</string>
+    <string name="hestia_receipt_inbox_finish_on_web">Críochnaigh an admháil seo ar an ngréasán.</string>
+    <string name="hestia_receipt_inbox_retry">Bain triail eile as</string>
+    <string name="hestia_receipt_inbox_receipt_amount">Méid ar an admháil</string>
+    <string name="hestia_receipt_inbox_booked_amount">Méid a taifeadadh</string>
+    <string name="hestia_receipt_inbox_nbp_rate">Ráta malairte NBP</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Idirbheart nasctha</string>
+    <string name="hestia_receipt_inbox_unavailable">Níl an buiséad ar fáil</string>
+    <string name="hestia_receipt_inbox_rejected">Diúltaíodh an admháil</string>
+</resources>

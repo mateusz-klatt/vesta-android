@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_inbox_open">Belege prüfen</string>
+    <string name="hestia_receipt_inbox_receipts">Belege</string>
+    <string name="hestia_receipt_inbox_receipt">Beleg</string>
+    <string name="hestia_receipt_inbox_empty">Keine Belege zur Prüfung</string>
+    <string name="hestia_receipt_inbox_unknown_merchant">Unbekannter Händler</string>
+    <string name="hestia_receipt_inbox_imported">Importiert</string>
+    <string name="hestia_receipt_inbox_needs_review">Prüfung nötig</string>
+    <string name="hestia_receipt_inbox_draft">Entwurf</string>
+    <string name="hestia_receipt_inbox_confirmed">Beleg gespeichert</string>
+    <string name="hestia_receipt_inbox_unknown">Unbekannt</string>
+    <string name="hestia_receipt_inbox_shop">Geschäft</string>
+    <string name="hestia_receipt_inbox_date">Datum</string>
+    <string name="hestia_receipt_inbox_total">Gesamt</string>
+    <string name="hestia_receipt_inbox_payment">Zahlung</string>
+    <string name="hestia_receipt_inbox_payment_without_document">Zahlung ohne Dokument — laden Sie es von %1$s herunter</string>
+    <string name="hestia_receipt_inbox_finish_on_web">Bearbeite diesen Beleg im Web fertig.</string>
+    <string name="hestia_receipt_inbox_retry">Erneut versuchen</string>
+    <string name="hestia_receipt_inbox_receipt_amount">Belegbetrag</string>
+    <string name="hestia_receipt_inbox_booked_amount">Gebuchter Betrag</string>
+    <string name="hestia_receipt_inbox_nbp_rate">NBP-Wechselkurs</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Verknüpfte Buchung</string>
+    <string name="hestia_receipt_inbox_unavailable">Budget nicht verfügbar</string>
+    <string name="hestia_receipt_inbox_rejected">Beleg abgelehnt</string>
+</resources>

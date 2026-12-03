@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_inbox_open">ตรวจสอบใบเสร็จ</string>
+    <string name="hestia_receipt_inbox_receipts">ใบเสร็จ</string>
+    <string name="hestia_receipt_inbox_receipt">ใบเสร็จ</string>
+    <string name="hestia_receipt_inbox_empty">ไม่มีใบเสร็จให้ตรวจสอบ</string>
+    <string name="hestia_receipt_inbox_unknown_merchant">ร้านค้าที่ไม่ทราบชื่อ</string>
+    <string name="hestia_receipt_inbox_imported">นำเข้าแล้ว</string>
+    <string name="hestia_receipt_inbox_needs_review">ต้องตรวจสอบ</string>
+    <string name="hestia_receipt_inbox_draft">ฉบับร่าง</string>
+    <string name="hestia_receipt_inbox_confirmed">บันทึกใบเสร็จแล้ว</string>
+    <string name="hestia_receipt_inbox_unknown">ไม่ทราบ</string>
+    <string name="hestia_receipt_inbox_shop">ร้านค้า</string>
+    <string name="hestia_receipt_inbox_date">วันที่</string>
+    <string name="hestia_receipt_inbox_total">รวม</string>
+    <string name="hestia_receipt_inbox_payment">การชำระเงิน</string>
+    <string name="hestia_receipt_inbox_payment_without_document">การชำระเงินที่ไม่มีเอกสาร — ดาวน์โหลดจาก %1$s</string>
+    <string name="hestia_receipt_inbox_finish_on_web">ดำเนินการกับใบเสร็จนี้ให้เสร็จในเวอร์ชันเว็บ</string>
+    <string name="hestia_receipt_inbox_retry">ลองอีกครั้ง</string>
+    <string name="hestia_receipt_inbox_receipt_amount">ยอดเงินในใบเสร็จ</string>
+    <string name="hestia_receipt_inbox_booked_amount">ยอดเงินที่ธนาคารบันทึก</string>
+    <string name="hestia_receipt_inbox_nbp_rate">อัตราแลกเปลี่ยน NBP</string>
+    <string name="hestia_receipt_inbox_linked_transaction">รายการที่เชื่อมโยงแล้ว</string>
+    <string name="hestia_receipt_inbox_unavailable">งบประมาณไม่พร้อมใช้งาน</string>
+    <string name="hestia_receipt_inbox_rejected">ใบเสร็จถูกปฏิเสธ</string>
+</resources>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_inbox_open">بررسی رسیدها</string>
+    <string name="hestia_receipt_inbox_receipts">رسیدها</string>
+    <string name="hestia_receipt_inbox_receipt">رسید</string>
+    <string name="hestia_receipt_inbox_empty">رسیدی برای بررسی وجود ندارد</string>
+    <string name="hestia_receipt_inbox_unknown_merchant">فروشنده ناشناس</string>
+    <string name="hestia_receipt_inbox_imported">واردشده</string>
+    <string name="hestia_receipt_inbox_needs_review">نیازمند بررسی</string>
+    <string name="hestia_receipt_inbox_draft">پیش‌نویس</string>
+    <string name="hestia_receipt_inbox_confirmed">رسید ذخیره شد</string>
+    <string name="hestia_receipt_inbox_unknown">ناشناخته</string>
+    <string name="hestia_receipt_inbox_shop">فروشگاه</string>
+    <string name="hestia_receipt_inbox_date">تاریخ</string>
+    <string name="hestia_receipt_inbox_total">جمع کل</string>
+    <string name="hestia_receipt_inbox_payment">پرداخت</string>
+    <string name="hestia_receipt_inbox_payment_without_document">پرداخت بدون سند — آن را از %1$s دانلود کنید</string>
+    <string name="hestia_receipt_inbox_finish_on_web">این رسید را در نسخهٔ وب تکمیل کنید.</string>
+    <string name="hestia_receipt_inbox_retry">دوباره تلاش کنید</string>
+    <string name="hestia_receipt_inbox_receipt_amount">مبلغ رسید</string>
+    <string name="hestia_receipt_inbox_booked_amount">مبلغ ثبت‌شده در بانک</string>
+    <string name="hestia_receipt_inbox_nbp_rate">نرخ ارز NBP</string>
+    <string name="hestia_receipt_inbox_linked_transaction">تراکنش پیوندخورده</string>
+    <string name="hestia_receipt_inbox_unavailable">بودجه در دسترس نیست</string>
+    <string name="hestia_receipt_inbox_rejected">رسید رد شد</string>
+</resources>

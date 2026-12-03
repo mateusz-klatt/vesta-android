@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_inbox_open">Skontrolovať bločky</string>
+    <string name="hestia_receipt_inbox_receipts">Účtenky</string>
+    <string name="hestia_receipt_inbox_receipt">Účtenka</string>
+    <string name="hestia_receipt_inbox_empty">Žiadne bločky na kontrolu</string>
+    <string name="hestia_receipt_inbox_unknown_merchant">Neznámy obchodník</string>
+    <string name="hestia_receipt_inbox_imported">Importovaný</string>
+    <string name="hestia_receipt_inbox_needs_review">Na kontrolu</string>
+    <string name="hestia_receipt_inbox_draft">Koncept</string>
+    <string name="hestia_receipt_inbox_confirmed">Účtenka uložená</string>
+    <string name="hestia_receipt_inbox_unknown">Neznáme</string>
+    <string name="hestia_receipt_inbox_shop">Obchod</string>
+    <string name="hestia_receipt_inbox_date">Dátum</string>
+    <string name="hestia_receipt_inbox_total">Spolu</string>
+    <string name="hestia_receipt_inbox_payment">Platba</string>
+    <string name="hestia_receipt_inbox_payment_without_document">Platba bez dokladu — stiahnite si ho z %1$s</string>
+    <string name="hestia_receipt_inbox_finish_on_web">Dokončite tento bloček vo webovej verzii.</string>
+    <string name="hestia_receipt_inbox_retry">Skúsiť znova</string>
+    <string name="hestia_receipt_inbox_receipt_amount">Suma na bločku</string>
+    <string name="hestia_receipt_inbox_booked_amount">Zaúčtovaná suma</string>
+    <string name="hestia_receipt_inbox_nbp_rate">Kurz NBP</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Prepojená transakcia</string>
+    <string name="hestia_receipt_inbox_unavailable">Rozpočet nie je k dispozícii</string>
+    <string name="hestia_receipt_inbox_rejected">Účtenka bola zamietnutá</string>
+</resources>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_inbox_open">Przejrzyj paragony</string>
+    <string name="hestia_receipt_inbox_receipts">Paragony</string>
+    <string name="hestia_receipt_inbox_receipt">Paragon</string>
+    <string name="hestia_receipt_inbox_empty">Brak paragonów do przejrzenia</string>
+    <string name="hestia_receipt_inbox_unknown_merchant">Nieznany sprzedawca</string>
+    <string name="hestia_receipt_inbox_imported">Zaimportowany</string>
+    <string name="hestia_receipt_inbox_needs_review">Do przeglądu</string>
+    <string name="hestia_receipt_inbox_draft">Szkic</string>
+    <string name="hestia_receipt_inbox_confirmed">Paragon zapisany</string>
+    <string name="hestia_receipt_inbox_unknown">Nieznane</string>
+    <string name="hestia_receipt_inbox_shop">Sklep</string>
+    <string name="hestia_receipt_inbox_date">Data</string>
+    <string name="hestia_receipt_inbox_total">Suma</string>
+    <string name="hestia_receipt_inbox_payment">Płatność</string>
+    <string name="hestia_receipt_inbox_payment_without_document">Płatność bez dokumentu — pobierz ze strony %1$s</string>
+    <string name="hestia_receipt_inbox_finish_on_web">Dokończ obsługę tego paragonu w wersji webowej.</string>
+    <string name="hestia_receipt_inbox_retry">Spróbuj ponownie</string>
+    <string name="hestia_receipt_inbox_receipt_amount">Kwota paragonu</string>
+    <string name="hestia_receipt_inbox_booked_amount">Kwota zaksięgowana</string>
+    <string name="hestia_receipt_inbox_nbp_rate">Kurs NBP</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Powiązana transakcja</string>
+    <string name="hestia_receipt_inbox_unavailable">Budżet niedostępny</string>
+    <string name="hestia_receipt_inbox_rejected">Paragon odrzucony</string>
+</resources>

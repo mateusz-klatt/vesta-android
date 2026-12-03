@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_inbox_open">Tarkista kuitit</string>
+    <string name="hestia_receipt_inbox_receipts">Kuitit</string>
+    <string name="hestia_receipt_inbox_receipt">Kuitti</string>
+    <string name="hestia_receipt_inbox_empty">Ei tarkistettavia kuitteja</string>
+    <string name="hestia_receipt_inbox_unknown_merchant">Tuntematon myyjä</string>
+    <string name="hestia_receipt_inbox_imported">Tuotu</string>
+    <string name="hestia_receipt_inbox_needs_review">Tarkistettava</string>
+    <string name="hestia_receipt_inbox_draft">Luonnos</string>
+    <string name="hestia_receipt_inbox_confirmed">Kuitti tallennettu</string>
+    <string name="hestia_receipt_inbox_unknown">Tuntematon</string>
+    <string name="hestia_receipt_inbox_shop">Kauppa</string>
+    <string name="hestia_receipt_inbox_date">Päivämäärä</string>
+    <string name="hestia_receipt_inbox_total">Yhteensä</string>
+    <string name="hestia_receipt_inbox_payment">Maksu</string>
+    <string name="hestia_receipt_inbox_payment_without_document">Maksu ilman asiakirjaa — lataa se osoitteesta %1$s</string>
+    <string name="hestia_receipt_inbox_finish_on_web">Viimeistele tämä kuitti verkkoversiossa.</string>
+    <string name="hestia_receipt_inbox_retry">Yritä uudelleen</string>
+    <string name="hestia_receipt_inbox_receipt_amount">Kuitin summa</string>
+    <string name="hestia_receipt_inbox_booked_amount">Kirjattu summa</string>
+    <string name="hestia_receipt_inbox_nbp_rate">NBP:n valuuttakurssi</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Linkitetty tapahtuma</string>
+    <string name="hestia_receipt_inbox_unavailable">Budjetti ei ole käytettävissä</string>
+    <string name="hestia_receipt_inbox_rejected">Kuitti hylätty</string>
+</resources>
