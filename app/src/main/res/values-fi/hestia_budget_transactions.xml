@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_transactions_title">Tapahtumat</string>
+    <string name="hestia_budget_transactions_empty">Ei tapahtumia</string>
+    <string name="hestia_budget_transactions_next_page">Lataa lisää</string>
+    <string name="hestia_budget_transactions_row">Tapahtuma</string>
+</resources>

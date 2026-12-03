@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_transactions_title">Mga transaksyon</string>
+    <string name="hestia_budget_transactions_empty">Walang transaksyon</string>
+    <string name="hestia_budget_transactions_next_page">Mag-load pa</string>
+    <string name="hestia_budget_transactions_row">Transaksyon</string>
+</resources>

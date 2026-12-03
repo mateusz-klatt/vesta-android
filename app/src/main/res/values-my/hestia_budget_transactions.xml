@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_transactions_title">ငွေပေးငွေယူများ</string>
+    <string name="hestia_budget_transactions_empty">ငွေပေးငွေယူမရှိပါ</string>
+    <string name="hestia_budget_transactions_next_page">နောက်ထပ် ရယူရန်</string>
+    <string name="hestia_budget_transactions_row">ငွေပေးငွေယူ</string>
+</resources>

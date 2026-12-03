@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_transactions_title">Idirbhearta</string>
+    <string name="hestia_budget_transactions_empty">Gan idirbhearta</string>
+    <string name="hestia_budget_transactions_next_page">Lódáil tuilleadh</string>
+    <string name="hestia_budget_transactions_row">Idirbheart</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_transactions_title">Операции</string>
+    <string name="hestia_budget_transactions_empty">Нет операций</string>
+    <string name="hestia_budget_transactions_next_page">Загрузить ещё</string>
+    <string name="hestia_budget_transactions_row">Операция</string>
+</resources>

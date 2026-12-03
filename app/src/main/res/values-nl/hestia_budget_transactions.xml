@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_transactions_title">Transacties</string>
+    <string name="hestia_budget_transactions_empty">Geen transacties</string>
+    <string name="hestia_budget_transactions_next_page">Meer laden</string>
+    <string name="hestia_budget_transactions_row">Transactie</string>
+</resources>

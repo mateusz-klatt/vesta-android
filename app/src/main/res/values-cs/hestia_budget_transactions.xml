@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_transactions_title">Transakce</string>
+    <string name="hestia_budget_transactions_empty">Žádné transakce</string>
+    <string name="hestia_budget_transactions_next_page">Načíst další</string>
+    <string name="hestia_budget_transactions_row">Transakce</string>
+</resources>
