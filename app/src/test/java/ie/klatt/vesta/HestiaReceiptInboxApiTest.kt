@@ -158,6 +158,7 @@ class HestiaReceiptInboxApiTest {
             Triple(401, "device_token_revoked", HestiaReceiptInboxFailureKind.DeviceRevoked),
             Triple(401, "device_token_invalid", HestiaReceiptInboxFailureKind.DeviceInvalid),
             Triple(404, "budget_receipts_disabled", HestiaReceiptInboxFailureKind.Disabled),
+            Triple(404, "budget_disabled", HestiaReceiptInboxFailureKind.Disabled),
         )
         for ((status, code, kind) in errors) {
             val transport = Replies(HestiaResponse(status, """{"error":{"code":"$code"}}"""))

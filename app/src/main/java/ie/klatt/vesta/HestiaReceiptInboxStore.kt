@@ -134,6 +134,7 @@ internal class HestiaReceiptInboxStore(
             HestiaReceiptInboxFailureKind.DeviceRevoked,
             HestiaReceiptInboxFailureKind.DeviceInvalid,
             HestiaReceiptInboxFailureKind.Forbidden,
+            HestiaReceiptInboxFailureKind.Disabled,
         )
     }
 }
@@ -141,7 +142,7 @@ internal class HestiaReceiptInboxStore(
 private fun HestiaReceiptInboxFailure.toUi(): HestiaReceiptInboxContent.Failed = when (kind) {
     HestiaReceiptInboxFailureKind.NotFound ->
         HestiaReceiptInboxContent.Failed(R.string.hestia_receipt_inbox_rejected, retryable = false)
-    HestiaReceiptInboxFailureKind.Disabled, HestiaReceiptInboxFailureKind.Unavailable ->
+    HestiaReceiptInboxFailureKind.Unavailable ->
         HestiaReceiptInboxContent.Failed(R.string.hestia_receipt_inbox_unavailable)
     HestiaReceiptInboxFailureKind.Redirect -> HestiaReceiptInboxContent.Failed(R.string.hestia_redirect)
     HestiaReceiptInboxFailureKind.Network -> HestiaReceiptInboxContent.Failed(R.string.hestia_network_unavailable)

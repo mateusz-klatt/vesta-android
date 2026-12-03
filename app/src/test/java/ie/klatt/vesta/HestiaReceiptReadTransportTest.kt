@@ -34,6 +34,15 @@ class HestiaReceiptReadTransportTest {
     }
 
     @Test
+    fun preservesTheFeatureDisableCodeOnVersionedReceiptReads() = runBlocking {
+        val request = HestiaRequest(origin, "GET", detailPath, "hdt_fixture", contractVersion = "0.60.0")
+        val disabled = """{"ok":false,"error":"budget_receipts_disabled"}"""
+        val response = transport { reply(it, body = disabled, status = 404) }.execute(request)
+        assertEquals(404, response.status)
+        assertEquals(disabled, response.body)
+    }
+
+    @Test
     fun otherRequestsKeepTheirStatusWithoutReadingTheDenialBody() = runBlocking {
         val client = transport { reply(it) }
         val requests = listOf(

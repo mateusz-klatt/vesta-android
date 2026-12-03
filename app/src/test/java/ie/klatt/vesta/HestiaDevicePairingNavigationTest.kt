@@ -109,7 +109,7 @@ class HestiaDevicePairingNavigationTest {
             assertEquals(listOf("0.65.0", "0.65.0", "0.60.0"), read.map { it.contractVersion })
             assertTrue(read.all { it.bearerToken == DeviceBearer && it.origin == origin })
             assertEquals(ReceiptId, read.last().query["receipt_id"])
-            denyDetailAccess = true
+            disableReceiptsOnDetail = true
         }
         compose.onNodeWithText("Done").performClick()
         awaitText("Fixture invoice")
@@ -126,7 +126,7 @@ class HestiaDevicePairingNavigationTest {
     }
 
     private var grants = """["budget.receipts.add"]"""
-    private var denyDetailAccess = false
+    private var disableReceiptsOnDetail = false
     private lateinit var storage: HestiaDeviceCredentialStore
 
     private fun showHome(): HestiaConnectionViewModel {
@@ -175,9 +175,9 @@ class HestiaDevicePairingNavigationTest {
                 val cursor = if (request.body?.contains("cursor") == true) "null" else "\"next-fixture\""
                 HestiaResponse(200, """{"receipts":[${receipt("Fixture invoice")}],"next_cursor":$cursor}""")
             }
-            DetailReceipt -> if (denyDetailAccess) {
+            DetailReceipt -> if (disableReceiptsOnDetail) {
                 grants = """["budget.receipts.add"]"""
-                HestiaResponse(403)
+                HestiaResponse(404, """{"ok":false,"error":"budget_receipts_disabled"}""")
             } else {
                 HestiaResponse(200, """{"receipt":${receipt("Fixture detail")}}""")
             }
