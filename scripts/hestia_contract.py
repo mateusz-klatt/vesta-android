@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""Reproduce the pinned OpenAPI subset for Vesta's Android connection flow."""
+
+import argparse
+import hashlib
+import json
+import re
+import sys
+from pathlib import Path
+
+
+OPERATIONS = {
+    "/api/login": "post",
+    "/api/whoami": "get",
+    "/api/discovery": "get",
+    "/api/logout": "post",
+}
+SCHEMA_REF = re.compile(r"#/components/schemas/([A-Za-z0-9_.-]+)")
+DEFAULT_OUTPUT = Path(__file__).resolve().parents[1] / "contracts/hestia-connection.openapi.json"
+
+
+def schema_refs(node):
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key == "$ref":
+                match = SCHEMA_REF.fullmatch(value) if isinstance(value, str) else None
+                if match is None:
+                    raise ValueError(f"Unsupported OpenAPI reference: {value!r}")
+                yield match[1]
+            else:
+                yield from schema_refs(value)
+    elif isinstance(node, list):
+        for entry in node:
+            yield from schema_refs(entry)
+
+
+def connection_contract(source, revision):
+    if not re.fullmatch(r"[a-f0-9]{40}", revision):
+        raise ValueError("--revision must be a full lowercase 40-character Hestia commit SHA")
+    upstream = json.loads(source)
+    paths = {}
+    for path, method in OPERATIONS.items():
+        try:
+            paths[path] = {method: upstream["paths"][path][method]}
+        except KeyError:
+            raise ValueError(f"Missing OpenAPI operation: {method.upper()} {path}") from None
+
+    schemas = {}
+    pending = list(schema_refs(paths))
+    while pending:
+        name = pending.pop()
+        if name in schemas:
+            continue
+        try:
+            schema = upstream["components"]["schemas"][name]
+        except KeyError:
+            raise ValueError(f"Missing OpenAPI schema: {name}") from None
+        schemas[name] = schema
+        pending.extend(schema_refs(schema))
+
+    document = {
+        "openapi": upstream["openapi"],
+        "info": {
+            "title": f'{upstream["info"]["title"]} — Vesta Android connection',
+            "version": upstream["info"]["version"],
+        },
+        "paths": paths,
+        "components": {"schemas": schemas},
+        "x-hestia-source": {
+            "commit": revision,
+            "path": "docs/api/openapi.json",
+            "sha256": hashlib.sha256(source).hexdigest(),
+        },
+    }
+    return (json.dumps(document, indent=2, sort_keys=True, ensure_ascii=False) + "\n").encode()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=Path, help="Local copy of Hestia's original OpenAPI JSON")
+    parser.add_argument("--revision", required=True, help="Exact Hestia commit of the source file")
+    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument("--check", action="store_true", help="Fail if the pinned output differs")
+    args = parser.parse_args()
+
+    try:
+        expected = connection_contract(args.source.read_bytes(), args.revision)
+        if args.check:
+            if args.output.read_bytes() != expected:
+                raise ValueError(f"Pinned OpenAPI subset differs: {args.output}")
+        else:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_bytes(expected)
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        print(f"hestia_contract: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
