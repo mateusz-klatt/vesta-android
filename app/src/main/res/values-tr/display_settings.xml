@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="display_settings_title">Ayarlar</string>
+    <string name="display_settings_done">Bitti</string>
+    <string name="display_settings_server">Sunucu</string>
+    <string name="display_settings_display">Görüntü</string>
+    <string name="display_settings_temperature">Sıcaklık</string>
+    <string name="display_settings_celsius">Santigrat (°C)</string>
+    <string name="display_settings_fahrenheit">Fahrenheit (°F)</string>
+    <string name="display_settings_language">Dil</string>
+    <string name="display_settings_system">Sistem</string>
+</resources>

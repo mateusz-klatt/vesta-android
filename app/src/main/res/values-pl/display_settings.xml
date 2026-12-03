@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="display_settings_title">Ustawienia</string>
+    <string name="display_settings_done">Gotowe</string>
+    <string name="display_settings_server">Serwer</string>
+    <string name="display_settings_display">Wyświetlanie</string>
+    <string name="display_settings_temperature">Temperatura</string>
+    <string name="display_settings_celsius">Celsjusz (°C)</string>
+    <string name="display_settings_fahrenheit">Fahrenheit (°F)</string>
+    <string name="display_settings_language">Język</string>
+    <string name="display_settings_system">System</string>
+</resources>

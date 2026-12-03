@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="display_settings_title">設定</string>
+    <string name="display_settings_done">完了</string>
+    <string name="display_settings_server">サーバー</string>
+    <string name="display_settings_display">表示</string>
+    <string name="display_settings_temperature">温度</string>
+    <string name="display_settings_celsius">摂氏 (°C)</string>
+    <string name="display_settings_fahrenheit">華氏 (°F)</string>
+    <string name="display_settings_language">言語</string>
+    <string name="display_settings_system">システム</string>
+</resources>

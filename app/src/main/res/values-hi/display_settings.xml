@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="display_settings_title">सेटिंग्स</string>
+    <string name="display_settings_done">हो गया</string>
+    <string name="display_settings_server">सर्वर</string>
+    <string name="display_settings_display">डिस्प्ले</string>
+    <string name="display_settings_temperature">तापमान</string>
+    <string name="display_settings_celsius">सेल्सियस (°C)</string>
+    <string name="display_settings_fahrenheit">फ़ारेनहाइट (°F)</string>
+    <string name="display_settings_language">भाषा</string>
+    <string name="display_settings_system">सिस्टम</string>
+</resources>

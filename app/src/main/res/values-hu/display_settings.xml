@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="display_settings_title">Beállítások</string>
+    <string name="display_settings_done">Kész</string>
+    <string name="display_settings_server">Szerver</string>
+    <string name="display_settings_display">Megjelenítés</string>
+    <string name="display_settings_temperature">Hőmérséklet</string>
+    <string name="display_settings_celsius">Celsius (°C)</string>
+    <string name="display_settings_fahrenheit">Fahrenheit (°F)</string>
+    <string name="display_settings_language">Nyelv</string>
+    <string name="display_settings_system">Rendszer</string>
+</resources>

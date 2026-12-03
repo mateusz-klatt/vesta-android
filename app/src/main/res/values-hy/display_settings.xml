@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="display_settings_title">Կարգավորումներ</string>
+    <string name="display_settings_done">Պատրաստ է</string>
+    <string name="display_settings_server">Սերվեր</string>
+    <string name="display_settings_display">Ցուցադրում</string>
+    <string name="display_settings_temperature">Ջերմաստիճան</string>
+    <string name="display_settings_celsius">Ցելսիուս (°C)</string>
+    <string name="display_settings_fahrenheit">Ֆարենհայթ (°F)</string>
+    <string name="display_settings_language">Լեզու</string>
+    <string name="display_settings_system">Համակարգ</string>
+</resources>

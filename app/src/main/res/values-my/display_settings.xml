@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="display_settings_title">ဆက်တင်များ</string>
+    <string name="display_settings_done">ပြီးပြီ</string>
+    <string name="display_settings_server">ဆာဗာ</string>
+    <string name="display_settings_display">ပြသမှု</string>
+    <string name="display_settings_temperature">အပူချိန်</string>
+    <string name="display_settings_celsius">ဆယ်လ်စီးယပ် (°C)</string>
+    <string name="display_settings_fahrenheit">ဖာရင်ဟိုက် (°F)</string>
+    <string name="display_settings_language">ဘာသာစကား</string>
+    <string name="display_settings_system">စနစ်</string>
+</resources>

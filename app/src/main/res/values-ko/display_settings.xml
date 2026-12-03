@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="display_settings_title">설정</string>
+    <string name="display_settings_done">완료</string>
+    <string name="display_settings_server">서버</string>
+    <string name="display_settings_display">표시</string>
+    <string name="display_settings_temperature">온도</string>
+    <string name="display_settings_celsius">섭씨 (°C)</string>
+    <string name="display_settings_fahrenheit">화씨 (°F)</string>
+    <string name="display_settings_language">언어</string>
+    <string name="display_settings_system">시스템</string>
+</resources>
