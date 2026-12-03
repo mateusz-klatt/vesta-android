@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_calendar_open">Kalenda</string>
+    <string name="hestia_calendar_title">Ratiba</string>
+    <string name="hestia_calendar_group">Kikundi</string>
+    <string name="hestia_calendar_truncated">Baadhi ya matukio hayaonyeshwi kwa sababu orodha ya matokeo imefupishwa.</string>
+    <string name="hestia_calendar_empty">Hakuna matukio yajayo</string>
+    <string name="hestia_calendar_disabled">Kalenda zimezimwa katika hestia</string>
+    <string name="hestia_calendar_unavailable">Kalenda hazipatikani kwa sasa</string>
+    <string name="hestia_calendar_failed">Imeshindikana kupakia ratiba</string>
+    <string name="hestia_calendar_today">Leo</string>
+    <string name="hestia_calendar_tomorrow">Kesho</string>
+    <string name="hestia_calendar_all_day">Siku nzima</string>
+    <string name="hestia_calendar_tentative">Halijathibitishwa</string>
+    <string name="hestia_calendar_no_title">(Bila kichwa)</string>
+</resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_calendar_open">Kalendari</string>
+    <string name="hestia_calendar_title">Agjenda</string>
+    <string name="hestia_calendar_group">Grupi</string>
+    <string name="hestia_calendar_truncated">Disa ngjarje nuk shfaqen sepse lista e rezultateve u shkurtua.</string>
+    <string name="hestia_calendar_empty">Nuk ka ngjarje të ardhshme</string>
+    <string name="hestia_calendar_disabled">Kalendarët janë të çaktivizuar në hestia</string>
+    <string name="hestia_calendar_unavailable">Kalendarët nuk janë të disponueshëm tani</string>
+    <string name="hestia_calendar_failed">Agjenda nuk u ngarkua dot</string>
+    <string name="hestia_calendar_today">Sot</string>
+    <string name="hestia_calendar_tomorrow">Nesër</string>
+    <string name="hestia_calendar_all_day">Gjithë ditën</string>
+    <string name="hestia_calendar_tentative">E pakonfirmuar</string>
+    <string name="hestia_calendar_no_title">(Pa titull)</string>
+</resources>

@@ -7,9 +7,14 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.CookieJar
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -24,9 +29,29 @@ internal class HestiaRequest(
     val path: String,
     val bearerToken: String? = null,
     val body: String? = null,
-)
+    val query: Map<String, String> = emptyMap(),
+) {
+    fun url(): HttpUrl = origin.url(path).toExternalForm().toHttpUrl().newBuilder().apply {
+        query.forEach { (name, value) -> addQueryParameter(name, value) }
+    }.build()
+}
 
-internal class HestiaResponse(val status: Int, val body: String = "")
+internal class HestiaResponse(val status: Int, val body: String = "") {
+    fun json(): JsonObject {
+        when (status) {
+            HttpURLConnection.HTTP_OK -> Unit
+            HttpURLConnection.HTTP_UNAUTHORIZED -> throw HestiaFailure(HestiaFailureKind.Unauthorized)
+            HttpURLConnection.HTTP_FORBIDDEN -> throw HestiaFailure(HestiaFailureKind.Forbidden)
+            in 300..399 -> throw HestiaFailure(HestiaFailureKind.Redirect)
+            else -> throw HestiaFailure(HestiaFailureKind.InvalidResponse)
+        }
+        return try {
+            Json.parseToJsonElement(body) as? JsonObject ?: throw HestiaFailure(HestiaFailureKind.InvalidResponse)
+        } catch (_: SerializationException) {
+            throw HestiaFailure(HestiaFailureKind.InvalidResponse)
+        }
+    }
+}
 
 internal fun interface HestiaTransport {
     suspend fun execute(request: HestiaRequest): HestiaResponse
@@ -53,7 +78,7 @@ internal class HttpsHestiaTransport(
             else -> null
         }
         val builder = Request.Builder()
-            .url(origin.url(path))
+            .url(url())
             .method(method, requestBody)
             .header("Accept", "application/json")
         bearerToken?.let { builder.header("Authorization", "Bearer $it") }

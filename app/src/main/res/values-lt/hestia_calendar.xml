@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_calendar_open">Kalendorius</string>
+    <string name="hestia_calendar_title">Dienotvarkė</string>
+    <string name="hestia_calendar_group">Grupė</string>
+    <string name="hestia_calendar_truncated">Kai kurie įvykiai nerodomi, nes rezultatai sutrumpinti.</string>
+    <string name="hestia_calendar_empty">Artėjančių įvykių nėra</string>
+    <string name="hestia_calendar_disabled">Kalendoriai išjungti hestia serveryje</string>
+    <string name="hestia_calendar_unavailable">Kalendoriai šiuo metu nepasiekiami</string>
+    <string name="hestia_calendar_failed">Nepavyko įkelti dienotvarkės</string>
+    <string name="hestia_calendar_today">Šiandien</string>
+    <string name="hestia_calendar_tomorrow">Rytoj</string>
+    <string name="hestia_calendar_all_day">Visą dieną</string>
+    <string name="hestia_calendar_tentative">Preliminarus</string>
+    <string name="hestia_calendar_no_title">(Be pavadinimo)</string>
+</resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_calendar_open">Takvim</string>
+    <string name="hestia_calendar_title">Ajanda</string>
+    <string name="hestia_calendar_group">Grup</string>
+    <string name="hestia_calendar_truncated">Sonuç listesi kısaltıldığı için bazı etkinlikler gösterilmiyor.</string>
+    <string name="hestia_calendar_empty">Yaklaşan etkinlik yok</string>
+    <string name="hestia_calendar_disabled">hestia’da takvimler kapalı</string>
+    <string name="hestia_calendar_unavailable">Takvimler şu anda kullanılamıyor</string>
+    <string name="hestia_calendar_failed">Ajanda yüklenemedi</string>
+    <string name="hestia_calendar_today">Bugün</string>
+    <string name="hestia_calendar_tomorrow">Yarın</string>
+    <string name="hestia_calendar_all_day">Tüm gün</string>
+    <string name="hestia_calendar_tentative">Kesinleşmedi</string>
+    <string name="hestia_calendar_no_title">(Başlıksız)</string>
+</resources>

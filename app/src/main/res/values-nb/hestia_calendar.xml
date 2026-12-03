@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_calendar_open">Kalender</string>
+    <string name="hestia_calendar_title">Agenda</string>
+    <string name="hestia_calendar_group">Gruppe</string>
+    <string name="hestia_calendar_truncated">Noen hendelser vises ikke fordi resultatet er avkortet.</string>
+    <string name="hestia_calendar_empty">Ingen kommende hendelser</string>
+    <string name="hestia_calendar_disabled">Kalendere er slått av i hestia</string>
+    <string name="hestia_calendar_unavailable">Kalendere er utilgjengelige akkurat nå</string>
+    <string name="hestia_calendar_failed">Kunne ikke laste inn agendaen</string>
+    <string name="hestia_calendar_today">I dag</string>
+    <string name="hestia_calendar_tomorrow">I morgen</string>
+    <string name="hestia_calendar_all_day">Hele dagen</string>
+    <string name="hestia_calendar_tentative">Foreløpig</string>
+    <string name="hestia_calendar_no_title">(Uten tittel)</string>
+</resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_calendar_open">Dagatal</string>
+    <string name="hestia_calendar_title">Dagskrá</string>
+    <string name="hestia_calendar_group">Hópur</string>
+    <string name="hestia_calendar_truncated">Sumir viðburðir birtast ekki þar sem niðurstöðurnar voru styttar.</string>
+    <string name="hestia_calendar_empty">Engir væntanlegir viðburðir</string>
+    <string name="hestia_calendar_disabled">Slökkt er á dagatölum í hestia</string>
+    <string name="hestia_calendar_unavailable">Dagatöl eru ekki tiltæk eins og er</string>
+    <string name="hestia_calendar_failed">Ekki tókst að sækja dagskrána</string>
+    <string name="hestia_calendar_today">Í dag</string>
+    <string name="hestia_calendar_tomorrow">Á morgun</string>
+    <string name="hestia_calendar_all_day">Allan daginn</string>
+    <string name="hestia_calendar_tentative">Óstaðfest</string>
+    <string name="hestia_calendar_no_title">(Enginn titill)</string>
+</resources>

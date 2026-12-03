@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_calendar_open">Kalender</string>
+    <string name="hestia_calendar_title">Agenda</string>
+    <string name="hestia_calendar_group">Groep</string>
+    <string name="hestia_calendar_truncated">Sommige afspraken worden niet weergegeven omdat het resultaat is ingekort.</string>
+    <string name="hestia_calendar_empty">Geen aankomende afspraken</string>
+    <string name="hestia_calendar_disabled">Kalenders zijn uitgeschakeld in hestia</string>
+    <string name="hestia_calendar_unavailable">Kalenders zijn momenteel niet beschikbaar</string>
+    <string name="hestia_calendar_failed">Kan de agenda niet laden</string>
+    <string name="hestia_calendar_today">Vandaag</string>
+    <string name="hestia_calendar_tomorrow">Morgen</string>
+    <string name="hestia_calendar_all_day">Hele dag</string>
+    <string name="hestia_calendar_tentative">Voorlopig</string>
+    <string name="hestia_calendar_no_title">(Geen titel)</string>
+</resources>

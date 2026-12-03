@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_calendar_open">Календар</string>
+    <string name="hestia_calendar_title">Розклад</string>
+    <string name="hestia_calendar_group">Група</string>
+    <string name="hestia_calendar_truncated">Деякі події не показано, оскільки список результатів скорочено.</string>
+    <string name="hestia_calendar_empty">Немає майбутніх подій</string>
+    <string name="hestia_calendar_disabled">Календарі вимкнено в hestia</string>
+    <string name="hestia_calendar_unavailable">Календарі зараз недоступні</string>
+    <string name="hestia_calendar_failed">Не вдалося завантажити розклад</string>
+    <string name="hestia_calendar_today">Сьогодні</string>
+    <string name="hestia_calendar_tomorrow">Завтра</string>
+    <string name="hestia_calendar_all_day">Увесь день</string>
+    <string name="hestia_calendar_tentative">Попередньо</string>
+    <string name="hestia_calendar_no_title">(Без назви)</string>
+</resources>

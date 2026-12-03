@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_calendar_open">Calendrier</string>
+    <string name="hestia_calendar_title">Agenda</string>
+    <string name="hestia_calendar_group">Groupe</string>
+    <string name="hestia_calendar_truncated">Certains événements ne sont pas affichés, car les résultats ont été tronqués.</string>
+    <string name="hestia_calendar_empty">Aucun événement à venir</string>
+    <string name="hestia_calendar_disabled">Les calendriers sont désactivés dans hestia</string>
+    <string name="hestia_calendar_unavailable">Les calendriers sont indisponibles pour le moment</string>
+    <string name="hestia_calendar_failed">Impossible de charger l’agenda</string>
+    <string name="hestia_calendar_today">Aujourd’hui</string>
+    <string name="hestia_calendar_tomorrow">Demain</string>
+    <string name="hestia_calendar_all_day">Toute la journée</string>
+    <string name="hestia_calendar_tentative">À confirmer</string>
+    <string name="hestia_calendar_no_title">(Sans titre)</string>
+</resources>

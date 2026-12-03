@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_calendar_open">ပြက္ခဒိန်</string>
+    <string name="hestia_calendar_title">အစီအစဉ်စာရင်း</string>
+    <string name="hestia_calendar_group">အုပ်စု</string>
+    <string name="hestia_calendar_truncated">ရလဒ်စာရင်းကို အတိုချုံ့ထားသောကြောင့် အစီအစဉ်အချို့ကို မပြသပါ။</string>
+    <string name="hestia_calendar_empty">လာမည့် အစီအစဉ်များ မရှိပါ</string>
+    <string name="hestia_calendar_disabled">hestia တွင် ပြက္ခဒိန်များကို ပိတ်ထားသည်</string>
+    <string name="hestia_calendar_unavailable">ယခု ပြက္ခဒိန်များကို အသုံးပြု၍ မရပါ</string>
+    <string name="hestia_calendar_failed">အစီအစဉ်စာရင်းကို ရယူ၍ မရပါ</string>
+    <string name="hestia_calendar_today">ယနေ့</string>
+    <string name="hestia_calendar_tomorrow">မနက်ဖြန်</string>
+    <string name="hestia_calendar_all_day">တစ်နေ့လုံး</string>
+    <string name="hestia_calendar_tentative">အတည်မပြုရသေး</string>
+    <string name="hestia_calendar_no_title">(ခေါင်းစဉ်မရှိ)</string>
+</resources>

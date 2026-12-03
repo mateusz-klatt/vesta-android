@@ -242,8 +242,12 @@ class HestiaConnectionScreenTest {
 
     private fun showScreen(reply: suspend (HestiaRequest) -> HestiaResponse) {
         val api = HestiaApi(HestiaTransport {
-            requests += it
-            reply(it)
+            if (it.path == "/api/auth/features") {
+                HestiaResponse(404)
+            } else {
+                requests += it
+                reply(it)
+            }
         }, HestiaEventSource { _, _ -> flow { awaitCancellation() } })
         val viewModel = HestiaConnectionViewModel(api, requestScope)
         compose.setContent {

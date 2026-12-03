@@ -29,6 +29,239 @@
         "title": "ActivityEvent",
         "type": "object"
       },
+      "AuthFeatures": {
+        "properties": {
+          "auth_contract": {
+            "minimum": 2,
+            "title": "Auth Contract",
+            "type": "integer"
+          },
+          "features": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Features",
+            "type": "array"
+          },
+          "qr_origin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qr Origin"
+          },
+          "receipt_device_evidence": {
+            "description": "Whether the installation has enabled receipt device evidence attachment. Available from 0.74.0.",
+            "title": "Receipt Device Evidence",
+            "type": "boolean"
+          },
+          "receipt_device_transaction_search": {
+            "description": "Whether the installation has enabled receipt device transaction search. Available from 0.71.0.",
+            "title": "Receipt Device Transaction Search",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "auth_contract",
+          "features",
+          "qr_origin"
+        ],
+        "title": "AuthFeatures",
+        "type": "object"
+      },
+      "CalendarDate": {
+        "description": "All-day calendar date; an event's end date is exclusive.",
+        "properties": {
+          "date": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "title": "Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date"
+        ],
+        "title": "CalendarDate",
+        "type": "object"
+      },
+      "CalendarDateTime": {
+        "description": "An RFC3339 instant, optionally expressed in an IANA time zone.",
+        "properties": {
+          "dateTime": {
+            "title": "Datetime",
+            "type": "string"
+          },
+          "timeZone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dateTime"
+        ],
+        "title": "CalendarDateTime",
+        "type": "object"
+      },
+      "CalendarError": {
+        "properties": {
+          "error": {
+            "title": "Error",
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "title": "CalendarError",
+        "type": "object"
+      },
+      "CalendarExpandedInstance": {
+        "properties": {
+          "all_day": {
+            "title": "All Day",
+            "type": "boolean"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CalendarDate"
+              },
+              {
+                "$ref": "#/components/schemas/CalendarDateTime"
+              }
+            ],
+            "title": "End"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "instance_id": {
+            "description": "Unique within this response and stable across calls. Series use event_id/original-start, where all-day dates use YYYY-MM-DD and timed slots use their canonical UTC instant; moved exceptions retain the original slot ID. Single events use event_id.",
+            "title": "Instance Id",
+            "type": "string"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
+          },
+          "recurrence_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CalendarDate"
+              },
+              {
+                "$ref": "#/components/schemas/CalendarDateTime"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Original series slot; null for a non-recurring event.",
+            "title": "Recurrence Id"
+          },
+          "revision": {
+            "minimum": 1,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CalendarDate"
+              },
+              {
+                "$ref": "#/components/schemas/CalendarDateTime"
+              }
+            ],
+            "title": "Start"
+          },
+          "status": {
+            "enum": [
+              "confirmed",
+              "tentative"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instance_id",
+          "event_id",
+          "revision",
+          "group",
+          "summary",
+          "location",
+          "start",
+          "end",
+          "all_day",
+          "status",
+          "recurrence_id"
+        ],
+        "title": "CalendarExpandedInstance",
+        "type": "object"
+      },
+      "CalendarGroup": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "CalendarGroup",
+        "type": "object"
+      },
+      "CalendarInstances": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "instances": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarExpandedInstance"
+            },
+            "maxItems": 2000,
+            "title": "Instances",
+            "type": "array"
+          },
+          "truncated": {
+            "description": "True when matching instances were omitted at the 2000-instance cap or an event could not be fully expanded within compatibility and work limits.",
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "groups",
+          "instances",
+          "truncated"
+        ],
+        "title": "CalendarInstances",
+        "type": "object"
+      },
       "ControlCover": {
         "additionalProperties": false,
         "description": "Set a blind/cover position (0..99).",
@@ -266,6 +499,27 @@
           "on"
         ],
         "title": "ControlThermostatPower",
+        "type": "object"
+      },
+      "DelegatedReceiptCapabilities": {
+        "properties": {
+          "can_use": {
+            "title": "Can Use",
+            "type": "boolean"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Permissions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "permissions",
+          "can_use"
+        ],
+        "title": "DelegatedReceiptCapabilities",
         "type": "object"
       },
       "DeviceInfo": {
@@ -1123,6 +1377,77 @@
         "title": "LoginSuccess",
         "type": "object"
       },
+      "MeCapabilities": {
+        "description": "Effective permissions for the authenticated actor; delegated responses never name an owner.",
+        "properties": {
+          "actor_tag": {
+            "anyOf": [
+              {
+                "maxLength": 43,
+                "minLength": 43,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Tag"
+          },
+          "delegated_receipts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DelegatedReceiptCapabilities"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "household_available": {
+            "title": "Household Available",
+            "type": "boolean"
+          },
+          "installation_permissions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Installation Permissions",
+            "type": "array"
+          },
+          "own_budget": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnBudgetCapabilities"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "user": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User"
+          }
+        },
+        "required": [
+          "user",
+          "actor_tag",
+          "installation_permissions",
+          "own_budget",
+          "delegated_receipts",
+          "household_available"
+        ],
+        "title": "MeCapabilities",
+        "type": "object"
+      },
       "OkResult": {
         "description": "A bare ``{ok: true}`` acknowledgement (e.g. /api/logout).",
         "properties": {
@@ -1135,6 +1460,37 @@
           "ok"
         ],
         "title": "OkResult",
+        "type": "object"
+      },
+      "OwnBudgetCapabilities": {
+        "properties": {
+          "can_manage_devices": {
+            "title": "Can Manage Devices",
+            "type": "boolean"
+          },
+          "can_use_receipts": {
+            "title": "Can Use Receipts",
+            "type": "boolean"
+          },
+          "can_view": {
+            "title": "Can View",
+            "type": "boolean"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Permissions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "permissions",
+          "can_view",
+          "can_use_receipts",
+          "can_manage_devices"
+        ],
+        "title": "OwnBudgetCapabilities",
         "type": "object"
       },
       "RuleVocab": {
@@ -1321,6 +1677,127 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/auth/features": {
+      "get": {
+        "description": "Public and Cache-Control: no-store. Only actually registered features are listed.",
+        "operationId": "authFeatures",
+        "parameters": [
+          {
+            "description": "Request the receipt_device_transaction_search capability from 0.71.0. An omitted, invalid, or unsupported version omits the field. Request receipt_device_evidence from 0.74.0 with the same negotiation.",
+            "in": "header",
+            "name": "X-Hestia-Contract-Version",
+            "required": false,
+            "schema": {
+              "pattern": "^0\\.(0|[1-9][0-9]{0,2})\\.(0|[1-9][0-9]{0,2})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthFeatures"
+                }
+              }
+            },
+            "description": "the authentication contract and feature strings",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Public authentication contract and available features",
+        "x-required-permission": "public",
+        "x-required-role": "public"
+      }
+    },
+    "/api/calendars/instances": {
+      "get": {
+        "description": "Requires viewer. Expands S1-S7 allowlisted RRULE shapes and RDATEs, applies moved or modified exceptions, and omits EXDATE and every cancelled occurrence. Events outside the S1-S7 allowlist (including SECONDLY/MINUTELY/HOURLY rules, multiple RRULEs, >500 RDATE/EXDATEs, or >31-day recurring durations) or exceeding 5000 occurrences in the padded window return only DTSTART with truncated=true when within budget. Requests also enforce shared SQL and expansion budgets (5000 events, 16 MiB stored JSON, 600000 replay day-check units, and 50000 candidates): events over the SQL or pre-parse explicit-date/override budget are omitted without parsing and set truncated=true, and exhausting the candidate budget stops expansion with truncated=true. The window is [from, to) at local midnights in tz (default UTC), from is inclusive, to is exclusive, and its duration cannot exceed 92 days. Instances are sorted by start and capped at 2000. Disabled synchronization returns 200 with enabled=false and empty groups and instances.",
+        "operationId": "getCalendarInstances",
+        "parameters": [
+          {
+            "description": "Inclusive window start date (YYYY-MM-DD).",
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Exclusive window end date (YYYY-MM-DD), matching exclusive CalendarDate end semantics.",
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "IANA time zone used to interpret from/to as local midnights. Defaults to UTC; aliases resolve through the server's canonical timezone helpers. Host keys such as localtime, posixrules, posix/* and right/* are rejected.",
+            "in": "query",
+            "name": "tz",
+            "schema": {
+              "default": "UTC",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Selected configured group; defaults to the first group.",
+            "in": "query",
+            "name": "group",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarInstances"
+                }
+              }
+            },
+            "description": "expanded calendar instances"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarError"
+                }
+              }
+            },
+            "description": "invalid window (invalid_calendar_event) or unknown group (unknown_calendar_group)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarError"
+                }
+              }
+            },
+            "description": "invalid configuration"
+          }
+        },
+        "summary": "Concrete calendar occurrences in a half-open date window",
+        "x-required-permission": "calendar.view",
+        "x-required-role": "viewer"
+      }
+    },
     "/api/control": {
       "post": {
         "description": "Requires the operator role.",
@@ -1547,6 +2024,35 @@
         "summary": "Clear the session cookie",
         "x-required-permission": "public",
         "x-required-role": "public"
+      }
+    },
+    "/api/me/capabilities": {
+      "get": {
+        "description": "Authenticated. Cache-Control: no-store. Delegated responses never identify an owner.",
+        "operationId": "meCapabilities",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeCapabilities"
+                }
+              }
+            },
+            "description": "the current actor's effective capabilities",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Effective installation and own-Budget capabilities",
+        "x-required-permission": "authenticated",
+        "x-required-role": "viewer"
       }
     },
     "/api/whoami": {

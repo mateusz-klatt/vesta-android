@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_calendar_open">ปฏิทิน</string>
+    <string name="hestia_calendar_title">กำหนดการ</string>
+    <string name="hestia_calendar_group">กลุ่ม</string>
+    <string name="hestia_calendar_truncated">บางกิจกรรมไม่แสดงเนื่องจากผลลัพธ์ถูกตัดให้สั้นลง</string>
+    <string name="hestia_calendar_empty">ไม่มีกิจกรรมที่กำลังจะมาถึง</string>
+    <string name="hestia_calendar_disabled">ปฏิทินถูกปิดใช้งานใน hestia</string>
+    <string name="hestia_calendar_unavailable">ปฏิทินไม่พร้อมใช้งานในขณะนี้</string>
+    <string name="hestia_calendar_failed">โหลดกำหนดการไม่ได้</string>
+    <string name="hestia_calendar_today">วันนี้</string>
+    <string name="hestia_calendar_tomorrow">พรุ่งนี้</string>
+    <string name="hestia_calendar_all_day">ทั้งวัน</string>
+    <string name="hestia_calendar_tentative">ยังไม่ยืนยัน</string>
+    <string name="hestia_calendar_no_title">(ไม่มีชื่อ)</string>
+</resources>

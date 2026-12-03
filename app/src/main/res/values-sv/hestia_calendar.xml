@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_calendar_open">Kalender</string>
+    <string name="hestia_calendar_title">Agenda</string>
+    <string name="hestia_calendar_group">Grupp</string>
+    <string name="hestia_calendar_truncated">Vissa händelser visas inte eftersom resultatet har kortats ned.</string>
+    <string name="hestia_calendar_empty">Inga kommande händelser</string>
+    <string name="hestia_calendar_disabled">Kalendrar är avstängda i hestia</string>
+    <string name="hestia_calendar_unavailable">Kalendrar är inte tillgängliga just nu</string>
+    <string name="hestia_calendar_failed">Kunde inte läsa in agendan</string>
+    <string name="hestia_calendar_today">Idag</string>
+    <string name="hestia_calendar_tomorrow">Imorgon</string>
+    <string name="hestia_calendar_all_day">Hela dagen</string>
+    <string name="hestia_calendar_tentative">Preliminär</string>
+    <string name="hestia_calendar_no_title">(Ingen titel)</string>
+</resources>
