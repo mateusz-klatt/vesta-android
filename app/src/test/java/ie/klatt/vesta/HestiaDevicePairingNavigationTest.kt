@@ -52,8 +52,11 @@ class HestiaDevicePairingNavigationTest {
             override fun getOrCreate(): SecretKey = key
         }
         val storage = HestiaDeviceCredentialStore(files.newFolder(), keys)
+        val attempts = FileHestiaDevicePairingAttemptStore(files.newFolder())
         val api = HestiaApi(HestiaTransport(::reply), HestiaEventSource { _, _ -> flow { awaitCancellation() } })
-        val viewModel = HestiaConnectionViewModel(api, requestScope, storage)
+        val viewModel = HestiaConnectionViewModel(api, requestScope) { scope, exchange ->
+            HestiaDevicePairingController(scope, storage, attempts, exchange)
+        }
 
         compose.setContent { MaterialTheme { HestiaConnectionScreen(viewModel, onReceipts = {}) } }
         compose.runOnIdle {
@@ -83,11 +86,17 @@ class HestiaDevicePairingNavigationTest {
             val mint = requests.single { it.path == Exchange }
             assertEquals(InstallationBearer, mint.bearerToken)
             assertEquals(origin, mint.origin)
-            assertEquals(Json.parseToJsonElement("""{"device_name":"Vesta Android"}"""), Json.parseToJsonElement(checkNotNull(mint.body)))
+            assertEquals(
+                Json.parseToJsonElement("""{"device_name":"Vesta Android"}"""),
+                Json.parseToJsonElement(checkNotNull(mint.body)),
+            )
             val revoke = requests.single { it.path == Revoke }
             assertEquals(DeviceBearer, revoke.bearerToken)
             assertEquals(origin, revoke.origin)
-            assertEquals(Json.parseToJsonElement("""{"token_id":"test-slot"}"""), Json.parseToJsonElement(checkNotNull(revoke.body)))
+            assertEquals(
+                Json.parseToJsonElement("""{"token_id":"test-slot"}"""),
+                Json.parseToJsonElement(checkNotNull(revoke.body)),
+            )
             assertTrue(requests.filter { it.path == "/api/auth/features" }.all { it.bearerToken == null })
         }
     }
@@ -105,7 +114,7 @@ class HestiaDevicePairingNavigationTest {
                    "permissions":["budget.receipts.add"]},"delegated_receipts":null}
             """.trimIndent())
             Exchange -> HestiaResponse(200, """
-                {"token":"$DeviceBearer","token_id":"test-slot","scope":"device","actor":"$Actor","owner":"$Actor",
+                {"token":"$DeviceBearer","token_id":"test-slot","scope":"receipts","actor":"$Actor","owner":"$Actor",
                    "owner_key":"${"a".repeat(43)}","issued_permissions":["budget.receipts.add"],
                    "expires_at":"2099-01-02T00:00:00Z"}
             """.trimIndent())

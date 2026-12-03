@@ -46,6 +46,7 @@ internal fun HestiaDevicePairingSection(
     onSignInAgain: () -> Unit,
     modifier: Modifier = Modifier,
     canPair: Boolean = true,
+    onResetAttempt: (() -> Unit)? = null,
 ) {
     if (state == null) return
 
@@ -98,6 +99,15 @@ internal fun HestiaDevicePairingSection(
                 enabled = !state.isBusy,
             ) {
                 Text(stringResource(pairLabel))
+            }
+        }
+        if (onResetAttempt != null) {
+            TextButton(
+                onClick = onResetAttempt,
+                modifier = Modifier.padding(horizontal = 16.dp),
+                enabled = !state.isBusy,
+            ) {
+                Text(stringResource(R.string.hestia_pairing_checked_devices))
             }
         }
         if (paired) {

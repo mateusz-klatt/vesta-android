@@ -114,6 +114,11 @@ internal fun DisplaySettingsScreen(
                         onUnpair = devicePairing::unpair,
                         onSignInAgain = onSignOut,
                         canPair = pairing.canPair,
+                        onResetAttempt = if (pairing.canResetAttempt) {
+                            devicePairing::resetUncertainPairingAfterConfirmation
+                        } else {
+                            null
+                        },
                     )
                 }
                 TextButton(onClick = onSignOut, modifier = Modifier.padding(horizontal = 16.dp)) {

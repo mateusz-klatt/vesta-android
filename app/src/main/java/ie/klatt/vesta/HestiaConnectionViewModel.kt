@@ -39,6 +39,7 @@ internal data class HestiaConnectionUi(
 internal class HestiaConnectionViewModel(
     private val api: HestiaApi = HestiaApi(),
     requestScope: CoroutineScope? = null,
+    pairingFactory: ((CoroutineScope, HestiaDeviceExchangeApi) -> HestiaDevicePairingController)? = null,
 ) : ViewModel() {
     private val requests = requestScope ?: viewModelScope
     private val state = MutableStateFlow(HestiaConnectionUi())
@@ -50,6 +51,13 @@ internal class HestiaConnectionViewModel(
     private var request: Job? = null
     private val discoveryLock = Mutex()
     val calendar = HestiaCalendarStore(requests, api.calendar, onUnauthorized = ::expireCalendarSession)
+    val devicePairing = pairingFactory?.invoke(requests, api.deviceExchange)
+
+    fun openDevicePairing() {
+        val pairing = devicePairing ?: return
+        val active = session ?: return
+        if (!pairing.bind(active)) pairing.refresh()
+    }
 
     fun refreshCalendarBinding() {
         val page = state.value.page as? HestiaConnectionPage.Home ?: return
@@ -356,6 +364,7 @@ internal class HestiaConnectionViewModel(
         request?.cancel()
         request = null
         calendar.unbind()
+        devicePairing?.bind(null)
     }
 
     private fun logOutRemotely(previous: HestiaSession?) {
