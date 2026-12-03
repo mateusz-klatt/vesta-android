@@ -70,9 +70,41 @@ class HestiaSceneControlTest {
             val server = SceneServer(role)
             val model = connect(server)
             HestiaScene.entries.forEach { model.runScene(it) }
+            model.setAllBlindsPosition(50)
             runCurrent()
             assertTrue(server.requests.none { it.path == "/api/scene" })
         }
+    }
+
+    @Test
+    fun setsThePerceptualPositionOnceEvenWhenItEqualsTheAverageOfUnequalBlinds() = runTest {
+        val response = CompletableDeferred<HestiaResponse>()
+        val server = SceneServer()
+        server.devices = """{"7":{"type":"blind","level":0},"8":{"type":"blind","level":99}}"""
+        server.scene = { response.await() }
+        val model = connect(server)
+
+        model.setAllBlindsPosition(-1)
+        model.setAllBlindsPosition(101)
+        runCurrent()
+        assertTrue(server.requests.none { it.path == "/api/scene" })
+
+        model.setAllBlindsPosition(50)
+        model.setAllBlindsPosition(25)
+        runCurrent()
+        val write = server.requests.single { it.path == "/api/scene" }
+        assertEquals(json("""{"op":"blinds_set","value":64}"""), json(requireNotNull(write.body)))
+        assertTrue(server.requests.none { it.path == "/api/control" })
+        assertTrue(model.ui.value.isBusy)
+
+        server.devices = """{"7":{"type":"blind","level":99},"8":{"type":"blind","level":99}}"""
+        response.complete(accepted)
+        runCurrent()
+
+        val summary = (model.ui.value.page as HestiaConnectionPage.Home).summary
+        assertEquals(100, summary?.averageBlindPercent())
+        assertFalse(model.ui.value.isBusy)
+        assertEquals("/api/discovery", server.requests.last().path)
     }
 
     @Test

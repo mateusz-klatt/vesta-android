@@ -7,4 +7,5 @@
     <string name="hestia_scene_lights_off">خاموش کردن</string>
     <string name="hestia_scene_blinds_up">بالا بردن</string>
     <string name="hestia_scene_blinds_down">پایین آوردن</string>
+    <string name="hestia_scene_blinds_set">تنظیم</string>
 </resources>

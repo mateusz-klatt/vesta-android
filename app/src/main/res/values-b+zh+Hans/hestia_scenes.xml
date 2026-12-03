@@ -7,4 +7,5 @@
     <string name="hestia_scene_lights_off">关闭</string>
     <string name="hestia_scene_blinds_up">升起</string>
     <string name="hestia_scene_blinds_down">降下</string>
+    <string name="hestia_scene_blinds_set">设置</string>
 </resources>

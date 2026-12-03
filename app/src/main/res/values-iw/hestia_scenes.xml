@@ -7,4 +7,5 @@
     <string name="hestia_scene_lights_off">כבה</string>
     <string name="hestia_scene_blinds_up">הרמה</string>
     <string name="hestia_scene_blinds_down">הורדה</string>
+    <string name="hestia_scene_blinds_set">הגדרה</string>
 </resources>

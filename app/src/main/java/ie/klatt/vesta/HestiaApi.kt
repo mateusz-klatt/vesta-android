@@ -130,7 +130,19 @@ internal class HestiaApi(
     }
 
     suspend fun runScene(origin: HestiaOrigin, session: HestiaSession?, scene: HestiaScene) {
-        val body = buildJsonObject { put("op", scene.operation) }.toString()
+        postScene(origin, session, scene.operation)
+    }
+
+    suspend fun setAllBlindsPosition(origin: HestiaOrigin, session: HestiaSession?, value: Int) {
+        require(value in 0..99)
+        postScene(origin, session, "blinds_set", value)
+    }
+
+    private suspend fun postScene(origin: HestiaOrigin, session: HestiaSession?, operation: String, value: Int? = null) {
+        val body = buildJsonObject {
+            put("op", operation)
+            if (value != null) put("value", value)
+        }.toString()
         postControl(origin, session, "/api/scene", body)
     }
 

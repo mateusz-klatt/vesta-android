@@ -168,8 +168,13 @@ internal fun HestiaConnectionScreen(
                         page.summary?.let { summary ->
                             val controlEnabled = page.identity.allowsSwitchControl &&
                                 !state.switchControlDenied && !state.isBusy
-                            HestiaHomeScenes(summary, enabled = controlEnabled, onScene = viewModel::runScene)
                             key(page.origin) {
+                                HestiaHomeScenes(
+                                    summary = summary,
+                                    enabled = controlEnabled,
+                                    onScene = viewModel::runScene,
+                                    onSetAllBlindsPosition = viewModel::setAllBlindsPosition,
+                                )
                                 HomeRooms(
                                     rooms = summary.rooms,
                                     controlEnabled = controlEnabled,

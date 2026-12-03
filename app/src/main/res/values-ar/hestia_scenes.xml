@@ -7,4 +7,5 @@
     <string name="hestia_scene_lights_off">إيقاف</string>
     <string name="hestia_scene_blinds_up">رفع</string>
     <string name="hestia_scene_blinds_down">إنزال</string>
+    <string name="hestia_scene_blinds_set">تعيين</string>
 </resources>

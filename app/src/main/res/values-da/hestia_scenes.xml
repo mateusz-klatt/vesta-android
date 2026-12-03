@@ -7,4 +7,5 @@
     <string name="hestia_scene_lights_off">Sluk</string>
     <string name="hestia_scene_blinds_up">Hæv</string>
     <string name="hestia_scene_blinds_down">Sænk</string>
+    <string name="hestia_scene_blinds_set">Indstil</string>
 </resources>

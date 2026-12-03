@@ -7,4 +7,5 @@
     <string name="hestia_scene_lights_off">オフにする</string>
     <string name="hestia_scene_blinds_up">上げる</string>
     <string name="hestia_scene_blinds_down">下げる</string>
+    <string name="hestia_scene_blinds_set">設定</string>
 </resources>

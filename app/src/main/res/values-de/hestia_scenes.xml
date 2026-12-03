@@ -7,4 +7,5 @@
     <string name="hestia_scene_lights_off">Ausschalten</string>
     <string name="hestia_scene_blinds_up">Hochfahren</string>
     <string name="hestia_scene_blinds_down">Herunterfahren</string>
+    <string name="hestia_scene_blinds_set">Festlegen</string>
 </resources>

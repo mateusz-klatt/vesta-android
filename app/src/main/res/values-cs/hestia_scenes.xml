@@ -7,4 +7,5 @@
     <string name="hestia_scene_lights_off">Vypnout</string>
     <string name="hestia_scene_blinds_up">Vytáhnout</string>
     <string name="hestia_scene_blinds_down">Stáhnout</string>
+    <string name="hestia_scene_blinds_set">Nastavit</string>
 </resources>

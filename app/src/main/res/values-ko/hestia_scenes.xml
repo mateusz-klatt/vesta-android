@@ -7,4 +7,5 @@
     <string name="hestia_scene_lights_off">끄기</string>
     <string name="hestia_scene_blinds_up">올리기</string>
     <string name="hestia_scene_blinds_down">내리기</string>
+    <string name="hestia_scene_blinds_set">설정</string>
 </resources>
