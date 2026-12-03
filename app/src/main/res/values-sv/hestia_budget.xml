@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">Budget</string>
+    <string name="hestia_budget_previous_month">Föregående månad</string>
+    <string name="hestia_budget_next_month">Nästa månad</string>
+    <string name="hestia_budget_currency">Valuta</string>
+    <string name="hestia_budget_spent">Spenderat</string>
+    <string name="hestia_budget_remaining">Återstående</string>
+    <string name="hestia_budget_no_configuration">Ingen budget har angetts för den här månaden.</string>
+    <string name="hestia_budget_pace">Utgiftstakt</string>
+    <string name="hestia_budget_projected_spend">Beräknade månadsutgifter</string>
+    <string name="hestia_budget_exhaustion_day">Budgeten tar slut dag</string>
+    <string name="hestia_budget_no_budget">Ingen budget</string>
+    <string name="hestia_budget_reached">Budgetgränsen nådd</string>
+    <string name="hestia_budget_no_spending_pace">Ingen utgiftstakt</string>
+    <string name="hestia_budget_over_budget_pace">För hög utgiftstakt</string>
+    <string name="hestia_budget_within_budget">Inom budget</string>
+    <string name="hestia_budget_categories">Kategorier</string>
+    <string name="hestia_budget_no_categories">Inga kategorier</string>
+    <string name="hestia_budget_uncategorised">Utan kategori</string>
+    <string name="hestia_budget_no_limit">Ingen gräns</string>
+    <string name="hestia_budget_used">Utnyttjad budget</string>
+    <string name="hestia_budget_data_as_of">Uppgifter per</string>
+    <string name="hestia_budget_retry">Försök igen</string>
+    <string name="hestia_budget_unknown">Okänd</string>
+    <string name="hestia_budget_unavailable">Budgeten är inte tillgänglig</string>
+    <string name="hestia_budget_unavailable_message">Serverns budgetmodul är inte tillgänglig just nu.</string>
+    <string name="hestia_budget_forbidden">Inte tillåtet</string>
+    <string name="hestia_budget_forbidden_message">Endast en administratör kan se hushållets budget.</string>
+</resources>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">预算</string>
+    <string name="hestia_budget_previous_month">上个月</string>
+    <string name="hestia_budget_next_month">下个月</string>
+    <string name="hestia_budget_currency">货币</string>
+    <string name="hestia_budget_spent">已支出</string>
+    <string name="hestia_budget_remaining">剩余</string>
+    <string name="hestia_budget_no_configuration">本月未设置预算。</string>
+    <string name="hestia_budget_pace">支出速度</string>
+    <string name="hestia_budget_projected_spend">预计月支出</string>
+    <string name="hestia_budget_exhaustion_day">预算用尽日</string>
+    <string name="hestia_budget_no_budget">无预算</string>
+    <string name="hestia_budget_reached">预算已达上限</string>
+    <string name="hestia_budget_no_spending_pace">支出未增长</string>
+    <string name="hestia_budget_over_budget_pace">按此速度将超支</string>
+    <string name="hestia_budget_within_budget">预算内</string>
+    <string name="hestia_budget_categories">类别</string>
+    <string name="hestia_budget_no_categories">无类别</string>
+    <string name="hestia_budget_uncategorised">未分类</string>
+    <string name="hestia_budget_no_limit">无限额</string>
+    <string name="hestia_budget_used">已用预算</string>
+    <string name="hestia_budget_data_as_of">数据截至</string>
+    <string name="hestia_budget_retry">重试</string>
+    <string name="hestia_budget_unknown">未知</string>
+    <string name="hestia_budget_unavailable">预算不可用</string>
+    <string name="hestia_budget_unavailable_message">服务器的预算模块当前不可用。</string>
+    <string name="hestia_budget_forbidden">不允许</string>
+    <string name="hestia_budget_forbidden_message">只有管理员可以查看家庭预算。</string>
+</resources>

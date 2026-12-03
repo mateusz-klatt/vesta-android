@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">Fjárhagsáætlun</string>
+    <string name="hestia_budget_previous_month">Fyrri mánuður</string>
+    <string name="hestia_budget_next_month">Næsti mánuður</string>
+    <string name="hestia_budget_currency">Gjaldmiðill</string>
+    <string name="hestia_budget_spent">Eytt</string>
+    <string name="hestia_budget_remaining">Eftir</string>
+    <string name="hestia_budget_no_configuration">Engin fjárhagsáætlun er sett fyrir þennan mánuð.</string>
+    <string name="hestia_budget_pace">Útgjaldahraði</string>
+    <string name="hestia_budget_projected_spend">Áætluð mánaðarútgjöld</string>
+    <string name="hestia_budget_exhaustion_day">Féð klárast á degi</string>
+    <string name="hestia_budget_no_budget">Engin fjárhagsáætlun</string>
+    <string name="hestia_budget_reached">Fjárhagsmörkum náð</string>
+    <string name="hestia_budget_no_spending_pace">Enginn útgjaldahraði</string>
+    <string name="hestia_budget_over_budget_pace">Hraði umfram áætlun</string>
+    <string name="hestia_budget_within_budget">Innan áætlunar</string>
+    <string name="hestia_budget_categories">Flokkar</string>
+    <string name="hestia_budget_no_categories">Engir flokkar</string>
+    <string name="hestia_budget_uncategorised">Óflokkað</string>
+    <string name="hestia_budget_no_limit">Engin mörk</string>
+    <string name="hestia_budget_used">Nýttur hluti áætlunar</string>
+    <string name="hestia_budget_data_as_of">Gögn frá</string>
+    <string name="hestia_budget_retry">Reyna aftur</string>
+    <string name="hestia_budget_unknown">Óþekkt</string>
+    <string name="hestia_budget_unavailable">Fjárhagsáætlun ekki tiltæk</string>
+    <string name="hestia_budget_unavailable_message">Eining þjónsins fyrir fjárhagsáætlun er ekki aðgengileg eins og er.</string>
+    <string name="hestia_budget_forbidden">Ekki heimilað</string>
+    <string name="hestia_budget_forbidden_message">Aðeins stjórnandi getur skoðað fjárhagsáætlun heimilisins.</string>
+</resources>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">งบประมาณ</string>
+    <string name="hestia_budget_previous_month">เดือนก่อนหน้า</string>
+    <string name="hestia_budget_next_month">เดือนถัดไป</string>
+    <string name="hestia_budget_currency">สกุลเงิน</string>
+    <string name="hestia_budget_spent">ใช้ไป</string>
+    <string name="hestia_budget_remaining">คงเหลือ</string>
+    <string name="hestia_budget_no_configuration">ยังไม่ได้ตั้งงบประมาณสำหรับเดือนนี้</string>
+    <string name="hestia_budget_pace">อัตราการใช้จ่าย</string>
+    <string name="hestia_budget_projected_spend">คาดการณ์รายจ่ายทั้งเดือน</string>
+    <string name="hestia_budget_exhaustion_day">งบจะหมดในวันที่</string>
+    <string name="hestia_budget_no_budget">ไม่มีงบประมาณ</string>
+    <string name="hestia_budget_reached">ถึงวงเงินงบประมาณแล้ว</string>
+    <string name="hestia_budget_no_spending_pace">ไม่มีอัตราการใช้จ่าย</string>
+    <string name="hestia_budget_over_budget_pace">อัตราการใช้จ่ายเกินงบ</string>
+    <string name="hestia_budget_within_budget">อยู่ในงบประมาณ</string>
+    <string name="hestia_budget_categories">หมวดหมู่</string>
+    <string name="hestia_budget_no_categories">ไม่มีหมวดหมู่</string>
+    <string name="hestia_budget_uncategorised">ไม่จัดหมวดหมู่</string>
+    <string name="hestia_budget_no_limit">ไม่จำกัด</string>
+    <string name="hestia_budget_used">งบที่ใช้ไป</string>
+    <string name="hestia_budget_data_as_of">ข้อมูล ณ</string>
+    <string name="hestia_budget_retry">ลองอีกครั้ง</string>
+    <string name="hestia_budget_unknown">ไม่ทราบ</string>
+    <string name="hestia_budget_unavailable">งบประมาณไม่พร้อมใช้งาน</string>
+    <string name="hestia_budget_unavailable_message">โมดูลงบประมาณของเซิร์ฟเวอร์ไม่พร้อมใช้งานในขณะนี้</string>
+    <string name="hestia_budget_forbidden">ไม่ได้รับอนุญาต</string>
+    <string name="hestia_budget_forbidden_message">เฉพาะผู้ดูแลระบบเท่านั้นที่ดูงบประมาณของครัวเรือนได้</string>
+</resources>

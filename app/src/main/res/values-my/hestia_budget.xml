@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">ဘတ်ဂျက်</string>
+    <string name="hestia_budget_previous_month">ယခင်လ</string>
+    <string name="hestia_budget_next_month">နောက်လ</string>
+    <string name="hestia_budget_currency">ငွေကြေး</string>
+    <string name="hestia_budget_spent">သုံးပြီးငွေ</string>
+    <string name="hestia_budget_remaining">ကျန်ငွေ</string>
+    <string name="hestia_budget_no_configuration">ဤလအတွက် ဘတ်ဂျက်မသတ်မှတ်ရသေးပါ။</string>
+    <string name="hestia_budget_pace">သုံးစွဲနှုန်း</string>
+    <string name="hestia_budget_projected_spend">ခန့်မှန်းလစဉ်သုံးစွဲငွေ</string>
+    <string name="hestia_budget_exhaustion_day">ဘတ်ဂျက်ကုန်မည့်ရက်</string>
+    <string name="hestia_budget_no_budget">ဘတ်ဂျက်မရှိပါ</string>
+    <string name="hestia_budget_reached">ဘတ်ဂျက်ကုန်သွားပြီ</string>
+    <string name="hestia_budget_no_spending_pace">သုံးစွဲနှုန်းမရှိပါ</string>
+    <string name="hestia_budget_over_budget_pace">ဘတ်ဂျက်ကျော်မည့်နှုန်း</string>
+    <string name="hestia_budget_within_budget">ဘတ်ဂျက်အတွင်း</string>
+    <string name="hestia_budget_categories">အမျိုးအစားများ</string>
+    <string name="hestia_budget_no_categories">အမျိုးအစားမရှိပါ</string>
+    <string name="hestia_budget_uncategorised">အမျိုးအစားမခွဲရသေး</string>
+    <string name="hestia_budget_no_limit">ကန့်သတ်ချက်မရှိပါ</string>
+    <string name="hestia_budget_used">သုံးပြီးသော ဘတ်ဂျက်</string>
+    <string name="hestia_budget_data_as_of">ဒေတာရက်စွဲ</string>
+    <string name="hestia_budget_retry">ထပ်မံကြိုးစားပါ</string>
+    <string name="hestia_budget_unknown">မသိပါ</string>
+    <string name="hestia_budget_unavailable">ဘတ်ဂျက်မရရှိနိုင်ပါ</string>
+    <string name="hestia_budget_unavailable_message">ဆာဗာ၏ ဘတ်ဂျက်မော်ဂျူးလ်ကို ယခုအချိန်တွင် အသုံးပြု၍မရပါ။</string>
+    <string name="hestia_budget_forbidden">ခွင့်မပြုပါ</string>
+    <string name="hestia_budget_forbidden_message">အိမ်ထောင်စုဘတ်ဂျက်ကို အက်ဒမင်သာ ကြည့်နိုင်ပါသည်။</string>
+</resources>

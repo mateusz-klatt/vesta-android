@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">Budget</string>
+    <string name="hestia_budget_previous_month">Vorige maand</string>
+    <string name="hestia_budget_next_month">Volgende maand</string>
+    <string name="hestia_budget_currency">Valuta</string>
+    <string name="hestia_budget_spent">Uitgegeven</string>
+    <string name="hestia_budget_remaining">Resterend</string>
+    <string name="hestia_budget_no_configuration">Geen budget ingesteld voor deze maand.</string>
+    <string name="hestia_budget_pace">Tempo</string>
+    <string name="hestia_budget_projected_spend">Verwachte maanduitgaven</string>
+    <string name="hestia_budget_exhaustion_day">Budget uitgeput op dag</string>
+    <string name="hestia_budget_no_budget">Geen budget</string>
+    <string name="hestia_budget_reached">Budget bereikt</string>
+    <string name="hestia_budget_no_spending_pace">Geen uitgaventempo</string>
+    <string name="hestia_budget_over_budget_pace">Tempo boven budget</string>
+    <string name="hestia_budget_within_budget">Binnen budget</string>
+    <string name="hestia_budget_categories">Categorieën</string>
+    <string name="hestia_budget_no_categories">Geen categorieën</string>
+    <string name="hestia_budget_uncategorised">Zonder categorie</string>
+    <string name="hestia_budget_no_limit">Geen limiet</string>
+    <string name="hestia_budget_used">Gebruikt budget</string>
+    <string name="hestia_budget_data_as_of">Gegevens per</string>
+    <string name="hestia_budget_retry">Probeer opnieuw</string>
+    <string name="hestia_budget_unknown">Onbekend</string>
+    <string name="hestia_budget_unavailable">Budget niet beschikbaar</string>
+    <string name="hestia_budget_unavailable_message">De budgetmodule van de server is momenteel niet beschikbaar.</string>
+    <string name="hestia_budget_forbidden">Niet toegestaan</string>
+    <string name="hestia_budget_forbidden_message">Alleen een beheerder kan het huishoudbudget bekijken.</string>
+</resources>

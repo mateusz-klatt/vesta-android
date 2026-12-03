@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">תקציב</string>
+    <string name="hestia_budget_previous_month">החודש הקודם</string>
+    <string name="hestia_budget_next_month">החודש הבא</string>
+    <string name="hestia_budget_currency">מטבע</string>
+    <string name="hestia_budget_spent">הוצא</string>
+    <string name="hestia_budget_remaining">נותר</string>
+    <string name="hestia_budget_no_configuration">לא הוגדר תקציב לחודש זה.</string>
+    <string name="hestia_budget_pace">קצב הוצאות</string>
+    <string name="hestia_budget_projected_spend">הוצאה חודשית צפויה</string>
+    <string name="hestia_budget_exhaustion_day">התקציב ייגמר ביום</string>
+    <string name="hestia_budget_no_budget">אין תקציב</string>
+    <string name="hestia_budget_reached">התקציב מוצה</string>
+    <string name="hestia_budget_no_spending_pace">אין קצב הוצאות</string>
+    <string name="hestia_budget_over_budget_pace">קצב שחורג מהתקציב</string>
+    <string name="hestia_budget_within_budget">במסגרת התקציב</string>
+    <string name="hestia_budget_categories">קטגוריות</string>
+    <string name="hestia_budget_no_categories">אין קטגוריות</string>
+    <string name="hestia_budget_uncategorised">ללא קטגוריה</string>
+    <string name="hestia_budget_no_limit">ללא הגבלה</string>
+    <string name="hestia_budget_used">ניצול התקציב</string>
+    <string name="hestia_budget_data_as_of">נתונים נכון ל־</string>
+    <string name="hestia_budget_retry">לנסות שוב</string>
+    <string name="hestia_budget_unknown">לא ידוע</string>
+    <string name="hestia_budget_unavailable">התקציב אינו זמין</string>
+    <string name="hestia_budget_unavailable_message">מודול התקציב של השרת לא זמין כרגע.</string>
+    <string name="hestia_budget_forbidden">לא מורשה</string>
+    <string name="hestia_budget_forbidden_message">רק מנהל יכול לצפות בתקציב משק הבית.</string>
+</resources>

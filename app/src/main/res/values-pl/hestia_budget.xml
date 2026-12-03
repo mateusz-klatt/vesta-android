@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">Budżet</string>
+    <string name="hestia_budget_previous_month">Poprzedni miesiąc</string>
+    <string name="hestia_budget_next_month">Następny miesiąc</string>
+    <string name="hestia_budget_currency">Waluta</string>
+    <string name="hestia_budget_spent">Wydano</string>
+    <string name="hestia_budget_remaining">Pozostało</string>
+    <string name="hestia_budget_no_configuration">Nie ustawiono budżetu na ten miesiąc.</string>
+    <string name="hestia_budget_pace">Tempo</string>
+    <string name="hestia_budget_projected_spend">Przewidywane wydatki miesięczne</string>
+    <string name="hestia_budget_exhaustion_day">Budżet wyczerpie się w dniu</string>
+    <string name="hestia_budget_no_budget">Brak budżetu</string>
+    <string name="hestia_budget_reached">Limit budżetu osiągnięty</string>
+    <string name="hestia_budget_no_spending_pace">Brak tempa wydatków</string>
+    <string name="hestia_budget_over_budget_pace">Tempo powyżej budżetu</string>
+    <string name="hestia_budget_within_budget">W ramach budżetu</string>
+    <string name="hestia_budget_categories">Kategorie</string>
+    <string name="hestia_budget_no_categories">Brak kategorii</string>
+    <string name="hestia_budget_uncategorised">Bez kategorii</string>
+    <string name="hestia_budget_no_limit">Bez limitu</string>
+    <string name="hestia_budget_used">Wykorzystany budżet</string>
+    <string name="hestia_budget_data_as_of">Dane na dzień</string>
+    <string name="hestia_budget_retry">Spróbuj ponownie</string>
+    <string name="hestia_budget_unknown">Nieznane</string>
+    <string name="hestia_budget_unavailable">Budżet niedostępny</string>
+    <string name="hestia_budget_unavailable_message">Moduł budżetu na serwerze jest teraz niedostępny.</string>
+    <string name="hestia_budget_forbidden">Brak uprawnień</string>
+    <string name="hestia_budget_forbidden_message">Tylko administrator może wyświetlić budżet gospodarstwa domowego.</string>
+</resources>

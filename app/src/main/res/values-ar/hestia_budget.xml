@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">الميزانية</string>
+    <string name="hestia_budget_previous_month">الشهر السابق</string>
+    <string name="hestia_budget_next_month">الشهر التالي</string>
+    <string name="hestia_budget_currency">العملة</string>
+    <string name="hestia_budget_spent">المُنفق</string>
+    <string name="hestia_budget_remaining">المتبقي</string>
+    <string name="hestia_budget_no_configuration">لم تُحدد ميزانية لهذا الشهر.</string>
+    <string name="hestia_budget_pace">وتيرة الإنفاق</string>
+    <string name="hestia_budget_projected_spend">الإنفاق الشهري المتوقع</string>
+    <string name="hestia_budget_exhaustion_day">تنفد الميزانية في اليوم</string>
+    <string name="hestia_budget_no_budget">لا توجد ميزانية</string>
+    <string name="hestia_budget_reached">تم بلوغ الميزانية</string>
+    <string name="hestia_budget_no_spending_pace">لا توجد وتيرة إنفاق</string>
+    <string name="hestia_budget_over_budget_pace">وتيرة تتجاوز الميزانية</string>
+    <string name="hestia_budget_within_budget">ضمن الميزانية</string>
+    <string name="hestia_budget_categories">الفئات</string>
+    <string name="hestia_budget_no_categories">لا توجد فئات</string>
+    <string name="hestia_budget_uncategorised">غير مصنّف</string>
+    <string name="hestia_budget_no_limit">بلا حد</string>
+    <string name="hestia_budget_used">الميزانية المستخدمة</string>
+    <string name="hestia_budget_data_as_of">بيانات حتى</string>
+    <string name="hestia_budget_retry">حاول مرة أخرى</string>
+    <string name="hestia_budget_unknown">غير معروف</string>
+    <string name="hestia_budget_unavailable">الميزانية غير متاحة</string>
+    <string name="hestia_budget_unavailable_message">وحدة الميزانية في الخادم غير متاحة الآن.</string>
+    <string name="hestia_budget_forbidden">غير مسموح</string>
+    <string name="hestia_budget_forbidden_message">يمكن للمسؤول فقط عرض ميزانية المنزل.</string>
+</resources>

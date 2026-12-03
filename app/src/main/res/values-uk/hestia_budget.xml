@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">Бюджет</string>
+    <string name="hestia_budget_previous_month">Попередній місяць</string>
+    <string name="hestia_budget_next_month">Наступний місяць</string>
+    <string name="hestia_budget_currency">Валюта</string>
+    <string name="hestia_budget_spent">Витрачено</string>
+    <string name="hestia_budget_remaining">Залишилося</string>
+    <string name="hestia_budget_no_configuration">На цей місяць бюджет не задано.</string>
+    <string name="hestia_budget_pace">Темп витрат</string>
+    <string name="hestia_budget_projected_spend">Прогноз витрат за місяць</string>
+    <string name="hestia_budget_exhaustion_day">День вичерпання бюджету</string>
+    <string name="hestia_budget_no_budget">Немає бюджету</string>
+    <string name="hestia_budget_reached">Бюджет вичерпано</string>
+    <string name="hestia_budget_no_spending_pace">Витрати не зростають</string>
+    <string name="hestia_budget_over_budget_pace">Темп веде до перевитрат</string>
+    <string name="hestia_budget_within_budget">У межах бюджету</string>
+    <string name="hestia_budget_categories">Категорії</string>
+    <string name="hestia_budget_no_categories">Немає категорій</string>
+    <string name="hestia_budget_uncategorised">Без категорії</string>
+    <string name="hestia_budget_no_limit">Без ліміту</string>
+    <string name="hestia_budget_used">Використано бюджету</string>
+    <string name="hestia_budget_data_as_of">Дані станом на</string>
+    <string name="hestia_budget_retry">Спробувати ще раз</string>
+    <string name="hestia_budget_unknown">Невідомо</string>
+    <string name="hestia_budget_unavailable">Бюджет недоступний</string>
+    <string name="hestia_budget_unavailable_message">Бюджетний модуль сервера зараз недоступний.</string>
+    <string name="hestia_budget_forbidden">Немає дозволу</string>
+    <string name="hestia_budget_forbidden_message">Лише адміністратор може переглядати бюджет домогосподарства.</string>
+</resources>

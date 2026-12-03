@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">Բյուջե</string>
+    <string name="hestia_budget_previous_month">Նախորդ ամիս</string>
+    <string name="hestia_budget_next_month">Հաջորդ ամիս</string>
+    <string name="hestia_budget_currency">Արժույթ</string>
+    <string name="hestia_budget_spent">Ծախսված</string>
+    <string name="hestia_budget_remaining">Մնացորդ</string>
+    <string name="hestia_budget_no_configuration">Այս ամսվա համար բյուջե սահմանված չէ։</string>
+    <string name="hestia_budget_pace">Տեմպ</string>
+    <string name="hestia_budget_projected_spend">Ամսվա ծախսերի կանխատեսում</string>
+    <string name="hestia_budget_exhaustion_day">Բյուջեի սպառման օրը</string>
+    <string name="hestia_budget_no_budget">Բյուջե չկա</string>
+    <string name="hestia_budget_reached">Բյուջեն սպառված է</string>
+    <string name="hestia_budget_no_spending_pace">Ծախսերի տեմպ չկա</string>
+    <string name="hestia_budget_over_budget_pace">Բյուջեն գերազանցող տեմպ</string>
+    <string name="hestia_budget_within_budget">Բյուջեի սահմաններում</string>
+    <string name="hestia_budget_categories">Կատեգորիաներ</string>
+    <string name="hestia_budget_no_categories">Կատեգորիաներ չկան</string>
+    <string name="hestia_budget_uncategorised">Առանց կատեգորիայի</string>
+    <string name="hestia_budget_no_limit">Սահմանաչափ չկա</string>
+    <string name="hestia_budget_used">Օգտագործված բյուջե</string>
+    <string name="hestia_budget_data_as_of">Տվյալներն առ</string>
+    <string name="hestia_budget_retry">Կրկին փորձել</string>
+    <string name="hestia_budget_unknown">Անհայտ</string>
+    <string name="hestia_budget_unavailable">Բյուջեն հասանելի չէ</string>
+    <string name="hestia_budget_unavailable_message">Սերվերի բյուջետային մոդուլը ներկայումս հասանելի չէ։</string>
+    <string name="hestia_budget_forbidden">Չի թույլատրվում</string>
+    <string name="hestia_budget_forbidden_message">Միայն ադմինիստրատորը կարող է դիտել տնային բյուջեն։</string>
+</resources>

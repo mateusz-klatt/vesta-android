@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_title">Προϋπολογισμός</string>
+    <string name="hestia_budget_previous_month">Προηγούμενος μήνας</string>
+    <string name="hestia_budget_next_month">Επόμενος μήνας</string>
+    <string name="hestia_budget_currency">Νόμισμα</string>
+    <string name="hestia_budget_spent">Δαπάνες</string>
+    <string name="hestia_budget_remaining">Υπόλοιπο</string>
+    <string name="hestia_budget_no_configuration">Δεν έχει οριστεί προϋπολογισμός για αυτόν τον μήνα.</string>
+    <string name="hestia_budget_pace">Ρυθμός δαπανών</string>
+    <string name="hestia_budget_projected_spend">Εκτίμηση μηνιαίων δαπανών</string>
+    <string name="hestia_budget_exhaustion_day">Ημέρα εξάντλησης προϋπολογισμού</string>
+    <string name="hestia_budget_no_budget">Χωρίς προϋπολογισμό</string>
+    <string name="hestia_budget_reached">Εξαντλήθηκε ο προϋπολογισμός</string>
+    <string name="hestia_budget_no_spending_pace">Χωρίς ρυθμό δαπανών</string>
+    <string name="hestia_budget_over_budget_pace">Ρυθμός υπέρβασης προϋπολογισμού</string>
+    <string name="hestia_budget_within_budget">Εντός προϋπολογισμού</string>
+    <string name="hestia_budget_categories">Κατηγορίες</string>
+    <string name="hestia_budget_no_categories">Δεν υπάρχουν κατηγορίες</string>
+    <string name="hestia_budget_uncategorised">Χωρίς κατηγορία</string>
+    <string name="hestia_budget_no_limit">Χωρίς όριο</string>
+    <string name="hestia_budget_used">Χρήση προϋπολογισμού</string>
+    <string name="hestia_budget_data_as_of">Δεδομένα έως</string>
+    <string name="hestia_budget_retry">Δοκιμάστε ξανά</string>
+    <string name="hestia_budget_unknown">Άγνωστο</string>
+    <string name="hestia_budget_unavailable">Ο προϋπολογισμός δεν είναι διαθέσιμος</string>
+    <string name="hestia_budget_unavailable_message">Η μονάδα προϋπολογισμού του διακομιστή δεν είναι διαθέσιμη αυτή τη στιγμή.</string>
+    <string name="hestia_budget_forbidden">Δεν επιτρέπεται</string>
+    <string name="hestia_budget_forbidden_message">Μόνο ένας διαχειριστής μπορεί να δει τον προϋπολογισμό του νοικοκυριού.</string>
+</resources>
