@@ -27,13 +27,16 @@ internal class ReceiptScanViewModel(
 ) : AndroidViewModel(application) {
     private val scanner = ReceiptScanner(application)
 
-    var ui by mutableStateOf(
-        ReceiptScanUi(isWaitingForPhoto = savedState.contains(CameraUri) || savedState.contains(PhotoPicker)),
-    )
+    var ui by mutableStateOf(ReceiptScanUi())
         private set
 
     init {
-        scanner.removeAbandonedCaptures(savedState.get<String>(CameraUri)?.let(Uri::parse))
+        val pendingCapture = localCameraUri(savedState.get<Any>(CameraUri))
+        val pendingPicker = pendingCapture == null && (savedState.get<Any>(PhotoPicker) as? Boolean) == true
+        if (pendingCapture == null) savedState.remove<Any>(CameraUri)
+        if (!pendingPicker) savedState.remove<Any>(PhotoPicker)
+        scanner.removeAbandonedCaptures(pendingCapture)
+        ui = ReceiptScanUi(isWaitingForPhoto = pendingCapture != null || pendingPicker)
     }
 
     fun prepareCamera(): Uri? {
@@ -55,12 +58,16 @@ internal class ReceiptScanViewModel(
     }
 
     fun onCameraResult(saved: Boolean) {
-        val uri = removePendingCapture() ?: return
-        if (saved) {
+        val pending = savedState.remove<Any>(CameraUri) ?: return
+        val uri = localCameraUri(pending)
+        if (saved && uri != null) {
             read(uri, deleteAfterReading = true)
         } else {
-            runCatching { scanner.deleteCapture(uri) }
-            ui = ui.copy(isWaitingForPhoto = false)
+            uri?.let { runCatching { scanner.deleteCapture(it) } }
+            ui = ui.copy(
+                isWaitingForPhoto = false,
+                message = if (saved) R.string.receipt_unreadable else null,
+            )
         }
     }
 
@@ -72,12 +79,12 @@ internal class ReceiptScanViewModel(
     }
 
     fun onPhotoPickerUnavailable() {
-        savedState.remove<Boolean>(PhotoPicker)
+        savedState.remove<Any>(PhotoPicker)
         ui = ui.copy(isWaitingForPhoto = false, message = R.string.photo_picker_unavailable)
     }
 
     fun onPhotoPicked(uri: Uri?) {
-        if (savedState.remove<Boolean>(PhotoPicker) != true) return
+        if ((savedState.remove<Any>(PhotoPicker) as? Boolean) != true) return
         if (uri == null) {
             ui = ui.copy(isWaitingForPhoto = false)
         } else {
@@ -90,7 +97,12 @@ internal class ReceiptScanViewModel(
         scanner.close()
     }
 
-    private fun removePendingCapture(): Uri? = savedState.remove<String>(CameraUri)?.let(Uri::parse)
+    private fun removePendingCapture(): Uri? = localCameraUri(savedState.remove<Any>(CameraUri))
+
+    private fun localCameraUri(value: Any?): Uri? {
+        val raw = value as? String ?: return null
+        return Uri.parse(raw).takeIf(scanner::hasLocalCapture)
+    }
 
     private fun read(uri: Uri, deleteAfterReading: Boolean) {
         ui = ReceiptScanUi(isReading = true)

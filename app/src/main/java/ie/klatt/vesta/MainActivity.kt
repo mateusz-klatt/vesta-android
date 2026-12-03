@@ -39,14 +39,30 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.SAVED_STATE_REGISTRY_OWNER_KEY
+import androidx.lifecycle.SavedStateViewModelFactory
+import androidx.lifecycle.VIEW_MODEL_STORE_OWNER_KEY
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.MutableCreationExtras
 
 class MainActivity : ComponentActivity() {
-    private val scan: ReceiptScanViewModel by viewModels()
+    private val scan: ReceiptScanViewModel by viewModels(
+        extrasProducer = ::receiptStateCreationExtras,
+        factoryProducer = { SavedStateViewModelFactory() },
+    )
     private val camera = registerForActivityResult(ActivityResultContracts.TakePicture()) {
         scan.onCameraResult(it)
     }
     private val photoPicker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) {
         scan.onPhotoPicked(it)
+    }
+
+    // ComponentActivity's defaults include launch extras. Restore this screen from the registry alone.
+    internal fun receiptStateCreationExtras(): CreationExtras = MutableCreationExtras().apply {
+        this[APPLICATION_KEY] = checkNotNull(application)
+        this[SAVED_STATE_REGISTRY_OWNER_KEY] = this@MainActivity
+        this[VIEW_MODEL_STORE_OWNER_KEY] = this@MainActivity
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

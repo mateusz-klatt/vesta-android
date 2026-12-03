@@ -11,6 +11,8 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.Closeable
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.util.concurrent.Executor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -43,6 +45,16 @@ internal class ReceiptScanner(context: Context) : Closeable {
     fun deleteCapture(uri: Uri) {
         require(localCaptureName(uri) != null)
         appContext.contentResolver.delete(uri, null, null)
+    }
+
+    fun hasLocalCapture(uri: Uri): Boolean {
+        val name = localCaptureName(uri) ?: return false
+        return try {
+            Files.isDirectory(captureDirectory.toPath(), NOFOLLOW_LINKS) &&
+                Files.isRegularFile(File(captureDirectory, name).toPath(), NOFOLLOW_LINKS)
+        } catch (_: SecurityException) {
+            false
+        }
     }
 
     private fun localCaptureName(uri: Uri): String? {
