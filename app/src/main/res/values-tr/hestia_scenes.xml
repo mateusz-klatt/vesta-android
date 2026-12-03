@@ -7,4 +7,5 @@
     <string name="hestia_scene_lights_off">Kapat</string>
     <string name="hestia_scene_blinds_up">Kaldır</string>
     <string name="hestia_scene_blinds_down">İndir</string>
+    <string name="hestia_scene_blinds_set">Ayarla</string>
 </resources>

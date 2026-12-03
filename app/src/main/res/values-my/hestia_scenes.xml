@@ -7,4 +7,5 @@
     <string name="hestia_scene_lights_off">ပိတ်ပါ</string>
     <string name="hestia_scene_blinds_up">တင်ရန်</string>
     <string name="hestia_scene_blinds_down">ချရန်</string>
+    <string name="hestia_scene_blinds_set">သတ်မှတ်ပါ</string>
 </resources>

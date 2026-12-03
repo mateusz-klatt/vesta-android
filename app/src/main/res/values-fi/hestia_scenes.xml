@@ -7,4 +7,5 @@
     <string name="hestia_scene_lights_off">Kytke pois päältä</string>
     <string name="hestia_scene_blinds_up">Nosta</string>
     <string name="hestia_scene_blinds_down">Laske</string>
+    <string name="hestia_scene_blinds_set">Aseta</string>
 </resources>

@@ -7,4 +7,5 @@
     <string name="hestia_scene_lights_off">Isključi</string>
     <string name="hestia_scene_blinds_up">Podigni</string>
     <string name="hestia_scene_blinds_down">Spusti</string>
+    <string name="hestia_scene_blinds_set">Podesi</string>
 </resources>

@@ -170,11 +170,23 @@ internal class HestiaConnectionViewModel(
     }
 
     fun runScene(scene: HestiaScene) {
-        val page = state.value.page as? HestiaConnectionPage.Home ?: return
-        if (page.summary?.hasSceneCategory(scene.category) != true) return
-        sendHomeControl(page, refreshOnAmbiguousFailure = true) { origin, candidate ->
-            api.runScene(origin, candidate, scene)
+        sendScene(scene.category) { origin, candidate -> api.runScene(origin, candidate, scene) }
+    }
+
+    fun setAllBlindsPosition(percent: Int) {
+        if (percent !in 0..100) return
+        sendScene(HestiaSceneCategory.Blinds) { origin, candidate ->
+            api.setAllBlindsPosition(origin, candidate, HestiaBlindPosition.wireValue(percent))
         }
+    }
+
+    private fun sendScene(
+        category: HestiaSceneCategory,
+        send: suspend (HestiaOrigin, HestiaSession?) -> Unit,
+    ) {
+        val page = state.value.page as? HestiaConnectionPage.Home ?: return
+        if (page.summary?.hasSceneCategory(category) != true) return
+        sendHomeControl(page, refreshOnAmbiguousFailure = true, send = send)
     }
 
     private fun sendDeviceControl(

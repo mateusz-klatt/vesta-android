@@ -7,4 +7,5 @@
     <string name="hestia_scene_lights_off">Izslēgt</string>
     <string name="hestia_scene_blinds_up">Pacelt</string>
     <string name="hestia_scene_blinds_down">Nolaist</string>
+    <string name="hestia_scene_blinds_set">Iestatīt</string>
 </resources>

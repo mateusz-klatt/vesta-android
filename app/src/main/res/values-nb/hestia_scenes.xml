@@ -7,4 +7,5 @@
     <string name="hestia_scene_lights_off">Slå av</string>
     <string name="hestia_scene_blinds_up">Hev</string>
     <string name="hestia_scene_blinds_down">Senk</string>
+    <string name="hestia_scene_blinds_set">Angi</string>
 </resources>

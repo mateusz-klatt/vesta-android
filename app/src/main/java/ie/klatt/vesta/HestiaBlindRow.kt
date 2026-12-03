@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,6 +23,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import java.text.NumberFormat
 import kotlin.math.roundToInt
@@ -29,8 +31,6 @@ import kotlin.math.roundToInt
 @Composable
 internal fun HestiaBlindRow(label: String, level: Int, enabled: Boolean, onSetPosition: (Int) -> Unit) {
     val reported = HestiaBlindPosition.percent(level)
-    var pendingGesture by remember(enabled) { mutableStateOf<Int?>(null) }
-    val interactions = remember(enabled) { BlindSliderInteractions() }
     Column {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -40,22 +40,39 @@ internal fun HestiaBlindRow(label: String, level: Int, enabled: Boolean, onSetPo
             Text(label, modifier = Modifier.weight(1f))
             Text(blindPositionLabel(reported), style = MaterialTheme.typography.bodySmall)
         }
-        Slider(
-            value = (pendingGesture ?: reported).toFloat(),
-            onValueChange = { pendingGesture = it.roundToInt() },
-            onValueChangeFinished = {
-                val selection = pendingGesture
-                pendingGesture = null
-                val cancelled = interactions.consumeCancellation()
-                if (enabled && !cancelled && selection != null && selection != reported) onSetPosition(selection)
-            },
-            valueRange = 0f..100f,
-            steps = 99,
-            enabled = enabled,
-            interactionSource = interactions,
-            modifier = Modifier.semantics { contentDescription = label },
-        )
+        HestiaBlindSlider(label, reported, enabled) { if (it != reported) onSetPosition(it) }
     }
+}
+
+@Composable
+internal fun HestiaBlindSlider(
+    label: String,
+    reportedPercent: Int?,
+    enabled: Boolean,
+    preview: MutableState<Int?> = remember(enabled) { mutableStateOf(null) },
+    onSetPosition: (Int) -> Unit,
+) {
+    var pendingGesture by preview
+    val interactions = remember(enabled) { BlindSliderInteractions() }
+    val position = pendingGesture ?: reportedPercent
+    Slider(
+        value = (position ?: DefaultBlindTargetPercent).toFloat(),
+        onValueChange = { pendingGesture = it.roundToInt() },
+        onValueChangeFinished = {
+            val selection = pendingGesture
+            pendingGesture = null
+            val cancelled = interactions.consumeCancellation()
+            if (enabled && !cancelled && selection != null) onSetPosition(selection)
+        },
+        valueRange = 0f..100f,
+        steps = 99,
+        enabled = enabled,
+        interactionSource = interactions,
+        modifier = Modifier.semantics {
+            contentDescription = label
+            if (position == null) stateDescription = UnknownBlindPosition
+        },
+    )
 }
 
 private class BlindSliderInteractions(
@@ -93,8 +110,15 @@ private class BlindSliderInteractions(
 private fun blindPositionLabel(percent: Int): String = when (percent) {
     0 -> stringResource(R.string.hestia_blind_lowered)
     100 -> stringResource(R.string.hestia_blind_raised)
-    else -> {
-        val locale = LocalConfiguration.current.locales[0]
-        remember(locale, percent) { NumberFormat.getPercentInstance(locale).format(percent / 100.0) }
-    }
+    else -> blindPercentLabel(percent)
 }
+
+@Composable
+internal fun blindPercentLabel(percent: Int?): String {
+    if (percent == null) return UnknownBlindPosition
+    val locale = LocalConfiguration.current.locales[0]
+    return remember(locale, percent) { NumberFormat.getPercentInstance(locale).format(percent / 100.0) }
+}
+
+internal const val DefaultBlindTargetPercent = 50
+private const val UnknownBlindPosition = "—"

@@ -7,4 +7,5 @@
     <string name="hestia_scene_lights_off">Oprește</string>
     <string name="hestia_scene_blinds_up">Ridică</string>
     <string name="hestia_scene_blinds_down">Coboară</string>
+    <string name="hestia_scene_blinds_set">Setează</string>
 </resources>

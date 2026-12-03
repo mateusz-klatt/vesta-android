@@ -7,4 +7,5 @@
     <string name="hestia_scene_lights_off">Spegni</string>
     <string name="hestia_scene_blinds_up">Alza</string>
     <string name="hestia_scene_blinds_down">Abbassa</string>
+    <string name="hestia_scene_blinds_set">Imposta</string>
 </resources>

@@ -7,4 +7,5 @@
     <string name="hestia_scene_lights_off">बंद करें</string>
     <string name="hestia_scene_blinds_up">ऊपर करें</string>
     <string name="hestia_scene_blinds_down">नीचे करें</string>
+    <string name="hestia_scene_blinds_set">सेट करें</string>
 </resources>

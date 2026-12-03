@@ -7,4 +7,5 @@
     <string name="hestia_scene_lights_off">Zet uit</string>
     <string name="hestia_scene_blinds_up">Omhoog</string>
     <string name="hestia_scene_blinds_down">Omlaag</string>
+    <string name="hestia_scene_blinds_set">Stel in</string>
 </resources>

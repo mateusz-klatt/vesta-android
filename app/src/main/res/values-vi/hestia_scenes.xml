@@ -7,4 +7,5 @@
     <string name="hestia_scene_lights_off">Tắt</string>
     <string name="hestia_scene_blinds_up">Nâng lên</string>
     <string name="hestia_scene_blinds_down">Hạ xuống</string>
+    <string name="hestia_scene_blinds_set">Đặt</string>
 </resources>

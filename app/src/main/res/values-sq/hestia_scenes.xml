@@ -7,4 +7,5 @@
     <string name="hestia_scene_lights_off">Fike</string>
     <string name="hestia_scene_blinds_up">Ngrije</string>
     <string name="hestia_scene_blinds_down">Ule</string>
+    <string name="hestia_scene_blinds_set">Vendos</string>
 </resources>

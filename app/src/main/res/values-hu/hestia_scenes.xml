@@ -7,4 +7,5 @@
     <string name="hestia_scene_lights_off">Kikapcsolás</string>
     <string name="hestia_scene_blinds_up">Felhúzás</string>
     <string name="hestia_scene_blinds_down">Leengedés</string>
+    <string name="hestia_scene_blinds_set">Beállítás</string>
 </resources>

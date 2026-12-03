@@ -7,4 +7,5 @@
     <string name="hestia_scene_lights_off">Turn off</string>
     <string name="hestia_scene_blinds_up">Raise</string>
     <string name="hestia_scene_blinds_down">Lower</string>
+    <string name="hestia_scene_blinds_set">Set</string>
 </resources>

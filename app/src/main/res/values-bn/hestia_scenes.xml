@@ -7,4 +7,5 @@
     <string name="hestia_scene_lights_off">বন্ধ করুন</string>
     <string name="hestia_scene_blinds_up">ওঠান</string>
     <string name="hestia_scene_blinds_down">নামান</string>
+    <string name="hestia_scene_blinds_set">সেট করুন</string>
 </resources>
