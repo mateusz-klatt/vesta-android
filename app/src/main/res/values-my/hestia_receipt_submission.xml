@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">ပြေစာထည့်ရန်</string>
+    <string name="hestia_submission_receipt">ပြေစာ</string>
+    <string name="hestia_submission_text">အသိအမှတ်ပြုထားသော စာသား</string>
+    <string name="hestia_submission_text_help">မှားယွင်းဖတ်ရှုမိသည့်အပိုင်းများကို ပြင်ဆင်ပြီး ပြေစာကိုဖတ်ရန် စာသားကို သင့်ဆာဗာသို့ ပေးပို့ပါ။</string>
+    <string name="hestia_submission_read">ပြေစာဖတ်ရန်</string>
+    <string name="hestia_submission_shop">ဆိုင်</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">ရက်စွဲ</string>
+    <string name="hestia_submission_set_date">ရက်စွဲသတ်မှတ်ပါ</string>
+    <string name="hestia_submission_time">အချိန် (HH:MM)</string>
+    <string name="hestia_submission_kind">အမျိုးအစား</string>
+    <string name="hestia_submission_purchase">ဝယ်ယူမှု</string>
+    <string name="hestia_submission_refund">ငွေပြန်အမ်းမှု</string>
+    <string name="hestia_submission_payment">ငွေပေးချေမှု</string>
+    <string name="hestia_submission_card">ကဒ်</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">ငွေသား</string>
+    <string name="hestia_submission_mixed">ရောစပ်</string>
+    <string name="hestia_submission_unknown">မသိပါ</string>
+    <string name="hestia_submission_total">စုစုပေါင်း</string>
+    <string name="hestia_submission_currency">ငွေကြေး</string>
+    <string name="hestia_submission_items">ပစ္စည်းများ (%1$d)</string>
+    <string name="hestia_submission_save">ပြေစာသိမ်းဆည်းရန်</string>
+    <string name="hestia_submission_back_to_text">စာသားသို့ပြန်သွားရန်</string>
+    <string name="hestia_submission_saved">ပြေစာသိမ်းဆည်းပြီး</string>
+    <string name="hestia_submission_changed">ပြေစာကို အခြားနေရာတွင် ပြောင်းလဲထားသည်</string>
+    <string name="hestia_submission_access">ဤလုပ်ဆောင်ချက်ကို အသုံးပြုခွင့်မရှိပါ။</string>
+    <string name="hestia_submission_rejected">ဆာဗာသည် ဤပြေစာကို လက်ခံနိုင်ခြင်းမရှိပါ။</string>
+    <string name="hestia_submission_uncertain">ပြေစာကို သိမ်းပြီးသား ဖြစ်နိုင်ပါသည်။ ထပ်မံမကြိုးစားမီ Hestia တွင် စစ်ဆေးပါ။</string>
+    <string name="hestia_submission_scan">ပြေစာစကင်န်ဖတ်ရန်</string>
+    <string name="hestia_submission_paste">စာသားကူးထည့်ရန်</string>
+    <string name="hestia_submission_draft_uncertain">မူကြမ်း ဖန်တီးပြီးသား ဖြစ်နိုင်ပါသည်။ ပြေစာကို ထပ်မဖတ်မီ Hestia ရှိ သင့်မူကြမ်းများကို စစ်ဆေးပါ။</string>
+    <string name="hestia_submission_items_mismatch">ပစ္စည်းအလိုက်ငွေပမာဏများ၏စုစုပေါင်းသည် စုစုပေါင်းငွေနှင့်ကိုက်ညီစေရန် ပြေစာစာသားကိုပြင်ဆင်ပြီး ထပ်ဖတ်ပါ။</string>
+</resources>

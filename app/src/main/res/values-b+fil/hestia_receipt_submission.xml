@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">Magdagdag ng resibo</string>
+    <string name="hestia_submission_receipt">Resibo</string>
+    <string name="hestia_submission_text">Nakilalang teksto</string>
+    <string name="hestia_submission_text_help">Itama ang anumang maling nabasa, pagkatapos ay ipadala ang teksto sa iyong server para basahin ang resibo.</string>
+    <string name="hestia_submission_read">Basahin ang resibo</string>
+    <string name="hestia_submission_shop">Tindahan</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">Petsa</string>
+    <string name="hestia_submission_set_date">Itakda ang petsa</string>
+    <string name="hestia_submission_time">Oras (HH:MM)</string>
+    <string name="hestia_submission_kind">Uri</string>
+    <string name="hestia_submission_purchase">Pagbili</string>
+    <string name="hestia_submission_refund">Pagbabalik ng pera</string>
+    <string name="hestia_submission_payment">Bayad</string>
+    <string name="hestia_submission_card">Kard</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">Cash</string>
+    <string name="hestia_submission_mixed">Pinagsama</string>
+    <string name="hestia_submission_unknown">Hindi alam</string>
+    <string name="hestia_submission_total">Kabuuan</string>
+    <string name="hestia_submission_currency">Salapi</string>
+    <string name="hestia_submission_items">Mga item (%1$d)</string>
+    <string name="hestia_submission_save">I-save ang resibo</string>
+    <string name="hestia_submission_back_to_text">Bumalik sa teksto</string>
+    <string name="hestia_submission_saved">Nai-save ang resibo</string>
+    <string name="hestia_submission_changed">Nabago ang resibo sa ibang lugar</string>
+    <string name="hestia_submission_access">Wala kang pahintulot na gamitin ang feature na ito.</string>
+    <string name="hestia_submission_rejected">Hindi matanggap ng server ang resibong ito.</string>
+    <string name="hestia_submission_uncertain">Maaaring na-save na ang resibo. Tingnan muna sa Hestia bago subukang muli.</string>
+    <string name="hestia_submission_scan">I-scan ang resibo</string>
+    <string name="hestia_submission_paste">Idikit ang teksto</string>
+    <string name="hestia_submission_draft_uncertain">Maaaring may draft na. Tingnan ang mga draft mo sa Hestia bago basahin ulit ang resibo.</string>
+    <string name="hestia_submission_items_mismatch">Ayusin ang teksto ng resibo para tumugma ang kabuuan ng mga item sa kabuuang halaga, pagkatapos ay basahin itong muli.</string>
+</resources>

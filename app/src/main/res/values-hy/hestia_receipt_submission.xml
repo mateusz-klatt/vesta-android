@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">Ավելացնել անդորրագիր</string>
+    <string name="hestia_submission_receipt">Անդորրագիր</string>
+    <string name="hestia_submission_text">Ճանաչված տեքստ</string>
+    <string name="hestia_submission_text_help">Ուղղեք սխալ կարդացված մասերը, ապա տեքստը ուղարկեք ձեր սերվերին՝ անդորրագիրը կարդալու համար:</string>
+    <string name="hestia_submission_read">Կարդալ անդորրագիրը</string>
+    <string name="hestia_submission_shop">Խանութ</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">Ամսաթիվ</string>
+    <string name="hestia_submission_set_date">Սահմանել ամսաթիվը</string>
+    <string name="hestia_submission_time">Ժամը (ԺԺ:ՐՐ)</string>
+    <string name="hestia_submission_kind">Տեսակ</string>
+    <string name="hestia_submission_purchase">Գնում</string>
+    <string name="hestia_submission_refund">Գումարի վերադարձ</string>
+    <string name="hestia_submission_payment">Վճարում</string>
+    <string name="hestia_submission_card">Քարտ</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">Կանխիկ</string>
+    <string name="hestia_submission_mixed">Խառը</string>
+    <string name="hestia_submission_unknown">Անհայտ</string>
+    <string name="hestia_submission_total">Ընդամենը</string>
+    <string name="hestia_submission_currency">Արժույթ</string>
+    <string name="hestia_submission_items">Ապրանքներ (%1$d)</string>
+    <string name="hestia_submission_save">Պահպանել անդորրագիրը</string>
+    <string name="hestia_submission_back_to_text">Վերադառնալ տեքստին</string>
+    <string name="hestia_submission_saved">Անդորրագիրը պահպանված է</string>
+    <string name="hestia_submission_changed">Անդորրագիրը փոխվել է այլ տեղում</string>
+    <string name="hestia_submission_access">Դուք այս գործառույթն օգտագործելու թույլտվություն չունեք։</string>
+    <string name="hestia_submission_rejected">Սերվերը չկարողացավ ընդունել այս անդորրագիրը։</string>
+    <string name="hestia_submission_uncertain">Հնարավոր է՝ անդորրագիրն արդեն պահպանվել է։ Նորից փորձելուց առաջ ստուգեք Hestia-ում։</string>
+    <string name="hestia_submission_scan">Սկանավորել անդորրագիրը</string>
+    <string name="hestia_submission_paste">Կպցնել տեքստը</string>
+    <string name="hestia_submission_draft_uncertain">Հնարավոր է՝ սևագիր արդեն ստեղծվել է։ Կրկին կարդալուց առաջ ստուգեք ձեր սևագրերը Hestia-ում։</string>
+    <string name="hestia_submission_items_mismatch">Ուղղեք անդորրագրի տեքստը այնպես, որ ապրանքների գումարների հանրագումարը համապատասխանի ընդհանուրին, ապա կրկին կարդացեք այն:</string>
+</resources>

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">Προσθήκη απόδειξης</string>
+    <string name="hestia_submission_receipt">Απόδειξη</string>
+    <string name="hestia_submission_text">Αναγνωρισμένο κείμενο</string>
+    <string name="hestia_submission_text_help">Διορθώστε ό,τι διαβάστηκε λάθος και στείλτε το κείμενο στον διακομιστή σας για να διαβάσει την απόδειξη.</string>
+    <string name="hestia_submission_read">Ανάγνωση απόδειξης</string>
+    <string name="hestia_submission_shop">Κατάστημα</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">Ημερομηνία</string>
+    <string name="hestia_submission_set_date">Ορισμός ημερομηνίας</string>
+    <string name="hestia_submission_time">Ώρα (ΩΩ:ΛΛ)</string>
+    <string name="hestia_submission_kind">Τύπος</string>
+    <string name="hestia_submission_purchase">Αγορά</string>
+    <string name="hestia_submission_refund">Επιστροφή χρημάτων</string>
+    <string name="hestia_submission_payment">Πληρωμή</string>
+    <string name="hestia_submission_card">Κάρτα</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">Μετρητά</string>
+    <string name="hestia_submission_mixed">Μικτή</string>
+    <string name="hestia_submission_unknown">Άγνωστο</string>
+    <string name="hestia_submission_total">Σύνολο</string>
+    <string name="hestia_submission_currency">Νόμισμα</string>
+    <string name="hestia_submission_items">Είδη (%1$d)</string>
+    <string name="hestia_submission_save">Αποθήκευση απόδειξης</string>
+    <string name="hestia_submission_back_to_text">Επιστροφή στο κείμενο</string>
+    <string name="hestia_submission_saved">Η απόδειξη αποθηκεύτηκε</string>
+    <string name="hestia_submission_changed">Η απόδειξη άλλαξε αλλού</string>
+    <string name="hestia_submission_access">Δεν έχετε άδεια να χρησιμοποιήσετε αυτή τη λειτουργία.</string>
+    <string name="hestia_submission_rejected">Ο διακομιστής δεν μπόρεσε να αποδεχτεί αυτή την απόδειξη.</string>
+    <string name="hestia_submission_uncertain">Η απόδειξη μπορεί να έχει ήδη αποθηκευτεί. Ελέγξτε στο Hestia πριν δοκιμάσετε ξανά.</string>
+    <string name="hestia_submission_scan">Σάρωση απόδειξης</string>
+    <string name="hestia_submission_paste">Επικόλληση κειμένου</string>
+    <string name="hestia_submission_draft_uncertain">Μπορεί να υπάρχει ήδη πρόχειρο. Ελέγξτε τα πρόχειρά σας στο Hestia πριν από νέα ανάγνωση.</string>
+    <string name="hestia_submission_items_mismatch">Διορθώστε το κείμενο της απόδειξης ώστε το άθροισμα των ειδών να συμφωνεί με το σύνολο και διαβάστε το ξανά.</string>
+</resources>

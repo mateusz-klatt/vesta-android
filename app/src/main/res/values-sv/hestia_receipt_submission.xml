@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">Lägg till kvitto</string>
+    <string name="hestia_submission_receipt">Kvitto</string>
+    <string name="hestia_submission_text">Igenkänd text</string>
+    <string name="hestia_submission_text_help">Rätta allt som har lästs fel och skicka sedan texten till din server för att läsa kvittot.</string>
+    <string name="hestia_submission_read">Läs kvitto</string>
+    <string name="hestia_submission_shop">Affär</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">Datum</string>
+    <string name="hestia_submission_set_date">Ange datum</string>
+    <string name="hestia_submission_time">Tid (TT:MM)</string>
+    <string name="hestia_submission_kind">Typ</string>
+    <string name="hestia_submission_purchase">Köp</string>
+    <string name="hestia_submission_refund">Återbetalning</string>
+    <string name="hestia_submission_payment">Betalning</string>
+    <string name="hestia_submission_card">Kort</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">Kontanter</string>
+    <string name="hestia_submission_mixed">Blandad</string>
+    <string name="hestia_submission_unknown">Okänd</string>
+    <string name="hestia_submission_total">Totalt</string>
+    <string name="hestia_submission_currency">Valuta</string>
+    <string name="hestia_submission_items">Varor (%1$d)</string>
+    <string name="hestia_submission_save">Spara kvitto</string>
+    <string name="hestia_submission_back_to_text">Tillbaka till texten</string>
+    <string name="hestia_submission_saved">Kvitto sparat</string>
+    <string name="hestia_submission_changed">Kvittot har ändrats någon annanstans</string>
+    <string name="hestia_submission_access">Du har inte behörighet att använda den här funktionen.</string>
+    <string name="hestia_submission_rejected">Servern kunde inte ta emot det här kvittot.</string>
+    <string name="hestia_submission_uncertain">Kvittot kan redan ha sparats. Kontrollera i Hestia innan du försöker igen.</string>
+    <string name="hestia_submission_scan">Skanna kvitto</string>
+    <string name="hestia_submission_paste">Klistra in text</string>
+    <string name="hestia_submission_draft_uncertain">Ett utkast kan redan finnas. Kontrollera dina utkast i Hestia innan du läser in kvittot på nytt.</string>
+    <string name="hestia_submission_items_mismatch">Korrigera kvittotexten så att summan av posterna stämmer med totalsumman och läs den sedan igen.</string>
+</resources>

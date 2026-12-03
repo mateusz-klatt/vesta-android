@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">レシートを追加</string>
+    <string name="hestia_submission_receipt">レシート</string>
+    <string name="hestia_submission_text">認識されたテキスト</string>
+    <string name="hestia_submission_text_help">読み取り誤りを修正してから、テキストをサーバーに送信してレシートを読み取らせてください。</string>
+    <string name="hestia_submission_read">レシートを読み取る</string>
+    <string name="hestia_submission_shop">店舗</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">日付</string>
+    <string name="hestia_submission_set_date">日付を設定</string>
+    <string name="hestia_submission_time">時刻 (HH:MM)</string>
+    <string name="hestia_submission_kind">種類</string>
+    <string name="hestia_submission_purchase">購入</string>
+    <string name="hestia_submission_refund">返金</string>
+    <string name="hestia_submission_payment">支払い</string>
+    <string name="hestia_submission_card">カード</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">現金</string>
+    <string name="hestia_submission_mixed">混合</string>
+    <string name="hestia_submission_unknown">不明</string>
+    <string name="hestia_submission_total">合計</string>
+    <string name="hestia_submission_currency">通貨</string>
+    <string name="hestia_submission_items">項目 (%1$d)</string>
+    <string name="hestia_submission_save">レシートを保存</string>
+    <string name="hestia_submission_back_to_text">テキストに戻る</string>
+    <string name="hestia_submission_saved">レシートを保存しました</string>
+    <string name="hestia_submission_changed">レシートが別の場所で変更されました</string>
+    <string name="hestia_submission_access">この機能を使用する権限がありません。</string>
+    <string name="hestia_submission_rejected">サーバーはこのレシートを受け付けられませんでした。</string>
+    <string name="hestia_submission_uncertain">レシートはすでに保存されている可能性があります。再試行する前にHestiaで確認してください。</string>
+    <string name="hestia_submission_scan">レシートをスキャン</string>
+    <string name="hestia_submission_paste">テキストをペースト</string>
+    <string name="hestia_submission_draft_uncertain">下書きがすでに作成されている可能性があります。読み取り直す前に、Hestiaで下書きを確認してください。</string>
+    <string name="hestia_submission_items_mismatch">項目の合計がレシートの合計金額と一致するようにテキストを修正してから、もう一度読み取ってください。</string>
+</resources>

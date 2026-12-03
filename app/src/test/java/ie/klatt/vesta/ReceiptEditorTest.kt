@@ -1,6 +1,7 @@
 package ie.klatt.vesta
 
 import android.app.Application
+
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -8,11 +9,13 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.ViewModelProvider
 import com.google.mlkit.common.MlKit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -29,6 +32,8 @@ class ReceiptEditorTest {
 
     @Test
     fun recognizedTextIsEditableAndItsCorrectionsSurviveAPendingPhotoPicker() {
+        compose.onNodeWithText("Server address").assertIsDisplayed()
+        compose.onNodeWithText("Scan receipt").performClick()
         val scan = viewModel()
         compose.runOnIdle {
             scan.editText("No receipt yet")
@@ -57,6 +62,29 @@ class ReceiptEditorTest {
         editor().assertDoesNotExist()
     }
 
+    @Test
+    fun returnsToHestiaWhenAnInMemoryAddRouteLosesItsPairedSession() {
+        val scan = viewModel()
+        compose.runOnIdle {
+            scan.beginSubmission(7L)
+            scan.onTextRecognized("Sample private receipt")
+        }
+        compose.onNodeWithText("Server address").assertIsDisplayed()
+        compose.onNodeWithText("Paste text").assertDoesNotExist()
+        compose.onNodeWithText("Sample private receipt").assertDoesNotExist()
+        compose.runOnIdle { assertNull(scan.submissionGeneration) }
+    }
+
+    @Test
+    fun retainsOfflineScannerAcrossActivityRecreation() {
+        compose.onNodeWithText("Scan receipt").performClick()
+        val scan = viewModel()
+        compose.runOnIdle { scan.onTextRecognized("Fixture text") }
+        compose.activityRule.scenario.recreate()
+        editor().assertTextContains("Fixture text")
+        assertSame(scan, viewModel())
+    }
+
     private fun viewModel(): ReceiptScanViewModel {
         val activity = compose.activity
         return compose.runOnIdle { ViewModelProvider(activity)[ReceiptScanViewModel::class.java] }
@@ -68,7 +96,11 @@ class ReceiptEditorTest {
 class ReceiptEditorTestApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        // Robolectric does not run the ML Kit initialization provider.
-        MlKit.initialize(this)
+        // The JVM harness can retain ML Kit's singleton between test applications.
+        try {
+            MlKit.initialize(this)
+        } catch (failure: IllegalStateException) {
+            if (failure.message != "MlKitContext is already initialized") throw failure
+        }
     }
 }

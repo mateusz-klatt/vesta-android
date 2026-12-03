@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">添加收据</string>
+    <string name="hestia_submission_receipt">收据</string>
+    <string name="hestia_submission_text">识别的文本</string>
+    <string name="hestia_submission_text_help">修正所有识别错误，然后将文本发送到你的服务器以读取收据。</string>
+    <string name="hestia_submission_read">读取收据</string>
+    <string name="hestia_submission_shop">商店</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">日期</string>
+    <string name="hestia_submission_set_date">设置日期</string>
+    <string name="hestia_submission_time">时间 (HH:MM)</string>
+    <string name="hestia_submission_kind">类型</string>
+    <string name="hestia_submission_purchase">购买</string>
+    <string name="hestia_submission_refund">退款</string>
+    <string name="hestia_submission_payment">付款</string>
+    <string name="hestia_submission_card">卡</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">现金</string>
+    <string name="hestia_submission_mixed">混合</string>
+    <string name="hestia_submission_unknown">未知</string>
+    <string name="hestia_submission_total">总计</string>
+    <string name="hestia_submission_currency">货币</string>
+    <string name="hestia_submission_items">项目 (%1$d)</string>
+    <string name="hestia_submission_save">保存收据</string>
+    <string name="hestia_submission_back_to_text">返回文本</string>
+    <string name="hestia_submission_saved">收据已保存</string>
+    <string name="hestia_submission_changed">收据已在别处更改</string>
+    <string name="hestia_submission_access">你没有使用此功能的权限。</string>
+    <string name="hestia_submission_rejected">服务器无法接受这张收据。</string>
+    <string name="hestia_submission_uncertain">收据可能已保存。请先在 Hestia 中查看，再试一次。</string>
+    <string name="hestia_submission_scan">扫描收据</string>
+    <string name="hestia_submission_paste">粘贴文本</string>
+    <string name="hestia_submission_draft_uncertain">草稿可能已创建。请先在 Hestia 中查看草稿，再重新读取收据。</string>
+    <string name="hestia_submission_items_mismatch">请修正收据文本，使各项目金额之和等于总金额，然后重新读取。</string>
+</resources>

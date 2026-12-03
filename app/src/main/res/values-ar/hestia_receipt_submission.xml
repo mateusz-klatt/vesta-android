@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">إضافة إيصال</string>
+    <string name="hestia_submission_receipt">إيصال</string>
+    <string name="hestia_submission_text">النص الذي تم التعرف عليه</string>
+    <string name="hestia_submission_text_help">صحّح أي أجزاء قُرئت بشكل خاطئ، ثم أرسل النص إلى خادمك لقراءة الإيصال.</string>
+    <string name="hestia_submission_read">قراءة الإيصال</string>
+    <string name="hestia_submission_shop">المتجر</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">التاريخ</string>
+    <string name="hestia_submission_set_date">تعيين التاريخ</string>
+    <string name="hestia_submission_time">الوقت (HH:MM)</string>
+    <string name="hestia_submission_kind">النوع</string>
+    <string name="hestia_submission_purchase">شراء</string>
+    <string name="hestia_submission_refund">استرداد</string>
+    <string name="hestia_submission_payment">الدفع</string>
+    <string name="hestia_submission_card">بطاقة</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">نقد</string>
+    <string name="hestia_submission_mixed">مختلط</string>
+    <string name="hestia_submission_unknown">غير معروف</string>
+    <string name="hestia_submission_total">الإجمالي</string>
+    <string name="hestia_submission_currency">العملة</string>
+    <string name="hestia_submission_items">العناصر (%1$d)</string>
+    <string name="hestia_submission_save">حفظ الإيصال</string>
+    <string name="hestia_submission_back_to_text">العودة إلى النص</string>
+    <string name="hestia_submission_saved">تم حفظ الإيصال</string>
+    <string name="hestia_submission_changed">تم تغيير الإيصال في مكان آخر</string>
+    <string name="hestia_submission_access">ليس لديك إذن باستخدام هذه الميزة.</string>
+    <string name="hestia_submission_rejected">تعذر على الخادم قبول هذا الإيصال.</string>
+    <string name="hestia_submission_uncertain">ربما حُفظ الإيصال بالفعل. تحقّق من Hestia قبل المحاولة مرة أخرى.</string>
+    <string name="hestia_submission_scan">مسح الإيصال ضوئيًا</string>
+    <string name="hestia_submission_paste">لصق النص</string>
+    <string name="hestia_submission_draft_uncertain">ربما توجد مسودة بالفعل. تحقّق من مسوداتك في Hestia قبل إعادة القراءة.</string>
+    <string name="hestia_submission_items_mismatch">صحّح نص الإيصال بحيث يكون مجموع مبالغ العناصر مساويًا للإجمالي، ثم اقرأه مرة أخرى.</string>
+</resources>
