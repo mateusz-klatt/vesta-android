@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_calendar_open">לוח שנה</string>
+    <string name="hestia_calendar_title">סדר יום</string>
+    <string name="hestia_calendar_group">קבוצה</string>
+    <string name="hestia_calendar_truncated">חלק מהאירועים אינם מוצגים כי רשימת התוצאות נקטעה.</string>
+    <string name="hestia_calendar_empty">אין אירועים קרובים</string>
+    <string name="hestia_calendar_disabled">לוחות השנה כבויים ב־hestia</string>
+    <string name="hestia_calendar_unavailable">לוחות השנה אינם זמינים כרגע</string>
+    <string name="hestia_calendar_failed">לא ניתן לטעון את סדר היום</string>
+    <string name="hestia_calendar_today">היום</string>
+    <string name="hestia_calendar_tomorrow">מחר</string>
+    <string name="hestia_calendar_all_day">כל היום</string>
+    <string name="hestia_calendar_tentative">לא סופי</string>
+    <string name="hestia_calendar_no_title">(ללא כותרת)</string>
+</resources>

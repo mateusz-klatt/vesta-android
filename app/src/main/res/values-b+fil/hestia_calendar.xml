@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_calendar_open">Kalendaryo</string>
+    <string name="hestia_calendar_title">Agenda</string>
+    <string name="hestia_calendar_group">Grupo</string>
+    <string name="hestia_calendar_truncated">Hindi ipinapakita ang ilang event dahil pinaikli ang mga resulta.</string>
+    <string name="hestia_calendar_empty">Walang paparating na event</string>
+    <string name="hestia_calendar_disabled">Naka-off ang mga kalendaryo sa hestia</string>
+    <string name="hestia_calendar_unavailable">Hindi available ang mga kalendaryo ngayon</string>
+    <string name="hestia_calendar_failed">Hindi ma-load ang agenda</string>
+    <string name="hestia_calendar_today">Ngayon</string>
+    <string name="hestia_calendar_tomorrow">Bukas</string>
+    <string name="hestia_calendar_all_day">Buong araw</string>
+    <string name="hestia_calendar_tentative">Hindi pa kumpirmado</string>
+    <string name="hestia_calendar_no_title">(Walang pamagat)</string>
+</resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_calendar_open">Օրացույց</string>
+    <string name="hestia_calendar_title">Օրակարգ</string>
+    <string name="hestia_calendar_group">Խումբ</string>
+    <string name="hestia_calendar_truncated">Որոշ իրադարձություններ չեն ցուցադրվում, քանի որ արդյունքը կրճատվել է։</string>
+    <string name="hestia_calendar_empty">Առաջիկա իրադարձություններ չկան</string>
+    <string name="hestia_calendar_disabled">Օրացույցներն անջատված են hestia-ում</string>
+    <string name="hestia_calendar_unavailable">Օրացույցներն այս պահին հասանելի չեն</string>
+    <string name="hestia_calendar_failed">Չհաջողվեց բեռնել օրակարգը</string>
+    <string name="hestia_calendar_today">Այսօր</string>
+    <string name="hestia_calendar_tomorrow">Վաղը</string>
+    <string name="hestia_calendar_all_day">Ամբողջ օրը</string>
+    <string name="hestia_calendar_tentative">Նախնական</string>
+    <string name="hestia_calendar_no_title">(Առանց վերնագրի)</string>
+</resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_calendar_open">Kalendārs</string>
+    <string name="hestia_calendar_title">Dienaskārtība</string>
+    <string name="hestia_calendar_group">Grupa</string>
+    <string name="hestia_calendar_truncated">Daži notikumi netiek rādīti, jo rezultāti ir saīsināti.</string>
+    <string name="hestia_calendar_empty">Nav gaidāmu notikumu</string>
+    <string name="hestia_calendar_disabled">Kalendāri hestia serverī ir izslēgti</string>
+    <string name="hestia_calendar_unavailable">Kalendāri pašlaik nav pieejami</string>
+    <string name="hestia_calendar_failed">Neizdevās ielādēt dienaskārtību</string>
+    <string name="hestia_calendar_today">Šodien</string>
+    <string name="hestia_calendar_tomorrow">Rīt</string>
+    <string name="hestia_calendar_all_day">Visu dienu</string>
+    <string name="hestia_calendar_tentative">Provizorisks</string>
+    <string name="hestia_calendar_no_title">(Bez nosaukuma)</string>
+</resources>

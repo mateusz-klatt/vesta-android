@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_calendar_open">Kalendar</string>
+    <string name="hestia_calendar_title">Raspored</string>
+    <string name="hestia_calendar_group">Grupa</string>
+    <string name="hestia_calendar_truncated">Neki događaji nisu prikazani jer je lista rezultata skraćena.</string>
+    <string name="hestia_calendar_empty">Nema predstojećih događaja</string>
+    <string name="hestia_calendar_disabled">Kalendari su isključeni na hestia serveru</string>
+    <string name="hestia_calendar_unavailable">Kalendari trenutno nisu dostupni</string>
+    <string name="hestia_calendar_failed">Učitavanje rasporeda nije uspelo</string>
+    <string name="hestia_calendar_today">Danas</string>
+    <string name="hestia_calendar_tomorrow">Sutra</string>
+    <string name="hestia_calendar_all_day">Ceo dan</string>
+    <string name="hestia_calendar_tentative">Nepotvrđen</string>
+    <string name="hestia_calendar_no_title">(Bez naslova)</string>
+</resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_calendar_open">Kalender</string>
+    <string name="hestia_calendar_title">Agenda</string>
+    <string name="hestia_calendar_group">Grup</string>
+    <string name="hestia_calendar_truncated">Beberapa acara tidak ditampilkan karena hasilnya terpotong.</string>
+    <string name="hestia_calendar_empty">Tidak ada acara mendatang</string>
+    <string name="hestia_calendar_disabled">Kalender dinonaktifkan di hestia</string>
+    <string name="hestia_calendar_unavailable">Kalender tidak tersedia saat ini</string>
+    <string name="hestia_calendar_failed">Agenda tidak dapat dimuat</string>
+    <string name="hestia_calendar_today">Hari ini</string>
+    <string name="hestia_calendar_tomorrow">Besok</string>
+    <string name="hestia_calendar_all_day">Sepanjang hari</string>
+    <string name="hestia_calendar_tentative">Belum dikonfirmasi</string>
+    <string name="hestia_calendar_no_title">(Tanpa judul)</string>
+</resources>

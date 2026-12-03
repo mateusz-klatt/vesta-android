@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_calendar_open">Calendar</string>
+    <string name="hestia_calendar_title">Agendă</string>
+    <string name="hestia_calendar_group">Grup</string>
+    <string name="hestia_calendar_truncated">Unele evenimente nu sunt afișate deoarece rezultatul a fost trunchiat.</string>
+    <string name="hestia_calendar_empty">Niciun eveniment viitor</string>
+    <string name="hestia_calendar_disabled">Calendarele sunt dezactivate în hestia</string>
+    <string name="hestia_calendar_unavailable">Calendarele sunt momentan indisponibile</string>
+    <string name="hestia_calendar_failed">Nu s-a putut încărca agenda</string>
+    <string name="hestia_calendar_today">Astăzi</string>
+    <string name="hestia_calendar_tomorrow">Mâine</string>
+    <string name="hestia_calendar_all_day">Toată ziua</string>
+    <string name="hestia_calendar_tentative">Provizoriu</string>
+    <string name="hestia_calendar_no_title">(Fără titlu)</string>
+</resources>

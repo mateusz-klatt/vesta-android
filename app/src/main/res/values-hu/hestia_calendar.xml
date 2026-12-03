@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_calendar_open">Naptár</string>
+    <string name="hestia_calendar_title">Napirend</string>
+    <string name="hestia_calendar_group">Csoport</string>
+    <string name="hestia_calendar_truncated">Egyes események nem jelennek meg, mert a találati lista csonkolva lett.</string>
+    <string name="hestia_calendar_empty">Nincsenek közelgő események</string>
+    <string name="hestia_calendar_disabled">A naptárak ki vannak kapcsolva a hestia rendszerben</string>
+    <string name="hestia_calendar_unavailable">A naptárak jelenleg nem érhetők el</string>
+    <string name="hestia_calendar_failed">Nem sikerült betölteni a napirendet</string>
+    <string name="hestia_calendar_today">Ma</string>
+    <string name="hestia_calendar_tomorrow">Holnap</string>
+    <string name="hestia_calendar_all_day">Egész nap</string>
+    <string name="hestia_calendar_tentative">Nem végleges</string>
+    <string name="hestia_calendar_no_title">(Nincs cím)</string>
+</resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_calendar_open">Kalendár</string>
+    <string name="hestia_calendar_title">Prehľad udalostí</string>
+    <string name="hestia_calendar_group">Skupina</string>
+    <string name="hestia_calendar_truncated">Niektoré udalosti sa nezobrazujú, pretože výsledky boli skrátené.</string>
+    <string name="hestia_calendar_empty">Žiadne nadchádzajúce udalosti</string>
+    <string name="hestia_calendar_disabled">Kalendáre sú v systéme hestia vypnuté</string>
+    <string name="hestia_calendar_unavailable">Kalendáre momentálne nie sú dostupné</string>
+    <string name="hestia_calendar_failed">Nepodarilo sa načítať prehľad udalostí</string>
+    <string name="hestia_calendar_today">Dnes</string>
+    <string name="hestia_calendar_tomorrow">Zajtra</string>
+    <string name="hestia_calendar_all_day">Celý deň</string>
+    <string name="hestia_calendar_tentative">Predbežná</string>
+    <string name="hestia_calendar_no_title">(Bez názvu)</string>
+</resources>

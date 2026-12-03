@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_calendar_open">Féilire</string>
+    <string name="hestia_calendar_title">Clár imeachtaí</string>
+    <string name="hestia_calendar_group">Grúpa</string>
+    <string name="hestia_calendar_truncated">Ní thaispeántar roinnt imeachtaí mar gur giorraíodh na torthaí.</string>
+    <string name="hestia_calendar_empty">Níl aon imeachtaí le teacht</string>
+    <string name="hestia_calendar_disabled">Tá féilirí múchta ar fhreastalaí hestia</string>
+    <string name="hestia_calendar_unavailable">Níl féilirí ar fáil faoi láthair</string>
+    <string name="hestia_calendar_failed">Níorbh fhéidir an clár imeachtaí a lódáil</string>
+    <string name="hestia_calendar_today">Inniu</string>
+    <string name="hestia_calendar_tomorrow">Amárach</string>
+    <string name="hestia_calendar_all_day">An lá ar fad</string>
+    <string name="hestia_calendar_tentative">Neamhdheimhnithe</string>
+    <string name="hestia_calendar_no_title">(Gan teideal)</string>
+</resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_calendar_open">行事曆</string>
+    <string name="hestia_calendar_title">行程</string>
+    <string name="hestia_calendar_group">群組</string>
+    <string name="hestia_calendar_truncated">結果已截斷，因此部分活動未顯示。</string>
+    <string name="hestia_calendar_empty">沒有即將到來的活動</string>
+    <string name="hestia_calendar_disabled">hestia 中的行事曆已關閉</string>
+    <string name="hestia_calendar_unavailable">行事曆目前無法使用</string>
+    <string name="hestia_calendar_failed">無法載入行程</string>
+    <string name="hestia_calendar_today">今天</string>
+    <string name="hestia_calendar_tomorrow">明天</string>
+    <string name="hestia_calendar_all_day">全天</string>
+    <string name="hestia_calendar_tentative">暫定</string>
+    <string name="hestia_calendar_no_title">(無標題)</string>
+</resources>

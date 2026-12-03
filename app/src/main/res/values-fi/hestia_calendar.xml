@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_calendar_open">Kalenteri</string>
+    <string name="hestia_calendar_title">Tapahtumat</string>
+    <string name="hestia_calendar_group">Ryhmä</string>
+    <string name="hestia_calendar_truncated">Osa tapahtumista ei näy, koska tulos on katkaistu.</string>
+    <string name="hestia_calendar_empty">Ei tulevia tapahtumia</string>
+    <string name="hestia_calendar_disabled">Kalenterit on poistettu käytöstä hestia-palvelimella</string>
+    <string name="hestia_calendar_unavailable">Kalenterit eivät ole juuri nyt käytettävissä</string>
+    <string name="hestia_calendar_failed">Tapahtumien lataaminen epäonnistui</string>
+    <string name="hestia_calendar_today">Tänään</string>
+    <string name="hestia_calendar_tomorrow">Huomenna</string>
+    <string name="hestia_calendar_all_day">Koko päivä</string>
+    <string name="hestia_calendar_tentative">Alustava</string>
+    <string name="hestia_calendar_no_title">(Ei otsikkoa)</string>
+</resources>

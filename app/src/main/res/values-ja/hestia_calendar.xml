@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_calendar_open">カレンダー</string>
+    <string name="hestia_calendar_title">予定一覧</string>
+    <string name="hestia_calendar_group">グループ</string>
+    <string name="hestia_calendar_truncated">結果が一部省略されたため、表示されていない予定があります。</string>
+    <string name="hestia_calendar_empty">今後の予定はありません</string>
+    <string name="hestia_calendar_disabled">hestiaでカレンダーが無効になっています</string>
+    <string name="hestia_calendar_unavailable">現在カレンダーを利用できません</string>
+    <string name="hestia_calendar_failed">予定一覧を読み込めませんでした</string>
+    <string name="hestia_calendar_today">今日</string>
+    <string name="hestia_calendar_tomorrow">明日</string>
+    <string name="hestia_calendar_all_day">終日</string>
+    <string name="hestia_calendar_tentative">仮予定</string>
+    <string name="hestia_calendar_no_title">(タイトルなし)</string>
+</resources>

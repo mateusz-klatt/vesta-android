@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_calendar_open">التقويم</string>
+    <string name="hestia_calendar_title">جدول الأحداث</string>
+    <string name="hestia_calendar_group">المجموعة</string>
+    <string name="hestia_calendar_truncated">لا تظهر بعض الأحداث لأن النتائج اقتُطعت.</string>
+    <string name="hestia_calendar_empty">لا توجد أحداث قادمة</string>
+    <string name="hestia_calendar_disabled">التقويمات معطّلة في hestia</string>
+    <string name="hestia_calendar_unavailable">التقويمات غير متاحة الآن</string>
+    <string name="hestia_calendar_failed">تعذر تحميل جدول الأحداث</string>
+    <string name="hestia_calendar_today">اليوم</string>
+    <string name="hestia_calendar_tomorrow">غدًا</string>
+    <string name="hestia_calendar_all_day">طوال اليوم</string>
+    <string name="hestia_calendar_tentative">غير مؤكد</string>
+    <string name="hestia_calendar_no_title">(بلا عنوان)</string>
+</resources>

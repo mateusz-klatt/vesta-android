@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_calendar_open">تقویم</string>
+    <string name="hestia_calendar_title">برنامهٔ رویدادها</string>
+    <string name="hestia_calendar_group">گروه</string>
+    <string name="hestia_calendar_truncated">برخی رویدادها به‌دلیل کوتاه شدن نتایج نمایش داده نمی‌شوند.</string>
+    <string name="hestia_calendar_empty">رویدادی در پیش نیست</string>
+    <string name="hestia_calendar_disabled">تقویم‌ها در hestia غیرفعال هستند</string>
+    <string name="hestia_calendar_unavailable">تقویم‌ها اکنون در دسترس نیستند</string>
+    <string name="hestia_calendar_failed">برنامهٔ رویدادها بارگیری نشد</string>
+    <string name="hestia_calendar_today">امروز</string>
+    <string name="hestia_calendar_tomorrow">فردا</string>
+    <string name="hestia_calendar_all_day">تمام روز</string>
+    <string name="hestia_calendar_tentative">تأییدنشده</string>
+    <string name="hestia_calendar_no_title">(بدون عنوان)</string>
+</resources>

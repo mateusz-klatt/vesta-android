@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_calendar_open">Ημερολόγιο</string>
+    <string name="hestia_calendar_title">Ατζέντα</string>
+    <string name="hestia_calendar_group">Ομάδα</string>
+    <string name="hestia_calendar_truncated">Ορισμένα συμβάντα δεν εμφανίζονται επειδή τα αποτελέσματα περικόπηκαν.</string>
+    <string name="hestia_calendar_empty">Δεν υπάρχουν προσεχή συμβάντα</string>
+    <string name="hestia_calendar_disabled">Τα ημερολόγια είναι απενεργοποιημένα στο hestia</string>
+    <string name="hestia_calendar_unavailable">Τα ημερολόγια δεν είναι διαθέσιμα αυτή τη στιγμή</string>
+    <string name="hestia_calendar_failed">Δεν ήταν δυνατή η φόρτωση της ατζέντας</string>
+    <string name="hestia_calendar_today">Σήμερα</string>
+    <string name="hestia_calendar_tomorrow">Αύριο</string>
+    <string name="hestia_calendar_all_day">Ολοήμερο</string>
+    <string name="hestia_calendar_tentative">Μη επιβεβαιωμένο</string>
+    <string name="hestia_calendar_no_title">(Χωρίς τίτλο)</string>
+</resources>

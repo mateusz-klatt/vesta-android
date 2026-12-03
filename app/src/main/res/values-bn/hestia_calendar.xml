@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_calendar_open">ক্যালেন্ডার</string>
+    <string name="hestia_calendar_title">সময়সূচি</string>
+    <string name="hestia_calendar_group">গ্রুপ</string>
+    <string name="hestia_calendar_truncated">ফলাফল সীমিত হওয়ায় কিছু ইভেন্ট দেখানো হচ্ছে না।</string>
+    <string name="hestia_calendar_empty">কোনো আসন্ন ইভেন্ট নেই</string>
+    <string name="hestia_calendar_disabled">hestia-তে ক্যালেন্ডার বন্ধ আছে</string>
+    <string name="hestia_calendar_unavailable">ক্যালেন্ডার এখন উপলব্ধ নয়</string>
+    <string name="hestia_calendar_failed">সময়সূচি লোড করা যায়নি</string>
+    <string name="hestia_calendar_today">আজ</string>
+    <string name="hestia_calendar_tomorrow">আগামীকাল</string>
+    <string name="hestia_calendar_all_day">সারাদিন</string>
+    <string name="hestia_calendar_tentative">এখনও নিশ্চিত নয়</string>
+    <string name="hestia_calendar_no_title">(শিরোনাম নেই)</string>
+</resources>

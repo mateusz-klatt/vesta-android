@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_calendar_open">Lịch</string>
+    <string name="hestia_calendar_title">Lịch trình</string>
+    <string name="hestia_calendar_group">Nhóm</string>
+    <string name="hestia_calendar_truncated">Một số sự kiện không được hiển thị vì kết quả đã bị cắt bớt.</string>
+    <string name="hestia_calendar_empty">Không có sự kiện sắp tới</string>
+    <string name="hestia_calendar_disabled">Lịch đã tắt trong hestia</string>
+    <string name="hestia_calendar_unavailable">Lịch hiện không khả dụng</string>
+    <string name="hestia_calendar_failed">Không thể tải lịch trình</string>
+    <string name="hestia_calendar_today">Hôm nay</string>
+    <string name="hestia_calendar_tomorrow">Ngày mai</string>
+    <string name="hestia_calendar_all_day">Cả ngày</string>
+    <string name="hestia_calendar_tentative">Chưa xác nhận</string>
+    <string name="hestia_calendar_no_title">(Không có tiêu đề)</string>
+</resources>

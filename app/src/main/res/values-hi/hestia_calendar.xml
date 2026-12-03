@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_calendar_open">कैलेंडर</string>
+    <string name="hestia_calendar_title">कार्यसूची</string>
+    <string name="hestia_calendar_group">समूह</string>
+    <string name="hestia_calendar_truncated">नतीजों की सूची छोटी की गई है, इसलिए कुछ इवेंट नहीं दिखाए गए हैं।</string>
+    <string name="hestia_calendar_empty">कोई आगामी इवेंट नहीं</string>
+    <string name="hestia_calendar_disabled">hestia में कैलेंडर बंद हैं</string>
+    <string name="hestia_calendar_unavailable">कैलेंडर अभी उपलब्ध नहीं हैं</string>
+    <string name="hestia_calendar_failed">कार्यसूची लोड नहीं हो सकी</string>
+    <string name="hestia_calendar_today">आज</string>
+    <string name="hestia_calendar_tomorrow">कल</string>
+    <string name="hestia_calendar_all_day">पूरे दिन</string>
+    <string name="hestia_calendar_tentative">अपुष्ट</string>
+    <string name="hestia_calendar_no_title">(कोई शीर्षक नहीं)</string>
+</resources>
