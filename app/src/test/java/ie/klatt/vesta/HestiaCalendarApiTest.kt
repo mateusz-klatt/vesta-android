@@ -54,7 +54,11 @@ class HestiaCalendarApiTest {
     @Test
     fun absentFeatureDoesNotProbeCapabilitiesAndLegacyAdvertisedCalendarUsesKnownRole() = runTest {
         val featureReplies = listOf(
+            HestiaResponse(401),
+            HestiaResponse(403),
             HestiaResponse(404),
+            HestiaResponse(405),
+            HestiaResponse(501),
             HestiaResponse(200, """{"auth_contract":2,"features":["capabilities"]}"""),
             HestiaResponse(200, """{"auth_contract":1,"features":["calendar_instances"]}"""),
             HestiaResponse(200, """{"auth_contract":"2","features":["calendar_instances"]}"""),

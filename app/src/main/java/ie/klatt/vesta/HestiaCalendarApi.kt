@@ -25,8 +25,8 @@ internal class HestiaCalendarApi(private val transport: HestiaTransport = HttpsH
         }
 
         val featuresResponse = transport.execute(HestiaRequest(origin, "GET", "/api/auth/features"))
-        // Earlier Hestia releases have no public feature endpoint.
-        if (featuresResponse.status == HttpURLConnection.HTTP_NOT_FOUND) return false
+        // Legacy Hestia can reject an unknown public route before resolving it.
+        if (featuresResponse.status in LegacyFeatureStatuses) return false
         val featureDocument = featuresResponse.json()
         val contract = (featureDocument["auth_contract"] as? JsonPrimitive)
             ?.takeUnless { it.isString }?.intOrNull ?: return false
@@ -67,6 +67,16 @@ internal class HestiaCalendarApi(private val transport: HestiaTransport = HttpsH
         val page = HestiaAgendaPage.decode(response.json())
             ?: throw HestiaFailure(HestiaFailureKind.InvalidResponse)
         return HestiaCalendarResult.Page(page)
+    }
+
+    private companion object {
+        val LegacyFeatureStatuses = setOf(
+            HttpURLConnection.HTTP_UNAUTHORIZED,
+            HttpURLConnection.HTTP_FORBIDDEN,
+            HttpURLConnection.HTTP_NOT_FOUND,
+            HttpURLConnection.HTTP_BAD_METHOD,
+            HttpURLConnection.HTTP_NOT_IMPLEMENTED,
+        )
     }
 }
 
