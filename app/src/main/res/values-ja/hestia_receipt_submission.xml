@@ -26,10 +26,10 @@
     <string name="hestia_submission_back_to_text">テキストに戻る</string>
     <string name="hestia_submission_saved">レシートを保存しました</string>
     <string name="hestia_submission_changed">レシートが別の場所で変更されました</string>
-    <string name="hestia_submission_missing">下書きはもう存在しません</string>
     <string name="hestia_submission_access">この機能を使用する権限がありません。</string>
     <string name="hestia_submission_rejected">サーバーはこのレシートを受け付けられませんでした。</string>
     <string name="hestia_submission_uncertain">レシートはすでに保存されている可能性があります。再試行する前にHestiaで確認してください。</string>
     <string name="hestia_submission_scan">レシートをスキャン</string>
     <string name="hestia_submission_paste">テキストをペースト</string>
+    <string name="hestia_submission_draft_uncertain">下書きがすでに作成されている可能性があります。読み取り直す前に、Hestiaで下書きを確認してください。</string>
 </resources>

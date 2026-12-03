@@ -26,10 +26,10 @@
     <string name="hestia_submission_back_to_text">Tilbage til tekst</string>
     <string name="hestia_submission_saved">Kvittering gemt</string>
     <string name="hestia_submission_changed">Kvitteringen er ændret et andet sted</string>
-    <string name="hestia_submission_missing">Kladden findes ikke længere</string>
     <string name="hestia_submission_access">Du har ikke tilladelse til at bruge denne funktion.</string>
     <string name="hestia_submission_rejected">Serveren kunne ikke acceptere denne kvittering.</string>
     <string name="hestia_submission_uncertain">Kvitteringen er muligvis allerede gemt. Tjek i Hestia, før du prøver igen.</string>
     <string name="hestia_submission_scan">Scan kvittering</string>
     <string name="hestia_submission_paste">Indsæt tekst</string>
+    <string name="hestia_submission_draft_uncertain">Der findes muligvis allerede en kladde. Tjek dine kladder i Hestia, før du læser igen.</string>
 </resources>

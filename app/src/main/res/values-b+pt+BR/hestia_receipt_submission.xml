@@ -26,10 +26,10 @@
     <string name="hestia_submission_back_to_text">Voltar ao texto</string>
     <string name="hestia_submission_saved">Recibo salvo</string>
     <string name="hestia_submission_changed">O recibo foi alterado em outro lugar</string>
-    <string name="hestia_submission_missing">O rascunho não existe mais</string>
     <string name="hestia_submission_access">Você não tem permissão para usar este recurso.</string>
     <string name="hestia_submission_rejected">O servidor não pôde aceitar este recibo.</string>
     <string name="hestia_submission_uncertain">O recibo talvez já tenha sido salvo. Verifique na Hestia antes de tentar novamente.</string>
     <string name="hestia_submission_scan">Escanear recibo</string>
     <string name="hestia_submission_paste">Colar texto</string>
+    <string name="hestia_submission_draft_uncertain">Pode ser que um rascunho já exista. Confira seus rascunhos na Hestia antes de ler o recibo novamente.</string>
 </resources>

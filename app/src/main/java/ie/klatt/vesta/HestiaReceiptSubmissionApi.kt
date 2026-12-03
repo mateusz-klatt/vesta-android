@@ -8,6 +8,8 @@ import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -99,8 +101,14 @@ internal class HestiaReceiptDraft internal constructor(
     internal val binding: Any,
 )
 
-/** Failures stay status-only because the shared transport does not read receipt error bodies. */
-internal class HestiaReceiptWriteFailure(val status: Int) : Exception("Hestia receipt request failed (HTTP $status)")
+internal enum class HestiaReceiptWriteCode { ReceiptNotFound }
+
+internal class HestiaReceiptWriteFailure(
+    val status: Int,
+    val code: HestiaReceiptWriteCode? = null,
+) : Exception("Hestia receipt request failed (HTTP $status)") {
+    val draftMissing: Boolean get() = status == HttpURLConnection.HTTP_NOT_FOUND && code == HestiaReceiptWriteCode.ReceiptNotFound
+}
 
 /** A write flow bound to one live installation session and one scoped receipt credential. */
 internal class HestiaReceiptSubmissionApi(
@@ -186,7 +194,10 @@ internal class HestiaReceiptSubmissionApi(
         requireCurrent()
         // Confirm uses the server's receipt ID and expected version. A 409 may
         // mean an earlier attempt succeeded or the draft changed elsewhere.
-        if (response.status != HttpURLConnection.HTTP_OK) throw HestiaReceiptWriteFailure(response.status)
+        if (response.status != HttpURLConnection.HTTP_OK) {
+            val code = if (operation == "delete") response.readDeletionCode() else null
+            throw HestiaReceiptWriteFailure(response.status, code)
+        }
         return response.json()
     }
 
@@ -203,6 +214,7 @@ internal class HestiaReceiptSubmissionApi(
         private const val MaxParseBodyBytes = 48 * 1024
         private const val MaxConfirmBodyBytes = 128 * 1024
         private const val MaxDeleteBodyBytes = 16 * 1024
+        private const val MaxDeleteErrorBytes = 4 * 1024
         private val ReceiptTime = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
         private val ReceiptId = Regex("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
@@ -211,6 +223,19 @@ internal class HestiaReceiptSubmissionApi(
 
         private fun JsonObject.receiptVersion(): Int = (get("version") as? JsonPrimitive)
             ?.takeUnless { it.isString }?.intOrNull?.takeIf { it > 0 } ?: invalidReceiptReply()
+
+        private fun HestiaResponse.readDeletionCode(): HestiaReceiptWriteCode? {
+            if (status != HttpURLConnection.HTTP_NOT_FOUND || body.length !in 1..MaxDeleteErrorBytes ||
+                body.encodeToByteArray().size > MaxDeleteErrorBytes) return null
+            val error = try {
+                Json.parseToJsonElement(body) as? JsonObject ?: return null
+            } catch (_: SerializationException) {
+                return null
+            }
+            return HestiaReceiptWriteCode.ReceiptNotFound.takeIf {
+                error["ok"] == JsonPrimitive(false) && error["error"] == JsonPrimitive("budget_receipt_not_found")
+            }
+        }
 
         private fun invalidReceiptReply(): Nothing = throw HestiaFailure(HestiaFailureKind.InvalidResponse)
     }

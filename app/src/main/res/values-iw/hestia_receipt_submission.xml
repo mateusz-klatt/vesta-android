@@ -26,10 +26,10 @@
     <string name="hestia_submission_back_to_text">חזרה לטקסט</string>
     <string name="hestia_submission_saved">הקבלה נשמרה</string>
     <string name="hestia_submission_changed">הקבלה שונתה במקום אחר</string>
-    <string name="hestia_submission_missing">הטיוטה כבר לא קיימת</string>
     <string name="hestia_submission_access">אין לך הרשאה להשתמש בתכונה הזו.</string>
     <string name="hestia_submission_rejected">השרת לא הצליח לקבל את הקבלה הזאת.</string>
     <string name="hestia_submission_uncertain">ייתכן שהקבלה כבר נשמרה. יש לבדוק ב־Hestia לפני שמנסים שוב.</string>
     <string name="hestia_submission_scan">סרוק קבלה</string>
     <string name="hestia_submission_paste">הדבק טקסט</string>
+    <string name="hestia_submission_draft_uncertain">ייתכן שכבר נוצרה טיוטה. יש לבדוק את הטיוטות ב־Hestia לפני קריאה נוספת.</string>
 </resources>

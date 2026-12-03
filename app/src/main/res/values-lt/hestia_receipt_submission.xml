@@ -26,10 +26,10 @@
     <string name="hestia_submission_back_to_text">Grįžti prie teksto</string>
     <string name="hestia_submission_saved">Kvitas išsaugotas</string>
     <string name="hestia_submission_changed">Kvitas pakeistas kitoje vietoje</string>
-    <string name="hestia_submission_missing">Juodraštis nebeegzistuoja</string>
     <string name="hestia_submission_access">Neturite leidimo naudoti šią funkciją.</string>
     <string name="hestia_submission_rejected">Serveris negalėjo priimti šio kvito.</string>
     <string name="hestia_submission_uncertain">Kvitas galbūt jau išsaugotas. Prieš bandydami dar kartą, patikrinkite programoje „Hestia“.</string>
     <string name="hestia_submission_scan">Nuskenuoti kvitą</string>
     <string name="hestia_submission_paste">Įklijuoti tekstą</string>
+    <string name="hestia_submission_draft_uncertain">Juodraštis galbūt jau sukurtas. Prieš nuskaitydami kvitą iš naujo, patikrinkite juodraščius programoje „Hestia“.</string>
 </resources>

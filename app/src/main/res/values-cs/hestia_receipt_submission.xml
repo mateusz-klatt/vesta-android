@@ -26,10 +26,10 @@
     <string name="hestia_submission_back_to_text">Zpět k textu</string>
     <string name="hestia_submission_saved">Účtenka byla uložena</string>
     <string name="hestia_submission_changed">Účtenka byla změněna jinde</string>
-    <string name="hestia_submission_missing">Koncept už neexistuje</string>
     <string name="hestia_submission_access">Nemáte oprávnění používat tuto funkci.</string>
     <string name="hestia_submission_rejected">Server nemohl tuto účtenku přijmout.</string>
     <string name="hestia_submission_uncertain">Účtenka už možná byla uložena. Než to zkusíte znovu, zkontrolujte ji v Hestii.</string>
     <string name="hestia_submission_scan">Naskenovat účtenku</string>
     <string name="hestia_submission_paste">Vložit text</string>
+    <string name="hestia_submission_draft_uncertain">Koncept už možná existuje. Před dalším čtením zkontrolujte své koncepty v Hestii.</string>
 </resources>

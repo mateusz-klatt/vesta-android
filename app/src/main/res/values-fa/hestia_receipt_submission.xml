@@ -26,10 +26,10 @@
     <string name="hestia_submission_back_to_text">بازگشت به متن</string>
     <string name="hestia_submission_saved">رسید ذخیره شد</string>
     <string name="hestia_submission_changed">رسید در جای دیگری تغییر کرده است</string>
-    <string name="hestia_submission_missing">پیش‌نویس دیگر وجود ندارد</string>
     <string name="hestia_submission_access">اجازهٔ استفاده از این قابلیت را ندارید.</string>
     <string name="hestia_submission_rejected">سرور نتوانست این رسید را بپذیرد.</string>
     <string name="hestia_submission_uncertain">ممکن است رسید قبلاً ذخیره شده باشد. پیش از تلاش دوباره، Hestia را بررسی کنید.</string>
     <string name="hestia_submission_scan">اسکن رسید</string>
     <string name="hestia_submission_paste">چسباندن متن</string>
+    <string name="hestia_submission_draft_uncertain">ممکن است پیش‌نویس از قبل ایجاد شده باشد. پیش از خواندن دوباره، پیش‌نویس‌ها را در Hestia بررسی کنید.</string>
 </resources>

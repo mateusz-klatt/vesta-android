@@ -31,11 +31,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,23 +53,23 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun HestiaReceiptSubmissionScreen(store: HestiaReceiptSubmissionStore, onClose: () -> Unit) {
     val ui by store.ui.collectAsState()
-    val scope = rememberCoroutineScope()
-    val requestClose: () -> Unit = { scope.launch { if (store.close()) onClose() } }
+    LaunchedEffect(store, ui.closed) {
+        if (store.ui.value.closed) onClose()
+    }
     val finished = ui.page is HestiaReceiptSubmissionPage.Saved || ui.page is HestiaReceiptSubmissionPage.Stopped
-    BackHandler { if (!ui.busy) requestClose() }
+    BackHandler { if (!ui.busy) store.close() }
 
     Scaffold(topBar = {
         TopAppBar(
             title = { Text(stringResource(R.string.hestia_submission_title)) },
             actions = {
                 val label = if (finished) R.string.display_settings_done else R.string.hestia_pairing_cancel
-                TextButton(enabled = !ui.busy, onClick = requestClose) { Text(stringResource(label)) }
+                TextButton(enabled = !ui.busy, onClick = { store.close() }) { Text(stringResource(label)) }
             },
         )
     }) { insets ->
@@ -99,7 +99,7 @@ internal fun HestiaReceiptSubmissionScreen(store: HestiaReceiptSubmissionStore, 
                         item {
                             Button(
                                 enabled = !ui.busy && page.text.isNotBlank(),
-                                onClick = { scope.launch { store.readText() } },
+                                onClick = { store.readText() },
                             ) { Text(stringResource(R.string.hestia_submission_read)) }
                         }
                     }
@@ -123,9 +123,9 @@ internal fun HestiaReceiptSubmissionScreen(store: HestiaReceiptSubmissionStore, 
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(
                                     enabled = !ui.busy && page.fields.confirmation() != null,
-                                    onClick = { scope.launch { store.save() } },
+                                    onClick = { store.save() },
                                 ) { Text(stringResource(R.string.hestia_submission_save)) }
-                                TextButton(enabled = !ui.busy, onClick = { scope.launch { store.backToText() } }) {
+                                TextButton(enabled = !ui.busy, onClick = { store.backToText() }) {
                                     Text(stringResource(R.string.hestia_submission_back_to_text))
                                 }
                             }

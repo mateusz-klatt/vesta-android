@@ -26,10 +26,10 @@
     <string name="hestia_submission_back_to_text">Zurück zum Text</string>
     <string name="hestia_submission_saved">Beleg gespeichert</string>
     <string name="hestia_submission_changed">Beleg wurde an anderer Stelle geändert</string>
-    <string name="hestia_submission_missing">Entwurf ist nicht mehr vorhanden</string>
     <string name="hestia_submission_access">Du hast keine Berechtigung, diese Funktion zu nutzen.</string>
     <string name="hestia_submission_rejected">Der Server konnte diesen Beleg nicht akzeptieren.</string>
     <string name="hestia_submission_uncertain">Der Beleg wurde möglicherweise bereits gespeichert. Prüfe in Hestia nach, bevor du es erneut versuchst.</string>
     <string name="hestia_submission_scan">Beleg scannen</string>
     <string name="hestia_submission_paste">Text einfügen</string>
+    <string name="hestia_submission_draft_uncertain">Ein Entwurf wurde möglicherweise bereits erstellt. Prüfe deine Entwürfe in Hestia, bevor du den Beleg erneut einliest.</string>
 </resources>

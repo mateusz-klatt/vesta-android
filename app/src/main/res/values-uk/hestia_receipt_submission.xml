@@ -26,10 +26,10 @@
     <string name="hestia_submission_back_to_text">Назад до тексту</string>
     <string name="hestia_submission_saved">Чек збережено</string>
     <string name="hestia_submission_changed">Чек змінено в іншому місці</string>
-    <string name="hestia_submission_missing">Чернетки більше не існує</string>
     <string name="hestia_submission_access">У вас немає дозволу на використання цієї функції.</string>
     <string name="hestia_submission_rejected">Сервер не зміг прийняти цей чек.</string>
     <string name="hestia_submission_uncertain">Можливо, чек уже збережено. Перевірте в Hestia, перш ніж повторити спробу.</string>
     <string name="hestia_submission_scan">Відсканувати чек</string>
     <string name="hestia_submission_paste">Вставити текст</string>
+    <string name="hestia_submission_draft_uncertain">Можливо, чернетку вже створено. Перш ніж зчитувати чек повторно, перевірте чернетки в Hestia.</string>
 </resources>

@@ -26,10 +26,10 @@
     <string name="hestia_submission_back_to_text">Înapoi la text</string>
     <string name="hestia_submission_saved">Bon salvat</string>
     <string name="hestia_submission_changed">Bonul a fost modificat în altă parte</string>
-    <string name="hestia_submission_missing">Ciorna nu mai există</string>
     <string name="hestia_submission_access">Nu ai permisiunea de a folosi această funcție.</string>
     <string name="hestia_submission_rejected">Serverul nu a putut accepta acest bon.</string>
     <string name="hestia_submission_uncertain">Este posibil ca bonul să fi fost deja salvat. Verifică în Hestia înainte de a încerca din nou.</string>
     <string name="hestia_submission_scan">Scanează bonul</string>
     <string name="hestia_submission_paste">Lipește textul</string>
+    <string name="hestia_submission_draft_uncertain">Este posibil să existe deja o schiță. Verifică schițele în Hestia înainte de a citi din nou bonul.</string>
 </resources>

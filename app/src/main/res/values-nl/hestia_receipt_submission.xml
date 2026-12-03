@@ -26,10 +26,10 @@
     <string name="hestia_submission_back_to_text">Terug naar tekst</string>
     <string name="hestia_submission_saved">Bon bewaard</string>
     <string name="hestia_submission_changed">Bon is elders gewijzigd</string>
-    <string name="hestia_submission_missing">Concept bestaat niet meer</string>
     <string name="hestia_submission_access">Je hebt geen toestemming om deze functie te gebruiken.</string>
     <string name="hestia_submission_rejected">De server kon deze bon niet accepteren.</string>
     <string name="hestia_submission_uncertain">De bon is mogelijk al opgeslagen. Controleer dit in Hestia voordat je het opnieuw probeert.</string>
     <string name="hestia_submission_scan">Bon scannen</string>
     <string name="hestia_submission_paste">Plak tekst</string>
+    <string name="hestia_submission_draft_uncertain">Er bestaat mogelijk al een concept. Controleer je concepten in Hestia voordat je de bon opnieuw leest.</string>
 </resources>

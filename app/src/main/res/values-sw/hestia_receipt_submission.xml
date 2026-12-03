@@ -26,10 +26,10 @@
     <string name="hestia_submission_back_to_text">Rudi kwenye maandishi</string>
     <string name="hestia_submission_saved">Risiti imehifadhiwa</string>
     <string name="hestia_submission_changed">Risiti imebadilishwa sehemu nyingine</string>
-    <string name="hestia_submission_missing">Rasimu haipo tena</string>
     <string name="hestia_submission_access">Huna ruhusa ya kutumia kipengele hiki.</string>
     <string name="hestia_submission_rejected">Seva haikuweza kukubali risiti hii.</string>
     <string name="hestia_submission_uncertain">Huenda risiti tayari imehifadhiwa. Angalia katika Hestia kabla ya kujaribu tena.</string>
     <string name="hestia_submission_scan">Skani risiti</string>
     <string name="hestia_submission_paste">Bandika maandishi</string>
+    <string name="hestia_submission_draft_uncertain">Huenda rasimu tayari ipo. Angalia rasimu zako katika Hestia kabla ya kusoma risiti tena.</string>
 </resources>

@@ -26,10 +26,10 @@
     <string name="hestia_submission_back_to_text">Tillbaka till texten</string>
     <string name="hestia_submission_saved">Kvitto sparat</string>
     <string name="hestia_submission_changed">Kvittot har ändrats någon annanstans</string>
-    <string name="hestia_submission_missing">Utkastet finns inte längre</string>
     <string name="hestia_submission_access">Du har inte behörighet att använda den här funktionen.</string>
     <string name="hestia_submission_rejected">Servern kunde inte ta emot det här kvittot.</string>
     <string name="hestia_submission_uncertain">Kvittot kan redan ha sparats. Kontrollera i Hestia innan du försöker igen.</string>
     <string name="hestia_submission_scan">Skanna kvitto</string>
     <string name="hestia_submission_paste">Klistra in text</string>
+    <string name="hestia_submission_draft_uncertain">Ett utkast kan redan finnas. Kontrollera dina utkast i Hestia innan du läser in kvittot på nytt.</string>
 </resources>

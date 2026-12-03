@@ -26,10 +26,10 @@
     <string name="hestia_submission_back_to_text">Kembali ke teks</string>
     <string name="hestia_submission_saved">Struk disimpan</string>
     <string name="hestia_submission_changed">Struk diubah di tempat lain</string>
-    <string name="hestia_submission_missing">Draf tidak ada lagi</string>
     <string name="hestia_submission_access">Anda tidak memiliki izin untuk menggunakan fitur ini.</string>
     <string name="hestia_submission_rejected">Server tidak dapat menerima struk ini.</string>
     <string name="hestia_submission_uncertain">Struk mungkin sudah tersimpan. Periksa di Hestia sebelum mencoba lagi.</string>
     <string name="hestia_submission_scan">Pindai struk</string>
     <string name="hestia_submission_paste">Tempel teks</string>
+    <string name="hestia_submission_draft_uncertain">Draf mungkin sudah dibuat. Periksa draf Anda di Hestia sebelum membaca ulang struk.</string>
 </resources>

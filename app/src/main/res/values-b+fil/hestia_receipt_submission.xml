@@ -26,10 +26,10 @@
     <string name="hestia_submission_back_to_text">Bumalik sa teksto</string>
     <string name="hestia_submission_saved">Nai-save ang resibo</string>
     <string name="hestia_submission_changed">Nabago ang resibo sa ibang lugar</string>
-    <string name="hestia_submission_missing">Wala na ang draft</string>
     <string name="hestia_submission_access">Wala kang pahintulot na gamitin ang feature na ito.</string>
     <string name="hestia_submission_rejected">Hindi matanggap ng server ang resibong ito.</string>
     <string name="hestia_submission_uncertain">Maaaring na-save na ang resibo. Tingnan muna sa Hestia bago subukang muli.</string>
     <string name="hestia_submission_scan">I-scan ang resibo</string>
     <string name="hestia_submission_paste">Idikit ang teksto</string>
+    <string name="hestia_submission_draft_uncertain">Maaaring may draft na. Tingnan ang mga draft mo sa Hestia bago basahin ulit ang resibo.</string>
 </resources>

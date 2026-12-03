@@ -5,8 +5,10 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -82,11 +84,13 @@ internal data class HestiaReceiptSubmissionUi(
     val page: HestiaReceiptSubmissionPage,
     val busy: Boolean = false,
     @param:StringRes val issue: Int? = null,
+    val closed: Boolean = false,
 )
 
 /** An in-memory editor for one scoped receipt. The host drops it when the live access changes. */
 internal class HestiaReceiptSubmissionStore(
     private val api: HestiaReceiptSubmissionApi,
+    private val requests: CoroutineScope,
     initialText: String = "",
     private val source: HestiaReceiptTextSource = HestiaReceiptTextSource.Paste,
 ) {
@@ -109,7 +113,7 @@ internal class HestiaReceiptSubmissionStore(
         if (!current.busy) show(review.copy(fields = review.fields.change()))
     }
 
-    suspend fun readText() = performWrite { page ->
+    fun readText() = performWrite { page ->
         val text = (page as? HestiaReceiptSubmissionPage.Text)?.text ?: return@performWrite
         attempt(page) {
             val draft = api.parseText(text, source)
@@ -124,7 +128,7 @@ internal class HestiaReceiptSubmissionStore(
         }
     }
 
-    suspend fun save() = performWrite { page ->
+    fun save() = performWrite { page ->
         val review = page as? HestiaReceiptSubmissionPage.Review ?: return@performWrite
         val confirmation = review.fields.confirmation() ?: return@performWrite
         attempt(review, WriteKind.Save) {
@@ -134,7 +138,7 @@ internal class HestiaReceiptSubmissionStore(
         }
     }
 
-    suspend fun backToText() = performWrite { page ->
+    fun backToText() = performWrite { page ->
         val review = page as? HestiaReceiptSubmissionPage.Review ?: return@performWrite
         discard(review) {
             show(HestiaReceiptSubmissionPage.Text(previousText))
@@ -142,22 +146,13 @@ internal class HestiaReceiptSubmissionStore(
         }
     }
 
-    /** Returns true when the host can close the route. */
-    suspend fun close(): Boolean {
-        var close = false
-        performWrite { page ->
-            val review = page as? HestiaReceiptSubmissionPage.Review
-            if (review == null) {
-                stop()
-                close = true
-            } else {
-                discard(review) {
-                    stop()
-                    close = true
-                }
-            }
+    fun close() = performWrite { page ->
+        val review = page as? HestiaReceiptSubmissionPage.Review
+        if (review == null) {
+            finishClose()
+        } else {
+            discard(review, ::finishClose)
         }
-        return close
     }
 
     private suspend fun discard(review: HestiaReceiptSubmissionPage.Review, onDiscarded: () -> Unit) {
@@ -165,14 +160,14 @@ internal class HestiaReceiptSubmissionStore(
             try {
                 api.discardDraft(review.draft)
             } catch (failure: HestiaReceiptWriteFailure) {
-                if (failure.status != 404) throw failure
+                if (!failure.draftMissing) throw failure
             }
             onDiscarded()
         }
     }
 
-    private suspend fun performWrite(action: suspend (HestiaReceiptSubmissionPage) -> Unit) {
-        if (!write.tryLock()) return
+    private fun performWrite(action: suspend (HestiaReceiptSubmissionPage) -> Unit) = requests.launch {
+        if (ui.value.closed || !write.tryLock()) return@launch
         try {
             action(ui.value.page)
         } finally {
@@ -194,11 +189,12 @@ internal class HestiaReceiptSubmissionStore(
         } catch (error: HestiaReceiptWriteFailure) {
             when {
                 error.status == 401 || error.status == 403 -> stop(R.string.hestia_submission_access)
-                error.status == 404 && current is HestiaReceiptSubmissionPage.Review -> stop(R.string.hestia_submission_missing)
+                kind == WriteKind.Read && error.status !in DefiniteRejections ->
+                    stop(R.string.hestia_submission_draft_uncertain)
                 kind == WriteKind.Save && error.status !in DefiniteRejections ->
                     stop(R.string.hestia_submission_uncertain)
                 kind == WriteKind.Discard && error.status == 409 -> stop(R.string.hestia_submission_changed)
-                kind == WriteKind.Discard -> stop(R.string.hestia_submission_rejected)
+                kind == WriteKind.Discard -> stop(R.string.hestia_submission_draft_uncertain)
                 else -> show(current, R.string.hestia_submission_rejected)
             }
         } catch (error: HestiaFailure) {
@@ -206,8 +202,7 @@ internal class HestiaReceiptSubmissionStore(
                 HestiaFailureKind.Unauthorized, HestiaFailureKind.Forbidden -> stop(R.string.hestia_submission_access)
                 else -> when (kind) {
                     WriteKind.Save -> stop(R.string.hestia_submission_uncertain)
-                    WriteKind.Discard -> stop(R.string.hestia_submission_rejected)
-                    WriteKind.Read -> show(current, R.string.hestia_submission_rejected)
+                    WriteKind.Read, WriteKind.Discard -> stop(R.string.hestia_submission_draft_uncertain)
                 }
             }
         } catch (_: IllegalArgumentException) {
@@ -222,6 +217,11 @@ internal class HestiaReceiptSubmissionStore(
     private fun stop(@StringRes issue: Int? = null) {
         previousText = ""
         show(HestiaReceiptSubmissionPage.Stopped, issue)
+    }
+
+    private fun finishClose() {
+        previousText = ""
+        mutableUi.value = HestiaReceiptSubmissionUi(HestiaReceiptSubmissionPage.Stopped, closed = true)
     }
 
     private enum class WriteKind { Read, Save, Discard }

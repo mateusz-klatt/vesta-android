@@ -26,10 +26,10 @@
     <string name="hestia_submission_back_to_text">Retour au texte</string>
     <string name="hestia_submission_saved">Ticket enregistré</string>
     <string name="hestia_submission_changed">Le ticket a été modifié ailleurs</string>
-    <string name="hestia_submission_missing">Le brouillon n’existe plus</string>
     <string name="hestia_submission_access">Vous n’avez pas l’autorisation d’utiliser cette fonctionnalité.</string>
     <string name="hestia_submission_rejected">Le serveur n’a pas pu accepter ce ticket.</string>
     <string name="hestia_submission_uncertain">Le ticket a peut-être déjà été enregistré. Vérifiez dans Hestia avant de réessayer.</string>
     <string name="hestia_submission_scan">Scanner le ticket</string>
     <string name="hestia_submission_paste">Coller le texte</string>
+    <string name="hestia_submission_draft_uncertain">Un brouillon existe peut-être déjà. Vérifiez vos brouillons dans Hestia avant de relire le ticket.</string>
 </resources>

@@ -26,10 +26,10 @@
     <string name="hestia_submission_back_to_text">Volver al texto</string>
     <string name="hestia_submission_saved">Ticket guardado</string>
     <string name="hestia_submission_changed">El ticket se ha cambiado en otro lugar</string>
-    <string name="hestia_submission_missing">El borrador ya no existe</string>
     <string name="hestia_submission_access">No tienes permiso para usar esta función.</string>
     <string name="hestia_submission_rejected">El servidor no pudo aceptar este ticket.</string>
     <string name="hestia_submission_uncertain">Es posible que el ticket ya se haya guardado. Compruébalo en Hestia antes de volver a intentarlo.</string>
     <string name="hestia_submission_scan">Escanear ticket</string>
     <string name="hestia_submission_paste">Pegar texto</string>
+    <string name="hestia_submission_draft_uncertain">Puede que ya exista un borrador. Revisa tus borradores en Hestia antes de volver a leer el ticket.</string>
 </resources>

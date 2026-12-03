@@ -26,10 +26,10 @@
     <string name="hestia_submission_back_to_text">返回文字</string>
     <string name="hestia_submission_saved">收據已儲存</string>
     <string name="hestia_submission_changed">收據已在別處更改</string>
-    <string name="hestia_submission_missing">草稿已不存在</string>
     <string name="hestia_submission_access">你沒有使用此功能的權限。</string>
     <string name="hestia_submission_rejected">伺服器無法接受這張收據。</string>
     <string name="hestia_submission_uncertain">收據可能已儲存。請先在 Hestia 查看，再重試。</string>
     <string name="hestia_submission_scan">掃描收據</string>
     <string name="hestia_submission_paste">貼上文字</string>
+    <string name="hestia_submission_draft_uncertain">草稿可能已建立。請先在 Hestia 查看草稿，再重新讀取收據。</string>
 </resources>

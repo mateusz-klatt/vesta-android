@@ -26,10 +26,10 @@
     <string name="hestia_submission_back_to_text">Wróć do tekstu</string>
     <string name="hestia_submission_saved">Paragon zapisany</string>
     <string name="hestia_submission_changed">Paragon zmieniono gdzie indziej</string>
-    <string name="hestia_submission_missing">Szkic już nie istnieje</string>
     <string name="hestia_submission_access">Nie masz uprawnień do korzystania z tej funkcji.</string>
     <string name="hestia_submission_rejected">Serwer nie mógł przyjąć tego paragonu.</string>
     <string name="hestia_submission_uncertain">Paragon mógł już zostać zapisany. Sprawdź w Hestii przed ponowną próbą.</string>
     <string name="hestia_submission_scan">Zeskanuj paragon</string>
     <string name="hestia_submission_paste">Wklej tekst</string>
+    <string name="hestia_submission_draft_uncertain">Szkic mógł już powstać. Sprawdź szkice w Hestii przed ponownym odczytem.</string>
 </resources>

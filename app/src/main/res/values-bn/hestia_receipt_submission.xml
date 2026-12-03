@@ -26,10 +26,10 @@
     <string name="hestia_submission_back_to_text">লেখায় ফিরুন</string>
     <string name="hestia_submission_saved">রসিদ সংরক্ষিত</string>
     <string name="hestia_submission_changed">রসিদটি অন্য জায়গায় পরিবর্তন করা হয়েছে</string>
-    <string name="hestia_submission_missing">খসড়াটি আর নেই</string>
     <string name="hestia_submission_access">এই সুবিধাটি ব্যবহার করার অনুমতি আপনার নেই।</string>
     <string name="hestia_submission_rejected">সার্ভার এই রসিদটি গ্রহণ করতে পারেনি।</string>
     <string name="hestia_submission_uncertain">রসিদটি হয়তো ইতিমধ্যে সেভ হয়েছে। আবার চেষ্টা করার আগে Hestia-তে দেখে নিন।</string>
     <string name="hestia_submission_scan">রসিদ স্ক্যান করুন</string>
     <string name="hestia_submission_paste">লেখা পেস্ট করুন</string>
+    <string name="hestia_submission_draft_uncertain">একটি খসড়া ইতিমধ্যেই তৈরি হয়ে থাকতে পারে। আবার পড়ার আগে Hestia-তে আপনার খসড়াগুলো দেখুন।</string>
 </resources>

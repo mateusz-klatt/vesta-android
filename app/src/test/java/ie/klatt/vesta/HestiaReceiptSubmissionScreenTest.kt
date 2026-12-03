@@ -1,6 +1,7 @@
 package ie.klatt.vesta
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
@@ -11,9 +12,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import java.time.LocalDate
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.async
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
@@ -22,6 +25,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,10 +36,14 @@ import org.robolectric.annotation.Config
 @Config(sdk = [37], qualifiers = "en-rUS-w450dp-h950dp")
 class HestiaReceiptSubmissionScreenTest {
     @get:Rule val compose = createComposeRule()
+    private val requestScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    @After
+    fun cancelRequests() = requestScope.cancel()
 
     @Test
     fun rendersTextAndReceiptFormThenSavesAndCloses() {
-        val fixture = ReceiptSubmissionFixture()
+        val fixture = ReceiptSubmissionFixture(requestScope)
         var closed = false
         compose.setContent {
             MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store) { closed = true } }
@@ -63,7 +71,7 @@ class HestiaReceiptSubmissionScreenTest {
 
     @Test
     fun uncertainConfirmationReplacesReviewWithHestiaCheckNotice() {
-        val fixture = ReceiptSubmissionFixture { action -> if (action == "confirm") HestiaResponse(409) else null }
+        val fixture = ReceiptSubmissionFixture(requestScope) { action -> if (action == "confirm") HestiaResponse(409) else null }
         var closed = false
         compose.setContent {
             MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = { closed = true }) }
@@ -79,6 +87,34 @@ class HestiaReceiptSubmissionScreenTest {
             assertEquals(listOf("parse-text", "confirm"), fixture.actions)
         }
     }
+
+    @Test
+    fun inFlightConfirmationSurvivesDisposalAndRedeliveryToRecreatedScreen() {
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val fixture = ReceiptSubmissionFixture(requestScope) { action ->
+            if (action == "confirm") {
+                entered.complete(Unit)
+                release.await()
+            }
+            null
+        }
+        val visible = mutableStateOf(true)
+        compose.setContent {
+            MaterialTheme { if (visible.value) HestiaReceiptSubmissionScreen(fixture.store) {} }
+        }
+        compose.onNodeWithText("Read receipt").performClick()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Save receipt"))
+        compose.onNodeWithText("Save receipt").performClick()
+        compose.waitUntil(3_000) { entered.isCompleted }
+        compose.runOnIdle { visible.value = false }
+        compose.onNodeWithText("Add receipt").assertDoesNotExist()
+        compose.runOnIdle { release.complete(Unit) }
+        compose.waitUntil(3_000) { fixture.store.ui.value.page == HestiaReceiptSubmissionPage.Saved }
+        compose.runOnIdle { visible.value = true }
+        compose.onNodeWithText("Receipt saved").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(listOf("parse-text", "confirm"), fixture.actions) }
+    }
 }
 
 class HestiaReceiptSubmissionStoreTest {
@@ -86,7 +122,7 @@ class HestiaReceiptSubmissionStoreTest {
     fun readEditsAndSavesOneVersionWhileSecondTapIsIgnored() = runTest {
         val started = CompletableDeferred<Unit>()
         val resume = CompletableDeferred<Unit>()
-        val fixture = ReceiptSubmissionFixture { action ->
+        val fixture = ReceiptSubmissionFixture(this) { action ->
             if (action == "confirm") {
                 started.complete(Unit)
                 resume.await()
@@ -94,7 +130,7 @@ class HestiaReceiptSubmissionStoreTest {
             null
         }
         val store = fixture.store
-        store.readText()
+        store.readText().join()
         val reviewed = store.ui.value.page as HestiaReceiptSubmissionPage.Review
         assertEquals("Fixture shop", reviewed.fields.shop)
         assertEquals(LocalDate.of(2026, 12, 3), reviewed.fields.date)
@@ -102,13 +138,14 @@ class HestiaReceiptSubmissionStoreTest {
         assertEquals(HestiaReceiptPayment.Cash, reviewed.fields.payment)
         assertEquals(listOf(HestiaReceiptReviewLine("Fixture item", "4.50")), reviewed.lines)
         store.editFields { copy(shop = "Reviewed fixture shop", total = "4,50", currency = "pln") }
-        val firstSave = async { store.save() }
+        val firstSave = store.save()
         started.await()
         assertTrue(store.ui.value.busy)
-        store.save()
-        assertFalse(store.close())
+        store.save().join()
+        store.close().join()
+        assertFalse(store.ui.value.closed)
         resume.complete(Unit)
-        firstSave.await()
+        firstSave.join()
         assertEquals(HestiaReceiptSubmissionPage.Saved, store.ui.value.page)
         assertFalse(store.ui.value.busy)
         assertEquals(listOf("parse-text", "confirm"), fixture.actions)
@@ -122,14 +159,15 @@ class HestiaReceiptSubmissionStoreTest {
 
     @Test
     fun backToTextAndCancelDiscardOnlyTheirCurrentDraft() = runTest {
-        val fixture = ReceiptSubmissionFixture()
+        val fixture = ReceiptSubmissionFixture(this)
         val store = fixture.store
-        store.readText()
-        store.backToText()
+        store.readText().join()
+        store.backToText().join()
         assertEquals(HestiaReceiptSubmissionPage.Text("Initial fixture text"), store.ui.value.page)
         store.editText("Updated fixture text")
-        store.readText()
-        assertTrue(store.close())
+        store.readText().join()
+        store.close().join()
+        assertTrue(store.ui.value.closed)
         assertEquals(HestiaReceiptSubmissionPage.Stopped, store.ui.value.page)
         assertEquals(listOf("parse-text", "delete", "parse-text", "delete"), fixture.actions)
         fixture.requests.filter { it.path.endsWith("/delete") }.forEach { request ->
@@ -140,18 +178,19 @@ class HestiaReceiptSubmissionStoreTest {
     @Test
     fun conflictOrLostReplyBlocksRepeatSaveAndDiscard() = runTest {
         for (failWithNetwork in listOf(false, true)) {
-            val fixture = ReceiptSubmissionFixture { action ->
+            val fixture = ReceiptSubmissionFixture(this) { action ->
                 if (action != "confirm") null else if (failWithNetwork) throw HestiaFailure(HestiaFailureKind.Network)
                 else HestiaResponse(409)
             }
             val store = fixture.store
-            store.readText()
-            store.save()
+            store.readText().join()
+            store.save().join()
             assertEquals(HestiaReceiptSubmissionPage.Stopped, store.ui.value.page)
             assertEquals(R.string.hestia_submission_uncertain, store.ui.value.issue)
-            store.save()
-            store.backToText()
-            assertTrue(store.close())
+            store.save().join()
+            store.backToText().join()
+            store.close().join()
+            assertTrue(store.ui.value.closed)
             assertEquals(listOf("parse-text", "confirm"), fixture.actions)
         }
     }
@@ -159,59 +198,100 @@ class HestiaReceiptSubmissionStoreTest {
     @Test
     fun expiredPermissionErasesReviewAndInvalidFieldsNeverSendConfirmation() = runTest {
         lateinit var fixture: ReceiptSubmissionFixture
-        fixture = ReceiptSubmissionFixture { action ->
+        fixture = ReceiptSubmissionFixture(this) { action ->
             if (action == "confirm") fixture.current = false
             null
         }
         val store = fixture.store
-        store.readText()
+        store.readText().join()
         store.editFields { copy(taxNumber = "111", total = "0") }
-        store.save()
+        store.save().join()
         assertEquals(listOf("parse-text"), fixture.actions)
         store.editFields { copy(taxNumber = "", total = "4.50") }
-        assertTrue(runCatching { store.save() }.exceptionOrNull() is CancellationException)
+        val canceled = store.save()
+        canceled.join()
+        assertTrue(canceled.isCancelled)
         assertEquals(HestiaReceiptSubmissionPage.Stopped, store.ui.value.page)
         assertEquals(R.string.hestia_submission_access, store.ui.value.issue)
-        store.save()
+        store.save().join()
         assertEquals(listOf("parse-text", "confirm"), fixture.actions)
     }
 
     @Test
-    fun definiteRejectionAllowsEditingWhereDeniedOrMissingDraftClearsReview() = runTest {
+    fun definiteRejectionAllowsEditingWhereDeniedOrAmbiguousReplyClearsReview() = runTest {
         val outcomes = mapOf(
             400 to R.string.hestia_submission_rejected,
             401 to R.string.hestia_submission_access,
-            404 to R.string.hestia_submission_missing,
+            404 to R.string.hestia_submission_uncertain,
         )
         for ((status, issue) in outcomes) {
-            val fixture = ReceiptSubmissionFixture { action -> if (action == "confirm") HestiaResponse(status) else null }
+            val fixture = ReceiptSubmissionFixture(this) { action -> if (action == "confirm") HestiaResponse(status) else null }
             val store = fixture.store
-            store.readText()
-            store.save()
+            store.readText().join()
+            store.save().join()
             assertEquals(issue, store.ui.value.issue)
             assertEquals(status == 400, store.ui.value.page is HestiaReceiptSubmissionPage.Review)
         }
     }
 
     @Test
-    fun discardOfExpiredDraftReturnsToTextAndChangedDraftRemainsUntouched() = runTest {
-        for (status in listOf(404, 409, 503)) {
-            val fixture = ReceiptSubmissionFixture { action -> if (action == "delete") HestiaResponse(status) else null }
+    fun onlyAConfirmedMissingDraftAllowsNewTextAfterADeletionDenial() = runTest {
+        val outcomes = listOf(
+            DeleteOutcome(404, """{"ok":false,"error":"budget_receipt_not_found"}""", null),
+            DeleteOutcome(404, """{"ok":false,"error":"budget_receipts_disabled"}""", R.string.hestia_submission_draft_uncertain),
+            DeleteOutcome(404, "Not found", R.string.hestia_submission_draft_uncertain),
+            DeleteOutcome(404, """{"ok":true,"error":"budget_receipt_not_found"}""", R.string.hestia_submission_draft_uncertain),
+            DeleteOutcome(409, "", R.string.hestia_submission_changed),
+            DeleteOutcome(503, "", R.string.hestia_submission_draft_uncertain),
+        )
+        for ((status, body, issue) in outcomes) {
+            val fixture = ReceiptSubmissionFixture(this) { action ->
+                if (action == "delete") HestiaResponse(status, body) else null
+            }
             val store = fixture.store
-            store.readText()
-            store.backToText()
+            store.readText().join()
+            store.backToText().join()
             val ui = store.ui.value
-            when (status) {
-                404 -> assertEquals(HestiaReceiptSubmissionPage.Text("Initial fixture text"), ui.page)
-                409 -> assertEquals(R.string.hestia_submission_changed, ui.issue)
-                503 -> assertEquals(R.string.hestia_submission_rejected, ui.issue)
+            if (issue == null) {
+                assertEquals(HestiaReceiptSubmissionPage.Text("Initial fixture text"), ui.page)
+            } else {
+                assertEquals(HestiaReceiptSubmissionPage.Stopped, ui.page)
+                assertEquals(issue, ui.issue)
+                store.readText().join()
             }
             assertEquals(listOf("parse-text", "delete"), fixture.actions)
         }
     }
+
+    @Test
+    fun networkMalformedAndServerErrorsBlockASecondDraftWhileKnownRejectionCanBeFixed() = runTest {
+        val outcomes = listOf<() -> HestiaResponse>(
+            { throw HestiaFailure(HestiaFailureKind.Network) },
+            { HestiaResponse(200, """{"draft":{"status":"draft"}}""") },
+            { HestiaResponse(503) },
+        )
+        for (response in outcomes) {
+            val fixture = ReceiptSubmissionFixture(this) { action -> if (action == "parse-text") response() else null }
+            val store = fixture.store
+            store.readText().join()
+            assertEquals(HestiaReceiptSubmissionPage.Stopped, store.ui.value.page)
+            assertEquals(R.string.hestia_submission_draft_uncertain, store.ui.value.issue)
+            store.editText("Changed text")
+            store.readText().join()
+            store.close().join()
+            assertTrue(store.ui.value.closed)
+            assertEquals(listOf("parse-text"), fixture.actions)
+        }
+        val fixture = ReceiptSubmissionFixture(this) { action -> if (action == "parse-text") HestiaResponse(400) else null }
+        fixture.store.readText().join()
+        assertEquals(HestiaReceiptSubmissionPage.Text("Initial fixture text"), fixture.store.ui.value.page)
+        assertEquals(R.string.hestia_submission_rejected, fixture.store.ui.value.issue)
+    }
+
+    private data class DeleteOutcome(val status: Int, val body: String, val issue: Int?)
 }
 
-private class ReceiptSubmissionFixture(override: suspend (String) -> HestiaResponse? = { null }) {
+private class ReceiptSubmissionFixture(requestsScope: CoroutineScope, override: suspend (String) -> HestiaResponse? = { null }) {
     private val receiptId = "11111111-2222-4333-8444-555555555555"
     val requests = mutableListOf<HestiaRequest>()
     val actions get() = requests.map { it.path.substringAfterLast('/') }
@@ -243,5 +323,5 @@ private class ReceiptSubmissionFixture(override: suspend (String) -> HestiaRespo
             else -> error("Unexpected route")
         }
     }
-    val store = HestiaReceiptSubmissionStore(api, "Initial fixture text", HestiaReceiptTextSource.LocalOcr)
+    val store = HestiaReceiptSubmissionStore(api, requestsScope, "Initial fixture text", HestiaReceiptTextSource.LocalOcr)
 }

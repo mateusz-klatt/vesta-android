@@ -26,10 +26,10 @@
     <string name="hestia_submission_back_to_text">စာသားသို့ပြန်သွားရန်</string>
     <string name="hestia_submission_saved">ပြေစာသိမ်းဆည်းပြီး</string>
     <string name="hestia_submission_changed">ပြေစာကို အခြားနေရာတွင် ပြောင်းလဲထားသည်</string>
-    <string name="hestia_submission_missing">မူကြမ်းမရှိတော့ပါ</string>
     <string name="hestia_submission_access">ဤလုပ်ဆောင်ချက်ကို အသုံးပြုခွင့်မရှိပါ။</string>
     <string name="hestia_submission_rejected">ဆာဗာသည် ဤပြေစာကို လက်ခံနိုင်ခြင်းမရှိပါ။</string>
     <string name="hestia_submission_uncertain">ပြေစာကို သိမ်းပြီးသား ဖြစ်နိုင်ပါသည်။ ထပ်မံမကြိုးစားမီ Hestia တွင် စစ်ဆေးပါ။</string>
     <string name="hestia_submission_scan">ပြေစာစကင်န်ဖတ်ရန်</string>
     <string name="hestia_submission_paste">စာသားကူးထည့်ရန်</string>
+    <string name="hestia_submission_draft_uncertain">မူကြမ်း ဖန်တီးပြီးသား ဖြစ်နိုင်ပါသည်။ ပြေစာကို ထပ်မဖတ်မီ Hestia ရှိ သင့်မူကြမ်းများကို စစ်ဆေးပါ။</string>
 </resources>

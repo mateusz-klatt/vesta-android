@@ -26,10 +26,10 @@
     <string name="hestia_submission_back_to_text">Torna al testo</string>
     <string name="hestia_submission_saved">Scontrino salvato</string>
     <string name="hestia_submission_changed">Lo scontrino è stato modificato altrove</string>
-    <string name="hestia_submission_missing">La bozza non esiste più</string>
     <string name="hestia_submission_access">Non hai il permesso di usare questa funzione.</string>
     <string name="hestia_submission_rejected">Il server non ha potuto accettare questo scontrino.</string>
     <string name="hestia_submission_uncertain">Lo scontrino potrebbe essere già stato salvato. Controlla in Hestia prima di riprovare.</string>
     <string name="hestia_submission_scan">Scansiona scontrino</string>
     <string name="hestia_submission_paste">Incolla testo</string>
+    <string name="hestia_submission_draft_uncertain">Potrebbe già esserci una bozza. Controlla le bozze in Hestia prima di rileggere lo scontrino.</string>
 </resources>

@@ -26,10 +26,10 @@
     <string name="hestia_submission_back_to_text">Metne dön</string>
     <string name="hestia_submission_saved">Fiş kaydedildi</string>
     <string name="hestia_submission_changed">Fiş başka bir yerde değiştirildi</string>
-    <string name="hestia_submission_missing">Taslak artık yok</string>
     <string name="hestia_submission_access">Bu özelliği kullanma izniniz yok.</string>
     <string name="hestia_submission_rejected">Sunucu bu fişi kabul edemedi.</string>
     <string name="hestia_submission_uncertain">Fiş zaten kaydedilmiş olabilir. Tekrar denemeden önce Hestia’dan kontrol edin.</string>
     <string name="hestia_submission_scan">Fişi tara</string>
     <string name="hestia_submission_paste">Metni yapıştır</string>
+    <string name="hestia_submission_draft_uncertain">Taslak oluşturulmuş olabilir. Fişi yeniden okumadan önce Hestia’daki taslaklarınızı kontrol edin.</string>
 </resources>

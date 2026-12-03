@@ -26,10 +26,10 @@
     <string name="hestia_submission_back_to_text">Ar ais chuig an téacs</string>
     <string name="hestia_submission_saved">Sábháladh an admháil</string>
     <string name="hestia_submission_changed">Athraíodh an admháil in áit eile</string>
-    <string name="hestia_submission_missing">Níl an dréacht ann a thuilleadh</string>
     <string name="hestia_submission_access">Níl cead agat an ghné seo a úsáid.</string>
     <string name="hestia_submission_rejected">Níorbh fhéidir leis an bhfreastalaí glacadh leis an admháil seo.</string>
     <string name="hestia_submission_uncertain">Seans gur sábháladh an admháil cheana. Seiceáil in Hestia sula ndéanfaidh tú iarracht eile.</string>
     <string name="hestia_submission_scan">Scan admháil</string>
     <string name="hestia_submission_paste">Greamaigh an téacs</string>
+    <string name="hestia_submission_draft_uncertain">Seans go bhfuil dréacht cruthaithe cheana. Seiceáil do chuid dréachtaí in Hestia sula léifidh tú arís é.</string>
 </resources>
