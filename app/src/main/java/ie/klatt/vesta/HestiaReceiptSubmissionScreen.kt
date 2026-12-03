@@ -250,7 +250,7 @@ private fun <T> ReceiptChoice(
     selected: T?,
     options: List<T>,
     enabled: Boolean,
-    @StringRes label: (T) -> Int,
+    label: (T) -> Int,
     onSelect: (T) -> Unit,
 ) {
     var picking by remember { mutableStateOf(false) }

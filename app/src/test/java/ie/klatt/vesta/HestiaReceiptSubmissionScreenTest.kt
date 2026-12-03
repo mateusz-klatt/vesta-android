@@ -4,10 +4,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -40,9 +42,37 @@ class HestiaReceiptSubmissionScreenTest {
         }
         compose.onNodeWithText("Read receipt").performClick()
         compose.onNodeWithText("Fixture shop").assertIsDisplayed()
+        compose.onNodeWithText("Dec 3, 2026").performClick()
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText("Cash").performClick()
+        compose.onNodeWithText("Card").performClick()
+        compose.onNode(hasSetTextAction() and hasText("12:34")).performTextReplacement("08:07")
+        compose.onNode(hasSetTextAction() and hasText("4.50")).performTextReplacement("4,50")
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Save receipt"))
         compose.onNodeWithText("Save receipt").performClick()
         compose.onNodeWithText("Receipt saved").assertIsDisplayed()
+        compose.onNodeWithText("Done").performClick()
+        compose.runOnIdle {
+            assertTrue(closed)
+            assertEquals(listOf("parse-text", "confirm"), fixture.actions)
+            val sent = Json.parseToJsonElement(fixture.requests.last().body!!).jsonObject
+            assertEquals(JsonPrimitive("card"), sent["payment_method"])
+            assertEquals(JsonPrimitive("08:07"), sent["receipt_time"])
+        }
+    }
+
+    @Test
+    fun uncertainConfirmationReplacesReviewWithHestiaCheckNotice() {
+        val fixture = ReceiptSubmissionFixture { action -> if (action == "confirm") HestiaResponse(409) else null }
+        var closed = false
+        compose.setContent {
+            MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = { closed = true }) }
+        }
+        compose.onNodeWithText("Read receipt").performClick()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Save receipt"))
+        compose.onNodeWithText("Save receipt").performClick()
+        compose.onNodeWithText("The receipt may already be saved. Check Hestia before trying again.").assertIsDisplayed()
+        compose.onNodeWithText("Save receipt").assertDoesNotExist()
         compose.onNodeWithText("Done").performClick()
         compose.runOnIdle {
             assertTrue(closed)
@@ -144,6 +174,40 @@ class HestiaReceiptSubmissionStoreTest {
         assertEquals(R.string.hestia_submission_access, store.ui.value.issue)
         store.save()
         assertEquals(listOf("parse-text", "confirm"), fixture.actions)
+    }
+
+    @Test
+    fun definiteRejectionAllowsEditingWhereDeniedOrMissingDraftClearsReview() = runTest {
+        val outcomes = mapOf(
+            400 to R.string.hestia_submission_rejected,
+            401 to R.string.hestia_submission_access,
+            404 to R.string.hestia_submission_missing,
+        )
+        for ((status, issue) in outcomes) {
+            val fixture = ReceiptSubmissionFixture { action -> if (action == "confirm") HestiaResponse(status) else null }
+            val store = fixture.store
+            store.readText()
+            store.save()
+            assertEquals(issue, store.ui.value.issue)
+            assertEquals(status == 400, store.ui.value.page is HestiaReceiptSubmissionPage.Review)
+        }
+    }
+
+    @Test
+    fun discardOfExpiredDraftReturnsToTextAndChangedDraftRemainsUntouched() = runTest {
+        for (status in listOf(404, 409, 503)) {
+            val fixture = ReceiptSubmissionFixture { action -> if (action == "delete") HestiaResponse(status) else null }
+            val store = fixture.store
+            store.readText()
+            store.backToText()
+            val ui = store.ui.value
+            when (status) {
+                404 -> assertEquals(HestiaReceiptSubmissionPage.Text("Initial fixture text"), ui.page)
+                409 -> assertEquals(R.string.hestia_submission_changed, ui.issue)
+                503 -> assertEquals(R.string.hestia_submission_rejected, ui.issue)
+            }
+            assertEquals(listOf("parse-text", "delete"), fixture.actions)
+        }
     }
 }
 
