@@ -331,7 +331,7 @@ class HestiaApiTest {
         private val status: Int,
         private val body: TestBody?,
         private val failure: IOException?,
-    ) : Call {
+    ) : Call by HttpsHestiaTransport.defaultClient.newCall(request) {
         private var callback: Callback? = null
         private var cancelled = false
 
