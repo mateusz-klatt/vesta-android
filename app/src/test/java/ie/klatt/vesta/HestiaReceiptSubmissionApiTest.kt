@@ -152,6 +152,19 @@ class HestiaReceiptSubmissionApiTest {
     }
 
     @Test
+    fun merchantLimitCountsNormalizedUnicodeCodePoints() {
+        fun withShop(shop: String) = HestiaReceiptConfirmation(
+            HestiaReceiptKind.Purchase, LocalDate.of(2026, 12, 3), "4.50", "PLN", HestiaReceiptPayment.Cash,
+            shopName = shop,
+        )
+        val supplementary = "🌿"
+        assertEquals(supplementary.repeat(128), withShop(supplementary.repeat(128)).shopName)
+        assertThrows(IllegalArgumentException::class.java) { withShop(supplementary.repeat(129)) }
+        assertEquals("Å".repeat(128), withShop("A\u030A".repeat(128)).shopName)
+        assertEquals("Fixture shop", withShop("  Fixture\tshop  ").shopName)
+    }
+
+    @Test
     fun partialOrStaleConfirmReplyCannotAcknowledgeAReceipt() = runTest {
         val replies = listOf(
             """{"ok":true}""",

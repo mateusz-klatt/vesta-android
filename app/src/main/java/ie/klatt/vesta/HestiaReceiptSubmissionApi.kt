@@ -1,6 +1,7 @@
 package ie.klatt.vesta
 
 import java.net.HttpURLConnection
+import java.text.Normalizer
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -77,10 +78,18 @@ internal class HestiaReceiptConfirmation(
     val payment: HestiaReceiptPayment,
     val time: LocalTime? = null,
     // Null leaves the parsed field unchanged. An empty value clears it.
-    val shopName: String? = null,
+    shopName: String? = null,
     val taxNumber: String? = null,
     val lines: List<HestiaReceiptLineEdit>? = null,
 ) {
+    val shopName: String? = shopName?.let {
+        require(!ShopControls.containsMatchIn(it)) { "Invalid receipt shop name" }
+        val normalized = Normalizer.normalize(it, Normalizer.Form.NFC).replace(ShopWhitespace, " ").trim()
+        PANRedactor.redact(normalized).also { name ->
+            require(name.codePointCount(0, name.length) <= MaxShopNameCodePoints) { "Receipt shop name is too long" }
+        }
+    }
+
     init {
         require(date.year in 1..9999 && totalAmount.isReceiptDecimal() && Currency.matches(currency)) {
             "Invalid receipt confirmation fields"
@@ -89,6 +98,9 @@ internal class HestiaReceiptConfirmation(
     }
 
     private companion object {
+        const val MaxShopNameCodePoints = 128
+        val ShopWhitespace = Regex("[\\p{javaWhitespace}\\p{Z}\\u0085]+")
+        val ShopControls = Regex("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F\\p{Cf}\\p{Cs}]")
         val Currency = Regex("[A-Z]{3}")
         val TaxNumber = Regex("(?:[0-9]{10})?")
     }
@@ -155,7 +167,7 @@ internal class HestiaReceiptSubmissionApi(
             put("currency", fields.currency)
             put("payment_method", fields.payment.wireValue)
             put("link", JsonNull)
-            fields.shopName?.let { put("raw_shop_name", PANRedactor.redact(it)) }
+            fields.shopName?.let { put("raw_shop_name", it) }
             fields.taxNumber?.let { put("raw_nip", it) }
             lines?.let { put("lines", JsonArray(it.map(HestiaReceiptLineEdit::encode))) }
         }
