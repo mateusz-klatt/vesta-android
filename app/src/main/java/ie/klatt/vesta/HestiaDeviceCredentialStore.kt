@@ -146,10 +146,16 @@ internal class HestiaDeviceCredentialStore(
             }
         }
 
-    suspend fun availability(): HestiaDeviceCredentialAvailability =
+    suspend fun availability(verifyWritable: Boolean = false): HestiaDeviceCredentialAvailability =
         storageOperation(HestiaDeviceCredentialAvailability.Unavailable) {
             when (readRecord()) {
-                HestiaDeviceCredentialRead.Missing -> HestiaDeviceCredentialAvailability.Empty
+                HestiaDeviceCredentialRead.Missing -> {
+                    if (verifyWritable && (!Files.isWritable(file.toPath().parent) || encryptionCipher().iv.size != IvBytes)) {
+                        HestiaDeviceCredentialAvailability.Unavailable
+                    } else {
+                        HestiaDeviceCredentialAvailability.Empty
+                    }
+                }
                 is HestiaDeviceCredentialRead.Found -> HestiaDeviceCredentialAvailability.Present
                 HestiaDeviceCredentialRead.Corrupt, HestiaDeviceCredentialRead.Unavailable ->
                     HestiaDeviceCredentialAvailability.Unavailable
@@ -184,10 +190,7 @@ internal class HestiaDeviceCredentialStore(
     }
 
     private fun writeRecord(credential: HestiaDeviceCredential): Boolean {
-        val cipher = newCipher().apply {
-            init(Cipher.ENCRYPT_MODE, keys.getOrCreate())
-            updateAAD(AssociatedData)
-        }
+        val cipher = encryptionCipher()
         val iv = cipher.iv
         val plain = credential.encodeRecord().toString().toByteArray(Charsets.UTF_8)
         val encrypted = try {
@@ -210,6 +213,11 @@ internal class HestiaDeviceCredentialStore(
             Files.deleteIfExists(staging.toPath())
         }
         return true
+    }
+
+    private fun encryptionCipher(): Cipher = newCipher().apply {
+        init(Cipher.ENCRYPT_MODE, keys.getOrCreate())
+        updateAAD(AssociatedData)
     }
 
     private fun deleteFiles() {

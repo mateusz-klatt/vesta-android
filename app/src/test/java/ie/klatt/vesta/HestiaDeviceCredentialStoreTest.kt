@@ -278,6 +278,22 @@ class HestiaDeviceCredentialStoreTest {
         assertArrayEquals(damaged, file.readBytes())
     }
 
+    @Test
+    fun emptyPreflightVerifiesTheWriteKeyOnlyWhenAsked() = runTest {
+        val store = store()
+        keys.unavailable = true
+        assertEquals(HestiaDeviceCredentialAvailability.Empty, store.availability())
+        assertEquals(HestiaDeviceCredentialAvailability.Unavailable, store.availability(verifyWritable = true))
+        assertEquals(0, keys.creations)
+
+        keys.unavailable = false
+        assertEquals(HestiaDeviceCredentialAvailability.Empty, store.availability(verifyWritable = true))
+        assertEquals(1, keys.creations)
+        assertFalse(file.exists())
+        assertEquals(HestiaDeviceCredentialSave.Saved, store.saveIfEmpty(credential()))
+        assertEquals(1, keys.creations)
+    }
+
     private fun store() = HestiaDeviceCredentialStore(folder.root, keys)
 
     private fun credential(tokenByte: Byte = 2): HestiaDeviceCredential =
