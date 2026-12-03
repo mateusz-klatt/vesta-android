@@ -232,15 +232,25 @@ internal class HestiaConnectionViewModel(
         send: suspend (HestiaOrigin, HestiaSession?, Int) -> Unit,
     ) {
         val page = state.value.page as? HestiaConnectionPage.Home ?: return
-        val summary = page.summary ?: return
-        val device = summary.rooms.asSequence().flatMap { it.devices.asSequence() }
-            .firstOrNull { it.node == deviceNode } ?: return
-        val node = device.controlNode ?: return
-        if (!accepts(device)) return
+        val node = page.findControlNode(deviceNode, accepts) ?: return
         sendHomeControl(
             page,
-            followUp = followUp?.let { next -> { origin, candidate -> next(origin, candidate, node) } },
+            followUp = followUp?.let { next ->
+                { origin, candidate ->
+                    // Live discovery can withdraw room access or change the device during the first command.
+                    val active = state.value.page as? HestiaConnectionPage.Home
+                    val currentNode = active?.takeIf { it.origin == origin }?.findControlNode(deviceNode, accepts)
+                    if (currentNode != node) throw HestiaFailure(HestiaFailureKind.DeviceUnavailable)
+                    next(origin, candidate, node)
+                }
+            },
         ) { origin, candidate -> send(origin, candidate, node) }
+    }
+
+    private fun HestiaConnectionPage.Home.findControlNode(deviceNode: String, accepts: (HestiaDevice) -> Boolean): Int? {
+        val summary = this.summary ?: return null
+        return summary.rooms.asSequence().flatMap { it.devices.asSequence() }
+            .firstOrNull { it.node == deviceNode }?.takeIf(accepts)?.controlNode
     }
 
     private fun sendHomeControl(

@@ -3,6 +3,10 @@ package ie.klatt.vesta
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -186,8 +190,68 @@ class HestiaThermostatControlTest {
         assertEquals(second, (model.ui.value.page as HestiaConnectionPage.Home).origin)
     }
 
-    private fun TestScope.connect(server: ThermostatServer): HestiaConnectionViewModel {
-        val model = HestiaConnectionViewModel(HestiaApi(server), requestScope = backgroundScope)
+    @Test
+    fun liveDiscoveryWithdrawalWhileFirstCommandIsPendingPreventsFollowUp() = runTest {
+        val changes = listOf(
+            HestiaResponse(200, """{"summary":{"total":0,"confirmed":0,"unknown":0},"devices":{}}"""),
+            HestiaResponse(200, """
+                {"summary":{"total":1,"confirmed":1,"unknown":0},"devices":{"7":{"type":"blind","level":0}}}
+            """.trimIndent()),
+            HestiaResponse(403),
+        )
+        for (discoveryChange in changes) {
+            val response = CompletableDeferred<HestiaResponse>()
+            val deviceChanged = CompletableDeferred<Unit>()
+            val server = ThermostatServer()
+            server.control = { index -> if (index == 1) response.await() else accepted }
+            val model = connect(server, HestiaEventSource { origin, token ->
+                assertEquals(first, origin)
+                assertEquals(SessionToken, token)
+                flow {
+                    deviceChanged.await()
+                    emit(Unit)
+                    awaitCancellation()
+                }
+            })
+            server.requests.clear()
+            val watcher = backgroundScope.launch { model.watchHome() }
+
+            try {
+                model.setThermostatTemperature("7", 22)
+                runCurrent()
+                assertControls(server, power(true))
+
+                server.snapshot = discoveryChange
+                deviceChanged.complete(Unit)
+                runCurrent()
+                assertEquals(listOf("/api/control", "/api/discovery"), server.requests.map { it.path })
+                assertTrue(model.ui.value.isBusy)
+                val latest = (model.ui.value.page as HestiaConnectionPage.Home).summary
+                assertEquals(discoveryChange.status != 403, latest != null)
+                assertTrue(latest?.rooms.orEmpty().flatMap { it.devices }.none { it.thermostat != null })
+            } finally {
+                response.complete(accepted)
+                watcher.cancel()
+            }
+            runCurrent()
+
+            assertControls(server, power(true))
+            assertTrue(server.requests.all { it.origin == first && it.bearerToken == SessionToken })
+            assertEquals(
+                HestiaIdentity.User("operator", HestiaRole.Operator),
+                (model.ui.value.page as HestiaConnectionPage.Home).identity,
+            )
+            val expectedMessage = if (discoveryChange.status == 403) null else R.string.hestia_control_unavailable
+            assertEquals(expectedMessage, model.ui.value.message)
+            assertFalse(model.ui.value.isBusy)
+        }
+    }
+
+    private fun TestScope.connect(
+        server: ThermostatServer,
+        events: HestiaEventSource = HestiaEventSource { _, _ -> emptyFlow() },
+    ): HestiaConnectionViewModel {
+        val model = HestiaConnectionViewModel(HestiaApi(server, events), requestScope = backgroundScope)
         model.editAddress(first.address)
         model.connect()
         runCurrent()
