@@ -16,8 +16,6 @@ import java.security.KeyStoreException
 import java.security.ProviderException
 import java.time.Instant
 import java.time.format.DateTimeParseException
-import java.util.Base64
-import java.util.UUID
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -46,18 +44,18 @@ internal class HestiaDeviceCredential private constructor(
     val owner: String,
     val ownerKey: String,
     val scope: HestiaDeviceScope,
-    val tokenId: UUID,
+    val tokenId: String,
     // The server can extend this issuance-time expiry when the device is used.
     val expiresAt: Instant,
     val issuedPermissions: Set<String>,
     val token: String,
 ) {
     companion object {
-        private const val DeviceTokenPrefix = "hdt1."
         private const val BudgetView = "budget.view"
+        private val OwnerKeyPattern = Regex("[A-Za-z0-9_-]{43}")
 
-        fun fromExchange(origin: HestiaOrigin, expectedActor: String, reply: JsonObject): HestiaDeviceCredential? =
-            decode(origin, reply)?.takeIf { it.actor == expectedActor }
+        fun fromExchange(session: HestiaSession, reply: JsonObject): HestiaDeviceCredential? =
+            decode(session.origin, reply)?.takeIf { it.actor == session.user && it.token != session.bearerToken }
 
         internal fun restore(record: JsonObject): HestiaDeviceCredential? {
             val origin = record["origin"].stringValue()?.let(HestiaOrigin::parse) ?: return null
@@ -65,18 +63,14 @@ internal class HestiaDeviceCredential private constructor(
         }
 
         private fun decode(origin: HestiaOrigin, body: JsonObject): HestiaDeviceCredential? {
-            val token = body["token"].stringValue() ?: return null
-            if (!token.startsWith(DeviceTokenPrefix) || !isCanonicalKey(token.removePrefix(DeviceTokenPrefix))) return null
+            val token = body["token"].stringValue()?.takeIf(String::isHestiaBearerValue) ?: return null
             val actor = body["actor"].stringValue()?.takeUnless(String::isBlank) ?: return null
             val owner = body["owner"].stringValue()?.takeUnless(String::isBlank) ?: return null
-            val ownerKey = body["owner_key"].stringValue()?.takeIf(::isCanonicalKey) ?: return null
+            val ownerKey = body["owner_key"].stringValue()?.takeIf(OwnerKeyPattern::matches) ?: return null
             val scope = HestiaDeviceScope.entries.firstOrNull { it.wireValue == body["scope"].stringValue() } ?: return null
-            val tokenIdText = body["token_id"].stringValue() ?: return null
-            val tokenId = try {
-                UUID.fromString(tokenIdText).takeIf { it.toString() == tokenIdText } ?: return null
-            } catch (_: IllegalArgumentException) {
-                return null
-            }
+            val tokenId = body["token_id"].stringValue()?.takeIf {
+                it.length <= 1_024 && it.isNotBlank() && it.none(Char::isISOControl)
+            } ?: return null
             val expiryText = body["expires_at"].stringValue() ?: return null
             val expiresAt = try {
                 Instant.parse(expiryText)
@@ -92,16 +86,6 @@ internal class HestiaDeviceCredential private constructor(
             }
             if (scope == HestiaDeviceScope.Device && actor != owner) return null
             return HestiaDeviceCredential(origin, actor, owner, ownerKey, scope, tokenId, expiresAt, issuedPermissions, token)
-        }
-
-        private fun isCanonicalKey(value: String): Boolean {
-            if (value.length != 43) return false
-            return try {
-                val bytes = Base64.getUrlDecoder().decode(value)
-                bytes.size == 32 && Base64.getUrlEncoder().withoutPadding().encodeToString(bytes) == value
-            } catch (_: IllegalArgumentException) {
-                false
-            }
         }
     }
 }
@@ -262,8 +246,12 @@ private fun HestiaDeviceCredential.encodeRecord(): JsonObject = buildJsonObject 
     put("owner", owner)
     put("owner_key", ownerKey)
     put("scope", scope.wireValue)
-    put("token_id", tokenId.toString())
+    put("token_id", tokenId)
     put("expires_at", expiresAt.toString())
     put("issued_permissions", JsonArray(issuedPermissions.sorted().map(::JsonPrimitive)))
     put("token", token)
 }
+
+private val HestiaBearerPattern = Regex("[A-Za-z0-9._~+/-]+=*")
+
+internal fun String.isHestiaBearerValue(): Boolean = length <= 2_048 && HestiaBearerPattern.matches(this)

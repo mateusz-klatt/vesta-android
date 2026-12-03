@@ -4,7 +4,6 @@ import java.io.File
 import java.security.KeyStoreException
 import java.time.Instant
 import java.util.Base64
-import java.util.UUID
 import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.async
@@ -29,50 +28,54 @@ class HestiaDeviceCredentialStoreTest {
     private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example"))
     private val otherOrigin = checkNotNull(HestiaOrigin.parse("https://elsewhere.example"))
     private val actor = "fixture-user"
+    private val session = HestiaSession(origin, actor, "synthetic-installation-bearer")
     private val expiry = "2030-04-04T09:30:45.123Z"
-    private val tokenId = "10ca90ed-dd37-475d-8791-3376790d69cf"
+    private val tokenId = "fixture-slot:ledger/α-v2"
     private val keys = FixtureKeys()
     private val file get() = File(folder.root, "hestia-device-credential.v1")
     private val staging get() = File(folder.root, "hestia-device-credential.v1.tmp")
 
     @Test
-    fun exchangeOnlyAcceptsDeviceTokensAndTheExpectedActor() {
+    fun exchangeAcceptsOpaqueDeviceCredentialsAndRejectsSessionBearerOrActorMismatch() {
         val device = credential()
         assertEquals(HestiaDeviceScope.Device, device.scope)
-        assertEquals(UUID.fromString(tokenId), device.tokenId)
+        assertEquals(tokenId, device.tokenId)
         assertEquals(Instant.parse(expiry), device.expiresAt)
         assertTrue(device.issuedPermissions.contains("budget.future"))
         assertFalse(device.toString().contains(device.token))
-        assertNull(HestiaDeviceCredential.fromExchange(origin, "wrong-user", reply()))
+        assertNull(HestiaDeviceCredential.fromExchange(HestiaSession(origin, "wrong-user", session.bearerToken), reply()))
 
         val delegatedReply = reply(
             owner = "fixture-owner",
             scope = "receipts",
             permissions = listOf("budget.receipts.add"),
         )
-        val delegated = HestiaDeviceCredential.fromExchange(origin, actor, delegatedReply)
+        val delegated = HestiaDeviceCredential.fromExchange(session, delegatedReply)
         assertEquals(HestiaDeviceScope.Receipts, delegated?.scope)
         assertEquals("fixture-owner", delegated?.owner)
-        assertNull(HestiaDeviceCredential.fromExchange(origin, actor, reply(owner = "fixture-owner")))
-        assertNull(HestiaDeviceCredential.fromExchange(origin, actor, reply(scope = "receipts")))
+        assertNull(HestiaDeviceCredential.fromExchange(session, reply(owner = "fixture-owner")))
+        assertNull(HestiaDeviceCredential.fromExchange(session, reply(scope = "receipts")))
     }
 
     @Test
     fun exchangeRejectsMalformedRequiredFields() {
         val invalid = mapOf(
-            "token" to JsonPrimitive("synthetic-installation-bearer"),
+            "token" to JsonPrimitive(session.bearerToken),
             "actor" to JsonPrimitive(" "),
             "owner" to JsonPrimitive(true),
             "owner_key" to JsonPrimitive("noncanonical"),
             "scope" to JsonPrimitive("future"),
-            "token_id" to JsonPrimitive("not-a-uuid"),
+            "token_id" to JsonPrimitive(" "),
             "expires_at" to JsonPrimitive("2030-04-04"),
             "issued_permissions" to JsonArray(listOf(JsonPrimitive(true))),
         )
         val good = reply()
         invalid.forEach { (field, value) ->
-            assertNull(HestiaDeviceCredential.fromExchange(origin, actor, JsonObject(good + (field to value))))
-            assertNull(HestiaDeviceCredential.fromExchange(origin, actor, JsonObject(good - field)))
+            assertNull(HestiaDeviceCredential.fromExchange(session, JsonObject(good + (field to value))))
+            assertNull(HestiaDeviceCredential.fromExchange(session, JsonObject(good - field)))
+        }
+        listOf("", "bearer\r\nAuthorization", "bearer value", "x".repeat(2_049)).forEach { token ->
+            assertNull(HestiaDeviceCredential.fromExchange(session, JsonObject(good + ("token" to JsonPrimitive(token)))))
         }
     }
 
@@ -144,7 +147,7 @@ class HestiaDeviceCredentialStoreTest {
         file.writeBytes(saved)
 
         val oversizedReply = reply(permissions = listOf("budget.view", "future".repeat(4_000)))
-        val oversized = checkNotNull(HestiaDeviceCredential.fromExchange(origin, actor, oversizedReply))
+        val oversized = checkNotNull(HestiaDeviceCredential.fromExchange(session, oversizedReply))
         assertFalse(store.save(oversized))
         assertArrayEquals(saved, file.readBytes())
         keys.unavailable = true
@@ -189,7 +192,7 @@ class HestiaDeviceCredentialStoreTest {
     private fun store() = HestiaDeviceCredentialStore(folder.root, keys)
 
     private fun credential(tokenByte: Byte = 2): HestiaDeviceCredential =
-        checkNotNull(HestiaDeviceCredential.fromExchange(origin, actor, reply(tokenByte = tokenByte)))
+        checkNotNull(HestiaDeviceCredential.fromExchange(session, reply(tokenByte = tokenByte)))
 
     private fun reply(
         owner: String = actor,
@@ -197,11 +200,11 @@ class HestiaDeviceCredentialStoreTest {
         permissions: List<String> = listOf("budget.view", "budget.future"),
         tokenByte: Byte = 2,
     ): JsonObject = buildJsonObject {
-        put("token", "hdt1." + fixtureKey(tokenByte))
+        put("token", "future-token/" + fixtureKey(tokenByte) + ".v2=")
         put("token_id", tokenId)
         put("actor", actor)
         put("owner", owner)
-        put("owner_key", fixtureKey(1))
+        put("owner_key", "_".repeat(43))
         put("scope", scope)
         put("expires_at", expiry)
         put("issued_permissions", JsonArray(permissions.map(::JsonPrimitive)))
