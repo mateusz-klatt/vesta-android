@@ -48,6 +48,7 @@ internal data class HestiaHomeSummary(
     val mode: String?,
     val rooms: List<HestiaRoom> = emptyList(),
     val climate: HestiaClimate? = null,
+    val airConditioning: HestiaAirConditioning? = null,
 )
 
 internal enum class HestiaFailureKind { Unauthorized, Forbidden, Redirect, Network, InvalidResponse, DeviceUnavailable }
@@ -117,7 +118,16 @@ internal class HestiaApi(
             mode = snapshot.string("mode"),
             rooms = snapshot.hestiaRooms(),
             climate = snapshot.hestiaClimate(),
+            airConditioning = snapshot.hestiaAirConditioning(),
         )
+    }
+
+    suspend fun sendIr(origin: HestiaOrigin, session: HestiaSession?, command: HestiaIrCommand) {
+        val body = buildJsonObject {
+            put("file", command.file)
+            put("button", command.button)
+        }.toString()
+        postControl(origin, session, "/api/ir", body)
     }
 
     suspend fun setSwitch(origin: HestiaOrigin, session: HestiaSession?, node: Int, on: Boolean, endpoint: Int? = null) {
