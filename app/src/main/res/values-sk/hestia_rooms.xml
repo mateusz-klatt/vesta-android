@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_rooms">Miestnosti</string>
+    <string name="hestia_no_room">Žiadna miestnosť</string>
+    <string name="hestia_node">Uzol %1$s</string>
+    <string name="hestia_refresh_home">Obnoviť</string>
+</resources>

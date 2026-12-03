@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_rooms">Δωμάτια</string>
+    <string name="hestia_no_room">Χωρίς δωμάτιο</string>
+    <string name="hestia_node">Κόμβος %1$s</string>
+    <string name="hestia_refresh_home">Ανανέωση</string>
+</resources>

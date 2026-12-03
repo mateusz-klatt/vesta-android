@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_rooms">Camere</string>
+    <string name="hestia_no_room">Fără cameră</string>
+    <string name="hestia_node">Nod %1$s</string>
+    <string name="hestia_refresh_home">Reîmprospătează</string>
+</resources>

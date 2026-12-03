@@ -13,6 +13,7 @@ OPERATIONS = {
     "/api/login": "post",
     "/api/whoami": "get",
     "/api/discovery": "get",
+    "/api/events": "get",
     "/api/logout": "post",
 }
 SCHEMA_REF = re.compile(r"#/components/schemas/([A-Za-z0-9_.-]+)")

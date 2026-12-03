@@ -8,10 +8,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 internal sealed interface HestiaConnectionPage {
     data object Address : HestiaConnectionPage
@@ -43,6 +46,7 @@ internal class HestiaConnectionViewModel(
     private var session: HestiaSession? = null
     private var generation = 0L
     private var request: Job? = null
+    private val discoveryLock = Mutex()
 
     fun editAddress(address: String) {
         val current = state.value
@@ -115,6 +119,75 @@ internal class HestiaConnectionViewModel(
         logOutRemotely(previous)
     }
 
+    fun refreshHome() {
+        val page = state.value.page as? HestiaConnectionPage.Home ?: return
+        if (state.value.isBusy) return
+        val candidate = session
+        val revision = generation
+        state.value = state.value.copy(isBusy = true, message = null)
+        request = requests.launch {
+            try {
+                reloadHome(page, candidate, revision, showError = true)
+            } finally {
+                if (revision == generation) state.value = state.value.copy(isBusy = false)
+            }
+        }
+    }
+
+    suspend fun watchHome() {
+        val page = state.value.page as? HestiaConnectionPage.Home ?: return
+        val candidate = session
+        val revision = generation
+        var retryDelay = InitialRetryMillis
+        while (true) {
+            requireCurrent(revision)
+            try {
+                api.updates(page.origin, candidate).collect {
+                    reloadHome(page, candidate, revision, showError = false)?.let { throw it }
+                    retryDelay = InitialRetryMillis
+                    delay(250) // Coalesce bursts while a discovery response is being applied.
+                }
+            } catch (failure: HestiaFailure) {
+                reloadHome(page, candidate, revision, showError = false)
+                if (failure.kind == HestiaFailureKind.Unauthorized || failure.kind == HestiaFailureKind.Forbidden) {
+                    return
+                }
+            }
+            delay(retryDelay)
+            retryDelay = (retryDelay * 2).coerceAtMost(30_000)
+        }
+    }
+
+    private suspend fun reloadHome(
+        page: HestiaConnectionPage.Home,
+        candidate: HestiaSession?,
+        revision: Long,
+        showError: Boolean,
+    ): HestiaFailure? = discoveryLock.withLock {
+        requireCurrent(revision)
+        try {
+            val summary = api.discovery(page.origin, candidate)
+            requireCurrent(revision)
+            state.value = state.value.copy(page = page.copy(summary = summary))
+            null
+        } catch (failure: HestiaFailure) {
+            requireCurrent(revision)
+            if (failure.kind == HestiaFailureKind.Unauthorized || failure.kind == HestiaFailureKind.Forbidden) {
+                generation++
+                session = null
+                state.value = state.value.copy(
+                    page = HestiaConnectionPage.SignIn(page.origin),
+                    isBusy = false,
+                    message = failure.messageResource(),
+                )
+                if (failure.kind == HestiaFailureKind.Forbidden) logOutRemotely(candidate)
+            } else if (showError) {
+                state.value = state.value.copy(message = failure.messageResource())
+            }
+            failure
+        }
+    }
+
     private fun startRequest(operation: suspend (Long) -> Outcome) {
         val revision = ++generation
         state.value = state.value.copy(isBusy = true, message = null)
@@ -159,6 +232,10 @@ internal class HestiaConnectionViewModel(
     }
 
     private class Outcome(val page: HestiaConnectionPage, val session: HestiaSession? = null)
+
+    private companion object {
+        const val InitialRetryMillis = 1_000L
+    }
 }
 
 private fun HestiaFailure.messageResource(): Int = when (kind) {
