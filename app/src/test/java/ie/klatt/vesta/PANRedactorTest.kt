@@ -116,6 +116,23 @@ class PANRedactorTest {
     }
 
     @Test
+    fun recognizesCardLabelsAfterPunctuationAndGraphemeExtenders() {
+        val prefixes = listOf(".\u0301", "🧾\uFE0F", "\u0301\u0308", "-\u200D", "." + "\u0301".repeat(16_000))
+        for (prefix in prefixes) {
+            assertRedaction("${prefix}CARD\nT: 12345678", "${prefix}CARD\nT: $REDACTED")
+        }
+        assertRedaction(".\u0301TID: A1B2", ".\u0301TID: $REDACTED")
+        assertUnchanged("CARD\n.\u0301NR PARAGONU 00015824")
+    }
+
+    @Test
+    fun rejectsCardLabelBoundariesInsideWordsAndBeforeExtenders() {
+        for (label in listOf("A\u0301CARD", "A\u200DCARD", "CARD\u0301", "CARD\u200D", ".\u0903CARD")) {
+            assertUnchanged("$label\nT: 12345678")
+        }
+    }
+
+    @Test
     fun resetsTerminalWindowAndRecognizesFourthLineReference() {
         assertRedaction(
             "KARTA VISA\nZBLIŻENIOWO\nSPRZEDAŻ\nNR TERMINALA: 12345678\nNR: 4222,22222,2222",

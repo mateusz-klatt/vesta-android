@@ -2,6 +2,7 @@ package ie.klatt.vesta
 
 import java.util.regex.Matcher
 import java.util.regex.Pattern
+import java.util.regex.PatternSyntaxException
 
 /**
  * On-device receipt redaction, matching Vesta iOS's PANRedactor rules.
@@ -21,10 +22,19 @@ internal object PANRedactor {
     private const val LUHN_SEPARATOR = """(?:$SEPARATOR|\.)"""
     private const val BLOCK_SEPARATOR = "(?:$LUHN_SEPARATOR|,)"
 
-    // ICU on Android uses Unicode word boundaries. Spell them out for the JVM too.
-    private const val WORD_CHAR = """[\p{L}\p{M}\p{Nd}\p{Pc}\u200C\u200D]"""
-    private const val WORD_START = "(?<!$WORD_CHAR)"
-    private const val WORD_END = "(?!$WORD_CHAR)"
+    private const val WORD_CHARACTERS = """\p{IsAlphabetic}\p{M}\p{Nd}\p{Pc}"""
+    private val boundaryExtenders = try {
+        pattern("""\p{Grapheme_Extend}""")
+        """\p{Grapheme_Extend}\p{Cf}"""
+    } catch (_: PatternSyntaxException) {
+        // The JVM exposes mark categories rather than ICU's Grapheme_Extend property.
+        """\p{Mn}\p{Me}\p{Cf}\uFF9E\uFF9F"""
+    }
+
+    // ICU skips extenders before a word boundary. Consume that context outside
+    // all value captures, so the scan needs no variable-length lookbehind.
+    private val wordStart = """(?:\A|[^$WORD_CHARACTERS$boundaryExtenders])[$boundaryExtenders]*+"""
+    private val wordEnd = "(?![$WORD_CHARACTERS$boundaryExtenders])"
 
     // Without a terminal label, a checksum-invalid OCR read can look like a
     // receipt ID. Conversely, a Luhn-valid fiscal ID can look like a PAN.
@@ -115,7 +125,7 @@ internal object PANRedactor {
         pattern("""(?<!\d)(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?(?!\d)"""),
     )
     private val nipPattern = pattern(
-        """(?i)${WORD_START}NIP$WORD_END(?:[ \t]+(?:nabywcy|sprzedawcy)$WORD_END)?[ \t:.]*((?:\d[ \t-]?){9}\d)(?!-?\d)""",
+        """(?i)${wordStart}NIP$wordEnd(?:[ \t]+(?:nabywcy|sprzedawcy)$wordEnd)?[ \t:.]*((?:\d[ \t-]?){9}\d)(?!-?\d)""",
     )
 
     private fun protectedRanges(line: String, inBlock: Boolean = false): List<Span> {
@@ -226,7 +236,7 @@ internal object PANRedactor {
         val allowsTrim: Boolean,
     )
 
-    private val eanField = pattern("""(?i)${WORD_START}EAN(?:-13)?\h*:?\h*([0-9]{13})(?!\d)""")
+    private val eanField = pattern("""(?i)${wordStart}EAN(?:-13)?\h*:?\h*([0-9]{13})(?!\d)""")
 
     private fun luhnRanges(source: String): List<Span> {
         val line = separateFiscalColumns(source)
@@ -343,7 +353,7 @@ internal object PANRedactor {
         """(?i)\A\h*(?:(?:NR\h*KARTY|KARTA|CARD|PAN)(?:\h*:\h*|\h+))?""" +
             """($maskPrefix($DIGIT_GLYPH{2}[.,]$DIGIT_GLYPH{2}))\h*\r?\z""",
     )
-    private val cardNumberLabel = pattern("""(?i)\A\h*NR\h*KARTY$WORD_END""")
+    private val cardNumberLabel = pattern("""(?i)\A\h*NR\h*KARTY$wordEnd""")
 
     private fun maskedPANRanges(line: String, cardField: Boolean = false): List<Span> {
         val matcher = (if (cardField) maskedCardField else maskedPAN).matcher(line)
@@ -359,25 +369,25 @@ internal object PANRedactor {
     }
 
     private val cardLabel = pattern(
-        """(?i)$WORD_START(?:NR[\p{Z}\t\x0B\f\r\n\u0085]*KARTY|KART[AYĄĘ]|KARCIE|(?:PŁATNOŚĆ|PLATNOSC)\h+KART[AEYĄĘ]?""" +
+        """(?i)$wordStart(?:NR[\p{Z}\t\x0B\f\r\n\u0085]*KARTY|KART[AYĄĘ]|KARCIE|(?:PŁATNOŚĆ|PLATNOSC)\h+KART[AEYĄĘ]?""" +
             """|CARD|VISA|MASTERCARD|MAESTRO|AMEX|VPAY|JCB|DINERS|UNIONPAY|POLCARD|ESERVICE""" +
-            """|PAN|AID|ARQC|TVR|ATC|TID|MID|NR\h+TERMINALA)$WORD_END""",
+            """|PAN|AID|ARQC|TVR|ATC|TID|MID|NR\h+TERMINALA)$wordEnd""",
     )
     private val terminalReference = pattern("""(?i)\A\h*NR\h*:""")
     private val loyaltyCard = pattern(
         """(?i)\A\h*(?:KARTA\h+(?:LOJALNOŚCIOWA|MOJA\h+BIEDRONKA)|NR\h+KARTY\h+LOJALNOŚCIOWEJ)\h*:\h*([0-9]{8,19})\h*\r?\z""",
     )
     private val fiscalReference = pattern(
-        """(?i)${WORD_START}NR\h+(?:PARAGONU|TRANSAKCJI)$WORD_END[\h:.]*([0-9]{8,11})(?!\d|$BLOCK_SEPARATOR\d)""",
+        """(?i)${wordStart}NR\h+(?:PARAGONU|TRANSAKCJI)$wordEnd[\h:.]*([0-9]{8,11})(?!\d|$BLOCK_SEPARATOR\d)""",
     )
     private val terminalField = pattern(
         """
-        (?ix)$WORD_START(?:
-            (?:AID|ARQC|TVR|TSI|ATC)$WORD_END (?:\h*:\h*|\h+) ([A-F0-9]{2,32})
-          | (?:NR\h+TERMINALA|TID|MID|KOD\h+(?:AUTORYZACJI|BLIK))$WORD_END
+        (?ix)$wordStart(?:
+            (?:AID|ARQC|TVR|TSI|ATC)$wordEnd (?:\h*:\h*|\h+) ([A-F0-9]{2,32})
+          | (?:NR\h+TERMINALA|TID|MID|KOD\h+(?:AUTORYZACJI|BLIK))$wordEnd
               (?:\h*:\h*|\h+) ([A-Z0-9]{4,16})
-          | (?:WAŻNA\h+DO|EXP)$WORD_END (?:\h*:\h*|\h+) ((?:0[1-9]|1[0-2])[-/.][0-9]{2})
-          | NR\h*KARTY$WORD_END (?:\h*:\h*|\h+) ([0-9]{4})
+          | (?:WAŻNA\h+DO|EXP)$wordEnd (?:\h*:\h*|\h+) ((?:0[1-9]|1[0-2])[-/.][0-9]{2})
+          | NR\h*KARTY$wordEnd (?:\h*:\h*|\h+) ([0-9]{4})
         )(?=$|\h|\r)
         """.trimIndent().trim(),
     )

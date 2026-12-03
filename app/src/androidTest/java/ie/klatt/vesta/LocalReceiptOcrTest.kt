@@ -66,9 +66,10 @@ class LocalReceiptOcrTest {
                 assertTrue("The OCR output should include the receipt header", text.contains("PARAGON"))
                 assertTrue("The OCR output should include the deposit", text.contains("1,00"))
                 assertTrue("The OCR output should include the payable amount", text.contains("119,42"))
+                val cardRow = text.lineSequence().map(String::trim).singleOrNull { it.startsWith("CARD") }
                 assertTrue(
-                    "The recognized card field should be redacted",
-                    Regex("CARD\\s+\\[REDACTED\\]").containsMatchIn(text),
+                    "The recognized card row should end at the redaction placeholder",
+                    cardRow != null && Regex("""CARD\h+\[REDACTED\]""").matches(cardRow),
                 )
             } finally {
                 scanner.deleteCapture(receipt)
