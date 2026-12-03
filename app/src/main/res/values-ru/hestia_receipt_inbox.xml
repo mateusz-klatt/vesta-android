@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">Сумма по чеку</string>
     <string name="hestia_receipt_inbox_booked_amount">Сумма, проведённая банком</string>
     <string name="hestia_receipt_inbox_nbp_rate">Курс NBP</string>
-    <string name="hestia_receipt_inbox_bank_transaction">Банковская операция</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Связанная операция</string>
     <string name="hestia_receipt_inbox_unavailable">Бюджет недоступен</string>
     <string name="hestia_receipt_inbox_rejected">Чек отклонён</string>
 </resources>

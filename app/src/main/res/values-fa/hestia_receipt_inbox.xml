@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">مبلغ رسید</string>
     <string name="hestia_receipt_inbox_booked_amount">مبلغ ثبت‌شده در بانک</string>
     <string name="hestia_receipt_inbox_nbp_rate">نرخ ارز NBP</string>
-    <string name="hestia_receipt_inbox_bank_transaction">تراکنش بانکی</string>
+    <string name="hestia_receipt_inbox_linked_transaction">تراکنش پیوندخورده</string>
     <string name="hestia_receipt_inbox_unavailable">بودجه در دسترس نیست</string>
     <string name="hestia_receipt_inbox_rejected">رسید رد شد</string>
 </resources>

@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">Ποσό απόδειξης</string>
     <string name="hestia_receipt_inbox_booked_amount">Καταχωρισμένο ποσό</string>
     <string name="hestia_receipt_inbox_nbp_rate">Ισοτιμία NBP</string>
-    <string name="hestia_receipt_inbox_bank_transaction">Τραπεζική συναλλαγή</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Συνδεδεμένη συναλλαγή</string>
     <string name="hestia_receipt_inbox_unavailable">Ο προϋπολογισμός δεν είναι διαθέσιμος</string>
     <string name="hestia_receipt_inbox_rejected">Η απόδειξη απορρίφθηκε</string>
 </resources>

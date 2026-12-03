@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">Fiş tutarı</string>
     <string name="hestia_receipt_inbox_booked_amount">Kaydedilen tutar</string>
     <string name="hestia_receipt_inbox_nbp_rate">NBP döviz kuru</string>
-    <string name="hestia_receipt_inbox_bank_transaction">Banka işlemi</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Bağlı işlem</string>
     <string name="hestia_receipt_inbox_unavailable">Bütçe kullanılamıyor</string>
     <string name="hestia_receipt_inbox_rejected">Fiş reddedildi</string>
 </resources>

@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">ပြေစာပါ ငွေပမာဏ</string>
     <string name="hestia_receipt_inbox_booked_amount">ဘဏ်တွင် မှတ်တမ်းတင်ထားသော ငွေပမာဏ</string>
     <string name="hestia_receipt_inbox_nbp_rate">NBP ငွေလဲနှုန်း</string>
-    <string name="hestia_receipt_inbox_bank_transaction">ဘဏ်ငွေပေးငွေယူ</string>
+    <string name="hestia_receipt_inbox_linked_transaction">ချိတ်ဆက်ထားသော ငွေလွှဲမှတ်တမ်း</string>
     <string name="hestia_receipt_inbox_unavailable">ဘတ်ဂျက်မရရှိနိုင်ပါ</string>
     <string name="hestia_receipt_inbox_rejected">ပြေစာပယ်ချခံခဲ့ရသည်</string>
 </resources>

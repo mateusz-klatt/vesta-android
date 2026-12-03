@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">Kiasi kwenye risiti</string>
     <string name="hestia_receipt_inbox_booked_amount">Kiasi kilichorekodiwa na benki</string>
     <string name="hestia_receipt_inbox_nbp_rate">Kiwango cha ubadilishaji cha NBP</string>
-    <string name="hestia_receipt_inbox_bank_transaction">Muamala wa benki</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Muamala uliounganishwa</string>
     <string name="hestia_receipt_inbox_unavailable">Bajeti haipatikani</string>
     <string name="hestia_receipt_inbox_rejected">Risiti imekataliwa</string>
 </resources>

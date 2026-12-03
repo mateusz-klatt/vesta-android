@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">Kvito suma</string>
     <string name="hestia_receipt_inbox_booked_amount">Užregistruota suma</string>
     <string name="hestia_receipt_inbox_nbp_rate">NBP valiutos kursas</string>
-    <string name="hestia_receipt_inbox_bank_transaction">Banko operacija</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Susieta operacija</string>
     <string name="hestia_receipt_inbox_unavailable">Biudžetas nepasiekiamas</string>
     <string name="hestia_receipt_inbox_rejected">Kvitas atmestas</string>
 </resources>

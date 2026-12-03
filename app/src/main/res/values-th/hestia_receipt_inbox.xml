@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">ยอดเงินในใบเสร็จ</string>
     <string name="hestia_receipt_inbox_booked_amount">ยอดเงินที่ธนาคารบันทึก</string>
     <string name="hestia_receipt_inbox_nbp_rate">อัตราแลกเปลี่ยน NBP</string>
-    <string name="hestia_receipt_inbox_bank_transaction">ธุรกรรมธนาคาร</string>
+    <string name="hestia_receipt_inbox_linked_transaction">รายการที่เชื่อมโยงแล้ว</string>
     <string name="hestia_receipt_inbox_unavailable">งบประมาณไม่พร้อมใช้งาน</string>
     <string name="hestia_receipt_inbox_rejected">ใบเสร็จถูกปฏิเสธ</string>
 </resources>

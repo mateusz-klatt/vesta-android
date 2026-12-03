@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">Bonbedrag</string>
     <string name="hestia_receipt_inbox_booked_amount">Geboekt bedrag</string>
     <string name="hestia_receipt_inbox_nbp_rate">NBP-wisselkoers</string>
-    <string name="hestia_receipt_inbox_bank_transaction">Banktransactie</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Gekoppelde transactie</string>
     <string name="hestia_receipt_inbox_unavailable">Budget niet beschikbaar</string>
     <string name="hestia_receipt_inbox_rejected">Bon afgewezen</string>
 </resources>

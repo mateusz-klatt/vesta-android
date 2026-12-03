@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">রসিদের পরিমাণ</string>
     <string name="hestia_receipt_inbox_booked_amount">ব্যাংকে নথিভুক্ত পরিমাণ</string>
     <string name="hestia_receipt_inbox_nbp_rate">NBP-এর বিনিময় হার</string>
-    <string name="hestia_receipt_inbox_bank_transaction">ব্যাংক লেনদেন</string>
+    <string name="hestia_receipt_inbox_linked_transaction">লিঙ্ক করা লেনদেন</string>
     <string name="hestia_receipt_inbox_unavailable">বাজেট অনুপলব্ধ</string>
     <string name="hestia_receipt_inbox_rejected">রসিদ প্রত্যাখ্যাত</string>
 </resources>

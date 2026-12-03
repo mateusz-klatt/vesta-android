@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">Suma na bločku</string>
     <string name="hestia_receipt_inbox_booked_amount">Zaúčtovaná suma</string>
     <string name="hestia_receipt_inbox_nbp_rate">Kurz NBP</string>
-    <string name="hestia_receipt_inbox_bank_transaction">Banková transakcia</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Prepojená transakcia</string>
     <string name="hestia_receipt_inbox_unavailable">Rozpočet nie je k dispozícii</string>
     <string name="hestia_receipt_inbox_rejected">Účtenka bola zamietnutá</string>
 </resources>

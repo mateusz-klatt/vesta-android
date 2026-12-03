@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">レシートの金額</string>
     <string name="hestia_receipt_inbox_booked_amount">銀行の計上額</string>
     <string name="hestia_receipt_inbox_nbp_rate">NBP為替レート</string>
-    <string name="hestia_receipt_inbox_bank_transaction">銀行取引</string>
+    <string name="hestia_receipt_inbox_linked_transaction">紐付け済みの取引</string>
     <string name="hestia_receipt_inbox_unavailable">予算を利用できません</string>
     <string name="hestia_receipt_inbox_rejected">レシートが拒否されました</string>
 </resources>

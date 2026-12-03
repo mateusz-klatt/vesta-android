@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">Beløp på kvitteringen</string>
     <string name="hestia_receipt_inbox_booked_amount">Bokført beløp</string>
     <string name="hestia_receipt_inbox_nbp_rate">NBP-kurs</string>
-    <string name="hestia_receipt_inbox_bank_transaction">Banktransaksjon</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Tilknyttet transaksjon</string>
     <string name="hestia_receipt_inbox_unavailable">Budsjett utilgjengelig</string>
     <string name="hestia_receipt_inbox_rejected">Kvittering avvist</string>
 </resources>

@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">A nyugta összege</string>
     <string name="hestia_receipt_inbox_booked_amount">Könyvelt összeg</string>
     <string name="hestia_receipt_inbox_nbp_rate">NBP-árfolyam</string>
-    <string name="hestia_receipt_inbox_bank_transaction">Banki tranzakció</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Kapcsolt tranzakció</string>
     <string name="hestia_receipt_inbox_unavailable">A költségvetés nem érhető el</string>
     <string name="hestia_receipt_inbox_rejected">Nyugta elutasítva</string>
 </resources>

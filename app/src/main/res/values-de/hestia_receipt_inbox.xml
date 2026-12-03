@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">Belegbetrag</string>
     <string name="hestia_receipt_inbox_booked_amount">Gebuchter Betrag</string>
     <string name="hestia_receipt_inbox_nbp_rate">NBP-Wechselkurs</string>
-    <string name="hestia_receipt_inbox_bank_transaction">Banktransaktion</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Verknüpfte Buchung</string>
     <string name="hestia_receipt_inbox_unavailable">Budget nicht verfügbar</string>
     <string name="hestia_receipt_inbox_rejected">Beleg abgelehnt</string>
 </resources>

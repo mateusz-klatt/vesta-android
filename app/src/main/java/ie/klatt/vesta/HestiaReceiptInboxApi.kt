@@ -203,9 +203,6 @@ private fun JsonObject.receiptSummary(): HestiaReceiptInboxSummary {
         else -> HestiaReceiptInboxStatus.Unknown
     }
     val gateway = text("gateway_status")
-    val linkedTransaction = (this["linked_transaction"] as? JsonObject)?.let {
-        HestiaReceiptInboxTransaction(it.text("booking_date"), it.text("amount"), it.text("currency"))
-    }
     return HestiaReceiptInboxSummary(
         id = id,
         status = status,
@@ -221,7 +218,7 @@ private fun JsonObject.receiptSummary(): HestiaReceiptInboxSummary {
         gatewayStatus = HestiaReceiptInboxGatewayStatus.entries.firstOrNull { it.wireValue == gateway },
         hasDocument = (this["has_document"] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull,
         payeeHost = text("payee_host"),
-        linkedTransaction = linkedTransaction,
+        linked = this["linked"] == JsonPrimitive(true),
     )
 }
 

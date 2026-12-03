@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">Upphæð á kvittun</string>
     <string name="hestia_receipt_inbox_booked_amount">Bókuð upphæð</string>
     <string name="hestia_receipt_inbox_nbp_rate">Gengi NBP</string>
-    <string name="hestia_receipt_inbox_bank_transaction">Bankafærsla</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Tengd færsla</string>
     <string name="hestia_receipt_inbox_unavailable">Fjárhagsáætlun ekki tiltæk</string>
     <string name="hestia_receipt_inbox_rejected">Kvittun hafnað</string>
 </resources>

@@ -29,7 +29,7 @@ internal data class HestiaReceiptInboxSummary(
     val gatewayStatus: HestiaReceiptInboxGatewayStatus? = null,
     val hasDocument: Boolean? = null,
     val payeeHost: String? = null,
-    val linkedTransaction: HestiaReceiptInboxTransaction? = null,
+    val linked: Boolean = false,
 ) {
     val shopName: String? get() = preferredShopName ?: normalizedRawShopName
     val date: String? get() = receiptDate ?: dueDate
@@ -45,12 +45,6 @@ internal data class HestiaReceiptInboxSummary(
         val ShopWhitespace = Regex("[\\p{javaWhitespace}\\p{Z}\\u0085]+")
     }
 }
-
-internal data class HestiaReceiptInboxTransaction(
-    val bookingDate: String? = null,
-    val amount: String? = null,
-    val currency: String? = null,
-)
 
 internal data class HestiaReceiptInboxDetail(
     val summary: HestiaReceiptInboxSummary,

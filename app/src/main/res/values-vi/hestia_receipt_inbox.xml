@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">Số tiền trên biên lai</string>
     <string name="hestia_receipt_inbox_booked_amount">Số tiền đã hạch toán</string>
     <string name="hestia_receipt_inbox_nbp_rate">Tỷ giá NBP</string>
-    <string name="hestia_receipt_inbox_bank_transaction">Giao dịch ngân hàng</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Giao dịch đã liên kết</string>
     <string name="hestia_receipt_inbox_unavailable">Ngân sách không khả dụng</string>
     <string name="hestia_receipt_inbox_rejected">Hóa đơn bị từ chối</string>
 </resources>

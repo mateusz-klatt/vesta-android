@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">Kwota paragonu</string>
     <string name="hestia_receipt_inbox_booked_amount">Kwota zaksięgowana</string>
     <string name="hestia_receipt_inbox_nbp_rate">Kurs NBP</string>
-    <string name="hestia_receipt_inbox_bank_transaction">Transakcja bankowa</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Powiązana transakcja</string>
     <string name="hestia_receipt_inbox_unavailable">Budżet niedostępny</string>
     <string name="hestia_receipt_inbox_rejected">Paragon odrzucony</string>
 </resources>

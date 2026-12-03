@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">Jumlah pada struk</string>
     <string name="hestia_receipt_inbox_booked_amount">Jumlah yang dibukukan</string>
     <string name="hestia_receipt_inbox_nbp_rate">Kurs NBP</string>
-    <string name="hestia_receipt_inbox_bank_transaction">Transaksi bank</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Transaksi tertaut</string>
     <string name="hestia_receipt_inbox_unavailable">Anggaran tidak tersedia</string>
     <string name="hestia_receipt_inbox_rejected">Struk ditolak</string>
 </resources>

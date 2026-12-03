@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">Shuma në faturë</string>
     <string name="hestia_receipt_inbox_booked_amount">Shuma e regjistruar</string>
     <string name="hestia_receipt_inbox_nbp_rate">Kursi i këmbimit i NBP-së</string>
-    <string name="hestia_receipt_inbox_bank_transaction">Transaksion bankar</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Transaksion i lidhur</string>
     <string name="hestia_receipt_inbox_unavailable">Buxheti nuk është i disponueshëm</string>
     <string name="hestia_receipt_inbox_rejected">Fatura u refuzua</string>
 </resources>

@@ -188,7 +188,7 @@ class HestiaReceiptInboxApiTest {
             "gateway_status" to JsonPrimitive("paid"),
             "has_document" to JsonPrimitive(false),
             "payee_host" to JsonPrimitive("payee.example.test"),
-            "linked_transaction" to json("""{"booking_date":"2026-03-21","amount":"42.30","currency":"PLN"}"""),
+            "linked" to JsonPrimitive(true),
             "fx_link" to Fx,
         ))
         val transport = Replies(detail(receipt))
@@ -209,7 +209,7 @@ class HestiaReceiptInboxApiTest {
                 gatewayStatus = HestiaReceiptInboxGatewayStatus.Paid,
                 hasDocument = false,
                 payeeHost = "payee.example.test",
-                linkedTransaction = HestiaReceiptInboxTransaction("2026-03-21", "42.30", "PLN"),
+                linked = true,
             ),
             actual.summary,
         )

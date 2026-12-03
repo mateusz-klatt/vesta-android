@@ -62,7 +62,7 @@ class HestiaReceiptInboxScreenTest {
         listOf(
             "Receipts", "Fixture shop", "Imported", "2030-04-04", "Fixture INV-17", "$14.50",
             "Payment without a document — download it from shop.example.test",
-            "Bank transaction", "2030-04-05 · 14.50 USD",
+            "Linked transaction",
         ).forEach { compose.onNodeWithText(it).assertIsDisplayed() }
         compose.onNodeWithText("Imported").performClick()
         compose.onNodeWithText("Done").performClick()
@@ -148,6 +148,6 @@ class HestiaReceiptInboxScreenTest {
         gatewayStatus = HestiaReceiptInboxGatewayStatus.Paid,
         hasDocument = false,
         payeeHost = "shop.example.test",
-        linkedTransaction = HestiaReceiptInboxTransaction("2030-04-05", "14.50", "USD"),
+        linked = true,
     )
 }

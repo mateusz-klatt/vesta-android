@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">Částka na účtence</string>
     <string name="hestia_receipt_inbox_booked_amount">Zaúčtovaná částka</string>
     <string name="hestia_receipt_inbox_nbp_rate">Kurz NBP</string>
-    <string name="hestia_receipt_inbox_bank_transaction">Bankovní transakce</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Propojená transakce</string>
     <string name="hestia_receipt_inbox_unavailable">Rozpočet není k dispozici</string>
     <string name="hestia_receipt_inbox_rejected">Účtenka byla zamítnuta</string>
 </resources>

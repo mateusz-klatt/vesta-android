@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">Suma de pe bon</string>
     <string name="hestia_receipt_inbox_booked_amount">Sumă înregistrată</string>
     <string name="hestia_receipt_inbox_nbp_rate">Curs de schimb NBP</string>
-    <string name="hestia_receipt_inbox_bank_transaction">Tranzacție bancară</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Tranzacție asociată</string>
     <string name="hestia_receipt_inbox_unavailable">Buget indisponibil</string>
     <string name="hestia_receipt_inbox_rejected">Bon respins</string>
 </resources>

@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">Méid ar an admháil</string>
     <string name="hestia_receipt_inbox_booked_amount">Méid a taifeadadh</string>
     <string name="hestia_receipt_inbox_nbp_rate">Ráta malairte NBP</string>
-    <string name="hestia_receipt_inbox_bank_transaction">Idirbheart bainc</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Idirbheart nasctha</string>
     <string name="hestia_receipt_inbox_unavailable">Níl an buiséad ar fáil</string>
     <string name="hestia_receipt_inbox_rejected">Diúltaíodh an admháil</string>
 </resources>

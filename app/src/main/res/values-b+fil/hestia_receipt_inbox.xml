@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">Halaga sa resibo</string>
     <string name="hestia_receipt_inbox_booked_amount">Halagang naitala sa bangko</string>
     <string name="hestia_receipt_inbox_nbp_rate">Palitan ng NBP</string>
-    <string name="hestia_receipt_inbox_bank_transaction">Transaksyon sa bangko</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Naka-link na transaksyon</string>
     <string name="hestia_receipt_inbox_unavailable">Hindi magagamit ang badyet</string>
     <string name="hestia_receipt_inbox_rejected">Tinanggihan ang resibo</string>
 </resources>

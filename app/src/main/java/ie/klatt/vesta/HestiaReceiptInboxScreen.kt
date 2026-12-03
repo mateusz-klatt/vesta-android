@@ -166,7 +166,7 @@ private fun ReceiptInboxRow(receipt: HestiaReceiptInboxSummary, enabled: Boolean
             receipt.date?.let { ReceiptInboxCaption(it) }
             receipt.invoiceNumber?.let { ReceiptInboxCaption(it) }
             ReceiptInboxHints(receipt)
-            ReceiptInboxBankLink(receipt.linkedTransaction)
+            if (receipt.linked) ReceiptInboxLinked()
         }
         if (amount != null) {
             Text(amount, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End)
@@ -201,7 +201,7 @@ private fun ReceiptInboxDetail(
         }
         receipt.invoiceNumber?.let { item { ReceiptInboxValue(R.string.hestia_receipt_inbox_receipt, it) } }
         if (receipt.gatewayStatus != null || receipt.payeeHost != null) item { ReceiptInboxHints(receipt) }
-        receipt.linkedTransaction?.let { item { ReceiptInboxBankLink(it) } }
+        if (receipt.linked) item { ReceiptInboxLinked() }
         if (showsMatching) {
             detail.fx?.let { fx ->
                 item {
@@ -260,15 +260,8 @@ private fun ReceiptInboxHints(receipt: HestiaReceiptInboxSummary) {
 }
 
 @Composable
-private fun ReceiptInboxBankLink(transaction: HestiaReceiptInboxTransaction?) {
-    if (transaction == null) return
-    val amount = amountWithCurrency(transaction.amount, transaction.currency).takeUnless(String::isEmpty)
-    val detail = listOfNotNull(transaction.bookingDate, amount).joinToString(" · ")
-    if (detail.isEmpty()) {
-        ReceiptInboxCaption(stringResource(R.string.hestia_receipt_inbox_bank_transaction))
-    } else {
-        ReceiptInboxValue(R.string.hestia_receipt_inbox_bank_transaction, detail)
-    }
+private fun ReceiptInboxLinked() {
+    ReceiptInboxCaption(stringResource(R.string.hestia_receipt_inbox_linked_transaction))
 }
 
 @Composable

@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">Kuitin summa</string>
     <string name="hestia_receipt_inbox_booked_amount">Kirjattu summa</string>
     <string name="hestia_receipt_inbox_nbp_rate">NBP:n valuuttakurssi</string>
-    <string name="hestia_receipt_inbox_bank_transaction">Pankkitapahtuma</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Linkitetty tapahtuma</string>
     <string name="hestia_receipt_inbox_unavailable">Budjetti ei ole käytettävissä</string>
     <string name="hestia_receipt_inbox_rejected">Kuitti hylätty</string>
 </resources>

@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">영수증 금액</string>
     <string name="hestia_receipt_inbox_booked_amount">은행에 기록된 금액</string>
     <string name="hestia_receipt_inbox_nbp_rate">NBP 환율</string>
-    <string name="hestia_receipt_inbox_bank_transaction">은행 거래</string>
+    <string name="hestia_receipt_inbox_linked_transaction">연결된 거래</string>
     <string name="hestia_receipt_inbox_unavailable">예산을 사용할 수 없음</string>
     <string name="hestia_receipt_inbox_rejected">영수증이 거부됨</string>
 </resources>

@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">Amaun pada resit</string>
     <string name="hestia_receipt_inbox_booked_amount">Amaun yang direkodkan oleh bank</string>
     <string name="hestia_receipt_inbox_nbp_rate">Kadar tukaran NBP</string>
-    <string name="hestia_receipt_inbox_bank_transaction">Transaksi bank</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Urus niaga yang dipautkan</string>
     <string name="hestia_receipt_inbox_unavailable">Belanjawan tidak tersedia</string>
     <string name="hestia_receipt_inbox_rejected">Resit ditolak</string>
 </resources>

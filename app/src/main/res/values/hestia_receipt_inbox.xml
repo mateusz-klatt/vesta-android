@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">Receipt amount</string>
     <string name="hestia_receipt_inbox_booked_amount">Booked amount</string>
     <string name="hestia_receipt_inbox_nbp_rate">NBP rate</string>
-    <string name="hestia_receipt_inbox_bank_transaction">Bank transaction</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Linked transaction</string>
     <string name="hestia_receipt_inbox_unavailable">Budget unavailable</string>
     <string name="hestia_receipt_inbox_rejected">Receipt rejected</string>
 </resources>

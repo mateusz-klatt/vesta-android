@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">مبلغ الإيصال</string>
     <string name="hestia_receipt_inbox_booked_amount">المبلغ المقيّد</string>
     <string name="hestia_receipt_inbox_nbp_rate">سعر صرف NBP</string>
-    <string name="hestia_receipt_inbox_bank_transaction">معاملة مصرفية</string>
+    <string name="hestia_receipt_inbox_linked_transaction">معاملة مرتبطة</string>
     <string name="hestia_receipt_inbox_unavailable">الميزانية غير متاحة</string>
     <string name="hestia_receipt_inbox_rejected">تم رفض الإيصال</string>
 </resources>

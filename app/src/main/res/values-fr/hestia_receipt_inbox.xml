@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">Montant du reçu</string>
     <string name="hestia_receipt_inbox_booked_amount">Montant comptabilisé</string>
     <string name="hestia_receipt_inbox_nbp_rate">Taux de change de la NBP</string>
-    <string name="hestia_receipt_inbox_bank_transaction">Transaction bancaire</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Transaction associée</string>
     <string name="hestia_receipt_inbox_unavailable">Budget indisponible</string>
     <string name="hestia_receipt_inbox_rejected">Ticket rejeté</string>
 </resources>

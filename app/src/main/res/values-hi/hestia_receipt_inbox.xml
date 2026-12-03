@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">रसीद की राशि</string>
     <string name="hestia_receipt_inbox_booked_amount">बैंक में दर्ज राशि</string>
     <string name="hestia_receipt_inbox_nbp_rate">NBP की विनिमय दर</string>
-    <string name="hestia_receipt_inbox_bank_transaction">बैंक लेन-देन</string>
+    <string name="hestia_receipt_inbox_linked_transaction">लिंक किया गया लेन-देन</string>
     <string name="hestia_receipt_inbox_unavailable">बजट उपलब्ध नहीं है</string>
     <string name="hestia_receipt_inbox_rejected">रसीद अस्वीकृत</string>
 </resources>

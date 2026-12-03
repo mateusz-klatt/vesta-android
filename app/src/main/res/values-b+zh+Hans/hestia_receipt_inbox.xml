@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">收据金额</string>
     <string name="hestia_receipt_inbox_booked_amount">入账金额</string>
     <string name="hestia_receipt_inbox_nbp_rate">波兰央行（NBP）汇率</string>
-    <string name="hestia_receipt_inbox_bank_transaction">银行交易</string>
+    <string name="hestia_receipt_inbox_linked_transaction">已关联的交易</string>
     <string name="hestia_receipt_inbox_unavailable">预算不可用</string>
     <string name="hestia_receipt_inbox_rejected">收据被拒绝</string>
 </resources>

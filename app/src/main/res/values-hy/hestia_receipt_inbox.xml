@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">Կտրոնի գումարը</string>
     <string name="hestia_receipt_inbox_booked_amount">Հաշվեգրված գումարը</string>
     <string name="hestia_receipt_inbox_nbp_rate">NBP-ի փոխարժեքը</string>
-    <string name="hestia_receipt_inbox_bank_transaction">Բանկային գործարք</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Կապակցված գործարք</string>
     <string name="hestia_receipt_inbox_unavailable">Բյուջեն հասանելի չէ</string>
     <string name="hestia_receipt_inbox_rejected">Անդորրագիրը մերժված է</string>
 </resources>

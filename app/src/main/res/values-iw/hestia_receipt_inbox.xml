@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">סכום הקבלה</string>
     <string name="hestia_receipt_inbox_booked_amount">הסכום שנרשם בבנק</string>
     <string name="hestia_receipt_inbox_nbp_rate">שער החליפין של NBP</string>
-    <string name="hestia_receipt_inbox_bank_transaction">עסקה בנקאית</string>
+    <string name="hestia_receipt_inbox_linked_transaction">עסקה מקושרת</string>
     <string name="hestia_receipt_inbox_unavailable">התקציב אינו זמין</string>
     <string name="hestia_receipt_inbox_rejected">הקבלה נדחתה</string>
 </resources>

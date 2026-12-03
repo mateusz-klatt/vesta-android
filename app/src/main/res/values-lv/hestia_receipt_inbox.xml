@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">Čeka summa</string>
     <string name="hestia_receipt_inbox_booked_amount">Iegrāmatotā summa</string>
     <string name="hestia_receipt_inbox_nbp_rate">NBP valūtas kurss</string>
-    <string name="hestia_receipt_inbox_bank_transaction">Bankas darījums</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Saistīts darījums</string>
     <string name="hestia_receipt_inbox_unavailable">Budžets nav pieejams</string>
     <string name="hestia_receipt_inbox_rejected">Čeks noraidīts</string>
 </resources>

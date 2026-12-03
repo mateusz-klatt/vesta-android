@@ -20,7 +20,7 @@
     <string name="hestia_receipt_inbox_receipt_amount">Iznos računa</string>
     <string name="hestia_receipt_inbox_booked_amount">Knjiženi iznos</string>
     <string name="hestia_receipt_inbox_nbp_rate">Tečaj NBP-a</string>
-    <string name="hestia_receipt_inbox_bank_transaction">Bankovna transakcija</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Povezana transakcija</string>
     <string name="hestia_receipt_inbox_unavailable">Proračun nije dostupan</string>
     <string name="hestia_receipt_inbox_rejected">Račun je odbijen</string>
 </resources>
