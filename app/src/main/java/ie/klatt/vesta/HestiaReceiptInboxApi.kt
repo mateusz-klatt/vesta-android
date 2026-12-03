@@ -15,12 +15,14 @@ import kotlinx.serialization.json.put
 
 /** The owner-scoped intersection of verified live permissions and the device's issued permissions. */
 internal class HestiaReceiptInboxScope(
-    internal val origin: HestiaOrigin,
-    internal val deviceBearer: String,
+    credential: HestiaDeviceCredential,
     receiptGrants: Set<String>,
 ) {
-    internal val canReview = receiptGrants.containsAll(ReceiptReviewPermissions)
-    internal val canMatch = "budget.receipts.match" in receiptGrants
+    internal val origin = credential.origin
+    internal val deviceBearer = credential.token
+    private val grants = receiptGrants.intersect(credential.issuedPermissions)
+    internal val canReview = grants.containsAll(ReceiptReviewPermissions)
+    internal val canMatch = "budget.receipts.match" in grants
 }
 
 internal enum class HestiaReceiptInboxFilter { NeedsAction, Imported }
@@ -155,9 +157,6 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
     ): JsonObject {
         requireCurrent(isCurrent)
         if (!scope.canReview) throw HestiaReceiptInboxFailure(HestiaReceiptInboxFailureKind.Forbidden)
-        if (!ExchangeDeviceBearer.matches(scope.deviceBearer)) {
-            throw HestiaReceiptInboxFailure(HestiaReceiptInboxFailureKind.DeviceInvalid)
-        }
         return try {
             val response = transport.execute(request)
             requireCurrent(isCurrent)
@@ -186,7 +185,6 @@ private const val FxContract = "0.70.0"
 private const val MaxCursorLength = 8_192
 private val NeedsActionStatuses = listOf("imported", "needs_review", "draft")
 private val ReceiptId = Regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
-private val ExchangeDeviceBearer = Regex("hdt1\\.[A-Za-z0-9_-]{43}")
 private val CurrencyCode = Regex("[A-Z]{3}")
 private val ReceiptReviewPermissions = setOf("budget.receipts.add", "budget.receipts.view", "budget.receipts.edit")
 

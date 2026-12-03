@@ -52,6 +52,17 @@ internal class HestiaConnectionViewModel(
     private val discoveryLock = Mutex()
     val calendar = HestiaCalendarStore(requests, api.calendar, onUnauthorized = ::expireCalendarSession)
     val devicePairing = pairingFactory?.invoke(requests, api.deviceExchange)
+    val receiptInbox = HestiaReceiptInboxStore(
+        requests,
+        api.receiptInbox,
+        currentAccess = { devicePairing?.receiptInboxAccess() },
+        onDenied = { devicePairing?.refresh() },
+    )
+
+    fun openReceiptInbox() {
+        if (state.value.page !is HestiaConnectionPage.Home) return
+        devicePairing?.refresh { receiptInbox.open() }
+    }
 
     fun openDevicePairing() {
         val pairing = devicePairing ?: return
@@ -364,6 +375,7 @@ internal class HestiaConnectionViewModel(
         request?.cancel()
         request = null
         calendar.unbind()
+        receiptInbox.close()
         devicePairing?.bind(null)
     }
 

@@ -118,15 +118,16 @@ class HestiaReceiptInboxApiTest {
         val transport = Replies(listPage(summary(), next = "first-cursor"))
         val api = HestiaReceiptInboxApi(transport)
         for (missing in ReviewPermissions) {
-            val scope = HestiaReceiptInboxScope(Origin, DeviceBearer, ReviewPermissions - missing)
+            val scope = HestiaReceiptInboxScope(credential(), ReviewPermissions - missing)
             assertEquals(HestiaReceiptInboxFailureKind.Forbidden, fails<HestiaReceiptInboxFailure> {
                 api.list(scope) { true }
             }.kind)
         }
-        val installation = HestiaReceiptInboxScope(Origin, "synthetic-installation-bearer", ReviewPermissions)
-        assertEquals(HestiaReceiptInboxFailureKind.DeviceInvalid, fails<HestiaReceiptInboxFailure> {
-            api.detail(installation, FirstId) { true }
+        val narrow = HestiaReceiptInboxScope(credential(issued = setOf("budget.receipts.add")), ReviewPermissions)
+        assertEquals(HestiaReceiptInboxFailureKind.Forbidden, fails<HestiaReceiptInboxFailure> {
+            api.detail(narrow, FirstId) { true }
         }.kind)
+        assertNull(HestiaDeviceCredential.fromExchange(Session, exchangeReply(Session.bearerToken, ReviewPermissions)))
         fails<CancellationException> { api.list(access()) { false } }
         assertTrue(transport.requests.isEmpty())
 
@@ -284,7 +285,8 @@ class HestiaReceiptInboxApiTest {
 
     private companion object {
         val Origin = requireNotNull(HestiaOrigin.parse("https://receipt.example.test"))
-        val DeviceBearer = "hdt1." + "a".repeat(43)
+        const val DeviceBearer = "opaque-device-fixture"
+        val Session = HestiaSession(Origin, "fixture-actor", "synthetic-installation-bearer")
         val ReviewPermissions = setOf("budget.receipts.add", "budget.receipts.view", "budget.receipts.edit")
         val Unsupported = HestiaResponse(400, """{"error":"budget_receipt_contract_version_invalid"}""")
         const val ListPath = "/api/budget/receipts/list"
@@ -299,10 +301,23 @@ class HestiaReceiptInboxApiTest {
         """.trimIndent())
 
         fun access(canMatch: Boolean = false) = HestiaReceiptInboxScope(
-            Origin,
-            DeviceBearer,
+            credential(),
             if (canMatch) ReviewPermissions + "budget.receipts.match" else ReviewPermissions,
         )
+
+        fun credential(issued: Set<String> = ReviewPermissions + "budget.receipts.match") =
+            requireNotNull(HestiaDeviceCredential.fromExchange(Session, exchangeReply(DeviceBearer, issued)))
+
+        fun exchangeReply(token: String, issued: Set<String>) = buildJsonObject {
+            put("token", token)
+            put("token_id", "fixture-slot")
+            put("owner", "fixture-owner")
+            put("actor", Session.user)
+            put("owner_key", "a".repeat(43))
+            put("scope", "receipts")
+            put("expires_at", "2099-01-03T00:00:00Z")
+            put("issued_permissions", JsonArray(issued.map(::JsonPrimitive)))
+        }
 
         fun summary(id: String = FirstId, status: String = "imported") = buildJsonObject {
             put("receipt_id", id)

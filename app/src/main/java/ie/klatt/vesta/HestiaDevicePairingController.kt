@@ -9,6 +9,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -53,7 +54,7 @@ internal class HestiaDevicePairingController(
         return true
     }
 
-    fun refresh() {
+    fun refresh(onVerified: (() -> Unit)? = null) {
         val current = binding ?: return
         if (current.key in mutations) return
         probe?.cancel()
@@ -74,6 +75,7 @@ internal class HestiaDevicePairingController(
             current.message = null
             restore(current)
             publish(current)
+            if (binding === current && currentCoroutineContext().isActive) onVerified?.invoke()
         }
     }
 

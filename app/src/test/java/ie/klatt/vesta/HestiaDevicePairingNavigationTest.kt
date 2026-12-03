@@ -46,26 +46,8 @@ class HestiaDevicePairingNavigationTest {
 
     @Test
     fun delegatedAccountWithoutRoomsPairsFromSettingsAndUsesDistinctBearers() {
-        val keys = object : HestiaDeviceCredentialKeys {
-            private val key = SecretKeySpec(ByteArray(32) { it.toByte() }, "AES")
-            override fun current(): SecretKey = key
-            override fun getOrCreate(): SecretKey = key
-        }
-        val storage = HestiaDeviceCredentialStore(files.newFolder(), keys)
-        val attempts = FileHestiaDevicePairingAttemptStore(files.newFolder())
-        val api = HestiaApi(HestiaTransport(::reply), HestiaEventSource { _, _ -> flow { awaitCancellation() } })
-        val viewModel = HestiaConnectionViewModel(api, requestScope) { scope, exchange ->
-            HestiaDevicePairingController(scope, storage, attempts, exchange)
-        }
-
-        compose.setContent { MaterialTheme { HestiaConnectionScreen(viewModel, onReceipts = {}) } }
-        compose.runOnIdle {
-            viewModel.editAddress(origin.address)
-            viewModel.connect()
-        }
-        compose.onNodeWithText("Username").assertIsDisplayed()
-        compose.runOnIdle { viewModel.signIn(Actor, "synthetic-password") }
-        compose.onNodeWithText("You don’t have access to rooms.").assertIsDisplayed()
+        showHome()
+        compose.onNodeWithText("Review receipts").assertDoesNotExist()
         compose.onNodeWithText("Settings").performClick()
 
         awaitText("Not paired")
@@ -102,6 +84,75 @@ class HestiaDevicePairingNavigationTest {
         }
     }
 
+    @Test
+    fun pairedDelegateReviewsReceiptDetailsWithoutRoomsOrInstallationBearer() {
+        grants = """["budget.receipts.add","budget.receipts.view","budget.receipts.edit"]"""
+        val viewModel = showHome()
+        compose.onNodeWithText("Review receipts").assertDoesNotExist()
+        compose.onNodeWithText("Settings").performClick()
+        awaitText("Not paired")
+        compose.onNodeWithText("Pair device").performScrollTo().performClick()
+        confirmation("Pair device").performClick()
+        awaitText("Paired")
+        compose.runOnIdle { assertTrue(viewModel.devicePairing?.state?.value?.canReviewReceipts == true) }
+        compose.onNodeWithText("Done").performScrollTo().performClick()
+
+        awaitText("Review receipts")
+        compose.onNodeWithText("Review receipts").performClick()
+        awaitText("Fixture invoice")
+        compose.onNodeWithText("Fixture invoice").performClick()
+        awaitText("Fixture detail")
+        compose.onNodeWithText("Fixture detail").assertIsDisplayed()
+        compose.runOnIdle {
+            val read = requests.filter { it.path == ListReceipts || it.path == DetailReceipt }
+            assertEquals(listOf(ListReceipts, ListReceipts, DetailReceipt), read.map { it.path })
+            assertEquals(listOf("0.65.0", "0.65.0", "0.60.0"), read.map { it.contractVersion })
+            assertTrue(read.all { it.bearerToken == DeviceBearer && it.origin == origin })
+            assertEquals(ReceiptId, read.last().query["receipt_id"])
+            denyDetailAccess = true
+        }
+        compose.onNodeWithText("Done").performClick()
+        awaitText("Fixture invoice")
+        compose.onNodeWithText("Fixture invoice").performClick()
+        awaitText("You don’t have access to rooms.")
+        compose.onNodeWithText("Fixture invoice").assertDoesNotExist()
+        compose.onNodeWithText("Fixture detail").assertDoesNotExist()
+        compose.onNodeWithText("Review receipts").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(2, requests.count { it.path == DetailReceipt })
+            viewModel.signOut()
+        }
+        compose.onNodeWithText("Username").assertIsDisplayed()
+    }
+
+    private var grants = """["budget.receipts.add"]"""
+    private var denyDetailAccess = false
+    private lateinit var storage: HestiaDeviceCredentialStore
+
+    private fun showHome(): HestiaConnectionViewModel {
+        val keys = object : HestiaDeviceCredentialKeys {
+            private val key = SecretKeySpec(ByteArray(32) { it.toByte() }, "AES")
+            override fun current(): SecretKey = key
+            override fun getOrCreate(): SecretKey = key
+        }
+        storage = HestiaDeviceCredentialStore(files.newFolder(), keys)
+        val attempts = FileHestiaDevicePairingAttemptStore(files.newFolder())
+        val api = HestiaApi(HestiaTransport(::reply), HestiaEventSource { _, _ -> flow { awaitCancellation() } })
+        val viewModel = HestiaConnectionViewModel(api, requestScope) { scope, exchange ->
+            HestiaDevicePairingController(scope, storage, attempts, exchange)
+        }
+
+        compose.setContent { MaterialTheme { HestiaConnectionScreen(viewModel, onReceipts = {}) } }
+        compose.runOnIdle {
+            viewModel.editAddress(origin.address)
+            viewModel.connect()
+        }
+        compose.onNodeWithText("Username").assertIsDisplayed()
+        compose.runOnIdle { viewModel.signIn(Actor, "synthetic-password") }
+        compose.onNodeWithText("You don’t have access to rooms.").assertIsDisplayed()
+        return viewModel
+    }
+
     private fun reply(request: HestiaRequest): HestiaResponse {
         requests += request
         return when (request.path) {
@@ -112,17 +163,31 @@ class HestiaDevicePairingNavigationTest {
             "/api/auth/features" -> HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange"]}""")
             "/api/me/capabilities" -> HestiaResponse(200, """
                 {"user":"$Actor","own_budget":null,"delegated_receipts":
-                   {"can_use":true,"permissions":["budget.receipts.add"]}}
+                   {"can_use":true,"permissions":$grants}}
             """.trimIndent())
             Exchange -> HestiaResponse(200, """
                 {"token":"$DeviceBearer","token_id":"test-slot","scope":"receipts","actor":"$Actor","owner":"fixture-owner",
-                   "owner_key":"${"a".repeat(43)}","issued_permissions":["budget.receipts.add"],
+                   "owner_key":"${"a".repeat(43)}","issued_permissions":$grants,
                    "expires_at":"2099-01-02T00:00:00Z"}
             """.trimIndent())
-            Revoke -> HestiaResponse(200, """{"ok":true}""")
+            Revoke, "/api/logout" -> HestiaResponse(200, """{"ok":true}""")
+            ListReceipts -> {
+                val cursor = if (request.body?.contains("cursor") == true) "null" else "\"next-fixture\""
+                HestiaResponse(200, """{"receipts":[${receipt("Fixture invoice")}],"next_cursor":$cursor}""")
+            }
+            DetailReceipt -> if (denyDetailAccess) {
+                grants = """["budget.receipts.add"]"""
+                HestiaResponse(403)
+            } else {
+                HestiaResponse(200, """{"receipt":${receipt("Fixture detail")}}""")
+            }
             else -> error("Unexpected route ${request.path}")
         }
     }
+
+    private fun receipt(invoice: String) = """
+        {"receipt_id":"$ReceiptId","status":"imported","display_shop_name":"Fixture shop","invoice_number":"$invoice"}
+    """.trimIndent()
 
     private fun confirmation(label: String) = compose.onNode(hasText(label) and hasAnyAncestor(isDialog()))
 
@@ -133,7 +198,10 @@ class HestiaDevicePairingNavigationTest {
     private companion object {
         const val Actor = "fixture-delegate"
         const val InstallationBearer = "fixture-installation-token"
-        const val DeviceBearer = "fixture-device-token"
+        val DeviceBearer = "hdt1.${"A".repeat(43)}"
+        const val ReceiptId = "1a2b3c4d-1234-4567-89ab-cdef12345678"
+        const val ListReceipts = "/api/budget/receipts/list"
+        const val DetailReceipt = "/api/budget/receipts/detail"
         const val Exchange = "/api/auth/device-token"
         const val Revoke = "/api/budget/receipts/device-token/revoke"
     }
