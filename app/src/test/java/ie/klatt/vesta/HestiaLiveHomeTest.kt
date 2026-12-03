@@ -10,6 +10,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -185,12 +186,15 @@ class HestiaLiveHomeTest {
     }
 
     @Test
-    fun clearsPreviouslyVisibleHomeWhenDiscoveryPermissionIsRevoked() = runTest {
+    fun dropsRoomsAfterRevocationAndRestoresAccessWithoutReauthentication() = runTest {
         var discoveryReply = discovery(1)
+        var streamFailure = HestiaFailureKind.Forbidden
+        var streams = 0
         val events = HestiaEventSource { selected, bearer ->
             assertEquals(origin, selected)
             assertEquals("fake-session-token", bearer)
-            flow { throw HestiaFailure(HestiaFailureKind.Forbidden) }
+            streams++
+            flow { throw HestiaFailure(streamFailure) }
         }
         var loggedOut = false
         val api = HestiaApi(HestiaTransport { request ->
@@ -198,7 +202,10 @@ class HestiaLiveHomeTest {
                 "/api/whoami" -> if (request.bearerToken == null) HestiaResponse(401)
                     else HestiaResponse(200, """{"user":"viewer","role":"viewer"}""")
                 "/api/login" -> HestiaResponse(200, """{"ok":true,"user":"viewer","token":"fake-session-token"}""")
-                "/api/discovery" -> discoveryReply
+                "/api/discovery" -> {
+                    assertEquals("fake-session-token", request.bearerToken)
+                    discoveryReply
+                }
                 "/api/logout" -> {
                     assertEquals(origin, request.origin)
                     assertEquals("fake-session-token", request.bearerToken)
@@ -219,13 +226,26 @@ class HestiaLiveHomeTest {
         discoveryReply = HestiaResponse(403)
         model.watchHome()
         runCurrent()
+        assertNull((model.ui.value.page as HestiaConnectionPage.Home).summary)
+        assertNull(model.ui.value.message)
+        model.watchHome()
+        assertEquals(1, streams)
+        assertFalse(loggedOut)
+
+        discoveryReply = discovery(2)
+        model.refreshHome()
+        runCurrent()
+        assertEquals(2, model.total())
+
+        streamFailure = HestiaFailureKind.Unauthorized
+        model.watchHome()
         assertEquals(HestiaConnectionPage.SignIn(origin), model.ui.value.page)
-        assertEquals(R.string.hestia_forbidden, model.ui.value.message)
-        assertTrue(loggedOut)
+        assertEquals(R.string.hestia_unauthorized, model.ui.value.message)
+        assertFalse(loggedOut)
     }
 
     private fun HestiaConnectionViewModel.total() =
-        (ui.value.page as HestiaConnectionPage.Home).summary.total
+        requireNotNull((ui.value.page as HestiaConnectionPage.Home).summary).total
 
     private fun discovery(total: Int) =
         HestiaResponse(200, """{"summary":{"total":$total,"confirmed":$total,"unknown":0},"devices":{}}""")

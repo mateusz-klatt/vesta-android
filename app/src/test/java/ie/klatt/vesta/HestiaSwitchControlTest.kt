@@ -179,6 +179,27 @@ class HestiaSwitchControlTest {
     }
 
     @Test
+    fun forbiddenWriteRechecksRevokedRoomAccessWithoutReplayingTheCommand() = runTest {
+        val server = SwitchServer()
+        server.control = {
+            server.snapshot = HestiaResponse(403)
+            HestiaResponse(403)
+        }
+        val model = connect(server)
+
+        model.setSwitch("7", null, true)
+        runCurrent()
+        val page = model.ui.value.page as HestiaConnectionPage.Home
+        assertNull(page.summary)
+        assertFalse(model.ui.value.isBusy)
+        assertEquals(listOf("/api/control", "/api/discovery"), server.requests.takeLast(2).map { it.path })
+        model.setSwitch("7", null, true)
+        runCurrent()
+        assertEquals(1, server.requests.count { it.path == "/api/control" })
+        assertTrue(server.requests.none { it.path == "/api/logout" })
+    }
+
+    @Test
     fun unauthorizedWriteClearsTheExpiredHomeSession() = runTest {
         val server = SwitchServer()
         server.control = { HestiaResponse(401) }
@@ -233,7 +254,7 @@ class HestiaSwitchControlTest {
     }
 
     private fun HestiaConnectionViewModel.singleSwitchState(): Boolean? =
-        (ui.value.page as HestiaConnectionPage.Home).summary.rooms.single().devices.first().switchOn
+        requireNotNull((ui.value.page as HestiaConnectionPage.Home).summary).rooms.single().devices.first().switchOn
 
     private fun json(text: String) = Json.parseToJsonElement(text).jsonObject
 

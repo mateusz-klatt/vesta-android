@@ -52,7 +52,7 @@ class HestiaSceneControlTest {
         val server = SceneServer(role = null)
         server.devices = """{"7":{"type":"plug","switch":false},"8":{"type":"blind","level":null}}"""
         val model = connect(server)
-        val summary = (model.ui.value.page as HestiaConnectionPage.Home).summary
+        val summary = requireNotNull((model.ui.value.page as HestiaConnectionPage.Home).summary)
         assertFalse(summary.hasSceneCategory(HestiaSceneCategory.Lights))
         assertTrue(summary.hasSceneCategory(HestiaSceneCategory.Blinds))
 
@@ -186,7 +186,7 @@ class HestiaSceneControlTest {
     }
 
     private fun HestiaConnectionViewModel.lightState(): Boolean? =
-        (ui.value.page as HestiaConnectionPage.Home).summary.rooms.single().devices.first().switchOn
+        requireNotNull((ui.value.page as HestiaConnectionPage.Home).summary).rooms.single().devices.first().switchOn
 
     private fun json(body: String) = Json.parseToJsonElement(body).jsonObject
 

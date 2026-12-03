@@ -22,7 +22,8 @@ internal sealed interface HestiaConnectionPage {
     data class Home(
         val origin: HestiaOrigin,
         val identity: HestiaIdentity,
-        val summary: HestiaHomeSummary,
+        // A connected account can have calendar or receipt access without room access.
+        val summary: HestiaHomeSummary?,
     ) : HestiaConnectionPage
 }
 
@@ -95,7 +96,12 @@ internal class HestiaConnectionViewModel(
                 if (identity !is HestiaIdentity.User || identity.name != candidate.user) {
                     throw HestiaFailure(HestiaFailureKind.InvalidResponse)
                 }
-                val summary = api.discovery(origin, candidate)
+                val summary = try {
+                    api.discovery(origin, candidate)
+                } catch (failure: HestiaFailure) {
+                    if (failure.kind != HestiaFailureKind.Forbidden) throw failure
+                    null
+                }
                 requireCurrent(revision)
                 Outcome(HestiaConnectionPage.Home(origin, identity, summary), candidate)
             } catch (failure: Exception) {
@@ -165,7 +171,7 @@ internal class HestiaConnectionViewModel(
 
     fun runScene(scene: HestiaScene) {
         val page = state.value.page as? HestiaConnectionPage.Home ?: return
-        if (!page.summary.hasSceneCategory(scene.category)) return
+        if (page.summary?.hasSceneCategory(scene.category) != true) return
         sendHomeControl(page, refreshOnAmbiguousFailure = true) { origin, candidate ->
             api.runScene(origin, candidate, scene)
         }
@@ -177,7 +183,8 @@ internal class HestiaConnectionViewModel(
         send: suspend (HestiaOrigin, HestiaSession?, Int) -> Unit,
     ) {
         val page = state.value.page as? HestiaConnectionPage.Home ?: return
-        val device = page.summary.rooms.asSequence().flatMap { it.devices.asSequence() }
+        val summary = page.summary ?: return
+        val device = summary.rooms.asSequence().flatMap { it.devices.asSequence() }
             .firstOrNull { it.node == deviceNode } ?: return
         val node = device.controlNode ?: return
         if (!accepts(device)) return
@@ -202,10 +209,14 @@ internal class HestiaConnectionViewModel(
             } catch (failure: HestiaFailure) {
                 requireCurrent(revision)
                 when (failure.kind) {
-                    HestiaFailureKind.Unauthorized -> clearHomeAccess(page.origin, candidate, failure)
-                    HestiaFailureKind.Forbidden -> state.value = state.value.copy(
-                        switchControlDenied = true, message = R.string.hestia_control_forbidden,
-                    )
+                    HestiaFailureKind.Unauthorized -> clearHomeAccess(page.origin, failure)
+                    HestiaFailureKind.Forbidden -> {
+                        state.value = state.value.copy(
+                            switchControlDenied = true, message = R.string.hestia_control_forbidden,
+                        )
+                        // The room grant may have changed along with control. Recheck only the read.
+                        reloadHome(page, candidate, revision, showError = false)
+                    }
                     else -> {
                         state.value = state.value.copy(message = failure.messageResource())
                         val mayHaveSent = failure.kind == HestiaFailureKind.Network ||
@@ -229,17 +240,23 @@ internal class HestiaConnectionViewModel(
         var retryDelay = InitialRetryMillis
         while (true) {
             requireCurrent(revision)
+            if (!hasRoomAccess()) return
             try {
                 api.updates(page.origin, candidate).collect {
+                    if (!hasRoomAccess()) throw HestiaFailure(HestiaFailureKind.Forbidden)
                     reloadHome(page, candidate, revision, showError = false)?.let { throw it }
                     retryDelay = InitialRetryMillis
                     delay(250) // Coalesce bursts while a discovery response is being applied.
                 }
             } catch (failure: HestiaFailure) {
-                reloadHome(page, candidate, revision, showError = false)
-                if (failure.kind == HestiaFailureKind.Unauthorized || failure.kind == HestiaFailureKind.Forbidden) {
+                requireCurrent(revision)
+                if (!hasRoomAccess()) return
+                if (failure.kind == HestiaFailureKind.Unauthorized) {
+                    clearHomeAccess(page.origin, failure)
                     return
                 }
+                reloadHome(page, candidate, revision, showError = false)
+                if (failure.kind == HestiaFailureKind.Forbidden || !hasRoomAccess()) return
             }
             delay(retryDelay)
             retryDelay = (retryDelay * 2).coerceAtMost(30_000)
@@ -260,16 +277,26 @@ internal class HestiaConnectionViewModel(
             null
         } catch (failure: HestiaFailure) {
             requireCurrent(revision)
-            if (failure.kind == HestiaFailureKind.Unauthorized || failure.kind == HestiaFailureKind.Forbidden) {
-                clearHomeAccess(page.origin, candidate, failure)
-            } else if (showError) {
-                state.value = state.value.copy(message = failure.messageResource())
+            when (failure.kind) {
+                HestiaFailureKind.Unauthorized -> clearHomeAccess(page.origin, failure)
+                HestiaFailureKind.Forbidden -> {
+                    if (candidate == null) {
+                        clearHomeAccess(page.origin, failure)
+                    } else {
+                        state.value = state.value.copy(page = page.copy(summary = null), message = null)
+                    }
+                }
+                else -> if (showError) {
+                    state.value = state.value.copy(message = failure.messageResource())
+                }
             }
             failure
         }
     }
 
-    private fun clearHomeAccess(origin: HestiaOrigin, candidate: HestiaSession?, failure: HestiaFailure) {
+    private fun hasRoomAccess(): Boolean = (state.value.page as? HestiaConnectionPage.Home)?.summary != null
+
+    private fun clearHomeAccess(origin: HestiaOrigin, failure: HestiaFailure) {
         stopRequest()
         session = null
         state.value = HestiaConnectionUi(
@@ -277,13 +304,12 @@ internal class HestiaConnectionViewModel(
             page = HestiaConnectionPage.SignIn(origin),
             message = failure.messageResource(),
         )
-        if (failure.kind == HestiaFailureKind.Forbidden) logOutRemotely(candidate)
     }
 
     private fun expireCalendarSession(origin: HestiaOrigin, candidate: HestiaSession?) {
         val page = state.value.page as? HestiaConnectionPage.Home ?: return
         if (page.origin == origin && session === candidate) {
-            clearHomeAccess(origin, candidate, HestiaFailure(HestiaFailureKind.Unauthorized))
+            clearHomeAccess(origin, HestiaFailure(HestiaFailureKind.Unauthorized))
         }
     }
 

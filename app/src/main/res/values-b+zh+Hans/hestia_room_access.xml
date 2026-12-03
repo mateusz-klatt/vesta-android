@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_no_room_access">你没有访问房间的权限。</string>
+</resources>
