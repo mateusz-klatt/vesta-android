@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">Kết nối với Hestia</string>
+    <string name="hestia_back_to_receipts">Quay lại hóa đơn</string>
+    <string name="hestia_server_address">Địa chỉ máy chủ</string>
+    <string name="hestia_connect">Kết nối</string>
+    <string name="hestia_change_server">Đổi máy chủ</string>
+    <string name="hestia_username">Tên đăng nhập</string>
+    <string name="hestia_password">Mật khẩu</string>
+    <string name="hestia_sign_in">Đăng nhập</string>
+    <string name="hestia_sign_out">Đăng xuất</string>
+    <string name="hestia_disconnect">Ngắt kết nối</string>
+    <string name="hestia_connecting">Đang liên hệ với Hestia…</string>
+    <string name="hestia_local_network">Cho phép truy cập mạng cục bộ</string>
+    <string name="hestia_local_network_denied">Để truy cập máy chủ cục bộ, hãy cho phép truy cập mạng cục bộ trong Cài đặt.</string>
+    <string name="hestia_summary">Tổng quan ngôi nhà</string>
+    <string name="hestia_mode">Chế độ: %1$s</string>
+    <string name="hestia_device_total">Thiết bị: %1$d</string>
+    <string name="hestia_confirmed">Đã xác nhận: %1$d</string>
+    <string name="hestia_unknown">Chưa xác định: %1$d</string>
+    <string name="hestia_signed_in_as">Đã đăng nhập với tên %1$s</string>
+    <string name="hestia_auth_off">Máy chủ này không yêu cầu đăng nhập.</string>
+    <string name="hestia_invalid_address">Nhập địa chỉ HTTPS của máy chủ, ví dụ https://hestia.example.</string>
+    <string name="hestia_unauthorized">Không thể đăng nhập vào Hestia. Hãy kiểm tra tên người dùng và mật khẩu.</string>
+    <string name="hestia_forbidden">Hestia đã từ chối quyền truy cập vào phần tổng quan ngôi nhà.</string>
+    <string name="hestia_redirect">Hestia đã chuyển hướng yêu cầu này. Hãy kiểm tra địa chỉ máy chủ.</string>
+    <string name="hestia_network_unavailable">Không thể kết nối với Hestia qua HTTPS. Hãy kiểm tra địa chỉ và kết nối mạng.</string>
+    <string name="hestia_invalid_response">Hestia đã trả về phản hồi ngoài dự kiến.</string>
+</resources>

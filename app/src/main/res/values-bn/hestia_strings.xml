@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">Hestia-তে সংযোগ করুন</string>
+    <string name="hestia_back_to_receipts">রসিদে ফিরে যান</string>
+    <string name="hestia_server_address">সার্ভারের ঠিকানা</string>
+    <string name="hestia_connect">সংযোগ করুন</string>
+    <string name="hestia_change_server">সার্ভার বদলান</string>
+    <string name="hestia_username">ব্যবহারকারীর নাম</string>
+    <string name="hestia_password">পাসওয়ার্ড</string>
+    <string name="hestia_sign_in">সাইন ইন</string>
+    <string name="hestia_sign_out">সাইন আউট</string>
+    <string name="hestia_disconnect">সংযোগ বিচ্ছিন্ন করুন</string>
+    <string name="hestia_connecting">Hestia-র সঙ্গে যোগাযোগ করা হচ্ছে…</string>
+    <string name="hestia_local_network">স্থানীয় নেটওয়ার্কে প্রবেশের অনুমতি দিন</string>
+    <string name="hestia_local_network_denied">স্থানীয় সার্ভারে পৌঁছাতে সেটিংসে স্থানীয় নেটওয়ার্কে প্রবেশের অনুমতি দিন।</string>
+    <string name="hestia_summary">বাড়ির সারসংক্ষেপ</string>
+    <string name="hestia_mode">মোড: %1$s</string>
+    <string name="hestia_device_total">ডিভাইস: %1$d</string>
+    <string name="hestia_confirmed">নিশ্চিত: %1$d</string>
+    <string name="hestia_unknown">অজানা: %1$d</string>
+    <string name="hestia_signed_in_as">সাইন ইন করা হয়েছে: %1$s</string>
+    <string name="hestia_auth_off">এই সার্ভারে সাইন ইন করতে হয় না।</string>
+    <string name="hestia_invalid_address">সার্ভারের HTTPS ঠিকানা লিখুন, যেমন https://hestia.example।</string>
+    <string name="hestia_unauthorized">Hestia-তে সাইন ইন করা যায়নি। ব্যবহারকারীর নাম ও পাসওয়ার্ড পরীক্ষা করুন।</string>
+    <string name="hestia_forbidden">Hestia বাড়ির সারসংক্ষেপ দেখার অনুমতি দেয়নি।</string>
+    <string name="hestia_redirect">Hestia এই অনুরোধ অন্য ঠিকানায় পাঠিয়েছে। সার্ভারের ঠিকানা পরীক্ষা করুন।</string>
+    <string name="hestia_network_unavailable">HTTPS দিয়ে Hestia-তে পৌঁছানো যায়নি। ঠিকানা ও নেটওয়ার্ক সংযোগ পরীক্ষা করুন।</string>
+    <string name="hestia_invalid_response">Hestia থেকে অপ্রত্যাশিত উত্তর এসেছে।</string>
+</resources>

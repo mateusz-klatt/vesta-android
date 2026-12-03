@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">Connettiti a Hestia</string>
+    <string name="hestia_back_to_receipts">Torna agli scontrini</string>
+    <string name="hestia_server_address">Indirizzo server</string>
+    <string name="hestia_connect">Connetti</string>
+    <string name="hestia_change_server">Cambia server</string>
+    <string name="hestia_username">Nome utente</string>
+    <string name="hestia_password">Password</string>
+    <string name="hestia_sign_in">Accedi</string>
+    <string name="hestia_sign_out">Esci</string>
+    <string name="hestia_disconnect">Disconnetti</string>
+    <string name="hestia_connecting">Connessione a Hestia…</string>
+    <string name="hestia_local_network">Consenti l’accesso alla rete locale</string>
+    <string name="hestia_local_network_denied">Per raggiungere un server locale, consenti l’accesso alla rete locale nelle impostazioni.</string>
+    <string name="hestia_summary">Panoramica di casa</string>
+    <string name="hestia_mode">Modalità: %1$s</string>
+    <string name="hestia_device_total">Dispositivi: %1$d</string>
+    <string name="hestia_confirmed">Confermati: %1$d</string>
+    <string name="hestia_unknown">Sconosciuti: %1$d</string>
+    <string name="hestia_signed_in_as">Accesso effettuato come %1$s</string>
+    <string name="hestia_auth_off">Questo server non richiede l’accesso.</string>
+    <string name="hestia_invalid_address">Inserisci l’indirizzo HTTPS del server, ad esempio https://hestia.example.</string>
+    <string name="hestia_unauthorized">Accesso a Hestia non riuscito. Controlla il nome utente e la password.</string>
+    <string name="hestia_forbidden">Hestia ha negato l’accesso alla panoramica di casa.</string>
+    <string name="hestia_redirect">Hestia ha reindirizzato la richiesta. Controlla l’indirizzo del server.</string>
+    <string name="hestia_network_unavailable">Impossibile raggiungere Hestia tramite HTTPS. Controlla l’indirizzo e la connessione di rete.</string>
+    <string name="hestia_invalid_response">Hestia ha restituito una risposta inattesa.</string>
+</resources>

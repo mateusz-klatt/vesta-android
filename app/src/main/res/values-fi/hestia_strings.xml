@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">Yhdistä Hestiaan</string>
+    <string name="hestia_back_to_receipts">Palaa kuitteihin</string>
+    <string name="hestia_server_address">Palvelimen osoite</string>
+    <string name="hestia_connect">Yhdistä</string>
+    <string name="hestia_change_server">Vaihda palvelinta</string>
+    <string name="hestia_username">Käyttäjänimi</string>
+    <string name="hestia_password">Salasana</string>
+    <string name="hestia_sign_in">Kirjaudu sisään</string>
+    <string name="hestia_sign_out">Kirjaudu ulos</string>
+    <string name="hestia_disconnect">Katkaise yhteys</string>
+    <string name="hestia_connecting">Otetaan yhteyttä Hestiaan…</string>
+    <string name="hestia_local_network">Salli lähiverkon käyttö</string>
+    <string name="hestia_local_network_denied">Jotta voit käyttää paikallista palvelinta, salli lähiverkon käyttö asetuksissa.</string>
+    <string name="hestia_summary">Kodin yleiskatsaus</string>
+    <string name="hestia_mode">Tila: %1$s</string>
+    <string name="hestia_device_total">Laitteet: %1$d</string>
+    <string name="hestia_confirmed">Vahvistetut: %1$d</string>
+    <string name="hestia_unknown">Tuntemattomat: %1$d</string>
+    <string name="hestia_signed_in_as">Kirjautunut käyttäjänä %1$s</string>
+    <string name="hestia_auth_off">Tämä palvelin ei vaadi kirjautumista.</string>
+    <string name="hestia_invalid_address">Anna palvelimen HTTPS-osoite, esimerkiksi https://hestia.example.</string>
+    <string name="hestia_unauthorized">Hestiaan kirjautuminen epäonnistui. Tarkista käyttäjänimesi ja salasanasi.</string>
+    <string name="hestia_forbidden">Hestia esti pääsyn kodin yleiskatsaukseen.</string>
+    <string name="hestia_redirect">Hestia ohjasi tämän pyynnön uudelleen. Tarkista palvelimen osoite.</string>
+    <string name="hestia_network_unavailable">Hestiaan ei saatu yhteyttä HTTPS:n kautta. Tarkista osoite ja verkkoyhteys.</string>
+    <string name="hestia_invalid_response">Hestia palautti odottamattoman vastauksen.</string>
+</resources>

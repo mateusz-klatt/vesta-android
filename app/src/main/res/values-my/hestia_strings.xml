@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">Hestia သို့ ချိတ်ဆက်ရန်</string>
+    <string name="hestia_back_to_receipts">ပြေစာများသို့ ပြန်သွားရန်</string>
+    <string name="hestia_server_address">ဆာဗာလိပ်စာ</string>
+    <string name="hestia_connect">ချိတ်ဆက်ရန်</string>
+    <string name="hestia_change_server">ဆာဗာပြောင်းရန်</string>
+    <string name="hestia_username">အသုံးပြုသူအမည်</string>
+    <string name="hestia_password">စကားဝှက်</string>
+    <string name="hestia_sign_in">ဝင်ရောက်ပါ</string>
+    <string name="hestia_sign_out">ထွက်ရန်</string>
+    <string name="hestia_disconnect">ချိတ်ဆက်မှု ဖြတ်ရန်</string>
+    <string name="hestia_connecting">Hestia သို့ ချိတ်ဆက်နေသည်…</string>
+    <string name="hestia_local_network">ဒေသတွင်း ကွန်ရက် အသုံးပြုခွင့်ပေးရန်</string>
+    <string name="hestia_local_network_denied">ဒေသတွင်း ဆာဗာကို အသုံးပြုနိုင်ရန် ဆက်တင်များတွင် ဒေသတွင်း ကွန်ရက် အသုံးပြုခွင့်ပေးပါ။</string>
+    <string name="hestia_summary">အိမ် အခြေအနေ အကျဉ်းချုပ်</string>
+    <string name="hestia_mode">မုဒ်: %1$s</string>
+    <string name="hestia_device_total">စက်များ: %1$d</string>
+    <string name="hestia_confirmed">အတည်ပြုပြီး: %1$d</string>
+    <string name="hestia_unknown">မသိရသေး: %1$d</string>
+    <string name="hestia_signed_in_as">%1$s အဖြစ် ဝင်ရောက်ထားသည်</string>
+    <string name="hestia_auth_off">ဤဆာဗာတွင် ဝင်ရောက်ရန် မလိုအပ်ပါ။</string>
+    <string name="hestia_invalid_address">ဆာဗာ၏ HTTPS လိပ်စာကို ထည့်ပါ။ ဥပမာ https://hestia.example ဖြစ်သည်။</string>
+    <string name="hestia_unauthorized">Hestia သို့ ဝင်ရောက်၍ မရပါ။ အသုံးပြုသူအမည်နှင့် စကားဝှက်ကို စစ်ဆေးပါ။</string>
+    <string name="hestia_forbidden">Hestia က အိမ် အခြေအနေ အကျဉ်းချုပ်ကို ကြည့်ရှုခွင့် မပြုပါ။</string>
+    <string name="hestia_redirect">Hestia က ဤတောင်းဆိုချက်ကို အခြားလိပ်စာသို့ လွှဲပို့ခဲ့သည်။ ဆာဗာလိပ်စာကို စစ်ဆေးပါ။</string>
+    <string name="hestia_network_unavailable">HTTPS ဖြင့် Hestia သို့ ချိတ်ဆက်၍ မရပါ။ လိပ်စာနှင့် ကွန်ရက် ချိတ်ဆက်မှုကို စစ်ဆေးပါ။</string>
+    <string name="hestia_invalid_response">Hestia မှ မမျှော်လင့်ထားသော တုံ့ပြန်ချက် ရရှိခဲ့သည်။</string>
+</resources>

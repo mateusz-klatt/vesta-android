@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">Միանալ Hestia-ին</string>
+    <string name="hestia_back_to_receipts">Վերադառնալ անդորրագրերին</string>
+    <string name="hestia_server_address">Սերվերի հասցե</string>
+    <string name="hestia_connect">Միանալ</string>
+    <string name="hestia_change_server">Փոխել սերվերը</string>
+    <string name="hestia_username">Օգտանուն</string>
+    <string name="hestia_password">Գաղտնաբառ</string>
+    <string name="hestia_sign_in">Մուտք գործել</string>
+    <string name="hestia_sign_out">Դուրս գալ</string>
+    <string name="hestia_disconnect">Անջատել կապը</string>
+    <string name="hestia_connecting">Կապ է հաստատվում Hestia-ի հետ…</string>
+    <string name="hestia_local_network">Թույլատրել տեղական ցանցի հասանելիությունը</string>
+    <string name="hestia_local_network_denied">Տեղական սերվերին միանալու համար կարգավորումներում թույլատրեք տեղական ցանցի հասանելիությունը։</string>
+    <string name="hestia_summary">Տան ընդհանուր տեսք</string>
+    <string name="hestia_mode">Ռեժիմ՝ %1$s</string>
+    <string name="hestia_device_total">Սարքեր՝ %1$d</string>
+    <string name="hestia_confirmed">Հաստատված՝ %1$d</string>
+    <string name="hestia_unknown">Անհայտ՝ %1$d</string>
+    <string name="hestia_signed_in_as">Մուտք եք գործել որպես %1$s</string>
+    <string name="hestia_auth_off">Այս սերվերը մուտք չի պահանջում։</string>
+    <string name="hestia_invalid_address">Մուտքագրեք սերվերի HTTPS հասցեն, օրինակ՝ https://hestia.example։</string>
+    <string name="hestia_unauthorized">Չհաջողվեց մուտք գործել Hestia։ Ստուգեք օգտանունը և գաղտնաբառը։</string>
+    <string name="hestia_forbidden">Hestia-ն մերժեց տան ընդհանուր տեսքի հասանելիությունը։</string>
+    <string name="hestia_redirect">Hestia-ն վերահղեց այս հարցումը։ Ստուգեք սերվերի հասցեն։</string>
+    <string name="hestia_network_unavailable">Չհաջողվեց HTTPS-ով կապ հաստատել Hestia-ի հետ։ Ստուգեք հասցեն և ցանցային կապը։</string>
+    <string name="hestia_invalid_response">Hestia-ն անսպասելի պատասխան վերադարձրեց։</string>
+</resources>

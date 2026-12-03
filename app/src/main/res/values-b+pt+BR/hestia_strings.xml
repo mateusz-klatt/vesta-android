@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">Conectar ao Hestia</string>
+    <string name="hestia_back_to_receipts">Voltar aos recibos</string>
+    <string name="hestia_server_address">Endereço do servidor</string>
+    <string name="hestia_connect">Conectar</string>
+    <string name="hestia_change_server">Alterar servidor</string>
+    <string name="hestia_username">Nome de usuário</string>
+    <string name="hestia_password">Senha</string>
+    <string name="hestia_sign_in">Entrar</string>
+    <string name="hestia_sign_out">Sair</string>
+    <string name="hestia_disconnect">Desconectar</string>
+    <string name="hestia_connecting">Conectando ao Hestia…</string>
+    <string name="hestia_local_network">Permitir acesso à rede local</string>
+    <string name="hestia_local_network_denied">Para acessar um servidor local, permita o acesso à rede local nas Configurações.</string>
+    <string name="hestia_summary">Visão geral da casa</string>
+    <string name="hestia_mode">Modo: %1$s</string>
+    <string name="hestia_device_total">Dispositivos: %1$d</string>
+    <string name="hestia_confirmed">Confirmados: %1$d</string>
+    <string name="hestia_unknown">Desconhecidos: %1$d</string>
+    <string name="hestia_signed_in_as">Sessão iniciada como %1$s</string>
+    <string name="hestia_auth_off">Este servidor não exige login.</string>
+    <string name="hestia_invalid_address">Insira o endereço HTTPS do servidor, por exemplo, https://hestia.example.</string>
+    <string name="hestia_unauthorized">Não foi possível fazer login no Hestia. Confira o nome de usuário e a senha.</string>
+    <string name="hestia_forbidden">O Hestia negou acesso à visão geral da casa.</string>
+    <string name="hestia_redirect">O Hestia redirecionou esta solicitação. Confira o endereço do servidor.</string>
+    <string name="hestia_network_unavailable">Não foi possível acessar o Hestia por HTTPS. Confira o endereço e a conexão de rede.</string>
+    <string name="hestia_invalid_response">O Hestia retornou uma resposta inesperada.</string>
+</resources>

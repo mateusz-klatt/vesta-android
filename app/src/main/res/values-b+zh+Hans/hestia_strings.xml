@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">连接到 Hestia</string>
+    <string name="hestia_back_to_receipts">返回收据</string>
+    <string name="hestia_server_address">服务器地址</string>
+    <string name="hestia_connect">连接</string>
+    <string name="hestia_change_server">更换服务器</string>
+    <string name="hestia_username">用户名</string>
+    <string name="hestia_password">密码</string>
+    <string name="hestia_sign_in">登录</string>
+    <string name="hestia_sign_out">退出登录</string>
+    <string name="hestia_disconnect">断开连接</string>
+    <string name="hestia_connecting">正在联系 Hestia…</string>
+    <string name="hestia_local_network">允许访问本地网络</string>
+    <string name="hestia_local_network_denied">要访问本地服务器，请在设置中允许访问本地网络。</string>
+    <string name="hestia_summary">家庭概览</string>
+    <string name="hestia_mode">模式：%1$s</string>
+    <string name="hestia_device_total">设备：%1$d</string>
+    <string name="hestia_confirmed">已确认：%1$d</string>
+    <string name="hestia_unknown">未知：%1$d</string>
+    <string name="hestia_signed_in_as">已登录为 %1$s</string>
+    <string name="hestia_auth_off">此服务器无需登录。</string>
+    <string name="hestia_invalid_address">请输入服务器的 HTTPS 地址，例如 https://hestia.example。</string>
+    <string name="hestia_unauthorized">无法登录 Hestia。请检查用户名和密码。</string>
+    <string name="hestia_forbidden">Hestia 拒绝访问家庭概览。</string>
+    <string name="hestia_redirect">Hestia 重定向了此请求。请检查服务器地址。</string>
+    <string name="hestia_network_unavailable">无法通过 HTTPS 访问 Hestia。请检查地址和网络连接。</string>
+    <string name="hestia_invalid_response">Hestia 返回了意外的响应。</string>
+</resources>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">Під’єднатися до Hestia</string>
+    <string name="hestia_back_to_receipts">Назад до чеків</string>
+    <string name="hestia_server_address">Адреса сервера</string>
+    <string name="hestia_connect">Під’єднатися</string>
+    <string name="hestia_change_server">Змінити сервер</string>
+    <string name="hestia_username">Ім\'я користувача</string>
+    <string name="hestia_password">Пароль</string>
+    <string name="hestia_sign_in">Увійти</string>
+    <string name="hestia_sign_out">Вийти</string>
+    <string name="hestia_disconnect">Від’єднатися від сервера</string>
+    <string name="hestia_connecting">Під’єднання до Hestia…</string>
+    <string name="hestia_local_network">Дозволити доступ до локальної мережі</string>
+    <string name="hestia_local_network_denied">Щоб під’єднатися до локального сервера, дозвольте доступ до локальної мережі в налаштуваннях.</string>
+    <string name="hestia_summary">Огляд оселі</string>
+    <string name="hestia_mode">Режим: %1$s</string>
+    <string name="hestia_device_total">Пристроїв: %1$d</string>
+    <string name="hestia_confirmed">Підтверджених: %1$d</string>
+    <string name="hestia_unknown">Невідомих: %1$d</string>
+    <string name="hestia_signed_in_as">Ви ввійшли як %1$s</string>
+    <string name="hestia_auth_off">Цей сервер не вимагає входу.</string>
+    <string name="hestia_invalid_address">Введіть HTTPS-адресу сервера, наприклад https://hestia.example.</string>
+    <string name="hestia_unauthorized">Не вдалося ввійти в Hestia. Перевірте ім’я користувача й пароль.</string>
+    <string name="hestia_forbidden">Hestia відмовила в доступі до огляду оселі.</string>
+    <string name="hestia_redirect">Hestia переспрямувала цей запит. Перевірте адресу сервера.</string>
+    <string name="hestia_network_unavailable">Не вдалося зв’язатися з Hestia через HTTPS. Перевірте адресу й підключення до мережі.</string>
+    <string name="hestia_invalid_response">Hestia повернула неочікувану відповідь.</string>
+</resources>

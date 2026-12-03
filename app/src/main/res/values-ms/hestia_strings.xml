@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">Sambung ke Hestia</string>
+    <string name="hestia_back_to_receipts">Kembali ke resit</string>
+    <string name="hestia_server_address">Alamat pelayan</string>
+    <string name="hestia_connect">Sambung</string>
+    <string name="hestia_change_server">Tukar pelayan</string>
+    <string name="hestia_username">Nama pengguna</string>
+    <string name="hestia_password">Kata laluan</string>
+    <string name="hestia_sign_in">Log Masuk</string>
+    <string name="hestia_sign_out">Log keluar</string>
+    <string name="hestia_disconnect">Putuskan sambungan</string>
+    <string name="hestia_connecting">Sedang menghubungi Hestia…</string>
+    <string name="hestia_local_network">Benarkan akses rangkaian setempat</string>
+    <string name="hestia_local_network_denied">Untuk mencapai pelayan setempat, benarkan akses rangkaian setempat dalam Tetapan.</string>
+    <string name="hestia_summary">Gambaran keseluruhan rumah</string>
+    <string name="hestia_mode">Mod: %1$s</string>
+    <string name="hestia_device_total">Peranti: %1$d</string>
+    <string name="hestia_confirmed">Disahkan: %1$d</string>
+    <string name="hestia_unknown">Tidak diketahui: %1$d</string>
+    <string name="hestia_signed_in_as">Log masuk sebagai %1$s</string>
+    <string name="hestia_auth_off">Pelayan ini tidak memerlukan log masuk.</string>
+    <string name="hestia_invalid_address">Masukkan alamat HTTPS pelayan, contohnya https://hestia.example.</string>
+    <string name="hestia_unauthorized">Tidak dapat log masuk ke Hestia. Semak nama pengguna dan kata laluan anda.</string>
+    <string name="hestia_forbidden">Hestia menyekat akses kepada gambaran keseluruhan rumah.</string>
+    <string name="hestia_redirect">Hestia mengubah hala permintaan ini. Semak alamat pelayan.</string>
+    <string name="hestia_network_unavailable">Tidak dapat menghubungi Hestia melalui HTTPS. Semak alamat dan sambungan rangkaian.</string>
+    <string name="hestia_invalid_response">Hestia memberikan respons yang tidak dijangka.</string>
+</resources>

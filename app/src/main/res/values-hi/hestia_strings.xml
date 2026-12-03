@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">Hestia से कनेक्ट करें</string>
+    <string name="hestia_back_to_receipts">रसीदों पर वापस जाएँ</string>
+    <string name="hestia_server_address">सर्वर पता</string>
+    <string name="hestia_connect">कनेक्ट करें</string>
+    <string name="hestia_change_server">सर्वर बदलें</string>
+    <string name="hestia_username">यूज़रनेम</string>
+    <string name="hestia_password">पासवर्ड</string>
+    <string name="hestia_sign_in">साइन इन</string>
+    <string name="hestia_sign_out">साइन आउट</string>
+    <string name="hestia_disconnect">कनेक्शन बंद करें</string>
+    <string name="hestia_connecting">Hestia से संपर्क किया जा रहा है…</string>
+    <string name="hestia_local_network">स्थानीय नेटवर्क का ऐक्सेस दें</string>
+    <string name="hestia_local_network_denied">स्थानीय सर्वर तक पहुँचने के लिए, सेटिंग में स्थानीय नेटवर्क का ऐक्सेस दें।</string>
+    <string name="hestia_summary">घर की जानकारी</string>
+    <string name="hestia_mode">मोड: %1$s</string>
+    <string name="hestia_device_total">डिवाइस: %1$d</string>
+    <string name="hestia_confirmed">पुष्टि किए गए: %1$d</string>
+    <string name="hestia_unknown">अज्ञात: %1$d</string>
+    <string name="hestia_signed_in_as">%1$s के रूप में साइन इन हैं</string>
+    <string name="hestia_auth_off">इस सर्वर पर साइन इन करना ज़रूरी नहीं है।</string>
+    <string name="hestia_invalid_address">सर्वर का HTTPS पता डालें, जैसे https://hestia.example।</string>
+    <string name="hestia_unauthorized">Hestia में साइन इन नहीं हो सका। अपना यूज़रनेम और पासवर्ड जाँचें।</string>
+    <string name="hestia_forbidden">Hestia ने घर की जानकारी देखने की अनुमति नहीं दी।</string>
+    <string name="hestia_redirect">Hestia ने इस अनुरोध को किसी दूसरे पते पर भेजा। सर्वर का पता जाँचें।</string>
+    <string name="hestia_network_unavailable">HTTPS के ज़रिए Hestia से संपर्क नहीं हो सका। पता और नेटवर्क कनेक्शन जाँचें।</string>
+    <string name="hestia_invalid_response">Hestia से अनपेक्षित जवाब मिला।</string>
+</resources>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">Hubungkan ke Hestia</string>
+    <string name="hestia_back_to_receipts">Kembali ke struk</string>
+    <string name="hestia_server_address">Alamat server</string>
+    <string name="hestia_connect">Hubungkan</string>
+    <string name="hestia_change_server">Ganti server</string>
+    <string name="hestia_username">Nama pengguna</string>
+    <string name="hestia_password">Kata sandi</string>
+    <string name="hestia_sign_in">Masuk</string>
+    <string name="hestia_sign_out">Keluar</string>
+    <string name="hestia_disconnect">Putuskan sambungan</string>
+    <string name="hestia_connecting">Menghubungi Hestia…</string>
+    <string name="hestia_local_network">Izinkan akses jaringan lokal</string>
+    <string name="hestia_local_network_denied">Untuk terhubung ke server lokal, izinkan akses jaringan lokal di Setelan.</string>
+    <string name="hestia_summary">Ringkasan rumah</string>
+    <string name="hestia_mode">Mode operasi: %1$s</string>
+    <string name="hestia_device_total">Perangkat: %1$d</string>
+    <string name="hestia_confirmed">Terkonfirmasi: %1$d</string>
+    <string name="hestia_unknown">Tidak dikenal: %1$d</string>
+    <string name="hestia_signed_in_as">Masuk sebagai %1$s</string>
+    <string name="hestia_auth_off">Server ini tidak mengharuskan Anda masuk.</string>
+    <string name="hestia_invalid_address">Masukkan alamat HTTPS server, misalnya https://hestia.example.</string>
+    <string name="hestia_unauthorized">Gagal masuk ke Hestia. Periksa nama pengguna dan kata sandi Anda.</string>
+    <string name="hestia_forbidden">Hestia menolak akses ke ringkasan rumah.</string>
+    <string name="hestia_redirect">Hestia mengalihkan permintaan ini. Periksa alamat server.</string>
+    <string name="hestia_network_unavailable">Tidak dapat menghubungi Hestia melalui HTTPS. Periksa alamat dan sambungan jaringan.</string>
+    <string name="hestia_invalid_response">Hestia memberikan respons yang tidak terduga.</string>
+</resources>

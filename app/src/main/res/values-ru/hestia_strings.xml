@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">Подключиться к Hestia</string>
+    <string name="hestia_back_to_receipts">К списку чеков</string>
+    <string name="hestia_server_address">Адрес сервера</string>
+    <string name="hestia_connect">Подключиться</string>
+    <string name="hestia_change_server">Сменить сервер</string>
+    <string name="hestia_username">Имя пользователя</string>
+    <string name="hestia_password">Пароль</string>
+    <string name="hestia_sign_in">Войти</string>
+    <string name="hestia_sign_out">Выйти</string>
+    <string name="hestia_disconnect">Отключиться от сервера</string>
+    <string name="hestia_connecting">Подключение к Hestia…</string>
+    <string name="hestia_local_network">Разрешить доступ к локальной сети</string>
+    <string name="hestia_local_network_denied">Для подключения к локальному серверу разрешите доступ к локальной сети в настройках.</string>
+    <string name="hestia_summary">Обзор дома</string>
+    <string name="hestia_mode">Режим: %1$s</string>
+    <string name="hestia_device_total">Устройств: %1$d</string>
+    <string name="hestia_confirmed">Подтверждённых: %1$d</string>
+    <string name="hestia_unknown">Неизвестных: %1$d</string>
+    <string name="hestia_signed_in_as">Вы вошли как %1$s</string>
+    <string name="hestia_auth_off">На этом сервере не требуется вход в аккаунт.</string>
+    <string name="hestia_invalid_address">Введите HTTPS-адрес сервера, например https://hestia.example.</string>
+    <string name="hestia_unauthorized">Не удалось войти в Hestia. Проверьте имя пользователя и пароль.</string>
+    <string name="hestia_forbidden">Hestia отказала в доступе к обзору дома.</string>
+    <string name="hestia_redirect">Hestia перенаправила этот запрос. Проверьте адрес сервера.</string>
+    <string name="hestia_network_unavailable">Не удалось связаться с Hestia по HTTPS. Проверьте адрес и подключение к сети.</string>
+    <string name="hestia_invalid_response">Hestia вернула неожиданный ответ.</string>
+</resources>

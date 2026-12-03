@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">Mit Hestia verbinden</string>
+    <string name="hestia_back_to_receipts">Zurück zu den Belegen</string>
+    <string name="hestia_server_address">Serveradresse</string>
+    <string name="hestia_connect">Verbinden</string>
+    <string name="hestia_change_server">Server wechseln</string>
+    <string name="hestia_username">Benutzername</string>
+    <string name="hestia_password">Passwort</string>
+    <string name="hestia_sign_in">Anmelden</string>
+    <string name="hestia_sign_out">Abmelden</string>
+    <string name="hestia_disconnect">Verbindung trennen</string>
+    <string name="hestia_connecting">Hestia wird kontaktiert…</string>
+    <string name="hestia_local_network">Zugriff auf das lokale Netzwerk erlauben</string>
+    <string name="hestia_local_network_denied">Erlaube in den Einstellungen den Zugriff auf das lokale Netzwerk, um einen lokalen Server zu erreichen.</string>
+    <string name="hestia_summary">Hausübersicht</string>
+    <string name="hestia_mode">Modus: %1$s</string>
+    <string name="hestia_device_total">Geräte: %1$d</string>
+    <string name="hestia_confirmed">Bestätigt: %1$d</string>
+    <string name="hestia_unknown">Unbekannt: %1$d</string>
+    <string name="hestia_signed_in_as">Angemeldet als %1$s</string>
+    <string name="hestia_auth_off">Dieser Server erfordert keine Anmeldung.</string>
+    <string name="hestia_invalid_address">Gib die HTTPS-Adresse des Servers ein, zum Beispiel https://hestia.example.</string>
+    <string name="hestia_unauthorized">Die Anmeldung bei Hestia ist fehlgeschlagen. Prüfe deinen Benutzernamen und dein Passwort.</string>
+    <string name="hestia_forbidden">Hestia hat den Zugriff auf die Hausübersicht verweigert.</string>
+    <string name="hestia_redirect">Hestia hat diese Anfrage umgeleitet. Prüfe die Serveradresse.</string>
+    <string name="hestia_network_unavailable">Hestia war über HTTPS nicht erreichbar. Prüfe die Adresse und die Netzwerkverbindung.</string>
+    <string name="hestia_invalid_response">Hestia hat eine unerwartete Antwort gesendet.</string>
+</resources>

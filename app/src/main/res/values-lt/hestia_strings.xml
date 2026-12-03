@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">Prisijungti prie „Hestia“</string>
+    <string name="hestia_back_to_receipts">Grįžti prie kvitų</string>
+    <string name="hestia_server_address">Serverio adresas</string>
+    <string name="hestia_connect">Prisijungti prie serverio</string>
+    <string name="hestia_change_server">Keisti serverį</string>
+    <string name="hestia_username">Naudotojo vardas</string>
+    <string name="hestia_password">Slaptažodis</string>
+    <string name="hestia_sign_in">Prisijungti</string>
+    <string name="hestia_sign_out">Atsijungti</string>
+    <string name="hestia_disconnect">Nutraukti ryšį</string>
+    <string name="hestia_connecting">Jungiamasi prie „Hestia“…</string>
+    <string name="hestia_local_network">Leisti prieigą prie vietinio tinklo</string>
+    <string name="hestia_local_network_denied">Norėdami pasiekti vietinį serverį, nustatymuose leiskite prieigą prie vietinio tinklo.</string>
+    <string name="hestia_summary">Namų apžvalga</string>
+    <string name="hestia_mode">Režimas: %1$s</string>
+    <string name="hestia_device_total">Įrenginiai: %1$d</string>
+    <string name="hestia_confirmed">Patvirtinti: %1$d</string>
+    <string name="hestia_unknown">Nežinomi: %1$d</string>
+    <string name="hestia_signed_in_as">Prisijungta kaip %1$s</string>
+    <string name="hestia_auth_off">Šiame serveryje prisijungti nereikia.</string>
+    <string name="hestia_invalid_address">Įveskite serverio HTTPS adresą, pavyzdžiui, https://hestia.example.</string>
+    <string name="hestia_unauthorized">Nepavyko prisijungti prie „Hestia“ paskyros. Patikrinkite naudotojo vardą ir slaptažodį.</string>
+    <string name="hestia_forbidden">„Hestia“ nesuteikė prieigos prie namų apžvalgos.</string>
+    <string name="hestia_redirect">„Hestia“ peradresavo šią užklausą. Patikrinkite serverio adresą.</string>
+    <string name="hestia_network_unavailable">Nepavyko pasiekti „Hestia“ per HTTPS. Patikrinkite adresą ir tinklo ryšį.</string>
+    <string name="hestia_invalid_response">„Hestia“ pateikė netikėtą atsakymą.</string>
+</resources>

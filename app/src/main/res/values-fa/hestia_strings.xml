@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">اتصال به Hestia</string>
+    <string name="hestia_back_to_receipts">بازگشت به رسیدها</string>
+    <string name="hestia_server_address">نشانی سرور</string>
+    <string name="hestia_connect">اتصال</string>
+    <string name="hestia_change_server">تغییر سرور</string>
+    <string name="hestia_username">نام کاربری</string>
+    <string name="hestia_password">رمز عبور</string>
+    <string name="hestia_sign_in">ورود</string>
+    <string name="hestia_sign_out">خروج</string>
+    <string name="hestia_disconnect">قطع اتصال</string>
+    <string name="hestia_connecting">در حال برقراری ارتباط با Hestia…</string>
+    <string name="hestia_local_network">دسترسی به شبکهٔ محلی را مجاز کنید</string>
+    <string name="hestia_local_network_denied">برای دسترسی به سرور محلی، در تنظیمات اجازهٔ دسترسی به شبکهٔ محلی را بدهید.</string>
+    <string name="hestia_summary">نمای کلی خانه</string>
+    <string name="hestia_mode">حالت: %1$s</string>
+    <string name="hestia_device_total">دستگاه‌ها: %1$d</string>
+    <string name="hestia_confirmed">تأییدشده: %1$d</string>
+    <string name="hestia_unknown">ناشناخته: %1$d</string>
+    <string name="hestia_signed_in_as">با نام کاربری %1$s وارد شده‌اید</string>
+    <string name="hestia_auth_off">این سرور نیازی به ورود ندارد.</string>
+    <string name="hestia_invalid_address">نشانی HTTPS سرور را وارد کنید؛ برای مثال https://hestia.example.</string>
+    <string name="hestia_unauthorized">ورود به Hestia ممکن نشد. نام کاربری و رمز عبور را بررسی کنید.</string>
+    <string name="hestia_forbidden">Hestia اجازهٔ دسترسی به نمای کلی خانه را نداد.</string>
+    <string name="hestia_redirect">Hestia این درخواست را به نشانی دیگری هدایت کرد. نشانی سرور را بررسی کنید.</string>
+    <string name="hestia_network_unavailable">برقراری ارتباط با Hestia از طریق HTTPS ممکن نشد. نشانی و اتصال شبکه را بررسی کنید.</string>
+    <string name="hestia_invalid_response">Hestia پاسخی غیرمنتظره برگرداند.</string>
+</resources>

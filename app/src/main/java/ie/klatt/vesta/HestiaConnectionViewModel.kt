@@ -1,0 +1,170 @@
+package ie.klatt.vesta
+
+import androidx.annotation.MainThread
+import androidx.annotation.StringRes
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+internal sealed interface HestiaConnectionPage {
+    data object Address : HestiaConnectionPage
+    data class SignIn(val origin: HestiaOrigin) : HestiaConnectionPage
+    data class Home(
+        val origin: HestiaOrigin,
+        val identity: HestiaIdentity,
+        val summary: HestiaHomeSummary,
+    ) : HestiaConnectionPage
+}
+
+internal data class HestiaConnectionUi(
+    val address: String = "",
+    val page: HestiaConnectionPage = HestiaConnectionPage.Address,
+    val isBusy: Boolean = false,
+    @StringRes val message: Int? = null,
+)
+
+@MainThread
+internal class HestiaConnectionViewModel(
+    private val api: HestiaApi = HestiaApi(),
+    requestScope: CoroutineScope? = null,
+) : ViewModel() {
+    private val requests = requestScope ?: viewModelScope
+    private val state = MutableStateFlow(HestiaConnectionUi())
+    val ui = state.asStateFlow()
+
+    // Keep a bearer in memory and use it only through the session's immutable origin.
+    private var session: HestiaSession? = null
+    private var generation = 0L
+    private var request: Job? = null
+
+    fun editAddress(address: String) {
+        val current = state.value
+        if (current.page != HestiaConnectionPage.Address || current.address == address) return
+        stopRequest()
+        state.value = HestiaConnectionUi(address = address)
+    }
+
+    fun connect() {
+        val current = state.value
+        if (current.isBusy || current.page != HestiaConnectionPage.Address) return
+        val origin = HestiaOrigin.parse(current.address)
+        if (origin == null) {
+            state.value = current.copy(message = R.string.hestia_invalid_address)
+            return
+        }
+        state.value = current.copy(address = origin.address)
+        startRequest { revision ->
+            val identity = api.whoami(origin)
+            requireCurrent(revision)
+            if (identity == HestiaIdentity.AuthenticationOff) {
+                val summary = api.discovery(origin)
+                Outcome(HestiaConnectionPage.Home(origin, identity, summary))
+            } else {
+                Outcome(HestiaConnectionPage.SignIn(origin))
+            }
+        }
+    }
+
+    fun signIn(user: String, password: String) {
+        val origin = (state.value.page as? HestiaConnectionPage.SignIn)?.origin ?: return
+        if (state.value.isBusy || user.isBlank() || password.isEmpty()) return
+        startRequest { revision ->
+            val candidate = api.login(origin, user.trim(), password)
+            try {
+                requireCurrent(revision)
+                val identity = api.whoami(origin, candidate)
+                requireCurrent(revision)
+                if (identity !is HestiaIdentity.User || identity.name != candidate.user) {
+                    throw HestiaFailure(HestiaFailureKind.InvalidResponse)
+                }
+                val summary = api.discovery(origin, candidate)
+                requireCurrent(revision)
+                Outcome(HestiaConnectionPage.Home(origin, identity, summary), candidate)
+            } catch (failure: Exception) {
+                // A superseded login may return a token. Send logout only to its original server.
+                logOutRemotely(candidate)
+                throw failure
+            }
+        }
+    }
+
+    fun changeServer() {
+        val previous = session
+        stopRequest()
+        session = null
+        state.value = HestiaConnectionUi(address = state.value.address)
+        logOutRemotely(previous)
+    }
+
+    fun signOut() {
+        val page = state.value.page as? HestiaConnectionPage.Home ?: return
+        val previous = session
+        stopRequest()
+        session = null
+        state.value = HestiaConnectionUi(
+            address = page.origin.address,
+            page = if (previous != null) HestiaConnectionPage.SignIn(page.origin) else HestiaConnectionPage.Address,
+        )
+        logOutRemotely(previous)
+    }
+
+    private fun startRequest(operation: suspend (Long) -> Outcome) {
+        val revision = ++generation
+        state.value = state.value.copy(isBusy = true, message = null)
+        request = requests.launch {
+            try {
+                val outcome = operation(revision)
+                requireCurrent(revision)
+                session = outcome.session
+                state.value = state.value.copy(page = outcome.page, isBusy = false)
+            } catch (failure: HestiaFailure) {
+                if (revision == generation) {
+                    state.value = state.value.copy(isBusy = false, message = failure.messageResource())
+                }
+            } finally {
+                if (revision == generation && state.value.isBusy) {
+                    state.value = state.value.copy(isBusy = false)
+                }
+            }
+        }
+    }
+
+    private suspend fun requireCurrent(revision: Long) {
+        currentCoroutineContext().ensureActive()
+        if (revision != generation) throw CancellationException()
+    }
+
+    private fun stopRequest() {
+        generation++
+        request?.cancel()
+        request = null
+    }
+
+    private fun logOutRemotely(previous: HestiaSession?) {
+        if (previous == null) return
+        requests.launch {
+            try {
+                api.logout(previous)
+            } catch (_: HestiaFailure) {
+                // Local sign-out already completed.
+            }
+        }
+    }
+
+    private class Outcome(val page: HestiaConnectionPage, val session: HestiaSession? = null)
+}
+
+private fun HestiaFailure.messageResource(): Int = when (kind) {
+    HestiaFailureKind.Unauthorized -> R.string.hestia_unauthorized
+    HestiaFailureKind.Forbidden -> R.string.hestia_forbidden
+    HestiaFailureKind.Redirect -> R.string.hestia_redirect
+    HestiaFailureKind.Network -> R.string.hestia_network_unavailable
+    HestiaFailureKind.InvalidResponse -> R.string.hestia_invalid_response
+}

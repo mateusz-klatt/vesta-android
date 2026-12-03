@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_open">Ceangail le Hestia</string>
+    <string name="hestia_back_to_receipts">Ar ais chuig admhálacha</string>
+    <string name="hestia_server_address">Seoladh an fhreastalaí</string>
+    <string name="hestia_connect">Ceangail</string>
+    <string name="hestia_change_server">Athraigh an freastalaí</string>
+    <string name="hestia_username">Ainm úsáideora</string>
+    <string name="hestia_password">Pasfhocal</string>
+    <string name="hestia_sign_in">Sínigh isteach</string>
+    <string name="hestia_sign_out">Sínigh amach</string>
+    <string name="hestia_disconnect">Dícheangail</string>
+    <string name="hestia_connecting">Ag teagmháil le Hestia…</string>
+    <string name="hestia_local_network">Ceadaigh rochtain ar an líonra áitiúil</string>
+    <string name="hestia_local_network_denied">Chun teacht ar fhreastalaí áitiúil, ceadaigh rochtain ar an líonra áitiúil sna Socruithe.</string>
+    <string name="hestia_summary">Forléargas ar an mbaile</string>
+    <string name="hestia_mode">Mód: %1$s</string>
+    <string name="hestia_device_total">Gléasanna: %1$d</string>
+    <string name="hestia_confirmed">Deimhnithe: %1$d</string>
+    <string name="hestia_unknown">Anaithnid: %1$d</string>
+    <string name="hestia_signed_in_as">Sínithe isteach mar %1$s</string>
+    <string name="hestia_auth_off">Ní gá síniú isteach ar an bhfreastalaí seo.</string>
+    <string name="hestia_invalid_address">Cuir isteach seoladh HTTPS an fhreastalaí, mar shampla https://hestia.example.</string>
+    <string name="hestia_unauthorized">Níorbh fhéidir síniú isteach in Hestia. Seiceáil d’ainm úsáideora agus do phasfhocal.</string>
+    <string name="hestia_forbidden">Dhiúltaigh Hestia rochtain ar an bhforléargas ar an mbaile.</string>
+    <string name="hestia_redirect">Rinne Hestia an t-iarratas seo a atreorú. Seiceáil seoladh an fhreastalaí.</string>
+    <string name="hestia_network_unavailable">Níorbh fhéidir teagmháil a dhéanamh le Hestia trí HTTPS. Seiceáil an seoladh agus an nasc líonra.</string>
+    <string name="hestia_invalid_response">Sheol Hestia freagra gan choinne ar ais.</string>
+</resources>
