@@ -97,6 +97,10 @@ internal sealed interface HestiaDeviceCredentialRead {
     data object Unavailable : HestiaDeviceCredentialRead
 }
 
+internal enum class HestiaDeviceCredentialRemoval {
+    Cleared, Missing, DifferentCredential, Unavailable,
+}
+
 internal class HestiaDeviceCredentialStore(
     noBackupDirectory: File,
     private val keys: HestiaDeviceCredentialKeys,
@@ -108,29 +112,30 @@ internal class HestiaDeviceCredentialStore(
 
     suspend fun read(origin: HestiaOrigin, actor: String): HestiaDeviceCredentialRead =
         storageOperation(HestiaDeviceCredentialRead.Unavailable) {
-            val envelope = try {
-                Files.newInputStream(file.toPath()).use { it.readNBytes(MaxEnvelopeBytes + 1) }
-            } catch (_: NoSuchFileException) {
-                return@storageOperation HestiaDeviceCredentialRead.Missing
+            val stored = readRecord()
+            if (stored is HestiaDeviceCredentialRead.Found && (stored.credential.origin != origin ||
+                    stored.credential.actor != actor)) {
+                HestiaDeviceCredentialRead.Missing
+            } else {
+                stored
             }
-            if (envelope.size !in (IvBytes + TagBytes + 1)..MaxEnvelopeBytes || envelope[0] != FormatVersion) {
-                return@storageOperation HestiaDeviceCredentialRead.Corrupt
+        }
+
+    suspend fun clearIfCurrent(expected: HestiaDeviceCredential): HestiaDeviceCredentialRemoval =
+        storageOperation(HestiaDeviceCredentialRemoval.Unavailable) {
+            when (val stored = readRecord()) {
+                HestiaDeviceCredentialRead.Missing -> HestiaDeviceCredentialRemoval.Missing
+                HestiaDeviceCredentialRead.Corrupt, HestiaDeviceCredentialRead.Unavailable ->
+                    HestiaDeviceCredentialRemoval.Unavailable
+                is HestiaDeviceCredentialRead.Found -> {
+                    if (stored.credential.matchesBearer(expected)) {
+                        deleteFiles()
+                        HestiaDeviceCredentialRemoval.Cleared
+                    } else {
+                        HestiaDeviceCredentialRemoval.DifferentCredential
+                    }
+                }
             }
-            val key = keys.current() ?: return@storageOperation HestiaDeviceCredentialRead.Unavailable
-            val cipher = newCipher().apply {
-                init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TagBytes * 8, envelope, 1, IvBytes))
-                updateAAD(AssociatedData)
-            }
-            val plain = try {
-                cipher.doFinal(envelope, IvBytes + 1, envelope.size - IvBytes - 1)
-            } catch (_: AEADBadTagException) {
-                return@storageOperation HestiaDeviceCredentialRead.Corrupt
-            }
-            val credential = decodeCredential(plain) ?: return@storageOperation HestiaDeviceCredentialRead.Corrupt
-            if (credential.origin != origin || credential.actor != actor) {
-                return@storageOperation HestiaDeviceCredentialRead.Missing
-            }
-            HestiaDeviceCredentialRead.Found(credential)
         }
 
     suspend fun save(credential: HestiaDeviceCredential): Boolean = storageOperation(false) {
@@ -163,12 +168,39 @@ internal class HestiaDeviceCredentialStore(
     }
 
     suspend fun clear(): Boolean = storageOperation(false) {
+        deleteFiles()
+        true
+    }
+
+    private fun deleteFiles() {
         try {
             Files.deleteIfExists(staging.toPath())
         } finally {
             Files.deleteIfExists(file.toPath())
         }
-        true
+    }
+
+    private fun readRecord(): HestiaDeviceCredentialRead {
+        val envelope = try {
+            Files.newInputStream(file.toPath()).use { it.readNBytes(MaxEnvelopeBytes + 1) }
+        } catch (_: NoSuchFileException) {
+            return HestiaDeviceCredentialRead.Missing
+        }
+        if (envelope.size !in (IvBytes + TagBytes + 1)..MaxEnvelopeBytes || envelope[0] != FormatVersion) {
+            return HestiaDeviceCredentialRead.Corrupt
+        }
+        val key = keys.current() ?: return HestiaDeviceCredentialRead.Unavailable
+        val cipher = newCipher().apply {
+            init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TagBytes * 8, envelope, 1, IvBytes))
+            updateAAD(AssociatedData)
+        }
+        val plain = try {
+            cipher.doFinal(envelope, IvBytes + 1, envelope.size - IvBytes - 1)
+        } catch (_: AEADBadTagException) {
+            return HestiaDeviceCredentialRead.Corrupt
+        }
+        val credential = decodeCredential(plain) ?: return HestiaDeviceCredentialRead.Corrupt
+        return HestiaDeviceCredentialRead.Found(credential)
     }
 
     private fun decodeCredential(plain: ByteArray): HestiaDeviceCredential? = try {
@@ -239,6 +271,10 @@ private object AndroidHestiaDeviceCredentialKeys : HestiaDeviceCredentialKeys {
 }
 
 private fun JsonElement?.stringValue(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+private fun HestiaDeviceCredential.matchesBearer(other: HestiaDeviceCredential): Boolean =
+    origin == other.origin && actor == other.actor && owner == other.owner && ownerKey == other.ownerKey &&
+        tokenId == other.tokenId && token == other.token
 
 private fun HestiaDeviceCredential.encodeRecord(): JsonObject = buildJsonObject {
     put("origin", origin.address)

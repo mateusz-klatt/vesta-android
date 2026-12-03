@@ -189,6 +189,53 @@ class HestiaDeviceCredentialStoreTest {
         assertFalse(staging.exists())
     }
 
+    @Test
+    fun lateRevocationDoesNotClearAnotherBindingOrARotatedBearerInTheSameSlot() = runTest {
+        val store = store()
+        val original = credential()
+        val rotated = credential(3)
+        assertEquals(original.tokenId, rotated.tokenId)
+        assertTrue(store.save(rotated))
+        assertEquals(HestiaDeviceCredentialRemoval.DifferentCredential, store().clearIfCurrent(original))
+        assertEquals(rotated.token, (store.read(origin, actor) as HestiaDeviceCredentialRead.Found).credential.token)
+
+        val credentialOnAnotherOrigin = checkNotNull(
+            HestiaDeviceCredential.fromExchange(HestiaSession(otherOrigin, actor, session.bearerToken), reply()),
+        )
+        val actorName = "another-fixture-user"
+        val anotherActor = HestiaSession(origin, actorName, session.bearerToken)
+        val credentialForAnotherActor = checkNotNull(
+            HestiaDeviceCredential.fromExchange(
+                anotherActor,
+                JsonObject(reply() + mapOf("actor" to JsonPrimitive(actorName), "owner" to JsonPrimitive(actorName))),
+            ),
+        )
+        listOf(credentialOnAnotherOrigin, credentialForAnotherActor).forEach { different ->
+            assertTrue(store.save(different))
+            val saved = file.readBytes()
+            assertEquals(HestiaDeviceCredentialRemoval.DifferentCredential, store.clearIfCurrent(original))
+            assertArrayEquals(saved, file.readBytes())
+            assertEquals(HestiaDeviceCredentialRemoval.Cleared, store.clearIfCurrent(different))
+            assertEquals(HestiaDeviceCredentialRemoval.Missing, store.clearIfCurrent(different))
+        }
+    }
+
+    @Test
+    fun compareAndRemovePreservesUnreadableRecords() = runTest {
+        val credential = credential()
+        val store = store()
+        assertTrue(store.save(credential))
+        val encrypted = file.readBytes()
+        keys.unavailable = true
+        assertEquals(HestiaDeviceCredentialRemoval.Unavailable, store.clearIfCurrent(credential))
+        assertArrayEquals(encrypted, file.readBytes())
+        keys.unavailable = false
+        val damaged = encrypted.copyOf(10)
+        file.writeBytes(damaged)
+        assertEquals(HestiaDeviceCredentialRemoval.Unavailable, store.clearIfCurrent(credential))
+        assertArrayEquals(damaged, file.readBytes())
+    }
+
     private fun store() = HestiaDeviceCredentialStore(folder.root, keys)
 
     private fun credential(tokenByte: Byte = 2): HestiaDeviceCredential =
