@@ -22,6 +22,7 @@ dependencyResolutionManagement {
             maven("https://maven-central.storage-download.googleapis.com/maven2/") {
                 content {
                     includeGroup("org.jacoco")
+                    includeGroup("org.ow2.asm")
                     includeGroup("org.robolectric")
                 }
             }

@@ -39,6 +39,15 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
+            unitTests.all { test ->
+                // Robolectric resolves its instrumented SDK separately from Gradle.
+                test.systemProperty(
+                    "robolectric.dependency.repo.url",
+                    "https://maven-central.storage-download.googleapis.com/maven2/",
+                )
+            }
+        }
         if (providers.gradleProperty("sonarCoverage").orNull == "true") {
             unitTests.all { test ->
                 test.extensions.configure<JacocoTaskExtension> {
