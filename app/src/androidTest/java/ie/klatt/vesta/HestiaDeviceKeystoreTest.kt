@@ -44,4 +44,31 @@ class HestiaDeviceKeystoreTest {
             directory.deleteRecursively()
         }
     }
+
+    @Test
+    fun androidFilesystemRetainsPairingAttemptAcrossStoreInstances(): Unit = runBlocking {
+        val target = InstrumentationRegistry.getInstrumentation().targetContext
+        val directory = Files.createTempDirectory(target.cacheDir.toPath(), "vesta-pairing-journal-").toFile()
+        try {
+            val origin = checkNotNull(HestiaOrigin.parse("https://house.example.test"))
+            val actor = "fixture-owner"
+            val slot = "fixture-slot"
+            val first = FileHestiaDevicePairingAttemptStore(directory)
+            val second = FileHestiaDevicePairingAttemptStore(directory)
+            val started = first.start(origin, actor) as HestiaPairingAttemptStart.Started
+            started.lease.use { lease ->
+                assertEquals(true, lease.recordVerifiedSlot(slot))
+                val pending = second.read(origin, actor) as HestiaPairingAttemptRead.Pending
+                assertEquals(true, pending.inFlight)
+                assertEquals(HestiaPairingAttemptClear.Busy, second.clearIfIdle(origin, actor, pending.attempt))
+            }
+            val recovered = second.read(origin, actor) as HestiaPairingAttemptRead.Pending
+            assertEquals(false, recovered.inFlight)
+            assertEquals(true, recovered.attempt.matches(slot))
+            assertEquals(HestiaPairingAttemptClear.Cleared, second.clearIfIdle(origin, actor, recovered.attempt))
+            assertEquals(HestiaPairingAttemptRead.Missing, first.read(origin, actor))
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
 }
