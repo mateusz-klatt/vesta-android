@@ -35,7 +35,7 @@ class HestiaCalendarNavigationTest {
 
     @Test
     fun legacyConnectionStillShowsHomeWhenCalendarIsNotAdvertised() {
-        val viewModel = connectedWith(features = HestiaResponse(404)) { error("Legacy server was queried for Agenda") }
+        val viewModel = connectedWith(features = HestiaResponse(401)) { error("Legacy server was queried for Agenda") }
         showScreen(viewModel)
 
         compose.onNodeWithText("Settings").assertIsDisplayed()
