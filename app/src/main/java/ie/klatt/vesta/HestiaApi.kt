@@ -64,9 +64,6 @@ internal class HestiaApi(
     fun receiptSubmission(access: HestiaReceiptDeviceAccess, isCurrent: () -> Boolean) =
         HestiaReceiptSubmissionApi(access.authorization, access.credential, isCurrent, transport)
 
-    fun receiptSubmission(access: HestiaReceiptDeviceAccess, isCurrent: () -> Boolean) =
-        HestiaReceiptSubmissionApi(access.authorization, access.credential, isCurrent, transport)
-
     suspend fun whoami(origin: HestiaOrigin, session: HestiaSession? = null): HestiaIdentity {
         val response = transport.execute(HestiaRequest(origin, "GET", "/api/whoami", session.tokenFor(origin)))
         if (response.status == HttpURLConnection.HTTP_UNAUTHORIZED && session == null) {
