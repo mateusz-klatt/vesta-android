@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_storage_problem">Ezen az eszközön nem sikerült frissíteni a párosítást.</string>
+    <string name="hestia_pairing_occupied_problem">Ez az eszköz másik fiókhoz vagy szerverhez van párosítva. Először ott töröld a párosítást.</string>
+    <string name="hestia_pairing_uncertain_problem">Lehet, hogy a párosítás befejeződött. Mielőtt újra próbálkozol, ellenőrizd a párosított eszközöket a Hestiában.</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_storage_problem">Hindi ma-update ang pairing sa device na ito.</string>
+    <string name="hestia_pairing_occupied_problem">Naka-pair ang device na ito sa ibang account o server. I-unpair muna ito roon.</string>
+    <string name="hestia_pairing_uncertain_problem">Maaaring tapos na ang pag-pair. Tingnan muna ang mga naka-pair na device sa Hestia bago subukang muli.</string>
+</resources>

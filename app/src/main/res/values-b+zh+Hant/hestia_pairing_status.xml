@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_storage_problem">無法更新此裝置上的配對。</string>
+    <string name="hestia_pairing_occupied_problem">此裝置已與其他帳號或伺服器配對。請先在該處取消配對。</string>
+    <string name="hestia_pairing_uncertain_problem">配對可能已完成。請先在 Hestia 查看已配對的裝置，再重試。</string>
+</resources>

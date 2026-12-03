@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_storage_problem">Pemasangan di perangkat ini tidak dapat diperbarui.</string>
+    <string name="hestia_pairing_occupied_problem">Perangkat ini dipasangkan dengan akun atau server lain. Lepas pemasangannya di sana terlebih dahulu.</string>
+    <string name="hestia_pairing_uncertain_problem">Pemasangan mungkin sudah selesai. Periksa perangkat yang dipasangkan di Hestia sebelum mencoba lagi.</string>
+</resources>

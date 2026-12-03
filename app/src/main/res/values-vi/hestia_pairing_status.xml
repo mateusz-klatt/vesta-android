@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_storage_problem">Không thể cập nhật ghép đôi trên thiết bị này.</string>
+    <string name="hestia_pairing_occupied_problem">Thiết bị này đã được ghép đôi với tài khoản hoặc máy chủ khác. Trước tiên, hãy hủy ghép đôi ở đó.</string>
+    <string name="hestia_pairing_uncertain_problem">Quá trình ghép đôi có thể đã hoàn tất. Hãy kiểm tra các thiết bị đã ghép đôi trong Hestia trước khi thử lại.</string>
+</resources>

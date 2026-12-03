@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_storage_problem">এই ডিভাইসে পেয়ারিং আপডেট করা যায়নি।</string>
+    <string name="hestia_pairing_occupied_problem">এই ডিভাইসটি অন্য কোনো অ্যাকাউন্ট বা সার্ভারের সঙ্গে পেয়ার করা আছে। আগে সেখান থেকে আনপেয়ার করুন।</string>
+    <string name="hestia_pairing_uncertain_problem">পেয়ারিং সম্পন্ন হয়ে থাকতে পারে। আবার চেষ্টা করার আগে Hestia-তে পেয়ার করা ডিভাইসগুলো দেখুন।</string>
+</resources>

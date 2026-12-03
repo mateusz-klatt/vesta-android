@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_storage_problem">Não foi possível atualizar o emparelhamento neste dispositivo.</string>
+    <string name="hestia_pairing_occupied_problem">Este dispositivo está emparelhado com outra conta ou outro servidor. Desemparelhe-o lá primeiro.</string>
+    <string name="hestia_pairing_uncertain_problem">O emparelhamento pode ter sido concluído. Confira os dispositivos emparelhados na Hestia antes de tentar novamente.</string>
+</resources>

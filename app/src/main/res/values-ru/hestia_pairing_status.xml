@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_storage_problem">Не удалось обновить сопряжение на этом устройстве.</string>
+    <string name="hestia_pairing_occupied_problem">Это устройство уже сопряжено с другой учётной записью или сервером. Сначала разорвите пару там.</string>
+    <string name="hestia_pairing_uncertain_problem">Возможно, сопряжение уже завершено. Прежде чем повторить попытку, проверьте список сопряжённых устройств в Hestia.</string>
+</resources>

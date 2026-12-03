@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_storage_problem">Laiteparia ei voitu päivittää tällä laitteella.</string>
+    <string name="hestia_pairing_occupied_problem">Tämä laite on yhdistetty toiseen tiliin tai palvelimeen. Poista laitepari ensin sieltä.</string>
+    <string name="hestia_pairing_uncertain_problem">Laitepari on ehkä jo muodostettu. Tarkista Hestian laiteparit ennen kuin yrität uudelleen.</string>
+</resources>

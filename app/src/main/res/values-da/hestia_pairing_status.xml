@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_storage_problem">Kunne ikke opdatere pardannelsen på denne enhed.</string>
+    <string name="hestia_pairing_occupied_problem">Denne enhed er parret med en anden konto eller server. Ophæv først pardannelsen der.</string>
+    <string name="hestia_pairing_uncertain_problem">Pardannelsen er muligvis gennemført. Tjek de parrede enheder i Hestia, før du prøver igen.</string>
+</resources>

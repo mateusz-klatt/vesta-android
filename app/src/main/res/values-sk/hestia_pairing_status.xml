@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_storage_problem">Párovanie na tomto zariadení sa nepodarilo aktualizovať.</string>
+    <string name="hestia_pairing_occupied_problem">Toto zariadenie je spárované s iným účtom alebo serverom. Najprv tam zrušte jeho párovanie.</string>
+    <string name="hestia_pairing_uncertain_problem">Párovanie sa už možno dokončilo. Pred ďalším pokusom skontrolujte spárované zariadenia v Hestii.</string>
+</resources>

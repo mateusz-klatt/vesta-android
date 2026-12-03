@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_storage_problem">Не вдалося оновити сполучення на цьому пристрої.</string>
+    <string name="hestia_pairing_occupied_problem">Цей пристрій сполучено з іншим обліковим записом або сервером. Спочатку розірвіть пару там.</string>
+    <string name="hestia_pairing_uncertain_problem">Можливо, сполучення вже завершено. Перш ніж повторити спробу, перевірте список сполучених пристроїв у Hestia.</string>
+</resources>

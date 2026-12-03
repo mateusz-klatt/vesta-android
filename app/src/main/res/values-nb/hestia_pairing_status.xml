@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_storage_problem">Kunne ikke oppdatere sammenkoblingen på denne enheten.</string>
+    <string name="hestia_pairing_occupied_problem">Denne enheten er koblet til en annen konto eller server. Fjern sammenkoblingen der først.</string>
+    <string name="hestia_pairing_uncertain_problem">Sammenkoblingen kan være fullført. Sjekk de sammenkoblede enhetene i Hestia før du prøver igjen.</string>
+</resources>

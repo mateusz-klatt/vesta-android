@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_storage_problem">Bu cihazdaki eşleme güncellenemedi.</string>
+    <string name="hestia_pairing_occupied_problem">Bu cihaz başka bir hesapla veya sunucuyla eşlenmiş. Önce oradan eşlemesini kaldırın.</string>
+    <string name="hestia_pairing_uncertain_problem">Eşleme tamamlanmış olabilir. Tekrar denemeden önce Hestia’daki eşlenmiş cihazları kontrol edin.</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_storage_problem">Die Kopplung auf diesem Gerät konnte nicht aktualisiert werden.</string>
+    <string name="hestia_pairing_occupied_problem">Dieses Gerät ist mit einem anderen Konto oder Server gekoppelt. Entkopple es zuerst dort.</string>
+    <string name="hestia_pairing_uncertain_problem">Die Kopplung wurde möglicherweise abgeschlossen. Prüfe vor einem erneuten Versuch die gekoppelten Geräte in Hestia.</string>
+</resources>

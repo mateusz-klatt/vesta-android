@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_storage_problem">Չհաջողվեց թարմացնել զուգակցումն այս սարքում։</string>
+    <string name="hestia_pairing_occupied_problem">Այս սարքը զուգակցված է մեկ այլ հաշվի կամ սերվերի հետ։ Նախ չեղարկեք զուգակցումն այնտեղ։</string>
+    <string name="hestia_pairing_uncertain_problem">Հնարավոր է՝ զուգակցումն ավարտվել է։ Նորից փորձելուց առաջ ստուգեք զուգակցված սարքերը Hestia-ում։</string>
+</resources>

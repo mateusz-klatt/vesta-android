@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_storage_problem">Impossible de mettre à jour le jumelage sur cet appareil.</string>
+    <string name="hestia_pairing_occupied_problem">Cet appareil est jumelé à un autre compte ou serveur. Déjumelez-le d’abord depuis ce compte ou ce serveur.</string>
+    <string name="hestia_pairing_uncertain_problem">Le jumelage a peut-être abouti. Vérifiez les appareils jumelés dans Hestia avant de réessayer.</string>
+</resources>
