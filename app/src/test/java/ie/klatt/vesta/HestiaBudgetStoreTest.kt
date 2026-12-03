@@ -75,9 +75,10 @@ class HestiaBudgetStoreTest {
         val requests = mutableListOf<HestiaRequest>()
         val transactionApi = HestiaBudgetTransactionsApi(HestiaTransport { request ->
             requests += request
+            val period = request.query.getValue("period")
             val currency = request.query["currency"] ?: "EUR"
             HestiaResponse(status, """
-                {"transactions":[{"account_id":"fixture-account","entry_reference":"entry-1","amount":"25.125",
+                {"period":"$period","transactions":[{"account_id":"fixture-account","entry_reference":"entry-1","amount":"25.125",
                  "currency":"$currency","credit_debit_indicator":"DBIT",
                  "effective":{"category_id":"fixture-category","kind":"expense"}}],
                  "filtered_total":1,"next_cursor":null}
