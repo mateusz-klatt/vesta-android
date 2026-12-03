@@ -101,6 +101,14 @@ internal enum class HestiaDeviceCredentialRemoval {
     Cleared, Missing, DifferentCredential, Unavailable,
 }
 
+internal enum class HestiaDeviceCredentialAvailability {
+    Empty, Present, Unavailable,
+}
+
+internal enum class HestiaDeviceCredentialSave {
+    Saved, DifferentCredential, Unavailable,
+}
+
 internal class HestiaDeviceCredentialStore(
     noBackupDirectory: File,
     private val keys: HestiaDeviceCredentialKeys,
@@ -138,7 +146,44 @@ internal class HestiaDeviceCredentialStore(
             }
         }
 
+    suspend fun availability(): HestiaDeviceCredentialAvailability =
+        storageOperation(HestiaDeviceCredentialAvailability.Unavailable) {
+            when (readRecord()) {
+                HestiaDeviceCredentialRead.Missing -> HestiaDeviceCredentialAvailability.Empty
+                is HestiaDeviceCredentialRead.Found -> HestiaDeviceCredentialAvailability.Present
+                HestiaDeviceCredentialRead.Corrupt, HestiaDeviceCredentialRead.Unavailable ->
+                    HestiaDeviceCredentialAvailability.Unavailable
+            }
+        }
+
+    suspend fun saveIfEmpty(credential: HestiaDeviceCredential): HestiaDeviceCredentialSave =
+        storageOperation(HestiaDeviceCredentialSave.Unavailable) {
+            when (val stored = readRecord()) {
+                HestiaDeviceCredentialRead.Missing -> {
+                    if (writeRecord(credential)) HestiaDeviceCredentialSave.Saved else HestiaDeviceCredentialSave.Unavailable
+                }
+                is HestiaDeviceCredentialRead.Found -> {
+                    if (stored.credential.matchesBearer(credential)) {
+                        HestiaDeviceCredentialSave.Saved
+                    } else {
+                        HestiaDeviceCredentialSave.DifferentCredential
+                    }
+                }
+                HestiaDeviceCredentialRead.Corrupt, HestiaDeviceCredentialRead.Unavailable ->
+                    HestiaDeviceCredentialSave.Unavailable
+            }
+        }
+
     suspend fun save(credential: HestiaDeviceCredential): Boolean = storageOperation(false) {
+        writeRecord(credential)
+    }
+
+    suspend fun clear(): Boolean = storageOperation(false) {
+        deleteFiles()
+        true
+    }
+
+    private fun writeRecord(credential: HestiaDeviceCredential): Boolean {
         val cipher = newCipher().apply {
             init(Cipher.ENCRYPT_MODE, keys.getOrCreate())
             updateAAD(AssociatedData)
@@ -147,7 +192,7 @@ internal class HestiaDeviceCredentialStore(
         val plain = credential.encodeRecord().toString().toByteArray(Charsets.UTF_8)
         val encrypted = try {
             if (iv.size != IvBytes || plain.size > MaxEnvelopeBytes - IvBytes - TagBytes - 1) {
-                return@storageOperation false
+                return false
             }
             cipher.doFinal(plain)
         } finally {
@@ -164,12 +209,7 @@ internal class HestiaDeviceCredentialStore(
         } finally {
             Files.deleteIfExists(staging.toPath())
         }
-        true
-    }
-
-    suspend fun clear(): Boolean = storageOperation(false) {
-        deleteFiles()
-        true
+        return true
     }
 
     private fun deleteFiles() {

@@ -236,6 +236,48 @@ class HestiaDeviceCredentialStoreTest {
         assertArrayEquals(damaged, file.readBytes())
     }
 
+    @Test
+    fun initialSaveIsAtomicAcrossBindingsAndAnExactRetryIsIdempotent() = runTest {
+        val first = credential()
+        val second = checkNotNull(
+            HestiaDeviceCredential.fromExchange(HestiaSession(otherOrigin, actor, session.bearerToken), reply()),
+        )
+        val store = store()
+        assertEquals(HestiaDeviceCredentialAvailability.Empty, store.availability())
+        val firstWrite = async { store().saveIfEmpty(first) }
+        val secondWrite = async { store().saveIfEmpty(second) }
+        val results = listOf(firstWrite.await(), secondWrite.await())
+        assertEquals(setOf(HestiaDeviceCredentialSave.Saved, HestiaDeviceCredentialSave.DifferentCredential), results.toSet())
+        val winner = if (results.first() == HestiaDeviceCredentialSave.Saved) first else second
+        val loser = if (winner == first) second else first
+        val saved = file.readBytes()
+        assertEquals(HestiaDeviceCredentialAvailability.Present, store.availability())
+        assertEquals(HestiaDeviceCredentialRead.Missing, store.read(loser.origin, actor))
+        assertEquals(HestiaDeviceCredentialSave.Saved, store.saveIfEmpty(winner))
+        assertEquals(HestiaDeviceCredentialSave.DifferentCredential, store.saveIfEmpty(loser))
+        assertArrayEquals(saved, file.readBytes())
+    }
+
+    @Test
+    fun anUnreadableVaultCannotBeUsedForInitialPairing() = runTest {
+        val store = store()
+        assertTrue(store.save(credential()))
+        val existing = file.readBytes()
+        val replacement = credential(3)
+
+        keys.unavailable = true
+        assertEquals(HestiaDeviceCredentialAvailability.Unavailable, store.availability())
+        assertEquals(HestiaDeviceCredentialSave.Unavailable, store.saveIfEmpty(replacement))
+        assertArrayEquals(existing, file.readBytes())
+        keys.unavailable = false
+
+        val damaged = existing.copyOf(10)
+        file.writeBytes(damaged)
+        assertEquals(HestiaDeviceCredentialAvailability.Unavailable, store.availability())
+        assertEquals(HestiaDeviceCredentialSave.Unavailable, store.saveIfEmpty(replacement))
+        assertArrayEquals(damaged, file.readBytes())
+    }
+
     private fun store() = HestiaDeviceCredentialStore(folder.root, keys)
 
     private fun credential(tokenByte: Byte = 2): HestiaDeviceCredential =
