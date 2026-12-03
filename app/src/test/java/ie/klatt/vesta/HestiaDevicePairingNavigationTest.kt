@@ -118,7 +118,7 @@ class HestiaDevicePairingNavigationTest {
                    "owner_key":"${"a".repeat(43)}","issued_permissions":["budget.receipts.add"],
                    "expires_at":"2099-01-02T00:00:00Z"}
             """.trimIndent())
-            Revoke -> HestiaResponse(200)
+            Revoke -> HestiaResponse(200, """{"ok":true}""")
             else -> error("Unexpected route ${request.path}")
         }
     }
