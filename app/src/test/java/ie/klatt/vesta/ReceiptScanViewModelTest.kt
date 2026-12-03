@@ -1,0 +1,158 @@
+package ie.klatt.vesta
+
+import android.app.Application
+import android.net.Uri
+import android.os.Looper
+import androidx.lifecycle.SavedStateHandle
+import androidx.test.core.app.ApplicationProvider
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.resume
+import kotlin.coroutines.suspendCoroutine
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [37], application = ReceiptEditorTestApplication::class)
+class ReceiptScanViewModelTest {
+    private val application: Application = ApplicationProvider.getApplicationContext()
+    private val firstPhoto = Uri.parse("content://fixture.example.test/first")
+    private val secondPhoto = Uri.parse("content://fixture.example.test/second")
+
+    @Test
+    fun abandonedOcrCannotReplaceALaterAddAttemptOrClearOfflineText() {
+        val resumes = mutableMapOf<Uri, Continuation<String>>()
+        val scan = ReceiptScanViewModel(application, SavedStateHandle()) { uri ->
+            // Deliberately ignore cancellation until the model's completion arrives.
+            suspendCoroutine { resumes[uri] = it }
+        }
+        scan.onTextRecognized("Offline fixture")
+        scan.beginSubmission(1)
+        assertTrue(scan.preparePhotoPicker())
+        scan.onPhotoPicked(firstPhoto)
+        assertTrue(scan.ui.isReading)
+
+        scan.abandonSubmission()
+        assertEquals("Offline fixture", scan.ui.text)
+        scan.beginSubmission(2)
+        assertTrue(scan.preparePhotoPicker())
+        scan.onPhotoPicked(secondPhoto)
+        resumes.getValue(secondPhoto).resume("Current result")
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("Current result", scan.ui.text)
+
+        resumes.getValue(firstPhoto).resume("Abandoned result")
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("Current result", scan.ui.text)
+        scan.abandonSubmission()
+        assertEquals("Offline fixture", scan.ui.text)
+    }
+
+    @Test
+    fun abandonedCameraResultIsDrainedBeforeThatLauncherCanBeReused() {
+        val recognized = mutableListOf<Uri>()
+        val scan = ReceiptScanViewModel(application, SavedStateHandle()) { uri ->
+            recognized += uri
+            "Current fixture"
+        }
+        scan.beginSubmission(3)
+        val abandoned = checkNotNull(scan.prepareCamera())
+        scan.abandonSubmission()
+        scan.beginSubmission(4)
+        assertFalse(scan.ui.cameraAvailable)
+        assertNull(scan.prepareCamera())
+        assertTrue(scan.preparePhotoPicker())
+
+        scan.onCameraResult(saved = true)
+        assertTrue(scan.ui.cameraAvailable)
+        assertTrue(scan.ui.isWaitingForPhoto)
+        assertTrue(recognized.isEmpty())
+        assertFalse(hasCapture(abandoned))
+        scan.onPhotoPicked(null)
+
+        val current = checkNotNull(scan.prepareCamera())
+        scan.onCameraResult(saved = true)
+        assertEquals(listOf(current), recognized)
+        assertEquals("Current fixture", scan.ui.text)
+        assertFalse(hasCapture(current))
+    }
+
+    @Test
+    fun discardsTheOldPickerWithoutConsumingANewCameraResult() {
+        val recognized = mutableListOf<Uri>()
+        val scan = ReceiptScanViewModel(application, SavedStateHandle()) { uri ->
+            recognized += uri
+            "Current fixture"
+        }
+        scan.beginSubmission(5)
+        assertTrue(scan.preparePhotoPicker())
+        scan.abandonSubmission()
+        scan.beginSubmission(6)
+        assertFalse(scan.ui.photoPickerAvailable)
+        assertFalse(scan.preparePhotoPicker())
+        val current = checkNotNull(scan.prepareCamera())
+
+        scan.onPhotoPicked(firstPhoto)
+        assertTrue(scan.ui.photoPickerAvailable)
+        assertTrue(scan.ui.isWaitingForPhoto)
+        assertTrue(recognized.isEmpty())
+        scan.onCameraResult(saved = true)
+        assertEquals(listOf(current), recognized)
+    }
+
+    @Test
+    fun processRestorationDrainsAddCaptureWithoutRestoringItsFileIntoAnOfflineScan() {
+        val state = SavedStateHandle()
+        val firstProcess = ReceiptScanViewModel(application, state) { error("No result was delivered") }
+        firstProcess.beginSubmission(7)
+        firstProcess.onTextRecognized("Private fixture")
+        val pending = checkNotNull(firstProcess.prepareCamera())
+
+        val recognized = mutableListOf<Uri>()
+        val replacement = ReceiptScanViewModel(application, copyOf(state)) { uri ->
+            recognized += uri
+            "Offline fixture"
+        }
+        assertNull(replacement.submissionGeneration)
+        assertNull(replacement.ui.text)
+        assertFalse(replacement.ui.isBusy)
+        assertFalse(replacement.ui.cameraAvailable)
+        replacement.onCameraResult(saved = true)
+        assertTrue(recognized.isEmpty())
+        assertFalse(hasCapture(pending))
+        assertTrue(replacement.preparePhotoPicker())
+        replacement.onPhotoPicked(secondPhoto)
+        assertEquals(listOf(secondPhoto), recognized)
+        assertEquals("Offline fixture", replacement.ui.text)
+    }
+
+    @Test
+    fun restoresTheExpectedOfflineCameraResult() {
+        val state = SavedStateHandle()
+        val firstProcess = ReceiptScanViewModel(application, state) { error("No result was delivered") }
+        val pending = checkNotNull(firstProcess.prepareCamera())
+        val recognized = mutableListOf<Uri>()
+        val replacement = ReceiptScanViewModel(application, copyOf(state)) { uri ->
+            recognized += uri
+            "Offline fixture"
+        }
+        assertTrue(replacement.ui.isWaitingForPhoto)
+        replacement.onCameraResult(saved = true)
+        assertEquals(listOf(pending), recognized)
+        assertEquals("Offline fixture", replacement.ui.text)
+        assertFalse(hasCapture(pending))
+    }
+
+    private fun hasCapture(uri: Uri): Boolean = runCatching {
+        application.contentResolver.openInputStream(uri)?.use { true } ?: false
+    }.getOrDefault(false)
+
+    private fun copyOf(state: SavedStateHandle): SavedStateHandle =
+        SavedStateHandle(state.keys().associateWith { key -> state.get<Any>(key) })
+}

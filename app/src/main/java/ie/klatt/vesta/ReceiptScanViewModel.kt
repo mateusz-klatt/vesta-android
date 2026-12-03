@@ -10,6 +10,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 internal data class ReceiptScanUi(
@@ -17,6 +21,8 @@ internal data class ReceiptScanUi(
     val isReading: Boolean = false,
     val text: String? = null,
     @StringRes val message: Int? = null,
+    val cameraAvailable: Boolean = true,
+    val photoPickerAvailable: Boolean = true,
 ) {
     val isBusy: Boolean get() = isWaitingForPhoto || isReading
 }
@@ -24,120 +30,182 @@ internal data class ReceiptScanUi(
 internal class ReceiptScanViewModel(
     application: Application,
     private val savedState: SavedStateHandle,
+    recognize: (suspend (Uri) -> String)?,
 ) : AndroidViewModel(application) {
-    private val scanner = ReceiptScanner(application)
+    constructor(application: Application, savedState: SavedStateHandle) : this(application, savedState, null)
 
-    var ui by mutableStateOf(ReceiptScanUi())
-        private set
+    private val scanner = ReceiptScanner(application)
+    private val recognizePhoto = recognize ?: scanner::recognize
+    private val offline = Scan()
+    private var submission by mutableStateOf<Scan?>(null)
+    private val active: Scan get() = submission ?: offline
+    val submissionGeneration: Long? get() = submission?.authorizationGeneration
+
+    // Each ActivityResult launcher can have one outstanding result, even after its scan closes.
+    private var camera by mutableStateOf<PendingCamera?>(null)
+    private var picker by mutableStateOf<PendingPicker?>(null)
+
+    val ui: ReceiptScanUi
+        get() {
+            val scan = active
+            return scan.ui.copy(
+                isWaitingForPhoto = camera?.scan === scan || picker?.scan === scan,
+                cameraAvailable = camera == null,
+                photoPickerAvailable = picker == null,
+            )
+        }
 
     init {
-        val pendingCapture = localCameraUri(savedState.get<Any>(CameraUri))
-        val pendingPicker = pendingCapture == null && (savedState.get<Any>(PhotoPicker) as? Boolean) == true
-        if (pendingCapture == null) savedState.remove<Any>(CameraUri)
-        if (!pendingPicker) savedState.remove<Any>(PhotoPicker)
-        scanner.removeAbandonedCaptures(pendingCapture)
-        ui = ReceiptScanUi(isWaitingForPhoto = pendingCapture != null || pendingPicker)
+        if (savedState.contains(CameraUri)) {
+            camera = PendingCamera(
+                localCameraUri(savedState.get<Any>(CameraUri)),
+                offline.takeUnless { savedState.get<Any>(DiscardCameraInNewProcess) == true },
+            )
+        }
+        if (savedState.get<Any>(PhotoPicker) == true) {
+            picker = PendingPicker(offline.takeUnless { savedState.get<Any>(DiscardPickerInNewProcess) == true })
+        }
+        scanner.removeAbandonedCaptures(camera?.uri)
+    }
+
+    fun beginSubmission(generation: Long) {
+        abandonSubmission()
+        submission = Scan(generation)
+    }
+
+    fun abandonSubmission() {
+        val scan = submission ?: return
+        submission = null
+        if (camera?.scan === scan) camera = camera?.copy(scan = null)
+        if (picker?.scan === scan) picker = PendingPicker(null)
+        scan.ocr?.cancel()
+        scan.ui = ReceiptScanUi()
     }
 
     fun prepareCamera(): Uri? {
-        if (ui.isBusy) return null
+        if (ui.isBusy || camera != null) return null
+        val scan = active
         val uri = try {
             scanner.createCapture()
         } catch (_: Exception) {
-            ui = ui.copy(message = R.string.camera_unavailable)
+            scan.ui = scan.ui.copy(message = R.string.camera_unavailable)
             return null
         }
+        camera = PendingCamera(uri, scan)
         savedState[CameraUri] = uri.toString()
-        ui = ui.copy(isWaitingForPhoto = true, message = null)
+        savedState[DiscardCameraInNewProcess] = scan !== offline
+        scan.ui = scan.ui.copy(message = null)
         return uri
     }
 
     fun onCameraUnavailable() {
-        removePendingCapture()?.let { uri -> runCatching { scanner.deleteCapture(uri) } }
-        ui = ui.copy(isWaitingForPhoto = false, message = R.string.camera_unavailable)
+        val pending = removeCamera() ?: return
+        pending.uri?.let(::deleteCapture)
+        pending.scan?.let { it.ui = it.ui.copy(message = R.string.camera_unavailable) }
     }
 
     fun onCameraResult(saved: Boolean) {
-        val pending = savedState.remove<Any>(CameraUri) ?: return
-        val uri = localCameraUri(pending)
-        if (saved && uri != null) {
-            read(uri, deleteAfterReading = true)
+        val pending = removeCamera() ?: return
+        val uri = pending.uri
+        val scan = pending.scan
+        if (saved && uri != null && scan != null) {
+            read(scan, uri, deleteAfterReading = true)
         } else {
-            uri?.let { runCatching { scanner.deleteCapture(it) } }
-            ui = ui.copy(
-                isWaitingForPhoto = false,
-                message = if (saved) R.string.receipt_unreadable else null,
-            )
+            uri?.let(::deleteCapture)
+            scan?.let { it.ui = it.ui.copy(message = R.string.receipt_unreadable.takeIf { saved }) }
         }
     }
 
     fun preparePhotoPicker(): Boolean {
-        if (ui.isBusy) return false
+        if (ui.isBusy || picker != null) return false
+        val scan = active
+        picker = PendingPicker(scan)
         savedState[PhotoPicker] = true
-        ui = ui.copy(isWaitingForPhoto = true, message = null)
+        savedState[DiscardPickerInNewProcess] = scan !== offline
+        scan.ui = scan.ui.copy(message = null)
         return true
     }
 
     fun onPhotoPickerUnavailable() {
-        savedState.remove<Any>(PhotoPicker)
-        ui = ui.copy(isWaitingForPhoto = false, message = R.string.photo_picker_unavailable)
+        removePicker()?.scan?.let { it.ui = it.ui.copy(message = R.string.photo_picker_unavailable) }
     }
 
     fun onPhotoPicked(uri: Uri?) {
-        if ((savedState.remove<Any>(PhotoPicker) as? Boolean) != true) return
-        if (uri == null) {
-            ui = ui.copy(isWaitingForPhoto = false)
-        } else {
-            read(uri, deleteAfterReading = false)
-        }
-    }
-
-    fun clearText() {
-        if (!ui.isBusy) ui = ReceiptScanUi()
+        val scan = removePicker()?.scan ?: return
+        if (uri != null) read(scan, uri, deleteAfterReading = false)
     }
 
     fun editText(text: String) {
-        if (ui.text != null && !ui.isBusy) ui = ui.copy(text = text)
+        val scan = active
+        if (scan.ui.text != null && !ui.isBusy) scan.ui = scan.ui.copy(text = text)
     }
 
     fun onTextRecognized(text: String) {
-        ui = if (text.isBlank()) {
-            ReceiptScanUi(message = R.string.receipt_no_text)
-        } else {
-            ReceiptScanUi(text = text)
-        }
+        active.ui = recognizedText(text)
     }
 
     override fun onCleared() {
-        removePendingCapture()?.let { uri -> runCatching { scanner.deleteCapture(uri) } }
+        removeCamera()?.uri?.let(::deleteCapture)
         scanner.close()
     }
 
-    private fun removePendingCapture(): Uri? = localCameraUri(savedState.remove<Any>(CameraUri))
+    private fun removeCamera(): PendingCamera? = camera.also {
+        camera = null
+        savedState.remove<Any>(CameraUri)
+        savedState.remove<Any>(DiscardCameraInNewProcess)
+    }
+
+    private fun removePicker(): PendingPicker? = picker.also {
+        picker = null
+        savedState.remove<Any>(PhotoPicker)
+        savedState.remove<Any>(DiscardPickerInNewProcess)
+    }
 
     private fun localCameraUri(value: Any?): Uri? {
         val raw = value as? String ?: return null
         return Uri.parse(raw).takeIf(scanner::hasLocalCapture)
     }
 
-    private fun read(uri: Uri, deleteAfterReading: Boolean) {
-        ui = ReceiptScanUi(isReading = true)
-        // The file belongs to this coroutine from the moment capture was accepted.
-        viewModelScope.launch {
+    private fun deleteCapture(uri: Uri) {
+        runCatching { scanner.deleteCapture(uri) }
+    }
+
+    private fun read(scan: Scan, uri: Uri, deleteAfterReading: Boolean) {
+        scan.ui = ReceiptScanUi(isReading = true)
+        // Take ownership of the capture before suspension so cancellation also reclaims it.
+        scan.ocr = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
-                onTextRecognized(scanner.recognize(uri))
+                val text = recognizePhoto(uri)
+                currentCoroutineContext().ensureActive()
+                if (scan === offline || scan === submission) scan.ui = recognizedText(text)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                ui = ReceiptScanUi(message = R.string.receipt_unreadable)
+                if (scan === offline || scan === submission) scan.ui = ReceiptScanUi(message = R.string.receipt_unreadable)
             } finally {
-                if (deleteAfterReading) runCatching { scanner.deleteCapture(uri) }
+                if (deleteAfterReading) deleteCapture(uri)
             }
         }
     }
 
+    private fun recognizedText(text: String): ReceiptScanUi = if (text.isBlank()) {
+        ReceiptScanUi(message = R.string.receipt_no_text)
+    } else {
+        ReceiptScanUi(text = text)
+    }
+
+    private class Scan(val authorizationGeneration: Long? = null) {
+        var ui by mutableStateOf(ReceiptScanUi())
+        var ocr: Job? = null
+    }
+
+    private data class PendingCamera(val uri: Uri?, val scan: Scan?)
+    private class PendingPicker(val scan: Scan?)
+
     private companion object {
         const val CameraUri = "receiptCameraUri"
         const val PhotoPicker = "receiptPhotoPicker"
+        const val DiscardCameraInNewProcess = "receiptDiscardCameraInNewProcess"
+        const val DiscardPickerInNewProcess = "receiptDiscardPickerInNewProcess"
     }
 }
