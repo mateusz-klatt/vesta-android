@@ -1,5 +1,13 @@
 pluginManagement {
     repositories {
+        if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
+            maven("https://maven-central.storage-download.googleapis.com/maven2/") {
+                content {
+                    includeGroup("org.jetbrains.kotlin.plugin.compose")
+                    includeGroup("org.jetbrains.kotlin")
+                }
+            }
+        }
         google()
         mavenCentral()
         gradlePluginPortal()
@@ -10,9 +18,12 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
-            // Hosted runners can get rate limited on Maven Central's primary endpoint.
+            // Hosted runners can get rate limited while resolving test tooling from Maven Central.
             maven("https://maven-central.storage-download.googleapis.com/maven2/") {
-                content { includeGroup("org.jacoco") }
+                content {
+                    includeGroup("org.jacoco")
+                    includeGroup("org.robolectric")
+                }
             }
         }
         google()
