@@ -221,6 +221,48 @@ class HestiaBudgetApiTest {
         assertNull(month.pace?.exhaustionDay)
     }
 
+    @Test
+    fun preservesEachDocumentedSpendingPaceStatus() = runTest {
+        val statuses = mapOf(
+            "historical" to HestiaBudgetPaceStatus.Historical,
+            "no_budget" to HestiaBudgetPaceStatus.NoBudget,
+            "already_reached" to HestiaBudgetPaceStatus.AlreadyReached,
+            "no_positive_pace" to HestiaBudgetPaceStatus.NoPositivePace,
+            "runs_out" to HestiaBudgetPaceStatus.RunsOut,
+            "within_budget" to HestiaBudgetPaceStatus.WithinBudget,
+        )
+        for ((wire, expected) in statuses) {
+            val api = HestiaBudgetApi(HestiaTransport {
+                HestiaResponse(200, """
+                    {"period":"2026-02","currency":"PLN","available_currencies":["PLN"],
+                     "category_spend":[],"pace":{"status":"$wire"}}
+                """.trimIndent())
+            })
+            assertEquals(expected, api.monthlyBudget(access()) { true }.pace?.status)
+        }
+    }
+
+    @Test
+    fun preservesTransportFailuresWithoutReissuingTheBudgetRead() = runTest {
+        val failures = mapOf(
+            HestiaFailureKind.Unauthorized to HestiaBudgetFailureKind.Unauthorized,
+            HestiaFailureKind.Forbidden to HestiaBudgetFailureKind.Forbidden,
+            HestiaFailureKind.Redirect to HestiaBudgetFailureKind.Redirect,
+            HestiaFailureKind.Network to HestiaBudgetFailureKind.Network,
+            HestiaFailureKind.InvalidResponse to HestiaBudgetFailureKind.InvalidResponse,
+            HestiaFailureKind.DeviceUnavailable to HestiaBudgetFailureKind.Unavailable,
+        )
+        for ((failure, expected) in failures) {
+            var requests = 0
+            val api = HestiaBudgetApi(HestiaTransport {
+                requests++
+                throw HestiaFailure(failure)
+            })
+            assertEquals(expected, fails<HestiaBudgetFailure> { api.monthlyBudget(access()) { true } }.kind)
+            assertEquals(1, requests)
+        }
+    }
+
     private suspend inline fun <reified T : Throwable> fails(block: () -> Unit): T {
         try {
             block()
