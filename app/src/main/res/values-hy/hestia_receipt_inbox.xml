@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_inbox_open">Դիտարկել կտրոնները</string>
+    <string name="hestia_receipt_inbox_receipts">Անդորրագրեր</string>
+    <string name="hestia_receipt_inbox_receipt">Անդորրագիր</string>
+    <string name="hestia_receipt_inbox_empty">Դիտարկման ենթակա կտրոններ չկան</string>
+    <string name="hestia_receipt_inbox_unknown_merchant">Անհայտ վաճառող</string>
+    <string name="hestia_receipt_inbox_imported">Ներմուծված</string>
+    <string name="hestia_receipt_inbox_needs_review">Ստուգման կարիք ունի</string>
+    <string name="hestia_receipt_inbox_draft">Սևագիր</string>
+    <string name="hestia_receipt_inbox_confirmed">Անդորրագիրը պահպանված է</string>
+    <string name="hestia_receipt_inbox_unknown">Անհայտ</string>
+    <string name="hestia_receipt_inbox_shop">Խանութ</string>
+    <string name="hestia_receipt_inbox_date">Ամսաթիվ</string>
+    <string name="hestia_receipt_inbox_total">Ընդամենը</string>
+    <string name="hestia_receipt_inbox_payment">Վճարում</string>
+    <string name="hestia_receipt_inbox_payment_without_document">Վճարում առանց փաստաթղթի — ներբեռնեք այն %1$s-ից</string>
+    <string name="hestia_receipt_inbox_finish_on_web">Ավարտեք այս կտրոնի մշակումը վեբ տարբերակում։</string>
+    <string name="hestia_receipt_inbox_retry">Կրկին փորձել</string>
+    <string name="hestia_receipt_inbox_receipt_amount">Կտրոնի գումարը</string>
+    <string name="hestia_receipt_inbox_booked_amount">Հաշվեգրված գումարը</string>
+    <string name="hestia_receipt_inbox_nbp_rate">NBP-ի փոխարժեքը</string>
+    <string name="hestia_receipt_inbox_bank_transaction">Բանկային գործարք</string>
+    <string name="hestia_receipt_inbox_unavailable">Բյուջեն հասանելի չէ</string>
+    <string name="hestia_receipt_inbox_rejected">Անդորրագիրը մերժված է</string>
+</resources>

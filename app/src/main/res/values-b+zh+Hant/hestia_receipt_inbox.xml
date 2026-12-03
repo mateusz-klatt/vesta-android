@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_inbox_open">審核收據</string>
+    <string name="hestia_receipt_inbox_receipts">收據</string>
+    <string name="hestia_receipt_inbox_receipt">收據</string>
+    <string name="hestia_receipt_inbox_empty">沒有需要審核的收據</string>
+    <string name="hestia_receipt_inbox_unknown_merchant">未知商家</string>
+    <string name="hestia_receipt_inbox_imported">已匯入</string>
+    <string name="hestia_receipt_inbox_needs_review">待審核</string>
+    <string name="hestia_receipt_inbox_draft">草稿</string>
+    <string name="hestia_receipt_inbox_confirmed">收據已儲存</string>
+    <string name="hestia_receipt_inbox_unknown">未知</string>
+    <string name="hestia_receipt_inbox_shop">商店</string>
+    <string name="hestia_receipt_inbox_date">日期</string>
+    <string name="hestia_receipt_inbox_total">總計</string>
+    <string name="hestia_receipt_inbox_payment">付款</string>
+    <string name="hestia_receipt_inbox_payment_without_document">無單據付款 — 請從 %1$s 下載</string>
+    <string name="hestia_receipt_inbox_finish_on_web">請在網頁版完成此收據的處理。</string>
+    <string name="hestia_receipt_inbox_retry">再試一次</string>
+    <string name="hestia_receipt_inbox_receipt_amount">收據金額</string>
+    <string name="hestia_receipt_inbox_booked_amount">入帳金額</string>
+    <string name="hestia_receipt_inbox_nbp_rate">波蘭央行（NBP）匯率</string>
+    <string name="hestia_receipt_inbox_bank_transaction">銀行交易</string>
+    <string name="hestia_receipt_inbox_unavailable">預算無法使用</string>
+    <string name="hestia_receipt_inbox_rejected">收據被拒絕</string>
+</resources>

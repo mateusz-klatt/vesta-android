@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_inbox_open">রসিদ পর্যালোচনা করুন</string>
+    <string name="hestia_receipt_inbox_receipts">রসিদ</string>
+    <string name="hestia_receipt_inbox_receipt">রসিদ</string>
+    <string name="hestia_receipt_inbox_empty">পর্যালোচনার জন্য কোনো রসিদ নেই</string>
+    <string name="hestia_receipt_inbox_unknown_merchant">অজানা বণিক</string>
+    <string name="hestia_receipt_inbox_imported">আমদানিকৃত</string>
+    <string name="hestia_receipt_inbox_needs_review">পর্যালোচনা প্রয়োজন</string>
+    <string name="hestia_receipt_inbox_draft">খসড়া</string>
+    <string name="hestia_receipt_inbox_confirmed">রসিদ সংরক্ষিত</string>
+    <string name="hestia_receipt_inbox_unknown">অজানা</string>
+    <string name="hestia_receipt_inbox_shop">দোকান</string>
+    <string name="hestia_receipt_inbox_date">তারিখ</string>
+    <string name="hestia_receipt_inbox_total">মোট</string>
+    <string name="hestia_receipt_inbox_payment">পরিশোধ</string>
+    <string name="hestia_receipt_inbox_payment_without_document">নথি ছাড়া পেমেন্ট — %1$s থেকে ডাউনলোড করুন</string>
+    <string name="hestia_receipt_inbox_finish_on_web">ওয়েবে এই রসিদটি সম্পূর্ণ করুন।</string>
+    <string name="hestia_receipt_inbox_retry">আবার চেষ্টা করুন</string>
+    <string name="hestia_receipt_inbox_receipt_amount">রসিদের পরিমাণ</string>
+    <string name="hestia_receipt_inbox_booked_amount">ব্যাংকে নথিভুক্ত পরিমাণ</string>
+    <string name="hestia_receipt_inbox_nbp_rate">NBP-এর বিনিময় হার</string>
+    <string name="hestia_receipt_inbox_bank_transaction">ব্যাংক লেনদেন</string>
+    <string name="hestia_receipt_inbox_unavailable">বাজেট অনুপলব্ধ</string>
+    <string name="hestia_receipt_inbox_rejected">রসিদ প্রত্যাখ্যাত</string>
+</resources>

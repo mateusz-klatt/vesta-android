@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_inbox_open">Kagua risiti</string>
+    <string name="hestia_receipt_inbox_receipts">Risiti</string>
+    <string name="hestia_receipt_inbox_receipt">Risiti</string>
+    <string name="hestia_receipt_inbox_empty">Hakuna risiti za kukagua</string>
+    <string name="hestia_receipt_inbox_unknown_merchant">Muuzaji asiyejulikana</string>
+    <string name="hestia_receipt_inbox_imported">Imeingizwa</string>
+    <string name="hestia_receipt_inbox_needs_review">Inahitaji ukaguzi</string>
+    <string name="hestia_receipt_inbox_draft">Rasimu</string>
+    <string name="hestia_receipt_inbox_confirmed">Risiti imehifadhiwa</string>
+    <string name="hestia_receipt_inbox_unknown">Haijulikani</string>
+    <string name="hestia_receipt_inbox_shop">Duka</string>
+    <string name="hestia_receipt_inbox_date">Tarehe</string>
+    <string name="hestia_receipt_inbox_total">Jumla</string>
+    <string name="hestia_receipt_inbox_payment">Malipo</string>
+    <string name="hestia_receipt_inbox_payment_without_document">Malipo bila hati — pakua kutoka %1$s</string>
+    <string name="hestia_receipt_inbox_finish_on_web">Kamilisha risiti hii kwenye toleo la wavuti.</string>
+    <string name="hestia_receipt_inbox_retry">Jaribu tena</string>
+    <string name="hestia_receipt_inbox_receipt_amount">Kiasi kwenye risiti</string>
+    <string name="hestia_receipt_inbox_booked_amount">Kiasi kilichorekodiwa na benki</string>
+    <string name="hestia_receipt_inbox_nbp_rate">Kiwango cha ubadilishaji cha NBP</string>
+    <string name="hestia_receipt_inbox_bank_transaction">Muamala wa benki</string>
+    <string name="hestia_receipt_inbox_unavailable">Bajeti haipatikani</string>
+    <string name="hestia_receipt_inbox_rejected">Risiti imekataliwa</string>
+</resources>

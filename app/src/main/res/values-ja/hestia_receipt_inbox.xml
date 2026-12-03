@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_inbox_open">レシートを確認</string>
+    <string name="hestia_receipt_inbox_receipts">レシート</string>
+    <string name="hestia_receipt_inbox_receipt">レシート</string>
+    <string name="hestia_receipt_inbox_empty">確認するレシートはありません</string>
+    <string name="hestia_receipt_inbox_unknown_merchant">不明な店舗</string>
+    <string name="hestia_receipt_inbox_imported">取込済み</string>
+    <string name="hestia_receipt_inbox_needs_review">要確認</string>
+    <string name="hestia_receipt_inbox_draft">下書き</string>
+    <string name="hestia_receipt_inbox_confirmed">レシートを保存しました</string>
+    <string name="hestia_receipt_inbox_unknown">不明</string>
+    <string name="hestia_receipt_inbox_shop">店舗</string>
+    <string name="hestia_receipt_inbox_date">日付</string>
+    <string name="hestia_receipt_inbox_total">合計</string>
+    <string name="hestia_receipt_inbox_payment">支払い</string>
+    <string name="hestia_receipt_inbox_payment_without_document">書類のない支払い — %1$s からダウンロードしてください</string>
+    <string name="hestia_receipt_inbox_finish_on_web">このレシートの処理はウェブ版で完了してください。</string>
+    <string name="hestia_receipt_inbox_retry">再試行</string>
+    <string name="hestia_receipt_inbox_receipt_amount">レシートの金額</string>
+    <string name="hestia_receipt_inbox_booked_amount">銀行の計上額</string>
+    <string name="hestia_receipt_inbox_nbp_rate">NBP為替レート</string>
+    <string name="hestia_receipt_inbox_bank_transaction">銀行取引</string>
+    <string name="hestia_receipt_inbox_unavailable">予算を利用できません</string>
+    <string name="hestia_receipt_inbox_rejected">レシートが拒否されました</string>
+</resources>

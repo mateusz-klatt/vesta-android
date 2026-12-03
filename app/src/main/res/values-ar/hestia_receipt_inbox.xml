@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_inbox_open">مراجعة الإيصالات</string>
+    <string name="hestia_receipt_inbox_receipts">الإيصالات</string>
+    <string name="hestia_receipt_inbox_receipt">إيصال</string>
+    <string name="hestia_receipt_inbox_empty">لا توجد إيصالات للمراجعة</string>
+    <string name="hestia_receipt_inbox_unknown_merchant">تاجر غير معروف</string>
+    <string name="hestia_receipt_inbox_imported">مستورد</string>
+    <string name="hestia_receipt_inbox_needs_review">يحتاج إلى مراجعة</string>
+    <string name="hestia_receipt_inbox_draft">مسودة</string>
+    <string name="hestia_receipt_inbox_confirmed">تم حفظ الإيصال</string>
+    <string name="hestia_receipt_inbox_unknown">غير معروف</string>
+    <string name="hestia_receipt_inbox_shop">المتجر</string>
+    <string name="hestia_receipt_inbox_date">التاريخ</string>
+    <string name="hestia_receipt_inbox_total">الإجمالي</string>
+    <string name="hestia_receipt_inbox_payment">الدفع</string>
+    <string name="hestia_receipt_inbox_payment_without_document">دفعة بدون مستند — نزّلها من %1$s</string>
+    <string name="hestia_receipt_inbox_finish_on_web">أكمل هذا الإيصال على الويب.</string>
+    <string name="hestia_receipt_inbox_retry">حاول مرة أخرى</string>
+    <string name="hestia_receipt_inbox_receipt_amount">مبلغ الإيصال</string>
+    <string name="hestia_receipt_inbox_booked_amount">المبلغ المقيّد</string>
+    <string name="hestia_receipt_inbox_nbp_rate">سعر صرف NBP</string>
+    <string name="hestia_receipt_inbox_bank_transaction">معاملة مصرفية</string>
+    <string name="hestia_receipt_inbox_unavailable">الميزانية غير متاحة</string>
+    <string name="hestia_receipt_inbox_rejected">تم رفض الإيصال</string>
+</resources>

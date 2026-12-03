@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_inbox_open">Проверить чеки</string>
+    <string name="hestia_receipt_inbox_receipts">Чеки</string>
+    <string name="hestia_receipt_inbox_receipt">Чек</string>
+    <string name="hestia_receipt_inbox_empty">Нет чеков для проверки</string>
+    <string name="hestia_receipt_inbox_unknown_merchant">Неизвестный продавец</string>
+    <string name="hestia_receipt_inbox_imported">Импортировано</string>
+    <string name="hestia_receipt_inbox_needs_review">На проверке</string>
+    <string name="hestia_receipt_inbox_draft">Черновик</string>
+    <string name="hestia_receipt_inbox_confirmed">Чек сохранён</string>
+    <string name="hestia_receipt_inbox_unknown">Неизвестно</string>
+    <string name="hestia_receipt_inbox_shop">Магазин</string>
+    <string name="hestia_receipt_inbox_date">Дата</string>
+    <string name="hestia_receipt_inbox_total">Итого</string>
+    <string name="hestia_receipt_inbox_payment">Оплата</string>
+    <string name="hestia_receipt_inbox_payment_without_document">Платёж без документа — скачайте его с %1$s</string>
+    <string name="hestia_receipt_inbox_finish_on_web">Завершите обработку этого чека в веб-версии.</string>
+    <string name="hestia_receipt_inbox_retry">Повторить</string>
+    <string name="hestia_receipt_inbox_receipt_amount">Сумма по чеку</string>
+    <string name="hestia_receipt_inbox_booked_amount">Сумма, проведённая банком</string>
+    <string name="hestia_receipt_inbox_nbp_rate">Курс NBP</string>
+    <string name="hestia_receipt_inbox_bank_transaction">Банковская операция</string>
+    <string name="hestia_receipt_inbox_unavailable">Бюджет недоступен</string>
+    <string name="hestia_receipt_inbox_rejected">Чек отклонён</string>
+</resources>

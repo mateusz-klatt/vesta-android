@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_inbox_open">Yfirfara kvittanir</string>
+    <string name="hestia_receipt_inbox_receipts">Kvittanir</string>
+    <string name="hestia_receipt_inbox_receipt">Kvittun</string>
+    <string name="hestia_receipt_inbox_empty">Engar kvittanir til yfirferðar</string>
+    <string name="hestia_receipt_inbox_unknown_merchant">Óþekktur seljandi</string>
+    <string name="hestia_receipt_inbox_imported">Innflutt</string>
+    <string name="hestia_receipt_inbox_needs_review">Þarfnast yfirferðar</string>
+    <string name="hestia_receipt_inbox_draft">Drög</string>
+    <string name="hestia_receipt_inbox_confirmed">Kvittun vistuð</string>
+    <string name="hestia_receipt_inbox_unknown">Óþekkt</string>
+    <string name="hestia_receipt_inbox_shop">Verslun</string>
+    <string name="hestia_receipt_inbox_date">Dagsetning</string>
+    <string name="hestia_receipt_inbox_total">Samtals</string>
+    <string name="hestia_receipt_inbox_payment">Greiðsla</string>
+    <string name="hestia_receipt_inbox_payment_without_document">Greiðsla án skjals — sæktu það frá %1$s</string>
+    <string name="hestia_receipt_inbox_finish_on_web">Ljúktu við þessa kvittun á vefnum.</string>
+    <string name="hestia_receipt_inbox_retry">Reyna aftur</string>
+    <string name="hestia_receipt_inbox_receipt_amount">Upphæð á kvittun</string>
+    <string name="hestia_receipt_inbox_booked_amount">Bókuð upphæð</string>
+    <string name="hestia_receipt_inbox_nbp_rate">Gengi NBP</string>
+    <string name="hestia_receipt_inbox_bank_transaction">Bankafærsla</string>
+    <string name="hestia_receipt_inbox_unavailable">Fjárhagsáætlun ekki tiltæk</string>
+    <string name="hestia_receipt_inbox_rejected">Kvittun hafnað</string>
+</resources>

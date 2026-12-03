@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_inbox_open">Peržiūrėti kvitus</string>
+    <string name="hestia_receipt_inbox_receipts">Kvitai</string>
+    <string name="hestia_receipt_inbox_receipt">Kvitas</string>
+    <string name="hestia_receipt_inbox_empty">Nėra peržiūrėtinų kvitų</string>
+    <string name="hestia_receipt_inbox_unknown_merchant">Nežinomas pardavėjas</string>
+    <string name="hestia_receipt_inbox_imported">Importuota</string>
+    <string name="hestia_receipt_inbox_needs_review">Reikia peržiūrėti</string>
+    <string name="hestia_receipt_inbox_draft">Juodraštis</string>
+    <string name="hestia_receipt_inbox_confirmed">Kvitas išsaugotas</string>
+    <string name="hestia_receipt_inbox_unknown">Nežinoma</string>
+    <string name="hestia_receipt_inbox_shop">Parduotuvė</string>
+    <string name="hestia_receipt_inbox_date">Data</string>
+    <string name="hestia_receipt_inbox_total">Iš viso</string>
+    <string name="hestia_receipt_inbox_payment">Mokėjimas</string>
+    <string name="hestia_receipt_inbox_payment_without_document">Mokėjimas be dokumento — atsisiųskite jį iš %1$s</string>
+    <string name="hestia_receipt_inbox_finish_on_web">Užbaikite šio kvito tvarkymą žiniatinklio versijoje.</string>
+    <string name="hestia_receipt_inbox_retry">Bandyti dar kartą</string>
+    <string name="hestia_receipt_inbox_receipt_amount">Kvito suma</string>
+    <string name="hestia_receipt_inbox_booked_amount">Užregistruota suma</string>
+    <string name="hestia_receipt_inbox_nbp_rate">NBP valiutos kursas</string>
+    <string name="hestia_receipt_inbox_bank_transaction">Banko operacija</string>
+    <string name="hestia_receipt_inbox_unavailable">Biudžetas nepasiekiamas</string>
+    <string name="hestia_receipt_inbox_rejected">Kvitas atmestas</string>
+</resources>

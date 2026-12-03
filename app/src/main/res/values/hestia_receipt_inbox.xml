@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_inbox_open">Review receipts</string>
+    <string name="hestia_receipt_inbox_receipts">Receipts</string>
+    <string name="hestia_receipt_inbox_receipt">Receipt</string>
+    <string name="hestia_receipt_inbox_empty">No receipts to review</string>
+    <string name="hestia_receipt_inbox_unknown_merchant">Unknown merchant</string>
+    <string name="hestia_receipt_inbox_imported">Imported</string>
+    <string name="hestia_receipt_inbox_needs_review">Needs review</string>
+    <string name="hestia_receipt_inbox_draft">Draft</string>
+    <string name="hestia_receipt_inbox_confirmed">Receipt saved</string>
+    <string name="hestia_receipt_inbox_unknown">Unknown</string>
+    <string name="hestia_receipt_inbox_shop">Shop</string>
+    <string name="hestia_receipt_inbox_date">Date</string>
+    <string name="hestia_receipt_inbox_total">Total</string>
+    <string name="hestia_receipt_inbox_payment">Payment</string>
+    <string name="hestia_receipt_inbox_payment_without_document">Payment without a document — download it from %1$s</string>
+    <string name="hestia_receipt_inbox_finish_on_web">Finish this receipt on the web.</string>
+    <string name="hestia_receipt_inbox_retry">Try again</string>
+    <string name="hestia_receipt_inbox_receipt_amount">Receipt amount</string>
+    <string name="hestia_receipt_inbox_booked_amount">Booked amount</string>
+    <string name="hestia_receipt_inbox_nbp_rate">NBP rate</string>
+    <string name="hestia_receipt_inbox_bank_transaction">Bank transaction</string>
+    <string name="hestia_receipt_inbox_unavailable">Budget unavailable</string>
+    <string name="hestia_receipt_inbox_rejected">Receipt rejected</string>
+</resources>

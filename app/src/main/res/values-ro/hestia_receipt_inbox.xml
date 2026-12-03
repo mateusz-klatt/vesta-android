@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_inbox_open">Verifică bonurile</string>
+    <string name="hestia_receipt_inbox_receipts">Bonuri</string>
+    <string name="hestia_receipt_inbox_receipt">Bon</string>
+    <string name="hestia_receipt_inbox_empty">Niciun bon de verificat</string>
+    <string name="hestia_receipt_inbox_unknown_merchant">Comerciant necunoscut</string>
+    <string name="hestia_receipt_inbox_imported">Importat</string>
+    <string name="hestia_receipt_inbox_needs_review">De revizuit</string>
+    <string name="hestia_receipt_inbox_draft">Ciornă</string>
+    <string name="hestia_receipt_inbox_confirmed">Bon salvat</string>
+    <string name="hestia_receipt_inbox_unknown">Necunoscut</string>
+    <string name="hestia_receipt_inbox_shop">Magazin</string>
+    <string name="hestia_receipt_inbox_date">Dată</string>
+    <string name="hestia_receipt_inbox_total">Total</string>
+    <string name="hestia_receipt_inbox_payment">Plată</string>
+    <string name="hestia_receipt_inbox_payment_without_document">Plată fără document — descarcă-l de la %1$s</string>
+    <string name="hestia_receipt_inbox_finish_on_web">Finalizează acest bon în versiunea web.</string>
+    <string name="hestia_receipt_inbox_retry">Încearcă din nou</string>
+    <string name="hestia_receipt_inbox_receipt_amount">Suma de pe bon</string>
+    <string name="hestia_receipt_inbox_booked_amount">Sumă înregistrată</string>
+    <string name="hestia_receipt_inbox_nbp_rate">Curs de schimb NBP</string>
+    <string name="hestia_receipt_inbox_bank_transaction">Tranzacție bancară</string>
+    <string name="hestia_receipt_inbox_unavailable">Buget indisponibil</string>
+    <string name="hestia_receipt_inbox_rejected">Bon respins</string>
+</resources>

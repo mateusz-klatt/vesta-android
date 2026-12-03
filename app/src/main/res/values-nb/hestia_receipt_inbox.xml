@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_inbox_open">Gjennomgå kvitteringer</string>
+    <string name="hestia_receipt_inbox_receipts">Kvitteringer</string>
+    <string name="hestia_receipt_inbox_receipt">Kvittering</string>
+    <string name="hestia_receipt_inbox_empty">Ingen kvitteringer å gjennomgå</string>
+    <string name="hestia_receipt_inbox_unknown_merchant">Ukjent forhandler</string>
+    <string name="hestia_receipt_inbox_imported">Importert</string>
+    <string name="hestia_receipt_inbox_needs_review">Trenger gjennomgang</string>
+    <string name="hestia_receipt_inbox_draft">Utkast</string>
+    <string name="hestia_receipt_inbox_confirmed">Kvittering lagret</string>
+    <string name="hestia_receipt_inbox_unknown">Ukjent</string>
+    <string name="hestia_receipt_inbox_shop">Butikk</string>
+    <string name="hestia_receipt_inbox_date">Dato</string>
+    <string name="hestia_receipt_inbox_total">Totalt</string>
+    <string name="hestia_receipt_inbox_payment">Betaling</string>
+    <string name="hestia_receipt_inbox_payment_without_document">Betaling uten dokument — last det ned fra %1$s</string>
+    <string name="hestia_receipt_inbox_finish_on_web">Fullfør denne kvitteringen på nett.</string>
+    <string name="hestia_receipt_inbox_retry">Prøv igjen</string>
+    <string name="hestia_receipt_inbox_receipt_amount">Beløp på kvitteringen</string>
+    <string name="hestia_receipt_inbox_booked_amount">Bokført beløp</string>
+    <string name="hestia_receipt_inbox_nbp_rate">NBP-kurs</string>
+    <string name="hestia_receipt_inbox_bank_transaction">Banktransaksjon</string>
+    <string name="hestia_receipt_inbox_unavailable">Budsjett utilgjengelig</string>
+    <string name="hestia_receipt_inbox_rejected">Kvittering avvist</string>
+</resources>

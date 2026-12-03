@@ -1,0 +1,326 @@
+package ie.klatt.vesta
+
+import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import java.text.NumberFormat
+import java.util.Currency
+
+internal sealed interface HestiaReceiptInboxContent {
+    data object Loading : HestiaReceiptInboxContent
+    data class Loaded(val receipts: List<HestiaReceiptInboxSummary>) : HestiaReceiptInboxContent
+    data class Failed(@StringRes val message: Int, val retryable: Boolean = true) : HestiaReceiptInboxContent
+}
+
+internal data class HestiaReceiptInboxSelection(
+    val summary: HestiaReceiptInboxSummary,
+    val detail: HestiaReceiptInboxDetail? = null,
+    val failure: HestiaReceiptInboxContent.Failed? = null,
+)
+
+internal data class HestiaReceiptInboxUi(
+    val content: HestiaReceiptInboxContent = HestiaReceiptInboxContent.Loading,
+    val selection: HestiaReceiptInboxSelection? = null,
+    val isRefreshing: Boolean = false,
+    val showsMatching: Boolean = false,
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun HestiaReceiptInboxScreen(
+    state: HestiaReceiptInboxUi,
+    onSelect: (String) -> Unit,
+    onRefresh: () -> Unit,
+    onRetryDetail: (String) -> Unit,
+    onBackToInbox: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val selected = state.selection
+    val detail = selected?.detail?.takeIf { it.summary.id == selected.summary.id }
+    val onDismiss = if (selected == null) onClose else onBackToInbox
+    BackHandler(onBack = onDismiss)
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    val title = if (selected == null) {
+                        stringResource(R.string.hestia_receipt_inbox_receipts)
+                    } else {
+                        detail?.summary?.shopName ?: selected.summary.shopName
+                            ?: stringResource(R.string.hestia_receipt_inbox_receipt)
+                    }
+                    Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                },
+                actions = {
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.display_settings_done)) }
+                },
+            )
+        },
+    ) { insets ->
+        val contentModifier = Modifier.fillMaxSize().padding(insets)
+        if (selected == null) {
+            ReceiptInboxQueue(state, onSelect, onRefresh, contentModifier)
+        } else {
+            Box(contentModifier, contentAlignment = Alignment.Center) {
+                when {
+                    detail != null -> ReceiptInboxDetail(selected.summary, detail, state.showsMatching)
+                    selected.failure != null -> ReceiptInboxFailure(selected.failure) { onRetryDetail(selected.summary.id) }
+                    else -> CircularProgressIndicator()
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReceiptInboxQueue(
+    state: HestiaReceiptInboxUi,
+    onSelect: (String) -> Unit,
+    onRefresh: () -> Unit,
+    modifier: Modifier,
+) {
+    val receipts = (state.content as? HestiaReceiptInboxContent.Loaded)?.receipts.orEmpty()
+    val groups = remember(receipts) { groupHestiaReceiptInbox(receipts) }
+    PullToRefreshBox(isRefreshing = state.isRefreshing, onRefresh = onRefresh, modifier = modifier) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            groups.forEach { group ->
+                item {
+                    Text(
+                        group.title ?: stringResource(R.string.hestia_receipt_inbox_unknown_merchant),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                }
+                items(group.receipts) { receipt -> ReceiptInboxRow(receipt, !state.isRefreshing, onSelect) }
+            }
+        }
+        Box(Modifier.align(Alignment.Center), contentAlignment = Alignment.Center) {
+            when (val content = state.content) {
+                HestiaReceiptInboxContent.Loading -> CircularProgressIndicator()
+                is HestiaReceiptInboxContent.Failed -> ReceiptInboxFailure(content, onRefresh)
+                is HestiaReceiptInboxContent.Loaded -> {
+                    if (receipts.isEmpty()) {
+                        Text(
+                            stringResource(R.string.hestia_receipt_inbox_empty),
+                            modifier = Modifier.padding(24.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                            style = MaterialTheme.typography.titleMedium,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReceiptInboxRow(receipt: HestiaReceiptInboxSummary, enabled: Boolean, onSelect: (String) -> Unit) {
+    val amount = receipt.localizedTotal()
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .clickable(enabled = enabled, role = Role.Button) { onSelect(receipt.id) }
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            ReceiptInboxBadge(receipt.status)
+            receipt.date?.let { ReceiptInboxCaption(it) }
+            receipt.invoiceNumber?.let { ReceiptInboxCaption(it) }
+            ReceiptInboxHints(receipt)
+            ReceiptInboxBankLink(receipt.linkedTransaction)
+        }
+        if (amount != null) {
+            Text(amount, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End)
+        }
+    }
+}
+
+@Composable
+private fun ReceiptInboxDetail(
+    listed: HestiaReceiptInboxSummary,
+    detail: HestiaReceiptInboxDetail,
+    showsMatching: Boolean,
+) {
+    val receipt = detail.summary
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Text(
+                stringResource(R.string.hestia_receipt_inbox_receipt),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() },
+            )
+        }
+        item { ReceiptInboxBadge(receipt.status) }
+        receipt.shopName?.let { item { ReceiptInboxValue(R.string.hestia_receipt_inbox_shop, it) } }
+        receipt.date?.let { item { ReceiptInboxValue(R.string.hestia_receipt_inbox_date, it) } }
+        receipt.totalAmount?.let {
+            item { ReceiptInboxValue(R.string.hestia_receipt_inbox_total, amountWithCurrency(it, receipt.currency)) }
+        }
+        receipt.invoiceNumber?.let { item { ReceiptInboxValue(R.string.hestia_receipt_inbox_receipt, it) } }
+        if (receipt.gatewayStatus != null || receipt.payeeHost != null) item { ReceiptInboxHints(receipt) }
+        receipt.linkedTransaction?.let { item { ReceiptInboxBankLink(it) } }
+        if (showsMatching) {
+            detail.fx?.let { fx ->
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        ReceiptInboxValue(
+                            R.string.hestia_receipt_inbox_receipt_amount,
+                            amountWithCurrency(fx.receiptAmount, fx.receiptCurrency),
+                        )
+                        ReceiptInboxValue(
+                            R.string.hestia_receipt_inbox_booked_amount,
+                            amountWithCurrency(fx.bookedAmount, fx.bookedCurrency),
+                        )
+                        fx.quote?.let {
+                            ReceiptInboxValue(
+                                R.string.hestia_receipt_inbox_nbp_rate,
+                                "${it.rate} PLN / ${it.unitCurrency} · ${it.publicationDate}",
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (receipt.status.requiresWebReview || (listed.status.requiresWebReview && receipt.status == HestiaReceiptInboxStatus.Imported)) {
+            item { ReceiptInboxCaption(stringResource(R.string.hestia_receipt_inbox_finish_on_web)) }
+        }
+    }
+}
+
+@Composable
+private fun ReceiptInboxBadge(status: HestiaReceiptInboxStatus) {
+    val title = when (status) {
+        HestiaReceiptInboxStatus.Imported -> R.string.hestia_receipt_inbox_imported
+        HestiaReceiptInboxStatus.NeedsReview -> R.string.hestia_receipt_inbox_needs_review
+        HestiaReceiptInboxStatus.Draft -> R.string.hestia_receipt_inbox_draft
+        HestiaReceiptInboxStatus.Confirmed -> R.string.hestia_receipt_inbox_confirmed
+        HestiaReceiptInboxStatus.Unknown -> R.string.hestia_receipt_inbox_unknown
+    }
+    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceVariant) {
+        Text(stringResource(title), Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun ReceiptInboxHints(receipt: HestiaReceiptInboxSummary) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        receipt.gatewayStatus?.let { ReceiptInboxValue(R.string.hestia_receipt_inbox_payment, it.wireValue) }
+        receipt.payeeHost?.let { payee ->
+            val label = if (receipt.hasDocument == false) {
+                stringResource(R.string.hestia_receipt_inbox_payment_without_document, payee)
+            } else {
+                payee
+            }
+            ReceiptInboxCaption(label)
+        }
+    }
+}
+
+@Composable
+private fun ReceiptInboxBankLink(transaction: HestiaReceiptInboxTransaction?) {
+    if (transaction == null) return
+    val amount = amountWithCurrency(transaction.amount, transaction.currency).takeUnless(String::isEmpty)
+    val detail = listOfNotNull(transaction.bookingDate, amount).joinToString(" · ")
+    if (detail.isEmpty()) {
+        ReceiptInboxCaption(stringResource(R.string.hestia_receipt_inbox_bank_transaction))
+    } else {
+        ReceiptInboxValue(R.string.hestia_receipt_inbox_bank_transaction, detail)
+    }
+}
+
+@Composable
+private fun ReceiptInboxCaption(content: String) {
+    Text(content, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun ReceiptInboxValue(@StringRes label: Int, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        ReceiptInboxCaption(stringResource(label))
+        Text(value, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
+    }
+}
+
+@Composable
+private fun ReceiptInboxFailure(failure: HestiaReceiptInboxContent.Failed, onRetry: () -> Unit) {
+    Column(
+        modifier = Modifier.padding(24.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(stringResource(failure.message), textAlign = TextAlign.Center)
+        if (failure.retryable) {
+            TextButton(onClick = onRetry) { Text(stringResource(R.string.hestia_receipt_inbox_retry)) }
+        }
+    }
+}
+
+@Composable
+private fun HestiaReceiptInboxSummary.localizedTotal(): String? {
+    val amount = totalAmount ?: return null
+    val currencyCode = currency ?: return amount
+    val decimal = amount.toBigDecimalOrNull() ?: return amountWithCurrency(amount, currencyCode)
+    val locale = LocalLocale.current.platformLocale
+    return try {
+        val unit = Currency.getInstance(currencyCode)
+        val format = NumberFormat.getCurrencyInstance(locale)
+        format.currency = unit
+        if (unit.defaultFractionDigits >= 0) {
+            format.maximumFractionDigits = unit.defaultFractionDigits
+            format.minimumFractionDigits = unit.defaultFractionDigits
+        }
+        format.format(decimal)
+    } catch (_: IllegalArgumentException) {
+        amountWithCurrency(amount, currencyCode)
+    }
+}
+
+private fun amountWithCurrency(amount: String?, currency: String?): String =
+    listOfNotNull(amount, currency).joinToString(" ")

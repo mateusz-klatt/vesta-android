@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_inbox_open">סקירת קבלות</string>
+    <string name="hestia_receipt_inbox_receipts">קבלות</string>
+    <string name="hestia_receipt_inbox_receipt">קבלה</string>
+    <string name="hestia_receipt_inbox_empty">אין קבלות לסקירה</string>
+    <string name="hestia_receipt_inbox_unknown_merchant">סוחר לא ידוע</string>
+    <string name="hestia_receipt_inbox_imported">יובא</string>
+    <string name="hestia_receipt_inbox_needs_review">דרושה בדיקה</string>
+    <string name="hestia_receipt_inbox_draft">טיוטה</string>
+    <string name="hestia_receipt_inbox_confirmed">הקבלה נשמרה</string>
+    <string name="hestia_receipt_inbox_unknown">לא ידוע</string>
+    <string name="hestia_receipt_inbox_shop">חנות</string>
+    <string name="hestia_receipt_inbox_date">תאריך</string>
+    <string name="hestia_receipt_inbox_total">סך הכל</string>
+    <string name="hestia_receipt_inbox_payment">תשלום</string>
+    <string name="hestia_receipt_inbox_payment_without_document">תשלום ללא מסמך — הורידו אותו מ־%1$s</string>
+    <string name="hestia_receipt_inbox_finish_on_web">יש להשלים את הטיפול בקבלה הזו בגרסת האינטרנט.</string>
+    <string name="hestia_receipt_inbox_retry">לנסות שוב</string>
+    <string name="hestia_receipt_inbox_receipt_amount">סכום הקבלה</string>
+    <string name="hestia_receipt_inbox_booked_amount">הסכום שנרשם בבנק</string>
+    <string name="hestia_receipt_inbox_nbp_rate">שער החליפין של NBP</string>
+    <string name="hestia_receipt_inbox_bank_transaction">עסקה בנקאית</string>
+    <string name="hestia_receipt_inbox_unavailable">התקציב אינו זמין</string>
+    <string name="hestia_receipt_inbox_rejected">הקבלה נדחתה</string>
+</resources>

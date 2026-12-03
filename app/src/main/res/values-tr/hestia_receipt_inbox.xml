@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_inbox_open">Fişleri incele</string>
+    <string name="hestia_receipt_inbox_receipts">Fişler</string>
+    <string name="hestia_receipt_inbox_receipt">Fiş</string>
+    <string name="hestia_receipt_inbox_empty">İncelenecek fiş yok</string>
+    <string name="hestia_receipt_inbox_unknown_merchant">Bilinmeyen satıcı</string>
+    <string name="hestia_receipt_inbox_imported">İçe aktarıldı</string>
+    <string name="hestia_receipt_inbox_needs_review">İnceleme gerekli</string>
+    <string name="hestia_receipt_inbox_draft">Taslak</string>
+    <string name="hestia_receipt_inbox_confirmed">Fiş kaydedildi</string>
+    <string name="hestia_receipt_inbox_unknown">Bilinmiyor</string>
+    <string name="hestia_receipt_inbox_shop">Mağaza</string>
+    <string name="hestia_receipt_inbox_date">Tarih</string>
+    <string name="hestia_receipt_inbox_total">Toplam</string>
+    <string name="hestia_receipt_inbox_payment">Ödeme</string>
+    <string name="hestia_receipt_inbox_payment_without_document">Belgesiz ödeme — %1$s adresinden indirin</string>
+    <string name="hestia_receipt_inbox_finish_on_web">Bu fişin işlemlerini web sürümünde tamamlayın.</string>
+    <string name="hestia_receipt_inbox_retry">Tekrar dene</string>
+    <string name="hestia_receipt_inbox_receipt_amount">Fiş tutarı</string>
+    <string name="hestia_receipt_inbox_booked_amount">Kaydedilen tutar</string>
+    <string name="hestia_receipt_inbox_nbp_rate">NBP döviz kuru</string>
+    <string name="hestia_receipt_inbox_bank_transaction">Banka işlemi</string>
+    <string name="hestia_receipt_inbox_unavailable">Bütçe kullanılamıyor</string>
+    <string name="hestia_receipt_inbox_rejected">Fiş reddedildi</string>
+</resources>

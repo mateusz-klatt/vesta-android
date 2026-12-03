@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_inbox_open">Revisar recibos</string>
+    <string name="hestia_receipt_inbox_receipts">Tickets</string>
+    <string name="hestia_receipt_inbox_receipt">Ticket</string>
+    <string name="hestia_receipt_inbox_empty">No hay recibos para revisar</string>
+    <string name="hestia_receipt_inbox_unknown_merchant">Comercio desconocido</string>
+    <string name="hestia_receipt_inbox_imported">Importado</string>
+    <string name="hestia_receipt_inbox_needs_review">Por revisar</string>
+    <string name="hestia_receipt_inbox_draft">Borrador</string>
+    <string name="hestia_receipt_inbox_confirmed">Ticket guardado</string>
+    <string name="hestia_receipt_inbox_unknown">Desconocido</string>
+    <string name="hestia_receipt_inbox_shop">Tienda</string>
+    <string name="hestia_receipt_inbox_date">Fecha</string>
+    <string name="hestia_receipt_inbox_total">Total</string>
+    <string name="hestia_receipt_inbox_payment">Pago</string>
+    <string name="hestia_receipt_inbox_payment_without_document">Pago sin documento — descárguelo de %1$s</string>
+    <string name="hestia_receipt_inbox_finish_on_web">Completa este recibo en la web.</string>
+    <string name="hestia_receipt_inbox_retry">Intentar de nuevo</string>
+    <string name="hestia_receipt_inbox_receipt_amount">Importe del recibo</string>
+    <string name="hestia_receipt_inbox_booked_amount">Importe contabilizado</string>
+    <string name="hestia_receipt_inbox_nbp_rate">Tipo de cambio del NBP</string>
+    <string name="hestia_receipt_inbox_bank_transaction">Transacción bancaria</string>
+    <string name="hestia_receipt_inbox_unavailable">Presupuesto no disponible</string>
+    <string name="hestia_receipt_inbox_rejected">Ticket rechazado</string>
+</resources>

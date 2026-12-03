@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_inbox_open">ပြေစာများကို စစ်ဆေးရန်</string>
+    <string name="hestia_receipt_inbox_receipts">ပြေစာများ</string>
+    <string name="hestia_receipt_inbox_receipt">ပြေစာ</string>
+    <string name="hestia_receipt_inbox_empty">စစ်ဆေးရန် ပြေစာမရှိပါ</string>
+    <string name="hestia_receipt_inbox_unknown_merchant">အမည်မသိ ကုန်သည်</string>
+    <string name="hestia_receipt_inbox_imported">တင်သွင်းပြီး</string>
+    <string name="hestia_receipt_inbox_needs_review">စိစစ်ရန်လိုသည်</string>
+    <string name="hestia_receipt_inbox_draft">မူကြမ်း</string>
+    <string name="hestia_receipt_inbox_confirmed">ပြေစာသိမ်းဆည်းပြီး</string>
+    <string name="hestia_receipt_inbox_unknown">မသိပါ</string>
+    <string name="hestia_receipt_inbox_shop">ဆိုင်</string>
+    <string name="hestia_receipt_inbox_date">ရက်စွဲ</string>
+    <string name="hestia_receipt_inbox_total">စုစုပေါင်း</string>
+    <string name="hestia_receipt_inbox_payment">ငွေပေးချေမှု</string>
+    <string name="hestia_receipt_inbox_payment_without_document">မှတ်တမ်းမရှိသော ငွေပေးချေမှု — %1$s မှ ဒေါင်းလုဒ်လုပ်ပါ</string>
+    <string name="hestia_receipt_inbox_finish_on_web">ဤပြေစာကို ဝဘ်ဗားရှင်းတွင် အပြီးသတ်ပါ။</string>
+    <string name="hestia_receipt_inbox_retry">ထပ်မံကြိုးစားပါ</string>
+    <string name="hestia_receipt_inbox_receipt_amount">ပြေစာပါ ငွေပမာဏ</string>
+    <string name="hestia_receipt_inbox_booked_amount">ဘဏ်တွင် မှတ်တမ်းတင်ထားသော ငွေပမာဏ</string>
+    <string name="hestia_receipt_inbox_nbp_rate">NBP ငွေလဲနှုန်း</string>
+    <string name="hestia_receipt_inbox_bank_transaction">ဘဏ်ငွေပေးငွေယူ</string>
+    <string name="hestia_receipt_inbox_unavailable">ဘတ်ဂျက်မရရှိနိုင်ပါ</string>
+    <string name="hestia_receipt_inbox_rejected">ပြေစာပယ်ချခံခဲ့ရသည်</string>
+</resources>

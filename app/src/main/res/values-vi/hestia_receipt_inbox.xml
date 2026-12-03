@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_inbox_open">Xem lại biên lai</string>
+    <string name="hestia_receipt_inbox_receipts">Hóa đơn</string>
+    <string name="hestia_receipt_inbox_receipt">Hóa đơn</string>
+    <string name="hestia_receipt_inbox_empty">Không có biên lai cần xem lại</string>
+    <string name="hestia_receipt_inbox_unknown_merchant">Người bán không xác định</string>
+    <string name="hestia_receipt_inbox_imported">Đã nhập</string>
+    <string name="hestia_receipt_inbox_needs_review">Cần xem lại</string>
+    <string name="hestia_receipt_inbox_draft">Bản nháp</string>
+    <string name="hestia_receipt_inbox_confirmed">Đã lưu hóa đơn</string>
+    <string name="hestia_receipt_inbox_unknown">Không xác định</string>
+    <string name="hestia_receipt_inbox_shop">Cửa hàng</string>
+    <string name="hestia_receipt_inbox_date">Ngày</string>
+    <string name="hestia_receipt_inbox_total">Tổng</string>
+    <string name="hestia_receipt_inbox_payment">Thanh toán</string>
+    <string name="hestia_receipt_inbox_payment_without_document">Thanh toán không có tài liệu — tải xuống từ %1$s</string>
+    <string name="hestia_receipt_inbox_finish_on_web">Hoàn tất biên lai này trên phiên bản web.</string>
+    <string name="hestia_receipt_inbox_retry">Thử lại</string>
+    <string name="hestia_receipt_inbox_receipt_amount">Số tiền trên biên lai</string>
+    <string name="hestia_receipt_inbox_booked_amount">Số tiền đã hạch toán</string>
+    <string name="hestia_receipt_inbox_nbp_rate">Tỷ giá NBP</string>
+    <string name="hestia_receipt_inbox_bank_transaction">Giao dịch ngân hàng</string>
+    <string name="hestia_receipt_inbox_unavailable">Ngân sách không khả dụng</string>
+    <string name="hestia_receipt_inbox_rejected">Hóa đơn bị từ chối</string>
+</resources>
