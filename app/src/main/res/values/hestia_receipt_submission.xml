@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">Add receipt</string>
+    <string name="hestia_submission_receipt">Receipt</string>
+    <string name="hestia_submission_text">Recognised text</string>
+    <string name="hestia_submission_text_help">Fix anything misread, then send it to your server to read the receipt.</string>
+    <string name="hestia_submission_read">Read receipt</string>
+    <string name="hestia_submission_shop">Shop</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">Date</string>
+    <string name="hestia_submission_set_date">Set date</string>
+    <string name="hestia_submission_time">Time (HH:MM)</string>
+    <string name="hestia_submission_kind">Type</string>
+    <string name="hestia_submission_purchase">Purchase</string>
+    <string name="hestia_submission_refund">Refund</string>
+    <string name="hestia_submission_payment">Payment</string>
+    <string name="hestia_submission_card">Card</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">Cash</string>
+    <string name="hestia_submission_mixed">Mixed</string>
+    <string name="hestia_submission_unknown">Unknown</string>
+    <string name="hestia_submission_total">Total</string>
+    <string name="hestia_submission_currency">Currency</string>
+    <string name="hestia_submission_items">Items (%1$d)</string>
+    <string name="hestia_submission_save">Save receipt</string>
+    <string name="hestia_submission_back_to_text">Back to text</string>
+    <string name="hestia_submission_saved">Receipt saved</string>
+    <string name="hestia_submission_changed">Receipt changed elsewhere</string>
+    <string name="hestia_submission_missing">Draft no longer exists</string>
+    <string name="hestia_submission_access">You don’t have permission to use this feature.</string>
+    <string name="hestia_submission_rejected">The server could not accept this receipt.</string>
+    <string name="hestia_submission_uncertain">The receipt may already be saved. Check Hestia before trying again.</string>
+</resources>

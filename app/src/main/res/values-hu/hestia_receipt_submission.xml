@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">Nyugta hozzáadása</string>
+    <string name="hestia_submission_receipt">Nyugta</string>
+    <string name="hestia_submission_text">Felismert szöveg</string>
+    <string name="hestia_submission_text_help">Javítsd ki a tévesen felismert részeket, majd küldd el a szöveget a szerveredre a nyugta beolvasásához.</string>
+    <string name="hestia_submission_read">Nyugta beolvasása</string>
+    <string name="hestia_submission_shop">Üzlet</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">Dátum</string>
+    <string name="hestia_submission_set_date">Dátum beállítása</string>
+    <string name="hestia_submission_time">Időpont (ÓÓ:PP)</string>
+    <string name="hestia_submission_kind">Típus</string>
+    <string name="hestia_submission_purchase">Vásárlás</string>
+    <string name="hestia_submission_refund">Visszatérítés</string>
+    <string name="hestia_submission_payment">Fizetés</string>
+    <string name="hestia_submission_card">Kártya</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">Készpénz</string>
+    <string name="hestia_submission_mixed">Vegyes</string>
+    <string name="hestia_submission_unknown">Ismeretlen</string>
+    <string name="hestia_submission_total">Összesen</string>
+    <string name="hestia_submission_currency">Pénznem</string>
+    <string name="hestia_submission_items">Tételek (%1$d)</string>
+    <string name="hestia_submission_save">Nyugta mentése</string>
+    <string name="hestia_submission_back_to_text">Vissza a szöveghez</string>
+    <string name="hestia_submission_saved">Nyugta mentve</string>
+    <string name="hestia_submission_changed">A nyugtát máshol módosították</string>
+    <string name="hestia_submission_missing">A piszkozat már nem létezik</string>
+    <string name="hestia_submission_access">Nincs engedélyed a funkció használatára.</string>
+    <string name="hestia_submission_rejected">A szerver nem tudta elfogadni ezt a nyugtát.</string>
+    <string name="hestia_submission_uncertain">Lehet, hogy a nyugta már el lett mentve. Újabb próbálkozás előtt ellenőrizd a Hestiában.</string>
+</resources>

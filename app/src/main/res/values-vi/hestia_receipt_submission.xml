@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">Thêm hóa đơn</string>
+    <string name="hestia_submission_receipt">Hóa đơn</string>
+    <string name="hestia_submission_text">Văn bản đã nhận dạng</string>
+    <string name="hestia_submission_text_help">Sửa mọi phần bị đọc sai, rồi gửi văn bản đến máy chủ của bạn để đọc hóa đơn.</string>
+    <string name="hestia_submission_read">Đọc hóa đơn</string>
+    <string name="hestia_submission_shop">Cửa hàng</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">Ngày</string>
+    <string name="hestia_submission_set_date">Đặt ngày</string>
+    <string name="hestia_submission_time">Giờ (HH:PP)</string>
+    <string name="hestia_submission_kind">Loại</string>
+    <string name="hestia_submission_purchase">Mua hàng</string>
+    <string name="hestia_submission_refund">Hoàn tiền</string>
+    <string name="hestia_submission_payment">Thanh toán</string>
+    <string name="hestia_submission_card">Thẻ</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">Tiền mặt</string>
+    <string name="hestia_submission_mixed">Kết hợp</string>
+    <string name="hestia_submission_unknown">Không xác định</string>
+    <string name="hestia_submission_total">Tổng</string>
+    <string name="hestia_submission_currency">Tiền tệ</string>
+    <string name="hestia_submission_items">Mặt hàng (%1$d)</string>
+    <string name="hestia_submission_save">Lưu hóa đơn</string>
+    <string name="hestia_submission_back_to_text">Quay lại văn bản</string>
+    <string name="hestia_submission_saved">Đã lưu hóa đơn</string>
+    <string name="hestia_submission_changed">Hóa đơn đã bị thay đổi ở nơi khác</string>
+    <string name="hestia_submission_missing">Bản nháp không còn tồn tại</string>
+    <string name="hestia_submission_access">Bạn không có quyền sử dụng tính năng này.</string>
+    <string name="hestia_submission_rejected">Máy chủ không thể chấp nhận hóa đơn này.</string>
+    <string name="hestia_submission_uncertain">Hóa đơn có thể đã được lưu. Hãy kiểm tra trong Hestia trước khi thử lại.</string>
+</resources>

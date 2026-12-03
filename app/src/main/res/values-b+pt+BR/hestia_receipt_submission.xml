@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">Adicionar recibo</string>
+    <string name="hestia_submission_receipt">Recibo</string>
+    <string name="hestia_submission_text">Texto reconhecido</string>
+    <string name="hestia_submission_text_help">Corrija qualquer erro de leitura e envie o texto ao seu servidor para ler o recibo.</string>
+    <string name="hestia_submission_read">Ler recibo</string>
+    <string name="hestia_submission_shop">Loja</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">Data</string>
+    <string name="hestia_submission_set_date">Definir data</string>
+    <string name="hestia_submission_time">Hora (HH:MM)</string>
+    <string name="hestia_submission_kind">Tipo</string>
+    <string name="hestia_submission_purchase">Compra</string>
+    <string name="hestia_submission_refund">Reembolso</string>
+    <string name="hestia_submission_payment">Pagamento</string>
+    <string name="hestia_submission_card">Cartão</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">Dinheiro</string>
+    <string name="hestia_submission_mixed">Misto</string>
+    <string name="hestia_submission_unknown">Desconhecido</string>
+    <string name="hestia_submission_total">Total</string>
+    <string name="hestia_submission_currency">Moeda</string>
+    <string name="hestia_submission_items">Itens (%1$d)</string>
+    <string name="hestia_submission_save">Salvar recibo</string>
+    <string name="hestia_submission_back_to_text">Voltar ao texto</string>
+    <string name="hestia_submission_saved">Recibo salvo</string>
+    <string name="hestia_submission_changed">O recibo foi alterado em outro lugar</string>
+    <string name="hestia_submission_missing">O rascunho não existe mais</string>
+    <string name="hestia_submission_access">Você não tem permissão para usar este recurso.</string>
+    <string name="hestia_submission_rejected">O servidor não pôde aceitar este recibo.</string>
+    <string name="hestia_submission_uncertain">O recibo talvez já tenha sido salvo. Verifique na Hestia antes de tentar novamente.</string>
+</resources>

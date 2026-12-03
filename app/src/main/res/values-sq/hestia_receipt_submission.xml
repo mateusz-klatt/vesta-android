@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">Shto faturë</string>
+    <string name="hestia_submission_receipt">Faturë</string>
+    <string name="hestia_submission_text">Teksti i njohur</string>
+    <string name="hestia_submission_text_help">Korrigjo çdo gjë që është lexuar gabim, pastaj dërgo tekstin në serverin tënd për të lexuar faturën.</string>
+    <string name="hestia_submission_read">Lexo faturën</string>
+    <string name="hestia_submission_shop">Dyqani</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">Datë</string>
+    <string name="hestia_submission_set_date">Cakto datën</string>
+    <string name="hestia_submission_time">Ora (HH:MM)</string>
+    <string name="hestia_submission_kind">Lloji</string>
+    <string name="hestia_submission_purchase">Blerje</string>
+    <string name="hestia_submission_refund">Rimbursim</string>
+    <string name="hestia_submission_payment">Pagesë</string>
+    <string name="hestia_submission_card">Kartë</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">Para të gatshme</string>
+    <string name="hestia_submission_mixed">E përzier</string>
+    <string name="hestia_submission_unknown">E panjohur</string>
+    <string name="hestia_submission_total">Gjithsej</string>
+    <string name="hestia_submission_currency">Monedha</string>
+    <string name="hestia_submission_items">Artikujt (%1$d)</string>
+    <string name="hestia_submission_save">Ruaj faturën</string>
+    <string name="hestia_submission_back_to_text">Kthehu te teksti</string>
+    <string name="hestia_submission_saved">Fatura u ruajt</string>
+    <string name="hestia_submission_changed">Fatura është ndryshuar diku tjetër</string>
+    <string name="hestia_submission_missing">Skica nuk ekziston më</string>
+    <string name="hestia_submission_access">Nuk ke leje ta përdorësh këtë funksion.</string>
+    <string name="hestia_submission_rejected">Serveri nuk mundi ta pranonte këtë faturë.</string>
+    <string name="hestia_submission_uncertain">Fatura mund të jetë ruajtur tashmë. Kontrollo në Hestia para se të provosh përsëri.</string>
+</resources>

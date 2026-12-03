@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">Añadir ticket</string>
+    <string name="hestia_submission_receipt">Ticket</string>
+    <string name="hestia_submission_text">Texto reconocido</string>
+    <string name="hestia_submission_text_help">Corrige cualquier error de lectura y envía el texto a tu servidor para que lea el ticket.</string>
+    <string name="hestia_submission_read">Leer ticket</string>
+    <string name="hestia_submission_shop">Tienda</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">Fecha</string>
+    <string name="hestia_submission_set_date">Establecer fecha</string>
+    <string name="hestia_submission_time">Hora (HH:MM)</string>
+    <string name="hestia_submission_kind">Tipo</string>
+    <string name="hestia_submission_purchase">Compra</string>
+    <string name="hestia_submission_refund">Reembolso</string>
+    <string name="hestia_submission_payment">Pago</string>
+    <string name="hestia_submission_card">Tarjeta</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">Efectivo</string>
+    <string name="hestia_submission_mixed">Mixto</string>
+    <string name="hestia_submission_unknown">Desconocido</string>
+    <string name="hestia_submission_total">Total</string>
+    <string name="hestia_submission_currency">Moneda</string>
+    <string name="hestia_submission_items">Artículos (%1$d)</string>
+    <string name="hestia_submission_save">Guardar ticket</string>
+    <string name="hestia_submission_back_to_text">Volver al texto</string>
+    <string name="hestia_submission_saved">Ticket guardado</string>
+    <string name="hestia_submission_changed">El ticket se ha cambiado en otro lugar</string>
+    <string name="hestia_submission_missing">El borrador ya no existe</string>
+    <string name="hestia_submission_access">No tienes permiso para usar esta función.</string>
+    <string name="hestia_submission_rejected">El servidor no pudo aceptar este ticket.</string>
+    <string name="hestia_submission_uncertain">Es posible que el ticket ya se haya guardado. Compruébalo en Hestia antes de volver a intentarlo.</string>
+</resources>

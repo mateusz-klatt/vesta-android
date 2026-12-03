@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">הוסף קבלה</string>
+    <string name="hestia_submission_receipt">קבלה</string>
+    <string name="hestia_submission_text">טקסט שזוהה</string>
+    <string name="hestia_submission_text_help">תקן כל דבר שנקרא באופן שגוי, ולאחר מכן שלח את הטקסט לשרת שלך כדי שיקרא את הקבלה.</string>
+    <string name="hestia_submission_read">קרא קבלה</string>
+    <string name="hestia_submission_shop">חנות</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">תאריך</string>
+    <string name="hestia_submission_set_date">הגדרת תאריך</string>
+    <string name="hestia_submission_time">שעה (HH:MM)</string>
+    <string name="hestia_submission_kind">סוג</string>
+    <string name="hestia_submission_purchase">רכישה</string>
+    <string name="hestia_submission_refund">החזר כספי</string>
+    <string name="hestia_submission_payment">תשלום</string>
+    <string name="hestia_submission_card">כרטיס</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">מזומן</string>
+    <string name="hestia_submission_mixed">מעורב</string>
+    <string name="hestia_submission_unknown">לא ידוע</string>
+    <string name="hestia_submission_total">סך הכל</string>
+    <string name="hestia_submission_currency">מטבע</string>
+    <string name="hestia_submission_items">פריטים (%1$d)</string>
+    <string name="hestia_submission_save">שמור קבלה</string>
+    <string name="hestia_submission_back_to_text">חזרה לטקסט</string>
+    <string name="hestia_submission_saved">הקבלה נשמרה</string>
+    <string name="hestia_submission_changed">הקבלה שונתה במקום אחר</string>
+    <string name="hestia_submission_missing">הטיוטה כבר לא קיימת</string>
+    <string name="hestia_submission_access">אין לך הרשאה להשתמש בתכונה הזו.</string>
+    <string name="hestia_submission_rejected">השרת לא הצליח לקבל את הקבלה הזאת.</string>
+    <string name="hestia_submission_uncertain">ייתכן שהקבלה כבר נשמרה. יש לבדוק ב־Hestia לפני שמנסים שוב.</string>
+</resources>

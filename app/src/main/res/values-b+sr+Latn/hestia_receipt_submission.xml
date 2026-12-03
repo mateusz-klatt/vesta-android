@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">Dodaj račun</string>
+    <string name="hestia_submission_receipt">Račun</string>
+    <string name="hestia_submission_text">Prepoznati tekst</string>
+    <string name="hestia_submission_text_help">Ispravi sve pogrešno pročitano, zatim pošalji tekst na svoj server da pročita račun.</string>
+    <string name="hestia_submission_read">Pročitaj račun</string>
+    <string name="hestia_submission_shop">Prodavnica</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">Datum</string>
+    <string name="hestia_submission_set_date">Postavi datum</string>
+    <string name="hestia_submission_time">Vreme (HH:MM)</string>
+    <string name="hestia_submission_kind">Vrsta</string>
+    <string name="hestia_submission_purchase">Kupovina</string>
+    <string name="hestia_submission_refund">Povraćaj novca</string>
+    <string name="hestia_submission_payment">Plaćanje</string>
+    <string name="hestia_submission_card">Kartica</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">Gotovina</string>
+    <string name="hestia_submission_mixed">Mešovito</string>
+    <string name="hestia_submission_unknown">Nepoznato</string>
+    <string name="hestia_submission_total">Ukupno</string>
+    <string name="hestia_submission_currency">Valuta</string>
+    <string name="hestia_submission_items">Stavke (%1$d)</string>
+    <string name="hestia_submission_save">Sačuvaj račun</string>
+    <string name="hestia_submission_back_to_text">Nazad na tekst</string>
+    <string name="hestia_submission_saved">Račun je sačuvan</string>
+    <string name="hestia_submission_changed">Račun je izmenjen na drugom mestu</string>
+    <string name="hestia_submission_missing">Nacrt više ne postoji</string>
+    <string name="hestia_submission_access">Nemate dozvolu da koristite ovu funkciju.</string>
+    <string name="hestia_submission_rejected">Server nije mogao da prihvati ovaj račun.</string>
+    <string name="hestia_submission_uncertain">Račun je možda već sačuvan. Pre novog pokušaja proveri u Hestiji.</string>
+</resources>

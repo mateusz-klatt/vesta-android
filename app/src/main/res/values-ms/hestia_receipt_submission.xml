@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">Tambah resit</string>
+    <string name="hestia_submission_receipt">Resit</string>
+    <string name="hestia_submission_text">Teks yang dikenal pasti</string>
+    <string name="hestia_submission_text_help">Betulkan apa sahaja yang salah dibaca, kemudian hantar teks itu ke pelayan anda untuk membaca resit.</string>
+    <string name="hestia_submission_read">Baca resit</string>
+    <string name="hestia_submission_shop">Kedai</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">Tarikh</string>
+    <string name="hestia_submission_set_date">Tetapkan tarikh</string>
+    <string name="hestia_submission_time">Masa (JJ:MM)</string>
+    <string name="hestia_submission_kind">Jenis</string>
+    <string name="hestia_submission_purchase">Pembelian</string>
+    <string name="hestia_submission_refund">Bayaran balik</string>
+    <string name="hestia_submission_payment">Bayaran</string>
+    <string name="hestia_submission_card">Kad</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">Tunai</string>
+    <string name="hestia_submission_mixed">Campuran</string>
+    <string name="hestia_submission_unknown">Tidak diketahui</string>
+    <string name="hestia_submission_total">Jumlah</string>
+    <string name="hestia_submission_currency">Mata wang</string>
+    <string name="hestia_submission_items">Item (%1$d)</string>
+    <string name="hestia_submission_save">Simpan resit</string>
+    <string name="hestia_submission_back_to_text">Kembali ke teks</string>
+    <string name="hestia_submission_saved">Resit disimpan</string>
+    <string name="hestia_submission_changed">Resit telah diubah di tempat lain</string>
+    <string name="hestia_submission_missing">Draf tidak lagi wujud</string>
+    <string name="hestia_submission_access">Anda tidak mempunyai kebenaran untuk menggunakan ciri ini.</string>
+    <string name="hestia_submission_rejected">Pelayan tidak dapat menerima resit ini.</string>
+    <string name="hestia_submission_uncertain">Resit mungkin sudah disimpan. Semak dalam Hestia sebelum mencuba lagi.</string>
+</resources>

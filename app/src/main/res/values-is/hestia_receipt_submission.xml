@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">Bæta við kvittun</string>
+    <string name="hestia_submission_receipt">Kvittun</string>
+    <string name="hestia_submission_text">Auðkenndur texti</string>
+    <string name="hestia_submission_text_help">Lagaðu allt sem var rangt lesið og sendu síðan textann á þjóninn þinn til að lesa kvittunina.</string>
+    <string name="hestia_submission_read">Lesa kvittun</string>
+    <string name="hestia_submission_shop">Verslun</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">Dagsetning</string>
+    <string name="hestia_submission_set_date">Stilltu dagsetningu</string>
+    <string name="hestia_submission_time">Tími (KK:MM)</string>
+    <string name="hestia_submission_kind">Tegund</string>
+    <string name="hestia_submission_purchase">Kaup</string>
+    <string name="hestia_submission_refund">Endurgreiðsla</string>
+    <string name="hestia_submission_payment">Greiðsla</string>
+    <string name="hestia_submission_card">Kort</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">Reiðufé</string>
+    <string name="hestia_submission_mixed">Blandað</string>
+    <string name="hestia_submission_unknown">Óþekkt</string>
+    <string name="hestia_submission_total">Samtals</string>
+    <string name="hestia_submission_currency">Gjaldmiðill</string>
+    <string name="hestia_submission_items">Liðir (%1$d)</string>
+    <string name="hestia_submission_save">Vista kvittun</string>
+    <string name="hestia_submission_back_to_text">Aftur í texta</string>
+    <string name="hestia_submission_saved">Kvittun vistuð</string>
+    <string name="hestia_submission_changed">Kvittuninni var breytt annars staðar</string>
+    <string name="hestia_submission_missing">Drögin eru ekki lengur til</string>
+    <string name="hestia_submission_access">Þú hefur ekki heimild til að nota þennan eiginleika.</string>
+    <string name="hestia_submission_rejected">Þjónninn gat ekki samþykkt þessa kvittun.</string>
+    <string name="hestia_submission_uncertain">Kvittunin gæti þegar verið vistuð. Athugaðu í Hestia áður en þú reynir aftur.</string>
+</resources>

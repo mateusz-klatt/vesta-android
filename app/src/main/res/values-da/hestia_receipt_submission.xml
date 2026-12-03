@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">Tilføj kvittering</string>
+    <string name="hestia_submission_receipt">Kvittering</string>
+    <string name="hestia_submission_text">Genkendt tekst</string>
+    <string name="hestia_submission_text_help">Ret alt, der er læst forkert, og send derefter teksten til din server, så den kan læse kvitteringen.</string>
+    <string name="hestia_submission_read">Læs kvittering</string>
+    <string name="hestia_submission_shop">Butik</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">Dato</string>
+    <string name="hestia_submission_set_date">Indstil dato</string>
+    <string name="hestia_submission_time">Tidspunkt (TT:MM)</string>
+    <string name="hestia_submission_kind">Type</string>
+    <string name="hestia_submission_purchase">Køb</string>
+    <string name="hestia_submission_refund">Refundering</string>
+    <string name="hestia_submission_payment">Betaling</string>
+    <string name="hestia_submission_card">Kort</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">Kontanter</string>
+    <string name="hestia_submission_mixed">Blandet</string>
+    <string name="hestia_submission_unknown">Ukendt</string>
+    <string name="hestia_submission_total">I alt</string>
+    <string name="hestia_submission_currency">Valuta</string>
+    <string name="hestia_submission_items">Varer (%1$d)</string>
+    <string name="hestia_submission_save">Gem kvittering</string>
+    <string name="hestia_submission_back_to_text">Tilbage til tekst</string>
+    <string name="hestia_submission_saved">Kvittering gemt</string>
+    <string name="hestia_submission_changed">Kvitteringen er ændret et andet sted</string>
+    <string name="hestia_submission_missing">Kladden findes ikke længere</string>
+    <string name="hestia_submission_access">Du har ikke tilladelse til at bruge denne funktion.</string>
+    <string name="hestia_submission_rejected">Serveren kunne ikke acceptere denne kvittering.</string>
+    <string name="hestia_submission_uncertain">Kvitteringen er muligvis allerede gemt. Tjek i Hestia, før du prøver igen.</string>
+</resources>

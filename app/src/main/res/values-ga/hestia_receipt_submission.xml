@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">Cuir admháil leis</string>
+    <string name="hestia_submission_receipt">Admháil</string>
+    <string name="hestia_submission_text">Téacs aitheanta</string>
+    <string name="hestia_submission_text_help">Ceartaigh aon rud a léadh go mícheart, ansin seol an téacs chuig do fhreastalaí chun an admháil a léamh.</string>
+    <string name="hestia_submission_read">Léigh admháil</string>
+    <string name="hestia_submission_shop">Siopa</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">Dáta</string>
+    <string name="hestia_submission_set_date">Socraigh dáta</string>
+    <string name="hestia_submission_time">Am (UU:NN)</string>
+    <string name="hestia_submission_kind">Cineál</string>
+    <string name="hestia_submission_purchase">Ceannach</string>
+    <string name="hestia_submission_refund">Aisíoc</string>
+    <string name="hestia_submission_payment">Íocaíocht</string>
+    <string name="hestia_submission_card">Cárta</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">Airgead tirim</string>
+    <string name="hestia_submission_mixed">Measctha</string>
+    <string name="hestia_submission_unknown">Anaithnid</string>
+    <string name="hestia_submission_total">Iomlán</string>
+    <string name="hestia_submission_currency">Airgeadra</string>
+    <string name="hestia_submission_items">Earraí (%1$d)</string>
+    <string name="hestia_submission_save">Sábháil admháil</string>
+    <string name="hestia_submission_back_to_text">Ar ais chuig an téacs</string>
+    <string name="hestia_submission_saved">Sábháladh an admháil</string>
+    <string name="hestia_submission_changed">Athraíodh an admháil in áit eile</string>
+    <string name="hestia_submission_missing">Níl an dréacht ann a thuilleadh</string>
+    <string name="hestia_submission_access">Níl cead agat an ghné seo a úsáid.</string>
+    <string name="hestia_submission_rejected">Níorbh fhéidir leis an bhfreastalaí glacadh leis an admháil seo.</string>
+    <string name="hestia_submission_uncertain">Seans gur sábháladh an admháil cheana. Seiceáil in Hestia sula ndéanfaidh tú iarracht eile.</string>
+</resources>

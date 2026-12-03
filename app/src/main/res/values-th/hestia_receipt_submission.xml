@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">เพิ่มใบเสร็จ</string>
+    <string name="hestia_submission_receipt">ใบเสร็จ</string>
+    <string name="hestia_submission_text">ข้อความที่รู้จำ</string>
+    <string name="hestia_submission_text_help">แก้ไขส่วนที่อ่านผิด แล้วส่งข้อความไปยังเซิร์ฟเวอร์ของคุณเพื่ออ่านใบเสร็จ</string>
+    <string name="hestia_submission_read">อ่านใบเสร็จ</string>
+    <string name="hestia_submission_shop">ร้านค้า</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">วันที่</string>
+    <string name="hestia_submission_set_date">ตั้งวันที่</string>
+    <string name="hestia_submission_time">เวลา (ชช:นน)</string>
+    <string name="hestia_submission_kind">ประเภท</string>
+    <string name="hestia_submission_purchase">การซื้อ</string>
+    <string name="hestia_submission_refund">การคืนเงิน</string>
+    <string name="hestia_submission_payment">การชำระเงิน</string>
+    <string name="hestia_submission_card">บัตร</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">เงินสด</string>
+    <string name="hestia_submission_mixed">ผสม</string>
+    <string name="hestia_submission_unknown">ไม่ทราบ</string>
+    <string name="hestia_submission_total">รวม</string>
+    <string name="hestia_submission_currency">สกุลเงิน</string>
+    <string name="hestia_submission_items">รายการ (%1$d)</string>
+    <string name="hestia_submission_save">บันทึกใบเสร็จ</string>
+    <string name="hestia_submission_back_to_text">กลับไปที่ข้อความ</string>
+    <string name="hestia_submission_saved">บันทึกใบเสร็จแล้ว</string>
+    <string name="hestia_submission_changed">ใบเสร็จถูกเปลี่ยนแปลงจากที่อื่น</string>
+    <string name="hestia_submission_missing">ไม่มีฉบับร่างนี้อีกแล้ว</string>
+    <string name="hestia_submission_access">คุณไม่มีสิทธิ์ใช้ฟีเจอร์นี้</string>
+    <string name="hestia_submission_rejected">เซิร์ฟเวอร์ไม่สามารถรับใบเสร็จนี้ได้</string>
+    <string name="hestia_submission_uncertain">ใบเสร็จอาจบันทึกแล้ว โปรดตรวจสอบใน Hestia ก่อนลองอีกครั้ง</string>
+</resources>

@@ -1,0 +1,273 @@
+package ie.klatt.vesta
+
+import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun HestiaReceiptSubmissionScreen(store: HestiaReceiptSubmissionStore, onClose: () -> Unit) {
+    val ui by store.ui.collectAsState()
+    val scope = rememberCoroutineScope()
+    val requestClose: () -> Unit = { scope.launch { if (store.close()) onClose() } }
+    val finished = ui.page is HestiaReceiptSubmissionPage.Saved || ui.page is HestiaReceiptSubmissionPage.Stopped
+    BackHandler { if (!ui.busy) requestClose() }
+
+    Scaffold(topBar = {
+        TopAppBar(
+            title = { Text(stringResource(R.string.hestia_submission_title)) },
+            actions = {
+                val label = if (finished) R.string.display_settings_done else R.string.hestia_pairing_cancel
+                TextButton(enabled = !ui.busy, onClick = requestClose) { Text(stringResource(label)) }
+            },
+        )
+    }) { insets ->
+        Box(
+            Modifier.fillMaxSize().padding(insets).imePadding(),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            LazyColumn(
+                modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                if (ui.busy) item { CircularProgressIndicator() }
+                when (val page = ui.page) {
+                    is HestiaReceiptSubmissionPage.Text -> {
+                        item {
+                            OutlinedTextField(
+                                value = page.text, onValueChange = store::editText, enabled = !ui.busy,
+                                label = { Text(stringResource(R.string.hestia_submission_text)) },
+                                supportingText = { Text(stringResource(R.string.hestia_submission_text_help)) },
+                                modifier = Modifier.fillMaxWidth(), minLines = 6, maxLines = 12,
+                                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
+                                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                            )
+                        }
+                        ui.issue?.let { issue -> item { ReceiptIssue(issue) } }
+                        item {
+                            Button(
+                                enabled = !ui.busy && page.text.isNotBlank(),
+                                onClick = { scope.launch { store.readText() } },
+                            ) { Text(stringResource(R.string.hestia_submission_read)) }
+                        }
+                    }
+                    is HestiaReceiptSubmissionPage.Review -> {
+                        item { ReceiptReviewHeader(page.fields, !ui.busy, store::editFields) }
+                        item {
+                            Text(
+                                stringResource(R.string.hestia_submission_items, page.lines.size),
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.semantics { heading() },
+                            )
+                        }
+                        items(page.lines) { line ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                Text(line.name, modifier = Modifier.weight(1f))
+                                Text(line.net)
+                            }
+                        }
+                        ui.issue?.let { issue -> item { ReceiptIssue(issue) } }
+                        item {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    enabled = !ui.busy && page.fields.confirmation() != null,
+                                    onClick = { scope.launch { store.save() } },
+                                ) { Text(stringResource(R.string.hestia_submission_save)) }
+                                TextButton(enabled = !ui.busy, onClick = { scope.launch { store.backToText() } }) {
+                                    Text(stringResource(R.string.hestia_submission_back_to_text))
+                                }
+                            }
+                        }
+                    }
+                    HestiaReceiptSubmissionPage.Saved -> item {
+                        Text(
+                            stringResource(R.string.hestia_submission_saved),
+                            style = MaterialTheme.typography.headlineSmall,
+                            modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
+                    HestiaReceiptSubmissionPage.Stopped -> ui.issue?.let { issue -> item { ReceiptIssue(issue) } }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReceiptIssue(@StringRes issue: Int) {
+    Text(
+        stringResource(issue), color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
+}
+
+@Composable
+private fun ReceiptReviewHeader(
+    fields: HestiaReceiptReviewFields,
+    enabled: Boolean,
+    edit: (HestiaReceiptReviewFields.() -> HestiaReceiptReviewFields) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            stringResource(R.string.hestia_submission_receipt), style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() },
+        )
+        ReceiptField(fields.shop, R.string.hestia_submission_shop, enabled) { value -> edit { copy(shop = value) } }
+        ReceiptField(fields.taxNumber, R.string.hestia_submission_tax_number, enabled, KeyboardType.Number) { value ->
+            edit { copy(taxNumber = value) }
+        }
+        ReceiptDateField(fields.date, enabled) { value -> edit { copy(date = value) } }
+        ReceiptField(fields.time, R.string.hestia_submission_time, enabled, KeyboardType.Text) { value ->
+            edit { copy(time = value) }
+        }
+        ReceiptChoice(
+            R.string.hestia_submission_kind, fields.kind, HestiaReceiptKind.entries, enabled && fields.kind != null,
+            { if (it == HestiaReceiptKind.Purchase) R.string.hestia_submission_purchase else R.string.hestia_submission_refund },
+        ) { value -> edit { copy(kind = value) } }
+        ReceiptChoice(
+            R.string.hestia_submission_payment, fields.payment, HestiaReceiptPayment.entries, enabled,
+            { payment ->
+                when (payment) {
+                    HestiaReceiptPayment.Card -> R.string.hestia_submission_card
+                    HestiaReceiptPayment.Blik -> R.string.hestia_submission_blik
+                    HestiaReceiptPayment.Cash -> R.string.hestia_submission_cash
+                    HestiaReceiptPayment.Mixed -> R.string.hestia_submission_mixed
+                    HestiaReceiptPayment.Unknown -> R.string.hestia_submission_unknown
+                }
+            },
+        ) { value -> edit { copy(payment = value) } }
+        ReceiptField(fields.total, R.string.hestia_submission_total, enabled, KeyboardType.Decimal) { value ->
+            edit { copy(total = value) }
+        }
+        ReceiptField(fields.currency, R.string.hestia_submission_currency, enabled, KeyboardType.Ascii) { value ->
+            edit { copy(currency = value) }
+        }
+    }
+}
+
+@Composable
+private fun ReceiptField(
+    text: String,
+    @StringRes label: Int,
+    enabled: Boolean,
+    keyboard: KeyboardType = KeyboardType.Text,
+    onChange: (String) -> Unit,
+) {
+    OutlinedTextField(
+        value = text, onValueChange = onChange, enabled = enabled, singleLine = true,
+        label = { Text(stringResource(label)) }, modifier = Modifier.fillMaxWidth(),
+        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = keyboard),
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReceiptDateField(date: LocalDate?, enabled: Boolean, onPick: (LocalDate) -> Unit) {
+    var pickerOpen by remember { mutableStateOf(false) }
+    val locale = LocalConfiguration.current.locales[0]
+    val formatted = date?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
+    Column {
+        Text(stringResource(R.string.hestia_submission_date), style = MaterialTheme.typography.labelMedium)
+        OutlinedButton(enabled = enabled, onClick = { pickerOpen = true }) {
+            Text(formatted ?: stringResource(R.string.hestia_submission_set_date))
+        }
+    }
+    if (pickerOpen) {
+        val picker = rememberDatePickerState(
+            initialSelectedDateMillis = date?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli(),
+            yearRange = minOf(date?.year ?: 1900, 1900)..maxOf(date?.year ?: 2100, 2100),
+        )
+        DatePickerDialog(
+            onDismissRequest = { pickerOpen = false },
+            confirmButton = {
+                TextButton(enabled = picker.selectedDateMillis != null, onClick = {
+                    picker.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC).toLocalDate()) }
+                    pickerOpen = false
+                }) { Text(stringResource(R.string.display_settings_done)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pickerOpen = false }) { Text(stringResource(R.string.hestia_pairing_cancel)) }
+            },
+        ) { DatePicker(picker) }
+    }
+}
+
+@Composable
+private fun <T> ReceiptChoice(
+    @StringRes caption: Int,
+    selected: T?,
+    options: List<T>,
+    enabled: Boolean,
+    @StringRes label: (T) -> Int,
+    onSelect: (T) -> Unit,
+) {
+    var picking by remember { mutableStateOf(false) }
+    Column {
+        Text(stringResource(caption), style = MaterialTheme.typography.labelMedium)
+        Box {
+            OutlinedButton(enabled = enabled, onClick = { picking = true }) {
+                Text(stringResource(selected?.let(label) ?: R.string.hestia_submission_unknown))
+            }
+            DropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
+                options.forEach { option ->
+                    DropdownMenuItem(text = { Text(stringResource(label(option))) }, onClick = {
+                        picking = false
+                        onSelect(option)
+                    })
+                }
+            }
+        }
+    }
+}

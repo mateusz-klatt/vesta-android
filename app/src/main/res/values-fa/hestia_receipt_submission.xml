@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">افزودن رسید</string>
+    <string name="hestia_submission_receipt">رسید</string>
+    <string name="hestia_submission_text">متن شناسایی‌شده</string>
+    <string name="hestia_submission_text_help">هر بخشی که اشتباه خوانده شده را اصلاح کنید، سپس متن را برای خواندن رسید به سرور خود بفرستید.</string>
+    <string name="hestia_submission_read">خواندن رسید</string>
+    <string name="hestia_submission_shop">فروشگاه</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">تاریخ</string>
+    <string name="hestia_submission_set_date">تنظیم تاریخ</string>
+    <string name="hestia_submission_time">ساعت (HH:MM)</string>
+    <string name="hestia_submission_kind">نوع</string>
+    <string name="hestia_submission_purchase">خرید</string>
+    <string name="hestia_submission_refund">بازپرداخت</string>
+    <string name="hestia_submission_payment">پرداخت</string>
+    <string name="hestia_submission_card">کارت</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">نقد</string>
+    <string name="hestia_submission_mixed">ترکیبی</string>
+    <string name="hestia_submission_unknown">ناشناخته</string>
+    <string name="hestia_submission_total">جمع کل</string>
+    <string name="hestia_submission_currency">واحد پول</string>
+    <string name="hestia_submission_items">اقلام (%1$d)</string>
+    <string name="hestia_submission_save">ذخیره رسید</string>
+    <string name="hestia_submission_back_to_text">بازگشت به متن</string>
+    <string name="hestia_submission_saved">رسید ذخیره شد</string>
+    <string name="hestia_submission_changed">رسید در جای دیگری تغییر کرده است</string>
+    <string name="hestia_submission_missing">پیش‌نویس دیگر وجود ندارد</string>
+    <string name="hestia_submission_access">اجازهٔ استفاده از این قابلیت را ندارید.</string>
+    <string name="hestia_submission_rejected">سرور نتوانست این رسید را بپذیرد.</string>
+    <string name="hestia_submission_uncertain">ممکن است رسید قبلاً ذخیره شده باشد. پیش از تلاش دوباره، Hestia را بررسی کنید.</string>
+</resources>

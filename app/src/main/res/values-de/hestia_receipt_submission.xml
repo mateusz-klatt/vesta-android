@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">Beleg hinzufügen</string>
+    <string name="hestia_submission_receipt">Beleg</string>
+    <string name="hestia_submission_text">Erkannter Text</string>
+    <string name="hestia_submission_text_help">Korrigiere falsch erkannte Stellen und sende den Text anschließend an deinen Server, um den Beleg auszulesen.</string>
+    <string name="hestia_submission_read">Beleg einlesen</string>
+    <string name="hestia_submission_shop">Geschäft</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">Datum</string>
+    <string name="hestia_submission_set_date">Datum einstellen</string>
+    <string name="hestia_submission_time">Uhrzeit (SS:MM)</string>
+    <string name="hestia_submission_kind">Typ</string>
+    <string name="hestia_submission_purchase">Kauf</string>
+    <string name="hestia_submission_refund">Erstattung</string>
+    <string name="hestia_submission_payment">Zahlung</string>
+    <string name="hestia_submission_card">Karte</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">Bargeld</string>
+    <string name="hestia_submission_mixed">Gemischt</string>
+    <string name="hestia_submission_unknown">Unbekannt</string>
+    <string name="hestia_submission_total">Gesamt</string>
+    <string name="hestia_submission_currency">Währung</string>
+    <string name="hestia_submission_items">Posten (%1$d)</string>
+    <string name="hestia_submission_save">Beleg speichern</string>
+    <string name="hestia_submission_back_to_text">Zurück zum Text</string>
+    <string name="hestia_submission_saved">Beleg gespeichert</string>
+    <string name="hestia_submission_changed">Beleg wurde an anderer Stelle geändert</string>
+    <string name="hestia_submission_missing">Entwurf ist nicht mehr vorhanden</string>
+    <string name="hestia_submission_access">Du hast keine Berechtigung, diese Funktion zu nutzen.</string>
+    <string name="hestia_submission_rejected">Der Server konnte diesen Beleg nicht akzeptieren.</string>
+    <string name="hestia_submission_uncertain">Der Beleg wurde möglicherweise bereits gespeichert. Prüfe in Hestia nach, bevor du es erneut versuchst.</string>
+</resources>

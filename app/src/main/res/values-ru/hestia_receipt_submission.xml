@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">Добавить чек</string>
+    <string name="hestia_submission_receipt">Чек</string>
+    <string name="hestia_submission_text">Распознанный текст</string>
+    <string name="hestia_submission_text_help">Исправьте ошибки распознавания, затем отправьте текст на свой сервер, чтобы он обработал чек.</string>
+    <string name="hestia_submission_read">Прочитать чек</string>
+    <string name="hestia_submission_shop">Магазин</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">Дата</string>
+    <string name="hestia_submission_set_date">Установить дату</string>
+    <string name="hestia_submission_time">Время (ЧЧ:ММ)</string>
+    <string name="hestia_submission_kind">Тип</string>
+    <string name="hestia_submission_purchase">Покупка</string>
+    <string name="hestia_submission_refund">Возврат</string>
+    <string name="hestia_submission_payment">Оплата</string>
+    <string name="hestia_submission_card">Карта</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">Наличные</string>
+    <string name="hestia_submission_mixed">Смешанная</string>
+    <string name="hestia_submission_unknown">Неизвестно</string>
+    <string name="hestia_submission_total">Итого</string>
+    <string name="hestia_submission_currency">Валюта</string>
+    <string name="hestia_submission_items">Позиции (%1$d)</string>
+    <string name="hestia_submission_save">Сохранить чек</string>
+    <string name="hestia_submission_back_to_text">Назад к тексту</string>
+    <string name="hestia_submission_saved">Чек сохранён</string>
+    <string name="hestia_submission_changed">Чек был изменён в другом месте</string>
+    <string name="hestia_submission_missing">Черновик больше не существует</string>
+    <string name="hestia_submission_access">У вас нет разрешения на использование этой функции.</string>
+    <string name="hestia_submission_rejected">Сервер не смог принять этот чек.</string>
+    <string name="hestia_submission_uncertain">Возможно, чек уже сохранён. Проверьте в Hestia, прежде чем повторить попытку.</string>
+</resources>
