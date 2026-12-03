@@ -14,6 +14,21 @@ import org.junit.Test
 
 class HestiaBudgetTransactionsApiTest {
     @Test
+    fun signedZeroKeepsItsNeighborsOnTheLedgerPage() = runTest {
+        var amount = "-0.00"
+        val api = HestiaBudgetTransactionsApi(HestiaTransport {
+            page("$debit,${credit.replace("12.34", amount)}", total = 2)
+        })
+        val zero = api.transactions(access(), March) { true }.transactions
+        assertEquals(2, zero.size)
+        assertEquals(0, zero.last().amount.signum())
+        amount = "-0.01"
+        assertEquals(HestiaBudgetFailureKind.InvalidResponse, (runCatching {
+            api.transactions(access(), March) { true }
+        }.exceptionOrNull() as HestiaBudgetFailure).kind)
+    }
+
+    @Test
     fun readsTheScopedTransactionPagesAndProjectsTheVersionedReceiptMarker() = runTest {
         val requests = mutableListOf<HestiaRequest>()
         val api = HestiaBudgetTransactionsApi(HestiaTransport {

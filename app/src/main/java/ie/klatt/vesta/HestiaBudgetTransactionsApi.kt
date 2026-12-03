@@ -162,7 +162,7 @@ private fun JsonObject.transactionPage(
 private fun JsonObject.budgetTransaction(includeReceipt: Boolean): HestiaBudgetTransaction {
     val accountId = transactionText("account_id")?.takeUnless { it.isBlank() } ?: invalidTransactions()
     val entryReference = transactionText("entry_reference")?.takeUnless { it.isBlank() } ?: invalidTransactions()
-    val amount = transactionText("amount")?.takeUnless { it.startsWith('-') }?.transactionMoney()
+    val amount = transactionText("amount")?.transactionMoney()?.takeIf { it.signum() >= 0 }
         ?: invalidTransactions()
     val currency = transactionText("currency")?.takeIf(TransactionCurrency::matches) ?: invalidTransactions()
     val direction = when (transactionText("credit_debit_indicator") ?: invalidTransactions()) {

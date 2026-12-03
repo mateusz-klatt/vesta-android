@@ -144,6 +144,63 @@ class HestiaBudgetStoreTest {
         assertNull(store.ui.value)
     }
 
+    @Test
+    fun categoryStaleCursorRefreshesTheAllTransactionsSnapshotBeforeReturning() = runTest {
+        val access = access(1)
+        var changed = false
+        var conflicts = 0
+        fun transaction(entry: String) = """
+            {"account_id":"fixture-account","entry_reference":"$entry","amount":"25.00","currency":"PLN",
+             "credit_debit_indicator":"DBIT","effective":{"category_id":"fixture-category","kind":"expense"}}
+        """.trimIndent()
+        val store = HestiaBudgetStore(
+            backgroundScope,
+            HestiaBudgetApi(HestiaTransport { request ->
+                if (request.path.endsWith("/categories")) HestiaResponse(200, """{"categories":[]}""")
+                else HestiaResponse(200, """
+                    {"period":"2030-07","current_month":"2030-07","currency":"PLN",
+                     "available_currencies":["PLN"],"summary":null,"pace":null,
+                     "category_spend":[{"category_id":"fixture-category","net_spending":"25.00"}]}
+                """.trimIndent())
+            }),
+            HestiaBudgetTransactionsApi(HestiaTransport { request ->
+                val category = request.query["category_id"]
+                if (request.query["cursor"] != null) {
+                    conflicts++
+                    changed = true
+                    HestiaResponse(409, """{"ok":false,"error":"budget_analytics_stale_cursor"}""")
+                } else {
+                    val firstCategoryPage = category != null && !changed
+                    val rows = if (firstCategoryPage) {
+                        (1..50).joinToString(",") { transaction("initial-category-$it") }
+                    } else {
+                        transaction(if (changed) "current-entry" else "previous-entry")
+                    }
+                    val total = if (firstCategoryPage) 51 else 1
+                    val next = if (firstCategoryPage) "\"fixture-category-cursor\"" else "null"
+                    HestiaResponse(200, """
+                        {"period":"2030-07","transactions":[$rows],"filtered_total":$total,"next_cursor":$next}
+                    """.trimIndent())
+                }
+            }),
+            { access },
+            { error("A stale page does not revoke this device") },
+        )
+        store.open()
+        runCurrent()
+        val monthly = (store.ui.value?.content as HestiaBudgetContent.Loaded).monthly
+        assertEquals("previous-entry", store.transactions.ui.value?.transactions?.single()?.entryReference)
+        store.openCategory(monthly.categories.single())
+        runCurrent()
+        assertEquals(50, store.categoryTransactions.ui.value?.transactions?.size)
+        store.categoryTransactions.loadMore()
+        runCurrent()
+        assertEquals(1, conflicts)
+        assertEquals("current-entry", store.categoryTransactions.ui.value?.transactions?.single()?.entryReference)
+        store.categoryTransactions.close()
+        assertEquals("current-entry", store.transactions.ui.value?.transactions?.single()?.entryReference)
+    }
+
     private companion object {
         val Origin = requireNotNull(HestiaOrigin.parse("https://budget.example.test"))
         val Session = HestiaSession(Origin, "fixture-owner", "fixture-installation")

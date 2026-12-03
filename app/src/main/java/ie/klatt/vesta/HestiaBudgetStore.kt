@@ -170,8 +170,14 @@ internal class HestiaBudgetStore(
             close()
             onDenied()
         },
-        onLedgerChanged = { refreshSummary() },
+        onLedgerChanged = ::reloadLedger,
     )
+
+    private fun reloadLedger(query: HestiaBudgetTransactionQuery) {
+        refreshSummary()
+        val sibling = if (query.category == null) categoryTransactions else transactions
+        sibling.ui.value?.query?.let(sibling::open)
+    }
 
     private fun isCurrent(opened: Active): Boolean {
         val latest = currentAccess() ?: return false
