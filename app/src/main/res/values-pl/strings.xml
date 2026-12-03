@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_on_device">Odczytaj paragon na tym telefonie.</string>
+    <string name="take_receipt_photo">Zrób zdjęcie</string>
+    <string name="pick_receipt_photo">Wybierz zdjęcie</string>
+    <string name="reading_receipt">Odczytuję paragon…</string>
+    <string name="recognized_text">Odczytany tekst</string>
+    <string name="camera_unavailable">Nie udało się otworzyć aparatu.</string>
+    <string name="photo_picker_unavailable">Nie udało się otworzyć wyboru zdjęć.</string>
+    <string name="receipt_no_text">Nie udało się znaleźć czytelnego tekstu. Zrób ostrzejsze zdjęcie z bliższej odległości.</string>
+    <string name="receipt_unreadable">Nie udało się odczytać tego zdjęcia. Spróbuj z innym.</string>
+</resources>
