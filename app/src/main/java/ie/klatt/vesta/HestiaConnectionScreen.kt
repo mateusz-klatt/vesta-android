@@ -184,6 +184,8 @@ internal fun HestiaConnectionScreen(
                                     controlEnabled = controlEnabled,
                                     onSwitch = viewModel::setSwitch,
                                     onBlindPosition = viewModel::setBlindPosition,
+                                    onThermostatPower = viewModel::setThermostatPower,
+                                    onThermostatTemperature = viewModel::setThermostatTemperature,
                                 )
                             }
                         }
@@ -267,9 +269,13 @@ private fun HomeRooms(
     controlEnabled: Boolean,
     onSwitch: (String, Int?, Boolean) -> Unit,
     onBlindPosition: (String, Int) -> Unit,
+    onThermostatPower: (String, Boolean) -> Unit,
+    onThermostatTemperature: (String, Int) -> Unit,
 ) {
     if (rooms.isEmpty()) return
     val unassigned = stringResource(R.string.hestia_no_room)
+    val context = LocalContext.current
+    val temperatureScale = remember(context) { DisplaySettings(context).temperature }
     val locale = LocalConfiguration.current.locales[0]
     val sorted = remember(rooms, unassigned, locale) {
         val collator = Collator.getInstance(locale)
@@ -286,7 +292,19 @@ private fun HomeRooms(
                 val channels = device.channels
                 val blindLevel = device.blindLevel
                 val aggregateState = device.aggregateSwitchState
-                if (device.controlNode != null && blindLevel != null) {
+                val thermostat = device.thermostat
+                if (thermostat != null) {
+                    key(device.node) {
+                        HestiaThermostatRow(
+                            label = label,
+                            thermostat = thermostat,
+                            scale = temperatureScale,
+                            enabled = controlEnabled && device.controlNode != null,
+                            onSetPower = { onThermostatPower(device.node, it) },
+                            onSetTemperature = { onThermostatTemperature(device.node, it) },
+                        )
+                    }
+                } else if (device.controlNode != null && blindLevel != null) {
                     key(device.node) {
                         HestiaBlindRow(label, blindLevel, enabled = controlEnabled) {
                             onBlindPosition(device.node, it)
@@ -313,7 +331,7 @@ private fun HomeRooms(
 }
 
 @Composable
-private fun DeviceSwitch(label: String, checked: Boolean, enabled: Boolean, onCheckedChange: (Boolean) -> Unit) {
+internal fun DeviceSwitch(label: String, checked: Boolean, enabled: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
             value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange,

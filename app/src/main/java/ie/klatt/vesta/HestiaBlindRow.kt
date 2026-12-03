@@ -53,7 +53,7 @@ internal fun HestiaBlindSlider(
     onSetPosition: (Int) -> Unit,
 ) {
     var pendingGesture by preview
-    val interactions = remember(enabled) { BlindSliderInteractions() }
+    val interactions = remember(enabled) { HestiaSliderInteractions() }
     val position = pendingGesture ?: reportedPercent
     Slider(
         value = (position ?: DefaultBlindTargetPercent).toFloat(),
@@ -75,7 +75,7 @@ internal fun HestiaBlindSlider(
     )
 }
 
-private class BlindSliderInteractions(
+internal class HestiaSliderInteractions(
     private val delegate: MutableInteractionSource = MutableInteractionSource(),
 ) : MutableInteractionSource by delegate {
     private var cancelled = false

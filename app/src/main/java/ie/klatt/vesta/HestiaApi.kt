@@ -130,6 +130,21 @@ internal class HestiaApi(
         }
     }
 
+    suspend fun setThermostatPower(origin: HestiaOrigin, session: HestiaSession?, node: Int, on: Boolean) {
+        control(origin, session, node) {
+            put("op", "thermostat_power")
+            put("on", on)
+        }
+    }
+
+    suspend fun setThermostatTemperature(origin: HestiaOrigin, session: HestiaSession?, node: Int, celsius: Int) {
+        require(celsius in HestiaThermostat.TargetRange)
+        control(origin, session, node) {
+            put("op", "thermostat")
+            put("celsius", celsius)
+        }
+    }
+
     suspend fun runScene(origin: HestiaOrigin, session: HestiaSession?, scene: HestiaScene) {
         postScene(origin, session, scene.operation)
     }

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_thermostat_title">منظم الحرارة</string>
+    <string name="hestia_thermostat_target">الهدف %1$s</string>
+</resources>

@@ -1,9 +1,11 @@
 package ie.klatt.vesta
 
+import kotlin.math.roundToInt
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 
 internal data class HestiaRoom(val name: String?, val devices: List<HestiaDevice>)
@@ -17,6 +19,7 @@ internal data class HestiaDevice(
     val channels: List<HestiaSwitchChannel>? = null,
     val blindLevel: Int? = null,
     val sceneCategory: HestiaSceneCategory? = null,
+    val thermostat: HestiaThermostat? = null,
 ) {
     val controlNode: Int?
         get() = node.toIntOrNull()?.takeIf { it in 0..255 && it.toString() == node }
@@ -28,6 +31,13 @@ internal data class HestiaDevice(
 }
 
 internal data class HestiaSwitchChannel(val number: Int, val name: String?, val on: Boolean)
+
+internal data class HestiaThermostat(val on: Boolean?, val setpoint: Int?, val temperature: Double?) {
+    companion object {
+        val TargetRange = 4..28
+        const val DefaultTarget = 21
+    }
+}
 
 internal fun JsonObject.hestiaRooms(): List<HestiaRoom> {
     val devices = this["devices"] as? JsonObject ?: return emptyList()
@@ -49,6 +59,7 @@ internal fun JsonObject.hestiaRooms(): List<HestiaRoom> {
                     "blind" -> HestiaSceneCategory.Blinds
                     else -> null
                 },
+                thermostat = if (type == "thermostat") device.reportedThermostat() else null,
             )
         }
         .groupBy({ it.first }, { it.second })
@@ -63,6 +74,15 @@ private fun JsonObject.switchState(key: String): Boolean? =
 
 private fun JsonObject.reportedBlindLevel(): Int? =
     (this["level"] as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull?.takeIf { it in 0..99 }
+
+private fun JsonObject.reportedThermostat() = HestiaThermostat(
+    on = switchState("thermostat_on"),
+    setpoint = reportedTemperature("setpoint")?.roundToInt()?.takeIf { it in HestiaThermostat.TargetRange },
+    temperature = reportedTemperature("temperature"),
+)
+
+private fun JsonObject.reportedTemperature(key: String): Double? =
+    (this[key] as? JsonPrimitive)?.takeUnless { it.isString }?.doubleOrNull?.takeIf { it.isFinite() }
 
 private fun JsonObject.switchChannels(): List<HestiaSwitchChannel>? {
     val endpoints = this["endpoints"]
