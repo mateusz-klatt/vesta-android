@@ -305,6 +305,7 @@ internal class HestiaDevicePairingController(
             HestiaPairingAttemptRead.Unavailable -> HestiaDevicePairingProblem.Storage
             is HestiaPairingAttemptRead.Pending -> HestiaDevicePairingProblem.ExchangeUncertain
         }
+        val canRecover = current.problem == null || current.problem == HestiaDevicePairingProblem.RequestRejected
         mutableState.value = HestiaDevicePairingState(
             ui = HestiaDevicePairingUi(
                 status = status,
@@ -318,7 +319,7 @@ internal class HestiaDevicePairingController(
             canPair = authorization.canAddReceipt && !paired && !busy && !current.needsSignIn && problem == null,
             problem = problem,
             canResetAttempt = authorization.canAddReceipt && !paired && !busy && !current.needsSignIn &&
-                current.problem == null && (current.attempt as? HestiaPairingAttemptRead.Pending)?.inFlight == false,
+                canRecover && (current.attempt as? HestiaPairingAttemptRead.Pending)?.inFlight == false,
         )
     }
 

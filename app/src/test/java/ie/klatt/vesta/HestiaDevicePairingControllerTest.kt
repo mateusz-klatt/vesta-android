@@ -320,6 +320,13 @@ class HestiaDevicePairingControllerTest {
             fixture.controller.pair()
             runCurrent()
             assertEquals(2, fixture.posts.size)
+            if (revocation != Revoked) {
+                assertTrue(fixture.current.canResetAttempt)
+                fixture.controller.resetUncertainPairingAfterConfirmation()
+                fixture.await { it.canPair }
+                assertEquals(HestiaPairingAttemptRead.Missing, fixture.attempts.read(Origin, Actor))
+                assertEquals(listOf(ExchangePath, RevokePath), fixture.posts.map { it.path })
+            }
         }
     }
 
