@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_on_device">Կարդացեք անդորրագիրը այս հեռախոսով։</string>
+    <string name="take_receipt_photo">Լուսանկարել</string>
+    <string name="pick_receipt_photo">Ընտրել լուսանկար</string>
+    <string name="reading_receipt">Անդորրագրի ընթերցում…</string>
+    <string name="recognized_text">Ճանաչված տեքստ</string>
+    <string name="camera_unavailable">Չհաջողվեց բացել տեսախցիկը։</string>
+    <string name="photo_picker_unavailable">Չհաջողվեց բացել լուսանկարների ընտրիչը։</string>
+    <string name="receipt_no_text">Ընթեռնելի տեքստ չկա։ Փորձեք ավելի մոտիկից ավելի հստակ լուսանկար անել։</string>
+    <string name="receipt_unreadable">Չհաջողվեց կարդալ այս լուսանկարը։ Փորձեք մեկ այլ լուսանկար։</string>
+</resources>

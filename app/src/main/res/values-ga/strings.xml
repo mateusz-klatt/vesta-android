@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_on_device">Léigh admháil ar an bhfón seo.</string>
+    <string name="take_receipt_photo">Glac grianghraf</string>
+    <string name="pick_receipt_photo">Roghnaigh grianghraf</string>
+    <string name="reading_receipt">An admháil á léamh…</string>
+    <string name="recognized_text">Téacs a aithníodh</string>
+    <string name="camera_unavailable">Níorbh fhéidir an ceamara a oscailt.</string>
+    <string name="photo_picker_unavailable">Níorbh fhéidir an roghnóir grianghraf a oscailt.</string>
+    <string name="receipt_no_text">Níor aimsíodh téacs soléite. Bain triail as grianghraf níos géire a tógadh níos gaire.</string>
+    <string name="receipt_unreadable">Níorbh fhéidir an grianghraf seo a léamh. Bain triail as ceann eile.</string>
+</resources>

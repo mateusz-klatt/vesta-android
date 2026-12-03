@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_on_device">Lisez un ticket sur ce téléphone.</string>
+    <string name="take_receipt_photo">Prendre une photo</string>
+    <string name="pick_receipt_photo">Choisir une photo</string>
+    <string name="reading_receipt">Lecture du ticket…</string>
+    <string name="recognized_text">Texte reconnu</string>
+    <string name="camera_unavailable">Impossible d’ouvrir l’appareil photo.</string>
+    <string name="photo_picker_unavailable">Impossible d’ouvrir le sélecteur de photos.</string>
+    <string name="receipt_no_text">Aucun texte lisible. Essayez une photo plus nette et prise de plus près.</string>
+    <string name="receipt_unreadable">Impossible de lire cette photo. Essayez-en une autre.</string>
+</resources>

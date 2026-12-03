@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_on_device">Leggi uno scontrino su questo telefono.</string>
+    <string name="take_receipt_photo">Scatta una foto</string>
+    <string name="pick_receipt_photo">Scegli una foto</string>
+    <string name="reading_receipt">Lettura dello scontrino…</string>
+    <string name="recognized_text">Testo riconosciuto</string>
+    <string name="camera_unavailable">Impossibile aprire la fotocamera.</string>
+    <string name="photo_picker_unavailable">Impossibile aprire il selettore di foto.</string>
+    <string name="receipt_no_text">Nessun testo leggibile. Prova a scattare una foto più nitida da vicino.</string>
+    <string name="receipt_unreadable">Impossibile leggere questa foto. Provane un’altra.</string>
+</resources>

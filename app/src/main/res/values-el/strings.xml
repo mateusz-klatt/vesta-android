@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_on_device">Διαβάστε μια απόδειξη σε αυτό το τηλέφωνο.</string>
+    <string name="take_receipt_photo">Λήψη φωτογραφίας</string>
+    <string name="pick_receipt_photo">Επιλογή φωτογραφίας</string>
+    <string name="reading_receipt">Ανάγνωση της απόδειξης…</string>
+    <string name="recognized_text">Κείμενο που αναγνωρίστηκε</string>
+    <string name="camera_unavailable">Δεν ήταν δυνατό το άνοιγμα της κάμερας.</string>
+    <string name="photo_picker_unavailable">Δεν ήταν δυνατό το άνοιγμα του εργαλείου επιλογής φωτογραφιών.</string>
+    <string name="receipt_no_text">Δεν βρέθηκε ευανάγνωστο κείμενο. Δοκιμάστε μια πιο καθαρή φωτογραφία από πιο κοντά.</string>
+    <string name="receipt_unreadable">Δεν ήταν δυνατή η ανάγνωση αυτής της φωτογραφίας. Δοκιμάστε μια άλλη.</string>
+</resources>

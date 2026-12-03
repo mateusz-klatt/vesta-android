@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_on_device">Olvasson be egy nyugtát ezen a telefonon.</string>
+    <string name="take_receipt_photo">Fotó készítése</string>
+    <string name="pick_receipt_photo">Fotó kiválasztása</string>
+    <string name="reading_receipt">Nyugta beolvasása…</string>
+    <string name="recognized_text">Felismert szöveg</string>
+    <string name="camera_unavailable">Nem sikerült megnyitni a kamerát.</string>
+    <string name="photo_picker_unavailable">Nem sikerült megnyitni a fotóválasztót.</string>
+    <string name="receipt_no_text">Nincs olvasható szöveg. Készítsen élesebb fotót közelebbről.</string>
+    <string name="receipt_unreadable">Nem sikerült beolvasni ezt a fotót. Próbálkozzon egy másikkal.</string>
+</resources>

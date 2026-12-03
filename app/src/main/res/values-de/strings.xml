@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_on_device">Beleg auf diesem Smartphone einlesen.</string>
+    <string name="take_receipt_photo">Foto aufnehmen</string>
+    <string name="pick_receipt_photo">Foto auswählen</string>
+    <string name="reading_receipt">Beleg wird eingelesen…</string>
+    <string name="recognized_text">Erkannter Text</string>
+    <string name="camera_unavailable">Kamera konnte nicht geöffnet werden.</string>
+    <string name="photo_picker_unavailable">Fotoauswahl konnte nicht geöffnet werden.</string>
+    <string name="receipt_no_text">Kein lesbarer Text. Versuche es mit einem schärferen Foto aus geringerer Entfernung.</string>
+    <string name="receipt_unreadable">Dieses Foto konnte nicht gelesen werden. Versuche es mit einem anderen.</string>
+</resources>
