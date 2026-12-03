@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_control_channel">Kanalas %1$d</string>
+    <string name="hestia_control_forbidden">Neturite leidimo naudoti šią funkciją.</string>
+    <string name="hestia_control_unavailable">Serverio klaida</string>
+</resources>

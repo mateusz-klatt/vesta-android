@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_control_channel">Channel %1$d</string>
+    <string name="hestia_control_forbidden">Wala kang pahintulot na gamitin ang feature na ito.</string>
+    <string name="hestia_control_unavailable">Error sa server</string>
+</resources>

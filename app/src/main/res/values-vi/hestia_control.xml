@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_control_channel">Kênh %1$d</string>
+    <string name="hestia_control_forbidden">Bạn không có quyền sử dụng tính năng này.</string>
+    <string name="hestia_control_unavailable">Lỗi máy chủ</string>
+</resources>

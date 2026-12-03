@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_control_channel">%1$d. csatorna</string>
+    <string name="hestia_control_forbidden">Nincs engedélyed a funkció használatára.</string>
+    <string name="hestia_control_unavailable">Szerverhiba</string>
+</resources>

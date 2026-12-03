@@ -15,6 +15,7 @@ OPERATIONS = {
     "/api/discovery": "get",
     "/api/events": "get",
     "/api/logout": "post",
+    "/api/control": "post",
 }
 SCHEMA_REF = re.compile(r"#/components/schemas/([A-Za-z0-9_.-]+)")
 DEFAULT_OUTPUT = Path(__file__).resolve().parents[1] / "contracts/hestia-connection.openapi.json"

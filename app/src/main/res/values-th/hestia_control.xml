@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_control_channel">ช่อง %1$d</string>
+    <string name="hestia_control_forbidden">คุณไม่มีสิทธิ์ใช้ฟีเจอร์นี้</string>
+    <string name="hestia_control_unavailable">ข้อผิดพลาดของเซิร์ฟเวอร์</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_control_channel">Kanál %1$d</string>
+    <string name="hestia_control_forbidden">Nemáte oprávnenie používať túto funkciu.</string>
+    <string name="hestia_control_unavailable">Chyba servera</string>
+</resources>

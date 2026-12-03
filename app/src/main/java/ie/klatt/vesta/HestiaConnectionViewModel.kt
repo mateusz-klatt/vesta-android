@@ -31,6 +31,7 @@ internal data class HestiaConnectionUi(
     val page: HestiaConnectionPage = HestiaConnectionPage.Address,
     val isBusy: Boolean = false,
     @StringRes val message: Int? = null,
+    val switchControlDenied: Boolean = false,
 )
 
 @MainThread
@@ -134,6 +135,43 @@ internal class HestiaConnectionViewModel(
         }
     }
 
+    fun setSwitch(deviceNode: String, endpoint: Int?, on: Boolean) {
+        val current = state.value
+        val page = current.page as? HestiaConnectionPage.Home ?: return
+        if (current.isBusy || current.switchControlDenied || !page.identity.allowsSwitchControl) return
+        val device = page.summary.rooms.asSequence().flatMap { it.devices.asSequence() }
+            .firstOrNull { it.node == deviceNode } ?: return
+        val node = device.switchNode ?: return
+        val eligible = if (endpoint == null) {
+            device.aggregateSwitchState != null
+        } else {
+            device.channels?.any { it.number == endpoint } == true
+        }
+        if (!eligible) return
+
+        val candidate = session
+        val revision = generation
+        state.value = current.copy(isBusy = true, message = null)
+        request = requests.launch {
+            try {
+                requireCurrent(revision)
+                api.setSwitch(page.origin, candidate, node, on, endpoint)
+                reloadHome(page, candidate, revision, showError = true)
+            } catch (failure: HestiaFailure) {
+                requireCurrent(revision)
+                when (failure.kind) {
+                    HestiaFailureKind.Unauthorized -> clearHomeAccess(page.origin, candidate, failure)
+                    HestiaFailureKind.Forbidden -> state.value = state.value.copy(
+                        switchControlDenied = true, message = R.string.hestia_control_forbidden,
+                    )
+                    else -> state.value = state.value.copy(message = failure.messageResource())
+                }
+            } finally {
+                if (revision == generation) state.value = state.value.copy(isBusy = false)
+            }
+        }
+    }
+
     suspend fun watchHome() {
         val page = state.value.page as? HestiaConnectionPage.Home ?: return
         val candidate = session
@@ -173,19 +211,23 @@ internal class HestiaConnectionViewModel(
         } catch (failure: HestiaFailure) {
             requireCurrent(revision)
             if (failure.kind == HestiaFailureKind.Unauthorized || failure.kind == HestiaFailureKind.Forbidden) {
-                generation++
-                session = null
-                state.value = state.value.copy(
-                    page = HestiaConnectionPage.SignIn(page.origin),
-                    isBusy = false,
-                    message = failure.messageResource(),
-                )
-                if (failure.kind == HestiaFailureKind.Forbidden) logOutRemotely(candidate)
+                clearHomeAccess(page.origin, candidate, failure)
             } else if (showError) {
                 state.value = state.value.copy(message = failure.messageResource())
             }
             failure
         }
+    }
+
+    private fun clearHomeAccess(origin: HestiaOrigin, candidate: HestiaSession?, failure: HestiaFailure) {
+        stopRequest()
+        session = null
+        state.value = HestiaConnectionUi(
+            address = origin.address,
+            page = HestiaConnectionPage.SignIn(origin),
+            message = failure.messageResource(),
+        )
+        if (failure.kind == HestiaFailureKind.Forbidden) logOutRemotely(candidate)
     }
 
     private fun startRequest(operation: suspend (Long) -> Outcome) {
@@ -244,4 +286,5 @@ private fun HestiaFailure.messageResource(): Int = when (kind) {
     HestiaFailureKind.Redirect -> R.string.hestia_redirect
     HestiaFailureKind.Network -> R.string.hestia_network_unavailable
     HestiaFailureKind.InvalidResponse -> R.string.hestia_invalid_response
+    HestiaFailureKind.DeviceUnavailable -> R.string.hestia_control_unavailable
 }

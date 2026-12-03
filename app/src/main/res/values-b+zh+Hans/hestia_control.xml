@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_control_channel">通道 %1$d</string>
+    <string name="hestia_control_forbidden">你没有使用此功能的权限。</string>
+    <string name="hestia_control_unavailable">服务器错误</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_control_channel">Canal %1$d</string>
+    <string name="hestia_control_forbidden">Você não tem permissão para usar este recurso.</string>
+    <string name="hestia_control_unavailable">Erro do servidor</string>
+</resources>

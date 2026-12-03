@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
@@ -27,6 +29,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,6 +45,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -113,7 +117,11 @@ internal fun HestiaConnectionScreen(
                         TextButton(onClick = viewModel::refreshHome, enabled = !state.isBusy) {
                             Text(stringResource(R.string.hestia_refresh_home))
                         }
-                        HomeRooms(page.summary.rooms)
+                        HomeRooms(
+                            rooms = page.summary.rooms,
+                            switchEnabled = page.identity.allowsSwitchControl && !state.switchControlDenied && !state.isBusy,
+                            onSwitch = viewModel::setSwitch,
+                        )
                         OutlinedButton(onClick = viewModel::signOut, modifier = Modifier.fillMaxWidth()) {
                             Text(
                                 stringResource(
@@ -198,7 +206,11 @@ private fun HomeSummary(page: HestiaConnectionPage.Home) {
 }
 
 @Composable
-private fun HomeRooms(rooms: List<HestiaRoom>) {
+private fun HomeRooms(
+    rooms: List<HestiaRoom>,
+    switchEnabled: Boolean,
+    onSwitch: (String, Int?, Boolean) -> Unit,
+) {
     if (rooms.isEmpty()) return
     val unassigned = stringResource(R.string.hestia_no_room)
     val locale = LocalConfiguration.current.locales[0]
@@ -213,9 +225,40 @@ private fun HomeRooms(rooms: List<HestiaRoom>) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(room.name ?: unassigned, style = MaterialTheme.typography.titleMedium)
             room.devices.forEach { device ->
-                Text(device.name ?: stringResource(R.string.hestia_node, device.node))
+                val label = device.name ?: stringResource(R.string.hestia_node, device.node)
+                val channels = device.channels
+                val aggregateState = device.aggregateSwitchState
+                if (device.switchNode != null && aggregateState != null) {
+                    DeviceSwitch(label, checked = aggregateState, enabled = switchEnabled) {
+                        onSwitch(device.node, null, it)
+                    }
+                } else {
+                    Text(label)
+                    if (device.switchNode != null) {
+                        channels.orEmpty().forEach { channel ->
+                            val name = channel.name ?: stringResource(R.string.hestia_control_channel, channel.number)
+                            DeviceSwitch(name, checked = channel.on, enabled = switchEnabled) {
+                                onSwitch(device.node, channel.number, it)
+                            }
+                        }
+                    }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun DeviceSwitch(label: String, checked: Boolean, enabled: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+            value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange,
+        ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(label, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
 

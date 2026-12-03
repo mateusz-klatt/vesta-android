@@ -1,11 +1,32 @@
 package ie.klatt.vesta
 
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 
 internal data class HestiaRoom(val name: String?, val devices: List<HestiaDevice>)
 
-internal data class HestiaDevice(val node: String, val name: String?)
+internal data class HestiaDevice(
+    val node: String,
+    val name: String?,
+    val isSwitch: Boolean = false,
+    val switchOn: Boolean? = null,
+    // Null represents a device without channels. An empty list leaves no safe channel to address.
+    val channels: List<HestiaSwitchChannel>? = null,
+) {
+    val switchNode: Int?
+        get() = if (isSwitch) {
+            node.toIntOrNull()?.takeIf { it in 0..255 && it.toString() == node }
+        } else {
+            null
+        }
+
+    val aggregateSwitchState: Boolean?
+        get() = if (channels == null) switchOn else null
+}
+
+internal data class HestiaSwitchChannel(val number: Int, val name: String?, val on: Boolean)
 
 internal fun JsonObject.hestiaRooms(): List<HestiaRoom> {
     val devices = this["devices"] as? JsonObject ?: return emptyList()
@@ -13,7 +34,15 @@ internal fun JsonObject.hestiaRooms(): List<HestiaRoom> {
         .sortedWith(compareBy({ it.key.toIntOrNull() ?: 0 }, { it.key }))
         .mapNotNull { (node, value) ->
             val device = value as? JsonObject ?: return@mapNotNull null
-            device.label("room") to HestiaDevice(node, device.label("name"))
+            val type = device.label("type")
+            val isSwitch = type == "light" || type == "plug"
+            device.label("room") to HestiaDevice(
+                node = node,
+                name = device.label("name"),
+                isSwitch = isSwitch,
+                switchOn = if (isSwitch) device.switchState("switch") else null,
+                channels = if (isSwitch) device.switchChannels() else null,
+            )
         }
         .groupBy({ it.first }, { it.second })
         .map { (room, members) -> HestiaRoom(room, members) }
@@ -21,3 +50,23 @@ internal fun JsonObject.hestiaRooms(): List<HestiaRoom> {
 
 private fun JsonObject.label(key: String): String? =
     (this[key] as? JsonPrimitive)?.takeIf { it.isString && it.content.isNotBlank() }?.content
+
+private fun JsonObject.switchState(key: String): Boolean? =
+    (this[key] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull
+
+private fun JsonObject.switchChannels(): List<HestiaSwitchChannel>? {
+    val endpoints = this["endpoints"]
+    val states = endpoints as? JsonObject
+    val endpointNames = this["endpoint_names"]
+    val names = endpointNames as? JsonObject
+    val noEndpoints = endpoints == JsonNull || states?.isEmpty() == true
+    val noNames = endpointNames == null || endpointNames == JsonNull || names?.isEmpty() == true
+    if (noEndpoints && noNames) {
+        return null
+    }
+    return (1..2).mapNotNull { number ->
+        val key = number.toString()
+        val on = states?.switchState(key) ?: return@mapNotNull null
+        HestiaSwitchChannel(number, names?.label(key), on)
+    }
+}
