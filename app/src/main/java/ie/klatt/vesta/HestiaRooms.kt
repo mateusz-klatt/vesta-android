@@ -4,6 +4,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.intOrNull
 
 internal data class HestiaRoom(val name: String?, val devices: List<HestiaDevice>)
 
@@ -14,13 +15,12 @@ internal data class HestiaDevice(
     val switchOn: Boolean? = null,
     // Null represents a device without channels. An empty list leaves no safe channel to address.
     val channels: List<HestiaSwitchChannel>? = null,
+    val blindLevel: Int? = null,
 ) {
-    val switchNode: Int?
-        get() = if (isSwitch) {
-            node.toIntOrNull()?.takeIf { it in 0..255 && it.toString() == node }
-        } else {
-            null
-        }
+    val controlNode: Int?
+        get() = node.toIntOrNull()?.takeIf { it in 0..255 && it.toString() == node }
+
+    val switchNode: Int? get() = controlNode.takeIf { isSwitch }
 
     val aggregateSwitchState: Boolean?
         get() = if (channels == null) switchOn else null
@@ -42,6 +42,7 @@ internal fun JsonObject.hestiaRooms(): List<HestiaRoom> {
                 isSwitch = isSwitch,
                 switchOn = if (isSwitch) device.switchState("switch") else null,
                 channels = if (isSwitch) device.switchChannels() else null,
+                blindLevel = if (type == "blind") device.reportedBlindLevel() else null,
             )
         }
         .groupBy({ it.first }, { it.second })
@@ -53,6 +54,9 @@ private fun JsonObject.label(key: String): String? =
 
 private fun JsonObject.switchState(key: String): Boolean? =
     (this[key] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull
+
+private fun JsonObject.reportedBlindLevel(): Int? =
+    (this["level"] as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull?.takeIf { it in 0..99 }
 
 private fun JsonObject.switchChannels(): List<HestiaSwitchChannel>? {
     val endpoints = this["endpoints"]

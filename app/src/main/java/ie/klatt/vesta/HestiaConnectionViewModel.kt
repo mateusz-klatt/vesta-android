@@ -143,18 +143,38 @@ internal class HestiaConnectionViewModel(
     }
 
     fun setSwitch(deviceNode: String, endpoint: Int?, on: Boolean) {
+        sendDeviceControl(deviceNode, accepts = { device ->
+            device.isSwitch && if (endpoint == null) {
+                device.aggregateSwitchState != null
+            } else {
+                device.channels?.any { it.number == endpoint } == true
+            }
+        }) { origin, candidate, node ->
+            api.setSwitch(origin, candidate, node, on, endpoint)
+        }
+    }
+
+    fun setBlindPosition(deviceNode: String, percent: Int) {
+        if (percent !in 0..100) return
+        sendDeviceControl(deviceNode, accepts = { device ->
+            device.blindLevel?.let { HestiaBlindPosition.percent(it) != percent } == true
+        }) { origin, candidate, node ->
+            api.setBlindPosition(origin, candidate, node, HestiaBlindPosition.wireValue(percent))
+        }
+    }
+
+    private fun sendDeviceControl(
+        deviceNode: String,
+        accepts: (HestiaDevice) -> Boolean,
+        send: suspend (HestiaOrigin, HestiaSession?, Int) -> Unit,
+    ) {
         val current = state.value
         val page = current.page as? HestiaConnectionPage.Home ?: return
         if (current.isBusy || current.switchControlDenied || !page.identity.allowsSwitchControl) return
         val device = page.summary.rooms.asSequence().flatMap { it.devices.asSequence() }
             .firstOrNull { it.node == deviceNode } ?: return
-        val node = device.switchNode ?: return
-        val eligible = if (endpoint == null) {
-            device.aggregateSwitchState != null
-        } else {
-            device.channels?.any { it.number == endpoint } == true
-        }
-        if (!eligible) return
+        val node = device.controlNode ?: return
+        if (!accepts(device)) return
 
         val candidate = session
         val revision = generation
@@ -162,7 +182,7 @@ internal class HestiaConnectionViewModel(
         request = requests.launch {
             try {
                 requireCurrent(revision)
-                api.setSwitch(page.origin, candidate, node, on, endpoint)
+                send(page.origin, candidate, node)
                 reloadHome(page, candidate, revision, showError = true)
             } catch (failure: HestiaFailure) {
                 requireCurrent(revision)

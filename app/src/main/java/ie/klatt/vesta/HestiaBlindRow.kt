@@ -1,0 +1,100 @@
+package ie.klatt.vesta
+
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.interaction.Interaction
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import java.text.NumberFormat
+import kotlin.math.roundToInt
+
+@Composable
+internal fun HestiaBlindRow(label: String, level: Int, enabled: Boolean, onSetPosition: (Int) -> Unit) {
+    val reported = HestiaBlindPosition.percent(level)
+    var pendingGesture by remember(enabled) { mutableStateOf<Int?>(null) }
+    val interactions = remember(enabled) { BlindSliderInteractions() }
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, modifier = Modifier.weight(1f))
+            Text(blindPositionLabel(reported), style = MaterialTheme.typography.bodySmall)
+        }
+        Slider(
+            value = (pendingGesture ?: reported).toFloat(),
+            onValueChange = { pendingGesture = it.roundToInt() },
+            onValueChangeFinished = {
+                val selection = pendingGesture
+                pendingGesture = null
+                val cancelled = interactions.consumeCancellation()
+                if (enabled && !cancelled && selection != null && selection != reported) onSetPosition(selection)
+            },
+            valueRange = 0f..100f,
+            steps = 99,
+            enabled = enabled,
+            interactionSource = interactions,
+            modifier = Modifier.semantics { contentDescription = label },
+        )
+    }
+}
+
+private class BlindSliderInteractions(
+    private val delegate: MutableInteractionSource = MutableInteractionSource(),
+) : MutableInteractionSource by delegate {
+    private var cancelled = false
+
+    override suspend fun emit(interaction: Interaction) {
+        track(interaction)
+        delegate.emit(interaction)
+    }
+
+    override fun tryEmit(interaction: Interaction): Boolean {
+        track(interaction)
+        return delegate.tryEmit(interaction)
+    }
+
+    fun consumeCancellation(): Boolean {
+        val result = cancelled
+        cancelled = false
+        return result
+    }
+
+    // The Slider finish callback is also invoked when its draggable gesture is cancelled.
+    private fun track(interaction: Interaction) {
+        when (interaction) {
+            is DragInteraction.Cancel -> cancelled = true
+            is DragInteraction.Start, is PressInteraction.Press -> cancelled = false
+            else -> Unit
+        }
+    }
+}
+
+@Composable
+private fun blindPositionLabel(percent: Int): String = when (percent) {
+    0 -> stringResource(R.string.hestia_blind_lowered)
+    100 -> stringResource(R.string.hestia_blind_raised)
+    else -> {
+        val locale = LocalConfiguration.current.locales[0]
+        remember(locale, percent) { NumberFormat.getPercentInstance(locale).format(percent / 100.0) }
+    }
+}

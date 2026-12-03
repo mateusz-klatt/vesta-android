@@ -8,6 +8,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
@@ -112,13 +113,32 @@ internal class HestiaApi(
     }
 
     suspend fun setSwitch(origin: HestiaOrigin, session: HestiaSession?, node: Int, on: Boolean, endpoint: Int? = null) {
-        require(node in 0..255)
         require(endpoint == null || endpoint in 1..2)
-        val body = buildJsonObject {
+        control(origin, session, node) {
             put("op", "switch")
-            put("node", node)
             put("on", on)
             if (endpoint != null) put("endpoint", endpoint)
+        }
+    }
+
+    suspend fun setBlindPosition(origin: HestiaOrigin, session: HestiaSession?, node: Int, value: Int) {
+        require(value in 0..99)
+        control(origin, session, node) {
+            put("op", "cover")
+            put("value", value)
+        }
+    }
+
+    private suspend fun control(
+        origin: HestiaOrigin,
+        session: HestiaSession?,
+        node: Int,
+        fields: JsonObjectBuilder.() -> Unit,
+    ) {
+        require(node in 0..255)
+        val body = buildJsonObject {
+            put("node", node)
+            fields()
         }.toString()
         val response = transport.execute(HestiaRequest(origin, "POST", "/api/control", session.tokenFor(origin), body))
         if (response.status == HttpURLConnection.HTTP_UNAVAILABLE) {

@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -160,11 +161,14 @@ internal fun HestiaConnectionScreen(
                         TextButton(onClick = viewModel::refreshHome, enabled = !state.isBusy) {
                             Text(stringResource(R.string.hestia_refresh_home))
                         }
-                        HomeRooms(
-                            rooms = page.summary.rooms,
-                            switchEnabled = page.identity.allowsSwitchControl && !state.switchControlDenied && !state.isBusy,
-                            onSwitch = viewModel::setSwitch,
-                        )
+                        key(page.origin) {
+                            HomeRooms(
+                                rooms = page.summary.rooms,
+                                controlEnabled = page.identity.allowsSwitchControl && !state.switchControlDenied && !state.isBusy,
+                                onSwitch = viewModel::setSwitch,
+                                onBlindPosition = viewModel::setBlindPosition,
+                            )
+                        }
                     }
                 }
                 if (state.isBusy && state.page !is HestiaConnectionPage.Home) {
@@ -237,8 +241,9 @@ private fun HomeSummary(page: HestiaConnectionPage.Home) {
 @Composable
 private fun HomeRooms(
     rooms: List<HestiaRoom>,
-    switchEnabled: Boolean,
+    controlEnabled: Boolean,
     onSwitch: (String, Int?, Boolean) -> Unit,
+    onBlindPosition: (String, Int) -> Unit,
 ) {
     if (rooms.isEmpty()) return
     val unassigned = stringResource(R.string.hestia_no_room)
@@ -256,9 +261,16 @@ private fun HomeRooms(
             room.devices.forEach { device ->
                 val label = device.name ?: stringResource(R.string.hestia_node, device.node)
                 val channels = device.channels
+                val blindLevel = device.blindLevel
                 val aggregateState = device.aggregateSwitchState
-                if (device.switchNode != null && aggregateState != null) {
-                    DeviceSwitch(label, checked = aggregateState, enabled = switchEnabled) {
+                if (device.controlNode != null && blindLevel != null) {
+                    key(device.node) {
+                        HestiaBlindRow(label, blindLevel, enabled = controlEnabled) {
+                            onBlindPosition(device.node, it)
+                        }
+                    }
+                } else if (device.switchNode != null && aggregateState != null) {
+                    DeviceSwitch(label, checked = aggregateState, enabled = controlEnabled) {
                         onSwitch(device.node, null, it)
                     }
                 } else {
@@ -266,7 +278,7 @@ private fun HomeRooms(
                     if (device.switchNode != null) {
                         channels.orEmpty().forEach { channel ->
                             val name = channel.name ?: stringResource(R.string.hestia_control_channel, channel.number)
-                            DeviceSwitch(name, checked = channel.on, enabled = switchEnabled) {
+                            DeviceSwitch(name, checked = channel.on, enabled = controlEnabled) {
                                 onSwitch(device.node, channel.number, it)
                             }
                         }
