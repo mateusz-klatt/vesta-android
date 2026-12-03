@@ -25,6 +25,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +45,7 @@ internal fun DisplaySettingsScreen(
     onDone: () -> Unit,
     onChangeServer: () -> Unit,
     onSignOut: () -> Unit,
+    devicePairing: HestiaDevicePairingController? = null,
 ) {
     val context = LocalContext.current
     val settings = remember(context) { DisplaySettings(context) }
@@ -97,6 +99,23 @@ internal fun DisplaySettingsScreen(
                     supportingContent = { Text(language?.autonym() ?: system) },
                     modifier = Modifier.clickable(role = Role.Button) { picker = DisplayPicker.Language },
                 ) { Text(stringResource(R.string.display_settings_language)) }
+                if (devicePairing != null) {
+                    val pairing by devicePairing.state.collectAsState()
+                    val message = when (pairing.problem) {
+                        HestiaDevicePairingProblem.Storage -> R.string.hestia_pairing_storage_problem
+                        HestiaDevicePairingProblem.Occupied -> R.string.hestia_pairing_occupied_problem
+                        HestiaDevicePairingProblem.ExchangeUncertain -> R.string.hestia_pairing_uncertain_problem
+                        HestiaDevicePairingProblem.RequestRejected -> R.string.hestia_pairing_rejected_problem
+                        null -> pairing.ui?.message
+                    }
+                    HestiaDevicePairingSection(
+                        state = pairing.ui?.copy(message = message),
+                        onPair = devicePairing::pair,
+                        onUnpair = devicePairing::unpair,
+                        onSignInAgain = onSignOut,
+                        canPair = pairing.canPair,
+                    )
+                }
                 TextButton(onClick = onSignOut, modifier = Modifier.padding(horizontal = 16.dp)) {
                     Text(
                         stringResource(

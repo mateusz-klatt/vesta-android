@@ -34,12 +34,13 @@ internal class HestiaDevicePairingController(
     private val mutations = mutableSetOf<CredentialScope>()
     private val uncertainMints = mutableSetOf<CredentialScope>()
 
-    fun bind(session: HestiaSession?) {
-        if (binding?.session === session) return
+    fun bind(session: HestiaSession?): Boolean {
+        if (binding?.session === session) return false
         probe?.cancel()
         binding = session?.let { Binding(it, ++generation) }
         mutableState.value = HestiaDevicePairingState()
         refresh()
+        return true
     }
 
     fun refresh() {

@@ -45,6 +45,7 @@ internal fun HestiaDevicePairingSection(
     onUnpair: () -> Unit,
     onSignInAgain: () -> Unit,
     modifier: Modifier = Modifier,
+    canPair: Boolean = true,
 ) {
     if (state == null) return
 
@@ -56,7 +57,7 @@ internal fun HestiaDevicePairingSection(
     }
     val unpairColors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
     // Discard confirmation from any previous account, permission set, or status.
-    var dialog by remember(state.accessGeneration, state.status, state.needsSignIn, state.canPairAgain) {
+    var dialog by remember(state.accessGeneration, state.status, state.needsSignIn, state.canPairAgain, canPair) {
         mutableStateOf<PairingDialog?>(null)
     }
 
@@ -90,7 +91,7 @@ internal fun HestiaDevicePairingSection(
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
-        if (!state.needsSignIn && (!paired || state.canPairAgain)) {
+        if (canPair && !state.needsSignIn && (!paired || state.canPairAgain)) {
             TextButton(
                 onClick = { dialog = PairingDialog.Pair },
                 modifier = Modifier.padding(horizontal = 16.dp),

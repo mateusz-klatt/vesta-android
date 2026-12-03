@@ -54,16 +54,22 @@ import androidx.lifecycle.VIEW_MODEL_STORE_OWNER_KEY
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.MutableCreationExtras
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 
 class MainActivity : ComponentActivity() {
     private val scan: ReceiptScanViewModel by viewModels(
         extrasProducer = ::receiptStateCreationExtras,
         factoryProducer = { SavedStateViewModelFactory() },
     )
-    private val hestia: HestiaConnectionViewModel by viewModels(
-        extrasProducer = ::receiptStateCreationExtras,
-        factoryProducer = { SavedStateViewModelFactory() },
-    )
+    private val hestia: HestiaConnectionViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val context = checkNotNull(this[APPLICATION_KEY])
+                HestiaConnectionViewModel(deviceCredentialStore = HestiaDeviceCredentialStore(context))
+            }
+        }
+    }
     private val camera = registerForActivityResult(ActivityResultContracts.TakePicture()) {
         scan.onCameraResult(it)
     }
