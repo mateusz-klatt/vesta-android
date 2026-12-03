@@ -188,6 +188,34 @@ internal class HestiaConnectionViewModel(
         }
     }
 
+    fun setThermostatPower(deviceNode: String, on: Boolean) {
+        if (on) {
+            sendDeviceControl(deviceNode, accepts = { it.thermostat != null }) { origin, candidate, node ->
+                api.setThermostatPower(origin, candidate, node, on = true)
+            }
+            return
+        }
+        sendDeviceControl(
+            deviceNode,
+            accepts = { it.thermostat != null },
+            followUp = { origin, candidate, node -> api.setThermostatPower(origin, candidate, node, on = false) },
+        ) { origin, candidate, node ->
+            // Lower to the frost-safe minimum before switching off, as on iOS.
+            api.setThermostatTemperature(origin, candidate, node, HestiaThermostat.TargetRange.first)
+        }
+    }
+
+    fun setThermostatTemperature(deviceNode: String, celsius: Int) {
+        if (celsius !in HestiaThermostat.TargetRange) return
+        sendDeviceControl(
+            deviceNode,
+            accepts = { it.thermostat != null },
+            followUp = { origin, candidate, node -> api.setThermostatTemperature(origin, candidate, node, celsius) },
+        ) { origin, candidate, node ->
+            api.setThermostatPower(origin, candidate, node, on = true)
+        }
+    }
+
     fun runScene(scene: HestiaScene) {
         sendScene(scene.category) { origin, candidate -> api.runScene(origin, candidate, scene) }
     }
@@ -211,20 +239,35 @@ internal class HestiaConnectionViewModel(
     private fun sendDeviceControl(
         deviceNode: String,
         accepts: (HestiaDevice) -> Boolean,
+        followUp: (suspend (HestiaOrigin, HestiaSession?, Int) -> Unit)? = null,
         send: suspend (HestiaOrigin, HestiaSession?, Int) -> Unit,
     ) {
         val page = state.value.page as? HestiaConnectionPage.Home ?: return
-        val summary = page.summary ?: return
-        val device = summary.rooms.asSequence().flatMap { it.devices.asSequence() }
-            .firstOrNull { it.node == deviceNode } ?: return
-        val node = device.controlNode ?: return
-        if (!accepts(device)) return
-        sendHomeControl(page) { origin, candidate -> send(origin, candidate, node) }
+        val node = page.findControlNode(deviceNode, accepts) ?: return
+        sendHomeControl(
+            page,
+            followUp = followUp?.let { next ->
+                { origin, candidate ->
+                    // Live discovery can withdraw room access or change the device during the first command.
+                    val active = state.value.page as? HestiaConnectionPage.Home
+                    val currentNode = active?.takeIf { it.origin == origin }?.findControlNode(deviceNode, accepts)
+                    if (currentNode != node) throw HestiaFailure(HestiaFailureKind.DeviceUnavailable)
+                    next(origin, candidate, node)
+                }
+            },
+        ) { origin, candidate -> send(origin, candidate, node) }
+    }
+
+    private fun HestiaConnectionPage.Home.findControlNode(deviceNode: String, accepts: (HestiaDevice) -> Boolean): Int? {
+        val summary = this.summary ?: return null
+        return summary.rooms.asSequence().flatMap { it.devices.asSequence() }
+            .firstOrNull { it.node == deviceNode }?.takeIf(accepts)?.controlNode
     }
 
     private fun sendHomeControl(
         page: HestiaConnectionPage.Home,
         refreshOnAmbiguousFailure: Boolean = false,
+        followUp: (suspend (HestiaOrigin, HestiaSession?) -> Unit)? = null,
         send: suspend (HestiaOrigin, HestiaSession?) -> Unit,
     ) {
         val current = state.value
@@ -233,9 +276,15 @@ internal class HestiaConnectionViewModel(
         val revision = generation
         state.value = current.copy(isBusy = true, message = null)
         request = requests.launch {
+            var firstStepAcknowledged = false
             try {
                 requireCurrent(revision)
                 send(page.origin, candidate)
+                if (followUp != null) {
+                    firstStepAcknowledged = true
+                    requireCurrent(revision)
+                    followUp(page.origin, candidate)
+                }
                 reloadHome(page, candidate, revision, showError = true)
             } catch (failure: HestiaFailure) {
                 requireCurrent(revision)
@@ -250,10 +299,11 @@ internal class HestiaConnectionViewModel(
                     }
                     else -> {
                         state.value = state.value.copy(message = failure.messageResource())
+                        val refreshIfAmbiguous = refreshOnAmbiguousFailure || followUp != null
                         val mayHaveSent = failure.kind == HestiaFailureKind.Network ||
                             failure.kind == HestiaFailureKind.InvalidResponse
-                        if (refreshOnAmbiguousFailure && mayHaveSent) {
-                            // The server might have sent commands before we lost its answer.
+                        if (firstStepAcknowledged || (refreshIfAmbiguous && mayHaveSent)) {
+                            // A command may already have changed the device. Refresh without sending it again.
                             reloadHome(page, candidate, revision, showError = false)
                         }
                     }

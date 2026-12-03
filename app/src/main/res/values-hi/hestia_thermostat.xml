@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_thermostat_title">थर्मोस्टैट</string>
+    <string name="hestia_thermostat_target">लक्ष्य %1$s</string>
+</resources>
