@@ -188,6 +188,7 @@ class HestiaConnectionScreenTest {
 
         enterServer()
         node(R.string.hestia_connect).performClick()
+        node(R.string.hestia_scene_whole_home).assertDoesNotExist()
         node(R.string.hestia_rooms).assertIsDisplayed()
         node(R.string.hestia_no_room).assertIsDisplayed()
         node(R.string.hestia_node, "7").assertIsDisplayed()
@@ -238,6 +239,42 @@ class HestiaConnectionScreenTest {
             command.complete(HestiaResponse(200, """{"ok":true,"sent":"7e00"}"""))
         }
         toggle.assertIsOn()
+    }
+
+    @Test
+    fun offersBothSceneCategoriesAndRunsOneSceneFromHome() {
+        val command = CompletableDeferred<HestiaResponse>()
+        showScreen { request ->
+            when (request.path) {
+                "/api/whoami" -> HestiaResponse(200, """{"user":null,"role":null}""")
+                "/api/discovery" -> HestiaResponse(200, """
+                    {"summary":{"total":2,"confirmed":2,"unknown":0},"devices":{
+                      "7":{"type":"light","name":"Desk light","switch":false,"endpoints":null},
+                      "8":{"type":"blind","name":"Study blind","level":null}}}
+                """.trimIndent())
+                "/api/scene" -> command.await()
+                else -> error("Unexpected route ${request.path}")
+            }
+        }
+
+        enterServer()
+        node(R.string.hestia_connect).performClick()
+        node(R.string.hestia_scene_all_lights).performScrollTo().assertIsDisplayed()
+        node(R.string.hestia_scene_all_blinds).performScrollTo().assertIsDisplayed()
+        node(R.string.hestia_scene_blinds_up).performScrollTo().performClick()
+        node(R.string.hestia_scene_lights_on).assertIsNotEnabled()
+        node(R.string.hestia_scene_blinds_down).assertIsNotEnabled()
+
+        compose.runOnIdle {
+            val write = requests.single { it.path == "/api/scene" }
+            assertEquals("POST", write.method)
+            assertEquals(
+                Json.parseToJsonElement("""{"op":"blinds_up"}"""),
+                Json.parseToJsonElement(requireNotNull(write.body)),
+            )
+            command.complete(HestiaResponse(200, """{"ok":true,"sent":1,"total":1}"""))
+        }
+        compose.onNode(hasText("Desk light") and isToggleable()).assertIsOff()
     }
 
     private fun showScreen(reply: suspend (HestiaRequest) -> HestiaResponse) {

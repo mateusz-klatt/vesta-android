@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_scene_whole_home">Увесь дім</string>
+    <string name="hestia_scene_all_lights">Усе світло</string>
+    <string name="hestia_scene_all_blinds">Усі жалюзі</string>
+    <string name="hestia_scene_lights_on">Увімкнути</string>
+    <string name="hestia_scene_lights_off">Вимкнути</string>
+    <string name="hestia_scene_blinds_up">Підняти</string>
+    <string name="hestia_scene_blinds_down">Опустити</string>
+</resources>

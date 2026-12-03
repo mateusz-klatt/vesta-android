@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_scene_whole_home">Celá domácnosť</string>
+    <string name="hestia_scene_all_lights">Všetky svetlá</string>
+    <string name="hestia_scene_all_blinds">Všetky rolety</string>
+    <string name="hestia_scene_lights_on">Zapnúť</string>
+    <string name="hestia_scene_lights_off">Vypnúť</string>
+    <string name="hestia_scene_blinds_up">Zdvihnúť</string>
+    <string name="hestia_scene_blinds_down">Spustiť</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_scene_whole_home">Όλο το σπίτι</string>
+    <string name="hestia_scene_all_lights">Όλα τα φώτα</string>
+    <string name="hestia_scene_all_blinds">Όλα τα ρολά</string>
+    <string name="hestia_scene_lights_on">Ενεργοποίηση</string>
+    <string name="hestia_scene_lights_off">Απενεργοποίηση</string>
+    <string name="hestia_scene_blinds_up">Ανέβασμα</string>
+    <string name="hestia_scene_blinds_down">Κατέβασμα</string>
+</resources>

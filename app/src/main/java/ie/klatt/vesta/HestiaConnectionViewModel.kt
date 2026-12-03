@@ -163,26 +163,41 @@ internal class HestiaConnectionViewModel(
         }
     }
 
+    fun runScene(scene: HestiaScene) {
+        val page = state.value.page as? HestiaConnectionPage.Home ?: return
+        if (!page.summary.hasSceneCategory(scene.category)) return
+        sendHomeControl(page, refreshOnAmbiguousFailure = true) { origin, candidate ->
+            api.runScene(origin, candidate, scene)
+        }
+    }
+
     private fun sendDeviceControl(
         deviceNode: String,
         accepts: (HestiaDevice) -> Boolean,
         send: suspend (HestiaOrigin, HestiaSession?, Int) -> Unit,
     ) {
-        val current = state.value
-        val page = current.page as? HestiaConnectionPage.Home ?: return
-        if (current.isBusy || current.switchControlDenied || !page.identity.allowsSwitchControl) return
+        val page = state.value.page as? HestiaConnectionPage.Home ?: return
         val device = page.summary.rooms.asSequence().flatMap { it.devices.asSequence() }
             .firstOrNull { it.node == deviceNode } ?: return
         val node = device.controlNode ?: return
         if (!accepts(device)) return
+        sendHomeControl(page) { origin, candidate -> send(origin, candidate, node) }
+    }
 
+    private fun sendHomeControl(
+        page: HestiaConnectionPage.Home,
+        refreshOnAmbiguousFailure: Boolean = false,
+        send: suspend (HestiaOrigin, HestiaSession?) -> Unit,
+    ) {
+        val current = state.value
+        if (current.isBusy || current.switchControlDenied || !page.identity.allowsSwitchControl) return
         val candidate = session
         val revision = generation
         state.value = current.copy(isBusy = true, message = null)
         request = requests.launch {
             try {
                 requireCurrent(revision)
-                send(page.origin, candidate, node)
+                send(page.origin, candidate)
                 reloadHome(page, candidate, revision, showError = true)
             } catch (failure: HestiaFailure) {
                 requireCurrent(revision)
@@ -191,7 +206,15 @@ internal class HestiaConnectionViewModel(
                     HestiaFailureKind.Forbidden -> state.value = state.value.copy(
                         switchControlDenied = true, message = R.string.hestia_control_forbidden,
                     )
-                    else -> state.value = state.value.copy(message = failure.messageResource())
+                    else -> {
+                        state.value = state.value.copy(message = failure.messageResource())
+                        val mayHaveSent = failure.kind == HestiaFailureKind.Network ||
+                            failure.kind == HestiaFailureKind.InvalidResponse
+                        if (refreshOnAmbiguousFailure && mayHaveSent) {
+                            // The server might have sent commands before we lost its answer.
+                            reloadHome(page, candidate, revision, showError = false)
+                        }
+                    }
                 }
             } finally {
                 if (revision == generation) state.value = state.value.copy(isBusy = false)

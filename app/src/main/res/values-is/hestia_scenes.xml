@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_scene_whole_home">Allt heimilið</string>
+    <string name="hestia_scene_all_lights">Öll ljós</string>
+    <string name="hestia_scene_all_blinds">Allar rúllugardínur</string>
+    <string name="hestia_scene_lights_on">Kveikja</string>
+    <string name="hestia_scene_lights_off">Slökkva</string>
+    <string name="hestia_scene_blinds_up">Hækka</string>
+    <string name="hestia_scene_blinds_down">Lækka</string>
+</resources>

@@ -1589,6 +1589,65 @@
         "title": "Scene",
         "type": "object"
       },
+      "SceneRequest": {
+        "additionalProperties": false,
+        "description": "POST /api/scene — fan one house-wide scene out across the per-device control path.",
+        "properties": {
+          "op": {
+            "enum": [
+              "lights_off",
+              "lights_on",
+              "blinds_down",
+              "blinds_up",
+              "blinds_set"
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "maximum": 99,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "op"
+        ],
+        "title": "SceneRequest",
+        "type": "object"
+      },
+      "SceneResult": {
+        "description": "200 from /api/scene: how many of the scene's per-device commands the gateway accepted.",
+        "properties": {
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "sent": {
+            "title": "Sent",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ok",
+          "sent",
+          "total"
+        ],
+        "title": "SceneResult",
+        "type": "object"
+      },
       "StateEvent": {
         "properties": {
           "fields": {
@@ -2053,6 +2112,47 @@
         "summary": "Effective installation and own-Budget capabilities",
         "x-required-permission": "authenticated",
         "x-required-role": "viewer"
+      }
+    },
+    "/api/scene": {
+      "post": {
+        "description": "Requires the operator role. 200 reports how many device commands landed.",
+        "operationId": "scene",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SceneRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SceneResult"
+                }
+              }
+            },
+            "description": "scene dispatched"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlError"
+                }
+              }
+            },
+            "description": "unknown scene"
+          }
+        },
+        "summary": "Run a house-wide scene (all lights/blinds on/off)",
+        "x-required-permission": "ioc.control",
+        "x-required-role": "operator"
       }
     },
     "/api/whoami": {

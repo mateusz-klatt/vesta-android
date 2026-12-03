@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_scene_whole_home">家全体</string>
+    <string name="hestia_scene_all_lights">すべての照明</string>
+    <string name="hestia_scene_all_blinds">すべてのブラインド</string>
+    <string name="hestia_scene_lights_on">オンにする</string>
+    <string name="hestia_scene_lights_off">オフにする</string>
+    <string name="hestia_scene_blinds_up">上げる</string>
+    <string name="hestia_scene_blinds_down">下げる</string>
+</resources>

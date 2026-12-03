@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_scene_whole_home">E gjithë shtëpia</string>
+    <string name="hestia_scene_all_lights">Të gjitha dritat</string>
+    <string name="hestia_scene_all_blinds">Të gjitha grilat</string>
+    <string name="hestia_scene_lights_on">Ndize</string>
+    <string name="hestia_scene_lights_off">Fike</string>
+    <string name="hestia_scene_blinds_up">Ngrije</string>
+    <string name="hestia_scene_blinds_down">Ule</string>
+</resources>

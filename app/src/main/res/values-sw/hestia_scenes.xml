@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_scene_whole_home">Nyumba nzima</string>
+    <string name="hestia_scene_all_lights">Taa zote</string>
+    <string name="hestia_scene_all_blinds">Pazia zote</string>
+    <string name="hestia_scene_lights_on">Washa</string>
+    <string name="hestia_scene_lights_off">Zima</string>
+    <string name="hestia_scene_blinds_up">Inua</string>
+    <string name="hestia_scene_blinds_down">Shusha</string>
+</resources>

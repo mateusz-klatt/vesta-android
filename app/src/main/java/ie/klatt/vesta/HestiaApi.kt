@@ -129,6 +129,11 @@ internal class HestiaApi(
         }
     }
 
+    suspend fun runScene(origin: HestiaOrigin, session: HestiaSession?, scene: HestiaScene) {
+        val body = buildJsonObject { put("op", scene.operation) }.toString()
+        postControl(origin, session, "/api/scene", body)
+    }
+
     private suspend fun control(
         origin: HestiaOrigin,
         session: HestiaSession?,
@@ -140,7 +145,11 @@ internal class HestiaApi(
             put("node", node)
             fields()
         }.toString()
-        val response = transport.execute(HestiaRequest(origin, "POST", "/api/control", session.tokenFor(origin), body))
+        postControl(origin, session, "/api/control", body)
+    }
+
+    private suspend fun postControl(origin: HestiaOrigin, session: HestiaSession?, path: String, body: String) {
+        val response = transport.execute(HestiaRequest(origin, "POST", path, session.tokenFor(origin), body))
         if (response.status == HttpURLConnection.HTTP_UNAVAILABLE) {
             throw HestiaFailure(HestiaFailureKind.DeviceUnavailable)
         }

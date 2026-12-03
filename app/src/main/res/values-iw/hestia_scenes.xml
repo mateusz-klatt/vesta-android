@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_scene_whole_home">כל הבית</string>
+    <string name="hestia_scene_all_lights">כל האורות</string>
+    <string name="hestia_scene_all_blinds">כל התריסים</string>
+    <string name="hestia_scene_lights_on">הפעל</string>
+    <string name="hestia_scene_lights_off">כבה</string>
+    <string name="hestia_scene_blinds_up">הרמה</string>
+    <string name="hestia_scene_blinds_down">הורדה</string>
+</resources>

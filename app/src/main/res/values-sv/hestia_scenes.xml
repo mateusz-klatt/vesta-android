@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_scene_whole_home">Hela hemmet</string>
+    <string name="hestia_scene_all_lights">Alla lampor</string>
+    <string name="hestia_scene_all_blinds">Alla persienner</string>
+    <string name="hestia_scene_lights_on">Slå på</string>
+    <string name="hestia_scene_lights_off">Stäng av</string>
+    <string name="hestia_scene_blinds_up">Höj</string>
+    <string name="hestia_scene_blinds_down">Sänk</string>
+</resources>

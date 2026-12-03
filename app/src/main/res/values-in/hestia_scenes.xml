@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_scene_whole_home">Seluruh rumah</string>
+    <string name="hestia_scene_all_lights">Semua lampu</string>
+    <string name="hestia_scene_all_blinds">Semua tirai</string>
+    <string name="hestia_scene_lights_on">Nyalakan</string>
+    <string name="hestia_scene_lights_off">Matikan</string>
+    <string name="hestia_scene_blinds_up">Naikkan</string>
+    <string name="hestia_scene_blinds_down">Turunkan</string>
+</resources>

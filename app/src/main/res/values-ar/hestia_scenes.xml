@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_scene_whole_home">المنزل كله</string>
+    <string name="hestia_scene_all_lights">كل الأضواء</string>
+    <string name="hestia_scene_all_blinds">كل الستائر</string>
+    <string name="hestia_scene_lights_on">تشغيل</string>
+    <string name="hestia_scene_lights_off">إيقاف</string>
+    <string name="hestia_scene_blinds_up">رفع</string>
+    <string name="hestia_scene_blinds_down">إنزال</string>
+</resources>

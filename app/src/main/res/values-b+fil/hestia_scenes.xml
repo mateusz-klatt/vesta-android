@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_scene_whole_home">Buong bahay</string>
+    <string name="hestia_scene_all_lights">Lahat ng ilaw</string>
+    <string name="hestia_scene_all_blinds">Lahat ng blinds</string>
+    <string name="hestia_scene_lights_on">Buksan</string>
+    <string name="hestia_scene_lights_off">Patayin</string>
+    <string name="hestia_scene_blinds_up">Itaas</string>
+    <string name="hestia_scene_blinds_down">Ibaba</string>
+</resources>

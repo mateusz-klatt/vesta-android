@@ -301,6 +301,38 @@ class HestiaApiTest {
         request.await()
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun pacedScenesUseALongerDeadlineAndKeepOneShotTransportPolicy() = runTest {
+        val factory = TestCallFactory(status = 200, body = null)
+        val api = HestiaApi(HttpsHestiaTransport(factory))
+        val request = async {
+            assertFailure(HestiaFailureKind.Network) { api.runScene(origin, null, HestiaScene.LightsOff) }
+        }
+        runCurrent()
+        assertTrue(factory.call.isExecuted())
+        assertTrue(requireNotNull(factory.call.request().body).isOneShot())
+
+        val client = HttpsHestiaTransport.sceneClient
+        assertEquals(60_000, client.callTimeoutMillis)
+        assertEquals(60_000, client.readTimeoutMillis)
+        assertEquals(10_000, HttpsHestiaTransport.defaultClient.readTimeoutMillis)
+        assertFalse(client.followRedirects)
+        assertFalse(client.followSslRedirects)
+        assertFalse(client.retryOnConnectionFailure)
+        assertEquals(CookieJar.NO_COOKIES, client.cookieJar)
+
+        advanceTimeBy(10_000)
+        runCurrent()
+        assertFalse(factory.call.isCanceled())
+        advanceTimeBy(49_999)
+        assertFalse(factory.call.isCanceled())
+        advanceTimeBy(1)
+        runCurrent()
+        assertTrue(factory.call.isCanceled())
+        request.await()
+    }
+
     private suspend fun assertFailure(kind: HestiaFailureKind, block: suspend () -> Unit) {
         try {
             block()

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_scene_whole_home">ทั้งบ้าน</string>
+    <string name="hestia_scene_all_lights">ไฟทั้งหมด</string>
+    <string name="hestia_scene_all_blinds">มู่ลี่ทั้งหมด</string>
+    <string name="hestia_scene_lights_on">เปิด</string>
+    <string name="hestia_scene_lights_off">ปิด</string>
+    <string name="hestia_scene_blinds_up">ยกขึ้น</string>
+    <string name="hestia_scene_blinds_down">ลดลง</string>
+</resources>

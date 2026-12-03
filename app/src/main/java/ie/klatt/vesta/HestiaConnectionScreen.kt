@@ -161,10 +161,12 @@ internal fun HestiaConnectionScreen(
                         TextButton(onClick = viewModel::refreshHome, enabled = !state.isBusy) {
                             Text(stringResource(R.string.hestia_refresh_home))
                         }
+                        val controlEnabled = page.identity.allowsSwitchControl && !state.switchControlDenied && !state.isBusy
+                        HestiaHomeScenes(page.summary, enabled = controlEnabled, onScene = viewModel::runScene)
                         key(page.origin) {
                             HomeRooms(
                                 rooms = page.summary.rooms,
-                                controlEnabled = page.identity.allowsSwitchControl && !state.switchControlDenied && !state.isBusy,
+                                controlEnabled = controlEnabled,
                                 onSwitch = viewModel::setSwitch,
                                 onBlindPosition = viewModel::setBlindPosition,
                             )

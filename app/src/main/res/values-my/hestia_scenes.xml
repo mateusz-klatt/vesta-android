@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_scene_whole_home">တစ်အိမ်လုံး</string>
+    <string name="hestia_scene_all_lights">မီးအားလုံး</string>
+    <string name="hestia_scene_all_blinds">ဘလိုင်းအားလုံး</string>
+    <string name="hestia_scene_lights_on">ဖွင့်ပါ</string>
+    <string name="hestia_scene_lights_off">ပိတ်ပါ</string>
+    <string name="hestia_scene_blinds_up">တင်ရန်</string>
+    <string name="hestia_scene_blinds_down">ချရန်</string>
+</resources>
