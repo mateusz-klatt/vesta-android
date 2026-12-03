@@ -16,11 +16,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -39,7 +43,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -130,7 +133,7 @@ internal fun HestiaConnectionScreen(
 @Composable
 private fun SignInForm(origin: HestiaOrigin, busy: Boolean, onSignIn: (String, String) -> Unit) {
     var user by remember(origin) { mutableStateOf("") }
-    var password by remember(origin) { mutableStateOf("") }
+    val password = remember(origin) { TextFieldState() }
     Text(origin.address, style = MaterialTheme.typography.bodyMedium)
     OutlinedTextField(
         value = user,
@@ -140,22 +143,20 @@ private fun SignInForm(origin: HestiaOrigin, busy: Boolean, onSignIn: (String, S
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )
-    OutlinedTextField(
-        value = password,
-        onValueChange = { password = it },
+    OutlinedSecureTextField(
+        state = password,
         label = { Text(stringResource(R.string.hestia_password)) },
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        textObfuscationMode = TextObfuscationMode.Hidden,
         enabled = !busy,
-        singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )
     Button(
         onClick = {
-            onSignIn(user, password)
-            password = ""
+            onSignIn(user, password.text.toString())
+            password.clearText()
+            password.undoState.clearHistory()
         },
-        enabled = !busy && user.isNotBlank() && password.isNotEmpty(),
+        enabled = !busy && user.isNotBlank() && password.text.isNotEmpty(),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Text(stringResource(R.string.hestia_sign_in))

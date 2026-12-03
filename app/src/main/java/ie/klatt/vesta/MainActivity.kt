@@ -2,6 +2,7 @@ package ie.klatt.vesta
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
@@ -27,9 +28,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -48,6 +54,10 @@ import androidx.lifecycle.viewmodel.MutableCreationExtras
 
 class MainActivity : ComponentActivity() {
     private val scan: ReceiptScanViewModel by viewModels(
+        extrasProducer = ::receiptStateCreationExtras,
+        factoryProducer = { SavedStateViewModelFactory() },
+    )
+    private val hestia: HestiaConnectionViewModel by viewModels(
         extrasProducer = ::receiptStateCreationExtras,
         factoryProducer = { SavedStateViewModelFactory() },
     )
@@ -71,11 +81,18 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) DarkScheme else LightScheme) {
-                ReceiptScreen(
-                    state = scan.ui,
-                    onCamera = ::openCamera,
-                    onPhotoPicker = ::openPhotoPicker,
-                )
+                var showHestia by rememberSaveable { mutableStateOf(false) }
+                if (showHestia) {
+                    BackHandler { showHestia = false }
+                    HestiaConnectionScreen(viewModel = hestia, onReceipts = { showHestia = false })
+                } else {
+                    ReceiptScreen(
+                        state = scan.ui,
+                        onCamera = ::openCamera,
+                        onPhotoPicker = ::openPhotoPicker,
+                        onHestia = { showHestia = true },
+                    )
+                }
             }
         }
     }
@@ -107,6 +124,7 @@ private fun ReceiptScreen(
     state: ReceiptScanUi,
     onCamera: () -> Unit,
     onPhotoPicker: () -> Unit,
+    onHestia: () -> Unit,
 ) {
     Scaffold { insets ->
         Box(
@@ -132,6 +150,9 @@ private fun ReceiptScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(stringResource(R.string.pick_receipt_photo))
+                }
+                TextButton(onClick = onHestia) {
+                    Text(stringResource(R.string.hestia_open))
                 }
 
                 if (state.isReading) {
