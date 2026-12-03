@@ -11,7 +11,6 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.Closeable
 import java.io.File
-import java.io.IOException
 import java.util.concurrent.Executor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -24,15 +23,11 @@ class ReceiptCaptureProvider : FileProvider()
 internal class ReceiptScanner(context: Context) : Closeable {
     private val appContext = context.applicationContext
     private val captureAuthority = "${appContext.packageName}.receipt-captures"
+    private val captureDirectory = File(appContext.cacheDir, "receipt-captures")
     private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
 
     fun createCapture(): Uri {
-        val directory = File(appContext.cacheDir, "receipt-captures")
-        if (!directory.mkdirs() && !directory.isDirectory) {
-            throw IOException("Could not create receipt capture directory")
-        }
-
-        val capture = File.createTempFile("receipt-", ".jpg", directory)
+        val capture = captureStore.createCapture(captureDirectory)
         try {
             return FileProvider.getUriForFile(appContext, captureAuthority, capture)
         } catch (failure: RuntimeException) {
@@ -41,9 +36,24 @@ internal class ReceiptScanner(context: Context) : Closeable {
         }
     }
 
+    fun removeAbandonedCaptures(pendingCapture: Uri?) {
+        captureStore.removeAbandonedCaptures(captureDirectory, pendingCapture?.let(::localCaptureName))
+    }
+
     fun deleteCapture(uri: Uri) {
-        require(uri.scheme == ContentResolver.SCHEME_CONTENT && uri.authority == captureAuthority)
+        require(localCaptureName(uri) != null)
         appContext.contentResolver.delete(uri, null, null)
+    }
+
+    private fun localCaptureName(uri: Uri): String? {
+        val name = uri.lastPathSegment?.takeIf { ReceiptCaptureStore.isCaptureName(it) } ?: return null
+        val expected = Uri.Builder()
+            .scheme(ContentResolver.SCHEME_CONTENT)
+            .authority(captureAuthority)
+            .appendPath("receipt_captures")
+            .appendPath(name)
+            .build()
+        return name.takeIf { uri == expected }
     }
 
     suspend fun recognize(uri: Uri): String = withContext(Dispatchers.IO) {
@@ -74,6 +84,7 @@ internal class ReceiptScanner(context: Context) : Closeable {
     }
 
     private companion object {
+        val captureStore = ReceiptCaptureStore()
         val DIRECT_EXECUTOR = Executor { command -> command.run() }
     }
 }

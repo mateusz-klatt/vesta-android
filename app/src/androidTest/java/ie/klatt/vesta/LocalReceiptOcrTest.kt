@@ -5,16 +5,48 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
+import androidx.core.content.FileProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class LocalReceiptOcrTest {
+    @Test
+    fun keepsRestoredCameraUriAndReclaimsOnlyAbandonedCaptures() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        ReceiptScanner(context).use { scanner ->
+            val current = scanner.createCapture()
+            val captures = File(context.cacheDir, "receipt-captures")
+            val restored = File.createTempFile("receipt-", ".jpg", captures)
+            val abandoned = File.createTempFile("receipt-", ".jpg", captures)
+            val restoredUri = FileProvider.getUriForFile(
+                context,
+                context.packageName + ".receipt-captures",
+                restored,
+            )
+            try {
+                scanner.removeAbandonedCaptures(restoredUri)
+                assertFalse("An abandoned capture should be reclaimed", abandoned.exists())
+                assertTrue("The camera request restored by Android should survive", restored.exists())
+
+                scanner.removeAbandonedCaptures(pendingCapture = null)
+                assertTrue("The restored capture should remain active in this process", restored.exists())
+                checkNotNull(context.contentResolver.openInputStream(current)).close()
+            } finally {
+                scanner.deleteCapture(current)
+                scanner.deleteCapture(restoredUri)
+                abandoned.delete()
+            }
+        }
+    }
+
     @Test
     fun recognizesSyntheticReceiptThroughCaptureProvider() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext

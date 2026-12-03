@@ -2,7 +2,7 @@
 
 Vesta is the native Android client for [Hestia](https://github.com/mateusz-klatt/hestia), alongside [Vesta for iOS](https://github.com/mateusz-klatt/vesta).
 
-The Android 17 receipt pilot takes a photo or opens one from the system photo picker. A bundled Latin ML Kit model recognizes text locally, including Polish, and the app shows that text for inspection. Camera captures use the app cache and are removed after the scan or cancellation.
+The Android 17 receipt pilot takes a photo or opens one from the system photo picker. A bundled Latin ML Kit model recognizes text locally, including Polish, and the app shows that text for inspection. Temporary camera captures are removed after the scan or cancellation. The app also reclaims abandoned captures when it next opens after a process interruption.
 
 ## Build
 

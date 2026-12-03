@@ -32,6 +32,10 @@ internal class ReceiptScanViewModel(
     )
         private set
 
+    init {
+        scanner.removeAbandonedCaptures(savedState.get<String>(CameraUri)?.let(Uri::parse))
+    }
+
     fun prepareCamera(): Uri? {
         if (ui.isBusy) return null
         val uri = try {
