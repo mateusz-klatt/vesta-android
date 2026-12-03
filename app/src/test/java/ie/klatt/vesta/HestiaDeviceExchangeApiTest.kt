@@ -16,9 +16,12 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import okhttp3.MediaType
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
+import okhttp3.ResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import org.junit.Assert.assertEquals
@@ -297,6 +300,103 @@ class HestiaDeviceExchangeApiTest {
         }
         assertEquals(403, fails<HestiaDeviceRequestFailure> { api.revoke(credential()) }.status)
         assertEquals(8, transport.requests.size)
+    }
+
+    @Test
+    fun explicitDeviceDenialsFromTheSameJsonEndpointSettleUnpair() = runBlocking {
+        val device = credential()
+        val denied = listOf(
+            """{"ok":false,"error":"device_token_expired"}""",
+            """{"ok":false,"error":"device_token_revoked"}""",
+            """{"ok":false,"error":"device_token_invalid"}""",
+            """{"error":{"code":"device_token_invalid"}}""",
+        )
+        denied.forEach { payload ->
+            val transport = revocationTransport(401, payload.toResponseBody(JsonMediaType)) { request ->
+                assertEquals("POST", request.method)
+                assertEquals("https://hestia.example/api/budget/receipts/device-token/revoke", request.url.toString())
+                assertEquals("Bearer ${device.token}", request.header("Authorization"))
+                assertNull(request.header("Cookie"))
+                assertNull(request.header("X-Hestia-Contract-Version"))
+                assertEquals(Json.parseToJsonElement("""{"token_id":"$tokenId"}"""), request.jsonBody())
+                request
+            }
+            HestiaDeviceExchangeApi(transport).revoke(device)
+        }
+    }
+
+    @Test
+    fun unclassifiedDenialsAndMisframedHttpRepliesKeepTheirFailureStatus() = runBlocking {
+        val expired = """{"ok":false,"error":"device_token_expired"}"""
+        val ordinary = listOf(
+            "" to JsonMediaType,
+            expired to "text/html".toMediaType(),
+            """{"ok":false,"error":"auth_required"}""" to JsonMediaType,
+            """{"ok":true,"error":"device_token_expired"}""" to JsonMediaType,
+            """{"error":"device_token_expired"}""" to JsonMediaType,
+            """{"error":{"code":"device_token_expired"}""" to JsonMediaType,
+        )
+        ordinary.forEach { (payload, type) ->
+            val api = HestiaDeviceExchangeApi(revocationTransport(401, payload.toResponseBody(type)))
+            assertEquals(401, fails<HestiaDeviceRequestFailure> { api.revoke(credential()) }.status)
+        }
+        val otherOrigin = revocationTransport(401, expired.toResponseBody(JsonMediaType)) {
+            it.newBuilder().url("https://elsewhere.example/api/budget/receipts/device-token/revoke").build()
+        }
+        assertEquals(401, fails<HestiaDeviceRequestFailure> { HestiaDeviceExchangeApi(otherOrigin).revoke(credential()) }.status)
+        val forbidden = revocationTransport(403, expired.toResponseBody(JsonMediaType))
+        assertEquals(403, fails<HestiaDeviceRequestFailure> { HestiaDeviceExchangeApi(forbidden).revoke(credential()) }.status)
+
+        val oversized = expired + " ".repeat(4 * 1024)
+        val chunked = object : ResponseBody() {
+            private val bytes = Buffer().writeUtf8(oversized)
+            override fun contentType(): MediaType = JsonMediaType
+            override fun contentLength(): Long = -1
+            override fun source() = bytes
+        }
+        listOf(oversized.toResponseBody(JsonMediaType), chunked, byteArrayOf(0xff.toByte()).toResponseBody(JsonMediaType))
+            .forEach { body ->
+                val api = HestiaDeviceExchangeApi(revocationTransport(401, body))
+                assertEquals(401, fails<HestiaDeviceRequestFailure> { api.revoke(credential()) }.status)
+            }
+    }
+
+    @Test
+    fun ordinaryUnauthorizedRequestsKeepTheirStatusAndSuppressTheResponseBody() = runBlocking {
+        val body = """{"ok":false,"error":"device_token_expired"}"""
+        val requests = listOf(
+            HestiaRequest(origin, "GET", "/api/me/capabilities", session.bearerToken),
+            HestiaRequest(origin, "GET", "/api/me/capabilities", session.bearerToken, captureDeviceRevocationDenial = true),
+            HestiaRequest(origin, "POST", HestiaDeviceSelfRevokePath, credential().token),
+            HestiaRequest(origin, "POST", HestiaDeviceSelfRevokePath, captureDeviceRevocationDenial = true),
+        )
+        requests.forEach {
+            val transport = revocationTransport(401, body.toResponseBody(JsonMediaType))
+            val reply = transport.execute(it)
+            assertEquals(401, reply.status)
+            assertEquals("", reply.body)
+        }
+    }
+
+    private fun revocationTransport(
+        status: Int,
+        payload: ResponseBody,
+        responseRequest: (Request) -> Request = { it },
+    ): HttpsHestiaTransport {
+        val client = HttpsHestiaTransport.defaultClient.newBuilder().addInterceptor { chain ->
+            Response.Builder()
+                .request(responseRequest(chain.request()))
+                .protocol(Protocol.HTTP_1_1)
+                .code(status)
+                .message("Synthetic response")
+                .body(payload)
+                .build()
+        }.build()
+        return HttpsHestiaTransport(client)
+    }
+
+    private companion object {
+        val JsonMediaType = "application/json; charset=utf-8".toMediaType()
     }
 
     private fun features(budget: Boolean = true): HestiaResponse {

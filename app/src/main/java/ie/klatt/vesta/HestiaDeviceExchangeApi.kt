@@ -167,12 +167,15 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
         val body = buildJsonObject { put("token_id", credential.tokenId) }.toString()
         val response = transport.execute(
             HestiaRequest(
-                credential.origin, "POST", "/api/budget/receipts/device-token/revoke", credential.token, body,
+                credential.origin, "POST", HestiaDeviceSelfRevokePath, credential.token, body,
+                captureDeviceRevocationDenial = true,
             ),
         )
         currentCoroutineContext().ensureActive()
-        // The server's status settles revocation, including legacy empty acknowledgements.
-        if (response.status != HttpURLConnection.HTTP_OK) throw HestiaDeviceRequestFailure(response.status)
+        // A successful acknowledgment or an explicit denial of this device bearer settles revocation.
+        if (response.status != HttpURLConnection.HTTP_OK && !response.isTerminalRevocationDenial()) {
+            throw HestiaDeviceRequestFailure(response.status)
+        }
     }
 
     private suspend fun executeProbe(
@@ -195,6 +198,7 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
         private const val MaxResponseBytes = 32 * 1024
         private val ModernFeatures = setOf("capabilities", "device_exchange")
         private val MissingFeaturesStatuses = setOf(401, 403, 404, 405, 501)
+        private val TerminalRevocationCodes = setOf("device_token_expired", "device_token_revoked", "device_token_invalid")
 
         private suspend fun requireCurrent(session: HestiaSession, isCurrent: (HestiaSession) -> Boolean) {
             currentCoroutineContext().ensureActive()
@@ -216,6 +220,27 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
             } catch (_: SerializationException) {
                 invalidReply()
             }
+        }
+
+        private fun HestiaResponse.isTerminalRevocationDenial(): Boolean {
+            if (status != HttpURLConnection.HTTP_UNAUTHORIZED || body.length > HestiaDeviceRevocationDenialMaxBytes) {
+                return false
+            }
+            val reply = try {
+                Json.parseToJsonElement(body) as? JsonObject ?: return false
+            } catch (_: SerializationException) {
+                return false
+            }
+            val error = reply["error"]
+            val ok = reply["ok"]
+            val code = if (error is JsonObject && (ok == null || ok == JsonPrimitive(false))) {
+                error["code"].stringValue()
+            } else if (ok == JsonPrimitive(false)) {
+                error.stringValue()
+            } else {
+                null
+            }
+            return code in TerminalRevocationCodes
         }
     }
 }
