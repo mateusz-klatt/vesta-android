@@ -22,9 +22,10 @@ internal data class HestiaDevicePairingState(
     val canResetAttempt: Boolean = false,
     val canReviewReceipts: Boolean = false,
     val canSubmitReceipt: Boolean = false,
+    val canReadNativeBudget: Boolean = false,
 )
 
-internal class HestiaReceiptDeviceAccess(
+internal class HestiaPairedDeviceAccess(
     val credential: HestiaDeviceCredential,
     val authorization: HestiaDeviceAuthorization,
     val generation: Long,
@@ -89,15 +90,18 @@ internal class HestiaDevicePairingController(
         }
     }
 
-    fun receiptInboxAccess(): HestiaReceiptDeviceAccess? =
-        if (state.value.canReviewReceipts) binding?.receiptAccess() else null
+    fun receiptInboxAccess(): HestiaPairedDeviceAccess? =
+        if (state.value.canReviewReceipts) binding?.pairedAccess() else null
 
-    fun receiptSubmissionAccess(): HestiaReceiptDeviceAccess? =
-        if (state.value.canSubmitReceipt) binding?.receiptAccess() else null
+    fun receiptSubmissionAccess(): HestiaPairedDeviceAccess? =
+        if (state.value.canSubmitReceipt) binding?.pairedAccess() else null
+
+    fun nativeBudgetAccess(): HestiaPairedDeviceAccess? =
+        if (state.value.canReadNativeBudget) binding?.pairedAccess() else null
 
     fun pair() {
         val current = binding ?: return
-        val authorization = current.authorization?.takeIf { it.canAddReceipt } ?: return
+        val authorization = current.authorization?.takeIf { it.canPairDevice } ?: return
         if (!mutableState.value.canPair) return
         mutate(current) {
             // Acquire the lease without a cancellation gap that could leak the open lock.
@@ -127,7 +131,7 @@ internal class HestiaDevicePairingController(
         if (!mutableState.value.canResetAttempt || mutations.isNotEmpty()) return
         mutate(current) {
             val availability = store.availability()
-            if (binding !== current || current.authorization?.canAddReceipt != true) return@mutate
+            if (binding !== current || current.authorization?.canPairDevice != true) return@mutate
             if (availability == HestiaDeviceCredentialAvailability.Empty) {
                 attemptStore.clearIfIdle(current.session.origin, current.session.user, expected)
             } else {
@@ -319,7 +323,7 @@ internal class HestiaDevicePairingController(
         if (binding !== current) return
         val authorization = current.authorization ?: return
         val paired = current.ownedCredential != null
-        if (!paired && !authorization.canAddReceipt) {
+        if (!paired && !authorization.canPairDevice) {
             mutableState.value = HestiaDevicePairingState()
             return
         }
@@ -331,7 +335,7 @@ internal class HestiaDevicePairingController(
             is HestiaPairingAttemptRead.Pending -> HestiaDevicePairingProblem.ExchangeUncertain
         }
         val canRecover = current.problem == null || current.problem == HestiaDevicePairingProblem.RequestRejected
-        val receiptAccess = current.receiptAccess()
+        val deviceAccess = current.pairedAccess()
         mutableState.value = HestiaDevicePairingState(
             ui = HestiaDevicePairingUi(
                 status = status,
@@ -341,22 +345,24 @@ internal class HestiaDevicePairingController(
                 canPairAgain = false,
                 message = current.message,
                 accessGeneration = current.generation,
+                budgetOnly = !authorization.canAddReceipt && authorization.canReadBudget,
+                includesBudget = deviceAccess?.let { authorization.allowsBudget(it.credential) } == true,
             ),
-            canPair = authorization.canAddReceipt && !paired && !busy && !current.needsSignIn && problem == null,
+            canPair = authorization.canPairDevice && !paired && !busy && !current.needsSignIn && problem == null,
             problem = problem,
-            canResetAttempt = authorization.canAddReceipt && !paired && !busy && !current.needsSignIn &&
+            canResetAttempt = authorization.canPairDevice && !paired && !busy && !current.needsSignIn &&
                 canRecover && (current.attempt as? HestiaPairingAttemptRead.Pending)?.inFlight == false,
-            canReviewReceipts = receiptAccess?.grants?.containsAll(ReceiptReviewPermissions) == true,
-            canSubmitReceipt = receiptAccess != null,
+            canReviewReceipts = deviceAccess?.grants?.containsAll(ReceiptReviewPermissions) == true,
+            canSubmitReceipt = deviceAccess?.grants?.contains(ReceiptAdd) == true,
+            canReadNativeBudget = deviceAccess?.let { it.authorization.allowsBudget(it.credential) } == true,
         )
     }
 
-    private fun Binding.receiptAccess(): HestiaReceiptDeviceAccess? {
+    private fun Binding.pairedAccess(): HestiaPairedDeviceAccess? {
         if (key in mutations || needsSignIn || attempt != HestiaPairingAttemptRead.Missing) return null
         val credential = ownedCredential ?: return null
         val verifiedAuthorization = authorization ?: return null
-        if ("budget.receipts.add" !in verifiedAuthorization.receiptGrants(credential)) return null
-        return HestiaReceiptDeviceAccess(credential, verifiedAuthorization, generation)
+        return HestiaPairedDeviceAccess(credential, verifiedAuthorization, generation)
     }
 
     private class Binding(val session: HestiaSession, var generation: Long) {
@@ -373,14 +379,15 @@ internal class HestiaDevicePairingController(
 
         fun permits(candidate: HestiaDeviceCredential): Boolean =
             owns(candidate) && authorization?.let {
-                it.admits(candidate) && "budget.receipts.add" in it.receiptGrants(candidate)
+                it.admits(candidate) && (ReceiptAdd in it.receiptGrants(candidate) || it.allowsBudget(candidate))
             } == true
     }
 
     private data class CredentialScope(val origin: HestiaOrigin, val actor: String)
 
     private companion object {
-        val ReceiptReviewPermissions = setOf("budget.receipts.add", "budget.receipts.view", "budget.receipts.edit")
+        const val ReceiptAdd = "budget.receipts.add"
+        val ReceiptReviewPermissions = setOf(ReceiptAdd, "budget.receipts.view", "budget.receipts.edit")
     }
 }
 

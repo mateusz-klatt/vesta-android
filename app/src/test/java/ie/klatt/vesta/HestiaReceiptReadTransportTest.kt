@@ -91,6 +91,22 @@ class HestiaReceiptReadTransportTest {
         clients.forEach { assertEquals("", it.execute(request).body) }
     }
 
+    @Test
+    fun keepsTheLargerResponseBoundSpecificToAuthenticatedMonthlyBudget() = runBlocking {
+        val monthlyPath = "/api/budget/analytics/monthly-budget"
+        val budget = HestiaRequest(origin, "GET", monthlyPath, "fixture-device")
+        val large = " ".repeat(2 * 1024 * 1024) + "{}"
+        val client = transport { reply(it, body = large, status = 200) }
+        assertEquals(large.length, client.execute(budget).body.length)
+        val unrelated = HestiaRequest(origin, "GET", "/api/discovery", "fixture-device")
+        val failure = runCatching { client.execute(unrelated) }.exceptionOrNull() as HestiaFailure
+        assertEquals(HestiaFailureKind.InvalidResponse, failure.kind)
+
+        val tooLarge = transport { reply(it, body = " ".repeat(4 * 1024 * 1024) + "{}", status = 200) }
+        val budgetFailure = runCatching { tooLarge.execute(budget) }.exceptionOrNull() as HestiaFailure
+        assertEquals(HestiaFailureKind.InvalidResponse, budgetFailure.kind)
+    }
+
     private fun transport(response: (Request) -> Response): HestiaTransport {
         val client = HttpsHestiaTransport.defaultClient.newBuilder()
             .addInterceptor { response(it.request()) }

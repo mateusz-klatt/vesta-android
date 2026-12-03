@@ -36,6 +36,8 @@ internal data class HestiaDevicePairingUi(
     val canPairAgain: Boolean = true,
     @StringRes val message: Int? = null,
     val accessGeneration: Long = 0,
+    val budgetOnly: Boolean = false,
+    val includesBudget: Boolean = false,
 )
 
 @Composable
@@ -50,6 +52,7 @@ internal fun HestiaDevicePairingSection(
 ) {
     if (state == null) return
 
+    val title = if (state.budgetOnly) R.string.hestia_budget_title else R.string.hestia_pairing_receipts
     val paired = state.status == HestiaDevicePairingStatus.Paired
     val pairLabel = if (state.status == HestiaDevicePairingStatus.NotPaired) {
         R.string.hestia_pairing_pair_device
@@ -64,7 +67,7 @@ internal fun HestiaDevicePairingSection(
 
     Column(modifier.fillMaxWidth()) {
         Text(
-            stringResource(R.string.hestia_pairing_receipts),
+            stringResource(title),
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(horizontal = 24.dp).semantics { heading() },
         )
@@ -135,8 +138,8 @@ internal fun HestiaDevicePairingSection(
         val unpair = action == PairingDialog.Unpair
         AlertDialog(
             onDismissRequest = { dialog = null },
-            title = { Text(stringResource(R.string.hestia_pairing_receipts)) },
-            text = if (unpair) {
+            title = { Text(stringResource(title)) },
+            text = if (unpair && !state.includesBudget) {
                 { Text(stringResource(R.string.hestia_pairing_unpair_consequence)) }
             } else {
                 null
