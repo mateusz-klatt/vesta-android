@@ -73,6 +73,16 @@ class HestiaBudgetStoreTest {
         var status = 200
         var denials = 0
         val requests = mutableListOf<HestiaRequest>()
+        val transactionApi = HestiaBudgetTransactionsApi(HestiaTransport { request ->
+            requests += request
+            val currency = request.query["currency"] ?: "EUR"
+            HestiaResponse(status, """
+                {"transactions":[{"account_id":"fixture-account","entry_reference":"entry-1","amount":"25.125",
+                 "currency":"$currency","credit_debit_indicator":"DBIT",
+                 "effective":{"category_id":"fixture-category","kind":"expense"}}],
+                 "filtered_total":1,"next_cursor":null}
+            """.trimIndent())
+        })
         val store = HestiaBudgetStore(
             backgroundScope,
             HestiaBudgetApi(HestiaTransport { request ->
@@ -90,6 +100,7 @@ class HestiaBudgetStoreTest {
                      "category_spend":[{"category_id":"fixture-category","net_spending":"25.125"}]}
                 """.trimIndent())
             }),
+            transactionApi,
             { access },
             { denials++ },
         )
@@ -98,21 +109,29 @@ class HestiaBudgetStoreTest {
         val month = (store.ui.value?.content as HestiaBudgetContent.Loaded).monthly
         assertEquals(YearMonth.of(2030, 7), month.period)
         assertEquals(210, month.categories.single().colorHue)
+        assertEquals(1, store.transactions.ui.value?.transactions?.size)
+        store.openCategory(month.categories.single())
+        runCurrent()
+        assertEquals("fixture-category", requests.last().query["category_id"])
+        assertEquals(1, store.categoryTransactions.ui.value?.transactions?.size)
+        store.categoryTransactions.close()
+        assertEquals(1, store.transactions.ui.value?.transactions?.size)
         assertFalse(requireNotNull(store.ui.value).canGoNext)
         store.nextMonth()
         store.previousMonth()
         runCurrent()
-        assertEquals(mapOf("period" to "2030-06", "currency" to "EUR"), requests.last().query)
+        assertEquals(mapOf("period" to "2030-06", "currency" to "EUR"), requests.last { it.path == Monthly }.query)
         assertTrue(requireNotNull(store.ui.value).canGoNext)
         store.selectCurrency("PLN")
         runCurrent()
-        assertEquals(mapOf("period" to "2030-06", "currency" to "PLN"), requests.last().query)
+        assertEquals(mapOf("period" to "2030-06", "currency" to "PLN"), requests.last { it.path == Monthly }.query)
         assertTrue(requests.all { it.bearerToken == DeviceToken && it.origin == Origin })
 
         status = 403
         store.refresh()
         runCurrent()
         assertNull(store.ui.value)
+        assertNull(store.transactions.ui.value)
         assertEquals(1, denials)
         assertFalse(store.hasCurrentScope())
         status = 200
@@ -128,6 +147,7 @@ class HestiaBudgetStoreTest {
         val Origin = requireNotNull(HestiaOrigin.parse("https://budget.example.test"))
         val Session = HestiaSession(Origin, "fixture-owner", "fixture-installation")
         const val DeviceToken = "fixture-device"
+        const val Monthly = "/api/budget/analytics/monthly-budget"
         const val Features = """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"]}"""
         val Exchange = """
             {"token":"$DeviceToken","token_id":"test-slot","scope":"device","actor":"fixture-owner",

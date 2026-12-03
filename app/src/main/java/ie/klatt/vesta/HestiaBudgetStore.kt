@@ -3,6 +3,7 @@ package ie.klatt.vesta
 import androidx.annotation.MainThread
 import java.time.YearMonth
 import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,6 +14,7 @@ import kotlinx.coroutines.launch
 internal class HestiaBudgetStore(
     private val requests: CoroutineScope,
     private val api: HestiaBudgetApi,
+    transactionApi: HestiaBudgetTransactionsApi,
     private val currentAccess: () -> HestiaPairedDeviceAccess?,
     private val onDenied: () -> Unit,
 ) {
@@ -22,6 +24,8 @@ internal class HestiaBudgetStore(
     private var active: Active? = null
     private var request: Job? = null
     private var catalogRequest: Job? = null
+    val transactions = transactionStore(transactionApi)
+    val categoryTransactions = transactionStore(transactionApi)
 
     fun open() {
         val access = currentAccess() ?: return
@@ -43,7 +47,21 @@ internal class HestiaBudgetStore(
         active = null
         request?.cancel()
         catalogRequest?.cancel()
+        transactions.close()
+        categoryTransactions.close()
         mutableUi.value = null
+    }
+
+    fun openCategory(category: HestiaBudgetCategory) {
+        val monthly = monthly() ?: return
+        if (category.isOneOff || !hasCurrentScope() || category !in monthly.categories) return
+        categoryTransactions.open(
+            HestiaBudgetTransactionQuery(
+                monthly.period,
+                monthly.currency,
+                HestiaBudgetTransactionCategory(category.categoryId, category.name),
+            ),
+        )
     }
 
     fun previousMonth() = moveMonth(-1)
@@ -66,6 +84,11 @@ internal class HestiaBudgetStore(
     }
 
     fun refresh() {
+        refreshSummary()
+        transactions.refresh()
+    }
+
+    private fun refreshSummary() {
         val opened = active?.takeIf(::isCurrent) ?: return
         if (request?.isActive == true) return
         load(opened, opened.period, opened.currency, keepPrevious = true)
@@ -75,6 +98,10 @@ internal class HestiaBudgetStore(
     private fun load(opened: Active, period: YearMonth?, currency: String?, keepPrevious: Boolean = false) {
         opened.period = period
         opened.currency = currency
+        if (!keepPrevious) {
+            transactions.close()
+            categoryTransactions.close()
+        }
         val previous = mutableUi.value?.takeIf { keepPrevious && it.content is HestiaBudgetContent.Loaded }
         mutableUi.value = previous?.copy(isRefreshing = true) ?: HestiaBudgetUi()
         request = requests.launch {
@@ -89,6 +116,8 @@ internal class HestiaBudgetStore(
                     content = HestiaBudgetContent.Loaded(result.withCatalogHues(opened.hues)),
                     canGoNext = result.period < currentMonth,
                 )
+                val query = HestiaBudgetTransactionQuery(result.period, result.currency)
+                if (transactions.ui.value?.query != query) transactions.open(query)
             } catch (failure: HestiaBudgetFailure) {
                 if (!isCurrent(opened)) return@launch
                 if (!handleDenial(failure)) {
@@ -127,6 +156,22 @@ internal class HestiaBudgetStore(
 
     private fun monthly(): HestiaBudgetMonthly? =
         (mutableUi.value?.content as? HestiaBudgetContent.Loaded)?.monthly
+
+    private fun transactionStore(api: HestiaBudgetTransactionsApi) = HestiaBudgetTransactionsStore(
+        requests,
+        loader = HestiaBudgetTransactionLoader { query, cursor, current ->
+            val opened = active ?: throw CancellationException("Budget view closed")
+            api.transactions(opened.apiAccess, query.period, query.currency, query.category?.wireId, cursor) {
+                isCurrent(opened) && current()
+            }
+        },
+        isScopeCurrent = ::hasCurrentScope,
+        onDenied = {
+            close()
+            onDenied()
+        },
+        onLedgerChanged = { refreshSummary() },
+    )
 
     private fun isCurrent(opened: Active): Boolean {
         val latest = currentAccess() ?: return false
