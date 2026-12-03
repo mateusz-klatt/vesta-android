@@ -17,6 +17,7 @@ OPERATIONS = {
     "/api/budget/receipts/confirm": "post",
     "/api/budget/receipts/delete": "post",
     "/api/budget/analytics/monthly-budget": "get",
+    "/api/budget/analytics/categories": "get",
     "/api/auth/features": "get",
     "/api/budget/receipts/device-token/revoke": "post",
     "/api/calendars/instances": "get",

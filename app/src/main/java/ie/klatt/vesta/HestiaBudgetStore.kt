@@ -21,6 +21,7 @@ internal class HestiaBudgetStore(
 
     private var active: Active? = null
     private var request: Job? = null
+    private var catalogRequest: Job? = null
 
     fun open() {
         val access = currentAccess() ?: return
@@ -29,6 +30,7 @@ internal class HestiaBudgetStore(
         val opened = Active(access, apiAccess)
         active = opened
         load(opened, period = null, currency = null)
+        loadCategoryHues(opened)
     }
 
     fun bind() {
@@ -40,6 +42,7 @@ internal class HestiaBudgetStore(
     fun close() {
         active = null
         request?.cancel()
+        catalogRequest?.cancel()
         mutableUi.value = null
     }
 
@@ -66,6 +69,7 @@ internal class HestiaBudgetStore(
         val opened = active?.takeIf(::isCurrent) ?: return
         if (request?.isActive == true) return
         load(opened, opened.period, opened.currency, keepPrevious = true)
+        loadCategoryHues(opened)
     }
 
     private fun load(opened: Active, period: YearMonth?, currency: String?, keepPrevious: Boolean = false) {
@@ -79,22 +83,46 @@ internal class HestiaBudgetStore(
                 if (!isCurrent(opened)) return@launch
                 opened.period = result.period
                 opened.currency = result.currency
+                opened.latestMonth = result
                 val currentMonth = result.currentMonth ?: YearMonth.now(BudgetZone)
                 mutableUi.value = HestiaBudgetUi(
-                    content = HestiaBudgetContent.Loaded(result),
+                    content = HestiaBudgetContent.Loaded(result.withCatalogHues(opened.hues)),
                     canGoNext = result.period < currentMonth,
                 )
             } catch (failure: HestiaBudgetFailure) {
                 if (!isCurrent(opened)) return@launch
-                when (failure.kind) {
-                    HestiaBudgetFailureKind.Unauthorized, HestiaBudgetFailureKind.Forbidden -> {
-                        close()
-                        onDenied()
-                    }
-                    else -> mutableUi.value = HestiaBudgetUi(content = failure.budgetUi())
+                if (!handleDenial(failure)) {
+                    mutableUi.value = HestiaBudgetUi(content = failure.budgetUi())
                 }
             }
         }
+    }
+
+    private fun loadCategoryHues(opened: Active) {
+        catalogRequest?.cancel()
+        catalogRequest = requests.launch {
+            try {
+                val hues = api.categoryHues(opened.apiAccess) { isCurrent(opened) }
+                if (!isCurrent(opened)) return@launch
+                opened.hues = hues
+                val latest = opened.latestMonth ?: return@launch
+                val screen = mutableUi.value ?: return@launch
+                if (screen.content is HestiaBudgetContent.Loaded) {
+                    mutableUi.value = screen.copy(content = HestiaBudgetContent.Loaded(latest.withCatalogHues(hues)))
+                }
+            } catch (failure: HestiaBudgetFailure) {
+                if (isCurrent(opened)) handleDenial(failure)
+            }
+        }
+    }
+
+    private fun handleDenial(failure: HestiaBudgetFailure): Boolean {
+        if (failure.kind != HestiaBudgetFailureKind.Unauthorized && failure.kind != HestiaBudgetFailureKind.Forbidden) {
+            return false
+        }
+        close()
+        onDenied()
+        return true
     }
 
     private fun monthly(): HestiaBudgetMonthly? =
@@ -109,12 +137,20 @@ internal class HestiaBudgetStore(
     private class Active(val access: HestiaPairedDeviceAccess, val apiAccess: HestiaBudgetAccess) {
         var period: YearMonth? = null
         var currency: String? = null
+        var hues = emptyMap<String, Int>()
+        var latestMonth: HestiaBudgetMonthly? = null
     }
 
     private companion object {
         val BudgetZone = ZoneId.of("Europe/Warsaw")
     }
 }
+
+private fun HestiaBudgetMonthly.withCatalogHues(hues: Map<String, Int>): HestiaBudgetMonthly = copy(
+    categories = categories.map { category ->
+        category.copy(colorHue = hues[category.categoryId] ?: category.colorHue)
+    },
+)
 
 private fun HestiaBudgetFailure.budgetUi(): HestiaBudgetContent.Failed = when (kind) {
     HestiaBudgetFailureKind.Unavailable -> HestiaBudgetContent.Failed(

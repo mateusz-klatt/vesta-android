@@ -77,11 +77,17 @@ class HestiaBudgetStoreTest {
             backgroundScope,
             HestiaBudgetApi(HestiaTransport { request ->
                 requests += request
+                if (request.path == "/api/budget/analytics/categories") {
+                    return@HestiaTransport HestiaResponse(status, """
+                        {"categories":[{"id":"fixture-category","color_hue":210}]}
+                    """.trimIndent())
+                }
                 val period = request.query["period"] ?: "2030-07"
                 val currency = request.query["currency"] ?: "EUR"
                 HestiaResponse(status, """
                     {"period":"$period","current_month":"2030-07","currency":"$currency",
-                     "available_currencies":["EUR","PLN"],"summary":null,"pace":null,"category_spend":[]}
+                     "available_currencies":["EUR","PLN"],"summary":null,"pace":null,
+                     "category_spend":[{"category_id":"fixture-category","net_spending":"25.125"}]}
                 """.trimIndent())
             }),
             { access },
@@ -89,7 +95,9 @@ class HestiaBudgetStoreTest {
         )
         store.open()
         runCurrent()
-        assertEquals(YearMonth.of(2030, 7), (store.ui.value?.content as HestiaBudgetContent.Loaded).monthly.period)
+        val month = (store.ui.value?.content as HestiaBudgetContent.Loaded).monthly
+        assertEquals(YearMonth.of(2030, 7), month.period)
+        assertEquals(210, month.categories.single().colorHue)
         assertFalse(requireNotNull(store.ui.value).canGoNext)
         store.nextMonth()
         store.previousMonth()
