@@ -98,7 +98,7 @@ internal class HestiaConnectionViewModel(
             val writer = api.receiptSubmission(access) {
                 requestId == receiptSubmissionRequest && isCurrentReceiptAccess(access)
             }
-            submission.value = HestiaReceiptSubmissionSession(access, HestiaReceiptSubmissionStore(writer, text, source))
+            submission.value = HestiaReceiptSubmissionSession(access, HestiaReceiptSubmissionStore(writer, requests, text, source))
             submissionOpening.value = HestiaReceiptSubmissionOpening.Idle
         }
     }
