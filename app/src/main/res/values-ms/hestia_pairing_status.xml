@@ -3,4 +3,5 @@
     <string name="hestia_pairing_storage_problem">Pemasangan peranti ini tidak dapat dikemas kini.</string>
     <string name="hestia_pairing_occupied_problem">Peranti ini dipasangkan dengan akaun atau pelayan lain. Nyahpasangkannya di sana dahulu.</string>
     <string name="hestia_pairing_uncertain_problem">Peranti mungkin sudah dipasangkan. Semak peranti yang dipasangkan dalam Hestia sebelum mencuba lagi.</string>
+    <string name="hestia_pairing_rejected_problem">Hestia menolak pemasangan peranti ini.</string>
 </resources>

@@ -3,4 +3,5 @@
     <string name="hestia_pairing_storage_problem">Nu s-a putut actualiza asocierea pe acest dispozitiv.</string>
     <string name="hestia_pairing_occupied_problem">Acest dispozitiv este asociat cu alt cont sau server. Anulează mai întâi asocierea acolo.</string>
     <string name="hestia_pairing_uncertain_problem">Este posibil ca asocierea să se fi încheiat. Verifică dispozitivele asociate în Hestia înainte de a încerca din nou.</string>
+    <string name="hestia_pairing_rejected_problem">Hestia a respins asocierea acestui dispozitiv.</string>
 </resources>

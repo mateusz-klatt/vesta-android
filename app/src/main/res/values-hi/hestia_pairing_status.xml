@@ -3,4 +3,5 @@
     <string name="hestia_pairing_storage_problem">इस डिवाइस की पेयरिंग अपडेट नहीं हो सकी।</string>
     <string name="hestia_pairing_occupied_problem">यह डिवाइस किसी दूसरे खाते या सर्वर से पेयर है। पहले वहाँ से इसे अनपेयर करें।</string>
     <string name="hestia_pairing_uncertain_problem">हो सकता है पेयरिंग पूरी हो गई हो। दोबारा कोशिश करने से पहले Hestia में पेयर किए गए डिवाइस देखें।</string>
+    <string name="hestia_pairing_rejected_problem">Hestia ने इस डिवाइस की पेयरिंग अस्वीकार कर दी।</string>
 </resources>

@@ -3,4 +3,5 @@
     <string name="hestia_pairing_storage_problem">Δεν ήταν δυνατή η ενημέρωση της σύζευξης σε αυτή τη συσκευή.</string>
     <string name="hestia_pairing_occupied_problem">Αυτή η συσκευή έχει συζευχθεί με άλλον λογαριασμό ή διακομιστή. Καταργήστε πρώτα τη σύζευξη εκεί.</string>
     <string name="hestia_pairing_uncertain_problem">Η σύζευξη ενδέχεται να έχει ολοκληρωθεί. Ελέγξτε τις συζευγμένες συσκευές στο Hestia πριν δοκιμάσετε ξανά.</string>
+    <string name="hestia_pairing_rejected_problem">Το Hestia απέρριψε τη σύζευξη αυτής της συσκευής.</string>
 </resources>

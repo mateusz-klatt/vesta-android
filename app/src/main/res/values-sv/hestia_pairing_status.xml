@@ -3,4 +3,5 @@
     <string name="hestia_pairing_storage_problem">Det gick inte att uppdatera parkopplingen på den här enheten.</string>
     <string name="hestia_pairing_occupied_problem">Den här enheten är parkopplad med ett annat konto eller en annan server. Ta först bort parkopplingen där.</string>
     <string name="hestia_pairing_uncertain_problem">Parkopplingen kan ha slutförts. Kontrollera de parkopplade enheterna i Hestia innan du försöker igen.</string>
+    <string name="hestia_pairing_rejected_problem">Hestia avvisade parkopplingen av den här enheten.</string>
 </resources>

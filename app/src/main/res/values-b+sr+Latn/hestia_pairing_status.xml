@@ -3,4 +3,5 @@
     <string name="hestia_pairing_storage_problem">Nije moguće ažurirati uparivanje na ovom uređaju.</string>
     <string name="hestia_pairing_occupied_problem">Ovaj uređaj je uparen sa drugim nalogom ili serverom. Prvo ga tamo raspari.</string>
     <string name="hestia_pairing_uncertain_problem">Uparivanje je možda završeno. Pre novog pokušaja proveri uparene uređaje u Hestiji.</string>
+    <string name="hestia_pairing_rejected_problem">Hestia je odbila uparivanje ovog uređaja.</string>
 </resources>

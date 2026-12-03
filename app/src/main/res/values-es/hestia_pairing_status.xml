@@ -3,4 +3,5 @@
     <string name="hestia_pairing_storage_problem">No se pudo actualizar el enlace en este dispositivo.</string>
     <string name="hestia_pairing_occupied_problem">Este dispositivo está enlazado a otra cuenta o a otro servidor. Desenlázalo allí primero.</string>
     <string name="hestia_pairing_uncertain_problem">Es posible que el enlace se haya completado. Revisa los dispositivos enlazados en Hestia antes de volver a intentarlo.</string>
+    <string name="hestia_pairing_rejected_problem">Hestia rechazó el enlace de este dispositivo.</string>
 </resources>

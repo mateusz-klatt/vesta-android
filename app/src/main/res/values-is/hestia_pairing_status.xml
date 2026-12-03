@@ -3,4 +3,5 @@
     <string name="hestia_pairing_storage_problem">Ekki tókst að uppfæra pörun á þessu tæki.</string>
     <string name="hestia_pairing_occupied_problem">Þetta tæki er parað við annan reikning eða netþjón. Afparaðu það þar fyrst.</string>
     <string name="hestia_pairing_uncertain_problem">Pöruninni gæti verið lokið. Athugaðu pöruð tæki í Hestia áður en þú reynir aftur.</string>
+    <string name="hestia_pairing_rejected_problem">Hestia hafnaði pörun þessa tækis.</string>
 </resources>

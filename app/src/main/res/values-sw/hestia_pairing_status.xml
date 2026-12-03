@@ -3,4 +3,5 @@
     <string name="hestia_pairing_storage_problem">Imeshindwa kusasisha uoanishaji kwenye kifaa hiki.</string>
     <string name="hestia_pairing_occupied_problem">Kifaa hiki kimeoanishwa na akaunti au seva nyingine. Ondoa uoanishaji wake huko kwanza.</string>
     <string name="hestia_pairing_uncertain_problem">Huenda uoanishaji umekamilika. Angalia vifaa vilivyooanishwa katika Hestia kabla ya kujaribu tena.</string>
+    <string name="hestia_pairing_rejected_problem">Hestia imekataa kuoanisha kifaa hiki.</string>
 </resources>
