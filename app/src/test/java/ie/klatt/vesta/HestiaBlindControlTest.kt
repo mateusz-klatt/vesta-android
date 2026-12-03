@@ -144,7 +144,7 @@ class HestiaBlindControlTest {
     }
 
     private fun HestiaConnectionViewModel.blindLevel(): Int? =
-        (ui.value.page as HestiaConnectionPage.Home).summary.rooms.single().devices.first().blindLevel
+        requireNotNull((ui.value.page as HestiaConnectionPage.Home).summary).rooms.single().devices.first().blindLevel
 
     private fun json(body: String) = Json.parseToJsonElement(body).jsonObject
 

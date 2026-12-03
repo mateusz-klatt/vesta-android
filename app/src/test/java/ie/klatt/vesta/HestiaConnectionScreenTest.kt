@@ -168,6 +168,82 @@ class HestiaConnectionScreenTest {
     }
 
     @Test
+    fun signedInWithoutRoomsCanOpenCalendarAndSettingsAndRefreshRoomAccess() {
+        var discovery = HestiaResponse(403)
+        var streamsOpened = 0
+        var streamsClosed = 0
+        val source = HestiaEventSource { _, bearer ->
+            assertEquals("fake-session-token", bearer)
+            flow {
+                streamsOpened++
+                try {
+                    awaitCancellation()
+                } finally {
+                    streamsClosed++
+                }
+            }
+        }
+        showScreen(
+            features = HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","calendar_instances"]}"""),
+            events = source,
+        ) { request ->
+            when (request.path) {
+                "/api/whoami" -> if (request.bearerToken == null) HestiaResponse(401)
+                    else HestiaResponse(200, """{"user":"viewer","role":"viewer"}""")
+                "/api/login" -> HestiaResponse(200, """{"ok":true,"user":"viewer","token":"fake-session-token"}""")
+                "/api/discovery" -> discovery
+                "/api/me/capabilities" ->
+                    HestiaResponse(200, """{"user":"viewer","installation_permissions":["calendar.view"]}""")
+                "/api/calendars/instances" ->
+                    HestiaResponse(200, """{"enabled":true,"groups":[],"truncated":false,"instances":[]}""")
+                else -> error("Unexpected route ${request.path}")
+            }
+        }
+
+        enterServer()
+        node(R.string.hestia_connect).performClick()
+        field(R.string.hestia_username).performTextInput("viewer")
+        field(R.string.hestia_password).performTextInput("fake-password")
+        node(R.string.hestia_sign_in).performClick()
+        node(R.string.hestia_signed_in_as, "viewer").assertIsDisplayed()
+        node(R.string.hestia_no_room_access).assertIsDisplayed()
+        node(R.string.hestia_summary).assertDoesNotExist()
+        compose.runOnIdle { assertEquals(0, streamsOpened) }
+
+        node(R.string.hestia_calendar_open).performClick()
+        node(R.string.hestia_calendar_empty).assertIsDisplayed()
+        node(R.string.display_settings_done).performClick()
+        node(R.string.display_settings_title).performClick()
+        node(R.string.hestia_sign_out).performScrollTo().assertIsDisplayed()
+        node(R.string.display_settings_done).performClick()
+
+        compose.runOnIdle {
+            discovery = HestiaResponse(200, """
+                {"summary":{"total":1,"confirmed":1,"unknown":0},
+                 "devices":{"7":{"name":"Fixture light","type":"light","switch":false,"endpoints":null}}}
+            """.trimIndent())
+        }
+        node(R.string.hestia_refresh_home).performClick()
+        node(R.string.hestia_device_total, 1).assertIsDisplayed()
+        node(R.string.hestia_scene_all_lights).performScrollTo().assertIsDisplayed()
+        node(R.string.hestia_no_room_access).assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(1, streamsOpened)
+            discovery = HestiaResponse(403)
+        }
+        node(R.string.hestia_refresh_home).performScrollTo().performClick()
+        node(R.string.hestia_no_room_access).assertIsDisplayed()
+        node(R.string.hestia_device_total, 1).assertDoesNotExist()
+        node(R.string.hestia_scene_all_lights).assertDoesNotExist()
+        node(R.string.hestia_calendar_open).assertIsDisplayed()
+        compose.runOnIdle {
+            assertEquals(1, streamsClosed)
+            assertTrue(requests.none { it.path in setOf("/api/logout", "/api/control", "/api/scene") })
+            assertTrue(requests.filter { it.path == "/api/discovery" }.all { it.bearerToken == "fake-session-token" })
+        }
+    }
+
+    @Test
     fun rendersRoomLabelsAndRefreshesWithNoLiveEvents() {
         var refreshes = 0
         showScreen { request ->
@@ -277,15 +353,19 @@ class HestiaConnectionScreenTest {
         compose.onNode(hasText("Desk light") and isToggleable()).assertIsOff()
     }
 
-    private fun showScreen(reply: suspend (HestiaRequest) -> HestiaResponse) {
+    private fun showScreen(
+        features: HestiaResponse = HestiaResponse(404),
+        events: HestiaEventSource = HestiaEventSource { _, _ -> flow { awaitCancellation() } },
+        reply: suspend (HestiaRequest) -> HestiaResponse,
+    ) {
         val api = HestiaApi(HestiaTransport {
             if (it.path == "/api/auth/features") {
-                HestiaResponse(404)
+                features
             } else {
                 requests += it
                 reply(it)
             }
-        }, HestiaEventSource { _, _ -> flow { awaitCancellation() } })
+        }, events)
         val viewModel = HestiaConnectionViewModel(api, requestScope)
         compose.setContent {
             MaterialTheme { HestiaConnectionScreen(viewModel, onReceipts = {}) }

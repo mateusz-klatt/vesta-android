@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -74,7 +75,7 @@ class HestiaConnectionViewModelTest {
     }
 
     @Test
-    fun forbiddenDiscoveryStaysOnSignInAndClosesTheCandidateSession() = runTest {
+    fun forbiddenDiscoveryKeepsTheVerifiedSessionWithoutRoomData() = runTest {
         val requests = mutableListOf<HestiaRequest>()
         val api = HestiaApi(HestiaTransport { request ->
             requests += request
@@ -98,21 +99,43 @@ class HestiaConnectionViewModelTest {
         model.signIn("viewer", "fake-password")
         runCurrent()
 
-        assertEquals(
-            HestiaConnectionUi(
-                address = first.address,
-                page = HestiaConnectionPage.SignIn(first),
-                message = R.string.hestia_forbidden,
-            ),
-            model.ui.value,
-        )
-        val logout = requests.single { it.path == "/api/logout" }
-        assertEquals(first, logout.origin)
-        assertEquals("fake-session-token", logout.bearerToken)
+        val page = model.ui.value.page as HestiaConnectionPage.Home
+        assertEquals(HestiaIdentity.User("viewer", HestiaRole.Viewer), page.identity)
+        assertNull(page.summary)
+        assertNull(model.ui.value.message)
+        assertFalse(requests.any { it.path == "/api/logout" })
 
         model.changeServer()
         runCurrent()
-        assertEquals(1, requests.count { it.path == "/api/logout" })
+        val logout = requests.single { it.path == "/api/logout" }
+        assertEquals(first, logout.origin)
+        assertEquals("fake-session-token", logout.bearerToken)
+    }
+
+    @Test
+    fun wrongIdentityStillClosesTheCandidateBeforeAnyDiscovery() = runTest {
+        val requests = mutableListOf<HestiaRequest>()
+        val api = HestiaApi(HestiaTransport { request ->
+            requests += request
+            when (request.path) {
+                "/api/whoami" -> if (request.bearerToken == null) HestiaResponse(401)
+                    else HestiaResponse(200, """{"user":"other-fixture","role":"viewer"}""")
+                "/api/login" -> loginReply
+                "/api/logout" -> HestiaResponse(200, """{"ok":true}""")
+                else -> error("Unexpected request")
+            }
+        })
+        val model = HestiaConnectionViewModel(api, requestScope = backgroundScope)
+        model.editAddress(first.address)
+        model.connect()
+        runCurrent()
+        model.signIn("viewer", "fake-password")
+        runCurrent()
+
+        assertEquals(HestiaConnectionPage.SignIn(first), model.ui.value.page)
+        assertEquals(R.string.hestia_invalid_response, model.ui.value.message)
+        assertTrue(requests.none { it.path == "/api/discovery" })
+        assertEquals("fake-session-token", requests.single { it.path == "/api/logout" }.bearerToken)
     }
 
     @Test

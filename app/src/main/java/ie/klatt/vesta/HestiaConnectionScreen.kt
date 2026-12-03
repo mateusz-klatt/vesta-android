@@ -70,7 +70,11 @@ internal fun HestiaConnectionScreen(
         LaunchedEffect(lifecycle, home.origin, home.identity, viewModel) {
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.refreshCalendarBinding()
-                viewModel.watchHome()
+            }
+        }
+        if (home.summary != null) {
+            LaunchedEffect(lifecycle, home.origin, home.identity, viewModel) {
+                lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.watchHome() }
             }
         }
         calendar.agenda?.let { agenda ->
@@ -161,15 +165,18 @@ internal fun HestiaConnectionScreen(
                         TextButton(onClick = viewModel::refreshHome, enabled = !state.isBusy) {
                             Text(stringResource(R.string.hestia_refresh_home))
                         }
-                        val controlEnabled = page.identity.allowsSwitchControl && !state.switchControlDenied && !state.isBusy
-                        HestiaHomeScenes(page.summary, enabled = controlEnabled, onScene = viewModel::runScene)
-                        key(page.origin) {
-                            HomeRooms(
-                                rooms = page.summary.rooms,
-                                controlEnabled = controlEnabled,
-                                onSwitch = viewModel::setSwitch,
-                                onBlindPosition = viewModel::setBlindPosition,
-                            )
+                        page.summary?.let { summary ->
+                            val controlEnabled = page.identity.allowsSwitchControl &&
+                                !state.switchControlDenied && !state.isBusy
+                            HestiaHomeScenes(summary, enabled = controlEnabled, onScene = viewModel::runScene)
+                            key(page.origin) {
+                                HomeRooms(
+                                    rooms = summary.rooms,
+                                    controlEnabled = controlEnabled,
+                                    onSwitch = viewModel::setSwitch,
+                                    onBlindPosition = viewModel::setBlindPosition,
+                                )
+                            }
                         }
                     }
                 }
@@ -233,11 +240,16 @@ private fun HomeSummary(page: HestiaConnectionPage.Home) {
             stringResource(R.string.hestia_auth_off)
         },
     )
-    Text(stringResource(R.string.hestia_summary), style = MaterialTheme.typography.titleLarge)
-    Text(stringResource(R.string.hestia_device_total, page.summary.total))
-    Text(stringResource(R.string.hestia_confirmed, page.summary.confirmed))
-    Text(stringResource(R.string.hestia_unknown, page.summary.unknown))
-    page.summary.mode?.let { Text(stringResource(R.string.hestia_mode, it)) }
+    val summary = page.summary
+    if (summary == null) {
+        Text(stringResource(R.string.hestia_no_room_access))
+    } else {
+        Text(stringResource(R.string.hestia_summary), style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.hestia_device_total, summary.total))
+        Text(stringResource(R.string.hestia_confirmed, summary.confirmed))
+        Text(stringResource(R.string.hestia_unknown, summary.unknown))
+        summary.mode?.let { Text(stringResource(R.string.hestia_mode, it)) }
+    }
 }
 
 @Composable
