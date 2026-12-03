@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_rooms">Dhoma</string>
+    <string name="hestia_no_room">Pa dhomë</string>
+    <string name="hestia_node">Nyja %1$s</string>
+    <string name="hestia_refresh_home">Rifresko</string>
+</resources>

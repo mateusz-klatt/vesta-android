@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_rooms">Odalar</string>
+    <string name="hestia_no_room">Oda yok</string>
+    <string name="hestia_node">Düğüm %1$s</string>
+    <string name="hestia_refresh_home">Yenile</string>
+</resources>

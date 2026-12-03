@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_rooms">Seomraí</string>
+    <string name="hestia_no_room">Gan seomra</string>
+    <string name="hestia_node">Nód %1$s</string>
+    <string name="hestia_refresh_home">Athnuaigh</string>
+</resources>

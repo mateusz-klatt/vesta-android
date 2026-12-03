@@ -3,6 +3,7 @@ package ie.klatt.vesta
 import ie.klatt.vesta.generated.hestia.LoginRequest
 import ie.klatt.vesta.generated.hestia.LoginSuccess
 import java.net.HttpURLConnection
+import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -30,13 +31,17 @@ internal data class HestiaHomeSummary(
     val confirmed: Int,
     val unknown: Int,
     val mode: String?,
+    val rooms: List<HestiaRoom> = emptyList(),
 )
 
 internal enum class HestiaFailureKind { Unauthorized, Forbidden, Redirect, Network, InvalidResponse }
 
 internal class HestiaFailure(val kind: HestiaFailureKind) : Exception(kind.name)
 
-internal class HestiaApi(private val transport: HestiaTransport = HttpsHestiaTransport()) {
+internal class HestiaApi(
+    private val transport: HestiaTransport = HttpsHestiaTransport(),
+    private val eventSource: HestiaEventSource = HttpsHestiaEventSource(),
+) {
     suspend fun whoami(origin: HestiaOrigin, session: HestiaSession? = null): HestiaIdentity {
         val response = transport.execute(HestiaRequest(origin, "GET", "/api/whoami", session.tokenFor(origin)))
         if (response.status == HttpURLConnection.HTTP_UNAUTHORIZED && session == null) {
@@ -86,6 +91,7 @@ internal class HestiaApi(private val transport: HestiaTransport = HttpsHestiaTra
             confirmed = summary.counter("confirmed"),
             unknown = summary.counter("unknown"),
             mode = snapshot.string("mode"),
+            rooms = snapshot.hestiaRooms(),
         )
     }
 
@@ -95,6 +101,9 @@ internal class HestiaApi(private val transport: HestiaTransport = HttpsHestiaTra
         ).json()
         if (!reply.isOk()) throw HestiaFailure(HestiaFailureKind.InvalidResponse)
     }
+
+    fun updates(origin: HestiaOrigin, session: HestiaSession?): Flow<Unit> =
+        eventSource.updates(origin, session.tokenFor(origin))
 
     private fun HestiaSession?.tokenFor(origin: HestiaOrigin): String? {
         if (this != null && this.origin != origin) throw HestiaFailure(HestiaFailureKind.Unauthorized)

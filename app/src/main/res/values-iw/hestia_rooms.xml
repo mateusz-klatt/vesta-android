@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_rooms">חדרים</string>
+    <string name="hestia_no_room">ללא חדר</string>
+    <string name="hestia_node">צומת %1$s</string>
+    <string name="hestia_refresh_home">רענן</string>
+</resources>

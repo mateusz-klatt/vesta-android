@@ -16,7 +16,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.flow
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -158,11 +160,43 @@ class HestiaConnectionScreenTest {
         }
     }
 
+    @Test
+    fun rendersRoomLabelsAndRefreshesWithNoLiveEvents() {
+        var refreshes = 0
+        showScreen { request ->
+            when (request.path) {
+                "/api/whoami" -> HestiaResponse(200, """{"user":null,"role":null}""")
+                "/api/discovery" -> {
+                    val device = if (++refreshes == 1) "Desk light" else "Window light"
+                    HestiaResponse(200, """
+                        {
+                            "summary":{"total":2,"confirmed":2,"unknown":0},
+                            "devices":{"8":{"room":"Study","name":"$device"},"7":{}}
+                        }
+                    """.trimIndent())
+                }
+                else -> error("Unexpected route ${request.path}")
+            }
+        }
+
+        enterServer()
+        node(R.string.hestia_connect).performClick()
+        node(R.string.hestia_rooms).assertIsDisplayed()
+        node(R.string.hestia_no_room).assertIsDisplayed()
+        node(R.string.hestia_node, "7").assertIsDisplayed()
+        compose.onNodeWithText("Study").assertIsDisplayed()
+        compose.onNodeWithText("Desk light").assertIsDisplayed()
+
+        node(R.string.hestia_refresh_home).performClick()
+        compose.onNodeWithText("Desk light").assertDoesNotExist()
+        compose.onNodeWithText("Window light").assertIsDisplayed()
+    }
+
     private fun showScreen(reply: suspend (HestiaRequest) -> HestiaResponse) {
         val api = HestiaApi(HestiaTransport {
             requests += it
             reply(it)
-        })
+        }, HestiaEventSource { _, _ -> flow { awaitCancellation() } })
         val viewModel = HestiaConnectionViewModel(api, requestScope)
         compose.setContent {
             MaterialTheme { HestiaConnectionScreen(viewModel, onReceipts = {}) }

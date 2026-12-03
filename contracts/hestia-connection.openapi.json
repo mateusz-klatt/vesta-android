@@ -1,6 +1,34 @@
 {
   "components": {
     "schemas": {
+      "ActivityEvent": {
+        "description": "Heatmap row-flash on every decoded frame with a node; `scene` rides only a function-button frame.",
+        "properties": {
+          "node": {
+            "title": "Node",
+            "type": "integer"
+          },
+          "scene": {
+            "$ref": "#/components/schemas/Scene"
+          },
+          "ts": {
+            "title": "Ts",
+            "type": "number"
+          },
+          "type": {
+            "const": "activity",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "node",
+          "ts"
+        ],
+        "title": "ActivityEvent",
+        "type": "object"
+      },
       "ControlError": {
         "description": "The 400 (malformed) / 503 (device unavailable) body: ``ok`` false + a human error string.",
         "properties": {
@@ -244,6 +272,137 @@
         "title": "DeviceInfo",
         "type": "object"
       },
+      "DeviceStatePatch": {
+        "description": "A partial of DeviceInfo — exactly the live-state keys a frame can change (State.apply's `changed`\nmap, after `scene` is popped). Discovery-side fields (power/type/confidence/battery/last_seen) never\nride a `state` event — they arrive via a discovery_changed refetch.",
+        "properties": {
+          "door": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Door"
+          },
+          "endpoints": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "boolean"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endpoints"
+          },
+          "energy_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Energy Kwh"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "motion": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motion"
+          },
+          "power_w": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Power W"
+          },
+          "setpoint": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setpoint"
+          },
+          "switch": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Switch"
+          },
+          "temperature": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature"
+          },
+          "thermostat_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thermostat On"
+          },
+          "voltage_v": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voltage V"
+          }
+        },
+        "title": "DeviceStatePatch",
+        "type": "object"
+      },
       "Discovery": {
         "description": "``GET /api/discovery`` — the whole dashboard snapshot. Every key is always present; ``klima_state``\nis null until an A/C IR command is seen, ``env_override`` is null unless ``HESTIA_MODE`` pins the mode.",
         "properties": {
@@ -316,6 +475,21 @@
           "env_override"
         ],
         "title": "Discovery",
+        "type": "object"
+      },
+      "DiscoveryChangedEvent": {
+        "description": "Re-fetch GET /api/discovery (identity/name/classifier change). No payload.",
+        "properties": {
+          "type": {
+            "const": "discovery_changed",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "DiscoveryChangedEvent",
         "type": "object"
       },
       "Globals": {
@@ -421,6 +595,119 @@
         "title": "Globals",
         "type": "object"
       },
+      "GlobalsEvent": {
+        "properties": {
+          "fields": {
+            "$ref": "#/components/schemas/GlobalsPatch"
+          },
+          "type": {
+            "const": "globals",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "fields"
+        ],
+        "title": "GlobalsEvent",
+        "type": "object"
+      },
+      "GlobalsPatch": {
+        "description": "A partial of Globals — the changed global field(s) in a `globals` event (2 keys for the niania /\nOpen-Meteo poll: value + its `*_ts`; up to 4 for a 433 reading: temp, humidity, ts, battery).",
+        "properties": {
+          "crib_battery_ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crib Battery Ok"
+          },
+          "crib_humidity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crib Humidity"
+          },
+          "crib_temp": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crib Temp"
+          },
+          "crib_temp_ts": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crib Temp Ts"
+          },
+          "outdoor_battery_ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outdoor Battery Ok"
+          },
+          "outdoor_humidity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outdoor Humidity"
+          },
+          "outdoor_temp": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outdoor Temp"
+          },
+          "outdoor_temp_ts": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outdoor Temp Ts"
+          }
+        },
+        "title": "GlobalsPatch",
+        "type": "object"
+      },
       "IrButton": {
         "description": "A configured one-tap IR button (``HESTIA_IR_BUTTONS``) → transmits a saved Flipper signal.",
         "properties": {
@@ -483,6 +770,24 @@
         "title": "Klima",
         "type": "object"
       },
+      "KlimaEvent": {
+        "properties": {
+          "klima": {
+            "$ref": "#/components/schemas/KlimaState"
+          },
+          "type": {
+            "const": "klima",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "klima"
+        ],
+        "title": "KlimaEvent",
+        "type": "object"
+      },
       "KlimaState": {
         "description": "The A/C state derived from IR traffic (``state``): power + optional mode/target.",
         "properties": {
@@ -520,6 +825,36 @@
         ],
         "title": "KlimaState",
         "type": "object"
+      },
+      "LiveEvent": {
+        "description": "One Server-Sent-Events frame (the JSON after `data:`).",
+        "discriminator": {
+          "mapping": {
+            "activity": "#/components/schemas/ActivityEvent",
+            "discovery_changed": "#/components/schemas/DiscoveryChangedEvent",
+            "globals": "#/components/schemas/GlobalsEvent",
+            "klima": "#/components/schemas/KlimaEvent",
+            "state": "#/components/schemas/StateEvent"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/DiscoveryChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/StateEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ActivityEvent"
+          },
+          {
+            "$ref": "#/components/schemas/GlobalsEvent"
+          },
+          {
+            "$ref": "#/components/schemas/KlimaEvent"
+          }
+        ]
       },
       "LoginRequest": {
         "additionalProperties": false,
@@ -655,6 +990,52 @@
         "title": "RuleVocab",
         "type": "object"
       },
+      "Scene": {
+        "description": "A function-button press riding an `activity` event. `kind` distinguishes the two frame types.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "scene",
+              "central"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind"
+        ],
+        "title": "Scene",
+        "type": "object"
+      },
+      "StateEvent": {
+        "properties": {
+          "fields": {
+            "$ref": "#/components/schemas/DeviceStatePatch"
+          },
+          "node": {
+            "title": "Node",
+            "type": "integer"
+          },
+          "type": {
+            "const": "state",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "node",
+          "fields"
+        ],
+        "title": "StateEvent",
+        "type": "object"
+      },
       "Summary": {
         "description": "Discovery roster counters (``web._summary``).",
         "properties": {
@@ -759,6 +1140,59 @@
           }
         },
         "summary": "The full dashboard snapshot (devices + globals + klima + rule grammar)",
+        "x-required-permission": "ioc.view",
+        "x-required-role": "viewer"
+      }
+    },
+    "/api/events": {
+      "get": {
+        "description": "Requires the viewer role. An unbounded text/event-stream; each `data:` frame is one LiveEvent. `:`-comment keepalives carry no data. Browser/native clients auto-reconnect (the stream closes on a max-lifetime deadline).",
+        "operationId": "events",
+        "parameters": [
+          {
+            "description": "Negotiate crib_humidity and opt-in crib_battery_ok (present only when HESTIA_RTL433_BATTERY_WARN is enabled) on Globals / GlobalsPatch starting at 0.62.0. Earlier versions or an omitted version omit those keys entirely.",
+            "in": "header",
+            "name": "X-Hestia-Contract-Version",
+            "required": false,
+            "schema": {
+              "pattern": "^0\\.(0|[1-9][0-9]{0,2})\\.(0|[1-9][0-9]{0,2})$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Negotiate crib_humidity and opt-in crib_battery_ok (present only when HESTIA_RTL433_BATTERY_WARN is enabled) on Globals / GlobalsPatch starting at 0.62.0. Earlier versions or an omitted version omit those keys entirely.",
+            "in": "query",
+            "name": "contract_version",
+            "required": false,
+            "schema": {
+              "pattern": "^0\\.(0|[1-9][0-9]{0,2})\\.(0|[1-9][0-9]{0,2})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveEvent"
+                }
+              }
+            },
+            "description": "the event stream (one LiveEvent per data frame)"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlError"
+                }
+              }
+            },
+            "description": "invalid contract version"
+          }
+        },
+        "summary": "Live updates (Server-Sent Events)",
         "x-required-permission": "ioc.view",
         "x-required-role": "viewer"
       }

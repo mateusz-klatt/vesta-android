@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_rooms">Սենյակներ</string>
+    <string name="hestia_no_room">Սենյակ չկա</string>
+    <string name="hestia_node">Հանգույց %1$s</string>
+    <string name="hestia_refresh_home">Թարմացնել</string>
+</resources>
