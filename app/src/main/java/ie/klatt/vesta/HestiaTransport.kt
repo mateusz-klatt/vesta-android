@@ -75,9 +75,12 @@ internal class HttpsHestiaTransport(
         val captureReceiptReadError = request.bearerToken != null && request.contractVersion != null &&
             (request.method == "POST" && request.path == "/api/budget/receipts/list" ||
                 request.method == "GET" && request.path == "/api/budget/receipts/detail")
+        val captureReceiptDeleteError = request.method == "POST" && request.path == "/api/budget/receipts/delete" &&
+            request.query.isEmpty() && request.bearerToken != null && request.body != null
         val capturedErrors = when {
             captureDenial -> DeviceRevocationErrors
             captureReceiptReadError -> ReceiptReadErrors
+            captureReceiptDeleteError -> ReceiptDeleteErrors
             else -> emptySet()
         }
         return try {
@@ -171,6 +174,7 @@ internal class HttpsHestiaTransport(
         private const val MaxJsonErrorBytes = HestiaDeviceRevocationDenialMaxBytes
         private val DeviceRevocationErrors = setOf(HttpURLConnection.HTTP_UNAUTHORIZED)
         private val ReceiptReadErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_NOT_FOUND)
+        private val ReceiptDeleteErrors = setOf(HttpURLConnection.HTTP_NOT_FOUND)
         private val JsonMediaType = "application/json".toMediaType()
         private val EmptyRequestBody = OneShotBody(ByteArray(0), null)
         internal val defaultClient = OkHttpClient.Builder()

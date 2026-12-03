@@ -43,6 +43,27 @@ class HestiaReceiptReadTransportTest {
     }
 
     @Test
+    fun preservesTheMissingDraftCodeOnlyOnTheBoundedReceiptDeleteRoute() = runBlocking {
+        val missing = """{"ok":false,"error":"budget_receipt_not_found"}"""
+        val client = transport { reply(it, body = missing, status = 404) }
+        val deletePath = "/api/budget/receipts/delete"
+        val request = HestiaRequest(origin, "POST", deletePath, "hdt_fixture", body = "{}")
+        val response = client.execute(request)
+        assertEquals(404, response.status)
+        assertEquals(missing, response.body)
+        val untrusted = listOf(
+            HestiaRequest(origin, "POST", deletePath, body = "{}"),
+            HestiaRequest(origin, "POST", deletePath, "hdt_fixture", body = "{}", query = mapOf("id" to "fixture")),
+            HestiaRequest(origin, "POST", "/api/budget/receipts/confirm", "hdt_fixture", body = "{}"),
+        )
+        untrusted.forEach { assertEquals("", client.execute(it).body) }
+        val redirected = transport {
+            reply(it.newBuilder().url("https://different.example.test/").build(), body = missing, status = 404)
+        }
+        assertEquals("", redirected.execute(request).body)
+    }
+
+    @Test
     fun otherRequestsKeepTheirStatusWithoutReadingTheDenialBody() = runBlocking {
         val client = transport { reply(it) }
         val requests = listOf(

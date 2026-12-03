@@ -1,8 +1,11 @@
 package ie.klatt.vesta
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -10,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.CoroutineScope
@@ -129,7 +133,37 @@ class HestiaDevicePairingNavigationTest {
     private var disableReceiptsOnDetail = false
     private lateinit var storage: HestiaDeviceCredentialStore
 
-    private fun showHome(): HestiaConnectionViewModel {
+    @Test
+    fun delegatedAddReceiptOpensFromHomeAndSavesUsingTheCurrentDeviceOnly() {
+        val viewModel = showHome(withSubmission = true)
+        compose.onNodeWithText("Add receipt").assertDoesNotExist()
+        compose.onNodeWithText("Settings").performClick()
+        awaitText("Not paired")
+        compose.onNodeWithText("Pair device").performScrollTo().performClick()
+        confirmation("Pair device").performClick()
+        awaitText("Paired")
+        compose.onNodeWithText("Done").performScrollTo().performClick()
+
+        awaitText("Add receipt")
+        compose.onNodeWithText("Review receipts").assertDoesNotExist()
+        compose.onNodeWithText("Add receipt").performClick()
+        awaitText("Read receipt")
+        compose.runOnIdle { assertFalse(requests.any { it.path == ParseReceipt || it.path == ConfirmReceipt }) }
+        compose.onNodeWithText("Read receipt").performClick()
+        awaitText("Fixture receipt shop")
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Save receipt"))
+        compose.onNodeWithText("Save receipt").performClick()
+        awaitText("Receipt saved")
+        compose.onNodeWithText("Done").performClick()
+        compose.runOnIdle {
+            val sent = requests.filter { it.path == ParseReceipt || it.path == ConfirmReceipt }
+            assertEquals(listOf(ParseReceipt, ConfirmReceipt), sent.map { it.path })
+            assertTrue(sent.all { it.bearerToken == DeviceBearer && it.origin == origin })
+            assertTrue(viewModel.receiptSubmission.value == null)
+        }
+    }
+
+    private fun showHome(withSubmission: Boolean = false): HestiaConnectionViewModel {
         val keys = object : HestiaDeviceCredentialKeys {
             private val key = SecretKeySpec(ByteArray(32) { it.toByte() }, "AES")
             override fun current(): SecretKey = key
@@ -142,7 +176,22 @@ class HestiaDevicePairingNavigationTest {
             HestiaDevicePairingController(scope, storage, attempts, exchange)
         }
 
-        compose.setContent { MaterialTheme { HestiaConnectionScreen(viewModel, onReceipts = {}) } }
+        compose.setContent {
+            MaterialTheme {
+                val submission by viewModel.receiptSubmission.collectAsState()
+                val current = submission?.takeIf(viewModel::isCurrentReceiptSubmission)
+                if (current != null) {
+                    HestiaReceiptSubmissionScreen(current.store, viewModel::closeReceiptSubmission)
+                } else {
+                    val onAddReceipt: (() -> Unit)? = if (withSubmission) {
+                        { viewModel.openReceiptSubmission("Fixture receipt text", HestiaReceiptTextSource.LocalOcr) }
+                    } else {
+                        null
+                    }
+                    HestiaConnectionScreen(viewModel, onReceipts = {}, onAddReceipt = onAddReceipt)
+                }
+            }
+        }
         compose.runOnIdle {
             viewModel.editAddress(origin.address)
             viewModel.connect()
@@ -171,6 +220,15 @@ class HestiaDevicePairingNavigationTest {
                    "expires_at":"2099-01-02T00:00:00Z"}
             """.trimIndent())
             Revoke, "/api/logout" -> HestiaResponse(200, """{"ok":true}""")
+            ParseReceipt -> HestiaResponse(200, """
+                {"receipt_id":"$ReceiptId","version":1,"draft":{"receipt_id":"$ReceiptId","version":1,
+                 "status":"draft","raw_shop_name":"Fixture receipt shop","receipt_date":"2030-01-03",
+                 "total_amount":"4.50","currency":"PLN","receipt_kind":"purchase","payment_method":"cash",
+                 "lines":[{"raw_name":"Fixture item","net_line_total":"4.50"}]}}
+            """.trimIndent())
+            ConfirmReceipt -> HestiaResponse(200, """
+                {"ok":true,"receipt":{"receipt_id":"$ReceiptId","version":2,"status":"confirmed"}}
+            """.trimIndent())
             ListReceipts -> {
                 val cursor = if (request.body?.contains("cursor") == true) "null" else "\"next-fixture\""
                 HestiaResponse(200, """{"receipts":[${receipt("Fixture invoice")}],"next_cursor":$cursor}""")
@@ -202,6 +260,8 @@ class HestiaDevicePairingNavigationTest {
         const val ReceiptId = "1a2b3c4d-1234-4567-89ab-cdef12345678"
         const val ListReceipts = "/api/budget/receipts/list"
         const val DetailReceipt = "/api/budget/receipts/detail"
+        const val ParseReceipt = "/api/budget/receipts/parse-text"
+        const val ConfirmReceipt = "/api/budget/receipts/confirm"
         const val Exchange = "/api/auth/device-token"
         const val Revoke = "/api/budget/receipts/device-token/revoke"
     }

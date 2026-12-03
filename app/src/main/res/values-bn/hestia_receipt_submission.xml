@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">রসিদ যোগ করুন</string>
+    <string name="hestia_submission_receipt">রসিদ</string>
+    <string name="hestia_submission_text">শনাক্ত করা লেখা</string>
+    <string name="hestia_submission_text_help">ভুল পড়া অংশ ঠিক করুন, তারপর রসিদটি পড়ার জন্য লেখাটি আপনার সার্ভারে পাঠান।</string>
+    <string name="hestia_submission_read">রসিদ পড়ুন</string>
+    <string name="hestia_submission_shop">দোকান</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">তারিখ</string>
+    <string name="hestia_submission_set_date">তারিখ সেট করুন</string>
+    <string name="hestia_submission_time">সময় (HH:MM)</string>
+    <string name="hestia_submission_kind">ধরন</string>
+    <string name="hestia_submission_purchase">ক্রয়</string>
+    <string name="hestia_submission_refund">ফেরত</string>
+    <string name="hestia_submission_payment">পরিশোধ</string>
+    <string name="hestia_submission_card">কার্ড</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">নগদ</string>
+    <string name="hestia_submission_mixed">মিশ্র</string>
+    <string name="hestia_submission_unknown">অজানা</string>
+    <string name="hestia_submission_total">মোট</string>
+    <string name="hestia_submission_currency">মুদ্রা</string>
+    <string name="hestia_submission_items">আইটেম (%1$d)</string>
+    <string name="hestia_submission_save">রসিদ সংরক্ষণ করুন</string>
+    <string name="hestia_submission_back_to_text">লেখায় ফিরুন</string>
+    <string name="hestia_submission_saved">রসিদ সংরক্ষিত</string>
+    <string name="hestia_submission_changed">রসিদটি অন্য জায়গায় পরিবর্তন করা হয়েছে</string>
+    <string name="hestia_submission_access">এই সুবিধাটি ব্যবহার করার অনুমতি আপনার নেই।</string>
+    <string name="hestia_submission_rejected">সার্ভার এই রসিদটি গ্রহণ করতে পারেনি।</string>
+    <string name="hestia_submission_uncertain">রসিদটি হয়তো ইতিমধ্যে সেভ হয়েছে। আবার চেষ্টা করার আগে Hestia-তে দেখে নিন।</string>
+    <string name="hestia_submission_scan">রসিদ স্ক্যান করুন</string>
+    <string name="hestia_submission_paste">লেখা পেস্ট করুন</string>
+    <string name="hestia_submission_draft_uncertain">একটি খসড়া ইতিমধ্যেই তৈরি হয়ে থাকতে পারে। আবার পড়ার আগে Hestia-তে আপনার খসড়াগুলো দেখুন।</string>
+    <string name="hestia_submission_items_mismatch">রসিদের লেখা ঠিক করুন যাতে আইটেমগুলির মোট যোগফল সর্বমোটের সঙ্গে মেলে, তারপর আবার পড়ুন।</string>
+</resources>

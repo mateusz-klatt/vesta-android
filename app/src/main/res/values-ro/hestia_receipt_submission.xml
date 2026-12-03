@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">Adaugă bon</string>
+    <string name="hestia_submission_receipt">Bon</string>
+    <string name="hestia_submission_text">Text recunoscut</string>
+    <string name="hestia_submission_text_help">Corectează orice a fost citit greșit, apoi trimite textul pe serverul tău pentru a citi bonul.</string>
+    <string name="hestia_submission_read">Citește bonul</string>
+    <string name="hestia_submission_shop">Magazin</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">Dată</string>
+    <string name="hestia_submission_set_date">Setează data</string>
+    <string name="hestia_submission_time">Oră (HH:MM)</string>
+    <string name="hestia_submission_kind">Tip</string>
+    <string name="hestia_submission_purchase">Cumpărare</string>
+    <string name="hestia_submission_refund">Rambursare</string>
+    <string name="hestia_submission_payment">Plată</string>
+    <string name="hestia_submission_card">Card</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">Numerar</string>
+    <string name="hestia_submission_mixed">Mixtă</string>
+    <string name="hestia_submission_unknown">Necunoscut</string>
+    <string name="hestia_submission_total">Total</string>
+    <string name="hestia_submission_currency">Monedă</string>
+    <string name="hestia_submission_items">Articole (%1$d)</string>
+    <string name="hestia_submission_save">Salvează bonul</string>
+    <string name="hestia_submission_back_to_text">Înapoi la text</string>
+    <string name="hestia_submission_saved">Bon salvat</string>
+    <string name="hestia_submission_changed">Bonul a fost modificat în altă parte</string>
+    <string name="hestia_submission_access">Nu ai permisiunea de a folosi această funcție.</string>
+    <string name="hestia_submission_rejected">Serverul nu a putut accepta acest bon.</string>
+    <string name="hestia_submission_uncertain">Este posibil ca bonul să fi fost deja salvat. Verifică în Hestia înainte de a încerca din nou.</string>
+    <string name="hestia_submission_scan">Scanează bonul</string>
+    <string name="hestia_submission_paste">Lipește textul</string>
+    <string name="hestia_submission_draft_uncertain">Este posibil să existe deja o schiță. Verifică schițele în Hestia înainte de a citi din nou bonul.</string>
+    <string name="hestia_submission_items_mismatch">Corectează textul bonului astfel încât suma articolelor să corespundă totalului, apoi citește-l din nou.</string>
+</resources>

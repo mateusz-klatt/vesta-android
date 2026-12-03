@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">Lisää kuitti</string>
+    <string name="hestia_submission_receipt">Kuitti</string>
+    <string name="hestia_submission_text">Tunnistettu teksti</string>
+    <string name="hestia_submission_text_help">Korjaa virheellisesti luetut kohdat ja lähetä teksti sitten palvelimellesi kuitin lukemista varten.</string>
+    <string name="hestia_submission_read">Lue kuitti</string>
+    <string name="hestia_submission_shop">Kauppa</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">Päivämäärä</string>
+    <string name="hestia_submission_set_date">Aseta päivämäärä</string>
+    <string name="hestia_submission_time">Aika (TT:MM)</string>
+    <string name="hestia_submission_kind">Tyyppi</string>
+    <string name="hestia_submission_purchase">Osto</string>
+    <string name="hestia_submission_refund">Hyvitys</string>
+    <string name="hestia_submission_payment">Maksu</string>
+    <string name="hestia_submission_card">Kortti</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">Käteinen</string>
+    <string name="hestia_submission_mixed">Yhdistelmä</string>
+    <string name="hestia_submission_unknown">Tuntematon</string>
+    <string name="hestia_submission_total">Yhteensä</string>
+    <string name="hestia_submission_currency">Valuutta</string>
+    <string name="hestia_submission_items">Tuotteet (%1$d)</string>
+    <string name="hestia_submission_save">Tallenna kuitti</string>
+    <string name="hestia_submission_back_to_text">Takaisin tekstiin</string>
+    <string name="hestia_submission_saved">Kuitti tallennettu</string>
+    <string name="hestia_submission_changed">Kuittia on muutettu muualla</string>
+    <string name="hestia_submission_access">Sinulla ei ole oikeutta käyttää tätä toimintoa.</string>
+    <string name="hestia_submission_rejected">Palvelin ei voinut hyväksyä tätä kuittia.</string>
+    <string name="hestia_submission_uncertain">Kuitti on ehkä jo tallennettu. Tarkista tilanne Hestiasta ennen kuin yrität uudelleen.</string>
+    <string name="hestia_submission_scan">Skannaa kuitti</string>
+    <string name="hestia_submission_paste">Liitä teksti</string>
+    <string name="hestia_submission_draft_uncertain">Luonnos on ehkä jo luotu. Tarkista Hestian luonnokset ennen uutta lukua.</string>
+    <string name="hestia_submission_items_mismatch">Korjaa kuitin tekstiä niin, että tuotteiden summat täsmäävät loppusummaan, ja lue se sitten uudelleen.</string>
+</resources>

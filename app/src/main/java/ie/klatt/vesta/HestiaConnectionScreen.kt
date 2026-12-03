@@ -61,6 +61,7 @@ import java.text.Collator
 internal fun HestiaConnectionScreen(
     viewModel: HestiaConnectionViewModel,
     onReceipts: () -> Unit,
+    onAddReceipt: (() -> Unit)? = null,
 ) {
     val state by viewModel.ui.collectAsState()
     val calendar by viewModel.calendar.ui.collectAsState()
@@ -134,8 +135,8 @@ internal fun HestiaConnectionScreen(
                     .padding(horizontal = 24.dp, vertical = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                TextButton(onClick = onReceipts) {
-                    Text(stringResource(R.string.hestia_back_to_receipts))
+                if (home == null) {
+                    TextButton(onClick = onReceipts) { Text(stringResource(R.string.hestia_submission_scan)) }
                 }
                 Text(stringResource(R.string.hestia_title), style = MaterialTheme.typography.headlineLarge)
                 when (val page = state.page) {
@@ -171,6 +172,11 @@ internal fun HestiaConnectionScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.End,
                         ) {
+                            if (pairing?.canSubmitReceipt == true && onAddReceipt != null) {
+                                TextButton(onClick = onAddReceipt) {
+                                    Text(stringResource(R.string.hestia_submission_title))
+                                }
+                            }
                             if (pairing?.canReviewReceipts == true) {
                                 TextButton(onClick = viewModel::openReceiptInbox) {
                                     Text(stringResource(R.string.hestia_receipt_inbox_open))

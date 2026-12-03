@@ -359,6 +359,216 @@
         "title": "BudgetReceiptCandidate",
         "type": "object"
       },
+      "BudgetReceiptConfirmRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "expected_version": {
+            "minimum": 1,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "lines": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BudgetReceiptLineInput"
+                },
+                "maxItems": 300,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omit or send null to keep stored lines unchanged and re-validate totals against them.",
+            "title": "Lines"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BudgetReceiptLinkRequest"
+              },
+              {
+                "$ref": "#/components/schemas/BudgetReceiptManualLinkRequest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "payment_method": {
+            "enum": [
+              "card",
+              "blik",
+              "cash",
+              "mixed",
+              "unknown"
+            ],
+            "title": "Payment Method",
+            "type": "string"
+          },
+          "raw_nip": {
+            "anyOf": [
+              {
+                "pattern": "^(?:|[0-9]{10})$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omit to keep the stored NIP unchanged; send null to clear.",
+            "title": "Raw Nip"
+          },
+          "raw_shop_name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omit to keep the stored shop name unchanged; send null to clear.",
+            "title": "Raw Shop Name"
+          },
+          "receipt_date": {
+            "format": "date",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "title": "Receipt Date",
+            "type": "string"
+          },
+          "receipt_id": {
+            "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+            "title": "Receipt Id",
+            "type": "string"
+          },
+          "receipt_kind": {
+            "enum": [
+              "purchase",
+              "refund"
+            ],
+            "title": "Receipt Kind",
+            "type": "string"
+          },
+          "receipt_time": {
+            "anyOf": [
+              {
+                "pattern": "^(?:|(?:[01][0-9]|2[0-3]):[0-5][0-9])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receipt Time"
+          },
+          "total_amount": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^-?[0-9]+(?:\\.[0-9]+)?$",
+            "title": "Total Amount",
+            "type": "string"
+          }
+        },
+        "required": [
+          "receipt_id",
+          "expected_version",
+          "receipt_kind",
+          "receipt_date",
+          "receipt_time",
+          "total_amount",
+          "currency",
+          "payment_method",
+          "link"
+        ],
+        "title": "BudgetReceiptConfirmRequest",
+        "type": "object"
+      },
+      "BudgetReceiptConfirmResult": {
+        "properties": {
+          "ok": {
+            "const": true,
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "receipt": {
+            "$ref": "#/components/schemas/BudgetReceiptDetail"
+          }
+        },
+        "required": [
+          "ok",
+          "receipt"
+        ],
+        "title": "BudgetReceiptConfirmResult",
+        "type": "object"
+      },
+      "BudgetReceiptDeleteRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "dissolve_group": {
+            "description": "When true with expected_group_version and budget.receipts.match, dissolve an active or needs_review receipt group and restore surviving members/evidence before deleting this receipt.",
+            "title": "Dissolve Group",
+            "type": "boolean"
+          },
+          "expected_group_version": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required current group version when dissolve_group is true; must be omitted or null otherwise.",
+            "title": "Expected Group Version"
+          },
+          "expected_version": {
+            "minimum": 1,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "receipt_id": {
+            "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+            "title": "Receipt Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "receipt_id",
+          "expected_version"
+        ],
+        "title": "BudgetReceiptDeleteRequest",
+        "type": "object"
+      },
+      "BudgetReceiptDeleteResult": {
+        "properties": {
+          "deleted": {
+            "const": true,
+            "title": "Deleted",
+            "type": "boolean"
+          },
+          "ok": {
+            "const": true,
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "deleted"
+        ],
+        "title": "BudgetReceiptDeleteResult",
+        "type": "object"
+      },
       "BudgetReceiptDetail": {
         "properties": {
           "card_last4": {
@@ -1435,6 +1645,114 @@
         "title": "BudgetReceiptLine",
         "type": "object"
       },
+      "BudgetReceiptLineInput": {
+        "additionalProperties": false,
+        "properties": {
+          "discount_amount": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^-?[0-9]+(?:\\.[0-9]+)?$",
+            "title": "Discount Amount",
+            "type": "string"
+          },
+          "gross_line_total": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^-?[0-9]+(?:\\.[0-9]+)?$",
+            "title": "Gross Line Total",
+            "type": "string"
+          },
+          "line_kind": {
+            "enum": [
+              "item",
+              "deposit",
+              "basket_discount",
+              "other"
+            ],
+            "title": "Line Kind",
+            "type": "string"
+          },
+          "net_line_total": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^-?[0-9]+(?:\\.[0-9]+)?$",
+            "title": "Net Line Total",
+            "type": "string"
+          },
+          "ptu_code": {
+            "anyOf": [
+              {
+                "enum": [
+                  "A",
+                  "B",
+                  "C",
+                  "D",
+                  "E",
+                  "F",
+                  "G"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ptu Code"
+          },
+          "quantity": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^-?[0-9]+(?:\\.[0-9]+)?$",
+            "title": "Quantity",
+            "type": "string"
+          },
+          "raw_name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Raw Name",
+            "type": "string"
+          },
+          "raw_unit": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Unit"
+          },
+          "unit_price_raw": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^-?[0-9]+(?:\\.[0-9]+)?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Price Raw"
+          }
+        },
+        "required": [
+          "line_kind",
+          "raw_name",
+          "ptu_code",
+          "quantity",
+          "raw_unit",
+          "unit_price_raw",
+          "gross_line_total",
+          "discount_amount",
+          "net_line_total"
+        ],
+        "title": "BudgetReceiptLineInput",
+        "type": "object"
+      },
       "BudgetReceiptLinkGroupRef": {
         "properties": {
           "evidence_receipt_id": {
@@ -1496,6 +1814,37 @@
           "evidence_receipt_id"
         ],
         "title": "BudgetReceiptLinkGroupRef",
+        "type": "object"
+      },
+      "BudgetReceiptLinkRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Account Id",
+            "type": "string"
+          },
+          "candidate_token": {
+            "description": "HMAC bound to the owner, transaction, three dates and merchant evidence shown at preview.",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Candidate Token",
+            "type": "string"
+          },
+          "entry_reference": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Entry Reference",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "entry_reference",
+          "candidate_token"
+        ],
+        "title": "BudgetReceiptLinkRequest",
         "type": "object"
       },
       "BudgetReceiptLinkedTransaction": {
@@ -1689,6 +2038,90 @@
           "next_cursor"
         ],
         "title": "BudgetReceiptListResult",
+        "type": "object"
+      },
+      "BudgetReceiptManualLinkRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "transaction_id": {
+            "description": "Receipt-scoped identifier from transaction-search. Requires contract 0.67.0.",
+            "pattern": "^[1-9][0-9]{0,18}\\.[0-9a-f]{64}$",
+            "title": "Transaction Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "transaction_id"
+        ],
+        "title": "BudgetReceiptManualLinkRequest",
+        "type": "object"
+      },
+      "BudgetReceiptParseResult": {
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/BudgetReceiptCandidate"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "draft": {
+            "$ref": "#/components/schemas/BudgetReceiptDetail"
+          },
+          "no_bank_data": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Bank Data"
+          },
+          "receipt_id": {
+            "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+            "title": "Receipt Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "receipt_id",
+          "draft",
+          "candidates",
+          "version"
+        ],
+        "title": "BudgetReceiptParseResult",
+        "type": "object"
+      },
+      "BudgetReceiptParseTextRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "source_kind": {
+            "description": "Defaults to paste, stored as live_text. local_ocr is stored as local_ocr.",
+            "enum": [
+              "paste",
+              "local_ocr"
+            ],
+            "title": "Source Kind",
+            "type": "string"
+          },
+          "text": {
+            "description": "UTF-8 text is additionally capped at 32 KiB and 500 lines.",
+            "maxLength": 32768,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "BudgetReceiptParseTextRequest",
         "type": "object"
       },
       "BudgetReceiptPaymentEvidence": {
@@ -4040,6 +4473,280 @@
         "x-required-role": "public"
       }
     },
+    "/api/budget/receipts/confirm": {
+      "post": {
+        "description": "Default-off with HESTIA_BUDGET_RECEIPTS_ENABLED. Requires a SQLite users backend and a browser cookie with exact Origin or a receipts-capable device token. Permissions apply to the target ledger and may be delegated. With budget.receipts.add, a caller can finalize their own draft. Other drafts and saved receipts require budget.receipts.edit. Changing a bank link requires budget.receipts.match. Cookie plus Authorization returns 400 budget_auth_ambiguous. 411 means Content-Length is required and 415 means Content-Type must be application/json.",
+        "operationId": "confirmBudgetReceipt",
+        "parameters": [
+          {
+            "description": "Request native Gmail receipt values starting at 0.40.0. Earlier versions or an omitted header receive legacy receipt statuses and source kinds. Receipt-review device tokens may submit link.transaction_id from 0.71.0 with the owner's budget.receipts.match grant.",
+            "in": "header",
+            "name": "X-Hestia-Contract-Version",
+            "required": false,
+            "schema": {
+              "pattern": "^0\\.(0|[1-9][0-9]{0,2})\\.(0|[1-9][0-9]{0,2})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetReceiptConfirmRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetReceiptConfirmResult"
+                }
+              }
+            },
+            "description": "owner-scoped stored state; no bank request"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "A missing or invalid credential, device_token_expired, or device_token_revoked."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "admin owner or browser-origin requirement failed; middleware may return an empty body"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "unknown, disabled or foreign resource"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "Stale expected_version (budget_receipt_conflict), the bank transaction is already linked (budget_receipt_tx_already_linked), or the candidate token no longer matches the owner, transaction, dates and merchant evidence shown at preview (budget_receipt_stale_source). Repeating confirmation of one's own draft without budget.receipts.edit returns already_submitted. A missing SQLite users backend also returns 409 (budget_requires_sqlite_users)."
+          },
+          "411": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "Content-Length is required."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "JSON body exceeds 131072 bytes."
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "Content-Type must be application/json."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "internal error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "budget configuration unavailable"
+          }
+        },
+        "summary": "Validate exact line and total identities, review an optional bank link; JSON body cap 128 KiB.",
+        "x-required-permission": "legacy_receipts",
+        "x-required-role": "admin"
+      }
+    },
+    "/api/budget/receipts/delete": {
+      "post": {
+        "description": "Default-off with HESTIA_BUDGET_RECEIPTS_ENABLED. Requires a SQLite users backend and a browser cookie with exact Origin or a receipts-capable device token. Permissions apply to the target ledger and may be delegated. With budget.receipts.add, a caller can discard their own draft. Other drafts and saved receipts require budget.receipts.edit. Deleting a linked receipt also requires budget.receipts.match. Cookie plus Authorization returns 400 budget_auth_ambiguous. 411 means Content-Length is required and 415 means Content-Type must be application/json.",
+        "operationId": "deleteBudgetReceipt",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetReceiptDeleteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetReceiptDeleteResult"
+                }
+              }
+            },
+            "description": "owner-scoped stored state; no bank request"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "A missing or invalid credential, device_token_expired, or device_token_revoked."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "admin owner or browser-origin requirement failed; middleware may return an empty body"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "unknown, disabled or foreign resource"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "Stale expected_version (budget_receipt_conflict). A missing SQLite users backend also returns 409 (budget_requires_sqlite_users)."
+          },
+          "411": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "Content-Length is required."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "JSON body exceeds 16384 bytes."
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "Content-Type must be application/json."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "internal error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "budget configuration unavailable"
+          }
+        },
+        "summary": "Delete receipt lines before their owned receipt using expected_version CAS.",
+        "x-required-permission": "legacy_receipts",
+        "x-required-role": "admin"
+      }
+    },
     "/api/budget/receipts/detail": {
       "get": {
         "description": "Default-off owner-private read using a browser cookie or receipts device token. Unknown and foreign receipt IDs both return 404. Cookie plus Authorization returns 400 budget_auth_ambiguous. Receipt-review device tokens require the owner's budget.receipts.match grant from 0.74.0.",
@@ -4441,6 +5148,159 @@
           }
         },
         "summary": "Keyset-page receipts on the target ledger using filters in the JSON body.",
+        "x-required-permission": "legacy_receipts",
+        "x-required-role": "admin"
+      }
+    },
+    "/api/budget/receipts/parse-text": {
+      "post": {
+        "description": "Default-off with HESTIA_BUDGET_RECEIPTS_ENABLED. Requires a SQLite users backend and a browser cookie with exact Origin or a receipts-capable device token. Permissions apply to the target ledger and may be delegated. Requires budget.receipts.add. Bank candidates are available with budget.receipts.match. Cookie plus Authorization returns 400 budget_auth_ambiguous. 411 means Content-Length is required and 415 means Content-Type must be application/json.",
+        "operationId": "parseBudgetReceiptText",
+        "parameters": [
+          {
+            "description": "Request native Gmail receipt values starting at 0.40.0. Earlier versions or an omitted header receive legacy receipt statuses and source kinds.",
+            "in": "header",
+            "name": "X-Hestia-Contract-Version",
+            "required": false,
+            "schema": {
+              "pattern": "^0\\.(0|[1-9][0-9]{0,2})\\.(0|[1-9][0-9]{0,2})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetReceiptParseTextRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetReceiptParseResult"
+                }
+              }
+            },
+            "description": "owner-scoped stored state; no bank request"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "A missing or invalid credential, device_token_expired, or device_token_revoked."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "admin owner or browser-origin requirement failed; middleware may return an empty body"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "unknown, disabled or foreign resource"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "SQLite users backend is required (budget_requires_sqlite_users)."
+          },
+          "411": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "Content-Length is required."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "JSON body exceeds 49152 bytes, or the owner already has 20 active drafts (budget_receipt_quota_exceeded)."
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "Content-Type must be application/json."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "A receipts device token is limited to 30 parse-text requests per minute (Retry-After). Browser cookie requests are not limited here."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "internal error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "budget configuration unavailable"
+          }
+        },
+        "summary": "Paste Live Text, redact PAN data and create a 48-hour draft; JSON body cap 48 KiB.",
         "x-required-permission": "legacy_receipts",
         "x-required-role": "admin"
       }

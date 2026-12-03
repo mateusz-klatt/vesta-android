@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">Legg til kvittering</string>
+    <string name="hestia_submission_receipt">Kvittering</string>
+    <string name="hestia_submission_text">Gjenkjent tekst</string>
+    <string name="hestia_submission_text_help">Rett alt som er feil lest, og send deretter teksten til serveren din for å lese kvitteringen.</string>
+    <string name="hestia_submission_read">Les kvittering</string>
+    <string name="hestia_submission_shop">Butikk</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">Dato</string>
+    <string name="hestia_submission_set_date">Angi dato</string>
+    <string name="hestia_submission_time">Klokkeslett (TT:MM)</string>
+    <string name="hestia_submission_kind">Type</string>
+    <string name="hestia_submission_purchase">Kjøp</string>
+    <string name="hestia_submission_refund">Refusjon</string>
+    <string name="hestia_submission_payment">Betaling</string>
+    <string name="hestia_submission_card">Kort</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">Kontanter</string>
+    <string name="hestia_submission_mixed">Blandet</string>
+    <string name="hestia_submission_unknown">Ukjent</string>
+    <string name="hestia_submission_total">Totalt</string>
+    <string name="hestia_submission_currency">Valuta</string>
+    <string name="hestia_submission_items">Varer (%1$d)</string>
+    <string name="hestia_submission_save">Lagre kvittering</string>
+    <string name="hestia_submission_back_to_text">Tilbake til teksten</string>
+    <string name="hestia_submission_saved">Kvittering lagret</string>
+    <string name="hestia_submission_changed">Kvitteringen er endret et annet sted</string>
+    <string name="hestia_submission_access">Du har ikke tillatelse til å bruke denne funksjonen.</string>
+    <string name="hestia_submission_rejected">Serveren kunne ikke godta denne kvitteringen.</string>
+    <string name="hestia_submission_uncertain">Kvitteringen kan allerede være lagret. Sjekk i Hestia før du prøver igjen.</string>
+    <string name="hestia_submission_scan">Skann kvittering</string>
+    <string name="hestia_submission_paste">Lim inn tekst</string>
+    <string name="hestia_submission_draft_uncertain">Det kan allerede finnes et utkast. Sjekk utkastene dine i Hestia før du leser kvitteringen på nytt.</string>
+    <string name="hestia_submission_items_mismatch">Rett kvitteringsteksten slik at summen av varene tilsvarer totalsummen, og les den deretter på nytt.</string>
+</resources>

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">Fiş ekle</string>
+    <string name="hestia_submission_receipt">Fiş</string>
+    <string name="hestia_submission_text">Tanınan metin</string>
+    <string name="hestia_submission_text_help">Yanlış okunan yerleri düzeltin, ardından fişi okuması için metni sunucunuza gönderin.</string>
+    <string name="hestia_submission_read">Fişi oku</string>
+    <string name="hestia_submission_shop">Mağaza</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">Tarih</string>
+    <string name="hestia_submission_set_date">Tarihi ayarla</string>
+    <string name="hestia_submission_time">Saat (SS:DD)</string>
+    <string name="hestia_submission_kind">Tür</string>
+    <string name="hestia_submission_purchase">Satın alma</string>
+    <string name="hestia_submission_refund">Geri ödeme</string>
+    <string name="hestia_submission_payment">Ödeme</string>
+    <string name="hestia_submission_card">Kart</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">Nakit</string>
+    <string name="hestia_submission_mixed">Karma</string>
+    <string name="hestia_submission_unknown">Bilinmiyor</string>
+    <string name="hestia_submission_total">Toplam</string>
+    <string name="hestia_submission_currency">Para birimi</string>
+    <string name="hestia_submission_items">Kalemler (%1$d)</string>
+    <string name="hestia_submission_save">Fişi kaydet</string>
+    <string name="hestia_submission_back_to_text">Metne dön</string>
+    <string name="hestia_submission_saved">Fiş kaydedildi</string>
+    <string name="hestia_submission_changed">Fiş başka bir yerde değiştirildi</string>
+    <string name="hestia_submission_access">Bu özelliği kullanma izniniz yok.</string>
+    <string name="hestia_submission_rejected">Sunucu bu fişi kabul edemedi.</string>
+    <string name="hestia_submission_uncertain">Fiş zaten kaydedilmiş olabilir. Tekrar denemeden önce Hestia’dan kontrol edin.</string>
+    <string name="hestia_submission_scan">Fişi tara</string>
+    <string name="hestia_submission_paste">Metni yapıştır</string>
+    <string name="hestia_submission_draft_uncertain">Taslak oluşturulmuş olabilir. Fişi yeniden okumadan önce Hestia’daki taslaklarınızı kontrol edin.</string>
+    <string name="hestia_submission_items_mismatch">Kalemlerin toplamı genel toplama eşit olacak şekilde fiş metnini düzeltin, ardından yeniden okuyun.</string>
+</resources>

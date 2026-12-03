@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">Přidat účtenku</string>
+    <string name="hestia_submission_receipt">Účtenka</string>
+    <string name="hestia_submission_text">Rozpoznaný text</string>
+    <string name="hestia_submission_text_help">Opravte všechny chybně přečtené části a potom text odešlete na svůj server, aby účtenku přečetl.</string>
+    <string name="hestia_submission_read">Přečíst účtenku</string>
+    <string name="hestia_submission_shop">Obchod</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">Datum</string>
+    <string name="hestia_submission_set_date">Nastavit datum</string>
+    <string name="hestia_submission_time">Čas (HH:MM)</string>
+    <string name="hestia_submission_kind">Typ</string>
+    <string name="hestia_submission_purchase">Nákup</string>
+    <string name="hestia_submission_refund">Vrácení peněz</string>
+    <string name="hestia_submission_payment">Platba</string>
+    <string name="hestia_submission_card">Karta</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">Hotovost</string>
+    <string name="hestia_submission_mixed">Kombinovaná</string>
+    <string name="hestia_submission_unknown">Neznámé</string>
+    <string name="hestia_submission_total">Celkem</string>
+    <string name="hestia_submission_currency">Měna</string>
+    <string name="hestia_submission_items">Položky (%1$d)</string>
+    <string name="hestia_submission_save">Uložit účtenku</string>
+    <string name="hestia_submission_back_to_text">Zpět k textu</string>
+    <string name="hestia_submission_saved">Účtenka byla uložena</string>
+    <string name="hestia_submission_changed">Účtenka byla změněna jinde</string>
+    <string name="hestia_submission_access">Nemáte oprávnění používat tuto funkci.</string>
+    <string name="hestia_submission_rejected">Server nemohl tuto účtenku přijmout.</string>
+    <string name="hestia_submission_uncertain">Účtenka už možná byla uložena. Než to zkusíte znovu, zkontrolujte ji v Hestii.</string>
+    <string name="hestia_submission_scan">Naskenovat účtenku</string>
+    <string name="hestia_submission_paste">Vložit text</string>
+    <string name="hestia_submission_draft_uncertain">Koncept už možná existuje. Před dalším čtením zkontrolujte své koncepty v Hestii.</string>
+    <string name="hestia_submission_items_mismatch">Opravte text účtenky tak, aby součet částek položek odpovídal celkové částce, a poté ji přečtěte znovu.</string>
+</resources>

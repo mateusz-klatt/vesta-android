@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">Pridėti kvitą</string>
+    <string name="hestia_submission_receipt">Kvitas</string>
+    <string name="hestia_submission_text">Atpažintas tekstas</string>
+    <string name="hestia_submission_text_help">Pataisykite neteisingai perskaitytas vietas, tada išsiųskite tekstą į savo serverį kvitui perskaityti.</string>
+    <string name="hestia_submission_read">Perskaityti kvitą</string>
+    <string name="hestia_submission_shop">Parduotuvė</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">Data</string>
+    <string name="hestia_submission_set_date">Nustatyti datą</string>
+    <string name="hestia_submission_time">Laikas (VV:MM)</string>
+    <string name="hestia_submission_kind">Tipas</string>
+    <string name="hestia_submission_purchase">Pirkimas</string>
+    <string name="hestia_submission_refund">Grąžinimas</string>
+    <string name="hestia_submission_payment">Mokėjimas</string>
+    <string name="hestia_submission_card">Kortelė</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">Grynieji</string>
+    <string name="hestia_submission_mixed">Mišrus</string>
+    <string name="hestia_submission_unknown">Nežinoma</string>
+    <string name="hestia_submission_total">Iš viso</string>
+    <string name="hestia_submission_currency">Valiuta</string>
+    <string name="hestia_submission_items">Prekės (%1$d)</string>
+    <string name="hestia_submission_save">Išsaugoti kvitą</string>
+    <string name="hestia_submission_back_to_text">Grįžti prie teksto</string>
+    <string name="hestia_submission_saved">Kvitas išsaugotas</string>
+    <string name="hestia_submission_changed">Kvitas pakeistas kitoje vietoje</string>
+    <string name="hestia_submission_access">Neturite leidimo naudoti šią funkciją.</string>
+    <string name="hestia_submission_rejected">Serveris negalėjo priimti šio kvito.</string>
+    <string name="hestia_submission_uncertain">Kvitas galbūt jau išsaugotas. Prieš bandydami dar kartą, patikrinkite programoje „Hestia“.</string>
+    <string name="hestia_submission_scan">Nuskenuoti kvitą</string>
+    <string name="hestia_submission_paste">Įklijuoti tekstą</string>
+    <string name="hestia_submission_draft_uncertain">Juodraštis galbūt jau sukurtas. Prieš nuskaitydami kvitą iš naujo, patikrinkite juodraščius programoje „Hestia“.</string>
+    <string name="hestia_submission_items_mismatch">Pataisykite kvito tekstą taip, kad prekių sumų bendra suma sutaptų su galutine suma, ir perskaitykite jį dar kartą.</string>
+</resources>

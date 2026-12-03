@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_submission_title">Ajouter un ticket</string>
+    <string name="hestia_submission_receipt">Ticket</string>
+    <string name="hestia_submission_text">Texte reconnu</string>
+    <string name="hestia_submission_text_help">Corrigez les passages mal reconnus, puis envoyez le texte à votre serveur pour qu’il lise le ticket.</string>
+    <string name="hestia_submission_read">Lire le ticket</string>
+    <string name="hestia_submission_shop">Magasin</string>
+    <string name="hestia_submission_tax_number">NIP</string>
+    <string name="hestia_submission_date">Date</string>
+    <string name="hestia_submission_set_date">Définir la date</string>
+    <string name="hestia_submission_time">Heure (HH:MM)</string>
+    <string name="hestia_submission_kind">Type</string>
+    <string name="hestia_submission_purchase">Achat</string>
+    <string name="hestia_submission_refund">Remboursement</string>
+    <string name="hestia_submission_payment">Paiement</string>
+    <string name="hestia_submission_card">Carte</string>
+    <string name="hestia_submission_blik">BLIK</string>
+    <string name="hestia_submission_cash">Espèces</string>
+    <string name="hestia_submission_mixed">Mixte</string>
+    <string name="hestia_submission_unknown">Inconnu</string>
+    <string name="hestia_submission_total">Total</string>
+    <string name="hestia_submission_currency">Devise</string>
+    <string name="hestia_submission_items">Articles (%1$d)</string>
+    <string name="hestia_submission_save">Enregistrer le ticket</string>
+    <string name="hestia_submission_back_to_text">Retour au texte</string>
+    <string name="hestia_submission_saved">Ticket enregistré</string>
+    <string name="hestia_submission_changed">Le ticket a été modifié ailleurs</string>
+    <string name="hestia_submission_access">Vous n’avez pas l’autorisation d’utiliser cette fonctionnalité.</string>
+    <string name="hestia_submission_rejected">Le serveur n’a pas pu accepter ce ticket.</string>
+    <string name="hestia_submission_uncertain">Le ticket a peut-être déjà été enregistré. Vérifiez dans Hestia avant de réessayer.</string>
+    <string name="hestia_submission_scan">Scanner le ticket</string>
+    <string name="hestia_submission_paste">Coller le texte</string>
+    <string name="hestia_submission_draft_uncertain">Un brouillon existe peut-être déjà. Vérifiez vos brouillons dans Hestia avant de relire le ticket.</string>
+    <string name="hestia_submission_items_mismatch">Corrigez le texte du ticket pour que la somme des articles corresponde au total, puis relisez-le.</string>
+</resources>
