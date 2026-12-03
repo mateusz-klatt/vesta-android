@@ -6,6 +6,8 @@ import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -93,7 +95,7 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
-    fun unauthorizedExchangeOffersSignInAndAnExplicitConflictStopsWithoutRetry() = runTest {
+    fun unauthorizedExchangeOffersSignInAndAnAmbiguousConflictStopsWithoutRetry() = runTest {
         val expired = Fixture(backgroundScope, exchange = { HestiaResponse(401) })
         expired.bindReady()
         expired.controller.pair()
@@ -102,15 +104,146 @@ class HestiaDevicePairingControllerTest {
         expired.controller.pair()
         runCurrent()
         assertEquals(listOf(ExchangePath), expired.posts.map { it.path })
+        assertEquals(HestiaPairingAttemptRead.Missing, expired.attempts.read(Origin, Actor))
 
         val conflict = Fixture(backgroundScope, exchange = { HestiaResponse(409) })
         conflict.bindReady()
         conflict.controller.pair()
-        conflict.await { it.problem == HestiaDevicePairingProblem.RequestRejected }
+        conflict.await { it.problem == HestiaDevicePairingProblem.ExchangeUncertain }
         conflict.controller.pair()
         runCurrent()
         assertEquals(listOf(ExchangePath), conflict.posts.map { it.path })
         assertFalse(conflict.current.canPair)
+    }
+
+    @Test
+    fun interruptedMintLeavesAReceiptScopedMarkerUntilTheUserConfirmsAReset() = runTest {
+        val entered = CompletableDeferred<Unit>()
+        val pending = CompletableDeferred<HestiaResponse>()
+        val operationJob = Job(backgroundScope.coroutineContext[Job])
+        val originalScope = CoroutineScope(backgroundScope.coroutineContext + operationJob)
+        val fixture = Fixture(backgroundScope, exchange = {
+            entered.complete(Unit)
+            pending.await()
+        })
+        val original = fixture.newController(originalScope)
+        original.bind(Session)
+        original.state.first { it.canPair }
+        original.pair()
+        entered.await()
+        operationJob.cancelAndJoin()
+        val recreated = fixture.newController(backgroundScope)
+        recreated.bind(Session)
+        assertTrue(recreated.state.first { it.problem == HestiaDevicePairingProblem.ExchangeUncertain }.canResetAttempt)
+
+        recreated.pair()
+        runCurrent()
+        assertEquals(listOf(ExchangePath), fixture.posts.map { it.path })
+
+        recreated.resetUncertainPairingAfterConfirmation()
+        recreated.state.first { it.canPair }
+        assertEquals(HestiaPairingAttemptRead.Missing, fixture.attempts.read(Origin, Actor))
+        assertEquals(listOf(ExchangePath), fixture.posts.map { it.path })
+    }
+
+    @Test
+    fun aSecondControllerCannotResetAnAttemptWhileAnExchangeIsInFlight() = runTest {
+        val entered = CompletableDeferred<Unit>()
+        val pending = CompletableDeferred<HestiaResponse>()
+        val fixture = Fixture(backgroundScope, exchange = {
+            entered.complete(Unit)
+            pending.await()
+        })
+        fixture.bindReady()
+        fixture.controller.pair()
+        entered.await()
+
+        val second = fixture.newController(backgroundScope)
+        second.bind(Session)
+        val blocked = second.state.first { it.problem == HestiaDevicePairingProblem.ExchangeUncertain }
+        assertFalse(blocked.canResetAttempt)
+        second.resetUncertainPairingAfterConfirmation()
+        second.state.first { it.ui?.isBusy == false }
+        assertTrue(fixture.attempts.read(Origin, Actor) is HestiaPairingAttemptRead.Pending)
+        second.pair()
+        runCurrent()
+        assertEquals(1, fixture.posts.size)
+
+        pending.complete(exchangeReply())
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired }
+        second.refresh()
+        second.state.first { it.ui?.status == HestiaDevicePairingStatus.Paired }
+        assertEquals(HestiaPairingAttemptRead.Missing, fixture.attempts.read(Origin, Actor))
+    }
+
+    @Test
+    fun recoversOnlyAMarkerThatMatchesAnEncryptedInstall() = runTest {
+        val fixture = Fixture(backgroundScope)
+        val stored = credential(Session)
+        assertTrue(fixture.store.save(stored))
+        val started = fixture.attempts.start(Origin, Actor) as HestiaPairingAttemptStart.Started
+        started.lease.use { assertTrue(it.recordVerifiedSlot("different-server-slot")) }
+        fixture.bindReady()
+        assertEquals(HestiaDevicePairingProblem.ExchangeUncertain, fixture.current.problem)
+        assertFalse(fixture.current.canResetAttempt)
+        fixture.controller.resetUncertainPairingAfterConfirmation()
+        runCurrent()
+        val pending = (fixture.attempts.read(Origin, Actor) as HestiaPairingAttemptRead.Pending).attempt
+        assertEquals(HestiaPairingAttemptClear.Cleared, fixture.attempts.clearIfIdle(Origin, Actor, pending))
+        val installed = fixture.attempts.start(Origin, Actor) as HestiaPairingAttemptStart.Started
+        installed.lease.use { assertTrue(it.recordVerifiedSlot(stored.tokenId)) }
+
+        val recreated = fixture.newController(backgroundScope)
+        recreated.bind(Session)
+        assertNull(recreated.state.first { it.ui?.status == HestiaDevicePairingStatus.Paired }.problem)
+        assertEquals(HestiaPairingAttemptRead.Missing, fixture.attempts.read(Origin, Actor))
+        assertEquals(OneDevice, fixture.saved().token)
+        assertTrue(fixture.posts.isEmpty())
+    }
+
+    @Test
+    fun markerWriteFailurePreventsStartingTheExchange() = runTest {
+        val fixture = Fixture(backgroundScope)
+        val unavailable = object : HestiaDevicePairingAttemptStore by fixture.attempts {
+            override suspend fun start(origin: HestiaOrigin, actor: String) = HestiaPairingAttemptStart.Unavailable
+        }
+        val controller = fixture.newController(backgroundScope, unavailable)
+        controller.bind(Session)
+        controller.state.first { it.canPair }
+        controller.pair()
+        controller.state.first { it.problem == HestiaDevicePairingProblem.Storage }
+        assertTrue(fixture.posts.isEmpty())
+    }
+
+    @Test
+    fun requestTimeoutAndServerErrorKeepTheMarkerForANewController() = runTest {
+        for (code in listOf(408, 503)) {
+            val fixture = Fixture(backgroundScope, exchange = { HestiaResponse(code) })
+            fixture.bindReady()
+            fixture.controller.pair()
+            fixture.await { it.problem == HestiaDevicePairingProblem.ExchangeUncertain }
+            val recreated = fixture.newController(backgroundScope)
+            recreated.bind(Session)
+            assertFalse(recreated.state.first { it.ui != null }.canPair)
+            recreated.pair()
+            runCurrent()
+            assertEquals(listOf(ExchangePath), fixture.posts.map { it.path })
+        }
+    }
+
+    @Test
+    fun failedCompensationKeepsAnUnverifiedMarker() = runTest {
+        lateinit var fixture: Fixture
+        fixture = Fixture(backgroundScope, exchange = {
+            fixture.keys.locked = true
+            exchangeReply()
+        }, revoke = { HestiaResponse(503) })
+        fixture.bindReady()
+        fixture.controller.pair()
+        fixture.await { it.problem == HestiaDevicePairingProblem.ExchangeUncertain }
+        val pending = fixture.attempts.read(Origin, Actor) as HestiaPairingAttemptRead.Pending
+        assertNull(pending.attempt.verifiedSlot)
+        assertEquals(listOf(ExchangePath, RevokePath), fixture.posts.map { it.path })
     }
 
     @Test
@@ -259,14 +392,13 @@ class HestiaDevicePairingControllerTest {
         revoke: suspend (HestiaRequest) -> HestiaResponse = { HestiaResponse(200) },
     ) {
         val keys = Keys()
-        val store = HestiaDeviceCredentialStore(folder.newFolder(), keys)
+        private val storage = folder.newFolder()
+        val store = HestiaDeviceCredentialStore(storage, keys)
+        val attempts = FileHestiaDevicePairingAttemptStore(storage)
         val requests = mutableListOf<HestiaRequest>()
         val revoked = CompletableDeferred<Unit>()
         val posts: List<HestiaRequest> get() = requests.filter { it.method == "POST" }
-        val controller = HestiaDevicePairingController(
-            scope,
-            store,
-            HestiaDeviceExchangeApi(HestiaTransport { request ->
+        private val api = HestiaDeviceExchangeApi(HestiaTransport { request ->
                 requests += request
                 when (request.path) {
                     FeaturesPath -> features(request)
@@ -275,9 +407,14 @@ class HestiaDevicePairingControllerTest {
                     RevokePath -> revoke(request).also { revoked.complete(Unit) }
                     else -> error("Unexpected request")
                 }
-            }),
-        )
+        })
+        val controller = newController(scope)
         val current: HestiaDevicePairingState get() = controller.state.value
+
+        fun newController(
+            scope: CoroutineScope,
+            attemptStore: HestiaDevicePairingAttemptStore = FileHestiaDevicePairingAttemptStore(storage),
+        ) = HestiaDevicePairingController(scope, store, attemptStore, api)
 
         suspend fun bindReady() {
             controller.bind(Session)
