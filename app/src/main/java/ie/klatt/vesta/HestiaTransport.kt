@@ -2,11 +2,21 @@ package ie.klatt.vesta
 
 import java.io.IOException
 import java.net.HttpURLConnection
-import java.net.URL
 import java.nio.charset.CharacterCodingException
-import javax.net.ssl.HttpsURLConnection
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.CookieJar
+import okhttp3.MediaType
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.Response
+import okio.BufferedSink
 
 internal class HestiaRequest(
     val origin: HestiaOrigin,
@@ -23,49 +33,85 @@ internal fun interface HestiaTransport {
 }
 
 internal class HttpsHestiaTransport(
-    private val openConnection: (URL) -> HttpsURLConnection = { it.openConnection() as HttpsURLConnection },
+    private val callFactory: Call.Factory = defaultClient,
 ) : HestiaTransport {
-    override suspend fun execute(request: HestiaRequest): HestiaResponse = withContext(Dispatchers.IO) {
+    override suspend fun execute(request: HestiaRequest): HestiaResponse =
         try {
-            executeBlocking(request)
+            // Include time queued by the HTTP dispatcher in the deadline.
+            withTimeoutOrNull(TimeoutMillis) { awaitResponse(request.toHttpRequest()) }
+                ?: throw HestiaFailure(HestiaFailureKind.Network)
         } catch (_: CharacterCodingException) {
             throw HestiaFailure(HestiaFailureKind.InvalidResponse)
         } catch (_: IOException) {
             throw HestiaFailure(HestiaFailureKind.Network)
         }
+
+    private fun HestiaRequest.toHttpRequest(): Request {
+        val requestBody = when {
+            body != null -> OneShotBody(body.encodeToByteArray(), JsonMediaType)
+            method == "POST" -> EmptyRequestBody
+            else -> null
+        }
+        val builder = Request.Builder()
+            .url(origin.url(path))
+            .method(method, requestBody)
+            .header("Accept", "application/json")
+        bearerToken?.let { builder.header("Authorization", "Bearer $it") }
+        return builder.build()
     }
 
-    private fun executeBlocking(request: HestiaRequest): HestiaResponse {
-        val connection = openConnection(request.origin.url(request.path))
-        try {
-            connection.requestMethod = request.method
-            connection.instanceFollowRedirects = false
-            connection.useCaches = false
-            connection.connectTimeout = TimeoutMillis
-            connection.readTimeout = TimeoutMillis
-            connection.setRequestProperty("Accept", "application/json")
-            request.bearerToken?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
-            request.body?.encodeToByteArray()?.let { bytes ->
-                connection.doOutput = true
-                connection.setRequestProperty("Content-Type", "application/json")
-                connection.setFixedLengthStreamingMode(bytes.size)
-                connection.outputStream.use { it.write(bytes) }
-            }
-            val status = connection.responseCode
-            if (status != HttpURLConnection.HTTP_OK) return HestiaResponse(status)
+    private suspend fun awaitResponse(request: Request): HestiaResponse =
+        suspendCancellableCoroutine { continuation ->
+            val call = callFactory.newCall(request)
+            continuation.invokeOnCancellation { call.cancel() }
+            if (!continuation.isActive) return@suspendCancellableCoroutine
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    continuation.resumeWithException(e)
+                }
 
-            val bytes = connection.inputStream.use { it.readNBytes(MaxResponseBytes + 1) }
-            if (bytes.size > MaxResponseBytes) {
-                throw HestiaFailure(HestiaFailureKind.InvalidResponse)
-            }
-            return HestiaResponse(status, bytes.decodeToString(throwOnInvalidSequence = true))
-        } finally {
-            connection.disconnect()
+                override fun onResponse(call: Call, response: Response) {
+                    val result = runCatching {
+                        response.use {
+                            if (!continuation.isActive) return
+                            it.readBounded()
+                        }
+                    }
+                    continuation.resumeWith(result)
+                }
+            })
+        }
+
+    private fun Response.readBounded(): HestiaResponse {
+        if (code != HttpURLConnection.HTTP_OK) return HestiaResponse(code)
+        val bytes = body.byteStream().readNBytes(MaxResponseBytes + 1)
+        if (bytes.size > MaxResponseBytes) {
+            throw HestiaFailure(HestiaFailureKind.InvalidResponse)
+        }
+        return HestiaResponse(code, bytes.decodeToString(throwOnInvalidSequence = true))
+    }
+
+    // Login and logout must never be replayed automatically after a response.
+    private class OneShotBody(private val bytes: ByteArray, private val type: MediaType?) : RequestBody() {
+        override fun contentType(): MediaType? = type
+        override fun contentLength(): Long = bytes.size.toLong()
+        override fun isOneShot(): Boolean = true
+        override fun writeTo(sink: BufferedSink) {
+            sink.write(bytes)
         }
     }
 
-    private companion object {
-        const val TimeoutMillis = 10_000
-        const val MaxResponseBytes = 2 * 1024 * 1024
+    companion object {
+        private const val TimeoutMillis = 10_000L
+        private const val MaxResponseBytes = 2 * 1024 * 1024
+        private val JsonMediaType = "application/json".toMediaType()
+        private val EmptyRequestBody = OneShotBody(ByteArray(0), null)
+        internal val defaultClient = OkHttpClient.Builder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .retryOnConnectionFailure(false)
+            .cookieJar(CookieJar.NO_COOKIES)
+            .callTimeout(TimeoutMillis, TimeUnit.MILLISECONDS)
+            .build()
     }
 }

@@ -1,13 +1,29 @@
 package ie.klatt.vesta
 
-import java.io.ByteArrayInputStream
-import java.net.URL
-import java.security.cert.Certificate
-import javax.net.ssl.HttpsURLConnection
+import java.io.IOException
+import javax.net.ssl.SSLHandshakeException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.CookieJar
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody
+import okio.Buffer
+import okio.Source
+import okio.Timeout
+import okio.buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -135,30 +151,148 @@ class HestiaApiTest {
 
     @Test
     fun networkRedirectIsNotFollowedAndOnlyScopedBearerIsSent(): Unit = runBlocking {
-        val connection = TestConnection(URL("https://hestia.example/api/discovery"), 302)
-        val api = HestiaApi(HttpsHestiaTransport {
-            assertEquals(connection.url, it)
-            connection
-        })
+        val response = TestBody()
+        val factory = TestCallFactory(302, response)
+        val api = HestiaApi(HttpsHestiaTransport(factory))
 
         assertFailure(HestiaFailureKind.Redirect) {
             api.discovery(origin, HestiaSession(origin, "demo", "fake-session-token"))
         }
 
-        assertFalse(connection.instanceFollowRedirects)
-        assertEquals("Bearer fake-session-token", connection.getRequestProperty("Authorization"))
-        assertNull(connection.getRequestProperty("X-Hestia-Contract-Version"))
-        assertFalse(connection.readBody)
-        assertTrue(connection.disconnected)
+        val client = HttpsHestiaTransport.defaultClient
+        assertFalse(client.followRedirects)
+        assertFalse(client.followSslRedirects)
+        assertFalse(client.retryOnConnectionFailure)
+        assertEquals(CookieJar.NO_COOKIES, client.cookieJar)
+        val request = factory.call.request()
+        assertEquals("https://hestia.example/api/discovery", request.url.toString())
+        assertEquals("Bearer fake-session-token", request.header("Authorization"))
+        assertNull(request.header("X-Hestia-Contract-Version"))
+        assertFalse(response.wasRead)
+        assertTrue(response.closed)
+    }
+
+    @Test
+    fun credentialSubmissionWritesJsonWithoutAnAuthorizationHeader(): Unit = runBlocking {
+        val response = TestBody(
+            """{"ok":true,"user":"demo","token":"fake-session-token"}""".encodeToByteArray(),
+        )
+        val factory = TestCallFactory(200, response)
+        val api = HestiaApi(HttpsHestiaTransport(factory))
+
+        val session = api.login(origin, "demo", "fake-password")
+
+        assertEquals("demo", session.user)
+        val request = factory.call.request()
+        val requestBody = requireNotNull(request.body)
+        val buffer = Buffer()
+        requestBody.writeTo(buffer)
+        assertEquals("https://hestia.example/api/login", request.url.toString())
+        assertEquals("POST", request.method)
+        assertEquals("application/json", request.header("Accept"))
+        assertEquals("application/json", requestBody.contentType().toString())
+        assertTrue(requestBody.isOneShot())
+        assertNull(request.header("Authorization"))
+        assertEquals(
+            Json.parseToJsonElement("""{"user":"demo","password":"fake-password","bearer":true}"""),
+            Json.parseToJsonElement(buffer.readUtf8()),
+        )
+        assertTrue(response.closed)
+    }
+
+    @Test
+    fun logoutUsesAnEmptyPostWithTheBoundBearer(): Unit = runBlocking {
+        val factory = TestCallFactory(200, TestBody("""{"ok":true}""".encodeToByteArray()))
+        val api = HestiaApi(HttpsHestiaTransport(factory))
+
+        api.logout(HestiaSession(origin, "demo", "fake-session-token"))
+
+        val request = factory.call.request()
+        assertEquals("https://hestia.example/api/logout", request.url.toString())
+        assertEquals("POST", request.method)
+        assertEquals("Bearer fake-session-token", request.header("Authorization"))
+        val requestBody = requireNotNull(request.body)
+        assertEquals(0L, requestBody.contentLength())
+        assertTrue(requestBody.isOneShot())
+    }
+
+    @Test
+    fun tlsFailureIsSanitized(): Unit = runBlocking {
+        val factory = TestCallFactory(
+            status = 200,
+            failure = SSLHandshakeException("synthetic TLS detail for hestia.example"),
+        )
+        val api = HestiaApi(HttpsHestiaTransport(factory))
+
+        assertFailure(HestiaFailureKind.Network) { api.whoami(origin) }
+    }
+
+    @Test
+    fun successWithInvalidUtf8IsRejectedAndConnectionIsClosed(): Unit = runBlocking {
+        val body = "{\"user\":\"".encodeToByteArray() + byteArrayOf(0xC3.toByte(), 0x28) +
+            "\",\"role\":\"viewer\"}".encodeToByteArray()
+        val response = TestBody(body)
+        val api = HestiaApi(HttpsHestiaTransport(TestCallFactory(200, response)))
+
+        assertFailure(HestiaFailureKind.InvalidResponse) { api.whoami(origin) }
+        assertTrue(response.closed)
+    }
+
+    @Test
+    fun forbiddenResponseDoesNotReadTheServerBody(): Unit = runBlocking {
+        val response = TestBody("untrusted server error details".encodeToByteArray())
+        val api = HestiaApi(HttpsHestiaTransport(TestCallFactory(403, response)))
+
+        assertFailure(HestiaFailureKind.Forbidden) { api.discovery(origin) }
+        assertFalse(response.wasRead)
+        assertTrue(response.closed)
     }
 
     @Test
     fun oversizedResponseIsRejectedAndClosed(): Unit = runBlocking {
-        val connection = TestConnection(URL("https://hestia.example/api/discovery"), 200, ByteArray(3 * 1024 * 1024))
-        val api = HestiaApi(HttpsHestiaTransport { connection })
+        val response = TestBody(ByteArray(3 * 1024 * 1024))
+        val api = HestiaApi(HttpsHestiaTransport(TestCallFactory(200, response)))
 
         assertFailure(HestiaFailureKind.InvalidResponse) { api.discovery(origin) }
-        assertTrue(connection.disconnected)
+        assertTrue(response.closed)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun cancellingSignInCancelsTheCallAndClosesAnUnreadLateResponse() = runTest {
+        val factory = TestCallFactory(status = 200, body = null)
+        val api = HestiaApi(HttpsHestiaTransport(factory))
+        val request = launch { api.login(origin, "demo", "fake-password") }
+        runCurrent()
+        assertTrue(factory.call.isExecuted())
+        assertFalse(factory.call.isCanceled())
+
+        request.cancelAndJoin()
+        assertTrue(factory.call.isCanceled())
+
+        val lateResponse = TestBody()
+        factory.call.respond(lateResponse)
+        assertFalse(lateResponse.wasRead)
+        assertTrue(lateResponse.closed)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun overallDeadlineCancelsAQueuedCallEvenWithoutANetworkCallback() = runTest {
+        val factory = TestCallFactory(status = 200, body = null)
+        val api = HestiaApi(HttpsHestiaTransport(factory))
+        val request = async { assertFailure(HestiaFailureKind.Network) { api.whoami(origin) } }
+        runCurrent()
+        assertTrue(factory.call.isExecuted())
+        assertEquals(10_000, HttpsHestiaTransport.defaultClient.callTimeoutMillis)
+
+        advanceTimeBy(9_999)
+        assertFalse(factory.call.isCanceled())
+        advanceTimeBy(1)
+        runCurrent()
+
+        assertTrue(factory.call.isCanceled())
+        request.await()
     }
 
     private suspend fun assertFailure(kind: HestiaFailureKind, block: suspend () -> Unit) {
@@ -167,6 +301,7 @@ class HestiaApiTest {
             fail("Expected $kind")
         } catch (failure: HestiaFailure) {
             assertEquals(kind, failure.kind)
+            assertEquals(kind.name, failure.message)
             assertNull(failure.cause)
         }
     }
@@ -181,26 +316,78 @@ class HestiaApiTest {
         }
     }
 
-    private class TestConnection(
-        url: URL,
+    private class TestCallFactory(
         private val status: Int,
-        private val body: ByteArray = byteArrayOf(),
-    ) : HttpsURLConnection(url) {
-        var disconnected = false
+        private val body: TestBody? = null,
+        private val failure: IOException? = null,
+    ) : Call.Factory {
+        lateinit var call: TestCall
             private set
-        var readBody = false
+        override fun newCall(request: Request): Call = TestCall(request, status, body, failure).also { call = it }
+    }
+
+    private class TestCall(
+        private val request: Request,
+        private val status: Int,
+        private val body: TestBody?,
+        private val failure: IOException?,
+    ) : Call {
+        private var callback: Callback? = null
+        private var cancelled = false
+
+        override fun request(): Request = request
+        override fun execute(): Response = error("Expected an asynchronous call")
+        override fun isExecuted(): Boolean = callback != null
+        override fun isCanceled(): Boolean = cancelled
+        override fun timeout(): Timeout = Timeout.NONE
+        override fun clone(): Call = error("Expected one call")
+
+        override fun cancel() {
+            cancelled = true
+        }
+
+        override fun enqueue(responseCallback: Callback) {
+            callback = responseCallback
+            if (failure != null) {
+                responseCallback.onFailure(this, failure)
+            } else if (body != null) {
+                respond(body)
+            }
+        }
+
+        fun respond(body: TestBody) {
+            val response = Response.Builder()
+                .request(request)
+                .protocol(Protocol.HTTP_1_1)
+                .code(status)
+                .message("Test response")
+                .body(body)
+                .build()
+            checkNotNull(callback).onResponse(this, response)
+        }
+    }
+
+    private class TestBody(bytes: ByteArray = byteArrayOf()) : ResponseBody() {
+        private val length = bytes.size.toLong()
+        var closed = false
+            private set
+        var wasRead = false
             private set
 
-        override fun connect() = Unit
-        override fun disconnect() { disconnected = true }
-        override fun usingProxy(): Boolean = false
-        override fun getResponseCode(): Int = status
-        override fun getInputStream(): ByteArrayInputStream {
-            readBody = true
-            return ByteArrayInputStream(body)
-        }
-        override fun getCipherSuite(): String = "test"
-        override fun getLocalCertificates(): Array<Certificate>? = null
-        override fun getServerCertificates(): Array<Certificate> = emptyArray()
+        private val input = object : Source {
+            private val data = Buffer().write(bytes)
+            override fun timeout(): Timeout = Timeout.NONE
+            override fun read(sink: Buffer, byteCount: Long): Long {
+                wasRead = true
+                return data.read(sink, byteCount)
+            }
+            override fun close() {
+                closed = true
+            }
+        }.buffer()
+
+        override fun contentType() = null
+        override fun contentLength(): Long = length
+        override fun source() = input
     }
 }
