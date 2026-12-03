@@ -39,3 +39,65 @@ jobs:
           name: vesta-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+  sonar-baseline:
+    name: SonarCloud baseline
+    if: >-
+      github.event_name == 'pull_request' && github.base_ref == 'master' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      available: ${{ steps.analysis.outputs.available }}
+    steps:
+      - name: Check for initial master analysis
+        id: analysis
+        shell: bash
+        run: |
+          available=$(curl --fail --silent --show-error --retry 2 --max-time 20 \
+            'https://sonarcloud.io/api/project_analyses/search?project=mateusz-klatt_vesta-android&ps=1' \
+            | jq -er '.paging.total | if type == "number" then (. > 0 | tostring) else error("Invalid analysis count") end')
+          printf 'available=%s\n' "$available" >> "$GITHUB_OUTPUT"
+          if [[ "$available" == false ]]; then
+            echo '::notice::Pull request analysis starts after the first SonarCloud analysis of master.'
+          fi
+
+  sonarcloud:
+    name: SonarCloud scan
+    needs: [build-test, sonar-baseline]
+    if: >-
+      ${{ !cancelled() && needs.build-test.result == 'success' &&
+        ((github.event_name == 'push' && github.ref == 'refs/heads/master') ||
+         (needs.sonar-baseline.result == 'success' && needs.sonar-baseline.outputs.available == 'true')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out source with history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+
+      - name: Install Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: 'platforms;android-37.2 build-tools;36.0.0'
+
+      - name: Generate the debug JVM coverage report
+        run: |
+          ./gradlew --no-daemon -PsonarCoverage=true :app:createDebugUnitTestCoverageReport
+          test -s app/build/reports/coverage/test/debug/report.xml
+
+      - name: Analyze and wait for the SonarCloud Quality Gate
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: ./gradlew --no-daemon -PsonarCoverage=true sonar -Dsonar.qualitygate.wait=true

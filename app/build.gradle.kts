@@ -25,6 +25,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    buildTypes {
+        debug {
+            enableUnitTestCoverage = providers.gradleProperty("sonarCoverage").orNull == "true"
+        }
+    }
+
     buildFeatures {
         compose = true
     }
