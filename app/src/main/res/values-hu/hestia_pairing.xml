@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">Nyugták</string>
+    <string name="hestia_pairing_paired">Párosítva</string>
+    <string name="hestia_pairing_not_paired">Nincs párosítva</string>
+    <string name="hestia_pairing_pair_again">Újrapárosítás</string>
+    <string name="hestia_pairing_cancel">Mégse</string>
+    <string name="hestia_pairing_pair_device">Eszköz párosítása</string>
+    <string name="hestia_pairing_unpair_device">Eszköz párosításának törlése</string>
+    <string name="hestia_pairing_unpair_consequence">Ez az eszköz többé nem fér hozzá a nyugtákhoz.</string>
+</resources>

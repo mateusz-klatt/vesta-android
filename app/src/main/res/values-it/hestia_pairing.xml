@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">Scontrini</string>
+    <string name="hestia_pairing_paired">Abbinato</string>
+    <string name="hestia_pairing_not_paired">Non abbinato</string>
+    <string name="hestia_pairing_pair_again">Abbina di nuovo</string>
+    <string name="hestia_pairing_cancel">Annulla</string>
+    <string name="hestia_pairing_pair_device">Abbina dispositivo</string>
+    <string name="hestia_pairing_unpair_device">Annulla abbinamento dispositivo</string>
+    <string name="hestia_pairing_unpair_consequence">Questo dispositivo perderà l’accesso agli scontrini.</string>
+</resources>

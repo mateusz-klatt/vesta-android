@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">الإيصالات</string>
+    <string name="hestia_pairing_paired">مقترن</string>
+    <string name="hestia_pairing_not_paired">غير مقترن</string>
+    <string name="hestia_pairing_pair_again">إقران مرة أخرى</string>
+    <string name="hestia_pairing_cancel">إلغاء</string>
+    <string name="hestia_pairing_pair_device">إقران الجهاز</string>
+    <string name="hestia_pairing_unpair_device">إلغاء إقران الجهاز</string>
+    <string name="hestia_pairing_unpair_consequence">سيفقد هذا الجهاز إمكانية الوصول إلى الإيصالات.</string>
+</resources>

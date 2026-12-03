@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">Tickets</string>
+    <string name="hestia_pairing_paired">Jumelé</string>
+    <string name="hestia_pairing_not_paired">Non jumelé</string>
+    <string name="hestia_pairing_pair_again">Jumeler à nouveau</string>
+    <string name="hestia_pairing_cancel">Annuler</string>
+    <string name="hestia_pairing_pair_device">Jumeler l’appareil</string>
+    <string name="hestia_pairing_unpair_device">Déjumeler l’appareil</string>
+    <string name="hestia_pairing_unpair_consequence">Cet appareil n’aura plus accès aux tickets.</string>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">رسیدها</string>
+    <string name="hestia_pairing_paired">جفت شده</string>
+    <string name="hestia_pairing_not_paired">جفت نشده</string>
+    <string name="hestia_pairing_pair_again">جفت‌سازی دوباره</string>
+    <string name="hestia_pairing_cancel">لغو</string>
+    <string name="hestia_pairing_pair_device">جفت‌سازی دستگاه</string>
+    <string name="hestia_pairing_unpair_device">لغو جفت‌سازی دستگاه</string>
+    <string name="hestia_pairing_unpair_consequence">این دستگاه دیگر به رسیدها دسترسی نخواهد داشت.</string>
+</resources>

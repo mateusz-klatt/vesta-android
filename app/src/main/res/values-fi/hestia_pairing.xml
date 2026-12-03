@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">Kuitit</string>
+    <string name="hestia_pairing_paired">Laitepari muodostettu</string>
+    <string name="hestia_pairing_not_paired">Ei laiteparia</string>
+    <string name="hestia_pairing_pair_again">Muodosta laitepari uudelleen</string>
+    <string name="hestia_pairing_cancel">Peruuta</string>
+    <string name="hestia_pairing_pair_device">Muodosta laitepari</string>
+    <string name="hestia_pairing_unpair_device">Poista laitepari</string>
+    <string name="hestia_pairing_unpair_consequence">Tällä laitteella ei enää pääse katsomaan kuitteja.</string>
+</resources>

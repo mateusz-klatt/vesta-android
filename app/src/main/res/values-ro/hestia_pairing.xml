@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">Bonuri</string>
+    <string name="hestia_pairing_paired">Asociat</string>
+    <string name="hestia_pairing_not_paired">Neasociat</string>
+    <string name="hestia_pairing_pair_again">Asociază din nou</string>
+    <string name="hestia_pairing_cancel">Anulează</string>
+    <string name="hestia_pairing_pair_device">Asociază dispozitivul</string>
+    <string name="hestia_pairing_unpair_device">Anulează asocierea dispozitivului</string>
+    <string name="hestia_pairing_unpair_consequence">Acest dispozitiv va pierde accesul la bonuri.</string>
+</resources>

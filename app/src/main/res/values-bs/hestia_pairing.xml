@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">Računi</string>
+    <string name="hestia_pairing_paired">Uparen</string>
+    <string name="hestia_pairing_not_paired">Nije uparen</string>
+    <string name="hestia_pairing_pair_again">Upari ponovo</string>
+    <string name="hestia_pairing_cancel">Otkaži</string>
+    <string name="hestia_pairing_pair_device">Upari uređaj</string>
+    <string name="hestia_pairing_unpair_device">Raspari uređaj</string>
+    <string name="hestia_pairing_unpair_consequence">Ovaj uređaj više neće imati pristup računima.</string>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">ใบเสร็จ</string>
+    <string name="hestia_pairing_paired">จับคู่แล้ว</string>
+    <string name="hestia_pairing_not_paired">ยังไม่ได้จับคู่</string>
+    <string name="hestia_pairing_pair_again">จับคู่อีกครั้ง</string>
+    <string name="hestia_pairing_cancel">ยกเลิก</string>
+    <string name="hestia_pairing_pair_device">จับคู่อุปกรณ์</string>
+    <string name="hestia_pairing_unpair_device">เลิกจับคู่อุปกรณ์</string>
+    <string name="hestia_pairing_unpair_consequence">อุปกรณ์นี้จะไม่สามารถเข้าถึงใบเสร็จได้อีก</string>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">Kvitteringer</string>
+    <string name="hestia_pairing_paired">Parret</string>
+    <string name="hestia_pairing_not_paired">Ikke parret</string>
+    <string name="hestia_pairing_pair_again">Dan par igen</string>
+    <string name="hestia_pairing_cancel">Annuller</string>
+    <string name="hestia_pairing_pair_device">Par enheden</string>
+    <string name="hestia_pairing_unpair_device">Ophæv pardannelse med enheden</string>
+    <string name="hestia_pairing_unpair_consequence">Denne enhed mister adgangen til kvitteringer.</string>
+</resources>

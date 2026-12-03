@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">영수증</string>
+    <string name="hestia_pairing_paired">페어링됨</string>
+    <string name="hestia_pairing_not_paired">페어링되지 않음</string>
+    <string name="hestia_pairing_pair_again">다시 페어링</string>
+    <string name="hestia_pairing_cancel">취소</string>
+    <string name="hestia_pairing_pair_device">기기 페어링</string>
+    <string name="hestia_pairing_unpair_device">기기 페어링 해제</string>
+    <string name="hestia_pairing_unpair_consequence">이 기기에서 더 이상 영수증에 접근할 수 없습니다.</string>
+</resources>

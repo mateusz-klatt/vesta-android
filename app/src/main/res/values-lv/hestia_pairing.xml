@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">Čeki</string>
+    <string name="hestia_pairing_paired">Savienots pārī</string>
+    <string name="hestia_pairing_not_paired">Nav savienots pārī</string>
+    <string name="hestia_pairing_pair_again">Vēlreiz savienot pārī</string>
+    <string name="hestia_pairing_cancel">Atcelt</string>
+    <string name="hestia_pairing_pair_device">Savienot ierīci pārī</string>
+    <string name="hestia_pairing_unpair_device">Atvienot ierīci no pāra</string>
+    <string name="hestia_pairing_unpair_consequence">Šai ierīcei vairs nebūs piekļuves čekiem.</string>
+</resources>

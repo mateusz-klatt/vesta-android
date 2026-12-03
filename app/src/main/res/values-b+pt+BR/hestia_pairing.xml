@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">Recibos</string>
+    <string name="hestia_pairing_paired">Emparelhado</string>
+    <string name="hestia_pairing_not_paired">Não emparelhado</string>
+    <string name="hestia_pairing_pair_again">Emparelhar novamente</string>
+    <string name="hestia_pairing_cancel">Cancelar</string>
+    <string name="hestia_pairing_pair_device">Emparelhar dispositivo</string>
+    <string name="hestia_pairing_unpair_device">Desemparelhar dispositivo</string>
+    <string name="hestia_pairing_unpair_consequence">Este dispositivo perderá o acesso aos recibos.</string>
+</resources>

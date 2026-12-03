@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_pairing_receipts">Fatura</string>
+    <string name="hestia_pairing_paired">I çiftuar</string>
+    <string name="hestia_pairing_not_paired">I paçiftuar</string>
+    <string name="hestia_pairing_pair_again">Çifto përsëri</string>
+    <string name="hestia_pairing_cancel">Anulo</string>
+    <string name="hestia_pairing_pair_device">Çifto pajisjen</string>
+    <string name="hestia_pairing_unpair_device">Hiq çiftimin e pajisjes</string>
+    <string name="hestia_pairing_unpair_consequence">Kjo pajisje nuk do të ketë më qasje te faturat.</string>
+</resources>
