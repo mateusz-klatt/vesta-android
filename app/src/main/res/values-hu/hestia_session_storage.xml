@@ -2,4 +2,5 @@
 <resources>
     <string name="hestia_session_storage_error">Nem sikerült menteni a bejelentkezést ezen az eszközön.</string>
     <string name="hestia_sign_out_pending">A kijelentkezés nem fejeződött be. Próbálkozzon újra.</string>
+    <string name="hestia_restore_retry">Próbáld újra</string>
 </resources>

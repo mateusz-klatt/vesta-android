@@ -2,4 +2,5 @@
 <resources>
     <string name="hestia_session_storage_error">Nie udało się zapisać sesji logowania na tym urządzeniu.</string>
     <string name="hestia_sign_out_pending">Wylogowanie nie zostało zakończone. Spróbuj ponownie.</string>
+    <string name="hestia_restore_retry">Spróbuj ponownie</string>
 </resources>

@@ -1,15 +1,22 @@
 package ie.klatt.vesta
 
 import java.io.File
+import java.security.KeyStoreException
 import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.Request
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -56,6 +63,23 @@ class HestiaInstallationSessionNavigationTest {
     @Test
     fun failedChangeServerStaysPendingAfterStorageAndConnectivityRecoverAndAppRestarts() = runTest {
         assertPendingSignOutSurvivesRestart(HestiaSignOutDestination.Address, HestiaConnectionPage.Address)
+    }
+
+    @Test
+    fun editingTheAddressCannotBypassTheStartupCheckForPendingSignOut() = runTest {
+        val storage = storage()
+        assertTrue(storage.save(Session))
+        assertTrue(storage.beginSignOut(HestiaSignOutDestination.SignIn))
+        val api = HestiaApi(HestiaTransport { error("Startup must honor the pending sign-out") })
+        val model = HestiaConnectionViewModel(api, backgroundScope, installationSessions = storage)
+
+        model.editAddress(Origin.address)
+        model.changeServer()
+        model.connect()
+
+        val pending = model.ui.first { !it.isBusy }
+        assertEquals(HestiaConnectionPage.SigningOut(HestiaSignOutDestination.SignIn), pending.page)
+        assertEquals("", pending.address)
     }
 
     private suspend fun TestScope.assertPendingSignOutSurvivesRestart(
@@ -226,20 +250,153 @@ class HestiaInstallationSessionNavigationTest {
         assertEquals(HestiaConnectionPage.Address, screen.page)
         assertEquals(Origin.address, screen.address)
         assertEquals(R.string.hestia_invalid_response, screen.message)
+        assertTrue(screen.canRetryRestore)
         assertSavedSession(storage)
     }
 
     @Test
-    fun malformedWhoamiClearsTheStoredSession() = runTest {
+    fun malformedWhoamiKeepsTheStoredSession() = runTest {
+        assertRestoreCanRetry(R.string.hestia_invalid_response) { HestiaResponse(200, "[]") }
+    }
+
+    @Test
+    fun successfulHttpResponseWithProxyHtmlKeepsTheStoredSession() = runTest {
+        assertRestoreCanRetry(R.string.hestia_invalid_response) {
+            HestiaResponse(200, "<!doctype html><html><title>Network sign-in</title></html>")
+        }
+    }
+
+    @Test
+    fun aJsonObjectWithoutAnIdentityKeepsTheStoredSession() = runTest {
+        assertRestoreCanRetry(R.string.hestia_invalid_response) { HestiaResponse(200, """{"user":null}""") }
+    }
+
+    @Test
+    fun aDifferentActorWithAnInvalidRoleDoesNotRejectTheStoredSession() = runTest {
+        assertRestoreCanRetry(R.string.hestia_invalid_response) {
+            HestiaResponse(200, """{"user":"other-fixture-account","role":7}""")
+        }
+    }
+
+    @Test
+    fun unauthorizedWhoamiClearsTheStoredSession() = runTest {
         val storage = storage()
         assertTrue(storage.save(Session))
         val api = HestiaApi(HestiaTransport { request ->
             assertEquals("/api/whoami", request.path)
-            HestiaResponse(200, "[]")
+            HestiaResponse(401)
         })
         val model = HestiaConnectionViewModel(api, backgroundScope, installationSessions = storage)
         assertEquals(HestiaConnectionPage.SignIn(Origin), model.ui.first { !it.isBusy }.page)
         assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
+    }
+
+    @Test
+    fun aNetworkErrorAllowsRetryingTheStoredLoginWithoutAPassword() = runTest {
+        assertRestoreCanRetry(R.string.hestia_network_unavailable) {
+            throw HestiaFailure(HestiaFailureKind.Network)
+        }
+    }
+
+    @Test
+    fun anUnexpectedRestoreFailureAllowsRetryingTheStoredLogin() = runTest {
+        assertRestoreCanRetry(null) { error("Fixture transport failure") }
+    }
+
+    @Test
+    fun unavailableKeystoreAtStartupOffersRetryAndRestoresAfterUnlock() = runTest {
+        val keys = SessionKeys()
+        val storage = HestiaInstallationSessionStore(folder.newFolder(), keys)
+        assertTrue(storage.save(Session))
+        keys.available = false
+        val paths = mutableListOf<String>()
+        val api = HestiaApi(HestiaTransport { request ->
+            paths += request.path
+            assertTrue(request.bearerToken == Bearer)
+            when (request.path) {
+                "/api/whoami" -> HestiaResponse(200, Identity)
+                "/api/discovery" -> HestiaResponse(403)
+                else -> error("Unexpected route")
+            }
+        })
+        val model = HestiaConnectionViewModel(api, backgroundScope, installationSessions = storage)
+        val locked = model.ui.first { !it.isBusy }
+        assertEquals(HestiaConnectionPage.Address, locked.page)
+        assertEquals("", locked.address)
+        assertTrue(locked.canRetryRestore)
+        assertTrue(paths.isEmpty())
+
+        keys.available = true
+        model.connect()
+        val recovered = model.ui.first { !it.isBusy }
+        assertEquals(HomeWithoutRooms, recovered.page)
+        assertEquals(Origin.address, recovered.address)
+        assertFalse(recovered.canRetryRestore)
+        assertEquals(listOf("/api/whoami", "/api/discovery"), paths)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun aWhoamiDeadlineAllowsRetryingTheStoredLoginWithoutAPassword() = runTest {
+        val queuedRequest = CompletableDeferred<Request>()
+        var callCancelled = false
+        val timeOut = HttpsHestiaTransport(Call.Factory { request ->
+            object : Call by HttpsHestiaTransport.defaultClient.newCall(request) {
+                override fun enqueue(responseCallback: Callback) {
+                    queuedRequest.complete(request)
+                }
+
+                override fun cancel() {
+                    callCancelled = true
+                }
+            }
+        })
+        assertRestoreCanRetry(R.string.hestia_network_unavailable, onStarted = { model ->
+            val request = queuedRequest.await()
+            assertEquals("/api/whoami", request.url.encodedPath)
+            assertTrue(request.header("Authorization") == "Bearer $Bearer")
+            advanceTimeBy(HttpsHestiaTransport.defaultClient.callTimeoutMillis.toLong() - 1)
+            assertTrue(model.ui.value.isBusy)
+            assertFalse(callCancelled)
+            advanceTimeBy(1)
+            runCurrent()
+            assertTrue(callCancelled)
+        }) { timeOut.execute(it) }
+    }
+
+    private suspend fun TestScope.assertRestoreCanRetry(
+        expectedMessage: Int?,
+        onStarted: suspend (HestiaConnectionViewModel) -> Unit = {},
+        initialWhoami: suspend (HestiaRequest) -> HestiaResponse,
+    ) {
+        val storage = storage()
+        assertTrue(storage.save(Session))
+        val paths = mutableListOf<String>()
+        val api = HestiaApi(HestiaTransport { request ->
+            paths += request.path
+            assertEquals(Origin, request.origin)
+            assertTrue(request.bearerToken == Bearer)
+            when (request.path) {
+                "/api/whoami" -> if (paths.size == 1) initialWhoami(request) else HestiaResponse(200, Identity)
+                "/api/discovery" -> HestiaResponse(403)
+                else -> error("Unexpected route")
+            }
+        })
+        val model = HestiaConnectionViewModel(api, backgroundScope, installationSessions = storage)
+        onStarted(model)
+        val failed = model.ui.first { !it.isBusy }
+        assertEquals(HestiaConnectionPage.Address, failed.page)
+        assertEquals(Origin.address, failed.address)
+        assertEquals(expectedMessage, failed.message)
+        assertTrue(failed.canRetryRestore)
+        assertSavedSession(storage)
+        assertEquals(listOf("/api/whoami"), paths)
+
+        model.connect()
+        val recovered = model.ui.first { !it.isBusy }
+        assertEquals(HomeWithoutRooms, recovered.page)
+        assertFalse(recovered.canRetryRestore)
+        assertEquals(listOf("/api/whoami", "/api/whoami", "/api/discovery"), paths)
     }
 
     @Test
@@ -264,6 +421,125 @@ class HestiaInstallationSessionNavigationTest {
         assertSavedSession(storage)
     }
 
+    @Test
+    fun damagedRecordDoesNotBlockSignOutAndTheLiveBearerIsRevoked() = runTest {
+        val directory = folder.newFolder()
+        val storage = storage(directory)
+        assertTrue(storage.save(Session))
+        val revoked = CompletableDeferred<Unit>()
+        val api = HestiaApi(HestiaTransport { request ->
+            assertEquals(Origin, request.origin)
+            assertTrue(request.bearerToken == Bearer)
+            when (request.path) {
+                "/api/whoami" -> HestiaResponse(200, Identity)
+                "/api/discovery" -> HestiaResponse(403)
+                "/api/logout" -> {
+                    revoked.complete(Unit)
+                    HestiaResponse(200, """{"ok":true}""")
+                }
+                else -> error("Unexpected route")
+            }
+        })
+        val model = HestiaConnectionViewModel(api, backgroundScope, installationSessions = storage)
+        assertEquals(HomeWithoutRooms, model.ui.first { !it.isBusy }.page)
+        File(directory, "hestia-installation-session.v1").writeBytes(byteArrayOf(0))
+
+        model.signOut()
+        assertEquals(HestiaConnectionPage.SignIn(Origin), model.ui.first { !it.isBusy }.page)
+        revoked.await()
+        assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
+    }
+
+    @Test
+    fun journalWriteFailureStillRevokesTheBearerWhenLocalClearIsUnavailable() = runTest {
+        val directory = folder.newFolder()
+        val missingJournalDirectory = File(folder.newFolder(), "unavailable")
+        val keys = SessionKeys()
+        val storage = HestiaInstallationSessionStore(directory, keys, missingJournalDirectory)
+        assertTrue(storage.save(Session))
+        var online = true
+        var revoked = false
+        val paths = mutableListOf<String>()
+        val api = HestiaApi(HestiaTransport { request ->
+            paths += request.path
+            assertEquals(Origin, request.origin)
+            assertTrue(request.bearerToken == Bearer)
+            when (request.path) {
+                "/api/whoami" -> if (revoked) HestiaResponse(401) else HestiaResponse(200, Identity)
+                "/api/discovery" -> HestiaResponse(403)
+                "/api/logout" -> {
+                    if (!online) throw HestiaFailure(HestiaFailureKind.Network)
+                    revoked = true
+                    HestiaResponse(200, """{"ok":true}""")
+                }
+                else -> error("Unexpected route")
+            }
+        })
+        val model = HestiaConnectionViewModel(api, backgroundScope, installationSessions = storage)
+        assertEquals(HomeWithoutRooms, model.ui.first { !it.isBusy }.page)
+        keys.available = false
+        online = false
+
+        model.signOut()
+        val pending = model.ui.first { !it.isBusy }
+        assertEquals(HestiaConnectionPage.SigningOut(HestiaSignOutDestination.SignIn), pending.page)
+        assertEquals(R.string.hestia_network_unavailable, pending.message)
+        assertEquals(HestiaInstallationSessionRemoval.Unavailable, storage.clearIfCurrent(Session))
+        assertFalse(missingJournalDirectory.exists())
+        model.editAddress("")
+        model.connect()
+        model.signIn(Actor, "fixture-password")
+        model.changeServer()
+        assertEquals(pending, model.ui.value)
+
+        online = true
+        model.retrySignOut()
+        assertEquals(HestiaConnectionPage.SignIn(Origin), model.ui.first { !it.isBusy }.page)
+        assertTrue(revoked)
+        keys.available = true
+        assertSavedSession(storage)
+
+        val restarted = HestiaConnectionViewModel(api, backgroundScope, installationSessions = storage)
+        assertEquals(HestiaConnectionPage.SignIn(Origin), restarted.ui.first { !it.isBusy }.page)
+        assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
+        assertEquals(listOf("/api/whoami", "/api/discovery", "/api/logout", "/api/logout", "/api/whoami"), paths)
+    }
+
+    @Test
+    fun verifiedLoginStaysActiveWithAPersistenceWarningWhenSavingFails() = runTest {
+        val keys = SessionKeys().apply { writable = false }
+        val storage = HestiaInstallationSessionStore(folder.newFolder(), keys)
+        val paths = mutableListOf<String>()
+        val api = HestiaApi(HestiaTransport { request ->
+            paths += request.path
+            when (request.path) {
+                "/api/whoami" -> if (request.bearerToken == null) HestiaResponse(401) else HestiaResponse(200, Identity)
+                "/api/login" -> HestiaResponse(200, """{"ok":true,"user":"$Actor","token":"$Bearer"}""")
+                "/api/discovery" -> {
+                    assertTrue(request.bearerToken == Bearer)
+                    HestiaResponse(403)
+                }
+                else -> error("Unexpected route")
+            }
+        })
+        val model = HestiaConnectionViewModel(api, backgroundScope, installationSessions = storage)
+        model.ui.first { !it.isBusy }
+        model.editAddress(Origin.address)
+        model.connect()
+        model.ui.first { it.page == HestiaConnectionPage.SignIn(Origin) }
+        model.signIn(Actor, "fixture-password")
+
+        val home = model.ui.first { !it.isBusy }
+        assertEquals(HomeWithoutRooms, home.page)
+        assertTrue(home.sessionWillNotPersist)
+        assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
+
+        model.refreshHome()
+        val refreshed = model.ui.first { !it.isBusy }
+        assertTrue(refreshed.sessionWillNotPersist)
+        assertEquals(listOf("/api/whoami", "/api/login", "/api/whoami", "/api/discovery", "/api/discovery"), paths)
+    }
+
     private suspend fun assertSavedSession(storage: HestiaInstallationSessionStore) {
         val saved = (storage.read() as HestiaInstallationSessionRead.Found).session
         assertEquals(Origin, saved.origin)
@@ -274,11 +550,23 @@ class HestiaInstallationSessionNavigationTest {
     private fun storage(directory: File = folder.newFolder()) = HestiaInstallationSessionStore(directory, SessionKeys())
 
     private class SessionKeys : HestiaInstallationSessionKeys {
-        private val key = SecretKeySpec(ByteArray(32), "AES")
+        private var key: SecretKey? = SecretKeySpec(ByteArray(32), "AES")
         var available = true
+        var writable = true
 
-        override fun current(): SecretKey? = key.takeIf { available }
-        override fun getOrCreate(): SecretKey = key
+        override fun current(): SecretKey? {
+            if (!available) throw KeyStoreException("Temporarily unavailable")
+            return key
+        }
+
+        override fun getOrCreate(): SecretKey {
+            if (!writable) throw KeyStoreException("Cannot write key")
+            return current() ?: SecretKeySpec(ByteArray(32), "AES").also { key = it }
+        }
+
+        override fun delete() {
+            key = null
+        }
     }
 
     private companion object {

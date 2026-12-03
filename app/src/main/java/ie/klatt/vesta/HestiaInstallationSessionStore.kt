@@ -1,7 +1,10 @@
 package ie.klatt.vesta
 
 import android.content.Context
+import android.security.KeyStoreException as AndroidKeyStoreException
+import android.security.keystore.KeyExpiredException
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import java.io.File
 import java.io.FileOutputStream
@@ -15,9 +18,11 @@ import java.nio.file.StandardOpenOption.CREATE_NEW
 import java.nio.file.StandardOpenOption.SYNC
 import java.nio.file.StandardOpenOption.WRITE
 import java.security.GeneralSecurityException
+import java.security.InvalidKeyException
 import java.security.KeyStore
 import java.security.KeyStoreException
 import java.security.ProviderException
+import java.security.UnrecoverableKeyException
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -55,7 +60,7 @@ internal class HestiaInstallationSessionStore(
     signOutDirectory: File = noBackupDirectory,
 ) {
     constructor(context: Context) : this(
-        context.noBackupFilesDir, AndroidHestiaInstallationSessionKeys, context.filesDir,
+        context.noBackupFilesDir, AndroidHestiaInstallationSessionKeys(), context.filesDir,
     )
 
     private val file = File(noBackupDirectory, "hestia-installation-session.v1")
@@ -69,10 +74,7 @@ internal class HestiaInstallationSessionStore(
 
     suspend fun save(session: HestiaSession): Boolean = storageOperation(false) { checkCurrent ->
         if (!session.canPersist() || signOutDestination() != null) return@storageOperation false
-        val cipher = newCipher().apply {
-            init(Cipher.ENCRYPT_MODE, keys.getOrCreate())
-            updateAAD(AssociatedData)
-        }
+        val cipher = encryptionCipher(checkCurrent)
         val iv = cipher.iv
         val plain = session.encodeRecord().toString().toByteArray(Charsets.UTF_8)
         val encrypted = try {
@@ -116,7 +118,8 @@ internal class HestiaInstallationSessionStore(
         storageOperation(HestiaInstallationSessionRead.Unavailable) { readRecord() }
 
     suspend fun finishSignOut(expected: HestiaSession?): Boolean = storageOperation(false) { checkCurrent ->
-        if (removeRecord(expected, checkCurrent) == HestiaInstallationSessionRemoval.Unavailable) {
+        val removed = removeRecord(expected, checkCurrent, discardCorrupt = true)
+        if (removed == HestiaInstallationSessionRemoval.Unavailable) {
             return@storageOperation false
         }
         checkCurrent()
@@ -132,21 +135,45 @@ internal class HestiaInstallationSessionStore(
         null
     }
 
-    private fun removeRecord(expected: HestiaSession?, checkCurrent: () -> Unit): HestiaInstallationSessionRemoval =
-        when (val stored = readRecord()) {
-            HestiaInstallationSessionRead.Missing -> HestiaInstallationSessionRemoval.Missing
-            is HestiaInstallationSessionRead.Found -> when {
-                expected == null -> HestiaInstallationSessionRemoval.Unavailable
-                !stored.session.matches(expected) -> HestiaInstallationSessionRemoval.DifferentSession
-                else -> {
-                    checkCurrent()
-                    Files.deleteIfExists(staging.toPath())
-                    Files.deleteIfExists(file.toPath())
-                    HestiaInstallationSessionRemoval.Cleared
-                }
-            }
-            else -> HestiaInstallationSessionRemoval.Unavailable
+    private fun removeRecord(
+        expected: HestiaSession?,
+        checkCurrent: () -> Unit,
+        discardCorrupt: Boolean = false,
+    ): HestiaInstallationSessionRemoval = when (val stored = readRecord()) {
+        HestiaInstallationSessionRead.Missing -> HestiaInstallationSessionRemoval.Missing
+        is HestiaInstallationSessionRead.Found -> when {
+            expected == null -> HestiaInstallationSessionRemoval.Unavailable
+            !stored.session.matches(expected) -> HestiaInstallationSessionRemoval.DifferentSession
+            else -> deleteRecord(checkCurrent)
         }
+        HestiaInstallationSessionRead.Corrupt -> if (discardCorrupt) {
+            deleteRecord(checkCurrent)
+        } else {
+            HestiaInstallationSessionRemoval.Unavailable
+        }
+        else -> HestiaInstallationSessionRemoval.Unavailable
+    }
+
+    private fun deleteRecord(checkCurrent: () -> Unit): HestiaInstallationSessionRemoval {
+        checkCurrent()
+        Files.deleteIfExists(staging.toPath())
+        Files.deleteIfExists(file.toPath())
+        return HestiaInstallationSessionRemoval.Cleared
+    }
+
+    private fun encryptionCipher(checkCurrent: () -> Unit): Cipher = try {
+        initializeEncryptionCipher()
+    } catch (failure: Exception) {
+        if (!failure.isUnusableInstallationKey()) throw failure
+        checkCurrent()
+        keys.delete()
+        initializeEncryptionCipher()
+    }
+
+    private fun initializeEncryptionCipher(): Cipher = newCipher().apply {
+        init(Cipher.ENCRYPT_MODE, keys.getOrCreate())
+        updateAAD(AssociatedData)
+    }
 
     private fun readRecord(): HestiaInstallationSessionRead {
         val envelope = try {
@@ -157,14 +184,17 @@ internal class HestiaInstallationSessionStore(
         if (envelope.size !in (HeaderBytes + TagBytes)..MaxEnvelopeBytes || envelope[0] != FormatVersion) {
             return HestiaInstallationSessionRead.Corrupt
         }
-        val key = keys.current() ?: return HestiaInstallationSessionRead.Unavailable
-        val cipher = newCipher().apply {
-            init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TagBytes * 8, envelope, 1, IvBytes))
-            updateAAD(AssociatedData)
-        }
         val plain = try {
+            val key = keys.current() ?: return HestiaInstallationSessionRead.Corrupt
+            val cipher = newCipher().apply {
+                init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TagBytes * 8, envelope, 1, IvBytes))
+                updateAAD(AssociatedData)
+            }
             cipher.doFinal(envelope, HeaderBytes, envelope.size - HeaderBytes)
         } catch (_: AEADBadTagException) {
+            return HestiaInstallationSessionRead.Corrupt
+        } catch (failure: Exception) {
+            if (!failure.isUnusableInstallationKey()) throw failure
             return HestiaInstallationSessionRead.Corrupt
         }
         val session = decodeRecord(plain) ?: return HestiaInstallationSessionRead.Corrupt
@@ -194,6 +224,8 @@ internal class HestiaInstallationSessionStore(
                 unavailable
             } catch (_: GeneralSecurityException) {
                 unavailable
+            } catch (_: AndroidKeyStoreException) {
+                unavailable
             } catch (_: ProviderException) {
                 unavailable
             } catch (_: SecurityException) {
@@ -219,23 +251,27 @@ internal class HestiaInstallationSessionStore(
 internal interface HestiaInstallationSessionKeys {
     fun current(): SecretKey?
     fun getOrCreate(): SecretKey
+    fun delete()
 }
 
-private object AndroidHestiaInstallationSessionKeys : HestiaInstallationSessionKeys {
-    private const val Provider = "AndroidKeyStore"
-    private const val Alias = "vesta.hestia.installation-session.v1"
-
+internal class AndroidHestiaInstallationSessionKeys(
+    private val alias: String = "vesta.hestia.installation-session.v1",
+) : HestiaInstallationSessionKeys {
     override fun current(): SecretKey? {
-        val store = KeyStore.getInstance(Provider).apply { load(null) }
-        val key = store.getKey(Alias, null) ?: return null
-        return key as? SecretKey ?: throw KeyStoreException("Installation session key type is invalid")
+        val key = openKeyStore().getKey(alias, null) ?: return null
+        if (key !is SecretKey || !key.algorithm.equals(KeyProperties.KEY_ALGORITHM_AES, ignoreCase = true)) {
+            throw InvalidKeyException("Installation session key type is invalid")
+        }
+        return key
     }
+
+    override fun delete() = openKeyStore().deleteEntry(alias)
 
     override fun getOrCreate(): SecretKey = current() ?: KeyGenerator
         .getInstance(KeyProperties.KEY_ALGORITHM_AES, Provider)
         .apply {
             init(
-                KeyGenParameterSpec.Builder(Alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                     .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                     .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                     .setKeySize(256)
@@ -245,6 +281,33 @@ private object AndroidHestiaInstallationSessionKeys : HestiaInstallationSessionK
             )
         }
         .generateKey()
+
+    private fun openKeyStore(): KeyStore = KeyStore.getInstance(Provider).apply { load(null) }
+
+    private companion object {
+        const val Provider = "AndroidKeyStore"
+    }
+}
+
+private fun Throwable.isUnusableInstallationKey(): Boolean = when (this) {
+    is KeyPermanentlyInvalidatedException, is KeyExpiredException -> true
+    is AndroidKeyStoreException -> when (numericErrorCode) {
+        AndroidKeyStoreException.ERROR_KEY_DOES_NOT_EXIST,
+        AndroidKeyStoreException.ERROR_KEY_CORRUPTED,
+        AndroidKeyStoreException.ERROR_INCORRECT_USAGE -> true
+        else -> false
+    }
+    // Android Keystore may report a locked device as an InvalidKeyException subclass,
+    // or wrap the underlying platform error in an InvalidKeyException or a ProviderException.
+    is InvalidKeyException -> javaClass == InvalidKeyException::class.java &&
+        (cause?.isUnusableInstallationKey() ?: true)
+    // AndroidKeyStoreSpi wraps the permanent invalidation without a cause.
+    is UnrecoverableKeyException -> when (val reason = cause) {
+        null, is IllegalArgumentException -> true
+        else -> reason.isUnusableInstallationKey()
+    }
+    is KeyStoreException, is ProviderException -> cause?.isUnusableInstallationKey() == true
+    else -> false
 }
 
 private fun HestiaSession.canPersist(): Boolean =

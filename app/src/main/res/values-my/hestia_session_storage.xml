@@ -2,4 +2,5 @@
 <resources>
     <string name="hestia_session_storage_error">ဤစက်တွင် အကောင့်ဝင်ထားမှုကို သိမ်းဆည်း၍ မရပါ။</string>
     <string name="hestia_sign_out_pending">အကောင့်မှ ထွက်ခြင်း မပြီးသေးပါ။ ထပ်စမ်းကြည့်ပါ။</string>
+    <string name="hestia_restore_retry">ထပ်မံကြိုးစားပါ</string>
 </resources>

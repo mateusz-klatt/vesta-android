@@ -2,4 +2,5 @@
 <resources>
     <string name="hestia_session_storage_error">Kirjautumista ei voitu tallentaa tälle laitteelle.</string>
     <string name="hestia_sign_out_pending">Uloskirjautuminen ei valmistunut. Yritä uudelleen.</string>
+    <string name="hestia_restore_retry">Yritä uudelleen</string>
 </resources>

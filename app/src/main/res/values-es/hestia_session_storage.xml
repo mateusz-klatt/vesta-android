@@ -2,4 +2,5 @@
 <resources>
     <string name="hestia_session_storage_error">No se pudo guardar la sesión en este dispositivo.</string>
     <string name="hestia_sign_out_pending">No se ha completado el cierre de sesión. Inténtalo de nuevo.</string>
+    <string name="hestia_restore_retry">Intentar de nuevo</string>
 </resources>

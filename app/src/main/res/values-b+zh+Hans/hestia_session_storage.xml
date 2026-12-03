@@ -2,4 +2,5 @@
 <resources>
     <string name="hestia_session_storage_error">无法在此设备上保存登录状态。</string>
     <string name="hestia_sign_out_pending">退出登录尚未完成。请重试。</string>
+    <string name="hestia_restore_retry">重试</string>
 </resources>

@@ -2,4 +2,5 @@
 <resources>
     <string name="hestia_session_storage_error">このデバイスにサインイン状態を保存できませんでした。</string>
     <string name="hestia_sign_out_pending">サインアウトが完了していません。もう一度お試しください。</string>
+    <string name="hestia_restore_retry">再試行</string>
 </resources>

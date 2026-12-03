@@ -2,4 +2,5 @@
 <resources>
     <string name="hestia_session_storage_error">Oturum bu cihaza kaydedilemedi.</string>
     <string name="hestia_sign_out_pending">Oturum kapatma işlemi tamamlanmadı. Tekrar deneyin.</string>
+    <string name="hestia_restore_retry">Tekrar dene</string>
 </resources>

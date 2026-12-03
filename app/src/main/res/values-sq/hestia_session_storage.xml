@@ -2,4 +2,5 @@
 <resources>
     <string name="hestia_session_storage_error">Hyrja nuk mund të ruhej në këtë pajisje.</string>
     <string name="hestia_sign_out_pending">Dalja nga llogaria nuk ka përfunduar. Provo përsëri.</string>
+    <string name="hestia_restore_retry">Provo përsëri</string>
 </resources>

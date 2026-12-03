@@ -1,8 +1,10 @@
 package ie.klatt.vesta
 
 import java.io.File
+import java.security.InvalidKeyException
 import java.security.KeyStoreException
 import java.security.ProviderException
+import java.security.UnrecoverableKeyException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import javax.crypto.AEADBadTagException
@@ -107,7 +109,7 @@ class HestiaInstallationSessionStoreTest {
         assertEquals(HestiaInstallationSessionRead.Corrupt, store.read())
         assertEquals(HestiaInstallationSessionRemoval.Unavailable, store.clearIfCurrent(session()))
         keys.key = null
-        assertEquals(HestiaInstallationSessionRead.Unavailable, store.read())
+        assertEquals(HestiaInstallationSessionRead.Corrupt, store.read())
         assertEquals(HestiaInstallationSessionRemoval.Unavailable, store.clearIfCurrent(session()))
         keys.key = originalKey
         keys.locked = true
@@ -115,6 +117,103 @@ class HestiaInstallationSessionStoreTest {
         assertFalse(store.save(session(bearer = ReplacementBearer)))
         assertArrayEquals(envelope, file.readBytes())
         assertEquals(1, keys.creations)
+    }
+
+    @Test
+    fun explicitSignOutCanDiscardCorruptCiphertext() = runTest {
+        val store = store()
+        assertTrue(store.save(session()))
+        file.writeBytes(file.readBytes().dropLast(1).toByteArray())
+        assertTrue(store.beginSignOut(HestiaSignOutDestination.SignIn))
+
+        val reopened = store()
+        assertEquals(HestiaInstallationSessionRead.PendingSignOut(HestiaSignOutDestination.SignIn), reopened.read())
+        assertEquals(HestiaInstallationSessionRead.Corrupt, reopened.readForSignOut())
+        assertEquals(HestiaInstallationSessionRemoval.Unavailable, reopened.clearIfCurrent(session()))
+        assertTrue(reopened.finishSignOut(null))
+        assertEquals(HestiaInstallationSessionRead.Missing, reopened.read())
+        assertEquals(0, keys.deletions)
+    }
+
+    @Test
+    fun explicitSignOutCanDiscardARecordWhoseAliasIsMissingOrPermanentlyUnusable() = runTest {
+        val original = store()
+        assertTrue(original.save(session()))
+        val envelope = file.readBytes()
+        keys.key = null
+        val unusableKeys = object : HestiaInstallationSessionKeys by keys {
+            override fun current(): SecretKey? = throw UnrecoverableKeyException("Synthetic permanent invalidation")
+        }
+
+        for (candidateKeys in listOf(keys, unusableKeys)) {
+            file.writeBytes(envelope)
+            val reopened = HestiaInstallationSessionStore(folder.root, candidateKeys)
+            assertTrue(reopened.beginSignOut(HestiaSignOutDestination.Address))
+            assertEquals(HestiaInstallationSessionRead.Corrupt, reopened.readForSignOut())
+            assertTrue(reopened.finishSignOut(null))
+            assertEquals(HestiaInstallationSessionRead.Missing, reopened.read())
+        }
+    }
+
+    @Test
+    fun signOutKeepsThePendingIntentAndCiphertextUntilTheKeyRecovers() = runTest {
+        val store = store()
+        assertTrue(store.save(session()))
+        val envelope = file.readBytes()
+        val destination = HestiaSignOutDestination.SignIn
+        assertTrue(store.beginSignOut(destination))
+        keys.locked = true
+
+        val reopened = store()
+        assertEquals(HestiaInstallationSessionRead.Unavailable, reopened.readForSignOut())
+        assertFalse(reopened.finishSignOut(session()))
+        assertEquals(HestiaInstallationSessionRead.PendingSignOut(destination), reopened.read())
+        assertArrayEquals(envelope, file.readBytes())
+
+        keys.locked = false
+        assertFalse(reopened.finishSignOut(null))
+        assertTrue(reopened.finishSignOut(session()))
+        assertEquals(HestiaInstallationSessionRead.Missing, reopened.read())
+    }
+
+    @Test
+    fun signOutDoesNotDiscardADifferentReadableSession() = runTest {
+        val store = store()
+        val newer = session(bearer = ReplacementBearer)
+        assertTrue(store.save(newer))
+        assertTrue(store.beginSignOut(HestiaSignOutDestination.SignIn))
+
+        assertTrue(store.finishSignOut(session()))
+        assertSession(newer, store.restored())
+    }
+
+    @Test
+    fun savingRepairsAnAliasWhoseKeyCannotInitializeEncryption() = runTest {
+        keys.key = SecretKeySpec(ByteArray(9), "AES")
+        val store = store()
+
+        assertTrue(store.save(session()))
+        assertEquals(1, keys.deletions)
+        assertEquals(1, keys.creations)
+        assertSession(session(), store().restored())
+    }
+
+    @Test
+    fun savingMakesOnlyOneRepairAttemptWhenReplacementIsAlsoUnusable() = runTest {
+        val badKey = SecretKeySpec(ByteArray(9), "AES")
+        var attempts = 0
+        val unusableKeys = object : HestiaInstallationSessionKeys by keys {
+            override fun getOrCreate(): SecretKey {
+                attempts++
+                return badKey
+            }
+        }
+        val store = HestiaInstallationSessionStore(folder.root, unusableKeys)
+
+        assertFalse(store.save(session()))
+        assertEquals(2, attempts)
+        assertEquals(1, keys.deletions)
+        assertEquals(HestiaInstallationSessionRead.Missing, store.read())
     }
 
     @Test
@@ -152,11 +251,19 @@ class HestiaInstallationSessionStoreTest {
         assertTrue(store.save(session()))
         val saved = file.readBytes()
 
-        for (failure in listOf(ProviderException("Synthetic provider failure"), SecurityException("Synthetic denial"))) {
+        val denied = KeyStoreException("Synthetic temporary failure")
+        for (failure in listOf(
+            ProviderException("Synthetic provider failure"),
+            SecurityException("Synthetic denial"),
+            InvalidKeyException("Synthetic wrapped denial", denied),
+            UnrecoverableKeyException("Synthetic provider denial").apply { initCause(denied) },
+        )) {
             val unavailableKeys = object : HestiaInstallationSessionKeys {
                 override fun current(): SecretKey? = throw failure
 
                 override fun getOrCreate(): SecretKey = throw failure
+
+                override fun delete() = error("An unavailable key must stay in the store")
             }
             val unavailableStore = HestiaInstallationSessionStore(folder.root, unavailableKeys)
             assertEquals(HestiaInstallationSessionRead.Unavailable, unavailableStore.read())
@@ -320,6 +427,7 @@ class HestiaInstallationSessionStoreTest {
 
     private class FixtureKeys(var key: SecretKey? = null) : HestiaInstallationSessionKeys, HestiaDeviceCredentialKeys {
         var creations = 0
+        var deletions = 0
         var locked = false
 
         override fun current(): SecretKey? {
@@ -330,6 +438,11 @@ class HestiaInstallationSessionStoreTest {
         override fun getOrCreate(): SecretKey = current() ?: SecretKeySpec(ByteArray(32) { 0x11 }, "AES").also {
             key = it
             creations++
+        }
+
+        override fun delete() {
+            key = null
+            deletions++
         }
 
         companion object {

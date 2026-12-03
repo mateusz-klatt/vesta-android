@@ -2,4 +2,5 @@
 <resources>
     <string name="hestia_session_storage_error">Nepavyko išsaugoti prisijungimo sesijos šiame įrenginyje.</string>
     <string name="hestia_sign_out_pending">Atsijungimas nebaigtas. Bandykite dar kartą.</string>
+    <string name="hestia_restore_retry">Bandyti dar kartą</string>
 </resources>

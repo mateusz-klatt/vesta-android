@@ -52,10 +52,7 @@ internal data class HestiaHomeSummary(
 
 internal enum class HestiaFailureKind { Unauthorized, Forbidden, Redirect, Network, InvalidResponse, DeviceUnavailable }
 
-internal class HestiaFailure(
-    val kind: HestiaFailureKind,
-    val httpStatus: Int? = null,
-) : Exception(kind.name)
+internal class HestiaFailure(val kind: HestiaFailureKind) : Exception(kind.name)
 
 internal class HestiaApi(
     private val transport: HestiaTransport = HttpsHestiaTransport(),
@@ -79,8 +76,16 @@ internal class HestiaApi(
         if (identity["user"] == JsonNull && identity["role"] == JsonNull) {
             return HestiaIdentity.AuthenticationOff
         }
-        val user = identity.string("user")?.takeIf { it.isNotBlank() } ?: return HestiaIdentity.SignInRequired
-        val role = when (identity.string("role")) {
+        val user = identity.string("user")?.takeIf { it.isNotBlank() }
+        if (user == null) {
+            if (session == null) return HestiaIdentity.SignInRequired
+            throw HestiaFailure(HestiaFailureKind.InvalidResponse)
+        }
+        val roleName = identity.string("role")
+        if (session != null && roleName == null && identity["role"] != JsonNull) {
+            throw HestiaFailure(HestiaFailureKind.InvalidResponse)
+        }
+        val role = when (roleName) {
             "viewer" -> HestiaRole.Viewer
             "operator" -> HestiaRole.Operator
             "admin" -> HestiaRole.Admin

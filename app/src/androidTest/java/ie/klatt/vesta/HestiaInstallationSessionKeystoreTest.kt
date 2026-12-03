@@ -2,6 +2,8 @@ package ie.klatt.vesta
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
@@ -10,13 +12,17 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.nio.file.Files
+import java.security.KeyPairGenerator
 import java.security.KeyStore
+import java.security.PrivateKey
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -136,15 +142,100 @@ class HestiaInstallationSessionKeystoreTest {
         }
     }
 
+    @Test
+    fun savesAndReopensAReplacementWithAnIncompatibleAndroidKeystoreAlias(): Unit = runBlocking {
+        withIsolatedAlias { context, keyStore, alias ->
+            val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example"))
+            val store = context.sessionStore(alias)
+            assertTrue(store.save(HestiaSession(origin, Actor, Bearer)))
+            keyStore.deleteEntry(alias)
+            val incompatibleKey = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
+                .setDigests(KeyProperties.DIGEST_SHA256)
+                .build()
+            KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, AndroidKeyStore).apply {
+                initialize(incompatibleKey)
+            }.generateKeyPair()
+            assertTrue(keyStore.getKey(alias, null) is PrivateKey)
+
+            val reopened = context.sessionStore(alias)
+            assertEquals(HestiaInstallationSessionRead.Corrupt, reopened.read())
+            assertTrue(reopened.save(HestiaSession(origin, Actor, ReplacementBearer)))
+            assertEquals(KeyProperties.KEY_ALGORITHM_AES, keyStore.getKey(alias, null)?.algorithm)
+            val restored = (context.sessionStore(alias).read() as HestiaInstallationSessionRead.Found).session
+            assertEquals(origin, restored.origin)
+            assertEquals(Actor, restored.user)
+            assertTrue(ReplacementBearer == restored.bearerToken)
+        }
+    }
+
+    @Test
+    fun retriesPendingSignOutAfterAndroidKeystoreAliasIsLost(): Unit = runBlocking {
+        withIsolatedAlias { context, keyStore, alias ->
+            val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example"))
+            val store = context.sessionStore(alias)
+            assertTrue(store.save(HestiaSession(origin, Actor, Bearer)))
+            assertTrue(store.beginSignOut(HestiaSignOutDestination.SignIn))
+            keyStore.deleteEntry(alias)
+            assertFalse(keyStore.containsAlias(alias))
+
+            withContext(Dispatchers.Main) {
+                val coldLaunch = ViewModelStore()
+                try {
+                    val paths = mutableListOf<String>()
+                    val model = coldLaunch.connection(context.sessionStore(alias), HestiaTransport {
+                        paths += it.path
+                        HestiaResponse(401)
+                    })
+                    assertEquals(
+                        HestiaConnectionPage.SigningOut(HestiaSignOutDestination.SignIn),
+                        model.awaitIdle().page,
+                    )
+                    model.retrySignOut()
+                    assertEquals(HestiaConnectionPage.Address, model.awaitIdle().page)
+                    assertEquals(emptyList<String>(), paths)
+                } finally {
+                    coldLaunch.clear()
+                }
+            }
+
+            val reopened = context.sessionStore(alias)
+            assertEquals(HestiaInstallationSessionRead.Missing, reopened.read())
+            assertTrue(reopened.save(HestiaSession(origin, Actor, ReplacementBearer)))
+            val replacement = (context.sessionStore(alias).read() as HestiaInstallationSessionRead.Found).session
+            assertTrue(ReplacementBearer == replacement.bearerToken)
+        }
+    }
+
     private fun ViewModelStore.connection(context: Context, transport: HestiaTransport): HestiaConnectionViewModel =
+        connection(HestiaInstallationSessionStore(context), transport)
+
+    private fun ViewModelStore.connection(
+        store: HestiaInstallationSessionStore,
+        transport: HestiaTransport,
+    ): HestiaConnectionViewModel =
         ViewModelProvider.create(this, viewModelFactory {
             initializer {
-                HestiaConnectionViewModel(HestiaApi(transport), installationSessions = HestiaInstallationSessionStore(context))
+                HestiaConnectionViewModel(HestiaApi(transport), installationSessions = store)
             }
         })[HestiaConnectionViewModel::class]
 
     private suspend fun HestiaConnectionViewModel.awaitIdle(): HestiaConnectionUi =
         withTimeout(10_000) { ui.first { !it.isBusy } }
+
+    private fun Context.sessionStore(alias: String): HestiaInstallationSessionStore =
+        HestiaInstallationSessionStore(noBackupFilesDir, AndroidHestiaInstallationSessionKeys(alias), filesDir)
+
+    private suspend fun withIsolatedAlias(test: suspend (Context, KeyStore, String) -> Unit) {
+        withIsolatedSessionStorage { context ->
+            val alias = "vesta.test.installation-session.${UUID.randomUUID()}"
+            val keyStore = KeyStore.getInstance(AndroidKeyStore).apply { load(null) }
+            try {
+                test(context, keyStore, alias)
+            } finally {
+                keyStore.deleteEntry(alias)
+            }
+        }
+    }
 
     private suspend fun withIsolatedSessionStorage(test: suspend (Context) -> Unit) {
         val target = InstrumentationRegistry.getInstrumentation().targetContext
@@ -162,8 +253,10 @@ class HestiaInstallationSessionKeystoreTest {
     }
 
     private companion object {
+        const val AndroidKeyStore = "AndroidKeyStore"
         const val Actor = "fixture-account"
         const val Bearer = "fixture-installation-token"
+        const val ReplacementBearer = "fixture-replacement-token"
         const val Identity = """{"user":"$Actor","role":"viewer"}"""
     }
 }
