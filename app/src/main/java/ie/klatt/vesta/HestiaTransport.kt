@@ -10,6 +10,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.CookieJar
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -24,7 +26,12 @@ internal class HestiaRequest(
     val path: String,
     val bearerToken: String? = null,
     val body: String? = null,
-)
+    val query: Map<String, String> = emptyMap(),
+) {
+    fun url(): HttpUrl = origin.url(path).toExternalForm().toHttpUrl().newBuilder().apply {
+        query.forEach { (name, value) -> addQueryParameter(name, value) }
+    }.build()
+}
 
 internal class HestiaResponse(val status: Int, val body: String = "")
 
@@ -53,7 +60,7 @@ internal class HttpsHestiaTransport(
             else -> null
         }
         val builder = Request.Builder()
-            .url(origin.url(path))
+            .url(url())
             .method(method, requestBody)
             .header("Accept", "application/json")
         bearerToken?.let { builder.header("Authorization", "Bearer $it") }
