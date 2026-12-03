@@ -57,9 +57,12 @@ internal class HestiaDevicePairingController(
         return true
     }
 
-    fun refresh(onVerified: (() -> Unit)? = null) {
-        val current = binding ?: return
-        if (current.key in mutations) return
+    fun refresh(onUnavailable: (() -> Unit)? = null, onVerified: (() -> Unit)? = null) {
+        val current = binding
+        if (current == null || current.key in mutations) {
+            onUnavailable?.invoke()
+            return
+        }
         probe?.cancel()
         current.authorization = null
         current.generation = ++generation
@@ -72,7 +75,11 @@ internal class HestiaDevicePairingController(
             } catch (_: HestiaDeviceRequestFailure) {
                 null
             }
-            if (binding !== current || authorization == null) return@launch
+            if (binding !== current) return@launch
+            if (authorization == null) {
+                onUnavailable?.invoke()
+                return@launch
+            }
             current.authorization = authorization
             current.needsSignIn = false
             current.message = null

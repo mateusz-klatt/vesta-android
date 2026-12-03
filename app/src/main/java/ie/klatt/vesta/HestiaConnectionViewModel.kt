@@ -32,6 +32,8 @@ internal class HestiaReceiptSubmissionSession(
     val store: HestiaReceiptSubmissionStore,
 )
 
+internal enum class HestiaReceiptSubmissionOpening { Idle, Checking, Rejected }
+
 internal data class HestiaConnectionUi(
     val address: String = "",
     val page: HestiaConnectionPage = HestiaConnectionPage.Address,
@@ -58,6 +60,8 @@ internal class HestiaConnectionViewModel(
     private var receiptSubmissionRequest = 0L
     private val submission = MutableStateFlow<HestiaReceiptSubmissionSession?>(null)
     val receiptSubmission = submission.asStateFlow()
+    private val submissionOpening = MutableStateFlow(HestiaReceiptSubmissionOpening.Idle)
+    val receiptSubmissionOpening = submissionOpening.asStateFlow()
     val calendar = HestiaCalendarStore(requests, api.calendar, onUnauthorized = ::expireCalendarSession)
     val devicePairing = pairingFactory?.invoke(requests, api.deviceExchange)
     val receiptInbox = HestiaReceiptInboxStore(
@@ -73,21 +77,29 @@ internal class HestiaConnectionViewModel(
     }
 
     fun openReceiptSubmission(text: String, source: HestiaReceiptTextSource) {
-        if (state.value.page !is HestiaConnectionPage.Home) return
-        val pairing = devicePairing ?: return
+        if (submissionOpening.value == HestiaReceiptSubmissionOpening.Checking) return
+        val pairing = devicePairing
+        if (state.value.page !is HestiaConnectionPage.Home || pairing?.receiptSubmissionAccess() == null) {
+            submissionOpening.value = HestiaReceiptSubmissionOpening.Rejected
+            return
+        }
         val requestId = ++receiptSubmissionRequest
-        pairing.refresh {
-            if (requestId == receiptSubmissionRequest) {
-                pairing.receiptSubmissionAccess()?.let { access ->
-                    val writer = api.receiptSubmission(access) {
-                        requestId == receiptSubmissionRequest && isCurrentReceiptAccess(access)
-                    }
-                    submission.value = HestiaReceiptSubmissionSession(
-                        access,
-                        HestiaReceiptSubmissionStore(writer, text, source),
-                    )
-                }
+        submissionOpening.value = HestiaReceiptSubmissionOpening.Checking
+        val reject = {
+            if (requestId == receiptSubmissionRequest) submissionOpening.value = HestiaReceiptSubmissionOpening.Rejected
+        }
+        pairing.refresh(onUnavailable = reject) {
+            if (requestId != receiptSubmissionRequest) return@refresh
+            val access = pairing.receiptSubmissionAccess()
+            if (access == null) {
+                reject()
+                return@refresh
             }
+            val writer = api.receiptSubmission(access) {
+                requestId == receiptSubmissionRequest && isCurrentReceiptAccess(access)
+            }
+            submission.value = HestiaReceiptSubmissionSession(access, HestiaReceiptSubmissionStore(writer, text, source))
+            submissionOpening.value = HestiaReceiptSubmissionOpening.Idle
         }
     }
 
@@ -102,6 +114,7 @@ internal class HestiaConnectionViewModel(
     fun closeReceiptSubmission() {
         receiptSubmissionRequest++
         submission.value = null
+        submissionOpening.value = HestiaReceiptSubmissionOpening.Idle
     }
 
     fun openDevicePairing() {
