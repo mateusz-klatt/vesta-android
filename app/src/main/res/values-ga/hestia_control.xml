@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_control_channel">Cainéal %1$d</string>
+    <string name="hestia_control_forbidden">Níl cead agat an ghné seo a úsáid.</string>
+    <string name="hestia_control_unavailable">Earráid freastalaí</string>
+</resources>

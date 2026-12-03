@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_control_channel">Κανάλι %1$d</string>
+    <string name="hestia_control_forbidden">Δεν έχετε άδεια να χρησιμοποιήσετε αυτή τη λειτουργία.</string>
+    <string name="hestia_control_unavailable">Σφάλμα διακομιστή</string>
+</resources>

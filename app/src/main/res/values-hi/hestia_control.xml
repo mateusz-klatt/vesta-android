@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_control_channel">चैनल %1$d</string>
+    <string name="hestia_control_forbidden">आपको इस सुविधा का इस्तेमाल करने की अनुमति नहीं है।</string>
+    <string name="hestia_control_unavailable">सर्वर त्रुटि</string>
+</resources>

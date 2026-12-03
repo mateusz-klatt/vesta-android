@@ -4,9 +4,12 @@ import androidx.annotation.StringRes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -19,6 +22,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.flow
+import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -190,6 +194,47 @@ class HestiaConnectionScreenTest {
         node(R.string.hestia_refresh_home).performClick()
         compose.onNodeWithText("Desk light").assertDoesNotExist()
         compose.onNodeWithText("Window light").assertIsDisplayed()
+    }
+
+    @Test
+    fun switchesAReportedOffDeviceAndLeavesUnknownStateWithoutAToggle() {
+        val command = CompletableDeferred<HestiaResponse>()
+        var reportedOn = false
+        showScreen { request ->
+            when (request.path) {
+                "/api/whoami" -> HestiaResponse(200, """{"user":null,"role":null}""")
+                "/api/discovery" -> HestiaResponse(200, """
+                    {"summary":{"total":3,"confirmed":3,"unknown":0},"devices":{
+                      "7":{"type":"light","name":"Desk light","switch":$reportedOn,"endpoints":null},
+                      "8":{"type":"light","name":"Unknown light","switch":null,"endpoints":null},
+                      "9":{"type":"light","name":"Partial light","switch":false}}}
+                """.trimIndent())
+                "/api/control" -> command.await().also { reportedOn = true }
+                else -> error("Unexpected route ${request.path}")
+            }
+        }
+
+        enterServer()
+        node(R.string.hestia_connect).performClick()
+        for (name in listOf("Unknown light", "Partial light")) {
+            compose.onNodeWithText(name).assertIsDisplayed()
+            compose.onNode(hasText(name) and isToggleable()).assertDoesNotExist()
+        }
+
+        val toggle = compose.onNode(hasText("Desk light") and isToggleable())
+        toggle.assertIsOff().performClick()
+        toggle.assertIsOff().assertIsNotEnabled()
+        compose.runOnIdle {
+            val write = requests.single { it.path == "/api/control" }
+            assertEquals("POST", write.method)
+            assertEquals(Server, write.origin.address)
+            assertEquals(
+                Json.parseToJsonElement("""{"op":"switch","node":7,"on":true}"""),
+                Json.parseToJsonElement(requireNotNull(write.body)),
+            )
+            command.complete(HestiaResponse(200, """{"ok":true,"sent":"7e00"}"""))
+        }
+        toggle.assertIsOn()
     }
 
     private fun showScreen(reply: suspend (HestiaRequest) -> HestiaResponse) {

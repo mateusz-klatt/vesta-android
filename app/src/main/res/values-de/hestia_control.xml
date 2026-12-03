@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_control_channel">Kanal %1$d</string>
+    <string name="hestia_control_forbidden">Du hast keine Berechtigung, diese Funktion zu nutzen.</string>
+    <string name="hestia_control_unavailable">Serverfehler</string>
+</resources>

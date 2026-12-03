@@ -20,6 +20,13 @@ internal sealed interface HestiaIdentity {
     data class User(val name: String, val role: HestiaRole) : HestiaIdentity
 }
 
+internal val HestiaIdentity.allowsSwitchControl: Boolean
+    get() = when (this) {
+        HestiaIdentity.AuthenticationOff -> true
+        is HestiaIdentity.User -> role == HestiaRole.Operator || role == HestiaRole.Admin
+        HestiaIdentity.SignInRequired -> false
+    }
+
 internal class HestiaSession(
     val origin: HestiaOrigin,
     val user: String,
@@ -34,7 +41,7 @@ internal data class HestiaHomeSummary(
     val rooms: List<HestiaRoom> = emptyList(),
 )
 
-internal enum class HestiaFailureKind { Unauthorized, Forbidden, Redirect, Network, InvalidResponse }
+internal enum class HestiaFailureKind { Unauthorized, Forbidden, Redirect, Network, InvalidResponse, DeviceUnavailable }
 
 internal class HestiaFailure(val kind: HestiaFailureKind) : Exception(kind.name)
 
@@ -88,6 +95,22 @@ internal class HestiaApi(
             mode = snapshot.string("mode"),
             rooms = snapshot.hestiaRooms(),
         )
+    }
+
+    suspend fun setSwitch(origin: HestiaOrigin, session: HestiaSession?, node: Int, on: Boolean, endpoint: Int? = null) {
+        require(node in 0..255)
+        require(endpoint == null || endpoint in 1..2)
+        val body = buildJsonObject {
+            put("op", "switch")
+            put("node", node)
+            put("on", on)
+            if (endpoint != null) put("endpoint", endpoint)
+        }.toString()
+        val response = transport.execute(HestiaRequest(origin, "POST", "/api/control", session.tokenFor(origin), body))
+        if (response.status == HttpURLConnection.HTTP_UNAVAILABLE) {
+            throw HestiaFailure(HestiaFailureKind.DeviceUnavailable)
+        }
+        if (!response.json().isOk()) throw HestiaFailure(HestiaFailureKind.InvalidResponse)
     }
 
     suspend fun logout(session: HestiaSession) {

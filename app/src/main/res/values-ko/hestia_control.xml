@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_control_channel">채널 %1$d</string>
+    <string name="hestia_control_forbidden">이 기능을 사용할 권한이 없습니다.</string>
+    <string name="hestia_control_unavailable">서버 오류</string>
+</resources>

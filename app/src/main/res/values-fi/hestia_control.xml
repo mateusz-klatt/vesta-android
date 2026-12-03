@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_control_channel">Kanava %1$d</string>
+    <string name="hestia_control_forbidden">Sinulla ei ole oikeutta käyttää tätä toimintoa.</string>
+    <string name="hestia_control_unavailable">Palvelinvirhe</string>
+</resources>

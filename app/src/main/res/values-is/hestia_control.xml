@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_control_channel">Rás %1$d</string>
+    <string name="hestia_control_forbidden">Þú hefur ekki heimild til að nota þennan eiginleika.</string>
+    <string name="hestia_control_unavailable">Villa í þjóni</string>
+</resources>

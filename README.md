@@ -17,7 +17,7 @@ With an Android 17 device connected, run `./gradlew :app:connectedDebugAndroidTe
 
 ## Hestia connection contract
 
-[`contracts/hestia-connection.openapi.json`](contracts/hestia-connection.openapi.json) pins the OpenAPI schemas for login, session identity, discovery, events, and logout. The app uses the unversioned HTTP contract for these operations. The Rooms screen reads the discovery snapshot and refreshes it when the event stream connects or reports a change. The pin records the source commit and SHA-256 of Hestia's original OpenAPI file. Run the following from the Android checkout with Hestia checked out alongside it.
+[`contracts/hestia-connection.openapi.json`](contracts/hestia-connection.openapi.json) pins the OpenAPI schemas for login, session identity, discovery, events, device control, and logout. The app uses the unversioned HTTP contract for these operations. The Rooms screen reads the discovery snapshot and refreshes it when the event stream connects or reports a change. It can switch supported lights and plugs when the session permits it. The pin records the source commit and SHA-256 of Hestia's original OpenAPI file. Run the following from the Android checkout with Hestia checked out alongside it.
 
 ```sh
 revision=f53cb9d2948ceebdd8b13deb3f164ddd278a65ef

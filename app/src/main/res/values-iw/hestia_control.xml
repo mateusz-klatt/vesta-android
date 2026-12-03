@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_control_channel">ערוץ %1$d</string>
+    <string name="hestia_control_forbidden">אין לך הרשאה להשתמש בתכונה הזו.</string>
+    <string name="hestia_control_unavailable">שגיאת שרת</string>
+</resources>

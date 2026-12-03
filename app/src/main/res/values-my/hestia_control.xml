@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_control_channel">ချန်နယ် %1$d</string>
+    <string name="hestia_control_forbidden">ဤလုပ်ဆောင်ချက်ကို အသုံးပြုခွင့်မရှိပါ။</string>
+    <string name="hestia_control_unavailable">ဆာဗာ အမှား</string>
+</resources>
