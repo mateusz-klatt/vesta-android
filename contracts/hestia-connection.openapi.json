@@ -1,0 +1,874 @@
+{
+  "components": {
+    "schemas": {
+      "ControlError": {
+        "description": "The 400 (malformed) / 503 (device unavailable) body: ``ok`` false + a human error string.",
+        "properties": {
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "error"
+        ],
+        "title": "ControlError",
+        "type": "object"
+      },
+      "DeviceInfo": {
+        "description": "One device, merged from the classifier + the user registry (``proxy._discovery_entry``). The base\n+ live-state fields are ALWAYS present (required), null when unseen — so `0`/`false` are never lost.\nThe registry labels (``name``/``room``/``endpoint_names``) are OPTIONAL — absent until set, never null.\n``confidence`` is usually a string but a legacy/hand-edited registry node (a ``type`` without a\n``confidence``) can surface null, so the contract admits it. NOTE: the whole-home scene opt-out\n(``exclude_from_all``) is deliberately NOT exposed here — it lives only on the dedicated\n``/api/whole-home`` surface, so adding it never changes this (client-decoded) response shape.",
+        "properties": {
+          "battery": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Battery"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "door": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Door"
+          },
+          "endpoint_names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Endpoint Names",
+            "type": "object"
+          },
+          "endpoints": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "boolean"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endpoints"
+          },
+          "energy_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Energy Kwh"
+          },
+          "last_seen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "motion": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motion"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "power": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Power"
+          },
+          "power_w": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Power W"
+          },
+          "room": {
+            "title": "Room",
+            "type": "string"
+          },
+          "setpoint": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setpoint"
+          },
+          "switch": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Switch"
+          },
+          "temperature": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature"
+          },
+          "thermostat_last_cmd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thermostat Last Cmd"
+          },
+          "thermostat_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thermostat On"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "voltage_v": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voltage V"
+          }
+        },
+        "required": [
+          "power",
+          "type",
+          "confidence",
+          "battery",
+          "level",
+          "switch",
+          "door",
+          "motion",
+          "setpoint",
+          "thermostat_on",
+          "thermostat_last_cmd",
+          "temperature",
+          "power_w",
+          "energy_kwh",
+          "voltage_v",
+          "endpoints",
+          "last_seen"
+        ],
+        "title": "DeviceInfo",
+        "type": "object"
+      },
+      "Discovery": {
+        "description": "``GET /api/discovery`` — the whole dashboard snapshot. Every key is always present; ``klima_state``\nis null until an A/C IR command is seen, ``env_override`` is null unless ``HESTIA_MODE`` pins the mode.",
+        "properties": {
+          "devices": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/DeviceInfo"
+            },
+            "title": "Devices",
+            "type": "object"
+          },
+          "env_override": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Env Override"
+          },
+          "globals": {
+            "$ref": "#/components/schemas/Globals"
+          },
+          "ir_buttons": {
+            "items": {
+              "$ref": "#/components/schemas/IrButton"
+            },
+            "title": "Ir Buttons",
+            "type": "array"
+          },
+          "klima": {
+            "$ref": "#/components/schemas/Klima"
+          },
+          "klima_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KlimaState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "rule_vocab": {
+            "$ref": "#/components/schemas/RuleVocab"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/Summary"
+          },
+          "target_mode": {
+            "title": "Target Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "devices",
+          "summary",
+          "globals",
+          "ir_buttons",
+          "klima",
+          "klima_state",
+          "rule_vocab",
+          "mode",
+          "target_mode",
+          "env_override"
+        ],
+        "title": "Discovery",
+        "type": "object"
+      },
+      "Globals": {
+        "description": "Node-less global fields (``proxy.globals_snapshot``). Every key is ALWAYS present (required),\nnull when its poller is off. ``crib_temp_ts`` / ``outdoor_temp_ts`` are the ISO ts of the last\ncrib / outdoor sample (the \"N ago\" freshness badge); ``outdoor_battery_ok`` is the local 433 sensor's\nbattery flag (false = low) — null when HESTIA_RTL433_BATTERY_WARN is off (the default).",
+        "properties": {
+          "crib_battery_ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crib Battery Ok"
+          },
+          "crib_humidity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crib Humidity"
+          },
+          "crib_temp": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crib Temp"
+          },
+          "crib_temp_ts": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crib Temp Ts"
+          },
+          "outdoor_battery_ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outdoor Battery Ok"
+          },
+          "outdoor_humidity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outdoor Humidity"
+          },
+          "outdoor_temp": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outdoor Temp"
+          },
+          "outdoor_temp_ts": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outdoor Temp Ts"
+          }
+        },
+        "required": [
+          "crib_temp",
+          "crib_temp_ts",
+          "outdoor_temp",
+          "outdoor_humidity",
+          "outdoor_temp_ts",
+          "outdoor_battery_ok"
+        ],
+        "title": "Globals",
+        "type": "object"
+      },
+      "IrButton": {
+        "description": "A configured one-tap IR button (``HESTIA_IR_BUTTONS``) → transmits a saved Flipper signal.",
+        "properties": {
+          "button": {
+            "title": "Button",
+            "type": "string"
+          },
+          "file": {
+            "title": "File",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "file",
+          "button"
+        ],
+        "title": "IrButton",
+        "type": "object"
+      },
+      "Klima": {
+        "description": "The A/C control map parsed from the klima.ir signal names — an empty ``{}`` when no klima.ir is\npresent, so every field is OPTIONAL (absent, never null). ``modes``/``power_on`` map each mode to its\nsorted temps; ``presets`` carries ``off`` + any non-temp signal.",
+        "properties": {
+          "file": {
+            "title": "File",
+            "type": "string"
+          },
+          "modes": {
+            "additionalProperties": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Modes",
+            "type": "object"
+          },
+          "power_on": {
+            "additionalProperties": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Power On",
+            "type": "object"
+          },
+          "presets": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Presets",
+            "type": "array"
+          }
+        },
+        "title": "Klima",
+        "type": "object"
+      },
+      "KlimaState": {
+        "description": "The A/C state derived from IR traffic (``state``): power + optional mode/target.",
+        "properties": {
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "power": {
+            "title": "Power",
+            "type": "boolean"
+          },
+          "temp": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temp"
+          }
+        },
+        "required": [
+          "power",
+          "mode",
+          "temp"
+        ],
+        "title": "KlimaState",
+        "type": "object"
+      },
+      "LoginRequest": {
+        "additionalProperties": false,
+        "description": "POST /api/login body. ``bearer: true`` opts a native client into a token in the response (which\nit then sends as ``Authorization: Bearer``); the browser omits it and relies on the httponly cookie.",
+        "properties": {
+          "bearer": {
+            "title": "Bearer",
+            "type": "boolean"
+          },
+          "password": {
+            "title": "Password",
+            "type": "string"
+          },
+          "user": {
+            "title": "User",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user",
+          "password"
+        ],
+        "title": "LoginRequest",
+        "type": "object"
+      },
+      "LoginSuccess": {
+        "description": "200 from /api/login. ``token`` is present ONLY when the request set ``bearer: true``.",
+        "properties": {
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          },
+          "user": {
+            "title": "User",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "user"
+        ],
+        "title": "LoginSuccess",
+        "type": "object"
+      },
+      "OkResult": {
+        "description": "A bare ``{ok: true}`` acknowledgement (e.g. /api/logout).",
+        "properties": {
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "title": "OkResult",
+        "type": "object"
+      },
+      "RuleVocab": {
+        "description": "The automation-rule grammar the guided form builds from (``automations.rule_vocab``).",
+        "properties": {
+          "cmp_ops": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cmp Ops",
+            "type": "array"
+          },
+          "condition_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Condition Types",
+            "type": "array"
+          },
+          "frame_action_ops": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Frame Action Ops",
+            "type": "array"
+          },
+          "modes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Modes",
+            "type": "array"
+          },
+          "presence_events": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Presence Events",
+            "type": "array"
+          },
+          "state_fields": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "title": "State Fields",
+            "type": "object"
+          },
+          "sun_events": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sun Events",
+            "type": "array"
+          },
+          "trigger_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Trigger Types",
+            "type": "array"
+          }
+        },
+        "required": [
+          "trigger_types",
+          "state_fields",
+          "cmp_ops",
+          "frame_action_ops",
+          "modes",
+          "sun_events",
+          "presence_events",
+          "condition_types"
+        ],
+        "title": "RuleVocab",
+        "type": "object"
+      },
+      "Summary": {
+        "description": "Discovery roster counters (``web._summary``).",
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "unknown": {
+            "title": "Unknown",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "confirmed",
+          "unknown"
+        ],
+        "title": "Summary",
+        "type": "object"
+      },
+      "WhoAmI": {
+        "description": "GET /api/whoami — the caller's identity + RBAC role; both null when auth is off (loopback/dev).",
+        "properties": {
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "user": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User"
+          }
+        },
+        "required": [
+          "user",
+          "role"
+        ],
+        "title": "WhoAmI",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "hestia API — Vesta Android connection",
+    "version": "0.80.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/discovery": {
+      "get": {
+        "description": "Requires the viewer role. The primary read a client polls/refetches.",
+        "operationId": "discovery",
+        "parameters": [
+          {
+            "description": "Negotiate crib_humidity and opt-in crib_battery_ok (present only when HESTIA_RTL433_BATTERY_WARN is enabled) on Globals / GlobalsPatch starting at 0.62.0. Earlier versions or an omitted version omit those keys entirely.",
+            "in": "header",
+            "name": "X-Hestia-Contract-Version",
+            "required": false,
+            "schema": {
+              "pattern": "^0\\.(0|[1-9][0-9]{0,2})\\.(0|[1-9][0-9]{0,2})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Discovery"
+                }
+              }
+            },
+            "description": "the current snapshot"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlError"
+                }
+              }
+            },
+            "description": "invalid contract version"
+          }
+        },
+        "summary": "The full dashboard snapshot (devices + globals + klima + rule grammar)",
+        "x-required-permission": "ioc.view",
+        "x-required-role": "viewer"
+      }
+    },
+    "/api/login": {
+      "post": {
+        "description": "Public. Sets the httponly session cookie; with `bearer: true` the 200 body also carries a `token` for `Authorization: Bearer` (native clients).",
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginSuccess"
+                }
+              }
+            },
+            "description": "authenticated"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlError"
+                }
+              }
+            },
+            "description": "invalid credentials"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlError"
+                }
+              }
+            },
+            "description": "Too many attempts. Shares the device login quota by username and IP.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until another password attempt is allowed.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Exchange credentials for a session (cookie + optional bearer token)",
+        "x-required-permission": "public",
+        "x-required-role": "public"
+      }
+    },
+    "/api/logout": {
+      "post": {
+        "description": "Public. Clears the cookie; a bearer client simply discards its token.",
+        "operationId": "logout",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResult"
+                }
+              }
+            },
+            "description": "logged out"
+          }
+        },
+        "summary": "Clear the session cookie",
+        "x-required-permission": "public",
+        "x-required-role": "public"
+      }
+    },
+    "/api/whoami": {
+      "get": {
+        "description": "Requires a session (cookie or bearer). user/role are null when auth is off.",
+        "operationId": "whoami",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhoAmI"
+                }
+              }
+            },
+            "description": "the current session's identity"
+          }
+        },
+        "summary": "The caller's identity + RBAC role",
+        "x-required-permission": "authenticated",
+        "x-required-role": "viewer"
+      }
+    }
+  },
+  "x-hestia-source": {
+    "commit": "f53cb9d2948ceebdd8b13deb3f164ddd278a65ef",
+    "path": "docs/api/openapi.json",
+    "sha256": "1ee6ac3147207ef1fedfc7260efdb38ddf4cf82e2f1704bfb6e14a3a8240187a"
+  }
+}
