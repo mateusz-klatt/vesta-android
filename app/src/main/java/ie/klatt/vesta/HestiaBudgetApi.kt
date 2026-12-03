@@ -1,0 +1,219 @@
+package ie.klatt.vesta
+
+import java.math.BigDecimal
+import java.math.MathContext
+import java.math.RoundingMode
+import java.time.DateTimeException
+import java.time.Instant
+import java.time.YearMonth
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.intOrNull
+
+/** An installed device credential admitted by the current installation's own-budget grants. */
+internal class HestiaBudgetAccess private constructor(internal val credential: HestiaDeviceCredential) {
+    companion object {
+        fun from(credential: HestiaDeviceCredential, authorization: HestiaDeviceAuthorization): HestiaBudgetAccess? =
+            if (authorization.allowsBudget(credential) && credential.token != authorization.session.bearerToken) {
+                HestiaBudgetAccess(credential)
+            } else {
+                null
+            }
+    }
+}
+
+internal enum class HestiaBudgetFailureKind {
+    Unauthorized, Forbidden, Unavailable, InvalidRequest, Redirect, Network, InvalidResponse,
+}
+
+internal class HestiaBudgetFailure(val kind: HestiaBudgetFailureKind) : Exception(kind.name)
+
+internal class HestiaBudgetApi(private val transport: HestiaTransport = HttpsHestiaTransport()) {
+    suspend fun monthlyBudget(
+        access: HestiaBudgetAccess,
+        period: YearMonth? = null,
+        currency: String? = null,
+        isCurrent: () -> Boolean,
+    ): HestiaBudgetMonthly {
+        requireCurrentBudget(isCurrent)
+        if ((period != null && period.year !in 1900..9999) ||
+            (currency != null && !BudgetCurrency.matches(currency))
+        ) {
+            throw HestiaBudgetFailure(HestiaBudgetFailureKind.InvalidRequest)
+        }
+        val query = buildMap {
+            period?.let { put("period", it.toString()) }
+            currency?.let { put("currency", it) }
+        }
+        val credential = access.credential
+        val request = HestiaRequest(
+            origin = credential.origin,
+            method = "GET",
+            path = MonthlyBudgetPath,
+            bearerToken = credential.token,
+            query = query,
+        )
+        return try {
+            val response = transport.execute(request)
+            requireCurrentBudget(isCurrent)
+            if (response.status != 200) throw response.status.budgetFailure()
+            val month = response.json().budgetMonthly()
+            requireCurrentBudget(isCurrent)
+            month
+        } catch (failure: HestiaFailure) {
+            requireCurrentBudget(isCurrent)
+            throw failure.budgetFailure()
+        }
+    }
+}
+
+private const val MonthlyBudgetPath = "/api/budget/analytics/monthly-budget"
+private const val BudgetMoneyMaxLength = 192
+private val BudgetCurrency = Regex("[A-Z]{3}")
+private val BudgetPeriod = Regex("[0-9]{4}-[0-9]{2}")
+private val BudgetMoney = Regex("-?[0-9]+(?:\\.[0-9]+)?")
+private val BudgetPositiveInteger = Regex("[1-9][0-9]*")
+
+private suspend fun requireCurrentBudget(isCurrent: () -> Boolean) {
+    currentCoroutineContext().ensureActive()
+    if (!isCurrent()) throw CancellationException("Budget access changed")
+}
+
+private fun JsonObject.budgetMonthly(): HestiaBudgetMonthly {
+    val period = budgetText("period")?.let(::parseBudgetPeriod) ?: invalidBudget()
+    val currentMonth = budgetText("current_month")?.let(::parseBudgetPeriod)
+    val currency = budgetText("currency")?.takeIf(BudgetCurrency::matches) ?: invalidBudget()
+    val currencies = (this["available_currencies"] as? JsonArray)?.map {
+        it.budgetString()?.takeIf(BudgetCurrency::matches) ?: invalidBudget()
+    } ?: invalidBudget()
+    val rows = this["category_spend"] as? JsonArray ?: invalidBudget()
+    return HestiaBudgetMonthly(
+        period = period,
+        currency = currency,
+        availableCurrencies = currencies,
+        summary = budgetObject("summary")?.budgetSummary(),
+        pace = budgetObject("pace")?.budgetPace(),
+        categories = rows.map { (it as? JsonObject)?.budgetCategory() ?: invalidBudget() },
+        currentMonth = currentMonth,
+        ledgerAsOf = budgetObject("coverage")?.budgetTimestamp("ledger_as_of"),
+    )
+}
+
+private fun JsonObject.budgetSummary(): HestiaBudgetSummary = HestiaBudgetSummary(
+    startBudget = budgetMoney("start_budget"),
+    spent = budgetMoney("spent"),
+    remaining = budgetMoney("remaining"),
+)
+
+private fun JsonObject.budgetPace(): HestiaBudgetPace {
+    val status = when (budgetText("status") ?: invalidBudget()) {
+        "historical" -> HestiaBudgetPaceStatus.Historical
+        "no_budget" -> HestiaBudgetPaceStatus.NoBudget
+        "already_reached" -> HestiaBudgetPaceStatus.AlreadyReached
+        "no_positive_pace" -> HestiaBudgetPaceStatus.NoPositivePace
+        "runs_out" -> HestiaBudgetPaceStatus.RunsOut
+        "within_budget" -> HestiaBudgetPaceStatus.WithinBudget
+        else -> HestiaBudgetPaceStatus.Unknown
+    }
+    val exhaustionDay = budgetNumber("exhaustion_day")?.intOrNull?.takeIf { it in 1..31 }
+    return HestiaBudgetPace(status, budgetObject("projected_month_spend")?.budgetRatio(), exhaustionDay)
+}
+
+private fun JsonObject.budgetCategory(): HestiaBudgetCategory {
+    val oneOffKey = budgetText("one_off_key")
+    val oneOff = (this["one_off"] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull == true
+    return HestiaBudgetCategory(
+        categoryId = budgetText("category_id"),
+        name = budgetText("display_label") ?: budgetText("display_name") ?: budgetText("name"),
+        netSpending = budgetMoney("net_spending"),
+        limit = budgetObject("limit")?.budgetCategoryLimit(),
+        colorHue = budgetNumber("color_hue")?.intOrNull?.takeIf { it in 0..359 },
+        isOneOff = oneOff || oneOffKey != null,
+        oneOffKey = oneOffKey,
+    )
+}
+
+private fun JsonObject.budgetCategoryLimit(): HestiaBudgetCategoryLimit = HestiaBudgetCategoryLimit(
+    monthlyLimit = budgetMoney("monthly_limit"),
+    percentUsedFloor = budgetMoney("percent_used_floor"),
+    isOver = (budgetText("status") ?: invalidBudget()) == "exceeded",
+)
+
+private fun JsonObject.budgetRatio(): BigDecimal {
+    val denominator = budgetNumber("denominator")?.content?.takeIf {
+        it.length <= BudgetMoneyMaxLength && BudgetPositiveInteger.matches(it)
+    }?.toBigDecimal() ?: invalidBudget()
+    return budgetMoney("numerator").divide(denominator, MathContext.DECIMAL128)
+}
+
+private fun JsonObject.budgetMoney(field: String): BigDecimal = budgetText(field)?.takeIf {
+    it.length <= BudgetMoneyMaxLength && BudgetMoney.matches(it)
+}?.toBigDecimal() ?: invalidBudget()
+
+private fun JsonObject.budgetTimestamp(field: String): Instant? {
+    val value = budgetNumber(field) ?: return null
+    val time = value.content.toBigDecimalOrNull()
+        ?.takeIf { it.precision() <= 32 && it.scale() in -32..32 } ?: invalidBudget()
+    return try {
+        val seconds = time.setScale(0, RoundingMode.FLOOR).longValueExact()
+        val nanos = time.subtract(BigDecimal.valueOf(seconds)).movePointRight(9).toLong()
+        Instant.ofEpochSecond(seconds, nanos)
+    } catch (_: DateTimeException) {
+        invalidBudget()
+    } catch (_: ArithmeticException) {
+        invalidBudget()
+    }
+}
+
+private fun parseBudgetPeriod(raw: String): YearMonth {
+    if (!BudgetPeriod.matches(raw)) invalidBudget()
+    return try {
+        YearMonth.parse(raw).takeIf { it.year >= 1900 } ?: invalidBudget()
+    } catch (_: DateTimeException) {
+        invalidBudget()
+    }
+}
+
+private fun JsonObject.budgetObject(field: String): JsonObject? = when (val value = this[field]) {
+    null, JsonNull -> null
+    is JsonObject -> value
+    else -> invalidBudget()
+}
+
+private fun JsonObject.budgetText(field: String): String? = this[field].budgetString()
+
+private fun JsonElement?.budgetString(): String? =
+    (this as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+private fun JsonObject.budgetNumber(field: String): JsonPrimitive? = when (val value = this[field]) {
+    null, JsonNull -> null
+    is JsonPrimitive -> value.takeUnless { it.isString } ?: invalidBudget()
+    else -> invalidBudget()
+}
+
+private fun Int.budgetFailure(): HestiaBudgetFailure = HestiaBudgetFailure(when (this) {
+    400 -> HestiaBudgetFailureKind.InvalidRequest
+    401 -> HestiaBudgetFailureKind.Unauthorized
+    403 -> HestiaBudgetFailureKind.Forbidden
+    404, 409, 413, 503 -> HestiaBudgetFailureKind.Unavailable
+    in 300..399 -> HestiaBudgetFailureKind.Redirect
+    else -> HestiaBudgetFailureKind.InvalidResponse
+})
+
+private fun HestiaFailure.budgetFailure(): HestiaBudgetFailure = HestiaBudgetFailure(when (kind) {
+    HestiaFailureKind.Unauthorized -> HestiaBudgetFailureKind.Unauthorized
+    HestiaFailureKind.Forbidden -> HestiaBudgetFailureKind.Forbidden
+    HestiaFailureKind.Redirect -> HestiaBudgetFailureKind.Redirect
+    HestiaFailureKind.Network -> HestiaBudgetFailureKind.Network
+    HestiaFailureKind.InvalidResponse -> HestiaBudgetFailureKind.InvalidResponse
+    HestiaFailureKind.DeviceUnavailable -> HestiaBudgetFailureKind.Unavailable
+})
+
+private fun invalidBudget(): Nothing = throw HestiaBudgetFailure(HestiaBudgetFailureKind.InvalidResponse)
