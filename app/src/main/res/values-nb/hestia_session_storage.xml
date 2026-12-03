@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_session_storage_error">Kunne ikke lagre påloggingen på denne enheten.</string>
+</resources>

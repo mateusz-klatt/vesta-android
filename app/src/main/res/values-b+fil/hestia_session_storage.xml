@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_session_storage_error">Hindi ma-save ang pag-sign in sa device na ito.</string>
+</resources>

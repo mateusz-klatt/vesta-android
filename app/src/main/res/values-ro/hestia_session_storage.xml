@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_session_storage_error">Nu s-a putut salva sesiunea de autentificare pe acest dispozitiv.</string>
+</resources>

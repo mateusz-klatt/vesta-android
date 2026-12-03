@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_session_storage_error">Couldn’t save the sign-in on this device.</string>
+</resources>

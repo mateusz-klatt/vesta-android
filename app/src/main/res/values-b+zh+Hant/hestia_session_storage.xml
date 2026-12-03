@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_session_storage_error">無法在此裝置上儲存登入狀態。</string>
+</resources>

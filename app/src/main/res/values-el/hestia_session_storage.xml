@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_session_storage_error">Δεν ήταν δυνατή η αποθήκευση της συνεδρίας σύνδεσης σε αυτή τη συσκευή.</string>
+</resources>

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_session_storage_error">এই ডিভাইসে সাইন-ইন সংরক্ষণ করা যায়নি।</string>
+</resources>
