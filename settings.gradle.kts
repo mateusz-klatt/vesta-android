@@ -1,5 +1,13 @@
 pluginManagement {
     repositories {
+        if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
+            maven("https://maven-central.storage-download.googleapis.com/maven2/") {
+                content {
+                    includeGroup("org.jetbrains.kotlin.plugin.compose")
+                    includeGroup("org.jetbrains.kotlin")
+                }
+            }
+        }
         google()
         mavenCentral()
         gradlePluginPortal()
