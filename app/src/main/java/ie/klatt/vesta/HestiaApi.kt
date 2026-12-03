@@ -1,0 +1,127 @@
+package ie.klatt.vesta
+
+import java.net.HttpURLConnection
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.put
+
+internal enum class HestiaRole { Viewer, Operator, Admin, Unknown }
+
+internal sealed interface HestiaIdentity {
+    data object AuthenticationOff : HestiaIdentity
+    data object SignInRequired : HestiaIdentity
+    data class User(val name: String, val role: HestiaRole) : HestiaIdentity
+}
+
+internal class HestiaSession(
+    val origin: HestiaOrigin,
+    val user: String,
+    internal val bearerToken: String,
+)
+
+internal data class HestiaHomeSummary(
+    val total: Int,
+    val confirmed: Int,
+    val unknown: Int,
+    val mode: String?,
+)
+
+internal enum class HestiaFailureKind { Unauthorized, Forbidden, Redirect, Network, InvalidResponse }
+
+internal class HestiaFailure(val kind: HestiaFailureKind) : Exception(kind.name)
+
+internal class HestiaApi(private val transport: HestiaTransport = HttpsHestiaTransport()) {
+    suspend fun whoami(origin: HestiaOrigin, session: HestiaSession? = null): HestiaIdentity {
+        val response = transport.execute(HestiaRequest(origin, "GET", "/api/whoami", session.tokenFor(origin)))
+        if (response.status == HttpURLConnection.HTTP_UNAUTHORIZED && session == null) {
+            return HestiaIdentity.SignInRequired
+        }
+        val identity = response.json()
+        if (identity["user"] == JsonNull && identity["role"] == JsonNull) {
+            return HestiaIdentity.AuthenticationOff
+        }
+        val user = identity.string("user")?.takeIf { it.isNotBlank() } ?: return HestiaIdentity.SignInRequired
+        val role = when (identity.string("role")) {
+            "viewer" -> HestiaRole.Viewer
+            "operator" -> HestiaRole.Operator
+            "admin" -> HestiaRole.Admin
+            else -> HestiaRole.Unknown
+        }
+        return HestiaIdentity.User(user, role)
+    }
+
+    suspend fun login(origin: HestiaOrigin, user: String, password: String): HestiaSession {
+        val body = buildJsonObject {
+            put("user", user)
+            put("password", password)
+            put("bearer", true)
+        }.toString()
+        val reply = transport.execute(HestiaRequest(origin, "POST", "/api/login", body = body)).json()
+        if (!reply.isOk()) throw HestiaFailure(HestiaFailureKind.InvalidResponse)
+        val authenticatedUser = reply.string("user")?.takeIf { it.isNotBlank() }
+            ?: throw HestiaFailure(HestiaFailureKind.InvalidResponse)
+        val token = reply.string("token")?.takeIf(BearerTokenPattern::matches)
+            ?: throw HestiaFailure(HestiaFailureKind.InvalidResponse)
+        return HestiaSession(origin, authenticatedUser, token)
+    }
+
+    suspend fun discovery(origin: HestiaOrigin, session: HestiaSession? = null): HestiaHomeSummary {
+        val snapshot = transport.execute(
+            HestiaRequest(origin, "GET", "/api/discovery", session.tokenFor(origin)),
+        ).json()
+        val summary = snapshot["summary"] as? JsonObject ?: throw HestiaFailure(HestiaFailureKind.InvalidResponse)
+        return HestiaHomeSummary(
+            total = summary.counter("total"),
+            confirmed = summary.counter("confirmed"),
+            unknown = summary.counter("unknown"),
+            mode = snapshot.string("mode"),
+        )
+    }
+
+    suspend fun logout(session: HestiaSession) {
+        val reply = transport.execute(
+            HestiaRequest(session.origin, "POST", "/api/logout", session.bearerToken),
+        ).json()
+        if (!reply.isOk()) throw HestiaFailure(HestiaFailureKind.InvalidResponse)
+    }
+
+    private fun HestiaSession?.tokenFor(origin: HestiaOrigin): String? {
+        if (this != null && this.origin != origin) throw HestiaFailure(HestiaFailureKind.Unauthorized)
+        return this?.bearerToken
+    }
+
+    private fun HestiaResponse.json(): JsonObject {
+        when (status) {
+            HttpURLConnection.HTTP_OK -> Unit
+            HttpURLConnection.HTTP_UNAUTHORIZED -> throw HestiaFailure(HestiaFailureKind.Unauthorized)
+            HttpURLConnection.HTTP_FORBIDDEN -> throw HestiaFailure(HestiaFailureKind.Forbidden)
+            in 300..399 -> throw HestiaFailure(HestiaFailureKind.Redirect)
+            else -> throw HestiaFailure(HestiaFailureKind.InvalidResponse)
+        }
+        return try {
+            Json.parseToJsonElement(body) as? JsonObject ?: throw HestiaFailure(HestiaFailureKind.InvalidResponse)
+        } catch (_: SerializationException) {
+            throw HestiaFailure(HestiaFailureKind.InvalidResponse)
+        }
+    }
+
+    private fun JsonObject.string(field: String): String? =
+        (this[field] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+    private fun JsonObject.isOk(): Boolean =
+        (this["ok"] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull == true
+
+    private fun JsonObject.counter(field: String): Int =
+        (this[field] as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull?.takeIf { it >= 0 }
+            ?: throw HestiaFailure(HestiaFailureKind.InvalidResponse)
+
+    private companion object {
+        val BearerTokenPattern = Regex("[A-Za-z0-9._~+/-]+=*")
+    }
+}

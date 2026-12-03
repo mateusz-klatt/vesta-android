@@ -1,0 +1,210 @@
+package ie.klatt.vesta
+
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+
+@Composable
+internal fun HestiaConnectionScreen(
+    viewModel: HestiaConnectionViewModel,
+    onReceipts: () -> Unit,
+) {
+    val state by viewModel.ui.collectAsState()
+    Scaffold { insets ->
+        Box(
+            modifier = Modifier.fillMaxSize().padding(insets).imePadding(),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 600.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                TextButton(onClick = onReceipts) {
+                    Text(stringResource(R.string.hestia_back_to_receipts))
+                }
+                Text(stringResource(R.string.hestia_title), style = MaterialTheme.typography.headlineLarge)
+                when (val page = state.page) {
+                    HestiaConnectionPage.Address -> {
+                        OutlinedTextField(
+                            value = state.address,
+                            onValueChange = viewModel::editAddress,
+                            label = { Text(stringResource(R.string.hestia_server_address)) },
+                            placeholder = { Text(stringResource(R.string.hestia_server_example)) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Button(
+                            onClick = viewModel::connect,
+                            enabled = !state.isBusy && state.address.isNotBlank(),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.hestia_connect))
+                        }
+                        LocalNetworkAccess(enabled = !state.isBusy)
+                    }
+
+                    is HestiaConnectionPage.SignIn -> {
+                        SignInForm(page.origin, state.isBusy, viewModel::signIn)
+                        TextButton(onClick = viewModel::changeServer) {
+                            Text(stringResource(R.string.hestia_change_server))
+                        }
+                    }
+
+                    is HestiaConnectionPage.Home -> {
+                        HomeSummary(page)
+                        OutlinedButton(onClick = viewModel::signOut, modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                stringResource(
+                                    if (page.identity is HestiaIdentity.User) {
+                                        R.string.hestia_sign_out
+                                    } else {
+                                        R.string.hestia_disconnect
+                                    },
+                                ),
+                            )
+                        }
+                        TextButton(onClick = viewModel::changeServer) {
+                            Text(stringResource(R.string.hestia_change_server))
+                        }
+                    }
+                }
+                if (state.isBusy) {
+                    Row(
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        Text(stringResource(R.string.hestia_connecting))
+                    }
+                }
+                state.message?.let { HestiaError(it) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SignInForm(origin: HestiaOrigin, busy: Boolean, onSignIn: (String, String) -> Unit) {
+    var user by remember(origin) { mutableStateOf("") }
+    var password by remember(origin) { mutableStateOf("") }
+    Text(origin.address, style = MaterialTheme.typography.bodyMedium)
+    OutlinedTextField(
+        value = user,
+        onValueChange = { user = it },
+        label = { Text(stringResource(R.string.hestia_username)) },
+        enabled = !busy,
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    OutlinedTextField(
+        value = password,
+        onValueChange = { password = it },
+        label = { Text(stringResource(R.string.hestia_password)) },
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        enabled = !busy,
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Button(
+        onClick = {
+            onSignIn(user, password)
+            password = ""
+        },
+        enabled = !busy && user.isNotBlank() && password.isNotEmpty(),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(stringResource(R.string.hestia_sign_in))
+    }
+}
+
+@Composable
+private fun HomeSummary(page: HestiaConnectionPage.Home) {
+    Text(page.origin.address, style = MaterialTheme.typography.bodyMedium)
+    val user = page.identity as? HestiaIdentity.User
+    Text(
+        if (user != null) {
+            stringResource(R.string.hestia_signed_in_as, user.name)
+        } else {
+            stringResource(R.string.hestia_auth_off)
+        },
+    )
+    Text(stringResource(R.string.hestia_summary), style = MaterialTheme.typography.titleLarge)
+    Text(stringResource(R.string.hestia_device_total, page.summary.total))
+    Text(stringResource(R.string.hestia_confirmed, page.summary.confirmed))
+    Text(stringResource(R.string.hestia_unknown, page.summary.unknown))
+    page.summary.mode?.let { Text(stringResource(R.string.hestia_mode, it)) }
+}
+
+@Composable
+private fun LocalNetworkAccess(enabled: Boolean) {
+    val context = LocalContext.current
+    val permission = Manifest.permission.ACCESS_LOCAL_NETWORK
+    var hasAccess by remember(context) {
+        mutableStateOf(context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED)
+    }
+    var denied by remember { mutableStateOf(false) }
+    val requestPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        hasAccess = granted
+        denied = !granted
+    }
+    if (!hasAccess) {
+        TextButton(onClick = { requestPermission.launch(permission) }, enabled = enabled) {
+            Text(stringResource(R.string.hestia_local_network))
+        }
+    }
+    if (denied) HestiaError(R.string.hestia_local_network_denied)
+}
+
+@Composable
+private fun HestiaError(message: Int) {
+    Text(
+        text = stringResource(message),
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
+}
