@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_sensor_door">Dvere</string>
+    <string name="hestia_sensor_motion_detector">Senzor pohybu</string>
+    <string name="hestia_sensor_leak_detector">Senzor úniku vody</string>
+    <string name="hestia_sensor_smoke_detector">Senzor dymu</string>
+    <string name="hestia_sensor_unknown">Neznáme</string>
+    <string name="hestia_sensor_open">Otvorené</string>
+    <string name="hestia_sensor_closed">Zatvorené</string>
+    <string name="hestia_sensor_motion">pohyb</string>
+    <string name="hestia_sensor_no_motion">bez pohybu</string>
+    <string name="hestia_climate_crib">Detská postieľka</string>
+    <string name="hestia_climate_outdoor">Vonku</string>
+    <string name="hestia_climate_low_battery">Slabá batéria</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_sensor_door">Dør</string>
+    <string name="hestia_sensor_motion_detector">Bevægelsessensor</string>
+    <string name="hestia_sensor_leak_detector">Vandlækagesensor</string>
+    <string name="hestia_sensor_smoke_detector">Røgsensor</string>
+    <string name="hestia_sensor_unknown">Ukendt</string>
+    <string name="hestia_sensor_open">Åben</string>
+    <string name="hestia_sensor_closed">Lukket</string>
+    <string name="hestia_sensor_motion">bevægelse</string>
+    <string name="hestia_sensor_no_motion">ingen bevægelse</string>
+    <string name="hestia_climate_crib">Barneseng</string>
+    <string name="hestia_climate_outdoor">Udendørs</string>
+    <string name="hestia_climate_low_battery">Lavt batteriniveau</string>
+</resources>

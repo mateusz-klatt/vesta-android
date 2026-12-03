@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_sensor_door">Durvis</string>
+    <string name="hestia_sensor_motion_detector">Kustības sensors</string>
+    <string name="hestia_sensor_leak_detector">Ūdens noplūdes sensors</string>
+    <string name="hestia_sensor_smoke_detector">Dūmu sensors</string>
+    <string name="hestia_sensor_unknown">Nezināms</string>
+    <string name="hestia_sensor_open">Atvērts</string>
+    <string name="hestia_sensor_closed">Aizvērts</string>
+    <string name="hestia_sensor_motion">kustība</string>
+    <string name="hestia_sensor_no_motion">nav kustības</string>
+    <string name="hestia_climate_crib">Bērnu gultiņa</string>
+    <string name="hestia_climate_outdoor">Ārā</string>
+    <string name="hestia_climate_low_battery">Zems akumulatora uzlādes līmenis</string>
+</resources>

@@ -80,7 +80,7 @@ internal fun HestiaThermostatRow(
     }
 }
 
-private fun formatTemperature(
+internal fun formatTemperature(
     celsius: Double,
     scale: TemperatureScale,
     locale: Locale,

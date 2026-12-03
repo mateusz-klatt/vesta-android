@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_sensor_door">門</string>
+    <string name="hestia_sensor_motion_detector">動作感測器</string>
+    <string name="hestia_sensor_leak_detector">漏水感測器</string>
+    <string name="hestia_sensor_smoke_detector">煙霧感測器</string>
+    <string name="hestia_sensor_unknown">未知</string>
+    <string name="hestia_sensor_open">已開啟</string>
+    <string name="hestia_sensor_closed">已關閉</string>
+    <string name="hestia_sensor_motion">有動作</string>
+    <string name="hestia_sensor_no_motion">無動作</string>
+    <string name="hestia_climate_crib">嬰兒床</string>
+    <string name="hestia_climate_outdoor">室外</string>
+    <string name="hestia_climate_low_battery">電池電量低</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_sensor_door">Ușă</string>
+    <string name="hestia_sensor_motion_detector">Senzor de mișcare</string>
+    <string name="hestia_sensor_leak_detector">Senzor de scurgere de apă</string>
+    <string name="hestia_sensor_smoke_detector">Senzor de fum</string>
+    <string name="hestia_sensor_unknown">Necunoscut</string>
+    <string name="hestia_sensor_open">Deschis</string>
+    <string name="hestia_sensor_closed">Închis</string>
+    <string name="hestia_sensor_motion">mișcare</string>
+    <string name="hestia_sensor_no_motion">fără mișcare</string>
+    <string name="hestia_climate_crib">Pătuț</string>
+    <string name="hestia_climate_outdoor">Afară</string>
+    <string name="hestia_climate_low_battery">Baterie descărcată</string>
+</resources>

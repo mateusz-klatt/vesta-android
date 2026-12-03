@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_sensor_door">Pinto</string>
+    <string name="hestia_sensor_motion_detector">Sensor ng galaw</string>
+    <string name="hestia_sensor_leak_detector">Sensor ng tagas ng tubig</string>
+    <string name="hestia_sensor_smoke_detector">Sensor ng usok</string>
+    <string name="hestia_sensor_unknown">Hindi alam</string>
+    <string name="hestia_sensor_open">Bukas</string>
+    <string name="hestia_sensor_closed">Sarado</string>
+    <string name="hestia_sensor_motion">galaw</string>
+    <string name="hestia_sensor_no_motion">walang galaw</string>
+    <string name="hestia_climate_crib">Kuna</string>
+    <string name="hestia_climate_outdoor">Labas</string>
+    <string name="hestia_climate_low_battery">Mahina ang baterya</string>
+</resources>

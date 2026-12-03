@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_sensor_door">Ajtó</string>
+    <string name="hestia_sensor_motion_detector">Mozgásérzékelő</string>
+    <string name="hestia_sensor_leak_detector">Vízszivárgás-érzékelő</string>
+    <string name="hestia_sensor_smoke_detector">Füstérzékelő</string>
+    <string name="hestia_sensor_unknown">Ismeretlen</string>
+    <string name="hestia_sensor_open">Nyitva</string>
+    <string name="hestia_sensor_closed">Zárva</string>
+    <string name="hestia_sensor_motion">mozgás</string>
+    <string name="hestia_sensor_no_motion">nincs mozgás</string>
+    <string name="hestia_climate_crib">Kiságy</string>
+    <string name="hestia_climate_outdoor">Kint</string>
+    <string name="hestia_climate_low_battery">Alacsony töltöttség</string>
+</resources>

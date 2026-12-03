@@ -47,6 +47,7 @@ internal data class HestiaHomeSummary(
     val unknown: Int,
     val mode: String?,
     val rooms: List<HestiaRoom> = emptyList(),
+    val climate: HestiaClimate? = null,
 )
 
 internal enum class HestiaFailureKind { Unauthorized, Forbidden, Redirect, Network, InvalidResponse, DeviceUnavailable }
@@ -115,6 +116,7 @@ internal class HestiaApi(
             unknown = summary.counter("unknown"),
             mode = snapshot.string("mode"),
             rooms = snapshot.hestiaRooms(),
+            climate = snapshot.hestiaClimate(),
         )
     }
 

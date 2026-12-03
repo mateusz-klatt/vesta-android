@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_sensor_door">Derë</string>
+    <string name="hestia_sensor_motion_detector">Sensor lëvizjeje</string>
+    <string name="hestia_sensor_leak_detector">Sensor rrjedhjeje uji</string>
+    <string name="hestia_sensor_smoke_detector">Sensor tymi</string>
+    <string name="hestia_sensor_unknown">E panjohur</string>
+    <string name="hestia_sensor_open">Hapur</string>
+    <string name="hestia_sensor_closed">Mbyllur</string>
+    <string name="hestia_sensor_motion">lëvizje</string>
+    <string name="hestia_sensor_no_motion">pa lëvizje</string>
+    <string name="hestia_climate_crib">Djepi</string>
+    <string name="hestia_climate_outdoor">Jashtë</string>
+    <string name="hestia_climate_low_battery">Nivel i ulët i baterisë</string>
+</resources>

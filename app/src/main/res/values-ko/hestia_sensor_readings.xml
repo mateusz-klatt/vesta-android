@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_sensor_door">문</string>
+    <string name="hestia_sensor_motion_detector">동작 센서</string>
+    <string name="hestia_sensor_leak_detector">누수 센서</string>
+    <string name="hestia_sensor_smoke_detector">연기 센서</string>
+    <string name="hestia_sensor_unknown">알 수 없음</string>
+    <string name="hestia_sensor_open">열림</string>
+    <string name="hestia_sensor_closed">닫힘</string>
+    <string name="hestia_sensor_motion">움직임</string>
+    <string name="hestia_sensor_no_motion">움직임 없음</string>
+    <string name="hestia_climate_crib">아기 침대</string>
+    <string name="hestia_climate_outdoor">실외</string>
+    <string name="hestia_climate_low_battery">배터리 부족</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_sensor_door">Двері</string>
+    <string name="hestia_sensor_motion_detector">Датчик руху</string>
+    <string name="hestia_sensor_leak_detector">Датчик протікання води</string>
+    <string name="hestia_sensor_smoke_detector">Датчик диму</string>
+    <string name="hestia_sensor_unknown">Невідомо</string>
+    <string name="hestia_sensor_open">Відчинено</string>
+    <string name="hestia_sensor_closed">Зачинено</string>
+    <string name="hestia_sensor_motion">рух</string>
+    <string name="hestia_sensor_no_motion">немає руху</string>
+    <string name="hestia_climate_crib">Дитяче ліжечко</string>
+    <string name="hestia_climate_outdoor">Надворі</string>
+    <string name="hestia_climate_low_battery">Низький заряд батареї</string>
+</resources>

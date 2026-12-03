@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_sensor_door">Tür</string>
+    <string name="hestia_sensor_motion_detector">Bewegungssensor</string>
+    <string name="hestia_sensor_leak_detector">Wasserleck-Sensor</string>
+    <string name="hestia_sensor_smoke_detector">Rauchsensor</string>
+    <string name="hestia_sensor_unknown">Unbekannt</string>
+    <string name="hestia_sensor_open">Offen</string>
+    <string name="hestia_sensor_closed">Geschlossen</string>
+    <string name="hestia_sensor_motion">Bewegung</string>
+    <string name="hestia_sensor_no_motion">keine Bewegung</string>
+    <string name="hestia_climate_crib">Babybett</string>
+    <string name="hestia_climate_outdoor">Draußen</string>
+    <string name="hestia_climate_low_battery">Batterie schwach</string>
+</resources>

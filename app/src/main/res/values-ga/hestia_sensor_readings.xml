@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_sensor_door">Doras</string>
+    <string name="hestia_sensor_motion_detector">Braiteoir gluaisne</string>
+    <string name="hestia_sensor_leak_detector">Braiteoir sceite uisce</string>
+    <string name="hestia_sensor_smoke_detector">Braiteoir deataigh</string>
+    <string name="hestia_sensor_unknown">Anaithnid</string>
+    <string name="hestia_sensor_open">Oscailte</string>
+    <string name="hestia_sensor_closed">Dúnta</string>
+    <string name="hestia_sensor_motion">gluaiseacht</string>
+    <string name="hestia_sensor_no_motion">gan gluaiseacht</string>
+    <string name="hestia_climate_crib">Cliabhán</string>
+    <string name="hestia_climate_outdoor">Lasmuigh</string>
+    <string name="hestia_climate_low_battery">Ceallra íseal</string>
+</resources>
