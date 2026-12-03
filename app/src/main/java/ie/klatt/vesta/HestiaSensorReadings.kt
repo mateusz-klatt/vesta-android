@@ -37,11 +37,12 @@ import kotlinx.coroutines.delay
 @Composable
 internal fun HestiaClimateHeader(climate: HestiaClimate, scale: TemperatureScale) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val hasTimestamp = climate.crib?.sampledAt != null || climate.outdoor?.sampledAt != null
+    val cribSampledAt = climate.crib?.sampledAt
+    val outdoorSampledAt = climate.outdoor?.sampledAt
     var visible by remember { mutableStateOf(false) }
     var now by remember { mutableStateOf(Instant.now()) }
-    LaunchedEffect(lifecycle, visible, hasTimestamp) {
-        if (visible && hasTimestamp) {
+    LaunchedEffect(lifecycle, visible, cribSampledAt, outdoorSampledAt) {
+        if (visible && (cribSampledAt != null || outdoorSampledAt != null)) {
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {
                     now = Instant.now()
