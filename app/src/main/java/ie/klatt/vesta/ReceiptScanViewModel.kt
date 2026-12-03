@@ -92,6 +92,18 @@ internal class ReceiptScanViewModel(
         }
     }
 
+    fun editText(text: String) {
+        if (ui.text != null && !ui.isBusy) ui = ui.copy(text = text)
+    }
+
+    fun onTextRecognized(text: String) {
+        ui = if (text.isBlank()) {
+            ReceiptScanUi(message = R.string.receipt_no_text)
+        } else {
+            ReceiptScanUi(text = text)
+        }
+    }
+
     override fun onCleared() {
         removePendingCapture()?.let { uri -> runCatching { scanner.deleteCapture(uri) } }
         scanner.close()
@@ -109,12 +121,7 @@ internal class ReceiptScanViewModel(
         // The file belongs to this coroutine from the moment capture was accepted.
         viewModelScope.launch {
             try {
-                val text = scanner.recognize(uri)
-                ui = if (text.isBlank()) {
-                    ReceiptScanUi(message = R.string.receipt_no_text)
-                } else {
-                    ReceiptScanUi(text = text)
-                }
+                onTextRecognized(scanner.recognize(uri))
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
