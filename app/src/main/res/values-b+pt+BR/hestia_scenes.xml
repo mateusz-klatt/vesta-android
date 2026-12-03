@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_scene_whole_home">Casa inteira</string>
+    <string name="hestia_scene_all_lights">Todas as luzes</string>
+    <string name="hestia_scene_all_blinds">Todas as persianas</string>
+    <string name="hestia_scene_lights_on">Ligar</string>
+    <string name="hestia_scene_lights_off">Desligar</string>
+    <string name="hestia_scene_blinds_up">Subir</string>
+    <string name="hestia_scene_blinds_down">Baixar</string>
+</resources>

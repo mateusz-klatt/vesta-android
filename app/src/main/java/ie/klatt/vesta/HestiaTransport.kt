@@ -58,18 +58,23 @@ internal fun interface HestiaTransport {
 }
 
 internal class HttpsHestiaTransport(
-    private val callFactory: Call.Factory = defaultClient,
+    private val callFactory: Call.Factory? = null,
 ) : HestiaTransport {
-    override suspend fun execute(request: HestiaRequest): HestiaResponse =
-        try {
+    override suspend fun execute(request: HestiaRequest): HestiaResponse {
+        // Hestia paces the scene's per-device commands before replying.
+        val isScene = request.method == "POST" && request.path == "/api/scene"
+        val timeoutMillis = if (isScene) SceneTimeoutMillis else TimeoutMillis
+        val factory = callFactory ?: if (isScene) sceneClient else defaultClient
+        return try {
             // Include time queued by the HTTP dispatcher in the deadline.
-            withTimeoutOrNull(TimeoutMillis) { awaitResponse(request.toHttpRequest()) }
+            withTimeoutOrNull(timeoutMillis) { awaitResponse(factory, request.toHttpRequest()) }
                 ?: throw HestiaFailure(HestiaFailureKind.Network)
         } catch (_: CharacterCodingException) {
             throw HestiaFailure(HestiaFailureKind.InvalidResponse)
         } catch (_: IOException) {
             throw HestiaFailure(HestiaFailureKind.Network)
         }
+    }
 
     private fun HestiaRequest.toHttpRequest(): Request {
         val requestBody = when {
@@ -85,9 +90,9 @@ internal class HttpsHestiaTransport(
         return builder.build()
     }
 
-    private suspend fun awaitResponse(request: Request): HestiaResponse =
+    private suspend fun awaitResponse(factory: Call.Factory, request: Request): HestiaResponse =
         suspendCancellableCoroutine { continuation ->
-            val call = callFactory.newCall(request)
+            val call = factory.newCall(request)
             continuation.invokeOnCancellation { call.cancel() }
             if (!continuation.isActive) return@suspendCancellableCoroutine
             call.enqueue(object : Callback {
@@ -116,7 +121,7 @@ internal class HttpsHestiaTransport(
         return HestiaResponse(code, bytes.decodeToString(throwOnInvalidSequence = true))
     }
 
-    // Login and logout must never be replayed automatically after a response.
+    // Requests with side effects must never be replayed automatically after a response.
     private class OneShotBody(private val bytes: ByteArray, private val type: MediaType?) : RequestBody() {
         override fun contentType(): MediaType? = type
         override fun contentLength(): Long = bytes.size.toLong()
@@ -128,6 +133,7 @@ internal class HttpsHestiaTransport(
 
     companion object {
         private const val TimeoutMillis = 10_000L
+        private const val SceneTimeoutMillis = 60_000L
         private const val MaxResponseBytes = 2 * 1024 * 1024
         private val JsonMediaType = "application/json".toMediaType()
         private val EmptyRequestBody = OneShotBody(ByteArray(0), null)
@@ -137,6 +143,10 @@ internal class HttpsHestiaTransport(
             .retryOnConnectionFailure(false)
             .cookieJar(CookieJar.NO_COOKIES)
             .callTimeout(TimeoutMillis, TimeUnit.MILLISECONDS)
+            .build()
+        internal val sceneClient = defaultClient.newBuilder()
+            .readTimeout(SceneTimeoutMillis, TimeUnit.MILLISECONDS)
+            .callTimeout(SceneTimeoutMillis, TimeUnit.MILLISECONDS)
             .build()
     }
 }

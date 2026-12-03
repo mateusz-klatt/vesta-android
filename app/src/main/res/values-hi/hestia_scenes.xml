@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_scene_whole_home">पूरा घर</string>
+    <string name="hestia_scene_all_lights">सारी लाइटें</string>
+    <string name="hestia_scene_all_blinds">सारे ब्लाइंड्स</string>
+    <string name="hestia_scene_lights_on">चालू करें</string>
+    <string name="hestia_scene_lights_off">बंद करें</string>
+    <string name="hestia_scene_blinds_up">ऊपर करें</string>
+    <string name="hestia_scene_blinds_down">नीचे करें</string>
+</resources>

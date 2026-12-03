@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_scene_whole_home">집 전체</string>
+    <string name="hestia_scene_all_lights">모든 조명</string>
+    <string name="hestia_scene_all_blinds">모든 블라인드</string>
+    <string name="hestia_scene_lights_on">켜기</string>
+    <string name="hestia_scene_lights_off">끄기</string>
+    <string name="hestia_scene_blinds_up">올리기</string>
+    <string name="hestia_scene_blinds_down">내리기</string>
+</resources>

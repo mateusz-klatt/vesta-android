@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_scene_whole_home">পুরো বাড়ি</string>
+    <string name="hestia_scene_all_lights">সব লাইট</string>
+    <string name="hestia_scene_all_blinds">সব ব্লাইন্ড</string>
+    <string name="hestia_scene_lights_on">চালু করুন</string>
+    <string name="hestia_scene_lights_off">বন্ধ করুন</string>
+    <string name="hestia_scene_blinds_up">ওঠান</string>
+    <string name="hestia_scene_blinds_down">নামান</string>
+</resources>

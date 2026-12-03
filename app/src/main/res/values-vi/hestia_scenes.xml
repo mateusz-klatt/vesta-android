@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_scene_whole_home">Toàn bộ nhà</string>
+    <string name="hestia_scene_all_lights">Tất cả đèn</string>
+    <string name="hestia_scene_all_blinds">Tất cả rèm cuốn</string>
+    <string name="hestia_scene_lights_on">Bật</string>
+    <string name="hestia_scene_lights_off">Tắt</string>
+    <string name="hestia_scene_blinds_up">Nâng lên</string>
+    <string name="hestia_scene_blinds_down">Hạ xuống</string>
+</resources>

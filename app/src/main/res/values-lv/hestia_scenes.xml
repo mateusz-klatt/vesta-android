@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_scene_whole_home">Visa māja</string>
+    <string name="hestia_scene_all_lights">Visas gaismas</string>
+    <string name="hestia_scene_all_blinds">Visas žalūzijas</string>
+    <string name="hestia_scene_lights_on">Ieslēgt</string>
+    <string name="hestia_scene_lights_off">Izslēgt</string>
+    <string name="hestia_scene_blinds_up">Pacelt</string>
+    <string name="hestia_scene_blinds_down">Nolaist</string>
+</resources>

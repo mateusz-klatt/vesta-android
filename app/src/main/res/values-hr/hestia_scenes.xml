@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_scene_whole_home">Cijeli dom</string>
+    <string name="hestia_scene_all_lights">Sva svjetla</string>
+    <string name="hestia_scene_all_blinds">Sve rolete</string>
+    <string name="hestia_scene_lights_on">Uključi</string>
+    <string name="hestia_scene_lights_off">Isključi</string>
+    <string name="hestia_scene_blinds_up">Podigni</string>
+    <string name="hestia_scene_blinds_down">Spusti</string>
+</resources>

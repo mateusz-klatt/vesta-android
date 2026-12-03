@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_scene_whole_home">Tüm ev</string>
+    <string name="hestia_scene_all_lights">Tüm ışıklar</string>
+    <string name="hestia_scene_all_blinds">Tüm panjurlar</string>
+    <string name="hestia_scene_lights_on">Aç</string>
+    <string name="hestia_scene_lights_off">Kapat</string>
+    <string name="hestia_scene_blinds_up">Kaldır</string>
+    <string name="hestia_scene_blinds_down">İndir</string>
+</resources>

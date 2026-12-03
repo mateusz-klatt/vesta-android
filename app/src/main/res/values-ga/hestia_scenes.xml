@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_scene_whole_home">An teach ar fad</string>
+    <string name="hestia_scene_all_lights">Na soilse go léir</string>
+    <string name="hestia_scene_all_blinds">Na dallóga go léir</string>
+    <string name="hestia_scene_lights_on">Cuir ar siúl</string>
+    <string name="hestia_scene_lights_off">Múch</string>
+    <string name="hestia_scene_blinds_up">Ardaigh</string>
+    <string name="hestia_scene_blinds_down">Ísligh</string>
+</resources>

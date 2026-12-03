@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_scene_whole_home">Whole home</string>
+    <string name="hestia_scene_all_lights">All lights</string>
+    <string name="hestia_scene_all_blinds">All blinds</string>
+    <string name="hestia_scene_lights_on">Turn on</string>
+    <string name="hestia_scene_lights_off">Turn off</string>
+    <string name="hestia_scene_blinds_up">Raise</string>
+    <string name="hestia_scene_blinds_down">Lower</string>
+</resources>

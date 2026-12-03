@@ -16,6 +16,7 @@ internal data class HestiaDevice(
     // Null represents a device without channels. An empty list leaves no safe channel to address.
     val channels: List<HestiaSwitchChannel>? = null,
     val blindLevel: Int? = null,
+    val sceneCategory: HestiaSceneCategory? = null,
 ) {
     val controlNode: Int?
         get() = node.toIntOrNull()?.takeIf { it in 0..255 && it.toString() == node }
@@ -43,6 +44,11 @@ internal fun JsonObject.hestiaRooms(): List<HestiaRoom> {
                 switchOn = if (isSwitch) device.switchState("switch") else null,
                 channels = if (isSwitch) device.switchChannels() else null,
                 blindLevel = if (type == "blind") device.reportedBlindLevel() else null,
+                sceneCategory = when (type) {
+                    "light" -> HestiaSceneCategory.Lights
+                    "blind" -> HestiaSceneCategory.Blinds
+                    else -> null
+                },
             )
         }
         .groupBy({ it.first }, { it.second })

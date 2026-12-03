@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_scene_whole_home">Ամբողջ տունը</string>
+    <string name="hestia_scene_all_lights">Բոլոր լույսերը</string>
+    <string name="hestia_scene_all_blinds">Բոլոր վարագույրները</string>
+    <string name="hestia_scene_lights_on">Միացնել</string>
+    <string name="hestia_scene_lights_off">Անջատել</string>
+    <string name="hestia_scene_blinds_up">Բարձրացնել</string>
+    <string name="hestia_scene_blinds_down">Իջեցնել</string>
+</resources>
