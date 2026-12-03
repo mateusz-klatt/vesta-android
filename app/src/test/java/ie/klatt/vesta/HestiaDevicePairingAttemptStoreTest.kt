@@ -56,6 +56,41 @@ class HestiaDevicePairingAttemptStoreTest {
         assertEquals(HestiaPairingAttemptRead.Missing, observer.read(Origin, Actor))
     }
 
+    @Test
+    fun damagedMarkersCannotBeOverwrittenOrReset() = runTest {
+        val directory = folder.newFolder()
+        val store = FileHestiaDevicePairingAttemptStore(directory)
+        val lease = (store.start(Origin, Actor) as HestiaPairingAttemptStart.Started).lease
+        lease.close()
+        val expected = (store.read(Origin, Actor) as HestiaPairingAttemptRead.Pending).attempt
+        val file = directory.listFiles()!!.single { !it.name.endsWith(".lock") }
+
+        for (contents in listOf("invalid-id", "${expected.id}\ninvalid-digest", "x".repeat(102))) {
+            file.writeText(contents)
+            assertEquals(HestiaPairingAttemptRead.Unavailable, store.read(Origin, Actor))
+            assertEquals(HestiaPairingAttemptStart.Unavailable, store.start(Origin, Actor))
+            assertEquals(HestiaPairingAttemptClear.Unavailable, store.clearIfIdle(Origin, Actor, expected))
+            assertEquals(contents, file.readText())
+        }
+    }
+
+    @Test
+    fun aVerifiedSlotCanBeRecordedAgainButCannotBeReplacedWithAnother() = runTest {
+        val store = FileHestiaDevicePairingAttemptStore(folder.newFolder())
+        val lease = (store.start(Origin, Actor) as HestiaPairingAttemptStart.Started).lease
+        lease.use {
+            assertTrue(it.recordVerifiedSlot("first-slot"))
+            assertTrue(it.recordVerifiedSlot("first-slot"))
+            assertFalse(it.recordVerifiedSlot("second-slot"))
+            val known = store.read(Origin, Actor) as HestiaPairingAttemptRead.Pending
+            assertTrue(known.attempt.matches("first-slot"))
+            assertTrue(it.requireManualRecovery())
+            val uncertain = store.read(Origin, Actor) as HestiaPairingAttemptRead.Pending
+            assertFalse(uncertain.attempt.matches("first-slot"))
+        }
+        assertEquals(HestiaPairingAttemptClear.NotCurrent, lease.clear())
+    }
+
     private companion object {
         const val Actor = "synthetic-account"
         val Origin = requireNotNull(HestiaOrigin.parse("https://server.example.test"))
