@@ -19,6 +19,13 @@ internal data class HestiaDevicePairingState(
     val canPair: Boolean = false,
     val problem: HestiaDevicePairingProblem? = null,
     val canResetAttempt: Boolean = false,
+    val canReviewReceipts: Boolean = false,
+)
+
+internal class HestiaReceiptInboxAccess(
+    val credential: HestiaDeviceCredential,
+    val grants: Set<String>,
+    val generation: Long,
 )
 
 @MainThread
@@ -69,6 +76,9 @@ internal class HestiaDevicePairingController(
             publish(current)
         }
     }
+
+    fun receiptInboxAccess(): HestiaReceiptInboxAccess? =
+        if (state.value.canReviewReceipts) binding?.reviewAccess() else null
 
     fun pair() {
         val current = binding ?: return
@@ -320,7 +330,16 @@ internal class HestiaDevicePairingController(
             problem = problem,
             canResetAttempt = authorization.canAddReceipt && !paired && !busy && !current.needsSignIn &&
                 canRecover && (current.attempt as? HestiaPairingAttemptRead.Pending)?.inFlight == false,
+            canReviewReceipts = current.reviewAccess() != null,
         )
+    }
+
+    private fun Binding.reviewAccess(): HestiaReceiptInboxAccess? {
+        if (key in mutations || needsSignIn || attempt != HestiaPairingAttemptRead.Missing) return null
+        val credential = ownedCredential ?: return null
+        val grants = authorization?.receiptGrants(credential) ?: return null
+        if (!grants.containsAll(ReceiptReviewPermissions)) return null
+        return HestiaReceiptInboxAccess(credential, grants, generation)
     }
 
     private class Binding(val session: HestiaSession, var generation: Long) {
@@ -342,6 +361,10 @@ internal class HestiaDevicePairingController(
     }
 
     private data class CredentialScope(val origin: HestiaOrigin, val actor: String)
+
+    private companion object {
+        val ReceiptReviewPermissions = setOf("budget.receipts.add", "budget.receipts.view", "budget.receipts.edit")
+    }
 }
 
 private fun HestiaDeviceCredentialAvailability.problem(): HestiaDevicePairingProblem? = when (this) {
