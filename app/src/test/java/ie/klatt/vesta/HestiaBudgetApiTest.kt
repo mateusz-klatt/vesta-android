@@ -86,6 +86,63 @@ class HestiaBudgetApiTest {
     }
 
     @Test
+    fun readsOnlyValidCatalogHuesUsingTheAdmittedBudgetDevice() = runTest {
+        val requests = mutableListOf<HestiaRequest>()
+        val api = HestiaBudgetApi(HestiaTransport {
+            requests += it
+            HestiaResponse(200, """
+                {"categories":[
+                    {"id":"fixture-zero","color_hue":0,"display_name":"Fixture category"},
+                    {"id":"fixture-last","color_hue":359,"extra":{"future_field":true}},
+                    {"id":"fixture-child","parent_id":"fixture-zero","color_hue":null},
+                    {"id":"fixture-legacy"},
+                    {"id":"fixture-too-large","color_hue":360},
+                    {"id":"fixture-negative","color_hue":-1},
+                    {"id":"fixture-text","color_hue":"45"},
+                    {"id":"fixture-fraction","color_hue":12.5},
+                    {"category_id":"fixture-monthly-key","color_hue":36},
+                    {"id":12,"color_hue":36},
+                    {"id":" ","color_hue":36},
+                    true
+                ]}
+            """.trimIndent())
+        })
+
+        assertEquals(mapOf("fixture-zero" to 0, "fixture-last" to 359), api.categoryHues(access()) { true })
+        val request = requests.single()
+        assertEquals(Origin, request.origin)
+        assertEquals("GET", request.method)
+        assertEquals("/api/budget/analytics/categories", request.path)
+        assertEquals(DeviceBearer, request.bearerToken)
+        assertTrue(request.query.isEmpty())
+        assertNull(request.body)
+    }
+
+    @Test
+    fun categoryHuesRejectsInvalidEnvelopesAndDiscardsResponsesForStaleAccess() = runTest {
+        val access = access()
+        val invalid = HestiaBudgetApi(HestiaTransport { HestiaResponse(200, """{"categories":null}""") })
+        assertEquals(HestiaBudgetFailureKind.InvalidResponse, fails<HestiaBudgetFailure> {
+            invalid.categoryHues(access) { true }
+        }.kind)
+
+        var current = true
+        var requests = 0
+        val forbidden = HestiaBudgetApi(HestiaTransport {
+            requests++
+            current = false
+            HestiaResponse(403)
+        })
+        fails<CancellationException> { forbidden.categoryHues(access) { current } }
+        fails<CancellationException> { forbidden.categoryHues(access) { current } }
+        assertEquals(1, requests)
+
+        assertEquals(HestiaBudgetFailureKind.Forbidden, fails<HestiaBudgetFailure> {
+            forbidden.categoryHues(access) { true }
+        }.kind)
+    }
+
+    @Test
     fun requiresAnOwnBudgetDeviceAndTheAdvertisedCurrentBudgetGrant() {
         val own = credential()
         assertNotNull(HestiaBudgetAccess.from(own, authorization()))

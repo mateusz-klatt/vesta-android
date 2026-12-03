@@ -42,21 +42,35 @@ internal class HestiaBudgetApi(private val transport: HestiaTransport = HttpsHes
         currency: String? = null,
         isCurrent: () -> Boolean,
     ): HestiaBudgetMonthly {
-        requireCurrentBudget(isCurrent)
         if ((period != null && period.year !in 1900..9999) ||
             (currency != null && !BudgetCurrency.matches(currency))
         ) {
+            requireCurrentBudget(isCurrent)
             throw HestiaBudgetFailure(HestiaBudgetFailureKind.InvalidRequest)
         }
         val query = buildMap {
             period?.let { put("period", it.toString()) }
             currency?.let { put("currency", it) }
         }
+        return readBudget(access, MonthlyBudgetPath, isCurrent, query, JsonObject::budgetMonthly)
+    }
+
+    suspend fun categoryHues(access: HestiaBudgetAccess, isCurrent: () -> Boolean): Map<String, Int> =
+        readBudget(access, BudgetCategoriesPath, isCurrent, decode = JsonObject::budgetCategoryHues)
+
+    private suspend fun <T> readBudget(
+        access: HestiaBudgetAccess,
+        path: String,
+        isCurrent: () -> Boolean,
+        query: Map<String, String> = emptyMap(),
+        decode: (JsonObject) -> T,
+    ): T {
+        requireCurrentBudget(isCurrent)
         val credential = access.credential
         val request = HestiaRequest(
             origin = credential.origin,
             method = "GET",
-            path = MonthlyBudgetPath,
+            path = path,
             bearerToken = credential.token,
             query = query,
         )
@@ -64,9 +78,9 @@ internal class HestiaBudgetApi(private val transport: HestiaTransport = HttpsHes
             val response = transport.execute(request)
             requireCurrentBudget(isCurrent)
             if (response.status != 200) throw response.status.budgetFailure()
-            val month = response.json().budgetMonthly()
+            val result = decode(response.json())
             requireCurrentBudget(isCurrent)
-            month
+            result
         } catch (failure: HestiaFailure) {
             requireCurrentBudget(isCurrent)
             throw failure.budgetFailure()
@@ -75,6 +89,7 @@ internal class HestiaBudgetApi(private val transport: HestiaTransport = HttpsHes
 }
 
 private const val MonthlyBudgetPath = "/api/budget/analytics/monthly-budget"
+private const val BudgetCategoriesPath = "/api/budget/analytics/categories"
 private const val BudgetMoneyMaxLength = 192
 private val BudgetCurrency = Regex("[A-Z]{3}")
 private val BudgetPeriod = Regex("[0-9]{4}-[0-9]{2}")
@@ -104,6 +119,21 @@ private fun JsonObject.budgetMonthly(): HestiaBudgetMonthly {
         currentMonth = currentMonth,
         ledgerAsOf = budgetObject("coverage")?.budgetTimestamp("ledger_as_of"),
     )
+}
+
+private fun JsonObject.budgetCategoryHues(): Map<String, Int> {
+    val categories = this["categories"] as? JsonArray ?: invalidBudget()
+    return buildMap {
+        for (row in categories) {
+            val category = row as? JsonObject ?: continue
+            val id = category.budgetText("id")?.takeUnless { it.isBlank() } ?: continue
+            val hue = (category["color_hue"] as? JsonPrimitive)
+                ?.takeUnless { it.isString }
+                ?.intOrNull
+                ?.takeIf { it in 0..359 } ?: continue
+            put(id, hue)
+        }
+    }
 }
 
 private fun JsonObject.budgetSummary(): HestiaBudgetSummary = HestiaBudgetSummary(
