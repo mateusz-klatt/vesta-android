@@ -32,4 +32,5 @@
     <string name="hestia_submission_scan">Beleg scannen</string>
     <string name="hestia_submission_paste">Text einfügen</string>
     <string name="hestia_submission_draft_uncertain">Ein Entwurf wurde möglicherweise bereits erstellt. Prüfe deine Entwürfe in Hestia, bevor du den Beleg erneut einliest.</string>
+    <string name="hestia_submission_items_mismatch">Korrigiere den Belegtext, damit die Summe der Posten dem Gesamtbetrag entspricht, und lies ihn dann erneut ein.</string>
 </resources>

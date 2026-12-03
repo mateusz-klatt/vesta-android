@@ -32,4 +32,5 @@
     <string name="hestia_submission_scan">Սկանավորել անդորրագիրը</string>
     <string name="hestia_submission_paste">Կպցնել տեքստը</string>
     <string name="hestia_submission_draft_uncertain">Հնարավոր է՝ սևագիր արդեն ստեղծվել է։ Կրկին կարդալուց առաջ ստուգեք ձեր սևագրերը Hestia-ում։</string>
+    <string name="hestia_submission_items_mismatch">Ուղղեք անդորրագրի տեքստը այնպես, որ ապրանքների գումարների հանրագումարը համապատասխանի ընդհանուրին, ապա կրկին կարդացեք այն:</string>
 </resources>

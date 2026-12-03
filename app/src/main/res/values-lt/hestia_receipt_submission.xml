@@ -32,4 +32,5 @@
     <string name="hestia_submission_scan">Nuskenuoti kvitą</string>
     <string name="hestia_submission_paste">Įklijuoti tekstą</string>
     <string name="hestia_submission_draft_uncertain">Juodraštis galbūt jau sukurtas. Prieš nuskaitydami kvitą iš naujo, patikrinkite juodraščius programoje „Hestia“.</string>
+    <string name="hestia_submission_items_mismatch">Pataisykite kvito tekstą taip, kad prekių sumų bendra suma sutaptų su galutine suma, ir perskaitykite jį dar kartą.</string>
 </resources>

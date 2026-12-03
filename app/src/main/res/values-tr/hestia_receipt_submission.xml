@@ -32,4 +32,5 @@
     <string name="hestia_submission_scan">Fişi tara</string>
     <string name="hestia_submission_paste">Metni yapıştır</string>
     <string name="hestia_submission_draft_uncertain">Taslak oluşturulmuş olabilir. Fişi yeniden okumadan önce Hestia’daki taslaklarınızı kontrol edin.</string>
+    <string name="hestia_submission_items_mismatch">Kalemlerin toplamı genel toplama eşit olacak şekilde fiş metnini düzeltin, ardından yeniden okuyun.</string>
 </resources>

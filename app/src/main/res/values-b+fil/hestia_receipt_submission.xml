@@ -32,4 +32,5 @@
     <string name="hestia_submission_scan">I-scan ang resibo</string>
     <string name="hestia_submission_paste">Idikit ang teksto</string>
     <string name="hestia_submission_draft_uncertain">Maaaring may draft na. Tingnan ang mga draft mo sa Hestia bago basahin ulit ang resibo.</string>
+    <string name="hestia_submission_items_mismatch">Ayusin ang teksto ng resibo para tumugma ang kabuuan ng mga item sa kabuuang halaga, pagkatapos ay basahin itong muli.</string>
 </resources>

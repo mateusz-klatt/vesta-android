@@ -32,4 +32,5 @@
     <string name="hestia_submission_scan">Skano faturën</string>
     <string name="hestia_submission_paste">Ngjit tekstin</string>
     <string name="hestia_submission_draft_uncertain">Mund të jetë krijuar tashmë një draft. Kontrollo draftet në Hestia para se ta lexosh faturën përsëri.</string>
+    <string name="hestia_submission_items_mismatch">Korrigjo tekstin e faturës në mënyrë që shuma e artikujve të përputhet me totalin, pastaj lexoje sërish.</string>
 </resources>

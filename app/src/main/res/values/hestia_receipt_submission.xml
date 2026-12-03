@@ -32,4 +32,5 @@
     <string name="hestia_submission_scan">Scan receipt</string>
     <string name="hestia_submission_paste">Paste text</string>
     <string name="hestia_submission_draft_uncertain">A draft may already exist. Check your drafts in Hestia before reading again.</string>
+    <string name="hestia_submission_items_mismatch">Fix the receipt text so the item totals add up to the total, then read it again.</string>
 </resources>

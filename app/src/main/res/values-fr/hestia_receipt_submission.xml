@@ -32,4 +32,5 @@
     <string name="hestia_submission_scan">Scanner le ticket</string>
     <string name="hestia_submission_paste">Coller le texte</string>
     <string name="hestia_submission_draft_uncertain">Un brouillon existe peut-être déjà. Vérifiez vos brouillons dans Hestia avant de relire le ticket.</string>
+    <string name="hestia_submission_items_mismatch">Corrigez le texte du ticket pour que la somme des articles corresponde au total, puis relisez-le.</string>
 </resources>

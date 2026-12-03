@@ -75,7 +75,11 @@ internal sealed interface HestiaReceiptSubmissionPage {
         val draft: HestiaReceiptDraft,
         val fields: HestiaReceiptReviewFields,
         val lines: List<HestiaReceiptReviewLine>,
-    ) : HestiaReceiptSubmissionPage
+    ) : HestiaReceiptSubmissionPage {
+        private val linesTotal = lines.sumOf { it.net.toBigDecimal() }
+
+        fun totalMatches(amount: String): Boolean = linesTotal.compareTo(amount.toBigDecimal()) == 0
+    }
     data object Saved : HestiaReceiptSubmissionPage
     data object Stopped : HestiaReceiptSubmissionPage
 }
@@ -118,10 +122,12 @@ internal class HestiaReceiptSubmissionStore(
         attempt(page) {
             val draft = api.parseText(text, source)
             previousText = text
-            val lines = (draft.detail["lines"] as? JsonArray).orEmpty().mapNotNull { item ->
-                val line = item as? JsonObject ?: return@mapNotNull null
-                val name = line.text("raw_name") ?: return@mapNotNull null
-                val net = line.text("net_line_total") ?: return@mapNotNull null
+            val storedLines = draft.detail["lines"] as? JsonArray ?: throw HestiaFailure(HestiaFailureKind.InvalidResponse)
+            val lines = storedLines.map { item ->
+                val line = item as? JsonObject ?: throw HestiaFailure(HestiaFailureKind.InvalidResponse)
+                val name = line.text("raw_name") ?: throw HestiaFailure(HestiaFailureKind.InvalidResponse)
+                val net = line.text("net_line_total")?.takeIf(String::isReceiptDecimal)
+                    ?: throw HestiaFailure(HestiaFailureKind.InvalidResponse)
                 HestiaReceiptReviewLine(name, net)
             }
             show(HestiaReceiptSubmissionPage.Review(draft, HestiaReceiptReviewFields.fromDraft(draft), lines))
@@ -131,6 +137,7 @@ internal class HestiaReceiptSubmissionStore(
     fun save() = performWrite { page ->
         val review = page as? HestiaReceiptSubmissionPage.Review ?: return@performWrite
         val confirmation = review.fields.confirmation() ?: return@performWrite
+        if (!review.totalMatches(confirmation.totalAmount)) return@performWrite
         attempt(review, WriteKind.Save) {
             api.confirm(review.draft, confirmation)
             previousText = ""

@@ -32,4 +32,5 @@
     <string name="hestia_submission_scan">Skeniraj račun</string>
     <string name="hestia_submission_paste">Nalepi tekst</string>
     <string name="hestia_submission_draft_uncertain">Nacrt možda već postoji. Pre ponovnog čitanja proveri svoje nacrte u Hestiji.</string>
+    <string name="hestia_submission_items_mismatch">Ispravi tekst računa tako da zbir iznosa stavki odgovara ukupnom iznosu, zatim ga ponovo pročitaj.</string>
 </resources>

@@ -3,6 +3,7 @@ package ie.klatt.vesta
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
@@ -115,6 +116,22 @@ class HestiaReceiptSubmissionScreenTest {
         compose.onNodeWithText("Receipt saved").assertIsDisplayed()
         compose.runOnIdle { assertEquals(listOf("parse-text", "confirm"), fixture.actions) }
     }
+
+    @Test
+    fun editingTheAmountShowsHowToFixANonMatchingItemSum() {
+        val fixture = ReceiptSubmissionFixture(requestScope)
+        compose.setContent {
+            MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store) {} }
+        }
+        compose.onNodeWithText("Read receipt").performClick()
+        compose.onNode(hasSetTextAction() and hasText("4.50")).performTextReplacement("5.50")
+        val message = "Fix the receipt text so the item totals add up to the total, then read it again."
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(message))
+        compose.onNodeWithText(message).assertIsDisplayed()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Save receipt"))
+        compose.onNodeWithText("Save receipt").assertIsNotEnabled()
+        compose.runOnIdle { assertEquals(listOf("parse-text"), fixture.actions) }
+    }
 }
 
 class HestiaReceiptSubmissionStoreTest {
@@ -205,6 +222,9 @@ class HestiaReceiptSubmissionStoreTest {
         val store = fixture.store
         store.readText().join()
         store.editFields { copy(taxNumber = "111", total = "0") }
+        store.save().join()
+        assertEquals(listOf("parse-text"), fixture.actions)
+        store.editFields { copy(taxNumber = "", total = "5.50") }
         store.save().join()
         assertEquals(listOf("parse-text"), fixture.actions)
         store.editFields { copy(taxNumber = "", total = "4.50") }

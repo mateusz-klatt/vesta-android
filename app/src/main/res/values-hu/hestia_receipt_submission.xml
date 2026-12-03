@@ -32,4 +32,5 @@
     <string name="hestia_submission_scan">Nyugta beszkennelése</string>
     <string name="hestia_submission_paste">Szöveg beillesztése</string>
     <string name="hestia_submission_draft_uncertain">Lehet, hogy már létrejött egy piszkozat. Mielőtt újra beolvasod a nyugtát, ellenőrizd a piszkozataidat a Hestiában.</string>
+    <string name="hestia_submission_items_mismatch">Javítsd ki a nyugta szövegét úgy, hogy a tételek összege egyezzen a végösszeggel, majd olvasd be újra.</string>
 </resources>

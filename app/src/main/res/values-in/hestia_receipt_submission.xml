@@ -32,4 +32,5 @@
     <string name="hestia_submission_scan">Pindai struk</string>
     <string name="hestia_submission_paste">Tempel teks</string>
     <string name="hestia_submission_draft_uncertain">Draf mungkin sudah dibuat. Periksa draf Anda di Hestia sebelum membaca ulang struk.</string>
+    <string name="hestia_submission_items_mismatch">Perbaiki teks struk agar jumlah nominal item sesuai dengan total, lalu baca lagi.</string>
 </resources>

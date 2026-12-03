@@ -32,4 +32,5 @@
     <string name="hestia_submission_scan">レシートをスキャン</string>
     <string name="hestia_submission_paste">テキストをペースト</string>
     <string name="hestia_submission_draft_uncertain">下書きがすでに作成されている可能性があります。読み取り直す前に、Hestiaで下書きを確認してください。</string>
+    <string name="hestia_submission_items_mismatch">項目の合計がレシートの合計金額と一致するようにテキストを修正してから、もう一度読み取ってください。</string>
 </resources>

@@ -32,4 +32,5 @@
     <string name="hestia_submission_scan">Naskenovat účtenku</string>
     <string name="hestia_submission_paste">Vložit text</string>
     <string name="hestia_submission_draft_uncertain">Koncept už možná existuje. Před dalším čtením zkontrolujte své koncepty v Hestii.</string>
+    <string name="hestia_submission_items_mismatch">Opravte text účtenky tak, aby součet částek položek odpovídal celkové částce, a poté ji přečtěte znovu.</string>
 </resources>

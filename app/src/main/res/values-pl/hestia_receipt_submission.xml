@@ -32,4 +32,5 @@
     <string name="hestia_submission_scan">Zeskanuj paragon</string>
     <string name="hestia_submission_paste">Wklej tekst</string>
     <string name="hestia_submission_draft_uncertain">Szkic mógł już powstać. Sprawdź szkice w Hestii przed ponownym odczytem.</string>
+    <string name="hestia_submission_items_mismatch">Popraw tekst paragonu tak, żeby kwoty pozycji sumowały się do sumy, i odczytaj go ponownie.</string>
 </resources>

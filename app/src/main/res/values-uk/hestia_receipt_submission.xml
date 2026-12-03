@@ -32,4 +32,5 @@
     <string name="hestia_submission_scan">Відсканувати чек</string>
     <string name="hestia_submission_paste">Вставити текст</string>
     <string name="hestia_submission_draft_uncertain">Можливо, чернетку вже створено. Перш ніж зчитувати чек повторно, перевірте чернетки в Hestia.</string>
+    <string name="hestia_submission_items_mismatch">Виправте текст чека так, щоб сума позицій дорівнювала загальній сумі, а потім прочитайте його ще раз.</string>
 </resources>

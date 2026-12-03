@@ -32,4 +32,5 @@
     <string name="hestia_submission_scan">রসিদ স্ক্যান করুন</string>
     <string name="hestia_submission_paste">লেখা পেস্ট করুন</string>
     <string name="hestia_submission_draft_uncertain">একটি খসড়া ইতিমধ্যেই তৈরি হয়ে থাকতে পারে। আবার পড়ার আগে Hestia-তে আপনার খসড়াগুলো দেখুন।</string>
+    <string name="hestia_submission_items_mismatch">রসিদের লেখা ঠিক করুন যাতে আইটেমগুলির মোট যোগফল সর্বমোটের সঙ্গে মেলে, তারপর আবার পড়ুন।</string>
 </resources>

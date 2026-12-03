@@ -32,4 +32,5 @@
     <string name="hestia_submission_scan">扫描收据</string>
     <string name="hestia_submission_paste">粘贴文本</string>
     <string name="hestia_submission_draft_uncertain">草稿可能已创建。请先在 Hestia 中查看草稿，再重新读取收据。</string>
+    <string name="hestia_submission_items_mismatch">请修正收据文本，使各项目金额之和等于总金额，然后重新读取。</string>
 </resources>

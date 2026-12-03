@@ -32,4 +32,5 @@
     <string name="hestia_submission_scan">Skanna kvitto</string>
     <string name="hestia_submission_paste">Klistra in text</string>
     <string name="hestia_submission_draft_uncertain">Ett utkast kan redan finnas. Kontrollera dina utkast i Hestia innan du läser in kvittot på nytt.</string>
+    <string name="hestia_submission_items_mismatch">Korrigera kvittotexten så att summan av posterna stämmer med totalsumman och läs den sedan igen.</string>
 </resources>

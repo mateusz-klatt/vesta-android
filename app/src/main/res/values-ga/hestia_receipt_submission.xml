@@ -32,4 +32,5 @@
     <string name="hestia_submission_scan">Scan admháil</string>
     <string name="hestia_submission_paste">Greamaigh an téacs</string>
     <string name="hestia_submission_draft_uncertain">Seans go bhfuil dréacht cruthaithe cheana. Seiceáil do chuid dréachtaí in Hestia sula léifidh tú arís é.</string>
+    <string name="hestia_submission_items_mismatch">Ceartaigh téacs na hadmhála chun go mbeidh suim na n-earraí cothrom leis an iomlán, ansin léigh arís é.</string>
 </resources>

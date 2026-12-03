@@ -104,6 +104,8 @@ internal fun HestiaReceiptSubmissionScreen(store: HestiaReceiptSubmissionStore, 
                         }
                     }
                     is HestiaReceiptSubmissionPage.Review -> {
+                        val confirmation = page.fields.confirmation()
+                        val totalMismatch = confirmation != null && !page.totalMatches(confirmation.totalAmount)
                         item { ReceiptReviewHeader(page.fields, !ui.busy, store::editFields) }
                         item {
                             Text(
@@ -118,11 +120,12 @@ internal fun HestiaReceiptSubmissionScreen(store: HestiaReceiptSubmissionStore, 
                                 Text(line.net)
                             }
                         }
+                        if (totalMismatch) item { ReceiptIssue(R.string.hestia_submission_items_mismatch) }
                         ui.issue?.let { issue -> item { ReceiptIssue(issue) } }
                         item {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(
-                                    enabled = !ui.busy && page.fields.confirmation() != null,
+                                    enabled = !ui.busy && confirmation != null && !totalMismatch,
                                     onClick = { store.save() },
                                 ) { Text(stringResource(R.string.hestia_submission_save)) }
                                 TextButton(enabled = !ui.busy, onClick = { store.backToText() }) {

@@ -32,4 +32,5 @@
     <string name="hestia_submission_scan">مسح الإيصال ضوئيًا</string>
     <string name="hestia_submission_paste">لصق النص</string>
     <string name="hestia_submission_draft_uncertain">ربما توجد مسودة بالفعل. تحقّق من مسوداتك في Hestia قبل إعادة القراءة.</string>
+    <string name="hestia_submission_items_mismatch">صحّح نص الإيصال بحيث يكون مجموع مبالغ العناصر مساويًا للإجمالي، ثم اقرأه مرة أخرى.</string>
 </resources>

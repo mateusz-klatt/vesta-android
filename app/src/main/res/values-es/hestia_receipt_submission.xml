@@ -32,4 +32,5 @@
     <string name="hestia_submission_scan">Escanear ticket</string>
     <string name="hestia_submission_paste">Pegar texto</string>
     <string name="hestia_submission_draft_uncertain">Puede que ya exista un borrador. Revisa tus borradores en Hestia antes de volver a leer el ticket.</string>
+    <string name="hestia_submission_items_mismatch">Corrige el texto del ticket para que el importe de los artículos coincida con el total y léelo de nuevo.</string>
 </resources>

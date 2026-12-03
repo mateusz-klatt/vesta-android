@@ -32,4 +32,5 @@
     <string name="hestia_submission_scan">Bon scannen</string>
     <string name="hestia_submission_paste">Plak tekst</string>
     <string name="hestia_submission_draft_uncertain">Er bestaat mogelijk al een concept. Controleer je concepten in Hestia voordat je de bon opnieuw leest.</string>
+    <string name="hestia_submission_items_mismatch">Corrigeer de bontekst zodat de bedragen van de artikelen overeenkomen met het totaal en lees de bon opnieuw.</string>
 </resources>

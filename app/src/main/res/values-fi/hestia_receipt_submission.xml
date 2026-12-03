@@ -32,4 +32,5 @@
     <string name="hestia_submission_scan">Skannaa kuitti</string>
     <string name="hestia_submission_paste">Liitä teksti</string>
     <string name="hestia_submission_draft_uncertain">Luonnos on ehkä jo luotu. Tarkista Hestian luonnokset ennen uutta lukua.</string>
+    <string name="hestia_submission_items_mismatch">Korjaa kuitin tekstiä niin, että tuotteiden summat täsmäävät loppusummaan, ja lue se sitten uudelleen.</string>
 </resources>

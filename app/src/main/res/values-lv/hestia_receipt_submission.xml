@@ -32,4 +32,5 @@
     <string name="hestia_submission_scan">Skenēt čeku</string>
     <string name="hestia_submission_paste">Ielīmēt tekstu</string>
     <string name="hestia_submission_draft_uncertain">Melnraksts, iespējams, jau ir izveidots. Pirms čeka atkārtotas nolasīšanas pārbaudiet melnrakstus lietotnē Hestia.</string>
+    <string name="hestia_submission_items_mismatch">Izlabojiet čeka tekstu tā, lai preču summu kopsumma atbilstu kopējai summai, un nolasiet to vēlreiz.</string>
 </resources>

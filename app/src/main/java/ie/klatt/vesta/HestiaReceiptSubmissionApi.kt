@@ -242,4 +242,4 @@ internal class HestiaReceiptSubmissionApi(
 }
 
 private val ReceiptDecimal = Regex("-?[0-9]{1,9}(?:\\.[0-9]{1,4})?")
-private fun String.isReceiptDecimal(): Boolean = ReceiptDecimal.matches(this)
+internal fun String.isReceiptDecimal(): Boolean = ReceiptDecimal.matches(this)

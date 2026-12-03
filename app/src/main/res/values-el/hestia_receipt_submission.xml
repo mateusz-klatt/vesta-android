@@ -32,4 +32,5 @@
     <string name="hestia_submission_scan">Σάρωση απόδειξης</string>
     <string name="hestia_submission_paste">Επικόλληση κειμένου</string>
     <string name="hestia_submission_draft_uncertain">Μπορεί να υπάρχει ήδη πρόχειρο. Ελέγξτε τα πρόχειρά σας στο Hestia πριν από νέα ανάγνωση.</string>
+    <string name="hestia_submission_items_mismatch">Διορθώστε το κείμενο της απόδειξης ώστε το άθροισμα των ειδών να συμφωνεί με το σύνολο και διαβάστε το ξανά.</string>
 </resources>

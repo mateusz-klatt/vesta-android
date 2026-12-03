@@ -32,4 +32,5 @@
     <string name="hestia_submission_scan">Quét hóa đơn</string>
     <string name="hestia_submission_paste">Dán văn bản</string>
     <string name="hestia_submission_draft_uncertain">Bản nháp có thể đã được tạo. Hãy kiểm tra bản nháp trong Hestia trước khi đọc lại hóa đơn.</string>
+    <string name="hestia_submission_items_mismatch">Sửa văn bản hóa đơn để tổng các mặt hàng khớp với tổng cộng, rồi đọc lại.</string>
 </resources>

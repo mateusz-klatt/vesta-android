@@ -32,4 +32,5 @@
     <string name="hestia_submission_scan">掃描收據</string>
     <string name="hestia_submission_paste">貼上文字</string>
     <string name="hestia_submission_draft_uncertain">草稿可能已建立。請先在 Hestia 查看草稿，再重新讀取收據。</string>
+    <string name="hestia_submission_items_mismatch">請修正收據文字，使各項目金額總和等於總金額，然後重新讀取。</string>
 </resources>
