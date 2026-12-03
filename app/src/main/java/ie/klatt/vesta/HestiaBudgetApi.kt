@@ -18,11 +18,14 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
 
 /** An installed device credential admitted by the current installation's own-budget grants. */
-internal class HestiaBudgetAccess private constructor(internal val credential: HestiaDeviceCredential) {
+internal class HestiaBudgetAccess private constructor(
+    internal val credential: HestiaDeviceCredential,
+    internal val canViewReceiptLinks: Boolean,
+) {
     companion object {
         fun from(credential: HestiaDeviceCredential, authorization: HestiaDeviceAuthorization): HestiaBudgetAccess? =
             if (authorization.allowsBudget(credential) && credential.token != authorization.session.bearerToken) {
-                HestiaBudgetAccess(credential)
+                HestiaBudgetAccess(credential, "budget.receipts.match" in authorization.receiptGrants(credential))
             } else {
                 null
             }

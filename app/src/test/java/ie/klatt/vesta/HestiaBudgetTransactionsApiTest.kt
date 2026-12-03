@@ -130,15 +130,28 @@ class HestiaBudgetTransactionsApiTest {
     }
 
     @Test
-    fun retainsRowsWhenTheOptionalReceiptLinkIsUnavailableOrInvalid() = runTest {
-        val noMatch = access(receiptMatch = false)
+    fun withholdsReceiptLinksWithoutTheIssuedAndLiveOwnerMatchingGrant() = runTest {
+        val api = HestiaBudgetTransactionsApi(HestiaTransport { page(debit) })
+        val missingGrant = listOf(
+            access(issuedMatch = false),
+            access(liveMatch = false),
+            access(canUseReceipts = false),
+        )
+        for (access in missingGrant) {
+            val row = api.transactions(access, March) { true }.transactions.single()
+            assertEquals(BigDecimal("12345678901234567890.12345"), row.amount)
+            assertNull(row.receipt)
+        }
+    }
+
+    @Test
+    fun retainsRowsWhenTheOptionalReceiptLinkIsInvalid() = runTest {
         val granted = access()
         val unknown = debit.replace("\"DBIT\"", "\"FUTURE\"")
             .replace("\"confirmed\"", "\"future_receipt_status\"")
         var response = page(debit)
         val api = HestiaBudgetTransactionsApi(HestiaTransport { response })
 
-        assertNull(api.transactions(noMatch, March) { true }.transactions.single().receipt)
         response = page(unknown)
         val row = api.transactions(granted, March) { true }.transactions.single()
         assertEquals(HestiaBudgetTransactionDirection.Unknown, row.direction)
@@ -251,22 +264,28 @@ class HestiaBudgetTransactionsApiTest {
              "next_cursor":${cursor?.let { "\"$it\"" } ?: "null"}}
         """.trimIndent())
 
-        fun access(receiptMatch: Boolean = true): HestiaBudgetAccess {
+        fun access(
+            issuedMatch: Boolean = true,
+            liveMatch: Boolean = true,
+            canUseReceipts: Boolean = true,
+        ): HestiaBudgetAccess {
             val session = HestiaSession(Origin, Actor, "synthetic-installation-bearer")
-            val permissions = if (receiptMatch) """
-                ["budget.view","budget.receipts.match","budget.receipts.view"]
-            """.trimIndent() else """["budget.view"]"""
             val authorization = HestiaDeviceAuthorization.decode(session, json("""
-                {"user":"$Actor","own_budget":{"permissions":$permissions,"can_view":true,"can_use_receipts":$receiptMatch},
+                {"user":"$Actor","own_budget":{"permissions":${permissions(liveMatch)},"can_view":true,
+                 "can_use_receipts":$canUseReceipts},
                  "delegated_receipts":null}
             """.trimIndent()), budgetReadAdvertised = true)
             val credential = requireNotNull(HestiaDeviceCredential.fromExchange(session, json("""
                 {"token":"$DeviceBearer","token_id":"synthetic-slot","owner":"$Actor","actor":"$Actor",
                  "owner_key":"${"b".repeat(43)}","scope":"device","expires_at":"2035-01-02T03:04:05Z",
-                 "issued_permissions":$permissions}
+                 "issued_permissions":${permissions(issuedMatch)}}
             """.trimIndent())))
             return requireNotNull(HestiaBudgetAccess.from(credential, authorization))
         }
+
+        fun permissions(match: Boolean): String =
+            if (match) """["budget.view","budget.receipts.view","budget.receipts.match"]"""
+            else """["budget.view","budget.receipts.view"]"""
 
         fun json(body: String): JsonObject = Json.parseToJsonElement(body) as JsonObject
     }

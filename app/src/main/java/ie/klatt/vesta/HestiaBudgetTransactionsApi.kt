@@ -107,7 +107,7 @@ internal class HestiaBudgetTransactionsApi(private val transport: HestiaTranspor
             if (response.status != 200) throw response.status.transactionFailure()
             val page = response.json().transactionPage(
                 access, filters, period, limit, continuation,
-                includeReceipt = "budget.receipts.match" in credential.issuedPermissions,
+                includeReceipt = access.canViewReceiptLinks,
             )
             requireCurrentTransactions(isCurrent)
             page
