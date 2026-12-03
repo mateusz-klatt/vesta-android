@@ -93,6 +93,9 @@ internal sealed interface HestiaDeviceExchangeResult {
 
     /** The caller can settle this server-side issuance against the original session. */
     data class Superseded(val credential: HestiaDeviceCredential) : HestiaDeviceExchangeResult
+
+    /** A verified first issuance exceeded the admitted grants and needs revocation. */
+    data class RejectedIssuance(val credential: HestiaDeviceCredential) : HestiaDeviceExchangeResult
 }
 
 internal class HestiaDeviceRequestFailure(val status: Int) : Exception("Hestia device request failed (HTTP $status)")
@@ -153,7 +156,10 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
                 credential.ownerKey != prior.ownerKey)) {
             invalidReply()
         }
-        if (!authorization.admits(credential)) invalidReply()
+        if (!authorization.admits(credential)) {
+            if (prior != null) invalidReply()
+            return HestiaDeviceExchangeResult.RejectedIssuance(credential)
+        }
 
         return if (isCurrent(session)) {
             HestiaDeviceExchangeResult.Issued(credential)
@@ -173,7 +179,9 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
         )
         currentCoroutineContext().ensureActive()
         // A successful acknowledgment or an explicit denial of this device bearer settles revocation.
-        if (response.status != HttpURLConnection.HTTP_OK && !response.isTerminalRevocationDenial()) {
+        if (response.status == HttpURLConnection.HTTP_OK) {
+            if (response.readObject()["ok"].unquoted()?.booleanOrNull != true) invalidReply()
+        } else if (!response.isTerminalRevocationDenial()) {
             throw HestiaDeviceRequestFailure(response.status)
         }
     }

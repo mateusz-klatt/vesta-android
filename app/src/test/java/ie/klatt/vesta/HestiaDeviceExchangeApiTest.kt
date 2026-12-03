@@ -49,7 +49,7 @@ class HestiaDeviceExchangeApiTest {
                 "/api/auth/features" -> features().body
                 "/api/me/capabilities" -> capabilities().body
                 "/api/auth/device-token" -> exchangeReply(bearer = "opaque+device/token-v2=").toString()
-                "/api/budget/receipts/device-token/revoke" -> ""
+                "/api/budget/receipts/device-token/revoke" -> """{"ok":true}"""
                 else -> error("Unexpected device API path")
             }
             Response.Builder()
@@ -155,17 +155,29 @@ class HestiaDeviceExchangeApiTest {
     }
 
     @Test
-    fun mintedGrantCannotBorrowReceiptsFromTheOtherLedger() = runTest {
+    fun firstIssuanceCannotBorrowReceiptGrantsAndRetainsItsVerifiedBearerForRevocation() = runTest {
         val transport = FixtureTransport(
             features(), capabilities(own = listOf("budget.view"), delegated = listOf("budget.receipts.add")),
-            HestiaResponse(200, exchangeReply().toString()),
+            HestiaResponse(200, exchangeReply(tokenByte = 3).toString()),
+            HestiaResponse(200, """{"ok":true}"""),
             HestiaResponse(200, exchangeReply(permissions = listOf("budget.view")).toString()),
         )
         val api = HestiaDeviceExchangeApi(transport)
         val authorization = checkNotNull(api.probe(session, current))
+        val rejected = api.exchange(authorization, "Fixture Android", isCurrent = current)
+            as HestiaDeviceExchangeResult.RejectedIssuance
+        assertEquals(origin, rejected.credential.origin)
+        assertEquals(user, rejected.credential.actor)
+        assertEquals(tokenId, rejected.credential.tokenId)
+        assertEquals(emptySet<String>(), authorization.receiptGrants(rejected.credential))
+        api.revoke(rejected.credential)
+        val revoke = transport.requests.last()
+        assertEquals(origin, revoke.origin)
+        assertEquals(HestiaDeviceSelfRevokePath, revoke.path)
+        assertEquals(rejected.credential.token, revoke.bearerToken)
         assertEquals(
-            HestiaFailureKind.InvalidResponse,
-            fails<HestiaFailure> { api.exchange(authorization, "Fixture Android", isCurrent = current) }.kind,
+            Json.parseToJsonElement("""{"token_id":"$tokenId"}"""),
+            Json.parseToJsonElement(checkNotNull(revoke.body)),
         )
         val valid = api.exchange(authorization, "Fixture Android", isCurrent = current) as HestiaDeviceExchangeResult.Issued
         assertTrue(authorization.allowsBudget(valid.credential))
@@ -193,6 +205,13 @@ class HestiaDeviceExchangeApiTest {
         val transport = FixtureTransport(
             features(), capabilities(),
             HestiaResponse(200, exchangeReply(tokenByte = 3, ownerKeyByte = 4).toString()),
+            HestiaResponse(
+                200,
+                exchangeReply(
+                    tokenByte = 3,
+                    permissions = listOf("budget.view", "budget.receipts.add", "budget.receipts.match"),
+                ).toString(),
+            ),
             HestiaResponse(200, exchangeReply(tokenByte = 3).toString()),
         )
         val api = HestiaDeviceExchangeApi(transport)
@@ -211,10 +230,12 @@ class HestiaDeviceExchangeApiTest {
         }
         assertEquals(2, transport.requests.size)
         val prior = credential()
-        assertEquals(
-            HestiaFailureKind.InvalidResponse,
-            fails<HestiaFailure> { api.exchange(authorization, "Fixture Android", prior, current) }.kind,
-        )
+        repeat(2) {
+            assertEquals(
+                HestiaFailureKind.InvalidResponse,
+                fails<HestiaFailure> { api.exchange(authorization, "Fixture Android", prior, current) }.kind,
+            )
+        }
         val valid = api.exchange(authorization, "Fixture Android", prior, current) as HestiaDeviceExchangeResult.Issued
         assertEquals(prior.tokenId, valid.credential.tokenId)
         assertFalse(prior.token == valid.credential.token)
@@ -322,6 +343,25 @@ class HestiaDeviceExchangeApiTest {
                 request
             }
             HestiaDeviceExchangeApi(transport).revoke(device)
+        }
+    }
+
+    @Test
+    fun httpSuccessWithoutAnAffirmativeRevocationAcknowledgementRemainsAFailure() = runBlocking {
+        val unknownReplies = listOf(
+            "" to JsonMediaType,
+            "<html>Signed out</html>" to "text/html".toMediaType(),
+            """{"ok":false}""" to JsonMediaType,
+            """{"ok":"true"}""" to JsonMediaType,
+            """{"acknowledged":true}""" to JsonMediaType,
+            """{"ok":true""" to JsonMediaType,
+        )
+        unknownReplies.forEach { (payload, type) ->
+            val api = HestiaDeviceExchangeApi(revocationTransport(200, payload.toResponseBody(type)))
+            assertEquals(
+                HestiaFailureKind.InvalidResponse,
+                fails<HestiaFailure> { api.revoke(credential()) }.kind,
+            )
         }
     }
 
