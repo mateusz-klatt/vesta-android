@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_on_device">อ่านข้อความบนใบเสร็จด้วยโทรศัพท์เครื่องนี้</string>
+    <string name="take_receipt_photo">ถ่ายรูป</string>
+    <string name="pick_receipt_photo">เลือกรูปภาพ</string>
+    <string name="reading_receipt">กำลังอ่านใบเสร็จ…</string>
+    <string name="recognized_text">ข้อความที่อ่านได้</string>
+    <string name="camera_unavailable">เปิดกล้องไม่ได้</string>
+    <string name="photo_picker_unavailable">เปิดตัวเลือกรูปภาพไม่ได้</string>
+    <string name="receipt_no_text">ไม่พบข้อความที่อ่านได้ ลองถ่ายรูปให้ชัดขึ้นและเข้าใกล้ใบเสร็จมากขึ้น</string>
+    <string name="receipt_unreadable">อ่านรูปนี้ไม่ได้ ลองใช้รูปอื่น</string>
+</resources>

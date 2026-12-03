@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_on_device">Přečtěte účtenku přímo na tomto telefonu.</string>
+    <string name="take_receipt_photo">Pořiďte fotografii</string>
+    <string name="pick_receipt_photo">Vyberte fotografii</string>
+    <string name="reading_receipt">Čtení účtenky…</string>
+    <string name="recognized_text">Rozpoznaný text</string>
+    <string name="camera_unavailable">Fotoaparát se nepodařilo otevřít.</string>
+    <string name="photo_picker_unavailable">Výběr fotografií se nepodařilo otevřít.</string>
+    <string name="receipt_no_text">Nenašel se žádný čitelný text. Zkuste ostřejší fotku zblízka.</string>
+    <string name="receipt_unreadable">Tuto fotografii se nepodařilo přečíst. Zkuste jinou.</string>
+</resources>

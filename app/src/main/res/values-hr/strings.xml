@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_on_device">Očitaj račun na ovom telefonu.</string>
+    <string name="take_receipt_photo">Snimi fotografiju</string>
+    <string name="pick_receipt_photo">Odaberi fotografiju</string>
+    <string name="reading_receipt">Očitavanje računa…</string>
+    <string name="recognized_text">Prepoznati tekst</string>
+    <string name="camera_unavailable">Nije moguće otvoriti kameru.</string>
+    <string name="photo_picker_unavailable">Nije moguće otvoriti odabir fotografija.</string>
+    <string name="receipt_no_text">Nema čitljivog teksta. Pokušaj snimiti oštriju fotografiju izbliza.</string>
+    <string name="receipt_unreadable">Ovu fotografiju nije moguće pročitati. Pokušaj s drugom.</string>
+</resources>

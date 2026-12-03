@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_on_device">Nuskaitykite kvitą šiame telefone.</string>
+    <string name="take_receipt_photo">Nufotografuokite</string>
+    <string name="pick_receipt_photo">Pasirinkite nuotrauką</string>
+    <string name="reading_receipt">Nuskaitomas kvitas…</string>
+    <string name="recognized_text">Atpažintas tekstas</string>
+    <string name="camera_unavailable">Nepavyko atidaryti fotoaparato.</string>
+    <string name="photo_picker_unavailable">Nepavyko atidaryti nuotraukų pasirinkimo lango.</string>
+    <string name="receipt_no_text">Nėra įskaitomo teksto. Pabandykite nufotografuoti iš arčiau, kad nuotrauka būtų ryškesnė.</string>
+    <string name="receipt_unreadable">Nepavyko nuskaityti šios nuotraukos. Pabandykite kitą.</string>
+</resources>

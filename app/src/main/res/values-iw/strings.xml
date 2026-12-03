@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_on_device">קרא קבלה בטלפון הזה.</string>
+    <string name="take_receipt_photo">צלם תמונה</string>
+    <string name="pick_receipt_photo">בחר תמונה</string>
+    <string name="reading_receipt">קורא את הקבלה…</string>
+    <string name="recognized_text">טקסט שזוהה</string>
+    <string name="camera_unavailable">לא ניתן היה לפתוח את המצלמה.</string>
+    <string name="photo_picker_unavailable">לא ניתן היה לפתוח את בורר התמונות.</string>
+    <string name="receipt_no_text">לא נמצא טקסט קריא. נסה צילום חד יותר ומקרוב.</string>
+    <string name="receipt_unreadable">לא ניתן היה לקרוא את התמונה הזאת. נסה תמונה אחרת.</string>
+</resources>

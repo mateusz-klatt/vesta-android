@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_on_device">Распознайте чек на этом телефоне.</string>
+    <string name="take_receipt_photo">Сделать фото</string>
+    <string name="pick_receipt_photo">Выберите фото</string>
+    <string name="reading_receipt">Распознаём чек…</string>
+    <string name="recognized_text">Распознанный текст</string>
+    <string name="camera_unavailable">Не удалось открыть камеру.</string>
+    <string name="photo_picker_unavailable">Не удалось открыть окно выбора фотографий.</string>
+    <string name="receipt_no_text">Разборчивый текст не найден. Попробуйте сделать более чёткий снимок с близкого расстояния.</string>
+    <string name="receipt_unreadable">Не удалось прочитать текст на этом фото. Попробуйте другое.</string>
+</resources>

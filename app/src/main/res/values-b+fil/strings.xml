@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_on_device">Basahin ang resibo sa teleponong ito.</string>
+    <string name="take_receipt_photo">Kumuha ng litrato</string>
+    <string name="pick_receipt_photo">Pumili ng litrato</string>
+    <string name="reading_receipt">Binabasa ang resibo…</string>
+    <string name="recognized_text">Nabasang teksto</string>
+    <string name="camera_unavailable">Hindi mabuksan ang camera.</string>
+    <string name="photo_picker_unavailable">Hindi mabuksan ang tagapili ng litrato.</string>
+    <string name="receipt_no_text">Walang mahanap na nababasang teksto. Subukan ang mas malinaw na litratong kuha nang mas malapitan.</string>
+    <string name="receipt_unreadable">Hindi mabasa ang litratong ito. Subukan ang ibang litrato.</string>
+</resources>

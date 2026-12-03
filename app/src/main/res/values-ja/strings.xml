@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_on_device">このスマートフォンでレシートを読み取ります。</string>
+    <string name="take_receipt_photo">写真を撮る</string>
+    <string name="pick_receipt_photo">写真を選択</string>
+    <string name="reading_receipt">レシートを読み取り中…</string>
+    <string name="recognized_text">認識したテキスト</string>
+    <string name="camera_unavailable">カメラを開けませんでした。</string>
+    <string name="photo_picker_unavailable">写真選択画面を開けませんでした。</string>
+    <string name="receipt_no_text">読み取れる文字がありません。もっと近くから、ピントを合わせて撮影してください。</string>
+    <string name="receipt_unreadable">この写真を読み取れませんでした。別の写真をお試しください。</string>
+</resources>

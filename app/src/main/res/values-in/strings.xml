@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_on_device">Baca struk di ponsel ini.</string>
+    <string name="take_receipt_photo">Ambil foto</string>
+    <string name="pick_receipt_photo">Pilih foto</string>
+    <string name="reading_receipt">Membaca struk…</string>
+    <string name="recognized_text">Teks yang dikenali</string>
+    <string name="camera_unavailable">Kamera tidak dapat dibuka.</string>
+    <string name="photo_picker_unavailable">Pemilih foto tidak dapat dibuka.</string>
+    <string name="receipt_no_text">Tidak ada teks yang terbaca. Coba ambil foto yang lebih tajam dari jarak lebih dekat.</string>
+    <string name="receipt_unreadable">Foto ini tidak dapat dibaca. Coba foto lain.</string>
+</resources>

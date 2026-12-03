@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_on_device">এই ফোনেই রসিদ পড়ুন।</string>
+    <string name="take_receipt_photo">ছবি তুলুন</string>
+    <string name="pick_receipt_photo">ছবি বেছে নিন</string>
+    <string name="reading_receipt">রসিদ পড়া হচ্ছে…</string>
+    <string name="recognized_text">শনাক্ত করা লেখা</string>
+    <string name="camera_unavailable">ক্যামেরা খোলা যায়নি।</string>
+    <string name="photo_picker_unavailable">ছবি বাছাইয়ের পর্দা খোলা যায়নি।</string>
+    <string name="receipt_no_text">পড়ার মতো লেখা পাওয়া যায়নি। আরও কাছে থেকে তোলা স্পষ্ট ছবি দিয়ে চেষ্টা করুন।</string>
+    <string name="receipt_unreadable">এই ছবি পড়া যায়নি। অন্য ছবি দিয়ে চেষ্টা করুন।</string>
+</resources>

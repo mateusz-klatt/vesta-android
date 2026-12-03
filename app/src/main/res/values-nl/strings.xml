@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_on_device">Lees een bon op deze telefoon.</string>
+    <string name="take_receipt_photo">Maak een foto</string>
+    <string name="pick_receipt_photo">Kies een foto</string>
+    <string name="reading_receipt">Bon wordt gelezen…</string>
+    <string name="recognized_text">Herkende tekst</string>
+    <string name="camera_unavailable">De camera kon niet worden geopend.</string>
+    <string name="photo_picker_unavailable">De fotokiezer kon niet worden geopend.</string>
+    <string name="receipt_no_text">Geen leesbare tekst. Probeer van dichterbij een scherpere foto te maken.</string>
+    <string name="receipt_unreadable">Deze foto kon niet worden gelezen. Probeer een andere.</string>
+</resources>

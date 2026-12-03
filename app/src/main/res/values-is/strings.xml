@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_on_device">Lestu kvittun með þessum síma.</string>
+    <string name="take_receipt_photo">Taktu mynd</string>
+    <string name="pick_receipt_photo">Veldu mynd</string>
+    <string name="reading_receipt">Les kvittun…</string>
+    <string name="recognized_text">Texti sem greindist</string>
+    <string name="camera_unavailable">Ekki tókst að opna myndavélina.</string>
+    <string name="photo_picker_unavailable">Ekki tókst að opna myndavalið.</string>
+    <string name="receipt_no_text">Enginn læsilegur texti fannst. Prófaðu að taka skarpari mynd nær kvittuninni.</string>
+    <string name="receipt_unreadable">Ekki tókst að lesa þessa mynd. Prófaðu aðra mynd.</string>
+</resources>

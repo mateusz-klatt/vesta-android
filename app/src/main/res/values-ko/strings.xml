@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_on_device">이 휴대전화에서 영수증을 읽어 보세요.</string>
+    <string name="take_receipt_photo">사진 촬영</string>
+    <string name="pick_receipt_photo">사진 선택</string>
+    <string name="reading_receipt">영수증 읽는 중…</string>
+    <string name="recognized_text">인식된 텍스트</string>
+    <string name="camera_unavailable">카메라를 열 수 없습니다.</string>
+    <string name="photo_picker_unavailable">사진 선택기를 열 수 없습니다.</string>
+    <string name="receipt_no_text">읽을 수 있는 글자가 없습니다. 더 가까이에서 선명하게 찍어 보세요.</string>
+    <string name="receipt_unreadable">이 사진을 읽을 수 없습니다. 다른 사진을 사용해 보세요.</string>
+</resources>
