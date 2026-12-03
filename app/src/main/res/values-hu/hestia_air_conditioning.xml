@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_air_conditioning_title">Légkondicionálás</string>
+    <string name="hestia_air_conditioning_mode">Mód</string>
+    <string name="hestia_air_conditioning_cool">Hűtés</string>
+    <string name="hestia_air_conditioning_heat">Fűtés</string>
+    <string name="hestia_air_conditioning_auto">Automatikus</string>
+    <string name="hestia_air_conditioning_dry">Párátlanítás</string>
+    <string name="hestia_air_conditioning_fan">Ventilátor</string>
+    <string name="hestia_air_conditioning_on">Be</string>
+    <string name="hestia_air_conditioning_off">Ki</string>
+</resources>

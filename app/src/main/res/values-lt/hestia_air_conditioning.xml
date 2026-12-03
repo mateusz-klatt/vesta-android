@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_air_conditioning_title">Oro kondicionavimas</string>
+    <string name="hestia_air_conditioning_mode">Režimas</string>
+    <string name="hestia_air_conditioning_cool">Vėsinimas</string>
+    <string name="hestia_air_conditioning_heat">Šildymas</string>
+    <string name="hestia_air_conditioning_auto">Automatinis</string>
+    <string name="hestia_air_conditioning_dry">Sausinimas</string>
+    <string name="hestia_air_conditioning_fan">Ventiliatorius</string>
+    <string name="hestia_air_conditioning_on">Įjungta</string>
+    <string name="hestia_air_conditioning_off">Išjungta</string>
+</resources>

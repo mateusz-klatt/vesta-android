@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_air_conditioning_title">Air conditioning</string>
+    <string name="hestia_air_conditioning_mode">Mode</string>
+    <string name="hestia_air_conditioning_cool">Palamig</string>
+    <string name="hestia_air_conditioning_heat">Painit</string>
+    <string name="hestia_air_conditioning_auto">Awtomatiko</string>
+    <string name="hestia_air_conditioning_dry">Dry</string>
+    <string name="hestia_air_conditioning_fan">Bentilador</string>
+    <string name="hestia_air_conditioning_on">Naka-on</string>
+    <string name="hestia_air_conditioning_off">Naka-off</string>
+</resources>

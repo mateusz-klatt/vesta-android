@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_air_conditioning_title">Loftkæling</string>
+    <string name="hestia_air_conditioning_mode">Stilling</string>
+    <string name="hestia_air_conditioning_cool">Kæling</string>
+    <string name="hestia_air_conditioning_heat">Hiti</string>
+    <string name="hestia_air_conditioning_auto">Sjálfvirkt</string>
+    <string name="hestia_air_conditioning_dry">Þurrkun</string>
+    <string name="hestia_air_conditioning_fan">Vifta</string>
+    <string name="hestia_air_conditioning_on">Kveikt</string>
+    <string name="hestia_air_conditioning_off">Slökkt</string>
+</resources>

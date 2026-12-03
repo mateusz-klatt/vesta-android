@@ -333,6 +333,40 @@ class HestiaApiTest {
         request.await()
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun queuedIrUsesAnExtendedDeadlineWithoutReplayingTheCommand() = runTest {
+        val factory = TestCallFactory(status = 200, body = null)
+        val api = HestiaApi(HttpsHestiaTransport(factory))
+        val session = HestiaSession(origin, "demo", "fake-session-token")
+        val request = async {
+            assertFailure(HestiaFailureKind.Network) {
+                api.sendIr(origin, session, HestiaIrCommand("fixture-climate.ir", "on_cool_22"))
+            }
+        }
+        runCurrent()
+        val httpRequest = factory.call.request()
+        assertEquals("https://hestia.example/api/ir", httpRequest.url.toString())
+        assertEquals("Bearer fake-session-token", httpRequest.header("Authorization"))
+        assertNull(httpRequest.header("X-Hestia-Contract-Version"))
+        assertTrue(requireNotNull(httpRequest.body).isOneShot())
+
+        val client = HttpsHestiaTransport.irClient
+        assertEquals(125_000, client.callTimeoutMillis)
+        assertEquals(125_000, client.readTimeoutMillis)
+        assertFalse(client.retryOnConnectionFailure)
+        assertFalse(client.followRedirects)
+        assertFalse(client.followSslRedirects)
+        assertEquals(CookieJar.NO_COOKIES, client.cookieJar)
+
+        advanceTimeBy(124_999)
+        assertFalse(factory.call.isCanceled())
+        advanceTimeBy(1)
+        runCurrent()
+        assertTrue(factory.call.isCanceled())
+        request.await()
+    }
+
     private suspend fun assertFailure(kind: HestiaFailureKind, block: suspend () -> Unit) {
         try {
             block()

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_air_conditioning_title">تهویه مطبوع</string>
+    <string name="hestia_air_conditioning_mode">حالت</string>
+    <string name="hestia_air_conditioning_cool">سرمایش</string>
+    <string name="hestia_air_conditioning_heat">گرمایش</string>
+    <string name="hestia_air_conditioning_auto">خودکار</string>
+    <string name="hestia_air_conditioning_dry">خشک</string>
+    <string name="hestia_air_conditioning_fan">فن</string>
+    <string name="hestia_air_conditioning_on">روشن</string>
+    <string name="hestia_air_conditioning_off">خاموش</string>
+</resources>

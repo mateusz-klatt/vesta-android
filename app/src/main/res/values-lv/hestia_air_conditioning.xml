@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_air_conditioning_title">Gaisa kondicionēšana</string>
+    <string name="hestia_air_conditioning_mode">Režīms</string>
+    <string name="hestia_air_conditioning_cool">Dzesēšana</string>
+    <string name="hestia_air_conditioning_heat">Sildīšana</string>
+    <string name="hestia_air_conditioning_auto">Automātiski</string>
+    <string name="hestia_air_conditioning_dry">Sausināšana</string>
+    <string name="hestia_air_conditioning_fan">Ventilators</string>
+    <string name="hestia_air_conditioning_on">Ieslēgts</string>
+    <string name="hestia_air_conditioning_off">Izslēgts</string>
+</resources>

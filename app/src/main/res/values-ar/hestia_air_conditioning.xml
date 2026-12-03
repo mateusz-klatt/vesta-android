@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_air_conditioning_title">تكييف الهواء</string>
+    <string name="hestia_air_conditioning_mode">الوضع</string>
+    <string name="hestia_air_conditioning_cool">تبريد</string>
+    <string name="hestia_air_conditioning_heat">تدفئة</string>
+    <string name="hestia_air_conditioning_auto">تلقائي</string>
+    <string name="hestia_air_conditioning_dry">تجفيف</string>
+    <string name="hestia_air_conditioning_fan">مروحة</string>
+    <string name="hestia_air_conditioning_on">تشغيل</string>
+    <string name="hestia_air_conditioning_off">إيقاف</string>
+</resources>

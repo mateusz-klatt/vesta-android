@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_air_conditioning_title">Klima-uređaj</string>
+    <string name="hestia_air_conditioning_mode">Način rada</string>
+    <string name="hestia_air_conditioning_cool">Hlađenje</string>
+    <string name="hestia_air_conditioning_heat">Grijanje</string>
+    <string name="hestia_air_conditioning_auto">Automatski</string>
+    <string name="hestia_air_conditioning_dry">Sušenje</string>
+    <string name="hestia_air_conditioning_fan">Ventilator</string>
+    <string name="hestia_air_conditioning_on">Uključeno</string>
+    <string name="hestia_air_conditioning_off">Isključeno</string>
+</resources>

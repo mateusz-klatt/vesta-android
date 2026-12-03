@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_air_conditioning_title">เครื่องปรับอากาศ</string>
+    <string name="hestia_air_conditioning_mode">โหมด</string>
+    <string name="hestia_air_conditioning_cool">ทำความเย็น</string>
+    <string name="hestia_air_conditioning_heat">ทำความร้อน</string>
+    <string name="hestia_air_conditioning_auto">อัตโนมัติ</string>
+    <string name="hestia_air_conditioning_dry">ลดความชื้น</string>
+    <string name="hestia_air_conditioning_fan">พัดลม</string>
+    <string name="hestia_air_conditioning_on">เปิด</string>
+    <string name="hestia_air_conditioning_off">ปิด</string>
+</resources>

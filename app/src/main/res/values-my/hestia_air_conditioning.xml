@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_air_conditioning_title">လေအေးပေးစက်</string>
+    <string name="hestia_air_conditioning_mode">မုဒ်</string>
+    <string name="hestia_air_conditioning_cool">အအေး</string>
+    <string name="hestia_air_conditioning_heat">အပူ</string>
+    <string name="hestia_air_conditioning_auto">အလိုအလျောက်</string>
+    <string name="hestia_air_conditioning_dry">ခြောက်သွေ့</string>
+    <string name="hestia_air_conditioning_fan">ပန်ကာ</string>
+    <string name="hestia_air_conditioning_on">ဖွင့်</string>
+    <string name="hestia_air_conditioning_off">ပိတ်</string>
+</resources>
