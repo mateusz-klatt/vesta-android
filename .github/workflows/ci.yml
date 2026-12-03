@@ -18,6 +18,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Verify localization coverage
+        run: python3 scripts/check_localizations.py
+
       - name: Verify the pinned Hestia OpenAPI subset
         run: |
           revision=$(jq -er '."x-hestia-source".commit | select(test("^[0-9a-f]{40}$"))' \
