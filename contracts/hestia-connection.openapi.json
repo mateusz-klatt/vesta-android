@@ -202,6 +202,711 @@
         "title": "BudgetError",
         "type": "object"
       },
+      "BudgetReceiptCandidate": {
+        "properties": {
+          "account_id": {
+            "title": "Account Id",
+            "type": "string"
+          },
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "amount_delta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Signed bank debit amount minus receipt total in PLN for similar-amount candidates, from 0.75.0.",
+            "title": "Amount Delta"
+          },
+          "booking_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Booking Date"
+          },
+          "candidate_token": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Candidate Token",
+            "type": "string"
+          },
+          "credit_debit_indicator": {
+            "enum": [
+              "DBIT",
+              "CRDT"
+            ],
+            "title": "Credit Debit Indicator",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "date_distance": {
+            "title": "Date Distance",
+            "type": "integer"
+          },
+          "entry_reference": {
+            "title": "Entry Reference",
+            "type": "string"
+          },
+          "fx": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BudgetReceiptFx"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "FX candidate evidence from 0.70.0. Market estimates require explicit review."
+          },
+          "match_rule": {
+            "anyOf": [
+              {
+                "enum": [
+                  "rounded_up",
+                  "similar_amount"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Card round-up from 0.68.0 or weak similar-amount candidate from 0.75.0.",
+            "title": "Match Rule"
+          },
+          "match_strength": {
+            "enum": [
+              "id",
+              "nip",
+              "distinctive",
+              "generic",
+              "none",
+              "medium",
+              "strong",
+              "weak",
+              "ambiguous"
+            ],
+            "title": "Match Strength",
+            "type": "string"
+          },
+          "merchant_token_hit": {
+            "title": "Merchant Token Hit",
+            "type": "boolean"
+          },
+          "rounding_delta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Bank amount minus receipt total, from 0.68.0.",
+            "title": "Rounding Delta"
+          },
+          "transaction_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transaction Date"
+          },
+          "value_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Date"
+          }
+        },
+        "required": [
+          "account_id",
+          "entry_reference",
+          "amount",
+          "currency",
+          "credit_debit_indicator",
+          "transaction_date",
+          "booking_date",
+          "value_date",
+          "merchant_token_hit",
+          "match_strength",
+          "date_distance",
+          "candidate_token"
+        ],
+        "title": "BudgetReceiptCandidate",
+        "type": "object"
+      },
+      "BudgetReceiptDetail": {
+        "properties": {
+          "card_last4": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Card Last4"
+          },
+          "chain_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chain Key"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "number"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "display_shop_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Canonical OCR issuer name when available. Emitted on list, search and detail from 0.61.0.",
+            "title": "Display Shop Name"
+          },
+          "document_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "receipt",
+                  "invoice",
+                  "payment_confirmation"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Document Kind"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Due Date"
+          },
+          "evidence_for_receipt_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Evidence For Receipt Id"
+          },
+          "fee_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Fee Amount"
+          },
+          "forwarded_manually": {
+            "default": false,
+            "title": "Forwarded Manually",
+            "type": "boolean"
+          },
+          "forwarded_sender_domain": {
+            "anyOf": [
+              {
+                "maxLength": 253,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Forwarded Sender Domain"
+          },
+          "fx_link": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BudgetReceiptFx"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Explicitly accepted FX link evidence from 0.70.0."
+          },
+          "gateway": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Gateway"
+          },
+          "gateway_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "registered",
+                  "paid"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Gateway Status"
+          },
+          "has_document": {
+            "default": true,
+            "title": "Has Document",
+            "type": "boolean"
+          },
+          "image_available": {
+            "title": "Image Available",
+            "type": "boolean"
+          },
+          "image_expires_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Expires At"
+          },
+          "import_expires_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Import Expires At"
+          },
+          "invoice_number": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Invoice Number"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/BudgetReceiptLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "link_group": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BudgetReceiptLinkGroupRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "linked": {
+            "title": "Linked",
+            "type": "boolean"
+          },
+          "linked_account_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Account Id"
+          },
+          "linked_entry_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Entry Ref"
+          },
+          "linked_transaction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BudgetReceiptLinkedTransaction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "math_delta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Math Delta"
+          },
+          "payee_host": {
+            "anyOf": [
+              {
+                "maxLength": 253,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Payee Host"
+          },
+          "payment_evidence": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/BudgetReceiptPaymentEvidence"
+            },
+            "title": "Payment Evidence",
+            "type": "array"
+          },
+          "payment_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Method"
+          },
+          "raw_nip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Nip"
+          },
+          "raw_shop_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Shop Name"
+          },
+          "raw_text_expires_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Text Expires At"
+          },
+          "receipt_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receipt Date"
+          },
+          "receipt_id": {
+            "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+            "title": "Receipt Id",
+            "type": "string"
+          },
+          "receipt_kind": {
+            "enum": [
+              "purchase",
+              "refund"
+            ],
+            "title": "Receipt Kind",
+            "type": "string"
+          },
+          "receipt_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receipt Time"
+          },
+          "review_reason": {
+            "description": "Attachment issue on a Gmail forward in review, from 0.79.0.",
+            "enum": [
+              "encrypted_pdf",
+              "pdf_too_large",
+              "invalid_pdf_mime",
+              "pdf_parse_timeout"
+            ],
+            "title": "Review Reason",
+            "type": "string"
+          },
+          "rounding_delta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Confirmed card round-up in receipt currency, from 0.68.0.",
+            "title": "Rounding Delta"
+          },
+          "shop_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shop Id"
+          },
+          "source_kind": {
+            "enum": [
+              "live_text",
+              "local_ocr",
+              "cloud_ai",
+              "paste",
+              "photo",
+              "email",
+              "attachment"
+            ],
+            "title": "Source Kind",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "confirmed",
+              "needs_review",
+              "imported"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Amount"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "number"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "receipt_id",
+          "shop_id",
+          "chain_key",
+          "raw_shop_name",
+          "raw_nip",
+          "receipt_kind",
+          "receipt_date",
+          "receipt_time",
+          "total_amount",
+          "currency",
+          "payment_method",
+          "status",
+          "source_kind",
+          "linked",
+          "linked_account_id",
+          "linked_entry_ref",
+          "version",
+          "created_at",
+          "updated_at",
+          "image_available",
+          "image_expires_at",
+          "raw_text_expires_at",
+          "math_delta",
+          "lines"
+        ],
+        "title": "BudgetReceiptDetail",
+        "type": "object"
+      },
+      "BudgetReceiptDetailResult": {
+        "properties": {
+          "candidates": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BudgetReceiptCandidate"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidates"
+          },
+          "evidence_target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BudgetReceiptEvidenceTarget"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Unique eligible confirmed target. Omitted before contract 0.69.0 or when ineligible. Receipt-review device tokens require contract 0.74.0 and the owner's budget.receipts.match and budget.receipts.edit grants for evidence suggestions."
+          },
+          "group_candidates": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BudgetReceiptGroupCandidate"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Candidates"
+          },
+          "no_bank_data": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Bank Data"
+          },
+          "receipt": {
+            "$ref": "#/components/schemas/BudgetReceiptDetail"
+          }
+        },
+        "required": [
+          "receipt"
+        ],
+        "title": "BudgetReceiptDetailResult",
+        "type": "object"
+      },
       "BudgetReceiptDeviceRevokeRequest": {
         "additionalProperties": false,
         "properties": {
@@ -229,6 +934,1275 @@
           "ok"
         ],
         "title": "BudgetReceiptDeviceRevokeResult",
+        "type": "object"
+      },
+      "BudgetReceiptEvidenceTarget": {
+        "properties": {
+          "raw_shop_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Shop Name"
+          },
+          "receipt_date": {
+            "title": "Receipt Date",
+            "type": "string"
+          },
+          "receipt_id": {
+            "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+            "title": "Receipt Id",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "receipt_id",
+          "version",
+          "raw_shop_name",
+          "receipt_date"
+        ],
+        "title": "BudgetReceiptEvidenceTarget",
+        "type": "object"
+      },
+      "BudgetReceiptFx": {
+        "properties": {
+          "booked_amount": {
+            "title": "Booked Amount",
+            "type": "string"
+          },
+          "booked_currency": {
+            "title": "Booked Currency",
+            "type": "string"
+          },
+          "conflicting": {
+            "description": "Source conflict requires resolution before the candidate can be linked.",
+            "title": "Conflicting",
+            "type": "boolean"
+          },
+          "explicit_fee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BudgetReceiptFxFee"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Separately stated fee, when available."
+          },
+          "implied_rate": {
+            "description": "Booked currency per one unit of receipt currency.",
+            "title": "Implied Rate",
+            "type": "string"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BudgetReceiptFxQuote"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "receipt_amount": {
+            "title": "Receipt Amount",
+            "type": "string"
+          },
+          "receipt_currency": {
+            "title": "Receipt Currency",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "bank_original",
+              "bank_remittance",
+              "receipt_charged",
+              "nbp"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "stated_rate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BudgetReceiptFxStatedRate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "source",
+          "receipt_amount",
+          "receipt_currency",
+          "booked_amount",
+          "booked_currency",
+          "implied_rate",
+          "quote",
+          "stated_rate",
+          "explicit_fee",
+          "conflicting"
+        ],
+        "title": "BudgetReceiptFx",
+        "type": "object"
+      },
+      "BudgetReceiptFxFee": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "currency"
+        ],
+        "title": "BudgetReceiptFxFee",
+        "type": "object"
+      },
+      "BudgetReceiptFxQuote": {
+        "properties": {
+          "difference": {
+            "description": "Booked magnitude minus estimate in the booked currency.",
+            "title": "Difference",
+            "type": "string"
+          },
+          "estimated_amount": {
+            "description": "Receipt amount converted to the booked currency.",
+            "title": "Estimated Amount",
+            "type": "string"
+          },
+          "publication_date": {
+            "title": "Publication Date",
+            "type": "string"
+          },
+          "rate": {
+            "description": "NBP table A mid in PLN per one unit of unit_currency.",
+            "title": "Rate",
+            "type": "string"
+          },
+          "table_number": {
+            "title": "Table Number",
+            "type": "string"
+          },
+          "unit_currency": {
+            "title": "Unit Currency",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rate",
+          "unit_currency",
+          "publication_date",
+          "table_number",
+          "estimated_amount",
+          "difference"
+        ],
+        "title": "BudgetReceiptFxQuote",
+        "type": "object"
+      },
+      "BudgetReceiptFxStatedRate": {
+        "properties": {
+          "counter_currency": {
+            "title": "Counter Currency",
+            "type": "string"
+          },
+          "rate": {
+            "description": "Stated counter currency per one unit of unit currency, retaining source precision.",
+            "title": "Rate",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "bank_original",
+              "bank_remittance",
+              "receipt_charged"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "unit_currency": {
+            "title": "Unit Currency",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "rate",
+          "unit_currency",
+          "counter_currency"
+        ],
+        "title": "BudgetReceiptFxStatedRate",
+        "type": "object"
+      },
+      "BudgetReceiptGroupCandidate": {
+        "properties": {
+          "account_id": {
+            "title": "Account Id",
+            "type": "string"
+          },
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "booking_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Booking Date"
+          },
+          "candidate_token": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Candidate Token",
+            "type": "string"
+          },
+          "credit_debit_indicator": {
+            "enum": [
+              "DBIT",
+              "CRDT"
+            ],
+            "title": "Credit Debit Indicator",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "date_distance": {
+            "title": "Date Distance",
+            "type": "integer"
+          },
+          "entry_reference": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Entry Reference",
+            "type": "string"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BudgetReceiptSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "evidence_fingerprint": {
+            "title": "Evidence Fingerprint",
+            "type": "string"
+          },
+          "evidence_receipt_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Receipt Id"
+          },
+          "fee_amount": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^-?[0-9]+(?:\\.[0-9]+)?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fee Amount"
+          },
+          "match_strength": {
+            "enum": [
+              "id",
+              "nip",
+              "distinctive",
+              "generic",
+              "none"
+            ],
+            "title": "Match Strength",
+            "type": "string"
+          },
+          "member_receipt_ids": {
+            "items": {
+              "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+              "type": "string"
+            },
+            "title": "Member Receipt Ids",
+            "type": "array"
+          },
+          "member_receipts": {
+            "items": {
+              "$ref": "#/components/schemas/BudgetReceiptSummary"
+            },
+            "title": "Member Receipts",
+            "type": "array"
+          },
+          "members_sum": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^-?[0-9]+(?:\\.[0-9]+)?$",
+            "title": "Members Sum",
+            "type": "string"
+          },
+          "transaction_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transaction Date"
+          },
+          "value_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Date"
+          }
+        },
+        "required": [
+          "account_id",
+          "entry_reference",
+          "amount",
+          "currency",
+          "credit_debit_indicator",
+          "transaction_date",
+          "booking_date",
+          "value_date",
+          "match_strength",
+          "date_distance",
+          "evidence_fingerprint",
+          "candidate_token",
+          "fee_amount",
+          "evidence_receipt_id",
+          "members_sum",
+          "member_receipt_ids",
+          "member_receipts"
+        ],
+        "title": "BudgetReceiptGroupCandidate",
+        "type": "object"
+      },
+      "BudgetReceiptLine": {
+        "properties": {
+          "discount_amount": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^-?[0-9]+(?:\\.[0-9]+)?$",
+            "title": "Discount Amount",
+            "type": "string"
+          },
+          "gross_line_total": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^-?[0-9]+(?:\\.[0-9]+)?$",
+            "title": "Gross Line Total",
+            "type": "string"
+          },
+          "line_kind": {
+            "enum": [
+              "item",
+              "deposit",
+              "basket_discount",
+              "other"
+            ],
+            "title": "Line Kind",
+            "type": "string"
+          },
+          "line_no": {
+            "title": "Line No",
+            "type": "integer"
+          },
+          "net_line_total": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^-?[0-9]+(?:\\.[0-9]+)?$",
+            "title": "Net Line Total",
+            "type": "string"
+          },
+          "ptu_code": {
+            "anyOf": [
+              {
+                "enum": [
+                  "A",
+                  "B",
+                  "C",
+                  "D",
+                  "E",
+                  "F",
+                  "G"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ptu Code"
+          },
+          "quantity": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^-?[0-9]+(?:\\.[0-9]+)?$",
+            "title": "Quantity",
+            "type": "string"
+          },
+          "raw_name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Raw Name",
+            "type": "string"
+          },
+          "raw_name_key": {
+            "title": "Raw Name Key",
+            "type": "string"
+          },
+          "raw_unit": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Unit"
+          },
+          "unit_price_raw": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^-?[0-9]+(?:\\.[0-9]+)?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Price Raw"
+          }
+        },
+        "required": [
+          "line_kind",
+          "raw_name",
+          "ptu_code",
+          "quantity",
+          "raw_unit",
+          "unit_price_raw",
+          "gross_line_total",
+          "discount_amount",
+          "net_line_total",
+          "line_no",
+          "raw_name_key"
+        ],
+        "title": "BudgetReceiptLine",
+        "type": "object"
+      },
+      "BudgetReceiptLinkGroupRef": {
+        "properties": {
+          "evidence_receipt_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Receipt Id"
+          },
+          "fee_amount": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^-?[0-9]+(?:\\.[0-9]+)?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fee Amount"
+          },
+          "group_id": {
+            "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+            "title": "Group Id",
+            "type": "string"
+          },
+          "group_status": {
+            "enum": [
+              "confirmed",
+              "needs_review"
+            ],
+            "title": "Group Status",
+            "type": "string"
+          },
+          "group_version": {
+            "minimum": 1,
+            "title": "Group Version",
+            "type": "integer"
+          },
+          "member_count": {
+            "minimum": 0,
+            "title": "Member Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "group_id",
+          "group_status",
+          "group_version",
+          "member_count",
+          "fee_amount",
+          "evidence_receipt_id"
+        ],
+        "title": "BudgetReceiptLinkGroupRef",
+        "type": "object"
+      },
+      "BudgetReceiptLinkedTransaction": {
+        "properties": {
+          "account_label": {
+            "title": "Account Label",
+            "type": "string"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "booking_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Booking Date"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          }
+        },
+        "required": [
+          "account_label",
+          "booking_date",
+          "amount",
+          "currency"
+        ],
+        "title": "BudgetReceiptLinkedTransaction",
+        "type": "object"
+      },
+      "BudgetReceiptListRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "anyOf": [
+              {
+                "maxLength": 8192,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Cursor"
+          },
+          "document_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "receipt",
+                  "invoice",
+                  "payment_confirmation"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Document Kind"
+          },
+          "evidence": {
+            "default": "exclude",
+            "enum": [
+              "exclude",
+              "only",
+              "include"
+            ],
+            "title": "Evidence",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "linked": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Linked"
+          },
+          "month": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-[0-9]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Month"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "draft",
+                  "confirmed",
+                  "needs_review",
+                  "imported"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Status"
+          },
+          "statuses": {
+            "description": "Filter by any of these statuses (duplicates ignored). Available from 0.65.0. Omit status when using this field.",
+            "items": {
+              "enum": [
+                "draft",
+                "confirmed",
+                "needs_review",
+                "imported"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Statuses",
+            "type": "array"
+          }
+        },
+        "title": "BudgetReceiptListRequest",
+        "type": "object"
+      },
+      "BudgetReceiptListResult": {
+        "properties": {
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "receipts": {
+            "items": {
+              "$ref": "#/components/schemas/BudgetReceiptSummary"
+            },
+            "title": "Receipts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "receipts",
+          "next_cursor"
+        ],
+        "title": "BudgetReceiptListResult",
+        "type": "object"
+      },
+      "BudgetReceiptPaymentEvidence": {
+        "properties": {
+          "fee_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fee Amount"
+          },
+          "gateway": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gateway"
+          },
+          "gateway_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "registered",
+                  "paid"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gateway Status"
+          },
+          "receipt_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receipt Date"
+          },
+          "receipt_id": {
+            "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+            "title": "Receipt Id",
+            "type": "string"
+          },
+          "total_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Amount"
+          }
+        },
+        "required": [
+          "receipt_id",
+          "gateway",
+          "gateway_status",
+          "total_amount",
+          "fee_amount",
+          "receipt_date"
+        ],
+        "title": "BudgetReceiptPaymentEvidence",
+        "type": "object"
+      },
+      "BudgetReceiptSummary": {
+        "properties": {
+          "card_last4": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Card Last4"
+          },
+          "chain_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chain Key"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "number"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "display_shop_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Canonical OCR issuer name when available. Emitted on list, search and detail from 0.61.0.",
+            "title": "Display Shop Name"
+          },
+          "document_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "receipt",
+                  "invoice",
+                  "payment_confirmation"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Document Kind"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Due Date"
+          },
+          "evidence_for_receipt_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Evidence For Receipt Id"
+          },
+          "fee_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Fee Amount"
+          },
+          "forwarded_manually": {
+            "default": false,
+            "title": "Forwarded Manually",
+            "type": "boolean"
+          },
+          "forwarded_sender_domain": {
+            "anyOf": [
+              {
+                "maxLength": 253,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Forwarded Sender Domain"
+          },
+          "gateway": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Gateway"
+          },
+          "gateway_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "registered",
+                  "paid"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Gateway Status"
+          },
+          "has_document": {
+            "default": true,
+            "title": "Has Document",
+            "type": "boolean"
+          },
+          "image_available": {
+            "title": "Image Available",
+            "type": "boolean"
+          },
+          "image_expires_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Expires At"
+          },
+          "import_expires_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Import Expires At"
+          },
+          "invoice_number": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Invoice Number"
+          },
+          "link_group": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BudgetReceiptLinkGroupRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "linked": {
+            "title": "Linked",
+            "type": "boolean"
+          },
+          "linked_account_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Account Id"
+          },
+          "linked_entry_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Entry Ref"
+          },
+          "linked_transaction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BudgetReceiptLinkedTransaction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "math_delta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Math Delta"
+          },
+          "payee_host": {
+            "anyOf": [
+              {
+                "maxLength": 253,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Payee Host"
+          },
+          "payment_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Method"
+          },
+          "raw_nip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Nip"
+          },
+          "raw_shop_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Shop Name"
+          },
+          "raw_text_expires_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Text Expires At"
+          },
+          "receipt_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receipt Date"
+          },
+          "receipt_id": {
+            "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+            "title": "Receipt Id",
+            "type": "string"
+          },
+          "receipt_kind": {
+            "enum": [
+              "purchase",
+              "refund"
+            ],
+            "title": "Receipt Kind",
+            "type": "string"
+          },
+          "receipt_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receipt Time"
+          },
+          "shop_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shop Id"
+          },
+          "source_kind": {
+            "enum": [
+              "live_text",
+              "local_ocr",
+              "cloud_ai",
+              "paste",
+              "photo",
+              "email",
+              "attachment"
+            ],
+            "title": "Source Kind",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "confirmed",
+              "needs_review",
+              "imported"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Amount"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "number"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "receipt_id",
+          "shop_id",
+          "chain_key",
+          "raw_shop_name",
+          "raw_nip",
+          "receipt_kind",
+          "receipt_date",
+          "receipt_time",
+          "total_amount",
+          "currency",
+          "payment_method",
+          "status",
+          "source_kind",
+          "linked",
+          "linked_account_id",
+          "linked_entry_ref",
+          "version",
+          "created_at",
+          "updated_at",
+          "image_available",
+          "image_expires_at",
+          "raw_text_expires_at",
+          "math_delta"
+        ],
+        "title": "BudgetReceiptSummary",
         "type": "object"
       },
       "CalendarDate": {
@@ -2066,6 +4040,137 @@
         "x-required-role": "public"
       }
     },
+    "/api/budget/receipts/detail": {
+      "get": {
+        "description": "Default-off owner-private read using a browser cookie or receipts device token. Unknown and foreign receipt IDs both return 404. Cookie plus Authorization returns 400 budget_auth_ambiguous. Receipt-review device tokens require the owner's budget.receipts.match grant from 0.74.0.",
+        "operationId": "getBudgetReceiptDetail",
+        "parameters": [
+          {
+            "description": "Opaque owned receipt UUID.",
+            "in": "query",
+            "name": "receipt_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Request native Gmail receipt values starting at 0.40.0. Earlier versions or an omitted header receive legacy receipt statuses and source kinds.",
+            "in": "header",
+            "name": "X-Hestia-Contract-Version",
+            "required": false,
+            "schema": {
+              "pattern": "^0\\.(0|[1-9][0-9]{0,2})\\.(0|[1-9][0-9]{0,2})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetReceiptDetailResult"
+                }
+              }
+            },
+            "description": "owner-scoped stored state; no bank request"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "A missing or invalid credential, device_token_expired, or device_token_revoked."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "admin owner or browser-origin requirement failed; middleware may return an empty body"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "unknown, disabled or foreign resource"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "SQLite users backend is required (budget_requires_sqlite_users). This read does not accept a JSON body."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "Device limit of 30 requests per minute shared by receipt detail and transaction search from 0.71.0 (device_token_rate_limited). Evidence attachment shares this limit from 0.74.0.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "internal error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "budget configuration unavailable"
+          }
+        },
+        "summary": "Read one owned receipt and its structured lines.",
+        "x-required-permission": "legacy_receipts",
+        "x-required-role": "admin"
+      }
+    },
     "/api/budget/receipts/device-token/revoke": {
       "post": {
         "description": "Default-off with HESTIA_BUDGET_RECEIPTS_ENABLED. Cookie plus Authorization returns 400 budget_auth_ambiguous.  The browser owner may revoke any of their tokens. A device token may revoke only itself; any other id is 403.",
@@ -2194,6 +4299,149 @@
         },
         "summary": "Revoke one receipts device token.",
         "x-required-permission": "device_admin",
+        "x-required-role": "admin"
+      }
+    },
+    "/api/budget/receipts/list": {
+      "post": {
+        "description": "Default-off with HESTIA_BUDGET_RECEIPTS_ENABLED. Requires a SQLite users backend and a browser cookie with exact Origin or a receipts-capable device token. Permissions apply to the target ledger and may be delegated. Requires budget.receipts.view. Cookie plus Authorization returns 400 budget_auth_ambiguous. 411 means Content-Length is required and 415 means Content-Type must be application/json.",
+        "operationId": "listBudgetReceipts",
+        "parameters": [
+          {
+            "description": "Request native Gmail receipt values starting at 0.40.0. Earlier versions or an omitted header receive legacy receipt statuses and source kinds.",
+            "in": "header",
+            "name": "X-Hestia-Contract-Version",
+            "required": false,
+            "schema": {
+              "pattern": "^0\\.(0|[1-9][0-9]{0,2})\\.(0|[1-9][0-9]{0,2})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetReceiptListRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetReceiptListResult"
+                }
+              }
+            },
+            "description": "owner-scoped stored state; no bank request"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "A missing or invalid credential, device_token_expired, or device_token_revoked."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "admin owner or browser-origin requirement failed; middleware may return an empty body"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "unknown, disabled or foreign resource"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "SQLite users backend is required (budget_requires_sqlite_users)."
+          },
+          "411": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "Content-Length is required."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "JSON body exceeds 16384 bytes."
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "Content-Type must be application/json."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "internal error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "budget configuration unavailable"
+          }
+        },
+        "summary": "Keyset-page receipts on the target ledger using filters in the JSON body.",
+        "x-required-permission": "legacy_receipts",
         "x-required-role": "admin"
       }
     },

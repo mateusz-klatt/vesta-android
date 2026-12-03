@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_inbox_open">Nyugták áttekintése</string>
+    <string name="hestia_receipt_inbox_receipts">Nyugták</string>
+    <string name="hestia_receipt_inbox_receipt">Nyugta</string>
+    <string name="hestia_receipt_inbox_empty">Nincs áttekintendő nyugta</string>
+    <string name="hestia_receipt_inbox_unknown_merchant">Ismeretlen kereskedő</string>
+    <string name="hestia_receipt_inbox_imported">Importált</string>
+    <string name="hestia_receipt_inbox_needs_review">Ellenőrzendő</string>
+    <string name="hestia_receipt_inbox_draft">Piszkozat</string>
+    <string name="hestia_receipt_inbox_confirmed">Nyugta mentve</string>
+    <string name="hestia_receipt_inbox_unknown">Ismeretlen</string>
+    <string name="hestia_receipt_inbox_shop">Üzlet</string>
+    <string name="hestia_receipt_inbox_date">Dátum</string>
+    <string name="hestia_receipt_inbox_total">Összesen</string>
+    <string name="hestia_receipt_inbox_payment">Fizetés</string>
+    <string name="hestia_receipt_inbox_payment_without_document">Dokumentum nélküli fizetés — töltse le innen: %1$s</string>
+    <string name="hestia_receipt_inbox_finish_on_web">Fejezd be a nyugta feldolgozását a webes felületen.</string>
+    <string name="hestia_receipt_inbox_retry">Próbáld újra</string>
+    <string name="hestia_receipt_inbox_receipt_amount">A nyugta összege</string>
+    <string name="hestia_receipt_inbox_booked_amount">Könyvelt összeg</string>
+    <string name="hestia_receipt_inbox_nbp_rate">NBP-árfolyam</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Kapcsolt tranzakció</string>
+    <string name="hestia_receipt_inbox_unavailable">A költségvetés nem érhető el</string>
+    <string name="hestia_receipt_inbox_rejected">Nyugta elutasítva</string>
+</resources>

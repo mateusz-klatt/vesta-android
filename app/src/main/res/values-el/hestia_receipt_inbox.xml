@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_inbox_open">Έλεγχος αποδείξεων</string>
+    <string name="hestia_receipt_inbox_receipts">Αποδείξεις</string>
+    <string name="hestia_receipt_inbox_receipt">Απόδειξη</string>
+    <string name="hestia_receipt_inbox_empty">Δεν υπάρχουν αποδείξεις για έλεγχο</string>
+    <string name="hestia_receipt_inbox_unknown_merchant">Άγνωστος έμπορος</string>
+    <string name="hestia_receipt_inbox_imported">Εισαγμένο</string>
+    <string name="hestia_receipt_inbox_needs_review">Προς έλεγχο</string>
+    <string name="hestia_receipt_inbox_draft">Πρόχειρο</string>
+    <string name="hestia_receipt_inbox_confirmed">Η απόδειξη αποθηκεύτηκε</string>
+    <string name="hestia_receipt_inbox_unknown">Άγνωστο</string>
+    <string name="hestia_receipt_inbox_shop">Κατάστημα</string>
+    <string name="hestia_receipt_inbox_date">Ημερομηνία</string>
+    <string name="hestia_receipt_inbox_total">Σύνολο</string>
+    <string name="hestia_receipt_inbox_payment">Πληρωμή</string>
+    <string name="hestia_receipt_inbox_payment_without_document">Πληρωμή χωρίς έγγραφο — κατεβάστε το από %1$s</string>
+    <string name="hestia_receipt_inbox_finish_on_web">Ολοκληρώστε αυτή την απόδειξη στην έκδοση ιστού.</string>
+    <string name="hestia_receipt_inbox_retry">Δοκιμάστε ξανά</string>
+    <string name="hestia_receipt_inbox_receipt_amount">Ποσό απόδειξης</string>
+    <string name="hestia_receipt_inbox_booked_amount">Καταχωρισμένο ποσό</string>
+    <string name="hestia_receipt_inbox_nbp_rate">Ισοτιμία NBP</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Συνδεδεμένη συναλλαγή</string>
+    <string name="hestia_receipt_inbox_unavailable">Ο προϋπολογισμός δεν είναι διαθέσιμος</string>
+    <string name="hestia_receipt_inbox_rejected">Η απόδειξη απορρίφθηκε</string>
+</resources>

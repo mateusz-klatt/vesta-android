@@ -1,0 +1,92 @@
+package ie.klatt.vesta
+
+import kotlinx.coroutines.runBlocking
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class HestiaReceiptReadTransportTest {
+    private val origin = requireNotNull(HestiaOrigin.parse("https://hestia.example.test"))
+    private val listPath = "/api/budget/receipts/list"
+    private val detailPath = "/api/budget/receipts/detail"
+    private val denial = """{"ok":false,"error":"unsupported_contract_version"}"""
+
+    @Test
+    fun versionedReceiptReadsKeepTheExactContractRejection() = runBlocking {
+        val client = transport { request ->
+            assertEquals("0.65.0", request.header("X-Hestia-Contract-Version"))
+            assertEquals("Bearer hdt_fixture", request.header("Authorization"))
+            reply(request)
+        }
+        val requests = listOf(
+            HestiaRequest(origin, "POST", listPath, "hdt_fixture", body = "{}", contractVersion = "0.65.0"),
+            HestiaRequest(origin, "GET", detailPath, "hdt_fixture", contractVersion = "0.65.0"),
+        )
+        requests.forEach { request ->
+            val response = client.execute(request)
+            assertEquals(400, response.status)
+            assertEquals(denial, response.body)
+        }
+    }
+
+    @Test
+    fun preservesTheFeatureDisableCodeOnVersionedReceiptReads() = runBlocking {
+        val request = HestiaRequest(origin, "GET", detailPath, "hdt_fixture", contractVersion = "0.60.0")
+        val disabled = """{"ok":false,"error":"budget_receipts_disabled"}"""
+        val response = transport { reply(it, body = disabled, status = 404) }.execute(request)
+        assertEquals(404, response.status)
+        assertEquals(disabled, response.body)
+    }
+
+    @Test
+    fun otherRequestsKeepTheirStatusWithoutReadingTheDenialBody() = runBlocking {
+        val client = transport { reply(it) }
+        val requests = listOf(
+            HestiaRequest(origin, "GET", listPath, "hdt_fixture", contractVersion = "0.65.0"),
+            HestiaRequest(origin, "GET", detailPath, "hdt_fixture"),
+            HestiaRequest(origin, "GET", detailPath, contractVersion = "0.65.0"),
+            HestiaRequest(origin, "GET", "/api/me/capabilities", "hdt_fixture", contractVersion = "0.65.0"),
+        )
+        requests.forEach { request ->
+            val response = client.execute(request)
+            assertEquals(400, response.status)
+            assertEquals("", response.body)
+        }
+    }
+
+    @Test
+    fun mismatchedNonJsonAndOversizedRepliesCannotTriggerFallback() = runBlocking {
+        val request = HestiaRequest(origin, "GET", detailPath, "hdt_fixture", contractVersion = "0.65.0")
+        val clients = listOf(
+            transport { reply(it.newBuilder().url("https://elsewhere.example.test/").build()) },
+            transport { reply(it, contentType = "text/plain") },
+            transport { reply(it, body = " ".repeat(HestiaDeviceRevocationDenialMaxBytes) + denial) },
+            transport { reply(it, status = 401) },
+        )
+        clients.forEach { assertEquals("", it.execute(request).body) }
+    }
+
+    private fun transport(response: (Request) -> Response): HestiaTransport {
+        val client = HttpsHestiaTransport.defaultClient.newBuilder()
+            .addInterceptor { response(it.request()) }
+            .build()
+        return HttpsHestiaTransport(client)
+    }
+
+    private fun reply(
+        request: Request,
+        body: String = denial,
+        contentType: String = "application/json; charset=utf-8",
+        status: Int = 400,
+    ): Response = Response.Builder()
+        .request(request)
+        .protocol(Protocol.HTTP_1_1)
+        .code(status)
+        .message("Synthetic response")
+        .body(body.toResponseBody(contentType.toMediaType()))
+        .build()
+}

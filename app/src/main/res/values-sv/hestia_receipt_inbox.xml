@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_inbox_open">Granska kvitton</string>
+    <string name="hestia_receipt_inbox_receipts">Kvitton</string>
+    <string name="hestia_receipt_inbox_receipt">Kvitto</string>
+    <string name="hestia_receipt_inbox_empty">Inga kvitton att granska</string>
+    <string name="hestia_receipt_inbox_unknown_merchant">Okänd säljare</string>
+    <string name="hestia_receipt_inbox_imported">Importerad</string>
+    <string name="hestia_receipt_inbox_needs_review">Behöver granskas</string>
+    <string name="hestia_receipt_inbox_draft">Utkast</string>
+    <string name="hestia_receipt_inbox_confirmed">Kvitto sparat</string>
+    <string name="hestia_receipt_inbox_unknown">Okänd</string>
+    <string name="hestia_receipt_inbox_shop">Affär</string>
+    <string name="hestia_receipt_inbox_date">Datum</string>
+    <string name="hestia_receipt_inbox_total">Totalt</string>
+    <string name="hestia_receipt_inbox_payment">Betalning</string>
+    <string name="hestia_receipt_inbox_payment_without_document">Betalning utan dokument — hämta det från %1$s</string>
+    <string name="hestia_receipt_inbox_finish_on_web">Slutför det här kvittot på webben.</string>
+    <string name="hestia_receipt_inbox_retry">Försök igen</string>
+    <string name="hestia_receipt_inbox_receipt_amount">Belopp på kvittot</string>
+    <string name="hestia_receipt_inbox_booked_amount">Bokfört belopp</string>
+    <string name="hestia_receipt_inbox_nbp_rate">NBP-kurs</string>
+    <string name="hestia_receipt_inbox_linked_transaction">Länkad transaktion</string>
+    <string name="hestia_receipt_inbox_unavailable">Budgeten är inte tillgänglig</string>
+    <string name="hestia_receipt_inbox_rejected">Kvitto avvisades</string>
+</resources>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_inbox_open">रसीदों की समीक्षा करें</string>
+    <string name="hestia_receipt_inbox_receipts">रसीदें</string>
+    <string name="hestia_receipt_inbox_receipt">रसीद</string>
+    <string name="hestia_receipt_inbox_empty">समीक्षा के लिए कोई रसीद नहीं है</string>
+    <string name="hestia_receipt_inbox_unknown_merchant">अज्ञात व्यापारी</string>
+    <string name="hestia_receipt_inbox_imported">आयातित</string>
+    <string name="hestia_receipt_inbox_needs_review">समीक्षा आवश्यक</string>
+    <string name="hestia_receipt_inbox_draft">ड्राफ़्ट</string>
+    <string name="hestia_receipt_inbox_confirmed">रसीद सहेजी गई</string>
+    <string name="hestia_receipt_inbox_unknown">अज्ञात</string>
+    <string name="hestia_receipt_inbox_shop">दुकान</string>
+    <string name="hestia_receipt_inbox_date">तारीख़</string>
+    <string name="hestia_receipt_inbox_total">कुल</string>
+    <string name="hestia_receipt_inbox_payment">भुगतान</string>
+    <string name="hestia_receipt_inbox_payment_without_document">बिना दस्तावेज़ का भुगतान — इसे %1$s से डाउनलोड करें</string>
+    <string name="hestia_receipt_inbox_finish_on_web">इस रसीद को वेब पर पूरा करें।</string>
+    <string name="hestia_receipt_inbox_retry">फिर कोशिश करें</string>
+    <string name="hestia_receipt_inbox_receipt_amount">रसीद की राशि</string>
+    <string name="hestia_receipt_inbox_booked_amount">बैंक में दर्ज राशि</string>
+    <string name="hestia_receipt_inbox_nbp_rate">NBP की विनिमय दर</string>
+    <string name="hestia_receipt_inbox_linked_transaction">लिंक किया गया लेन-देन</string>
+    <string name="hestia_receipt_inbox_unavailable">बजट उपलब्ध नहीं है</string>
+    <string name="hestia_receipt_inbox_rejected">रसीद अस्वीकृत</string>
+</resources>

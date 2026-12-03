@@ -34,6 +34,7 @@ internal class HestiaRequest(
     val body: String? = null,
     val query: Map<String, String> = emptyMap(),
     val captureDeviceRevocationDenial: Boolean = false,
+    val contractVersion: String? = null,
 ) {
     fun url(): HttpUrl = origin.url(path).toExternalForm().toHttpUrl().newBuilder().apply {
         query.forEach { (name, value) -> addQueryParameter(name, value) }
@@ -71,9 +72,17 @@ internal class HttpsHestiaTransport(
         val factory = callFactory ?: if (isScene) sceneClient else defaultClient
         val captureDenial = request.captureDeviceRevocationDenial && request.method == "POST" &&
             request.path == HestiaDeviceSelfRevokePath && request.query.isEmpty() && request.bearerToken != null
+        val captureReceiptReadError = request.bearerToken != null && request.contractVersion != null &&
+            (request.method == "POST" && request.path == "/api/budget/receipts/list" ||
+                request.method == "GET" && request.path == "/api/budget/receipts/detail")
+        val capturedErrors = when {
+            captureDenial -> DeviceRevocationErrors
+            captureReceiptReadError -> ReceiptReadErrors
+            else -> emptySet()
+        }
         return try {
             // Include time queued by the HTTP dispatcher in the deadline.
-            withTimeoutOrNull(timeoutMillis) { awaitResponse(factory, request.toHttpRequest(), captureDenial) }
+            withTimeoutOrNull(timeoutMillis) { awaitResponse(factory, request.toHttpRequest(), capturedErrors) }
                 ?: throw HestiaFailure(HestiaFailureKind.Network)
         } catch (_: CharacterCodingException) {
             throw HestiaFailure(HestiaFailureKind.InvalidResponse)
@@ -93,10 +102,11 @@ internal class HttpsHestiaTransport(
             .method(method, requestBody)
             .header("Accept", "application/json")
         bearerToken?.let { builder.header("Authorization", "Bearer $it") }
+        contractVersion?.let { builder.header("X-Hestia-Contract-Version", it) }
         return builder.build()
     }
 
-    private suspend fun awaitResponse(factory: Call.Factory, request: Request, captureDenial: Boolean): HestiaResponse =
+    private suspend fun awaitResponse(factory: Call.Factory, request: Request, capturedErrors: Set<Int>): HestiaResponse =
         suspendCancellableCoroutine { continuation ->
             val call = factory.newCall(request)
             continuation.invokeOnCancellation { call.cancel() }
@@ -110,9 +120,9 @@ internal class HttpsHestiaTransport(
                     val result = runCatching {
                         response.use {
                             if (!continuation.isActive) return
-                            val sameRequest = captureDenial && it.request.url == request.url &&
-                                it.request.method == request.method && it.priorResponse == null
-                            it.readBounded(sameRequest)
+                            val sameRequest = it.request.url == request.url && it.request.method == request.method &&
+                                it.priorResponse == null
+                            it.readBounded(sameRequest && it.code in capturedErrors)
                         }
                     }
                     continuation.resumeWith(result)
@@ -120,9 +130,9 @@ internal class HttpsHestiaTransport(
             })
         }
 
-    private fun Response.readBounded(captureDenial: Boolean): HestiaResponse {
-        if (captureDenial && code == HttpURLConnection.HTTP_UNAUTHORIZED) {
-            return HestiaResponse(code, deviceRevocationDenialBody())
+    private fun Response.readBounded(captureError: Boolean): HestiaResponse {
+        if (captureError) {
+            return HestiaResponse(code, boundedJsonError())
         }
         if (code != HttpURLConnection.HTTP_OK) return HestiaResponse(code)
         val bytes = body.byteStream().readNBytes(MaxResponseBytes + 1)
@@ -132,13 +142,13 @@ internal class HttpsHestiaTransport(
         return HestiaResponse(code, bytes.decodeToString(throwOnInvalidSequence = true))
     }
 
-    private fun Response.deviceRevocationDenialBody(): String {
+    private fun Response.boundedJsonError(): String {
         val type = body.contentType()
         if (type?.type != "application" || type.subtype != "json" ||
-            body.contentLength() > HestiaDeviceRevocationDenialMaxBytes) return ""
+            body.contentLength() > MaxJsonErrorBytes) return ""
         return try {
-            val bytes = body.byteStream().readNBytes(HestiaDeviceRevocationDenialMaxBytes + 1)
-            if (bytes.size > HestiaDeviceRevocationDenialMaxBytes) "" else bytes.decodeToString(throwOnInvalidSequence = true)
+            val bytes = body.byteStream().readNBytes(MaxJsonErrorBytes + 1)
+            if (bytes.size > MaxJsonErrorBytes) "" else bytes.decodeToString(throwOnInvalidSequence = true)
         } catch (_: IOException) {
             ""
         }
@@ -158,6 +168,9 @@ internal class HttpsHestiaTransport(
         private const val TimeoutMillis = 10_000L
         private const val SceneTimeoutMillis = 60_000L
         private const val MaxResponseBytes = 2 * 1024 * 1024
+        private const val MaxJsonErrorBytes = HestiaDeviceRevocationDenialMaxBytes
+        private val DeviceRevocationErrors = setOf(HttpURLConnection.HTTP_UNAUTHORIZED)
+        private val ReceiptReadErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_NOT_FOUND)
         private val JsonMediaType = "application/json".toMediaType()
         private val EmptyRequestBody = OneShotBody(ByteArray(0), null)
         internal val defaultClient = OkHttpClient.Builder()

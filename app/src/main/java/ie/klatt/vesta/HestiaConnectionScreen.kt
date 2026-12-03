@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -63,6 +64,9 @@ internal fun HestiaConnectionScreen(
 ) {
     val state by viewModel.ui.collectAsState()
     val calendar by viewModel.calendar.ui.collectAsState()
+    val pairing = viewModel.devicePairing?.state?.collectAsState()?.value
+    val inbox by viewModel.receiptInbox.ui.collectAsState()
+    LaunchedEffect(pairing) { viewModel.receiptInbox.bind() }
     val home = state.page as? HestiaConnectionPage.Home
     var showSettings by rememberSaveable(home != null) { mutableStateOf(false) }
     if (home != null) {
@@ -70,11 +74,25 @@ internal fun HestiaConnectionScreen(
         LaunchedEffect(lifecycle, home.origin, home.identity, viewModel) {
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.refreshCalendarBinding()
+                viewModel.openDevicePairing()
             }
         }
         if (home.summary != null) {
             LaunchedEffect(lifecycle, home.origin, home.identity, viewModel) {
                 lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.watchHome() }
+            }
+        }
+        if (pairing?.canReviewReceipts == true && viewModel.receiptInbox.hasCurrentScope()) {
+            inbox?.let { page ->
+                HestiaReceiptInboxScreen(
+                    state = page,
+                    onSelect = viewModel.receiptInbox::select,
+                    onRefresh = viewModel::openReceiptInbox,
+                    onRetryDetail = viewModel.receiptInbox::select,
+                    onBackToInbox = viewModel.receiptInbox::backToInbox,
+                    onClose = viewModel.receiptInbox::close,
+                )
+                return
             }
         }
         calendar.agenda?.let { agenda ->
@@ -149,10 +167,15 @@ internal fun HestiaConnectionScreen(
                     }
 
                     is HestiaConnectionPage.Home -> {
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.End,
                         ) {
+                            if (pairing?.canReviewReceipts == true) {
+                                TextButton(onClick = viewModel::openReceiptInbox) {
+                                    Text(stringResource(R.string.hestia_receipt_inbox_open))
+                                }
+                            }
                             if (calendar.isAvailable) {
                                 TextButton(onClick = viewModel.calendar::open) {
                                     Text(stringResource(R.string.hestia_calendar_open))

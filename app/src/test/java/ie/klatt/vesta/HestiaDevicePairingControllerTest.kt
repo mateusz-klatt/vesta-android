@@ -533,6 +533,40 @@ class HestiaDevicePairingControllerTest {
         assertEquals(listOf(RevokePath, RevokePath), fixture.posts.map { it.path })
     }
 
+    @Test
+    fun receiptReviewRequiresTheSameLiveAndIssuedGrants() = runTest {
+        val required = listOf(ReceiptAdd, ReceiptView, "budget.receipts.edit")
+        val fixture = Fixture(backgroundScope, receiptPermissions = required)
+        assertTrue(fixture.store.save(credential(Session, permissions = required)))
+        fixture.bindReady()
+        assertTrue(fixture.current.canReviewReceipts)
+        val original = requireNotNull(fixture.controller.receiptInboxAccess())
+        assertEquals(OneDevice, original.credential.token)
+        assertEquals(required.toSet(), original.grants)
+
+        fixture.receiptPermissions = listOf(ReceiptAdd, ReceiptView)
+        fixture.controller.refresh()
+        assertNull(fixture.controller.receiptInboxAccess())
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired }
+        assertFalse(fixture.current.canReviewReceipts)
+        assertNull(fixture.controller.receiptInboxAccess())
+
+        fixture.receiptPermissions = required
+        fixture.controller.refresh()
+        fixture.await { it.canReviewReceipts }
+        val refreshed = requireNotNull(fixture.controller.receiptInboxAccess())
+        assertTrue(original.generation != refreshed.generation)
+        fixture.controller.bind(null)
+        assertNull(fixture.controller.receiptInboxAccess())
+        assertTrue(fixture.posts.isEmpty())
+
+        val narrowToken = Fixture(backgroundScope, receiptPermissions = required)
+        assertTrue(narrowToken.store.save(credential(Session)))
+        narrowToken.bindReady()
+        assertFalse(narrowToken.current.canReviewReceipts)
+        assertNull(narrowToken.controller.receiptInboxAccess())
+    }
+
     private inner class Fixture(
         scope: CoroutineScope,
         var permitsReceipts: Boolean = true,
