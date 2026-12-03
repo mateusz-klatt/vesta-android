@@ -4,4 +4,5 @@
     <string name="hestia_pairing_occupied_problem">Это устройство уже сопряжено с другой учётной записью или сервером. Сначала разорвите пару там.</string>
     <string name="hestia_pairing_uncertain_problem">Возможно, сопряжение уже завершено. Прежде чем повторить попытку, проверьте список сопряжённых устройств в Hestia.</string>
     <string name="hestia_pairing_rejected_problem">Hestia отклонила сопряжение этого устройства.</string>
+    <string name="hestia_pairing_checked_devices">Список сопряжённых устройств проверен</string>
 </resources>

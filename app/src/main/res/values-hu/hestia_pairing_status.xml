@@ -4,4 +4,5 @@
     <string name="hestia_pairing_occupied_problem">Ez az eszköz másik fiókhoz vagy szerverhez van párosítva. Először ott töröld a párosítást.</string>
     <string name="hestia_pairing_uncertain_problem">Lehet, hogy a párosítás befejeződött. Mielőtt újra próbálkozol, ellenőrizd a párosított eszközöket a Hestiában.</string>
     <string name="hestia_pairing_rejected_problem">A Hestia elutasította ennek az eszköznek a párosítását.</string>
+    <string name="hestia_pairing_checked_devices">Ellenőriztem a párosított eszközöket</string>
 </resources>

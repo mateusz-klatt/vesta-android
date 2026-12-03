@@ -4,4 +4,5 @@
     <string name="hestia_pairing_occupied_problem">Perangkat ini dipasangkan dengan akun atau server lain. Lepas pemasangannya di sana terlebih dahulu.</string>
     <string name="hestia_pairing_uncertain_problem">Pemasangan mungkin sudah selesai. Periksa perangkat yang dipasangkan di Hestia sebelum mencoba lagi.</string>
     <string name="hestia_pairing_rejected_problem">Hestia menolak pemasangan perangkat ini.</string>
+    <string name="hestia_pairing_checked_devices">Saya sudah memeriksa perangkat yang dipasangkan</string>
 </resources>

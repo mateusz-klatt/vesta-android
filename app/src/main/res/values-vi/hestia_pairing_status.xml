@@ -4,4 +4,5 @@
     <string name="hestia_pairing_occupied_problem">Thiết bị này đã được ghép đôi với tài khoản hoặc máy chủ khác. Trước tiên, hãy hủy ghép đôi ở đó.</string>
     <string name="hestia_pairing_uncertain_problem">Quá trình ghép đôi có thể đã hoàn tất. Hãy kiểm tra các thiết bị đã ghép đôi trong Hestia trước khi thử lại.</string>
     <string name="hestia_pairing_rejected_problem">Hestia đã từ chối ghép đôi thiết bị này.</string>
+    <string name="hestia_pairing_checked_devices">Tôi đã kiểm tra các thiết bị đã ghép đôi</string>
 </resources>

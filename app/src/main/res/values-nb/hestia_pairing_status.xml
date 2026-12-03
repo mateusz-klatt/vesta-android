@@ -4,4 +4,5 @@
     <string name="hestia_pairing_occupied_problem">Denne enheten er koblet til en annen konto eller server. Fjern sammenkoblingen der først.</string>
     <string name="hestia_pairing_uncertain_problem">Sammenkoblingen kan være fullført. Sjekk de sammenkoblede enhetene i Hestia før du prøver igjen.</string>
     <string name="hestia_pairing_rejected_problem">Hestia avviste sammenkoblingen for denne enheten.</string>
+    <string name="hestia_pairing_checked_devices">Jeg har sjekket sammenkoblede enheter</string>
 </resources>

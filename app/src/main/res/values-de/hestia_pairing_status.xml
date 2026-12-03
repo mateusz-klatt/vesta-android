@@ -4,4 +4,5 @@
     <string name="hestia_pairing_occupied_problem">Dieses Gerät ist mit einem anderen Konto oder Server gekoppelt. Entkopple es zuerst dort.</string>
     <string name="hestia_pairing_uncertain_problem">Die Kopplung wurde möglicherweise abgeschlossen. Prüfe vor einem erneuten Versuch die gekoppelten Geräte in Hestia.</string>
     <string name="hestia_pairing_rejected_problem">Hestia hat die Kopplung dieses Geräts abgelehnt.</string>
+    <string name="hestia_pairing_checked_devices">Gekoppelte Geräte geprüft</string>
 </resources>

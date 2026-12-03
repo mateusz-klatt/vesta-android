@@ -4,4 +4,5 @@
     <string name="hestia_pairing_occupied_problem">Tá an gléas seo péireáilte le cuntas nó freastalaí eile. Díphéireáil ansin ar dtús é.</string>
     <string name="hestia_pairing_uncertain_problem">Seans go bhfuil an phéireáil críochnaithe. Seiceáil na gléasanna péireáilte in Hestia sula ndéanfaidh tú iarracht eile.</string>
     <string name="hestia_pairing_rejected_problem">Dhiúltaigh Hestia do phéireáil an ghléis seo.</string>
+    <string name="hestia_pairing_checked_devices">Sheiceáil mé na gléasanna péireáilte</string>
 </resources>

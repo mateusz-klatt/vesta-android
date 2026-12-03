@@ -4,4 +4,5 @@
     <string name="hestia_pairing_occupied_problem">Denne enhed er parret med en anden konto eller server. Ophæv først pardannelsen der.</string>
     <string name="hestia_pairing_uncertain_problem">Pardannelsen er muligvis gennemført. Tjek de parrede enheder i Hestia, før du prøver igen.</string>
     <string name="hestia_pairing_rejected_problem">Hestia afviste pardannelse med denne enhed.</string>
+    <string name="hestia_pairing_checked_devices">Jeg har tjekket de parrede enheder</string>
 </resources>

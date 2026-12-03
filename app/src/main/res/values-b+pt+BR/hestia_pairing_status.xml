@@ -4,4 +4,5 @@
     <string name="hestia_pairing_occupied_problem">Este dispositivo está emparelhado com outra conta ou outro servidor. Desemparelhe-o lá primeiro.</string>
     <string name="hestia_pairing_uncertain_problem">O emparelhamento pode ter sido concluído. Confira os dispositivos emparelhados na Hestia antes de tentar novamente.</string>
     <string name="hestia_pairing_rejected_problem">A Hestia recusou o emparelhamento deste dispositivo.</string>
+    <string name="hestia_pairing_checked_devices">Conferi os dispositivos emparelhados</string>
 </resources>

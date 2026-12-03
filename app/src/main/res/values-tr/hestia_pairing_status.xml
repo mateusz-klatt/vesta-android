@@ -4,4 +4,5 @@
     <string name="hestia_pairing_occupied_problem">Bu cihaz başka bir hesapla veya sunucuyla eşlenmiş. Önce oradan eşlemesini kaldırın.</string>
     <string name="hestia_pairing_uncertain_problem">Eşleme tamamlanmış olabilir. Tekrar denemeden önce Hestia’daki eşlenmiş cihazları kontrol edin.</string>
     <string name="hestia_pairing_rejected_problem">Hestia bu cihazın eşlenmesini reddetti.</string>
+    <string name="hestia_pairing_checked_devices">Eşlenmiş cihazları kontrol ettim</string>
 </resources>

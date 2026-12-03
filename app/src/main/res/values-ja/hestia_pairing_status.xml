@@ -4,4 +4,5 @@
     <string name="hestia_pairing_occupied_problem">このデバイスは別のアカウントまたはサーバーとペアリングされています。先にそちらでペアリングを解除してください。</string>
     <string name="hestia_pairing_uncertain_problem">ペアリングが完了している可能性があります。再試行する前に、Hestiaでペアリング済みのデバイスを確認してください。</string>
     <string name="hestia_pairing_rejected_problem">Hestiaがこのデバイスのペアリングを拒否しました。</string>
+    <string name="hestia_pairing_checked_devices">ペアリング済みのデバイスを確認しました</string>
 </resources>

@@ -4,4 +4,5 @@
     <string name="hestia_pairing_occupied_problem">Tämä laite on yhdistetty toiseen tiliin tai palvelimeen. Poista laitepari ensin sieltä.</string>
     <string name="hestia_pairing_uncertain_problem">Laitepari on ehkä jo muodostettu. Tarkista Hestian laiteparit ennen kuin yrität uudelleen.</string>
     <string name="hestia_pairing_rejected_problem">Hestia hylkäsi pyynnön muodostaa laitepari tämän laitteen kanssa.</string>
+    <string name="hestia_pairing_checked_devices">Tarkistin laiteparit</string>
 </resources>

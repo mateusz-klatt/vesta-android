@@ -4,4 +4,5 @@
     <string name="hestia_pairing_occupied_problem">Ovaj je uređaj uparen s drugim računom ili serverom. Prvo ga tamo raspari.</string>
     <string name="hestia_pairing_uncertain_problem">Uparivanje je možda završeno. Prije ponovnog pokušaja provjeri uparene uređaje u Hestiji.</string>
     <string name="hestia_pairing_rejected_problem">Hestia je odbila uparivanje ovog uređaja.</string>
+    <string name="hestia_pairing_checked_devices">Upareni uređaji su provjereni</string>
 </resources>

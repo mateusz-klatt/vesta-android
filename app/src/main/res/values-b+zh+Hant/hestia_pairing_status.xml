@@ -4,4 +4,5 @@
     <string name="hestia_pairing_occupied_problem">此裝置已與其他帳號或伺服器配對。請先在該處取消配對。</string>
     <string name="hestia_pairing_uncertain_problem">配對可能已完成。請先在 Hestia 查看已配對的裝置，再重試。</string>
     <string name="hestia_pairing_rejected_problem">Hestia 拒絕了此裝置的配對要求。</string>
+    <string name="hestia_pairing_checked_devices">我已查看配對裝置</string>
 </resources>

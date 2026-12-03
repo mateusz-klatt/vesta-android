@@ -4,4 +4,5 @@
     <string name="hestia_pairing_occupied_problem">המכשיר הזה מקושר לחשבון או לשרת אחר. יש לבטל את הקישור שם תחילה.</string>
     <string name="hestia_pairing_uncertain_problem">ייתכן שהקישור הושלם. לפני ניסיון נוסף, יש לבדוק את המכשירים המקושרים ב־Hestia.</string>
     <string name="hestia_pairing_rejected_problem">Hestia דחתה את הקישור למכשיר הזה.</string>
+    <string name="hestia_pairing_checked_devices">בדקתי את המכשירים המקושרים</string>
 </resources>

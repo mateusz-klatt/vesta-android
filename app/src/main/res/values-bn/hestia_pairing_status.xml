@@ -4,4 +4,5 @@
     <string name="hestia_pairing_occupied_problem">এই ডিভাইসটি অন্য কোনো অ্যাকাউন্ট বা সার্ভারের সঙ্গে পেয়ার করা আছে। আগে সেখান থেকে আনপেয়ার করুন।</string>
     <string name="hestia_pairing_uncertain_problem">পেয়ারিং সম্পন্ন হয়ে থাকতে পারে। আবার চেষ্টা করার আগে Hestia-তে পেয়ার করা ডিভাইসগুলো দেখুন।</string>
     <string name="hestia_pairing_rejected_problem">Hestia এই ডিভাইসের পেয়ারিং প্রত্যাখ্যান করেছে।</string>
+    <string name="hestia_pairing_checked_devices">পেয়ার করা ডিভাইসগুলো দেখেছি</string>
 </resources>
