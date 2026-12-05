@@ -82,4 +82,27 @@ class HestiaOriginTest {
         assertTrue(manifest.contains("android:networkSecurityConfig=\"@xml/network_security_config\""))
         assertTrue(manifest.contains("android:usesCleartextTraffic=\"false\""))
     }
+
+    @Test
+    fun proxySelectorDelegatesFailuresAndFallsBackToDirect() {
+        val previous = java.net.ProxySelector.getDefault()
+        var failed: java.net.URI? = null
+        java.net.ProxySelector.setDefault(object : java.net.ProxySelector() {
+            override fun select(uri: java.net.URI?) = emptyList<java.net.Proxy>()
+            override fun connectFailed(uri: java.net.URI?, sa: java.net.SocketAddress?, ioe: java.io.IOException?) {
+                failed = uri
+            }
+        })
+        try {
+            val uri = java.net.URI("https://hestia.example/")
+            // An empty platform answer falls back to a direct connection rather than failing the call.
+            assertEquals(listOf(java.net.Proxy.NO_PROXY), LoopbackDirectProxySelector.select(uri))
+            // The build-default entry point: direct in debug (loopback http) and via the empty-answer fallback otherwise.
+            assertEquals(listOf(java.net.Proxy.NO_PROXY), LoopbackDirectProxySelector.select(java.net.URI("http://127.0.0.1:8927/")))
+            LoopbackDirectProxySelector.connectFailed(uri, null, java.io.IOException("synthetic"))
+            assertEquals(uri, failed)
+        } finally {
+            java.net.ProxySelector.setDefault(previous)
+        }
+    }
 }
