@@ -638,13 +638,19 @@ class HestiaReceiptEvidenceTest {
         harness.store.searchTransactions(HestiaReceiptTransactionQuery("fixture"))
         advanceTimeBy(1_000)
         runCurrent()
-        assertEquals(HestiaReceiptPickerResults.Failed(R.string.hestia_receipt_rate_limited), harness.ui.picker?.results)
-        harness.store.closePicker()
+        // The picker closes; the receipt keeps the rate limit with Try again, and nothing links or saves.
+        assertNull(harness.ui.picker)
+        assertEquals(HestiaReceiptInboxIssue(R.string.hestia_receipt_rate_limited, reopens = true, blocksSave = true), harness.selection.issue)
         assertFalse(harness.selection.canSave)
+        assertFalse(harness.selection.canPickTransaction)
+        assertTrue(harness.selection.offersTransactionSearch)
+        harness.store.openPicker()
+        assertNull(harness.ui.picker)
         routes.evidence = { evidenceReply() }
         harness.store.reload()
         runCurrent()
         assertTrue(harness.selection.canSave)
+        assertTrue(harness.selection.canPickTransaction)
 
         // A rate-limited re-check after a pick keeps the receipt with Try again, which reads 0.74.0 again.
         val picked = EvidenceRoutes(
@@ -661,6 +667,8 @@ class HestiaReceiptEvidenceTest {
         pick.store.pickTransaction((requireNotNull(pick.ui.picker).results as HestiaReceiptPickerResults.Loaded).transactions.first())
         runCurrent()
         assertEquals(HestiaReceiptInboxIssue(R.string.hestia_receipt_rate_limited, reopens = true, blocksSave = true), pick.selection.issue)
+        assertNull(pick.ui.picker)
+        assertFalse(pick.selection.canPickTransaction)
         // Save waits: the receipt's candidates may be ones the evidence contract now suppresses.
         assertFalse(pick.selection.canSave)
         pick.store.save()
@@ -676,56 +684,7 @@ class HestiaReceiptEvidenceTest {
         assertEquals("0.74.0", picked.details().takeLast(2).first().contractVersion)
         assertNull(pick.selection.issue)
         assertTrue(pick.selection.canSave)
-    }
-
-    @Test
-    fun thePickersTryAgainReadsTheBlockedReceiptBeforeSearching() = runTest {
-        val routes = EvidenceRoutes(search = mutableListOf(
-            HestiaResponse(404, """{"error":"budget_receipt_not_found"}"""),
-            ReceiptTransactionFixtures.page(listOf(ReceiptTransactionFixtures.row(1)), null),
-        ))
-        val harness = Harness(this, routes)
-        harness.openFirst()
-        routes.evidence = { HestiaResponse(429) }
-        harness.store.openPicker()
-        harness.store.searchTransactions(HestiaReceiptTransactionQuery("fixture"))
-        advanceTimeBy(1_000)
-        runCurrent()
-        assertEquals(true, harness.selection.issue?.blocksSave)
-
-        // Rate limited again: the receipt and the picker stay blocked, and nothing is searched.
-        harness.store.retrySearch()
-        runCurrent()
-        assertEquals(HestiaReceiptPickerResults.Failed(R.string.hestia_receipt_rate_limited), harness.ui.picker?.results)
-        assertEquals(true, harness.selection.issue?.blocksSave)
-        assertEquals(1, routes.requests.count { it.path == HestiaReceiptTransactionSearchPath })
-
-        // Read again, then searched again: the rows can be tapped.
-        routes.evidence = { evidenceReply() }
-        val reads = routes.details().size
-        harness.store.retrySearch()
-        runCurrent()
-        assertEquals("0.74.0", routes.details()[reads].contractVersion)
-        assertNull(harness.selection.issue)
-        advanceTimeBy(1_000)
-        runCurrent()
-        val loaded = harness.ui.picker?.results as HestiaReceiptPickerResults.Loaded
-        assertTrue(requireNotNull(harness.ui.picker).canPick(loaded.transactions.single()))
-        assertTrue(harness.selection.canPickTransaction)
-
-        // A receipt that can no longer link a transaction closes the picker after the read.
-        val closing = EvidenceRoutes(search = mutableListOf(HestiaResponse(404, """{"error":"budget_receipt_not_found"}""")))
-        val closed = Harness(this, closing)
-        closed.openFirst()
-        closing.evidence = { HestiaResponse(429) }
-        closed.store.openPicker()
-        closed.store.searchTransactions(HestiaReceiptTransactionQuery("fixture"))
-        advanceTimeBy(1_000)
-        runCurrent()
-        closing.evidence = { evidenceReply(receipt = receiptJson(extra = mapOf("payment_method" to JsonPrimitive("cash")))) }
-        closed.store.retrySearch()
-        runCurrent()
-        assertNull(closed.ui.picker)
+        assertTrue(pick.selection.canPickTransaction)
     }
 
     @Test

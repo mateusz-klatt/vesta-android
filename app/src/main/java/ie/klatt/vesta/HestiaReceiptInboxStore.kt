@@ -184,9 +184,6 @@ internal class HestiaReceiptInboxStore(
     /** Retries the failed page with its cursor, or starts the search over once Hestia refused the cursor. */
     fun retrySearch() {
         val picker = mutableUi.value?.picker ?: return
-        val issue = mutableUi.value?.selection?.issue
-        // A receipt whose re-check was refused is read again first: until then nothing can be linked.
-        if (issue?.blocksSave == true && issue.reopens) return reread(searchAfter = picker.query)
         if (picker.pageFailure != null && !picker.restartsSearch) loadMoreTransactions() else searchTransactions(picker.query)
     }
 
@@ -293,13 +290,8 @@ internal class HestiaReceiptInboxStore(
                         // A rate-limited re-check says so, and the picker's Try again searches again.
                         when {
                             !current() -> Unit
-                            kind == HestiaReceiptInboxFailureKind.RateLimited -> {
-                                showSearchFailure(kind, paging = cursor != null)
-                                // Save waits for Try again, as the receipt's candidates may be stale.
-                                updateSelection(opened, id) {
-                                    it.copy(issue = HestiaReceiptInboxIssue(kind.toUi().message, reopens = true, blocksSave = true))
-                                }
-                            }
+                            // The picker closes: the receipt's Try again reads it again, and Save waits for that.
+                            kind == HestiaReceiptInboxFailureKind.RateLimited -> keepForReload(opened, id, kind)
                             else -> shown()
                         }
                     })
@@ -441,22 +433,14 @@ internal class HestiaReceiptInboxStore(
      * Reads the receipt again after a refused Save. What is shown stays until the read succeeds, so a
      * failed read never blocks a Save that was still possible.
      */
-    fun reload() = reread(searchAfter = null)
-
-    /**
-     * Reads the receipt again after an issue. From the picker, [searchAfter] keeps it open and searches
-     * again once the read succeeds; a refused read leaves its rows blocked with the failure shown.
-     */
-    private fun reread(searchAfter: HestiaReceiptTransactionQuery?) {
+    fun reload() {
         val opened = active?.takeIf(::isCurrent) ?: return
         val state = mutableUi.value ?: return
         val selected = state.selection?.takeIf { it.issue?.reopens == true && !it.saving && !it.reloading } ?: return
         val id = selected.summary.id
         detailJob?.cancel()
         cancelSearch()
-        val picker = state.picker?.takeIf { searchAfter != null }
-            ?.copy(results = HestiaReceiptPickerResults.Loading, loadingMore = false, pageFailure = null, canLoadMore = false)
-        mutableUi.value = state.copy(selection = selected.copy(reloading = true), picker = picker)
+        mutableUi.value = state.copy(selection = selected.copy(reloading = true), picker = null)
         detailJob = requests.launch {
             try {
                 val read = readSelection(opened, selected.summary)
@@ -466,24 +450,17 @@ internal class HestiaReceiptInboxStore(
                     HestiaReceiptInboxSelection(it.summary).withDetail(read.detail, canMatch)
                         .copy(evidenceSuggestion = read.suggestion)
                 }
-                if (searchAfter == null) return@launch
-                if (mutableUi.value?.selection?.canPickTransaction == true) searchTransactions(searchAfter)
-                else update(opened) { it.copy(picker = null) }
             } catch (failure: HestiaReceiptInboxFailure) {
                 when {
                     handleDenial(opened, failure) -> Unit
                     // Only Hestia's own not-found code removes it; a bare proxy 404 keeps it for a retry.
                     failure.kind == HestiaReceiptInboxFailureKind.ReceiptGone ->
                         leaveQueue(opened, id, notice = failure.kind.toUi().message)
-                    else -> {
-                        val message = failure.kind.toUi().message
-                        updateSelection(opened, id) {
-                            it.copy(reloading = false, issue = it.issue?.let { issue ->
-                                val limited = failure.kind == HestiaReceiptInboxFailureKind.RateLimited
-                                issue.copy(message = message, blocksSave = issue.blocksSave || limited)
-                            })
-                        }
-                        updatePicker { it.copy(results = HestiaReceiptPickerResults.Failed(message)) }
+                    else -> updateSelection(opened, id) {
+                        it.copy(reloading = false, issue = it.issue?.let { issue ->
+                            val limited = failure.kind == HestiaReceiptInboxFailureKind.RateLimited
+                            issue.copy(message = failure.kind.toUi().message, blocksSave = issue.blocksSave || limited)
+                        })
                     }
                 }
             }

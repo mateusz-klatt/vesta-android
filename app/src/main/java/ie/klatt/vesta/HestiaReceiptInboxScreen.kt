@@ -89,9 +89,12 @@ internal data class HestiaReceiptInboxSelection(
      * A stale receipt version waits for a reload, as Save does.
      */
     val canPickTransaction: Boolean
+        get() = offersTransactionSearch && !saving && !reloading && issue?.blocksSave != true
+
+    /** Whether Find another transaction… is shown; it is enabled only while [canPickTransaction]. */
+    val offersTransactionSearch: Boolean
         get() = currentDetail?.takeIf {
-            !saving && !reloading && issue?.blocksSave != true && canEdit && !hasUnknownKind &&
-                it.summary.kind == HestiaReceiptKind.Purchase &&
+            canEdit && !hasUnknownKind && it.summary.kind == HestiaReceiptKind.Purchase &&
                 it.summary.payment.canLink && it.confirmPlan is HestiaReceiptInboxConfirmPlan.Ready
         } != null
 
@@ -180,9 +183,7 @@ internal fun HestiaReceiptInboxScreen(
         if (selected == null) {
             ReceiptInboxQueue(state, onSelect, onRefresh, contentModifier)
         } else if (picker != null) {
-            // Rows are never shown as tappable while the receipt's issue blocks every link.
-            val blocked = selected.issue?.takeIf { it.blocksSave }?.message
-            HestiaReceiptTransactionPicker(picker.copy(blockedBy = blocked), review.picker, contentModifier)
+            HestiaReceiptTransactionPicker(picker, review.picker, contentModifier)
         } else {
             Box(contentModifier, contentAlignment = Alignment.Center) {
                 when {
@@ -370,8 +371,12 @@ private fun LazyListScope.receiptTransaction(
 
 /** iOS's way to search any bank transaction when the candidates are wrong. */
 private fun LazyListScope.receiptFindTransaction(selection: HestiaReceiptInboxSelection, onOpen: () -> Unit) {
-    if (selection.canPickTransaction) {
-        item { TextButton(onClick = onOpen) { Text(stringResource(R.string.hestia_receipt_picker_open)) } }
+    if (selection.offersTransactionSearch) {
+        item {
+            TextButton(onClick = onOpen, enabled = selection.canPickTransaction) {
+                Text(stringResource(R.string.hestia_receipt_picker_open))
+            }
+        }
     }
 }
 

@@ -60,14 +60,12 @@ internal data class HestiaReceiptPickerUi(
     val confirming: Boolean = false,
     /** Why Hestia refused the last tapped transaction. */
     val refusal: HestiaReceiptPickerRefusal? = null,
-    /** The receipt's issue that blocks every link until Try again reads the receipt, shown over the rows. */
-    @param:StringRes val blockedBy: Int? = null,
 ) {
     fun currencyMatches(transaction: HestiaReceiptSearchTransaction): Boolean = transaction.currency == receiptCurrency
 
     /** Like iOS, only an available row in the receipt's currency from the shown results is linked. */
     fun canPick(transaction: HestiaReceiptSearchTransaction): Boolean =
-        blockedBy == null && !loadingMore && !confirming && transaction.isLinkable && currencyMatches(transaction) &&
+        !loadingMore && !confirming && transaction.isLinkable && currencyMatches(transaction) &&
             (results as? HestiaReceiptPickerResults.Loaded)?.transactions?.any { it === transaction } == true
 }
 
@@ -137,15 +135,6 @@ internal fun HestiaReceiptTransactionPicker(
         if (picker.showsOptions) item { PickerOptions(query, actions.onSearch) }
         if (picker.confirming) item { PickerProgress(R.string.hestia_receipt_picker_linking) }
         picker.refusal?.let { item { PickerRefusal(it) } }
-        picker.blockedBy?.let { blocked ->
-            item {
-                Text(
-                    stringResource(blocked),
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
-        }
         pickerResults(picker, actions)
     }
 }
