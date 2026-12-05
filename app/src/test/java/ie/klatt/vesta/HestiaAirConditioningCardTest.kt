@@ -10,7 +10,10 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -126,25 +129,16 @@ class HestiaAirConditioningCardTest {
     }
 
     @Test
-    fun twoSetpointSliderMovesAFullStepForFractionalInput() {
+    fun twoSetpointsAreDiscreteChoicesInsteadOfASlider() {
         show(airConditioning(programs = mapOf("cool" to listOf(18, 26)), state = null))
-        val slider = compose.onNodeWithContentDescription("Air conditioning, Temperature")
 
-        slider.performSemanticsAction(SemanticsActions.SetProgress) { it(0.01f) }
-        compose.onNodeWithText("26°").assertIsDisplayed()
-        slider.performSemanticsAction(SemanticsActions.SetProgress) { it(0.99f) }
-        compose.onNodeWithText("18°").assertIsDisplayed()
-        slider.performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
-        compose.onNodeWithText("18°").assertIsDisplayed()
-    }
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)).assertDoesNotExist()
+        compose.onNode(hasText("18°") and hasClickAction()).assertIsSelected()
+        compose.onNode(hasText("26°") and hasClickAction()).performClick().assertIsSelected()
+        compose.onNode(hasText("18°") and hasClickAction()).assertIsNotSelected()
+        compose.onNodeWithText("Set").performClick()
 
-    @Test
-    fun sliderIndexRoundsForManySetpointsAndSnapsForTwo() {
-        assertEquals(2, airConditioningSliderIndex(1.6f, 0, 4))
-        assertEquals(3, airConditioningSliderIndex(9f, 0, 4))
-        assertEquals(1, airConditioningSliderIndex(0.01f, 0, 2))
-        assertEquals(0, airConditioningSliderIndex(0.99f, 1, 2))
-        assertEquals(1, airConditioningSliderIndex(1f, 1, 2))
+        assertEquals(listOf(HestiaIrCommand(File, "on_cool_26")), commands)
     }
 
     @Test

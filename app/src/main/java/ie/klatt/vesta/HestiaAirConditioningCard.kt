@@ -99,12 +99,27 @@ internal fun HestiaAirConditioningCard(
                 )
                 Text(temperatureLabel)
             }
-            if (temperatures.size > 1) {
+            if (temperatures.size == 2) {
+                // A two-stop continuous slider cannot step reliably by touch, keyboard and TalkBack alike.
+                SingleChoiceSegmentedButtonRow(
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "$title, $temperatureCaption" },
+                ) {
+                    temperatures.forEachIndexed { index, option ->
+                        SegmentedButton(
+                            selected = option == temperature,
+                            onClick = { selectedTemperature = option },
+                            shape = SegmentedButtonDefaults.itemShape(index, temperatures.size),
+                            enabled = enabled,
+                            label = { Text(formatTemperature(option.toDouble(), scale, locale), maxLines = 1) },
+                        )
+                    }
+                }
+            } else if (temperatures.size > 2) {
                 val index = temperatures.indexOf(temperature)
                 val tint = airConditioningTint(index, temperatures.lastIndex)
                 Slider(
                     value = index.toFloat(),
-                    onValueChange = { selectedTemperature = temperatures[airConditioningSliderIndex(it, index, temperatures.size)] },
+                    onValueChange = { selectedTemperature = temperatures[it.roundToInt().coerceIn(temperatures.indices)] },
                     valueRange = 0f..temperatures.lastIndex.toFloat(),
                     steps = temperatures.size - 2,
                     enabled = enabled,
@@ -128,17 +143,6 @@ internal fun HestiaAirConditioningCard(
             }
         }
     }
-}
-
-/**
- * Maps a slider value to an advertised setpoint index. Two setpoints leave the slider continuous, where an
- * accessibility or keyboard step moves only a fraction, so any move snaps to the other setpoint.
- */
-internal fun airConditioningSliderIndex(value: Float, current: Int, count: Int): Int = when {
-    count != 2 -> value.roundToInt().coerceIn(0, count - 1)
-    value > current -> 1
-    value < current -> 0
-    else -> current
 }
 
 /** Blue at the coldest advertised setpoint through red at the warmest, as on iOS. */
