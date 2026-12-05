@@ -99,11 +99,7 @@ class HestiaBudgetApiTest {
                     {"id":"fixture-too-large","color_hue":360},
                     {"id":"fixture-negative","color_hue":-1},
                     {"id":"fixture-text","color_hue":"45"},
-                    {"id":"fixture-fraction","color_hue":12.5},
-                    {"category_id":"fixture-monthly-key","color_hue":36},
-                    {"id":12,"color_hue":36},
-                    {"id":" ","color_hue":36},
-                    true
+                    {"id":"fixture-fraction","color_hue":12.5}
                 ]}
             """.trimIndent())
         })
@@ -121,10 +117,21 @@ class HestiaBudgetApiTest {
     @Test
     fun categoryCatalogRejectsInvalidEnvelopesAndDiscardsResponsesForStaleAccess() = runTest {
         val access = access()
-        val invalid = HestiaBudgetApi(HestiaTransport { HestiaResponse(200, """{"categories":null}""") })
-        assertEquals(HestiaBudgetFailureKind.InvalidResponse, fails<HestiaBudgetFailure> {
-            invalid.categoryCatalog(access) { true }
-        }.kind)
+        val valid = """{"id":"fixture-valid","name":"Fixture valid","color_hue":36}"""
+        for (body in listOf(
+            """{"categories":null}""",
+            """{"categories":[{}]}""",
+            """{"categories":[$valid,{"category_id":"fixture-monthly-key","color_hue":36}]}""",
+            """{"categories":[$valid,{"id":12,"color_hue":36}]}""",
+            """{"categories":[$valid,{"id":" ","color_hue":36}]}""",
+            """{"categories":[$valid,{"id":null}]}""",
+            """{"categories":[$valid,true]}""",
+        )) {
+            val invalid = HestiaBudgetApi(HestiaTransport { HestiaResponse(200, body) })
+            assertEquals(HestiaBudgetFailureKind.InvalidResponse, fails<HestiaBudgetFailure> {
+                invalid.categoryCatalog(access) { true }
+            }.kind)
+        }
 
         var current = true
         var requests = 0

@@ -162,11 +162,12 @@ private fun JsonObject.budgetMonthly(): HestiaBudgetMonthly {
     )
 }
 
+/** A row without a usable id fails the whole catalog; unknown fields and unusable optional hues are tolerated. */
 private fun JsonObject.budgetCategoryCatalog(): List<HestiaBudgetCategoryDefinition> {
     val categories = this["categories"] as? JsonArray ?: invalidBudget()
-    return categories.mapNotNull { row ->
-        val category = row as? JsonObject ?: return@mapNotNull null
-        val id = category.budgetText("id")?.takeUnless { it.isBlank() } ?: return@mapNotNull null
+    return categories.map { row ->
+        val category = row as? JsonObject ?: invalidBudget()
+        val id = category.budgetText("id")?.takeUnless { it.isBlank() } ?: invalidBudget()
         val hue = (category["color_hue"] as? JsonPrimitive)
             ?.takeUnless { it.isString }
             ?.intOrNull

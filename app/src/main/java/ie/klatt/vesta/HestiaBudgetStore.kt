@@ -143,11 +143,14 @@ internal class HestiaBudgetStore(
     }
 
     /**
-     * Loads the category catalog. A failure keeps any earlier catalog only as stale data for hues and
-     * marks the catalog as failed, so the screen never presents it as the complete category list.
+     * Loads the category catalog and publishes Loading until it settles. An earlier catalog stays only as
+     * stale data for hues, so the screen never presents a pending or failed catalog as complete. A request
+     * already in flight is kept rather than restarted.
      */
     private fun loadCategoryCatalog(opened: Active) {
-        catalogRequest?.cancel()
+        if (catalogRequest?.isActive == true) return
+        opened.catalogStatus = HestiaBudgetCatalogStatus.Loading
+        showCatalog(opened)
         catalogRequest = requests.launch {
             try {
                 val catalog = api.categoryCatalog(opened.apiAccess) { isCurrent(opened) }

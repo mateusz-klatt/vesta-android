@@ -363,6 +363,55 @@ class HestiaBudgetStoreTest {
         assertTrue(ui.analytics is HestiaBudgetAnalyticsContent.Loaded)
     }
 
+    @Test
+    fun aMalformedCatalogFailsAndARefreshShowsLoadingUntilItSettlesWithoutRestarting() = runTest {
+        var body = """{"categories":[{}]}"""
+        var gate: CompletableDeferred<Unit>? = null
+        var catalogCalls = 0
+        val store = analyticsStore(catalog = {
+            catalogCalls++
+            gate?.await()
+            HestiaResponse(200, body)
+        })
+        fun ui() = requireNotNull(store.ui.value)
+        fun hue() = (ui().content as HestiaBudgetContent.Loaded).monthly.categories.single().colorHue
+
+        store.open()
+        runCurrent()
+        assertEquals(
+            HestiaBudgetCatalogStatus.Failed(HestiaBudgetContent.Failed(R.string.hestia_invalid_response)),
+            ui().catalogStatus,
+        )
+        assertTrue(ui().catalog.isEmpty())
+
+        body = CatalogReply
+        gate = CompletableDeferred()
+        store.refresh()
+        runCurrent()
+        assertEquals(HestiaBudgetCatalogStatus.Loading, ui().catalogStatus)
+        store.refresh()
+        runCurrent()
+        assertEquals(HestiaBudgetCatalogStatus.Loading, ui().catalogStatus)
+        assertEquals(2, catalogCalls)
+        requireNotNull(gate).complete(Unit)
+        runCurrent()
+        assertEquals(HestiaBudgetCatalogStatus.Loaded, ui().catalogStatus)
+        assertEquals(30, hue())
+
+        gate = CompletableDeferred()
+        store.refresh()
+        runCurrent()
+        assertEquals(HestiaBudgetCatalogStatus.Loading, ui().catalogStatus)
+        assertEquals(listOf("fixture-category"), ui().catalog.map { it.id })
+        assertEquals(30, hue())
+        body = """{"categories":[{"id":"fixture-category","name":"Fixture category","color_hue":90}]}"""
+        requireNotNull(gate).complete(Unit)
+        runCurrent()
+        assertEquals(HestiaBudgetCatalogStatus.Loaded, ui().catalogStatus)
+        assertEquals(90, hue())
+        assertEquals(3, catalogCalls)
+    }
+
     private fun TestScope.analyticsStore(
         onDenied: () -> Unit = {},
         catalog: suspend () -> HestiaResponse = { HestiaResponse(200, CatalogReply) },
