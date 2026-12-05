@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">Tìm giao dịch khác…</string>
+    <string name="hestia_receipt_picker_title">Giao dịch ngân hàng</string>
+    <string name="hestia_receipt_picker_search">Tìm theo số tiền hoặc văn bản</string>
+    <string name="hestia_receipt_picker_sort">Sắp xếp</string>
+    <string name="hestia_receipt_picker_closest_date">Ngày gần nhất</string>
+    <string name="hestia_receipt_picker_closest_amount">Số tiền gần nhất</string>
+    <string name="hestia_receipt_picker_show_linked">Hiện giao dịch đã liên kết</string>
+    <string name="hestia_receipt_picker_searching">Đang tìm giao dịch…</string>
+    <string name="hestia_receipt_picker_empty">Chưa có giao dịch</string>
+    <string name="hestia_receipt_picker_failed">Không thể tìm kiếm giao dịch</string>
+    <string name="hestia_receipt_picker_load_more">Tải thêm</string>
+    <string name="hestia_receipt_picker_cancel">Hủy</string>
+    <string name="hestia_receipt_picker_linked_receipt">Đã liên kết với biên lai</string>
+    <string name="hestia_receipt_picker_reserved_group">Dành riêng cho một nhóm biên lai</string>
+    <string name="hestia_receipt_picker_transfer">Một phần của giao dịch chuyển tiền</string>
+    <string name="hestia_receipt_picker_currency_differs">Đơn vị tiền tệ của giao dịch khác với trên biên lai</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s ngày</string>
+</resources>

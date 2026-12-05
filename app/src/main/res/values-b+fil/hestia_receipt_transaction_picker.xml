@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">Maghanap ng ibang transaksyon…</string>
+    <string name="hestia_receipt_picker_title">Transaksyon sa bangko</string>
+    <string name="hestia_receipt_picker_search">Maghanap gamit ang halaga o teksto</string>
+    <string name="hestia_receipt_picker_sort">Pagkakasunod-sunod</string>
+    <string name="hestia_receipt_picker_closest_date">Pinakamalapit na petsa</string>
+    <string name="hestia_receipt_picker_closest_amount">Pinakamalapit na halaga</string>
+    <string name="hestia_receipt_picker_show_linked">Ipakita ang mga naka-link na transaksyon</string>
+    <string name="hestia_receipt_picker_searching">Naghahanap ng mga transaksyon…</string>
+    <string name="hestia_receipt_picker_empty">Walang transaksyon</string>
+    <string name="hestia_receipt_picker_failed">Hindi mahanap ang mga transaksyon</string>
+    <string name="hestia_receipt_picker_load_more">Mag-load pa</string>
+    <string name="hestia_receipt_picker_cancel">Kanselahin</string>
+    <string name="hestia_receipt_picker_linked_receipt">Naka-link sa isang resibo</string>
+    <string name="hestia_receipt_picker_reserved_group">Nakalaan para sa isang grupo ng mga resibo</string>
+    <string name="hestia_receipt_picker_transfer">Bahagi ng paglilipat ng pera</string>
+    <string name="hestia_receipt_picker_currency_differs">Iba ang salapi ng transaksyon sa nasa resibo</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s araw</string>
+</resources>

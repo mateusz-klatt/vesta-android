@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">查找其他交易…</string>
+    <string name="hestia_receipt_picker_title">银行交易</string>
+    <string name="hestia_receipt_picker_search">按金额或文字搜索</string>
+    <string name="hestia_receipt_picker_sort">排序</string>
+    <string name="hestia_receipt_picker_closest_date">最接近的日期</string>
+    <string name="hestia_receipt_picker_closest_amount">最接近的金额</string>
+    <string name="hestia_receipt_picker_show_linked">显示已关联的交易</string>
+    <string name="hestia_receipt_picker_searching">正在搜索交易…</string>
+    <string name="hestia_receipt_picker_empty">无交易</string>
+    <string name="hestia_receipt_picker_failed">无法搜索交易</string>
+    <string name="hestia_receipt_picker_load_more">加载更多</string>
+    <string name="hestia_receipt_picker_cancel">取消</string>
+    <string name="hestia_receipt_picker_linked_receipt">已关联到小票</string>
+    <string name="hestia_receipt_picker_reserved_group">已为一组小票保留</string>
+    <string name="hestia_receipt_picker_transfer">转账的一部分</string>
+    <string name="hestia_receipt_picker_currency_differs">交易币种与收据币种不同</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s 天</string>
+</resources>

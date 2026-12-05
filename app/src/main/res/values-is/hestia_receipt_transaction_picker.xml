@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">Finna aðra færslu…</string>
+    <string name="hestia_receipt_picker_title">Bankafærsla</string>
+    <string name="hestia_receipt_picker_search">Leita eftir upphæð eða texta</string>
+    <string name="hestia_receipt_picker_sort">Röðun</string>
+    <string name="hestia_receipt_picker_closest_date">Næsta dagsetning</string>
+    <string name="hestia_receipt_picker_closest_amount">Næsta upphæð</string>
+    <string name="hestia_receipt_picker_show_linked">Sýna tengdar færslur</string>
+    <string name="hestia_receipt_picker_searching">Leita að færslum…</string>
+    <string name="hestia_receipt_picker_empty">Engar færslur</string>
+    <string name="hestia_receipt_picker_failed">Ekki tókst að leita að færslum</string>
+    <string name="hestia_receipt_picker_load_more">Hlaða fleiri</string>
+    <string name="hestia_receipt_picker_cancel">Hætta við</string>
+    <string name="hestia_receipt_picker_linked_receipt">Tengd kvittun</string>
+    <string name="hestia_receipt_picker_reserved_group">Frátekin fyrir kvittanahóp</string>
+    <string name="hestia_receipt_picker_transfer">Hluti af millifærslu</string>
+    <string name="hestia_receipt_picker_currency_differs">Gjaldmiðill færslunnar er annar en á kvittuninni</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s d.</string>
+</resources>

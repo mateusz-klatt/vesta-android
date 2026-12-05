@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">Cari transaksi lain…</string>
+    <string name="hestia_receipt_picker_title">Transaksi bank</string>
+    <string name="hestia_receipt_picker_search">Cari mengikut amaun atau teks</string>
+    <string name="hestia_receipt_picker_sort">Susun</string>
+    <string name="hestia_receipt_picker_closest_date">Tarikh terdekat</string>
+    <string name="hestia_receipt_picker_closest_amount">Amaun terdekat</string>
+    <string name="hestia_receipt_picker_show_linked">Tunjukkan urus niaga yang dipautkan</string>
+    <string name="hestia_receipt_picker_searching">Mencari transaksi…</string>
+    <string name="hestia_receipt_picker_empty">Tiada transaksi</string>
+    <string name="hestia_receipt_picker_failed">Carian transaksi gagal</string>
+    <string name="hestia_receipt_picker_load_more">Muat lagi</string>
+    <string name="hestia_receipt_picker_cancel">Batal</string>
+    <string name="hestia_receipt_picker_linked_receipt">Dipautkan kepada resit</string>
+    <string name="hestia_receipt_picker_reserved_group">Dikhaskan untuk kumpulan resit</string>
+    <string name="hestia_receipt_picker_transfer">Sebahagian daripada pindahan</string>
+    <string name="hestia_receipt_picker_currency_differs">Mata wang transaksi berbeza daripada mata wang resit</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s hari</string>
+</resources>

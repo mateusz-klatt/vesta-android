@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">Βρες άλλη συναλλαγή…</string>
+    <string name="hestia_receipt_picker_title">Τραπεζική συναλλαγή</string>
+    <string name="hestia_receipt_picker_search">Αναζήτηση με ποσό ή κείμενο</string>
+    <string name="hestia_receipt_picker_sort">Ταξινόμηση</string>
+    <string name="hestia_receipt_picker_closest_date">Πλησιέστερη ημερομηνία</string>
+    <string name="hestia_receipt_picker_closest_amount">Πλησιέστερο ποσό</string>
+    <string name="hestia_receipt_picker_show_linked">Εμφάνιση συνδεδεμένων συναλλαγών</string>
+    <string name="hestia_receipt_picker_searching">Αναζήτηση συναλλαγών…</string>
+    <string name="hestia_receipt_picker_empty">Δεν υπάρχουν συναλλαγές</string>
+    <string name="hestia_receipt_picker_failed">Η αναζήτηση συναλλαγών απέτυχε</string>
+    <string name="hestia_receipt_picker_load_more">Φόρτωση περισσότερων</string>
+    <string name="hestia_receipt_picker_cancel">Ακύρωση</string>
+    <string name="hestia_receipt_picker_linked_receipt">Συνδεδεμένη με απόδειξη</string>
+    <string name="hestia_receipt_picker_reserved_group">Δεσμευμένη για ομάδα αποδείξεων</string>
+    <string name="hestia_receipt_picker_transfer">Μέρος μεταφοράς χρημάτων</string>
+    <string name="hestia_receipt_picker_currency_differs">Το νόμισμα διαφέρει από εκείνο της απόδειξης</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s ημ.</string>
+</resources>

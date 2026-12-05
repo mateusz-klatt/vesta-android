@@ -84,7 +84,8 @@ internal class HttpsHestiaTransport(
             request.path == HestiaDeviceSelfRevokePath && request.query.isEmpty() && request.bearerToken != null
         val captureReceiptReadError = request.bearerToken != null && request.contractVersion != null &&
             (request.method == "POST" && request.path == "/api/budget/receipts/list" ||
-                request.method == "GET" && request.path == "/api/budget/receipts/detail")
+                request.method == "GET" && request.path == "/api/budget/receipts/detail" ||
+                request.method == "POST" && request.path == HestiaReceiptTransactionSearchPath)
         val receiptWrite = request.method == "POST" && request.query.isEmpty() && request.bearerToken != null &&
             request.body != null
         val captureReceiptDeleteError = receiptWrite && request.path == "/api/budget/receipts/delete"

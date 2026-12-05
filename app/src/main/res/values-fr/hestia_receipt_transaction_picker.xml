@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">Rechercher une autre transaction…</string>
+    <string name="hestia_receipt_picker_title">Transaction bancaire</string>
+    <string name="hestia_receipt_picker_search">Rechercher par montant ou par texte</string>
+    <string name="hestia_receipt_picker_sort">Tri</string>
+    <string name="hestia_receipt_picker_closest_date">Date la plus proche</string>
+    <string name="hestia_receipt_picker_closest_amount">Montant le plus proche</string>
+    <string name="hestia_receipt_picker_show_linked">Afficher les transactions associées</string>
+    <string name="hestia_receipt_picker_searching">Recherche de transactions…</string>
+    <string name="hestia_receipt_picker_empty">Aucune transaction</string>
+    <string name="hestia_receipt_picker_failed">Impossible de rechercher les transactions</string>
+    <string name="hestia_receipt_picker_load_more">Charger plus</string>
+    <string name="hestia_receipt_picker_cancel">Annuler</string>
+    <string name="hestia_receipt_picker_linked_receipt">Associée à un reçu</string>
+    <string name="hestia_receipt_picker_reserved_group">Réservée à un groupe de reçus</string>
+    <string name="hestia_receipt_picker_transfer">Fait partie d’un virement</string>
+    <string name="hestia_receipt_picker_currency_differs">La devise diffère de celle du reçu</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s j</string>
+</resources>

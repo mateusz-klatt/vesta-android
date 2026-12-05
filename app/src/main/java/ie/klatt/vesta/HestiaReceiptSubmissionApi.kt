@@ -103,6 +103,10 @@ internal class HestiaReceiptConfirmation(
 
     /** The confirm body for one stored receipt version. A null [link] saves the receipt without one. */
     internal fun encode(receiptId: String, expectedVersion: Int, link: HestiaReceiptCandidate?): JsonObject =
+        encode(receiptId, expectedVersion, link?.encode())
+
+    /** The confirm body with an encoded [link], a candidate's or a picked transaction's. */
+    internal fun encode(receiptId: String, expectedVersion: Int, link: JsonObject?): JsonObject =
         buildJsonObject {
             put("receipt_id", receiptId)
             put("expected_version", expectedVersion)
@@ -112,7 +116,7 @@ internal class HestiaReceiptConfirmation(
             put("total_amount", totalAmount)
             put("currency", currency)
             put("payment_method", payment.wireValue)
-            put("link", link?.encode() ?: JsonNull)
+            put("link", link ?: JsonNull)
             shopName?.let { put("raw_shop_name", it) }
             taxNumber?.let { put("raw_nip", it) }
             lines?.let { put("lines", JsonArray(it.map(HestiaReceiptLineEdit::encode))) }

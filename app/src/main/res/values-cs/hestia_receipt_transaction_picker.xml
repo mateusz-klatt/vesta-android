@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">Najít jinou transakci…</string>
+    <string name="hestia_receipt_picker_title">Bankovní transakce</string>
+    <string name="hestia_receipt_picker_search">Hledat podle částky nebo textu</string>
+    <string name="hestia_receipt_picker_sort">Řazení</string>
+    <string name="hestia_receipt_picker_closest_date">Nejbližší datum</string>
+    <string name="hestia_receipt_picker_closest_amount">Nejbližší částka</string>
+    <string name="hestia_receipt_picker_show_linked">Zobrazit propojené transakce</string>
+    <string name="hestia_receipt_picker_searching">Hledání transakcí…</string>
+    <string name="hestia_receipt_picker_empty">Žádné transakce</string>
+    <string name="hestia_receipt_picker_failed">Transakce se nepodařilo vyhledat</string>
+    <string name="hestia_receipt_picker_load_more">Načíst další</string>
+    <string name="hestia_receipt_picker_cancel">Zrušit</string>
+    <string name="hestia_receipt_picker_linked_receipt">Propojeno s účtenkou</string>
+    <string name="hestia_receipt_picker_reserved_group">Vyhrazeno pro skupinu účtenek</string>
+    <string name="hestia_receipt_picker_transfer">Součást převodu</string>
+    <string name="hestia_receipt_picker_currency_differs">Měna transakce se liší od měny účtenky</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s d</string>
+</resources>

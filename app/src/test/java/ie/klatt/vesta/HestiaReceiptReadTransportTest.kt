@@ -25,6 +25,7 @@ class HestiaReceiptReadTransportTest {
         val requests = listOf(
             HestiaRequest(origin, "POST", listPath, "hdt_fixture", body = "{}", contractVersion = "0.65.0"),
             HestiaRequest(origin, "GET", detailPath, "hdt_fixture", contractVersion = "0.65.0"),
+            HestiaRequest(origin, "POST", HestiaReceiptTransactionSearchPath, "hdt_fixture", body = "{}", contractVersion = "0.65.0"),
         )
         requests.forEach { request ->
             val response = client.execute(request)

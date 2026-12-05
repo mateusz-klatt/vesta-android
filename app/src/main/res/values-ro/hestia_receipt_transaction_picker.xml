@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">Caută altă tranzacție…</string>
+    <string name="hestia_receipt_picker_title">Tranzacție bancară</string>
+    <string name="hestia_receipt_picker_search">Caută după sumă sau text</string>
+    <string name="hestia_receipt_picker_sort">Sortare</string>
+    <string name="hestia_receipt_picker_closest_date">Data cea mai apropiată</string>
+    <string name="hestia_receipt_picker_closest_amount">Suma cea mai apropiată</string>
+    <string name="hestia_receipt_picker_show_linked">Afișează tranzacțiile asociate</string>
+    <string name="hestia_receipt_picker_searching">Se caută tranzacții…</string>
+    <string name="hestia_receipt_picker_empty">Fără tranzacții</string>
+    <string name="hestia_receipt_picker_failed">Tranzacțiile nu au putut fi căutate</string>
+    <string name="hestia_receipt_picker_load_more">Încarcă mai multe</string>
+    <string name="hestia_receipt_picker_cancel">Anulează</string>
+    <string name="hestia_receipt_picker_linked_receipt">Asociată unui bon</string>
+    <string name="hestia_receipt_picker_reserved_group">Rezervată pentru un grup de bonuri</string>
+    <string name="hestia_receipt_picker_transfer">Parte a unui transfer</string>
+    <string name="hestia_receipt_picker_currency_differs">Moneda tranzacției diferă de cea a bonului</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s z</string>
+</resources>

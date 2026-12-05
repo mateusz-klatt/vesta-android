@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">ค้นหาธุรกรรมอื่น…</string>
+    <string name="hestia_receipt_picker_title">ธุรกรรมธนาคาร</string>
+    <string name="hestia_receipt_picker_search">ค้นหาด้วยจำนวนเงินหรือข้อความ</string>
+    <string name="hestia_receipt_picker_sort">จัดเรียง</string>
+    <string name="hestia_receipt_picker_closest_date">วันที่ใกล้ที่สุด</string>
+    <string name="hestia_receipt_picker_closest_amount">ยอดเงินใกล้เคียงที่สุด</string>
+    <string name="hestia_receipt_picker_show_linked">แสดงรายการที่เชื่อมโยงแล้ว</string>
+    <string name="hestia_receipt_picker_searching">กำลังค้นหาธุรกรรม…</string>
+    <string name="hestia_receipt_picker_empty">ไม่มีธุรกรรม</string>
+    <string name="hestia_receipt_picker_failed">ไม่สามารถค้นหาธุรกรรมได้</string>
+    <string name="hestia_receipt_picker_load_more">โหลดเพิ่ม</string>
+    <string name="hestia_receipt_picker_cancel">ยกเลิก</string>
+    <string name="hestia_receipt_picker_linked_receipt">เชื่อมโยงกับใบเสร็จแล้ว</string>
+    <string name="hestia_receipt_picker_reserved_group">กันไว้สำหรับกลุ่มใบเสร็จ</string>
+    <string name="hestia_receipt_picker_transfer">ส่วนหนึ่งของการโอนเงิน</string>
+    <string name="hestia_receipt_picker_currency_differs">สกุลเงินของธุรกรรมต่างจากสกุลเงินในใบเสร็จ</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s วัน</string>
+</resources>

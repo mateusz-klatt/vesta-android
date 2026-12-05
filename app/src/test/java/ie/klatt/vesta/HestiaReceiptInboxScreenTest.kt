@@ -220,7 +220,7 @@ class HestiaReceiptInboxScreenTest {
         assertEquals(2, editable.candidates.size)
         val state = mutableStateOf(HestiaReceiptInboxUi(selection = editable, showsMatching = true))
         var reloads = 0
-        val review = HestiaReceiptInboxReviewActions({}, {}) { reloads++ }
+        val review = HestiaReceiptInboxReviewActions({}, {}, { reloads++ })
         compose.setContent {
             MaterialTheme {
                 HestiaReceiptInboxScreen(state.value, {}, {}, {}, {}, {}, review)

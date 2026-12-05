@@ -124,21 +124,118 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
         require(link?.isLinkable != false) { "Conflicting FX evidence cannot be linked" }
         val receipt = detail.summary
         val version = requireNotNull(receipt.version) { "Receipt has no stored version" }
-        val body = fields.encode(receipt.id, version, link).toString()
-        require(body.encodeToByteArray().size <= HestiaReceiptSubmissionApi.MaxConfirmBodyBytes) {
-            "Receipt request exceeds the byte limit"
-        }
+        val body = confirmBody(fields, receipt.id, version, link?.encode())
         // Confirm always offers the current contract first, whichever contract the detail was read on.
         val document = try {
-            confirm(scope, body, HestiaReceiptInboxContract.Fx, link != null, isCurrent)
+            confirm(scope, body, HestiaReceiptInboxContract.Fx.version, link != null, isCurrent)
         } catch (failure: HestiaReceiptInboxFailure) {
             if (failure.kind != HestiaReceiptInboxFailureKind.UnsupportedContract) throw failure
             // An older contract cannot consume a token issued for FX evidence.
             if (link?.fx != null) throw HestiaReceiptInboxFailure(HestiaReceiptInboxFailureKind.LinkStale)
-            confirm(scope, body, HestiaReceiptInboxContract.Legacy, link != null, isCurrent)
+            confirm(scope, body, HestiaReceiptInboxContract.Legacy.version, link != null, isCurrent)
         }
+        return savedSummary(document, receipt.id, version)
+    }
+
+    /**
+     * Confirms an imported receipt as its [detail] stored it, linking a [transaction] the owner picked
+     * from the transaction search. Like iOS, a manual link is sent on the search contract 0.71.0 only.
+     */
+    suspend fun confirm(
+        scope: HestiaReceiptInboxScope,
+        detail: HestiaReceiptInboxDetail,
+        fields: HestiaReceiptConfirmation,
+        transaction: HestiaReceiptSearchTransaction,
+        isCurrent: () -> Boolean,
+    ): HestiaReceiptInboxSummary {
+        requireCurrent(isCurrent)
+        require(scope.canMatch && transaction.isLinkable && fields.payment.canLink) { "This transaction cannot be linked" }
+        val receipt = detail.summary
+        val version = requireNotNull(receipt.version) { "Receipt has no stored version" }
+        val body = confirmBody(fields, receipt.id, version, transaction.encodeLink())
+        val document = confirm(scope, body, HestiaReceiptTransactionSearchContract.Search.version, true, isCurrent)
+        return savedSummary(document, receipt.id, version)
+    }
+
+    /**
+     * Asks Hestia which device transaction search it offers, newest first, like iOS. A failed or
+     * missing advertisement offers none.
+     */
+    suspend fun transactionSearch(
+        scope: HestiaReceiptInboxScope,
+        isCurrent: () -> Boolean,
+    ): HestiaReceiptTransactionSearchContract? {
+        if (!scope.canReview || !scope.canMatch) return null
+        for (contract in TransactionSearchContracts) {
+            requireCurrent(isCurrent)
+            val response = try {
+                transport.execute(HestiaRequest(scope.origin, "GET", FeaturesPath, contractVersion = contract.version))
+            } catch (_: HestiaFailure) {
+                null
+            }
+            requireCurrent(isCurrent)
+            val document = try {
+                response?.json()
+            } catch (_: HestiaFailure) {
+                null
+            } ?: return null
+            // Hestia omits the flag for a contract it does not know. False is definitive.
+            when (document["receipt_device_transaction_search"]) {
+                null -> continue
+                JsonPrimitive(true) -> return contract
+                else -> return null
+            }
+        }
+        return null
+    }
+
+    /** One page of the device transaction search for [receiptId]. */
+    suspend fun searchTransactions(
+        scope: HestiaReceiptInboxScope,
+        receiptId: String,
+        query: HestiaReceiptTransactionQuery,
+        contract: HestiaReceiptTransactionSearchContract,
+        cursor: String?,
+        isCurrent: () -> Boolean,
+    ): HestiaReceiptTransactionPage {
+        requireCurrent(isCurrent)
+        if (!scope.canMatch) throw HestiaReceiptInboxFailure(HestiaReceiptInboxFailureKind.Forbidden)
+        if (!ReceiptId.matches(receiptId)) invalidReceiptResponse()
+        val document = execute(
+            scope,
+            HestiaRequest(
+                origin = scope.origin,
+                method = "POST",
+                path = HestiaReceiptTransactionSearchPath,
+                bearerToken = scope.deviceBearer,
+                body = query.encode(receiptId, contract, cursor).toString(),
+                contractVersion = contract.version,
+            ),
+            isCurrent,
+        )
+        val rows = document["items"] as? JsonArray ?: invalidReceiptResponse()
+        val next = when (val value = document["next_cursor"]) {
+            JsonNull -> null
+            is JsonPrimitive -> {
+                if (!value.isString || value.content.length > MaxCursorLength) invalidReceiptResponse()
+                value.content.takeIf { it.isNotEmpty() && it != cursor }
+            }
+            else -> invalidReceiptResponse()
+        }
+        return HestiaReceiptTransactionPage(HestiaReceiptSearchTransaction.decodeAll(rows), next)
+    }
+
+    private fun confirmBody(fields: HestiaReceiptConfirmation, receiptId: String, version: Int, link: JsonObject?): String {
+        val body = fields.encode(receiptId, version, link).toString()
+        require(body.encodeToByteArray().size <= HestiaReceiptSubmissionApi.MaxConfirmBodyBytes) {
+            "Receipt request exceeds the byte limit"
+        }
+        return body
+    }
+
+    private fun savedSummary(document: JsonObject, receiptId: String, version: Int): HestiaReceiptInboxSummary {
         val saved = (document["receipt"] as? JsonObject)?.receiptSummary()
-        if (document["ok"] != JsonPrimitive(true) || saved == null || saved.id != receipt.id ||
+        if (document["ok"] != JsonPrimitive(true) || saved == null || saved.id != receiptId ||
             (saved.version ?: 0) <= version
         ) {
             throw HestiaReceiptInboxFailure(HestiaReceiptInboxFailureKind.InvalidResponse)
@@ -149,7 +246,7 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
     private suspend fun confirm(
         scope: HestiaReceiptInboxScope,
         body: String,
-        contract: HestiaReceiptInboxContract,
+        contractVersion: String,
         linking: Boolean,
         isCurrent: () -> Boolean,
     ): JsonObject = execute(
@@ -160,7 +257,7 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
             path = ReceiptConfirmPath,
             bearerToken = scope.deviceBearer,
             body = body,
-            contractVersion = contract.version,
+            contractVersion = contractVersion,
         ),
         isCurrent,
     ) { confirmFailure(linking) }
@@ -271,6 +368,11 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
 private const val ReceiptListPath = "/api/budget/receipts/list"
 private const val ReceiptDetailPath = "/api/budget/receipts/detail"
 private const val ReceiptConfirmPath = "/api/budget/receipts/confirm"
+private const val FeaturesPath = "/api/auth/features"
+private val TransactionSearchContracts = listOf(
+    HestiaReceiptTransactionSearchContract.Picker,
+    HestiaReceiptTransactionSearchContract.Search,
+)
 private const val MultiStatusContract = "0.65.0"
 private const val ContractInvalid = "budget_receipt_contract_version_invalid"
 private const val VersionConflict = "budget_receipt_conflict"

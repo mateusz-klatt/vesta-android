@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">尋找其他交易…</string>
+    <string name="hestia_receipt_picker_title">銀行交易</string>
+    <string name="hestia_receipt_picker_search">依金額或文字搜尋</string>
+    <string name="hestia_receipt_picker_sort">排序</string>
+    <string name="hestia_receipt_picker_closest_date">最接近的日期</string>
+    <string name="hestia_receipt_picker_closest_amount">最接近的金額</string>
+    <string name="hestia_receipt_picker_show_linked">顯示已關聯的交易</string>
+    <string name="hestia_receipt_picker_searching">正在搜尋交易…</string>
+    <string name="hestia_receipt_picker_empty">無交易</string>
+    <string name="hestia_receipt_picker_failed">無法搜尋交易</string>
+    <string name="hestia_receipt_picker_load_more">載入更多</string>
+    <string name="hestia_receipt_picker_cancel">取消</string>
+    <string name="hestia_receipt_picker_linked_receipt">已關聯至收據</string>
+    <string name="hestia_receipt_picker_reserved_group">已為一組收據保留</string>
+    <string name="hestia_receipt_picker_transfer">轉帳的一部分</string>
+    <string name="hestia_receipt_picker_currency_differs">交易幣別與收據幣別不同</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s 天</string>
+</resources>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">다른 거래 찾기…</string>
+    <string name="hestia_receipt_picker_title">은행 거래</string>
+    <string name="hestia_receipt_picker_search">금액 또는 텍스트로 검색</string>
+    <string name="hestia_receipt_picker_sort">정렬</string>
+    <string name="hestia_receipt_picker_closest_date">날짜가 가까운 순</string>
+    <string name="hestia_receipt_picker_closest_amount">금액이 가까운 순</string>
+    <string name="hestia_receipt_picker_show_linked">연결된 거래 표시</string>
+    <string name="hestia_receipt_picker_searching">거래 검색 중…</string>
+    <string name="hestia_receipt_picker_empty">거래 없음</string>
+    <string name="hestia_receipt_picker_failed">거래를 검색하지 못했습니다</string>
+    <string name="hestia_receipt_picker_load_more">더 불러오기</string>
+    <string name="hestia_receipt_picker_cancel">취소</string>
+    <string name="hestia_receipt_picker_linked_receipt">영수증에 연결됨</string>
+    <string name="hestia_receipt_picker_reserved_group">영수증 그룹에 예약됨</string>
+    <string name="hestia_receipt_picker_transfer">이체의 일부</string>
+    <string name="hestia_receipt_picker_currency_differs">거래의 통화가 영수증의 통화와 다릅니다</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s일</string>
+</resources>

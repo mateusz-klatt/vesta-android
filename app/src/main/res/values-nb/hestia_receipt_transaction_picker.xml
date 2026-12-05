@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">Finn en annen transaksjon…</string>
+    <string name="hestia_receipt_picker_title">Banktransaksjon</string>
+    <string name="hestia_receipt_picker_search">Søk etter beløp eller tekst</string>
+    <string name="hestia_receipt_picker_sort">Sortering</string>
+    <string name="hestia_receipt_picker_closest_date">Nærmeste dato</string>
+    <string name="hestia_receipt_picker_closest_amount">Nærmeste beløp</string>
+    <string name="hestia_receipt_picker_show_linked">Vis tilknyttede transaksjoner</string>
+    <string name="hestia_receipt_picker_searching">Søker etter transaksjoner…</string>
+    <string name="hestia_receipt_picker_empty">Ingen transaksjoner</string>
+    <string name="hestia_receipt_picker_failed">Kunne ikke søke etter transaksjoner</string>
+    <string name="hestia_receipt_picker_load_more">Last inn flere</string>
+    <string name="hestia_receipt_picker_cancel">Avbryt</string>
+    <string name="hestia_receipt_picker_linked_receipt">Knyttet til en kvittering</string>
+    <string name="hestia_receipt_picker_reserved_group">Reservert for en kvitteringsgruppe</string>
+    <string name="hestia_receipt_picker_transfer">Del av en overføring</string>
+    <string name="hestia_receipt_picker_currency_differs">Transaksjonsvalutaen er en annen enn på kvitteringen</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s d</string>
+</resources>

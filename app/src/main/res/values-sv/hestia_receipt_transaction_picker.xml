@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">Hitta en annan transaktion…</string>
+    <string name="hestia_receipt_picker_title">Banktransaktion</string>
+    <string name="hestia_receipt_picker_search">Sök efter belopp eller text</string>
+    <string name="hestia_receipt_picker_sort">Sortering</string>
+    <string name="hestia_receipt_picker_closest_date">Närmaste datum</string>
+    <string name="hestia_receipt_picker_closest_amount">Närmaste belopp</string>
+    <string name="hestia_receipt_picker_show_linked">Visa länkade transaktioner</string>
+    <string name="hestia_receipt_picker_searching">Söker efter transaktioner…</string>
+    <string name="hestia_receipt_picker_empty">Inga transaktioner</string>
+    <string name="hestia_receipt_picker_failed">Det gick inte att söka efter transaktioner</string>
+    <string name="hestia_receipt_picker_load_more">Läs in fler</string>
+    <string name="hestia_receipt_picker_cancel">Avbryt</string>
+    <string name="hestia_receipt_picker_linked_receipt">Länkad till ett kvitto</string>
+    <string name="hestia_receipt_picker_reserved_group">Reserverad för en kvittogrupp</string>
+    <string name="hestia_receipt_picker_transfer">Del av en överföring</string>
+    <string name="hestia_receipt_picker_currency_differs">Transaktionens valuta skiljer sig från kvittots</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s d</string>
+</resources>

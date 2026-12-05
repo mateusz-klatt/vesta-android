@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">تراکنش دیگری پیدا کنید…</string>
+    <string name="hestia_receipt_picker_title">تراکنش بانکی</string>
+    <string name="hestia_receipt_picker_search">جست‌وجو بر اساس مبلغ یا متن</string>
+    <string name="hestia_receipt_picker_sort">مرتب‌سازی</string>
+    <string name="hestia_receipt_picker_closest_date">نزدیک‌ترین تاریخ</string>
+    <string name="hestia_receipt_picker_closest_amount">نزدیک‌ترین مبلغ</string>
+    <string name="hestia_receipt_picker_show_linked">نمایش تراکنش‌های پیوندخورده</string>
+    <string name="hestia_receipt_picker_searching">در حال جست‌وجوی تراکنش‌ها…</string>
+    <string name="hestia_receipt_picker_empty">بدون تراکنش</string>
+    <string name="hestia_receipt_picker_failed">جست‌وجوی تراکنش‌ها ممکن نبود</string>
+    <string name="hestia_receipt_picker_load_more">بارگذاری بیشتر</string>
+    <string name="hestia_receipt_picker_cancel">لغو</string>
+    <string name="hestia_receipt_picker_linked_receipt">پیوندخورده به یک رسید</string>
+    <string name="hestia_receipt_picker_reserved_group">رزروشده برای گروهی از رسیدها</string>
+    <string name="hestia_receipt_picker_transfer">بخشی از یک انتقال وجه</string>
+    <string name="hestia_receipt_picker_currency_differs">واحد پول تراکنش با رسید متفاوت است</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s روز</string>
+</resources>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">Zoek een andere transactie…</string>
+    <string name="hestia_receipt_picker_title">Banktransactie</string>
+    <string name="hestia_receipt_picker_search">Zoeken op bedrag of tekst</string>
+    <string name="hestia_receipt_picker_sort">Sorteren</string>
+    <string name="hestia_receipt_picker_closest_date">Dichtstbijzijnde datum</string>
+    <string name="hestia_receipt_picker_closest_amount">Dichtstbijzijnde bedrag</string>
+    <string name="hestia_receipt_picker_show_linked">Gekoppelde transacties tonen</string>
+    <string name="hestia_receipt_picker_searching">Zoeken naar transacties…</string>
+    <string name="hestia_receipt_picker_empty">Geen transacties</string>
+    <string name="hestia_receipt_picker_failed">Zoeken naar transacties is mislukt</string>
+    <string name="hestia_receipt_picker_load_more">Meer laden</string>
+    <string name="hestia_receipt_picker_cancel">Annuleer</string>
+    <string name="hestia_receipt_picker_linked_receipt">Gekoppeld aan een bon</string>
+    <string name="hestia_receipt_picker_reserved_group">Gereserveerd voor een groep bonnen</string>
+    <string name="hestia_receipt_picker_transfer">Onderdeel van een overboeking</string>
+    <string name="hestia_receipt_picker_currency_differs">De valuta wijkt af van die op de bon</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s d</string>
+</resources>

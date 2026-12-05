@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">Rasti kitą operaciją…</string>
+    <string name="hestia_receipt_picker_title">Banko operacija</string>
+    <string name="hestia_receipt_picker_search">Ieškoti pagal sumą arba tekstą</string>
+    <string name="hestia_receipt_picker_sort">Rikiavimas</string>
+    <string name="hestia_receipt_picker_closest_date">Artimiausia data</string>
+    <string name="hestia_receipt_picker_closest_amount">Artimiausia suma</string>
+    <string name="hestia_receipt_picker_show_linked">Rodyti susietas operacijas</string>
+    <string name="hestia_receipt_picker_searching">Ieškoma operacijų…</string>
+    <string name="hestia_receipt_picker_empty">Nėra operacijų</string>
+    <string name="hestia_receipt_picker_failed">Nepavyko ieškoti operacijų</string>
+    <string name="hestia_receipt_picker_load_more">Įkelti daugiau</string>
+    <string name="hestia_receipt_picker_cancel">Atšaukti</string>
+    <string name="hestia_receipt_picker_linked_receipt">Susieta su kvitu</string>
+    <string name="hestia_receipt_picker_reserved_group">Rezervuota kvitų grupei</string>
+    <string name="hestia_receipt_picker_transfer">Pervedimo dalis</string>
+    <string name="hestia_receipt_picker_currency_differs">Operacijos valiuta skiriasi nuo kvito valiutos</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s d.</string>
+</resources>
