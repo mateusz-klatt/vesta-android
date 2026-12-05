@@ -365,10 +365,14 @@ class HestiaQrLoginViewModelTest {
             HestiaResponse(200, """{"ok":true,"user":"owner","token":"$token"}""")
         }
         val firstVerification = CompletableDeferred<Unit>()
+        val verifying = CompletableDeferred<Unit>()
         var verifications = 0
         // The first attempt is stuck in a verification that ignores cancellation, like a blocking socket read.
         routes["/api/whoami"] = {
-            if (++verifications == 1) withContext(NonCancellable) { firstVerification.await() }
+            if (++verifications == 1) {
+                verifying.complete(Unit)
+                withContext(NonCancellable) { firstVerification.await() }
+            }
             identity()
         }
         routes["/api/logout"] = { HestiaResponse(200, """{"ok":true}""") }
@@ -378,7 +382,8 @@ class HestiaQrLoginViewModelTest {
         model.ui.first { !it.isBusy }
         model.receiveQrScan(scan(Target))
         model.confirmQrLogin()
-        runCurrent()
+        // Admission checks the revocation queue on the storage dispatcher before verification starts.
+        verifying.await()
         assertEquals(1, verifications)
 
         model.editAddress("synthetic")

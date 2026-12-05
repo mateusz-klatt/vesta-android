@@ -747,51 +747,90 @@ class HestiaInstallationSessionNavigationTest {
         assertEquals(Bearer, storage.pendingRevocations().single().bearerToken)
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun aQueuedBearerIsNotRevokedWhileASignInHoldsIt() = runTest {
+    fun aSignInTakesItsBearerOutOfTheQueueBeforeThePassReachesIt() = runTest {
+        val fixture = PausedRevocation(listOf(OlderSession, Session))
+        val model = fixture.signInDuringTheFirstLogout(this)
+
+        fixture.logout.complete(HestiaResponse(200, """{"ok":true}"""))
+        assertEquals(HomeWithoutRooms, model.ui.first { !it.isBusy }.page)
+        fixture.passes.first { it >= 2 }
+        assertEquals(listOf<String?>(OlderBearer), fixture.logouts)
+        assertTrue(fixture.storage.pendingRevocations().isEmpty())
+        assertSavedSession(fixture.storage)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun aSignInThatReceivesABearerBeingLoggedOutWaitsAndFailsRetryably() = runTest {
+        val fixture = PausedRevocation(listOf(Session))
+        val model = fixture.signInDuringTheFirstLogout(this)
+
+        fixture.logout.complete(HestiaResponse(200, """{"ok":true}"""))
+        val failed = model.ui.first { !it.isBusy }
+        assertEquals(HestiaConnectionPage.SignIn(Origin), failed.page)
+        assertEquals(R.string.hestia_invalid_response, failed.message)
+        // The bearer was never verified, saved or installed.
+        assertFalse(fixture.paths.any { it == "/api/whoami+bearer" || it == "/api/discovery" })
+        assertEquals(HestiaInstallationSessionRead.Missing, fixture.storage.read())
+    }
+
+    /** A revocation pass paused in its first logout while a password sign-in receives a bearer. */
+    private inner class PausedRevocation(queue: List<HestiaSession>) {
         val storage = storage()
-        val other = HestiaSession(Origin, Actor, "fixture-older-token")
-        assertTrue(storage.queueRevocation(other))
-        assertTrue(storage.queueRevocation(Session))
+        val paths = mutableListOf<String>()
         val logouts = mutableListOf<String?>()
-        val olderLogout = CompletableDeferred<HestiaResponse>()
-        val whoami = CompletableDeferred<HestiaResponse>()
-        val verifying = CompletableDeferred<Unit>()
+        val logout = CompletableDeferred<HestiaResponse>()
+        private val logoutStarted = CompletableDeferred<Unit>()
+        private val loggedIn = CompletableDeferred<Unit>()
+        lateinit var passes: MutableStateFlow<Int>
+        private val queued = queue
+
         val api = HestiaApi(HestiaTransport { request ->
             when (request.path) {
                 "/api/whoami" -> if (request.bearerToken == null) {
+                    paths += "/api/whoami"
                     HestiaResponse(401)
                 } else {
-                    verifying.complete(Unit)
-                    whoami.await()
+                    paths += "/api/whoami+bearer"
+                    HestiaResponse(200, Identity)
                 }
-                "/api/login" -> HestiaResponse(200, """{"ok":true,"user":"$Actor","token":"$Bearer"}""")
-                "/api/discovery" -> HestiaResponse(403)
+                "/api/login" -> {
+                    paths += "/api/login"
+                    loggedIn.complete(Unit)
+                    HestiaResponse(200, """{"ok":true,"user":"$Actor","token":"$Bearer"}""")
+                }
+                "/api/discovery" -> {
+                    paths += "/api/discovery"
+                    HestiaResponse(403)
+                }
                 "/api/logout" -> {
                     logouts += request.bearerToken
-                    olderLogout.await()
+                    logoutStarted.complete(Unit)
+                    // Only the first logout waits; any later one, such as a rollback's, answers at once.
+                    if (logouts.size == 1) logout.await() else HestiaResponse(200, """{"ok":true}""")
                 }
                 else -> error("Unexpected route")
             }
         })
-        val model = HestiaConnectionViewModel(api, backgroundScope, installationSessions = storage)
-        val passes = model.revocationPasses()
-        model.ui.first { !it.isBusy && it.page == HestiaConnectionPage.Address }
-        model.editAddress(Origin.address)
-        model.connect()
-        model.ui.first { it.page == HestiaConnectionPage.SignIn(Origin) && !it.isBusy }
-        model.signIn(Actor, "fixture-password")
-        verifying.await()
 
-        // The sign-in waits for its identity check while the pass reaches its bearer.
-        olderLogout.complete(HestiaResponse(200, """{"ok":true}"""))
-        passes.first { it >= 2 }
-        assertEquals(listOf<String?>("fixture-older-token"), logouts)
-        whoami.complete(HestiaResponse(200, Identity))
-        assertEquals(HomeWithoutRooms, model.ui.first { !it.isBusy }.page)
-        assertEquals(listOf<String?>("fixture-older-token"), logouts)
-        assertEquals(Bearer, storage.pendingRevocations().single().bearerToken)
-        assertSavedSession(storage)
+        @OptIn(ExperimentalCoroutinesApi::class)
+        suspend fun signInDuringTheFirstLogout(scope: TestScope): HestiaConnectionViewModel {
+            for (session in queued) assertTrue(storage.queueRevocation(session))
+            val model = HestiaConnectionViewModel(api, scope.backgroundScope, installationSessions = storage)
+            passes = model.revocationPasses()
+            logoutStarted.await()
+            model.editAddress(Origin.address)
+            model.connect()
+            model.ui.first { it.page == HestiaConnectionPage.SignIn(Origin) && !it.isBusy }
+            model.signIn(Actor, "fixture-password")
+            loggedIn.await()
+            scope.runCurrent()
+            // The sign-in waits for the logout in flight before anything verifies its bearer.
+            assertEquals(listOf("/api/whoami", "/api/login"), paths)
+            return model
+        }
     }
 
     @Test
@@ -835,6 +874,44 @@ class HestiaInstallationSessionNavigationTest {
         assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
         assertTrue(storage.pendingRevocations().isEmpty())
         assertEquals(2, paths.count { it == "/api/logout" })
+    }
+
+    @Test
+    fun anEnqueueErrorAfterARestartStillLogsOutTheBearerReadFromDisk() = runTest {
+        val directory = folder.newFolder()
+        val keys = SessionKeys()
+        val storage = HestiaInstallationSessionStore(directory, keys)
+        assertTrue(storage.save(Session))
+        assertTrue(storage.beginSignOut(HestiaSignOutDestination.SignIn))
+        // Reading works, but sealing the queue fails with an error outside the store's classified failures.
+        val unsealable = object : HestiaInstallationSessionKeys by keys {
+            override fun getOrCreate(): SecretKey = throw IllegalStateException("Fixture provider failure")
+        }
+        val reopened = HestiaInstallationSessionStore(directory, unsealable)
+        val paths = mutableListOf<String>()
+        var online = false
+        val model = HestiaConnectionViewModel(
+            revocationApi(paths) {
+                if (!online) throw HestiaFailure(HestiaFailureKind.Network)
+                HestiaResponse(200, """{"ok":true}""")
+            },
+            backgroundScope,
+            installationSessions = reopened,
+        )
+        assertEquals(HestiaConnectionPage.SigningOut(HestiaSignOutDestination.SignIn), model.ui.first { !it.isBusy }.page)
+
+        model.retrySignOut()
+        val offline = model.ui.first { !it.isBusy }
+        assertEquals(HestiaConnectionPage.SigningOut(HestiaSignOutDestination.SignIn), offline.page)
+        assertEquals(R.string.hestia_network_unavailable, offline.message)
+        assertEquals(listOf("/api/logout"), paths)
+        assertTrue(reopened.readForSignOut() is HestiaInstallationSessionRead.Found)
+
+        online = true
+        model.retrySignOut()
+        assertEquals(HestiaConnectionPage.SignIn(Origin), model.ui.first { !it.isBusy }.page)
+        assertEquals(listOf("/api/logout", "/api/logout"), paths)
+        assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
     }
 
     private fun revocationApi(paths: MutableList<String>, logout: () -> HestiaResponse) = HestiaApi(HestiaTransport { request ->
@@ -889,6 +966,8 @@ class HestiaInstallationSessionNavigationTest {
         const val Identity = """{"user":"$Actor","role":"viewer"}"""
         val Origin = requireNotNull(HestiaOrigin.parse("https://hestia.example"))
         val Session = HestiaSession(Origin, Actor, Bearer)
+        const val OlderBearer = "fixture-older-token"
+        val OlderSession = HestiaSession(Origin, Actor, OlderBearer)
         val HomeWithoutRooms = HestiaConnectionPage.Home(Origin, HestiaIdentity.User(Actor, HestiaRole.Viewer), null)
     }
 }
