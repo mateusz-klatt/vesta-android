@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">Você pode adicionar até 8 fotos do recibo.</string>
     <string name="receipt_photos_overlap_estimated">A sobreposição entre as fotos foi estimada. Confira as linhas do recibo antes de confirmar.</string>
     <string name="receipt_photos_overlap_uncertain">Algumas fotos podem se sobrepor. Confira as linhas do recibo antes de confirmar.</string>
+    <string name="receipt_photo_unreadable">Não foi possível ler a foto</string>
+    <string name="receipt_text_too_long">O recibo é grande demais para o servidor. Reduza o texto e leia-o novamente.</string>
+    <string name="receipt_photos_seam_trimmed">Linhas repetidas foram removidas onde as fotos %1$d e %2$d se sobrepõem.</string>
 </resources>

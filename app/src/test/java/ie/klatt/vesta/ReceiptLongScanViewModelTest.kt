@@ -181,9 +181,128 @@ class ReceiptLongScanViewModelTest {
         assertEquals(R.string.receipt_photos_overlap_uncertain, thirdProcess.ui.overlapReview)
         assertNull(viewModel(copyOf(third)) { error("Not read") }.ui.stagedPhotos)
 
-        // A capture that no longer exists is not restored.
-        val stale = SavedStateHandle(mapOf("receiptStagedPhotos" to arrayListOf(capture.toString(), "")))
-        assertEquals(listOf(Uri.EMPTY), viewModel(stale) { error("Not read") }.ui.stagedPhotos)
+        // A capture that no longer exists stays as a row marked unreadable, so no page goes missing silently.
+        val staleState = SavedStateHandle(mapOf("receiptStagedPhotos" to arrayListOf(capture.toString(), "")))
+        val stale = viewModel(staleState) { error("Not read") }
+        assertEquals(listOf(capture, Uri.EMPTY), stale.ui.stagedPhotos)
+        assertEquals(setOf(capture), stale.ui.unreadablePhotos)
+        stale.recognizeStagedPhotos()
+        assertFalse(stale.ui.isReading)
+        assertEquals(setOf(capture), viewModel(copyOf(staleState)) { error("Not read") }.ui.unreadablePhotos)
+        stale.removeStagedPhoto(capture)
+        assertEquals(emptySet<Uri>(), stale.ui.unreadablePhotos)
+        assertEquals(arrayListOf<String>(), staleState.get<List<String>>("receiptUnreadablePhotos"))
+    }
+
+    @Test
+    fun aBlankPhotoBetweenReadableOnesIsKeptAndMarkedUntilRemoved() {
+        val texts = mapOf(picked[0] to "SHOP\nRICE 2.00", picked[1] to " \n ", picked[2] to "TOTAL 2.00")
+        val scan = viewModel { pages -> recognizeReceiptPages(pages) { texts[it] ?: throw IOException("Missing") } }
+        scan.startStaging()
+        val capture = checkNotNull(scan.prepareCamera())
+        scan.onCameraResult(saved = true)
+        assertEquals(7, scan.prepareStagedPhotoPicker())
+        scan.onPhotosPicked(picked.take(3))
+
+        scan.recognizeStagedPhotos()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(listOf(capture) + picked.take(3), scan.ui.stagedPhotos)
+        assertEquals(setOf(capture, picked[1]), scan.ui.unreadablePhotos)
+        assertEquals(R.string.receipt_unreadable, scan.ui.message)
+        assertNull(scan.ui.text)
+        assertTrue(hasCapture(capture))
+
+        scan.removeStagedPhoto(capture)
+        scan.recognizeStagedPhotos()
+        assertFalse(scan.ui.isReading)
+        scan.removeStagedPhoto(picked[1])
+        assertEquals(emptySet<Uri>(), scan.ui.unreadablePhotos)
+        scan.recognizeStagedPhotos()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("SHOP\nRICE 2.00\nTOTAL 2.00", scan.ui.text)
+        assertNull(scan.ui.stagedPhotos)
+    }
+
+    @Test
+    fun leavingTheScannerAbandonsOfflineStagingAndItsFiles() {
+        val readings = mutableListOf<Continuation<ReceiptPagesText>>()
+        val state = SavedStateHandle()
+        val scan = viewModel(state) { suspendCoroutine { readings += it } }
+        scan.abandonOfflineStaging()
+        scan.startStaging()
+        val capture = checkNotNull(scan.prepareCamera())
+        scan.onCameraResult(saved = true)
+        scan.recognizeStagedPhotos()
+        assertTrue(scan.ui.isReading)
+
+        scan.abandonOfflineStaging()
+        assertFalse(scan.ui.isReading)
+        assertNull(scan.ui.stagedPhotos)
+        assertFalse(hasCapture(capture))
+        assertNull(viewModel(copyOf(state)) { error("Not read") }.ui.stagedPhotos)
+        readings.single().resume(ReceiptPagesText("Late fixture", null))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertNull(scan.ui.text)
+
+        // A camera or picker still open for the abandoned receipt is drained without adding to a new one.
+        scan.startStaging()
+        val pending = checkNotNull(scan.prepareCamera())
+        scan.abandonOfflineStaging()
+        scan.startStaging()
+        scan.onCameraResult(saved = true)
+        assertFalse(hasCapture(pending))
+        assertEquals(8, scan.prepareStagedPhotoPicker())
+        scan.abandonOfflineStaging()
+        scan.startStaging()
+        scan.onPhotosPicked(listOf(picked[0]))
+        assertEquals(emptyList<Uri>(), scan.ui.stagedPhotos)
+        assertEquals(8, scan.prepareStagedPhotoPicker())
+        scan.onPhotosPicked(picked.take(7))
+        assertEquals(1, scan.prepareStagedPhotoPicker())
+        scan.abandonOfflineStaging()
+        scan.startStaging()
+        scan.onPhotoPicked(picked[0])
+        assertEquals(emptyList<Uri>(), scan.ui.stagedPhotos)
+    }
+
+    @Test
+    fun aReceiptOverTheSubmissionLimitsExplainsHowToFixIt() {
+        val longest = List(500) { "ITEM $it 1.00" }.joinToString("\n")
+        val tooLong = "$longest\nTOTAL 500.00"
+        val scan = viewModel { ReceiptPagesText(tooLong, ReceiptOverlapReview.TextAlignment, listOf(1)) }
+        scan.startStaging()
+        assertEquals(8, scan.prepareStagedPhotoPicker())
+        scan.onPhotosPicked(picked.take(2))
+        scan.recognizeStagedPhotos()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(tooLong, scan.ui.text)
+        assertEquals(R.string.receipt_text_too_long, scan.ui.message)
+        assertEquals(listOf(1), scan.ui.trimmedSeams)
+        assertNull(scan.submittableText())
+
+        scan.editText(longest)
+        assertNull(scan.ui.message)
+        assertEquals(longest, scan.submittableText())
+        scan.editText("x".repeat(32 * 1024 + 1))
+        assertEquals(R.string.receipt_text_too_long, scan.ui.message)
+        scan.editText("x".repeat(32 * 1024))
+        assertNull(scan.ui.message)
+        scan.onTextRecognized("SHOP")
+        assertEquals("SHOP", scan.submittableText())
+        scan.editText(" ")
+        assertEquals(" ", scan.submittableText())
+    }
+
+    @Test
+    fun anUnrelatedMessageSurvivesAnEditAndNoTextMeansNothingToSubmit() {
+        val scan = viewModel { error("Not read") }
+        assertNull(scan.submittableText())
+        scan.onTextRecognized("SHOP")
+        scan.startStaging()
+        assertEquals(8, scan.prepareStagedPhotoPicker())
+        scan.onMultiPhotoPickerUnavailable()
+        scan.editText("SHOP 2")
+        assertEquals(R.string.photo_picker_unavailable, scan.ui.message)
     }
 
     @Test

@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">Můžete přidat až 8 fotek účtenky.</string>
     <string name="receipt_photos_overlap_estimated">Překrytí fotek bylo odhadnuto. Před potvrzením zkontrolujte řádky účtenky.</string>
     <string name="receipt_photos_overlap_uncertain">Některé fotky se mohou překrývat. Před potvrzením zkontrolujte řádky účtenky.</string>
+    <string name="receipt_photo_unreadable">Fotku se nepodařilo přečíst</string>
+    <string name="receipt_text_too_long">Účtenka je pro server příliš velká. Zkraťte text a načtěte ho znovu.</string>
+    <string name="receipt_photos_seam_trimmed">Opakované řádky byly odstraněny v místě, kde se fotky %1$d a %2$d překrývají.</string>
 </resources>

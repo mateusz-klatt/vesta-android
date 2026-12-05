@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">Galite pridėti iki 8 kvito nuotraukų.</string>
     <string name="receipt_photos_overlap_estimated">Nuotraukų persidengimas nustatytas apytiksliai. Prieš patvirtindami patikrinkite kvito eilutes.</string>
     <string name="receipt_photos_overlap_uncertain">Kai kurios nuotraukos gali persidengti. Prieš patvirtindami patikrinkite kvito eilutes.</string>
+    <string name="receipt_photo_unreadable">Nepavyko perskaityti nuotraukos</string>
+    <string name="receipt_text_too_long">Kvitas per didelis serveriui. Sutrumpinkite tekstą ir dar kartą jį perskaitykite.</string>
+    <string name="receipt_photos_seam_trimmed">Pasikartojančios eilutės pašalintos ten, kur persidengia %1$d ir %2$d nuotraukos.</string>
 </resources>

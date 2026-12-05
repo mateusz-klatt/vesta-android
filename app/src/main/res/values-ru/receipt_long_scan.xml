@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">Можно добавить до 8 фотографий чека.</string>
     <string name="receipt_photos_overlap_estimated">Перекрытие фотографий определено приблизительно. Перед подтверждением проверьте строки чека.</string>
     <string name="receipt_photos_overlap_uncertain">Некоторые фотографии могут перекрываться. Перед подтверждением проверьте строки чека.</string>
+    <string name="receipt_photo_unreadable">Не удалось прочитать фото</string>
+    <string name="receipt_text_too_long">Чек слишком большой для сервера. Сократите текст и считайте его снова.</string>
+    <string name="receipt_photos_seam_trimmed">Повторяющиеся строки удалены там, где фото %1$d и %2$d перекрываются.</string>
 </resources>

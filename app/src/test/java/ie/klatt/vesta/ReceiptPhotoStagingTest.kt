@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -13,9 +14,13 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onChildren
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -156,6 +161,47 @@ class ReceiptPhotoStagingTest {
         compose.runOnIdle { state = ReceiptScanUi(stagedPhotos = photos, cameraAvailable = false, isReading = true) }
         compose.onNodeWithText("Done").assertIsNotEnabled()
         compose.onAllNodesWithContentDescription("Remove photo")[0].assertIsNotEnabled()
+    }
+
+    @Test
+    fun aMovedRowKeepsItsOwnThumbnailWhileAnotherIsStillLoading() {
+        val slow = CompletableDeferred<ImageBitmap?>()
+        val keyed = ReceiptStagingActions(
+            onCamera = {}, onChoosePhotos = {}, onMove = { _, _ -> }, onRemove = {}, onDone = {}, onStartOver = {},
+            thumbnail = { photo -> if (photo == photos[0]) ImageBitmap(2, 3) else slow.await() },
+        )
+        var order by mutableStateOf(photos.take(2))
+        compose.setContent { MaterialTheme { ReceiptPhotoStaging(ReceiptScanUi(stagedPhotos = order), order, keyed) } }
+        compose.onNodeWithTag(thumbnailTag(photos[0])).onChildren().assertCountEquals(1)
+        compose.onNodeWithTag(thumbnailTag(photos[1])).onChildren().assertCountEquals(0)
+
+        compose.runOnIdle { order = order.reversed() }
+        compose.onNodeWithTag(thumbnailTag(photos[1])).onChildren().assertCountEquals(0)
+        compose.onNodeWithTag(thumbnailTag(photos[0])).onChildren().assertCountEquals(1)
+        compose.runOnIdle { order = listOf(photos[1]) }
+        compose.onNodeWithTag(thumbnailTag(photos[1])).onChildren().assertCountEquals(0)
+        compose.onAllNodesWithTag(THUMBNAIL_IMAGE_TAG).assertCountEquals(0)
+    }
+
+    @Test
+    fun anUnreadablePhotoIsMarkedAndBlocksReading() {
+        setStaging(ReceiptScanUi(stagedPhotos = photos, unreadablePhotos = setOf(photos[1])))
+        compose.onNodeWithText("Couldn’t read photo").assertIsDisplayed()
+        compose.onNodeWithText("Done").assertIsNotEnabled()
+    }
+
+    @Test
+    fun theEditorSaysWhereRepeatedLinesWereRemoved() {
+        val state = ReceiptScanUi(
+            text = "SHOP",
+            overlapReview = R.string.receipt_photos_overlap_uncertain,
+            trimmedSeams = listOf(2),
+        )
+        compose.setContent { MaterialTheme { ReceiptScreen(state, actions, staging) } }
+        compose.onNodeWithText("Some photos may overlap. Check the receipt lines before confirming.", substring = true)
+            .assertIsDisplayed()
+        compose.onNodeWithText("Repeated lines were removed where photos 2 and 3 overlap.", substring = true)
+            .assertIsDisplayed()
     }
 
     private fun setStaging(state: ReceiptScanUi) {

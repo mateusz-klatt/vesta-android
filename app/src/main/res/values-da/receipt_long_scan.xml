@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">Du kan tilføje op til 8 billeder af kvitteringen.</string>
     <string name="receipt_photos_overlap_estimated">Overlap mellem billederne er anslået. Kontrollér linjerne på kvitteringen, før du bekræfter.</string>
     <string name="receipt_photos_overlap_uncertain">Nogle fotos kan overlappe. Kontrollér linjerne på kvitteringen, før du bekræfter.</string>
+    <string name="receipt_photo_unreadable">Fotoet kunne ikke læses</string>
+    <string name="receipt_text_too_long">Kvitteringen er for stor til serveren. Forkort teksten, og læs den igen.</string>
+    <string name="receipt_photos_seam_trimmed">Gentagne linjer blev fjernet, hvor billede %1$d og %2$d overlapper.</string>
 </resources>

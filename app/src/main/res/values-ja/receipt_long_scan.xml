@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">レシートの写真は8枚まで追加できます。</string>
     <string name="receipt_photos_overlap_estimated">写真の重なりは推定値です。確定する前にレシートの各行を確認してください。</string>
     <string name="receipt_photos_overlap_uncertain">一部の写真が重複している可能性があります。確定する前にレシートの各行を確認してください。</string>
+    <string name="receipt_photo_unreadable">写真を読み取れませんでした</string>
+    <string name="receipt_text_too_long">レシートが大きすぎてサーバーに送信できません。テキストを短くして、もう一度読み取ってください。</string>
+    <string name="receipt_photos_seam_trimmed">写真%1$dと%2$dが重なる部分の重複した行を削除しました。</string>
 </resources>

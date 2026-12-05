@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">Du kannst bis zu 8 Belegfotos hinzufügen.</string>
     <string name="receipt_photos_overlap_estimated">Die Überlappung der Fotos wurde geschätzt. Prüfe die Belegzeilen vor dem Bestätigen.</string>
     <string name="receipt_photos_overlap_uncertain">Einige Fotos könnten sich überlappen. Prüfe die Belegzeilen vor dem Bestätigen.</string>
+    <string name="receipt_photo_unreadable">Foto konnte nicht gelesen werden</string>
+    <string name="receipt_text_too_long">Der Beleg ist zu groß für den Server. Kürze den Text und lies ihn erneut.</string>
+    <string name="receipt_photos_seam_trimmed">Doppelte Zeilen wurden dort entfernt, wo sich Foto %1$d und %2$d überlappen.</string>
 </resources>

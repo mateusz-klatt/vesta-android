@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">आप रसीद की ज़्यादा से ज़्यादा 8 फ़ोटो जोड़ सकते हैं।</string>
     <string name="receipt_photos_overlap_estimated">फ़ोटो के बीच का मिलान अनुमान के आधार पर किया गया है। पुष्टि करने से पहले रसीद की पंक्तियाँ जाँचें।</string>
     <string name="receipt_photos_overlap_uncertain">कुछ फ़ोटो के हिस्से एक-दूसरे से मिल सकते हैं। पुष्टि करने से पहले रसीद की पंक्तियाँ जाँचें।</string>
+    <string name="receipt_photo_unreadable">फ़ोटो पढ़ी नहीं जा सकी</string>
+    <string name="receipt_text_too_long">रसीद सर्वर के लिए बहुत बड़ी है। टेक्स्ट छोटा करें और उसे फिर से पढ़ें।</string>
+    <string name="receipt_photos_seam_trimmed">जहाँ फ़ोटो %1$d और %2$d एक-दूसरे पर आती हैं, वहाँ की दोहराई गई पंक्तियाँ हटा दी गईं।</string>
 </resources>

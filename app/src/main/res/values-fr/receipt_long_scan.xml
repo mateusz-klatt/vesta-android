@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">Vous pouvez ajouter jusqu’à 8 photos du reçu.</string>
     <string name="receipt_photos_overlap_estimated">Le chevauchement des photos a été estimé. Vérifiez les lignes du reçu avant de confirmer.</string>
     <string name="receipt_photos_overlap_uncertain">Certaines photos peuvent se chevaucher. Vérifiez les lignes du reçu avant de confirmer.</string>
+    <string name="receipt_photo_unreadable">Impossible de lire la photo</string>
+    <string name="receipt_text_too_long">Le ticket est trop volumineux pour le serveur. Raccourcissez le texte et relisez-le.</string>
+    <string name="receipt_photos_seam_trimmed">Les lignes répétées ont été supprimées là où les photos %1$d et %2$d se chevauchent.</string>
 </resources>

@@ -12,12 +12,15 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.Closeable
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.util.concurrent.Executor
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
@@ -92,7 +95,9 @@ internal class ReceiptScanner(context: Context) : Closeable {
         }
     }
 
-    private suspend fun readText(uri: Uri): String = withContext(Dispatchers.IO) {
+    private suspend fun readText(uri: Uri): String = ocrQueue.read { withContext(Dispatchers.IO) { startReading(uri) } }
+
+    private fun CoroutineScope.startReading(uri: Uri): Deferred<String> {
         val source = ImageDecoder.createSource(appContext.contentResolver, uri)
         val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
@@ -111,8 +116,16 @@ internal class ReceiptScanner(context: Context) : Closeable {
             throw failure
         }
         // Cancelling the coroutine stops waiting, but the model can still read this bitmap.
-        recognition.addOnCompleteListener(DIRECT_EXECUTOR) { bitmap.recycle() }
-        recognition.await().text
+        val text = CompletableDeferred<String>()
+        recognition.addOnCompleteListener(DIRECT_EXECUTOR) { task ->
+            bitmap.recycle()
+            if (task.isSuccessful) {
+                text.complete(task.result.text)
+            } else {
+                text.completeExceptionally(task.exception ?: IOException("Text recognition failed"))
+            }
+        }
+        return text
     }
 
     override fun close() {
@@ -121,6 +134,7 @@ internal class ReceiptScanner(context: Context) : Closeable {
 
     private companion object {
         val captureStore = ReceiptCaptureStore()
+        val ocrQueue = ReceiptOcrQueue()
         val DIRECT_EXECUTOR = Executor { command -> command.run() }
     }
 }

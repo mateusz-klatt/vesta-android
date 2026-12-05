@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">Puoi aggiungere fino a 8 foto dello scontrino.</string>
     <string name="receipt_photos_overlap_estimated">La sovrapposizione delle foto è stata stimata. Controlla le righe dello scontrino prima di confermare.</string>
     <string name="receipt_photos_overlap_uncertain">Alcune foto potrebbero sovrapporsi. Controlla le righe dello scontrino prima di confermare.</string>
+    <string name="receipt_photo_unreadable">Impossibile leggere la foto</string>
+    <string name="receipt_text_too_long">Lo scontrino è troppo grande per il server. Accorcia il testo e leggilo di nuovo.</string>
+    <string name="receipt_photos_seam_trimmed">Le righe ripetute sono state rimosse dove le foto %1$d e %2$d si sovrappongono.</string>
 </resources>

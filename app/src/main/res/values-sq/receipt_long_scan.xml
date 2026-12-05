@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">Mund të shtoni deri në 8 fotografi të kuponit.</string>
     <string name="receipt_photos_overlap_estimated">Mbivendosja e fotografive është vlerësuar përafërsisht. Kontrolloni rreshtat e kuponit para se të konfirmoni.</string>
     <string name="receipt_photos_overlap_uncertain">Disa fotografi mund të mbivendosen. Kontrolloni rreshtat e kuponit para se të konfirmoni.</string>
+    <string name="receipt_photo_unreadable">Fotoja nuk mund të lexohej</string>
+    <string name="receipt_text_too_long">Fatura është shumë e madhe për serverin. Shkurto tekstin dhe lexoje përsëri.</string>
+    <string name="receipt_photos_seam_trimmed">Rreshtat e përsëritur u hoqën aty ku fotot %1$d dhe %2$d mbivendosen.</string>
 </resources>

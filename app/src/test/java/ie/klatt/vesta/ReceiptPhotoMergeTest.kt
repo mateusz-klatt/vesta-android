@@ -1,5 +1,6 @@
 package ie.klatt.vesta
 
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -32,6 +33,18 @@ class ReceiptPhotoMergeTest {
         val result = merge(first, second)
         assertEquals((first + second.takeLast(1)).joinToString("\n"), result.text)
         assertEquals(ReceiptOverlapReview.TextAlignment, result.overlapReview)
+        assertEquals(listOf(1), result.trimmedSeams)
+    }
+
+    @Test
+    fun identicalPurchasesAtASeamAreRemovedButTheSeamIsReported() {
+        // Three identical lines bought twice cannot be told apart from an overlap, as on iOS.
+        val first = listOf("SHOP", "APPLE 1.25", "RICE 3.50", "DRINK 9.95")
+        val second = listOf("APPLE 1.25", "RICE 3.50", "DRINK 9.95", "TOTAL 29.40")
+        val result = merge(listOf("HEADER"), first, second)
+        assertEquals((listOf("HEADER") + first + "TOTAL 29.40").joinToString("\n"), result.text)
+        assertEquals(ReceiptOverlapReview.Uncertain, result.overlapReview)
+        assertEquals(listOf(2), result.trimmedSeams)
     }
 
     @Test
@@ -116,6 +129,7 @@ class ReceiptPhotoMergeTest {
         val result = merge(first, middle, third)
         assertEquals((first + "EGGS 5.10" + third).joinToString("\n"), result.text)
         assertEquals(ReceiptOverlapReview.Uncertain, result.overlapReview)
+        assertEquals(listOf(1), result.trimmedSeams)
 
         val estimatedAfterUncertain = merge(listOf("SHOP"), middle, middle.takeLast(3) + "TOTAL 15.50")
         assertEquals(ReceiptOverlapReview.Uncertain, estimatedAfterUncertain.overlapReview)
@@ -138,6 +152,23 @@ class ReceiptPhotoMergeTest {
         assertTrue(result.text.startsWith("SHOP\nCARD "))
         assertTrue(result.text.endsWith("\nRICE 2.00\nHAM 3.00\nMILK 4.00\nTOTAL 9.00"))
         assertEquals(ReceiptOverlapReview.TextAlignment, result.overlapReview)
+    }
+
+    @Test
+    fun aBlankOrFailedPhotoStopsTheMergeAndIsReported() = runTest {
+        val pages = mapOf("first" to "SHOP\nRICE 2.00", "second" to " \n", "fourth" to "TOTAL 2.00")
+        val result = recognizeReceiptPages(listOf("first", "second", "third", "fourth")) { page ->
+            pages[page] ?: throw IOException("Unreadable fixture")
+        }
+        assertEquals(ReceiptPagesText("", null, unreadablePages = listOf(1, 2)), result)
+    }
+
+    @Test
+    fun aCancelledPageIsNotMistakenForAnUnreadableOne() = runTest {
+        val failure = runCatching {
+            recognizeReceiptPages(listOf("first")) { throw CancellationException("Stopped fixture") }
+        }.exceptionOrNull()
+        assertEquals("Stopped fixture", failure?.message)
     }
 
     @Test

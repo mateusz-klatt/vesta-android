@@ -28,6 +28,10 @@ internal data class ReceiptScanUi(
     /** Photos of a long receipt, in reading order, or null outside the long-receipt flow. */
     val stagedPhotos: List<Uri>? = null,
     @StringRes val overlapReview: Int? = null,
+    /** Staged photos that could not be read. They must be removed or replaced before reading. */
+    val unreadablePhotos: Set<Uri> = emptySet(),
+    /** The 1-based upper photo of each seam where repeated lines were removed. */
+    val trimmedSeams: List<Int> = emptyList(),
 ) {
     val isBusy: Boolean get() = isWaitingForPhoto || isReading
     val isStagingFull: Boolean get() = stagedPhotos?.let { ReceiptPhotoOrder(it).isFull } == true
@@ -64,6 +68,7 @@ internal class ReceiptScanViewModel(
                 // A long receipt with room for several photos uses the multi-photo picker.
                 photoPickerAvailable = if (staged != null && usesMultiPicker(staged)) multiPicker == null else picker == null,
                 stagedPhotos = staged,
+                unreadablePhotos = scan.unreadable,
             )
         }
 
@@ -88,7 +93,7 @@ internal class ReceiptScanViewModel(
             )
         }
         // Only the offline scan's photos survive a new process, like its pending camera capture.
-        offline.staged = restoredStagedPhotos(savedState.get<Any>(StagedPhotos))
+        restoreStagedPhotos()
         scanner.removeAbandonedCaptures(camera?.uri, offline.staged.orEmpty())
     }
 
@@ -238,16 +243,22 @@ internal class ReceiptScanViewModel(
     fun recognizeStagedPhotos() {
         val scan = active
         val pages = scan.staged?.takeIf { it.isNotEmpty() } ?: return
-        if (ui.isBusy) return
+        if (ui.isBusy || scan.unreadable.isNotEmpty()) return
         scan.ui = scan.ui.copy(isReading = true, message = null)
         scan.ocr = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 val result = recognizePhotos(pages)
                 // Abandoning a scan cancels its reading, so an active job still owns its scan.
                 currentCoroutineContext().ensureActive()
+                if (result.unreadablePages.isNotEmpty()) {
+                    // Keep every photo: reading on without one would make an incomplete receipt look complete.
+                    updateStaged(scan, pages, result.unreadablePages.map(pages::get).toSet())
+                    scan.ui = scan.ui.copy(isReading = false, message = R.string.receipt_unreadable)
+                    return@launch
+                }
                 updateStaged(scan, null)
                 pages.forEach(::deleteIfCapture)
-                scan.ui = recognizedText(result.text, result.overlapReview?.message)
+                scan.ui = recognizedText(result.text, result.overlapReview?.message, result.trimmedSeams)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -259,7 +270,35 @@ internal class ReceiptScanViewModel(
 
     fun editText(text: String) {
         val scan = active
-        if (scan.ui.text != null && !ui.isBusy) scan.ui = scan.ui.copy(text = text)
+        if (scan.ui.text == null || ui.isBusy) return
+        val message = if (exceedsSubmissionLimits(text)) {
+            R.string.receipt_text_too_long
+        } else {
+            scan.ui.message.takeUnless { it == R.string.receipt_text_too_long }
+        }
+        scan.ui = scan.ui.copy(text = text, message = message)
+    }
+
+    /** The recognised text when Hestia can accept it, or null after explaining why it cannot. */
+    fun submittableText(): String? {
+        val scan = active
+        val text = scan.ui.text ?: return null
+        if (!exceedsSubmissionLimits(text)) return text
+        scan.ui = scan.ui.copy(message = R.string.receipt_text_too_long)
+        return null
+    }
+
+    /** Leaving the scanner abandons an offline long receipt: its reading stops and its camera files go. */
+    fun abandonOfflineStaging() {
+        val scan = offline
+        val staged = scan.staged ?: return
+        camera?.takeIf { it.scan === scan && it.staging }?.let { camera = it.copy(scan = null) }
+        if (picker?.scan === scan && picker?.staging == true) picker = PendingPicker(null, staging = true)
+        if (multiPicker?.scan === scan) multiPicker = PendingPicker(null, staging = true)
+        scan.ocr?.cancel()
+        scan.ui = scan.ui.copy(isReading = false, message = null)
+        updateStaged(scan, null)
+        staged.forEach(::deleteIfCapture)
     }
 
     fun onTextRecognized(text: String) {
@@ -314,23 +353,31 @@ internal class ReceiptScanViewModel(
         updateStaged(scan, added.order.photos)
     }
 
-    private fun updateStaged(scan: Scan, photos: List<Uri>?) {
+    private fun updateStaged(scan: Scan, photos: List<Uri>?, unreadable: Set<Uri> = scan.unreadable) {
         scan.staged = photos
+        scan.unreadable = photos.orEmpty().filterTo(mutableSetOf()) { it in unreadable }
         if (scan !== offline) return
         if (photos == null) {
             savedState.remove<Any>(StagedPhotos)
+            savedState.remove<Any>(UnreadablePhotos)
         } else {
             savedState[StagedPhotos] = ArrayList(photos.map(Uri::toString))
+            savedState[UnreadablePhotos] = ArrayList(scan.unreadable.map(Uri::toString))
         }
     }
 
-    private fun restoredStagedPhotos(value: Any?): List<Uri>? {
-        val saved = value as? List<*> ?: return null
-        return saved.filterIsInstance<String>()
-            .map(Uri::parse)
-            .filter { !scanner.isCapture(it) || scanner.hasLocalCapture(it) }
-            .take(ReceiptPhotoOrder.MAX_PHOTOS)
+    private fun restoreStagedPhotos() {
+        val photos = savedUris(StagedPhotos)?.take(ReceiptPhotoOrder.MAX_PHOTOS) ?: return
+        // A camera file that disappeared stays as a row to remove, so no page goes missing silently.
+        val missing = photos.filter { scanner.isCapture(it) && !scanner.hasLocalCapture(it) }
+        updateStaged(offline, photos, savedUris(UnreadablePhotos).orEmpty().toSet() + missing)
     }
+
+    private fun savedUris(key: String): List<Uri>? =
+        (savedState.get<Any>(key) as? List<*>)?.filterIsInstance<String>()?.map(Uri::parse)
+
+    private fun exceedsSubmissionLimits(text: String): Boolean =
+        text.isNotBlank() && HestiaReceiptSubmissionApi.preparedText(text) == null
 
     private fun isCurrent(scan: Scan): Boolean = scan === offline || scan === submission
 
@@ -365,15 +412,25 @@ internal class ReceiptScanViewModel(
         }
     }
 
-    private fun recognizedText(text: String, @StringRes overlapReview: Int? = null): ReceiptScanUi = if (text.isBlank()) {
+    private fun recognizedText(
+        text: String,
+        @StringRes overlapReview: Int? = null,
+        trimmedSeams: List<Int> = emptyList(),
+    ): ReceiptScanUi = if (text.isBlank()) {
         ReceiptScanUi(message = R.string.receipt_no_text)
     } else {
-        ReceiptScanUi(text = text, overlapReview = overlapReview)
+        ReceiptScanUi(
+            text = text,
+            message = R.string.receipt_text_too_long.takeIf { exceedsSubmissionLimits(text) },
+            overlapReview = overlapReview,
+            trimmedSeams = trimmedSeams,
+        )
     }
 
     private class Scan(val authorizationGeneration: Long? = null) {
         var ui by mutableStateOf(ReceiptScanUi())
         var staged by mutableStateOf<List<Uri>?>(null)
+        var unreadable by mutableStateOf<Set<Uri>>(emptySet())
         var ocr: Job? = null
     }
 
@@ -390,5 +447,6 @@ internal class ReceiptScanViewModel(
         const val MultiPhotoPicker = "receiptMultiPhotoPicker"
         const val DiscardMultiPickerInNewProcess = "receiptDiscardMultiPickerInNewProcess"
         const val StagedPhotos = "receiptStagedPhotos"
+        const val UnreadablePhotos = "receiptUnreadablePhotos"
     }
 }

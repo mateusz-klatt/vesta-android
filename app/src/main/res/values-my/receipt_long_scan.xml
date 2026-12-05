@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">ပြေစာဓာတ်ပုံ ၈ ပုံအထိ ထည့်နိုင်ပါသည်။</string>
     <string name="receipt_photos_overlap_estimated">ဓာတ်ပုံများ ထပ်နေသည့် အပိုင်းကို ခန့်မှန်းထားပါသည်။ အတည်မပြုမီ ပြေစာရှိ စာကြောင်းများကို စစ်ဆေးပါ။</string>
     <string name="receipt_photos_overlap_uncertain">ဓာတ်ပုံအချို့တွင် ထပ်နေသော အပိုင်းများ ရှိနိုင်ပါသည်။ အတည်မပြုမီ ပြေစာရှိ စာကြောင်းများကို စစ်ဆေးပါ။</string>
+    <string name="receipt_photo_unreadable">ဓာတ်ပုံကို ဖတ်၍မရပါ</string>
+    <string name="receipt_text_too_long">ပြေစာသည် ဆာဗာအတွက် ကြီးလွန်းသည်။ စာသားကိုအတိုချုံ့၍ ထပ်ဖတ်ပါ။</string>
+    <string name="receipt_photos_seam_trimmed">ဓာတ်ပုံ %1$d နှင့် %2$d ထပ်နေသည့်နေရာရှိ ထပ်နေသောစာကြောင်းများကို ဖယ်ရှားထားသည်။</string>
 </resources>

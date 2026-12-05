@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">Maaari kang magdagdag ng hanggang 8 larawan ng resibo.</string>
     <string name="receipt_photos_overlap_estimated">Tinataya kung gaano kalaki ang magkapatong na bahagi ng mga larawan. Suriin ang mga linya ng resibo bago kumpirmahin.</string>
     <string name="receipt_photos_overlap_uncertain">Maaaring may magkapatong na bahagi sa ilang larawan. Suriin ang mga linya ng resibo bago kumpirmahin.</string>
+    <string name="receipt_photo_unreadable">Hindi mabasa ang larawan</string>
+    <string name="receipt_text_too_long">Masyadong malaki ang resibo para sa server. Paikliin ang text at basahin ito ulit.</string>
+    <string name="receipt_photos_seam_trimmed">Inalis ang mga umuulit na linya kung saan nagsasanib ang mga larawan %1$d at %2$d.</string>
 </resources>

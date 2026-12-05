@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">A nyugtáról legfeljebb 8 fotót adhatsz hozzá.</string>
     <string name="receipt_photos_overlap_estimated">A fotók átfedését becsléssel állapítottuk meg. A jóváhagyás előtt ellenőrizd a nyugta sorait.</string>
     <string name="receipt_photos_overlap_uncertain">Előfordulhat, hogy egyes fotók átfedik egymást. A jóváhagyás előtt ellenőrizd a nyugta sorait.</string>
+    <string name="receipt_photo_unreadable">Nem sikerült elolvasni a fotót</string>
+    <string name="receipt_text_too_long">A nyugta túl nagy a szerver számára. Rövidítsd a szöveget, és olvasd be újra.</string>
+    <string name="receipt_photos_seam_trimmed">Az ismétlődő sorokat eltávolítottuk ott, ahol a(z) %1$d. és a(z) %2$d. fotó átfedi egymást.</string>
 </resources>

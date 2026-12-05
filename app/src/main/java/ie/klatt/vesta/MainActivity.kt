@@ -114,6 +114,7 @@ class MainActivity : ComponentActivity() {
                 val returnToHestia = {
                     hestia.closeReceiptSubmission()
                     scan.abandonSubmission()
+                    scan.abandonOfflineStaging()
                     showOfflineScan = false
                 }
                 val current = currentReceiptSubmission()
@@ -186,7 +187,7 @@ class MainActivity : ComponentActivity() {
 
     private fun reviewScannedText() {
         if (!canCaptureReceiptForSubmission()) return
-        val text = scan.ui.text ?: return
+        val text = scan.submittableText() ?: return
         hestia.openReceiptSubmission(text, HestiaReceiptTextSource.LocalOcr)
     }
 
@@ -312,9 +313,7 @@ internal fun ReceiptScreen(state: ReceiptScanUi, actions: ReceiptScreenActions, 
                     )
                 }
                 state.text?.takeIf { stagedPhotos == null }?.let { text ->
-                    state.overlapReview?.let { review ->
-                        Text(stringResource(review), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                    }
+                    ReceiptOverlapNotice(state)
                     OutlinedTextField(
                         value = text,
                         onValueChange = actions.onEditText,
@@ -365,5 +364,16 @@ private fun ReceiptCaptureOptions(state: ReceiptScanUi, actions: ReceiptScreenAc
     }
     OutlinedButton(onClick = actions.onLongReceipt, enabled = !state.isBusy, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.receipt_long_scan))
+    }
+}
+
+@Composable
+private fun ReceiptOverlapNotice(state: ReceiptScanUi) {
+    val review = state.overlapReview ?: return
+    Column(modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+        Text(stringResource(review))
+        state.trimmedSeams.forEach { upper ->
+            Text(stringResource(R.string.receipt_photos_seam_trimmed, upper, upper + 1))
+        }
     }
 }

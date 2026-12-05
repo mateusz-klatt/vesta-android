@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">Anda dapat menambahkan hingga 8 foto struk.</string>
     <string name="receipt_photos_overlap_estimated">Tumpang tindih antar foto telah diperkirakan. Periksa baris pada struk sebelum mengonfirmasi.</string>
     <string name="receipt_photos_overlap_uncertain">Beberapa foto mungkin tumpang tindih. Periksa baris pada struk sebelum mengonfirmasi.</string>
+    <string name="receipt_photo_unreadable">Foto tidak dapat dibaca</string>
+    <string name="receipt_text_too_long">Struk terlalu besar untuk server. Persingkat teks lalu baca lagi.</string>
+    <string name="receipt_photos_seam_trimmed">Baris berulang dihapus di bagian foto %1$d dan %2$d yang tumpang tindih.</string>
 </resources>

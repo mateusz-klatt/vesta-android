@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">Možete dodati do 8 fotografija računa.</string>
     <string name="receipt_photos_overlap_estimated">Preklapanje fotografija je procenjeno. Proverite stavke računa pre potvrde.</string>
     <string name="receipt_photos_overlap_uncertain">Neke fotografije se možda preklapaju. Proverite stavke računa pre potvrde.</string>
+    <string name="receipt_photo_unreadable">Fotografiju nije moguće pročitati</string>
+    <string name="receipt_text_too_long">Račun je prevelik za server. Skrati tekst i ponovo ga pročitaj.</string>
+    <string name="receipt_photos_seam_trimmed">Ponovljeni redovi su uklonjeni na mestu gde se fotografije %1$d i %2$d preklapaju.</string>
 </resources>

@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">Puedes añadir hasta 8 fotos del recibo.</string>
     <string name="receipt_photos_overlap_estimated">Se ha estimado el solapamiento entre las fotos. Revisa las líneas del recibo antes de confirmar.</string>
     <string name="receipt_photos_overlap_uncertain">Puede que algunas fotos se solapen. Revisa las líneas del recibo antes de confirmar.</string>
+    <string name="receipt_photo_unreadable">No se pudo leer la foto</string>
+    <string name="receipt_text_too_long">El ticket es demasiado grande para el servidor. Acorta el texto y léelo de nuevo.</string>
+    <string name="receipt_photos_seam_trimmed">Se quitaron las líneas repetidas donde se solapan las fotos %1$d y %2$d.</string>
 </resources>

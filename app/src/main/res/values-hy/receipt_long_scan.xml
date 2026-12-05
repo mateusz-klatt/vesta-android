@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">Կարող եք ավելացնել կտրոնի մինչև 8 լուսանկար։</string>
     <string name="receipt_photos_overlap_estimated">Լուսանկարների համընկնումը մոտավոր է հաշվարկվել։ Հաստատելուց առաջ ստուգեք կտրոնի տողերը։</string>
     <string name="receipt_photos_overlap_uncertain">Որոշ լուսանկարներ կարող են համընկնող հատվածներ ունենալ։ Հաստատելուց առաջ ստուգեք կտրոնի տողերը։</string>
+    <string name="receipt_photo_unreadable">Չհաջողվեց կարդալ լուսանկարը</string>
+    <string name="receipt_text_too_long">Անդորրագիրը չափազանց մեծ է սերվերի համար։ Կարճացրեք տեքստը և կրկին կարդացեք այն։</string>
+    <string name="receipt_photos_seam_trimmed">Կրկնվող տողերը հեռացվել են այնտեղ, որտեղ %1$d և %2$d լուսանկարները համընկնում են։</string>
 </resources>

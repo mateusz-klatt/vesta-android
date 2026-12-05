@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">Varat pievienot līdz 8 čeka fotoattēliem.</string>
     <string name="receipt_photos_overlap_estimated">Fotoattēlu pārklāšanās noteikta aptuveni. Pirms apstiprināšanas pārbaudiet čeka rindas.</string>
     <string name="receipt_photos_overlap_uncertain">Daži fotoattēli var pārklāties. Pirms apstiprināšanas pārbaudiet čeka rindas.</string>
+    <string name="receipt_photo_unreadable">Fotoattēlu neizdevās nolasīt</string>
+    <string name="receipt_text_too_long">Čeks ir pārāk liels serverim. Saīsiniet tekstu un nolasiet to vēlreiz.</string>
+    <string name="receipt_photos_seam_trimmed">Atkārtotās rindas tika noņemtas vietā, kur pārklājas %1$d. un %2$d. fotoattēls.</string>
 </resources>

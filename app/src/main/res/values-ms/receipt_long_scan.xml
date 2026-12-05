@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">Anda boleh menambah sehingga 8 foto resit.</string>
     <string name="receipt_photos_overlap_estimated">Pertindihan antara foto dianggarkan. Semak baris pada resit sebelum mengesahkan.</string>
     <string name="receipt_photos_overlap_uncertain">Sesetengah foto mungkin bertindih. Semak baris pada resit sebelum mengesahkan.</string>
+    <string name="receipt_photo_unreadable">Foto tidak dapat dibaca</string>
+    <string name="receipt_text_too_long">Resit terlalu besar untuk pelayan. Pendekkan teks dan baca semula.</string>
+    <string name="receipt_photos_seam_trimmed">Baris berulang telah dibuang di tempat foto %1$d dan %2$d bertindih.</string>
 </resources>

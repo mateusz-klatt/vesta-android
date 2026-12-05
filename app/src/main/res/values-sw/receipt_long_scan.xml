@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">Unaweza kuongeza hadi picha 8 za risiti.</string>
     <string name="receipt_photos_overlap_estimated">Sehemu zinazopishana kwenye picha zimekadiriwa. Kagua mistari ya risiti kabla ya kuthibitisha.</string>
     <string name="receipt_photos_overlap_uncertain">Huenda baadhi ya picha zina sehemu zinazofanana. Kagua mistari ya risiti kabla ya kuthibitisha.</string>
+    <string name="receipt_photo_unreadable">Picha haikuweza kusomwa</string>
+    <string name="receipt_text_too_long">Risiti ni kubwa mno kwa seva. Fupisha maandishi kisha uyasome tena.</string>
+    <string name="receipt_photos_seam_trimmed">Mistari iliyorudiwa iliondolewa mahali picha %1$d na %2$d zinapopishana.</string>
 </resources>

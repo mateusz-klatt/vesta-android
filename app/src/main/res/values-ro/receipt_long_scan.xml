@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">Poți adăuga până la 8 fotografii ale bonului.</string>
     <string name="receipt_photos_overlap_estimated">Suprapunerea fotografiilor a fost estimată. Verifică rândurile bonului înainte de a confirma.</string>
     <string name="receipt_photos_overlap_uncertain">Este posibil ca unele fotografii să se suprapună. Verifică rândurile bonului înainte de a confirma.</string>
+    <string name="receipt_photo_unreadable">Fotografia nu a putut fi citită</string>
+    <string name="receipt_text_too_long">Bonul este prea mare pentru server. Scurtează textul și citește-l din nou.</string>
+    <string name="receipt_photos_seam_trimmed">Rândurile repetate au fost eliminate acolo unde fotografiile %1$d și %2$d se suprapun.</string>
 </resources>

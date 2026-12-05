@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">אפשר להוסיף עד 8 תמונות של הקבלה.</string>
     <string name="receipt_photos_overlap_estimated">מידת החפיפה בין התמונות הוערכה. בדקו את שורות הקבלה לפני האישור.</string>
     <string name="receipt_photos_overlap_uncertain">ייתכן שיש חפיפה בין חלק מהתמונות. בדקו את שורות הקבלה לפני האישור.</string>
+    <string name="receipt_photo_unreadable">לא ניתן לקרוא את התמונה</string>
+    <string name="receipt_text_too_long">הקבלה גדולה מדי עבור השרת. קצר את הטקסט וקרא אותו שוב.</string>
+    <string name="receipt_photos_seam_trimmed">שורות חוזרות הוסרו במקום שבו תמונות %1$d ו־%2$d חופפות.</string>
 </resources>

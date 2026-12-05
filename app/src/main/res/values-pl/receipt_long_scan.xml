@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">Możesz dodać do 8 zdjęć paragonu.</string>
     <string name="receipt_photos_overlap_estimated">Oszacowano zakres nakładania się zdjęć. Sprawdź pozycje paragonu przed potwierdzeniem.</string>
     <string name="receipt_photos_overlap_uncertain">Niektóre zdjęcia mogą na siebie nachodzić. Sprawdź pozycje paragonu przed potwierdzeniem.</string>
+    <string name="receipt_photo_unreadable">Nie udało się odczytać zdjęcia</string>
+    <string name="receipt_text_too_long">Paragon jest za duży dla serwera. Skróć tekst i odczytaj go ponownie.</string>
+    <string name="receipt_photos_seam_trimmed">Usunięto powtórzone pozycje w miejscu, gdzie zdjęcia %1$d i %2$d się pokrywają.</string>
 </resources>

@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">Þú getur bætt við allt að 8 myndum af kvittuninni.</string>
     <string name="receipt_photos_overlap_estimated">Áætlað var hvar myndirnar skarast. Athugaðu línurnar á kvittuninni áður en þú staðfestir.</string>
     <string name="receipt_photos_overlap_uncertain">Sumar myndir gætu skarast. Athugaðu línurnar á kvittuninni áður en þú staðfestir.</string>
+    <string name="receipt_photo_unreadable">Ekki tókst að lesa myndina</string>
+    <string name="receipt_text_too_long">Kvittunin er of stór fyrir þjóninn. Styttu textann og lestu hann aftur.</string>
+    <string name="receipt_photos_seam_trimmed">Endurteknar línur voru fjarlægðar þar sem myndir %1$d og %2$d skarast.</string>
 </resources>

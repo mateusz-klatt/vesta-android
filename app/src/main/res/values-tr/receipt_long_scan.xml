@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">Fişin en fazla 8 fotoğrafını ekleyebilirsiniz.</string>
     <string name="receipt_photos_overlap_estimated">Fotoğrafların ne kadar örtüştüğü tahmin edildi. Onaylamadan önce fişteki satırları kontrol edin.</string>
     <string name="receipt_photos_overlap_uncertain">Bazı fotoğraflar örtüşebilir. Onaylamadan önce fişteki satırları kontrol edin.</string>
+    <string name="receipt_photo_unreadable">Fotoğraf okunamadı</string>
+    <string name="receipt_text_too_long">Fiş sunucu için çok büyük. Metni kısaltın ve yeniden okuyun.</string>
+    <string name="receipt_photos_seam_trimmed">%1$d. ve %2$d. fotoğrafların örtüştüğü yerdeki tekrarlanan satırlar kaldırıldı.</string>
 </resources>

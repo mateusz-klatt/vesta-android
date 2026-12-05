@@ -1,6 +1,7 @@
 package ie.klatt.vesta
 
 import androidx.annotation.StringRes
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
@@ -13,16 +14,37 @@ internal enum class ReceiptOverlapReview(@StringRes val message: Int) {
     Uncertain(R.string.receipt_photos_overlap_uncertain),
 }
 
-internal data class ReceiptPagesText(val text: String, val overlapReview: ReceiptOverlapReview?)
+/**
+ * The merged, redacted text of a long receipt.
+ *
+ * @property trimmedSeams the 1-based number of the upper photo at each seam where repeated lines were removed.
+ * @property unreadablePages the 0-based positions of photos that could not be read or had no text. When
+ *   any photo is unreadable, nothing is merged: an incomplete receipt must not look complete.
+ */
+internal data class ReceiptPagesText(
+    val text: String,
+    val overlapReview: ReceiptOverlapReview?,
+    val trimmedSeams: List<Int> = emptyList(),
+    val unreadablePages: List<Int> = emptyList(),
+)
 
 /** Read each page before loading the next, then merge the photo seams and redact card data. */
 internal suspend fun <T> recognizeReceiptPages(pages: List<T>, readPage: suspend (T) -> String): ReceiptPagesText {
-    val merger = ReceiptPageMerger()
-    for (page in pages) {
+    val texts = pages.map { page ->
         currentCoroutineContext().ensureActive()
-        merger.add(readPage(page).lines())
+        try {
+            readPage(page)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            ""
+        }
     }
     currentCoroutineContext().ensureActive()
+    val unreadable = texts.indices.filter { texts[it].isBlank() }
+    if (unreadable.isNotEmpty()) return ReceiptPagesText("", null, unreadablePages = unreadable)
+    val merger = ReceiptPageMerger()
+    texts.forEach { merger.add(it.lines()) }
     val merged = merger.result()
     return merged.copy(text = PANRedactor.redact(merged.text))
 }
@@ -39,6 +61,7 @@ internal class ReceiptPageMerger {
     private val completed = mutableListOf<String>()
     private var pageCount = 0
     private var review: ReceiptOverlapReview? = null
+    private val trimmedSeams = mutableListOf<Int>()
 
     fun add(lines: List<String>) {
         val current = lines.filter(String::isNotBlank)
@@ -46,8 +69,10 @@ internal class ReceiptPageMerger {
             val overlap = alignedOverlap(previous, current)
             if (overlap == 0) {
                 review = ReceiptOverlapReview.Uncertain
-            } else if (review == null) {
-                review = ReceiptOverlapReview.TextAlignment
+            } else {
+                // Identical purchases at a seam cannot be told apart from the overlap, so say where lines went.
+                trimmedSeams += pageCount
+                if (review == null) review = ReceiptOverlapReview.TextAlignment
             }
             completed += pending
             pending = current.drop(overlap)
@@ -58,7 +83,8 @@ internal class ReceiptPageMerger {
         pageCount++
     }
 
-    fun result(): ReceiptPagesText = ReceiptPagesText((completed + pending).joinToString("\n"), review)
+    fun result(): ReceiptPagesText =
+        ReceiptPagesText((completed + pending).joinToString("\n"), review, trimmedSeams.toList())
 
     private companion object {
         const val MIN_ALIGNED_LINES = 3

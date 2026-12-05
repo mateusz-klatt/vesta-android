@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">Is féidir leat suas le 8 ngrianghraf den admháil a chur leis.</string>
     <string name="receipt_photos_overlap_estimated">Rinneadh meastachán ar fhorluí na ngrianghraf. Seiceáil línte na hadmhála sula ndeimhníonn tú.</string>
     <string name="receipt_photos_overlap_uncertain">Seans go bhfuil cuid de na grianghraif ag forluí. Seiceáil línte na hadmhála sula ndeimhníonn tú.</string>
+    <string name="receipt_photo_unreadable">Níorbh fhéidir an grianghraf a léamh</string>
+    <string name="receipt_text_too_long">Tá an admháil ró-mhór don fhreastalaí. Giorraigh an téacs agus léigh arís é.</string>
+    <string name="receipt_photos_seam_trimmed">Baineadh na línte athráite san áit a dtagann grianghraif %1$d agus %2$d thar a chéile.</string>
 </resources>

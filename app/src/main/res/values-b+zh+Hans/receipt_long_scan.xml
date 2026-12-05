@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">你最多可以添加 8 张小票照片。</string>
     <string name="receipt_photos_overlap_estimated">照片的重叠部分是估算得出的。确认前请检查小票上的各行。</string>
     <string name="receipt_photos_overlap_uncertain">部分照片可能有重叠。确认前请检查小票上的各行。</string>
+    <string name="receipt_photo_unreadable">无法读取照片</string>
+    <string name="receipt_text_too_long">收据过大，服务器无法处理。请缩短文本后重新识别。</string>
+    <string name="receipt_photos_seam_trimmed">已移除照片 %1$d 和 %2$d 重叠处的重复行。</string>
 </resources>

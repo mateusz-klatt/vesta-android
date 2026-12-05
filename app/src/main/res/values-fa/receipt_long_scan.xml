@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">می‌توانید حداکثر ۸ عکس از رسید اضافه کنید.</string>
     <string name="receipt_photos_overlap_estimated">میزان هم‌پوشانی عکس‌ها برآورد شد. پیش از تأیید، سطرهای رسید را بررسی کنید.</string>
     <string name="receipt_photos_overlap_uncertain">ممکن است بعضی عکس‌ها هم‌پوشانی داشته باشند. پیش از تأیید، سطرهای رسید را بررسی کنید.</string>
+    <string name="receipt_photo_unreadable">خواندن عکس ممکن نشد</string>
+    <string name="receipt_text_too_long">رسید برای سرور بیش از حد بزرگ است. متن را کوتاه کنید و دوباره بخوانید.</string>
+    <string name="receipt_photos_seam_trimmed">خطوط تکراری در محل هم‌پوشانی عکس‌های %1$d و %2$d حذف شدند.</string>
 </resources>

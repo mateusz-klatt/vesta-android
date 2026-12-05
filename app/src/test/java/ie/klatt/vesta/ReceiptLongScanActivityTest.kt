@@ -13,9 +13,11 @@ import androidx.lifecycle.ViewModelProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -26,6 +28,12 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ReceiptLongScanActivityTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    @Before
+    fun prepareCaptureProvider() {
+        // Refresh FileProvider's cached path when Robolectric supplies a new app cache directory.
+        Robolectric.setupContentProvider(ReceiptCaptureProvider::class.java)
+    }
 
     @Test
     fun choosesSeveralPhotosAtOnceAndOnlyTheLastOneAlone() {
@@ -66,6 +74,24 @@ class ReceiptLongScanActivityTest {
         }
         compose.onNodeWithText("Start over").performClick()
         compose.runOnIdle { assertNull(scan.ui.stagedPhotos) }
+        compose.onNodeWithText("Scan a long receipt").assertIsDisplayed()
+    }
+
+    @Test
+    fun goingBackAbandonsAnOfflineLongReceipt() {
+        compose.onNodeWithText("Scan receipt").performClick()
+        val scan = viewModel()
+        compose.onNodeWithText("Scan a long receipt").performScrollTo().performClick()
+        compose.onNodeWithText("Take a photo").performClick()
+        val capture = compose.runOnIdle {
+            scan.onCameraResult(saved = true)
+            checkNotNull(scan.ui.stagedPhotos).single()
+        }
+        compose.onNodeWithText("Photo 1").assertIsDisplayed()
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.runOnIdle { assertNull(scan.ui.stagedPhotos) }
+        assertTrue(runCatching { compose.activity.contentResolver.openInputStream(capture)?.close() }.isFailure)
+        compose.onNodeWithText("Scan receipt").performClick()
         compose.onNodeWithText("Scan a long receipt").assertIsDisplayed()
     }
 

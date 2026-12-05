@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -27,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -69,22 +71,38 @@ internal fun ReceiptPhotoStaging(state: ReceiptScanUi, photos: List<Uri>, action
             }
         } else {
             photos.forEachIndexed { index, photo ->
-                StagedPhotoRow(photo, index, photos.size, enabled = !state.isBusy, actions)
+                // Keyed by photo so a moved row keeps its own thumbnail and actions.
+                key(photo) {
+                    StagedPhotoRow(StagedPhoto(photo, index, photo in state.unreadablePhotos), photos.size, !state.isBusy, actions)
+                }
             }
             AddPhotoMenu(state, actions)
             if (state.isStagingFull) Text(stringResource(R.string.receipt_photos_limit))
-            Button(onClick = actions.onDone, enabled = !state.isBusy, modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = actions.onDone,
+                enabled = !state.isBusy && state.unreadablePhotos.isEmpty(),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Text(stringResource(R.string.receipt_photos_done))
             }
         }
     }
 }
 
+private class StagedPhoto(val uri: Uri, val index: Int, val unreadable: Boolean)
+
 @Composable
-private fun StagedPhotoRow(photo: Uri, index: Int, count: Int, enabled: Boolean, actions: ReceiptStagingActions) {
+private fun StagedPhotoRow(staged: StagedPhoto, count: Int, enabled: Boolean, actions: ReceiptStagingActions) {
+    val photo = staged.uri
+    val index = staged.index
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         StagedThumbnail(photo, actions.thumbnail)
-        Text(stringResource(R.string.receipt_photo_number, index + 1), modifier = Modifier.weight(1f))
+        Column(modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+            Text(stringResource(R.string.receipt_photo_number, index + 1))
+            if (staged.unreadable) {
+                Text(stringResource(R.string.receipt_photo_unreadable), color = MaterialTheme.colorScheme.error)
+            }
+        }
         if (count > 1) {
             GlyphButton(MOVE_UP_GLYPH, stringResource(R.string.receipt_photo_move_up), enabled && index > 0) {
                 actions.onMove(photo, -1)
@@ -100,8 +118,10 @@ private fun StagedPhotoRow(photo: Uri, index: Int, count: Int, enabled: Boolean,
 @Composable
 private fun StagedThumbnail(photo: Uri, load: suspend (Uri) -> ImageBitmap?) {
     val image by produceState<ImageBitmap?>(null, photo) { value = load(photo) }
-    Box(Modifier.size(48.dp, 60.dp).background(MaterialTheme.colorScheme.surfaceVariant)) {
-        image?.let { Image(it, contentDescription = null, contentScale = ContentScale.Fit) }
+    Box(Modifier.size(48.dp, 60.dp).background(MaterialTheme.colorScheme.surfaceVariant).testTag(thumbnailTag(photo))) {
+        image?.let {
+            Image(it, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.testTag(THUMBNAIL_IMAGE_TAG))
+        }
     }
 }
 
@@ -147,6 +167,10 @@ private fun AddPhotoMenu(state: ReceiptScanUi, actions: ReceiptStagingActions) {
         }
     }
 }
+
+internal const val THUMBNAIL_IMAGE_TAG = "receiptThumbnailImage"
+
+internal fun thumbnailTag(photo: Uri): String = "receiptThumbnail:$photo"
 
 private const val MOVE_UP_GLYPH = "▲"
 private const val MOVE_DOWN_GLYPH = "▼"

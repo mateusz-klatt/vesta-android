@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">你最多可以加入 8 張收據照片。</string>
     <string name="receipt_photos_overlap_estimated">照片的重疊部分是估算得出的。確認前請檢查收據上的各行。</string>
     <string name="receipt_photos_overlap_uncertain">部分照片可能有重疊。確認前請檢查收據上的各行。</string>
+    <string name="receipt_photo_unreadable">無法讀取照片</string>
+    <string name="receipt_text_too_long">收據過大，伺服器無法處理。請縮短文字後重新辨識。</string>
+    <string name="receipt_photos_seam_trimmed">已移除照片 %1$d 與 %2$d 重疊處的重複行。</string>
 </resources>

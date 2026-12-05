@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">يمكنك إضافة ما يصل إلى 8 صور للإيصال.</string>
     <string name="receipt_photos_overlap_estimated">جرى تقدير التداخل بين الصور. راجع سطور الإيصال قبل التأكيد.</string>
     <string name="receipt_photos_overlap_uncertain">قد تتداخل بعض الصور. راجع سطور الإيصال قبل التأكيد.</string>
+    <string name="receipt_photo_unreadable">تعذّر قراءة الصورة</string>
+    <string name="receipt_text_too_long">الإيصال كبير جدًا بالنسبة إلى الخادم. اختصر النص واقرأه مجددًا.</string>
+    <string name="receipt_photos_seam_trimmed">تمت إزالة الأسطر المكررة حيث تتداخل الصورتان %1$d و%2$d.</string>
 </resources>

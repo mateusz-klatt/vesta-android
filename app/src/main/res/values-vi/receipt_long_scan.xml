@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">Bạn có thể thêm tối đa 8 ảnh biên lai.</string>
     <string name="receipt_photos_overlap_estimated">Phần chồng lên nhau giữa các ảnh được ước tính. Hãy kiểm tra các dòng trên biên lai trước khi xác nhận.</string>
     <string name="receipt_photos_overlap_uncertain">Một số ảnh có thể bị chồng lặp. Hãy kiểm tra các dòng trên biên lai trước khi xác nhận.</string>
+    <string name="receipt_photo_unreadable">Không thể đọc ảnh</string>
+    <string name="receipt_text_too_long">Hóa đơn quá lớn đối với máy chủ. Rút ngắn văn bản rồi đọc lại.</string>
+    <string name="receipt_photos_seam_trimmed">Đã xóa các dòng lặp lại ở chỗ ảnh %1$d và %2$d chồng lên nhau.</string>
 </resources>

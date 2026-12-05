@@ -13,4 +13,7 @@
     <string name="receipt_photos_limit">Je kunt maximaal 8 foto’s van de bon toevoegen.</string>
     <string name="receipt_photos_overlap_estimated">De overlap tussen de foto’s is geschat. Controleer de regels op de bon voordat je bevestigt.</string>
     <string name="receipt_photos_overlap_uncertain">Sommige foto’s kunnen elkaar overlappen. Controleer de regels op de bon voordat je bevestigt.</string>
+    <string name="receipt_photo_unreadable">Foto kon niet worden gelezen</string>
+    <string name="receipt_text_too_long">De bon is te groot voor de server. Kort de tekst in en lees deze opnieuw.</string>
+    <string name="receipt_photos_seam_trimmed">Herhaalde regels zijn verwijderd waar foto %1$d en %2$d elkaar overlappen.</string>
 </resources>
