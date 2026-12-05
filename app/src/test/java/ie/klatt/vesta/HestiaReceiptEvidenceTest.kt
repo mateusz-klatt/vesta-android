@@ -73,12 +73,12 @@ class HestiaReceiptEvidenceTest {
     }
 
     @Test
-    fun theEvidenceDetailAsksContract074AndDecodesTheTargetStrictly() = runTest {
+    fun theEvidenceDetailAsksContract082AndDecodesTheTargetStrictly() = runTest {
         val routes = EvidenceRoutes()
         val api = HestiaReceiptInboxApi(routes)
         val detail = api.evidenceDetail(scope(), FirstId) { true }
         val request = routes.requests.single()
-        assertEquals(listOf(DetailPath, "GET", "0.74.0", DeviceBearer), listOf(request.path, request.method, request.contractVersion, request.bearerToken))
+        assertEquals(listOf(DetailPath, "GET", "0.82.0", DeviceBearer), listOf(request.path, request.method, request.contractVersion, request.bearerToken))
         assertEquals(mapOf("receipt_id" to FirstId), request.query)
         assertEquals(HestiaReceiptEvidenceTarget(SecondId, 7, "Fixture gateway", "2030-04-03"), detail.evidenceTarget)
         assertEquals(HestiaReceiptInboxContract.Fx, detail.contract)
@@ -228,7 +228,7 @@ class HestiaReceiptEvidenceTest {
         val harness = Harness(this, routes)
         val selection = harness.openFirst()
 
-        assertEquals(listOf("0.74.0", "0.60.0"), routes.details().map { it.contractVersion })
+        assertEquals(listOf("0.82.0", "0.60.0"), routes.details().map { it.contractVersion })
         val suggestion = requireNotNull(selection.offeredEvidence)
         assertEquals(HestiaReceiptEvidenceSuggestion(FirstId, 3, Target, "21.00", "PLN"), suggestion)
         assertTrue(selection.canAttachEvidence)
@@ -279,7 +279,7 @@ class HestiaReceiptEvidenceTest {
 
         val withCandidates = EvidenceRoutes(evidence = { evidenceReply(candidates = Candidates) })
         assertNull(offered(Harness(this, withCandidates)))
-        assertEquals(listOf("0.74.0"), withCandidates.details().map { it.contractVersion })
+        assertEquals(listOf("0.82.0"), withCandidates.details().map { it.contractVersion })
 
         val itself = EvidenceRoutes(evidence = { evidenceReply(target = target(extra = mapOf("receipt_id" to JsonPrimitive(FirstId)))) })
         assertNull(offered(Harness(this, itself)))
@@ -293,7 +293,7 @@ class HestiaReceiptEvidenceTest {
         val harness = Harness(this, withoutMatch)
         harness.canMatch = false
         assertNull(offered(harness))
-        assertTrue(withoutMatch.details().none { it.contractVersion == "0.74.0" })
+        assertTrue(withoutMatch.details().none { it.contractVersion in EvidenceReads })
     }
 
     @Test
@@ -340,12 +340,13 @@ class HestiaReceiptEvidenceTest {
         val harness = Harness(this, unsupported)
         assertNull(harness.openFirst().offeredEvidence)
         assertNotNull(harness.selection.detail)
-        assertEquals(listOf("0.74.0", "0.70.0"), unsupported.details().map { it.contractVersion })
+        // A Hestia older than 0.82.0 refuses the label read; one older than 0.74.0 refuses evidence too.
+        assertEquals(listOf("0.82.0", "0.74.0", "0.70.0"), unsupported.details().map { it.contractVersion })
         // Like iOS, an unsupported evidence contract is not asked again in this review.
         harness.store.backToInbox()
         harness.store.select(FirstId)
         runCurrent()
-        assertEquals(listOf("0.74.0", "0.70.0", "0.70.0"), unsupported.details().map { it.contractVersion })
+        assertEquals(listOf("0.82.0", "0.74.0", "0.70.0", "0.70.0"), unsupported.details().map { it.contractVersion })
 
         // A 403 reads the ordinary detail without candidates: Hestia refuses the evidence read only
         // without the match grant, and no candidate the evidence contract replaced may come back.
@@ -355,13 +356,13 @@ class HestiaReceiptEvidenceTest {
         assertNotNull(shown.detail)
         assertTrue(shown.candidates.isEmpty())
         assertEquals(0, refused.denials)
-        assertEquals(listOf("0.74.0", "0.70.0"), forbiddenRoutes.details().map { it.contractVersion })
+        assertEquals(listOf("0.82.0", "0.70.0"), forbiddenRoutes.details().map { it.contractVersion })
         refused.store.backToInbox()
         refused.store.select(FirstId)
         runCurrent()
-        assertEquals(listOf("0.74.0", "0.70.0", "0.74.0", "0.70.0"), forbiddenRoutes.details().map { it.contractVersion })
+        assertEquals(listOf("0.82.0", "0.70.0", "0.82.0", "0.70.0"), forbiddenRoutes.details().map { it.contractVersion })
 
-        // A 429 never downgrades: it shows the rate limit, and Try again asks 0.74.0 again.
+        // A 429 never downgrades: it shows the rate limit, and Try again asks 0.82.0 again.
         val limited = EvidenceRoutes(evidence = { HestiaResponse(429, """{"error":"device_token_rate_limited"}""") })
         val throttled = Harness(this, limited)
         assertEquals(HestiaReceiptInboxContent.Failed(R.string.hestia_receipt_rate_limited), throttled.openFirst().failure)
@@ -370,7 +371,7 @@ class HestiaReceiptEvidenceTest {
         throttled.store.select(FirstId)
         runCurrent()
         assertNotNull(throttled.selection.offeredEvidence)
-        assertEquals(listOf("0.74.0", "0.74.0", "0.60.0"), limited.details().map { it.contractVersion })
+        assertEquals(listOf("0.82.0", "0.82.0", "0.60.0"), limited.details().map { it.contractVersion })
 
         val unavailable = Harness(this, EvidenceRoutes(evidence = { HestiaResponse(503) }))
         assertNotNull(unavailable.openFirst().failure)
@@ -381,7 +382,7 @@ class HestiaReceiptEvidenceTest {
         revoked.onEvidence = { ref[0]?.canMatch = false }
         val lost = Harness(this, revoked).also { ref[0] = it }
         assertNull(lost.openFirst().offeredEvidence)
-        assertEquals(listOf("0.74.0", "0.70.0"), revoked.details().map { it.contractVersion })
+        assertEquals(listOf("0.82.0", "0.70.0"), revoked.details().map { it.contractVersion })
     }
 
     @Test
@@ -399,7 +400,7 @@ class HestiaReceiptEvidenceTest {
         assertFalse(refreshed.reloading)
         assertTrue(refreshed.canSave)
         // The refresh reads the contract the receipt was opened with.
-        assertEquals(listOf("0.74.0", "0.60.0", "0.74.0"), routes.details().map { it.contractVersion })
+        assertEquals(listOf("0.82.0", "0.60.0", "0.82.0"), routes.details().map { it.contractVersion })
         assertEquals(2, routes.requests.count { it.path == ListPath })
 
         // A failed refresh keeps the stale receipt, and Save waits for Try again.
@@ -547,7 +548,7 @@ class HestiaReceiptEvidenceTest {
         assertTrue(routes.details().isEmpty())
         gate.complete(Unit)
         runCurrent()
-        assertEquals(listOf("0.74.0", "0.60.0"), routes.details().map { it.contractVersion })
+        assertEquals(listOf("0.82.0", "0.60.0"), routes.details().map { it.contractVersion })
         assertNotNull(harness.selection.offeredEvidence)
     }
 
@@ -566,7 +567,7 @@ class HestiaReceiptEvidenceTest {
         val loaded = requireNotNull(harness.ui.picker).results as HestiaReceiptPickerResults.Loaded
         harness.store.pickTransaction(loaded.transactions.first())
         runCurrent()
-        assertEquals(listOf("0.74.0", "0.60.0", "0.74.0", "0.60.0"), routes.details().map { it.contractVersion })
+        assertEquals(listOf("0.82.0", "0.60.0", "0.82.0", "0.60.0"), routes.details().map { it.contractVersion })
         assertEquals(HestiaReceiptPickerRefusal.of(HestiaReceiptInboxFailureKind.LinkStale), harness.ui.picker?.refusal)
 
         // A changed receipt replaces what is shown, keeping the evidence the re-check offered.
@@ -652,7 +653,7 @@ class HestiaReceiptEvidenceTest {
         assertTrue(harness.selection.canSave)
         assertTrue(harness.selection.canPickTransaction)
 
-        // A rate-limited re-check after a pick keeps the receipt with Try again, which reads 0.74.0 again.
+        // A rate-limited re-check after a pick keeps the receipt with Try again, which reads 0.82.0 again.
         val picked = EvidenceRoutes(
             search = mutableListOf(ReceiptTransactionFixtures.page(listOf(ReceiptTransactionFixtures.row(1)), null)),
             confirm = mutableListOf(HestiaResponse(404, """{"error":"budget_receipt_not_found"}""")),
@@ -681,7 +682,7 @@ class HestiaReceiptEvidenceTest {
         picked.evidence = { evidenceReply() }
         pick.store.reload()
         runCurrent()
-        assertEquals("0.74.0", picked.details().takeLast(2).first().contractVersion)
+        assertEquals("0.82.0", picked.details().takeLast(2).first().contractVersion)
         assertNull(pick.selection.issue)
         assertTrue(pick.selection.canSave)
         assertTrue(pick.selection.canPickTransaction)
@@ -704,7 +705,7 @@ class HestiaReceiptEvidenceTest {
 
     @Test
     fun aRateLimitedTargetIsNeverOfferedWithoutItsTotal() = runTest {
-        // Opening: the read fails with the rate limit, and Try again reads 0.74.0 and the target again.
+        // Opening: the read fails with the rate limit, and Try again reads 0.82.0 and the target again.
         val opening = EvidenceRoutes(target = { HestiaResponse(429) })
         val opened = Harness(this, opening)
         assertEquals(HestiaReceiptInboxContent.Failed(R.string.hestia_receipt_rate_limited), opened.openFirst().failure)
@@ -713,7 +714,7 @@ class HestiaReceiptEvidenceTest {
         opened.store.select(FirstId)
         runCurrent()
         assertEquals("21.00", opened.selection.offeredEvidence?.receiptAmount)
-        assertEquals(listOf("0.74.0", "0.60.0", "0.74.0", "0.60.0"), opening.details().map { it.contractVersion })
+        assertEquals(listOf("0.82.0", "0.60.0", "0.82.0", "0.60.0"), opening.details().map { it.contractVersion })
 
         // Re-check after a picked transaction: the receipt keeps Try again with the rate limit.
         val routes = EvidenceRoutes(
@@ -842,7 +843,7 @@ class HestiaReceiptEvidenceTest {
                 }
                 else -> when {
                     request.query["receipt_id"] == SecondId -> target().also { onTarget() }
-                    request.contractVersion == "0.74.0" -> evidence().also { onEvidence() }
+                    request.contractVersion in EvidenceReads -> evidence().also { onEvidence() }
                     else -> ordinary()
                 }
             }
@@ -878,6 +879,8 @@ class HestiaReceiptEvidenceTest {
     }
 
     internal companion object {
+        /** The evidence detail reads: 0.82.0 with account labels, then 0.74.0 on an older Hestia. */
+        val EvidenceReads = setOf("0.82.0", "0.74.0")
         const val AttachPath = "/api/budget/receipts/attach-evidence"
         val Advertised = HestiaResponse(
             200, """{"auth_contract":2,"features":[],"receipt_device_transaction_search":true,"receipt_device_evidence":true}""",

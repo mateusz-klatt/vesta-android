@@ -222,6 +222,15 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
         requireCurrent(isCurrent)
         if (!ReceiptId.matches(receiptId)) invalidReceiptResponse()
         if (!scope.canAttachEvidence) throw HestiaReceiptInboxFailure(HestiaReceiptInboxFailureKind.Forbidden)
+        // Account labels first; a Hestia older than 0.82.0 rejects that version, so evidence alone follows.
+        try {
+            return detail(
+                scope, receiptId, HestiaReceiptInboxContract.Fx, isCurrent, evidence = true,
+                evidenceVersion = AccountLabelContract,
+            )
+        } catch (failure: HestiaReceiptInboxFailure) {
+            if (failure.kind != HestiaReceiptInboxFailureKind.UnsupportedContract) throw failure
+        }
         return detail(scope, receiptId, HestiaReceiptInboxContract.Fx, isCurrent, evidence = true)
     }
 
@@ -401,6 +410,7 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
         contract: HestiaReceiptInboxContract,
         isCurrent: () -> Boolean,
         evidence: Boolean = false,
+        evidenceVersion: String = EvidenceContract,
     ): HestiaReceiptInboxDetail {
         val document = execute(
             scope,
@@ -410,7 +420,7 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
                 path = ReceiptDetailPath,
                 bearerToken = scope.deviceBearer,
                 query = mapOf("receipt_id" to receiptId),
-                contractVersion = if (evidence) EvidenceContract else contract.version,
+                contractVersion = if (evidence) evidenceVersion else contract.version,
             ),
             isCurrent,
         )
@@ -422,7 +432,13 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
             summary,
             fx,
             lines = (receipt["lines"] as? JsonArray)?.storedLines(),
-            candidates = if (scope.canMatch) HestiaReceiptCandidate.decodeAll(document) else emptyList(),
+            // Hestia adds similar-amount guesses from 0.75.0 only when nothing else matches. Like iOS, review never
+            // offers them, and dropping them here keeps the evidence suggestion that 0.74.0 offered in their place.
+            candidates = if (scope.canMatch) {
+                HestiaReceiptCandidate.decodeAll(document).filterNot { it.isSimilarAmount }
+            } else {
+                emptyList()
+            },
             contract = contract,
             evidenceTarget = if (evidence) document["evidence_target"]?.evidenceTarget() else null,
         )
@@ -462,6 +478,8 @@ private const val ReceiptConfirmPath = "/api/budget/receipts/confirm"
 private const val FeaturesPath = "/api/auth/features"
 internal const val HestiaReceiptAttachEvidencePath = "/api/budget/receipts/attach-evidence"
 private const val EvidenceContract = "0.74.0"
+// The evidence read also carries each candidate's masked account_label from 0.82.0.
+private const val AccountLabelContract = "0.82.0"
 private const val ReceiptEdit = "budget.receipts.edit"
 
 private class FeatureProbe(
