@@ -67,6 +67,8 @@ internal fun rememberHestiaCameraPermission(onResult: (HestiaCameraAccess) -> Un
     }
     // The registry redelivers a result after recreation to this launcher, not to a captured callback.
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        // Receipt capture reads this to tell a first-ever dismissal from a denial for good.
+        CameraPermissionHistory(context).markRequested()
         onResult(cameraAccessAfterRequest(granted, shouldShowRationale()))
     }
     return remember(context, launcher) {
@@ -84,8 +86,8 @@ internal fun rememberHestiaCameraPermission(onResult: (HestiaCameraAccess) -> Un
 
 internal fun cameraAccessAfterRequest(granted: Boolean, shouldShowRationale: Boolean): HestiaCameraAccess = when {
     granted -> HestiaCameraAccess.Available
-    isDeniedForGood(granted, shouldShowRationale) -> HestiaCameraAccess.Denied
-    else -> HestiaCameraAccess.Rationale
+    shouldShowRationale -> HestiaCameraAccess.Rationale
+    else -> HestiaCameraAccess.Denied
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

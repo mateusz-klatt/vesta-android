@@ -89,15 +89,22 @@ class MainActivity : ComponentActivity() {
 
     // A declared CAMERA permission must be granted before ACTION_IMAGE_CAPTURE may be launched.
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val history = CameraPermissionHistory(this)
+        val requestedBefore = history.requestedBefore
+        history.markRequested()
+        val rationaleBefore = scan.cameraRationaleBeforeRequest
         // Only the capture that asked may continue; a result for an abandoned scan opens nothing.
         if (!scan.takeCameraPermissionRequest()) return@registerForActivityResult
         if (granted) {
             openCamera()
         } else {
-            // Asked only after a denied result: before any request the rationale flag is false as well.
-            scan.onCameraPermissionDenied(
-                forGood = isDeniedForGood(granted, shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)),
+            val forGood = isDeniedForGood(
+                granted = false,
+                rationaleBefore = rationaleBefore,
+                rationaleAfter = shouldShowRequestPermissionRationale(Manifest.permission.CAMERA),
+                requestedBefore = requestedBefore,
             )
+            scan.onCameraPermissionDenied(forGood)
         }
     }
     private val photoPicker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) {
@@ -185,6 +192,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Back from Settings with the camera allowed: the hint that pointed there no longer applies.
+        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            scan.onCameraAccessRestored()
+        }
+    }
+
     private fun currentReceiptCaptureGeneration(): Long? =
         if (hestia.ui.value.page is HestiaConnectionPage.Home) {
             hestia.devicePairing?.receiptSubmissionAccess()?.generation
@@ -219,7 +234,7 @@ class MainActivity : ComponentActivity() {
     private fun openCamera() {
         if (scan.submissionGeneration != null && !canCaptureReceiptForSubmission()) return
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            scan.requestCameraPermission()
+            scan.requestCameraPermission(shouldShowRequestPermissionRationale(Manifest.permission.CAMERA))
             cameraPermission.launch(Manifest.permission.CAMERA)
             return
         }

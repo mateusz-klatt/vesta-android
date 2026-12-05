@@ -1,14 +1,19 @@
 package ie.klatt.vesta
 
 import android.Manifest
+import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.content.pm.ResolveInfo
 import android.provider.MediaStore
 import android.provider.Settings
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
+import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -22,6 +27,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.util.ReflectionHelpers
 
 /** Declaring CAMERA for the QR scanner means receipt capture must hold it before ACTION_IMAGE_CAPTURE. */
 @RunWith(RobolectricTestRunner::class)
@@ -89,6 +95,8 @@ class ReceiptCameraPermissionTest {
     @Test
     fun aDenialForGoodPointsToSettingsAndOpensThisAppsSettingsPage() {
         val scan = openScan()
+        // A second "Don't allow": the system offered a rationale before the request and no longer does after it.
+        compose.runOnIdle { setRationale(true) }
         compose.onNodeWithText("Take a photo").performClick()
         denyCameraRequest()
 
@@ -109,6 +117,7 @@ class ReceiptCameraPermissionTest {
 
     @Test
     fun aDenialForGoodInTheLongReceiptFlowAlsoPointsToSettings() {
+        rememberAnEarlierRequest()
         openScan()
         compose.onNodeWithText("Scan a long receipt").performClick()
         compose.onNodeWithText("Take a photo").performClick()
@@ -118,6 +127,124 @@ class ReceiptCameraPermissionTest {
         compose.onNodeWithText(OpenSettings).performClick()
         compose.runOnIdle {
             assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, shadowOf(compose.activity).nextStartedActivity.action)
+        }
+    }
+
+    @Test
+    fun aFirstEverDismissalIsAOneTimeDenialAndTheNextTapAsksAgain() {
+        val scan = openScan()
+        compose.onNodeWithText("Take a photo").performClick()
+        // Back or a tap outside the first prompt: denied, with the rationale flag false before and after.
+        denyCameraRequest()
+
+        compose.onNodeWithText("Could not open the camera.").assertIsDisplayed()
+        compose.onNodeWithText(AccessOff).assertDoesNotExist()
+        compose.onNodeWithText(OpenSettings).assertDoesNotExist()
+        compose.runOnIdle { startedActions() }
+
+        compose.onNodeWithText("Take a photo").performClick()
+        compose.runOnIdle {
+            assertEquals(listOf(RequestPermissions), startedActions())
+            assertFalse(scan.ui.isWaitingForPhoto)
+        }
+        // The app has now asked before, so the same false-to-false result means the system denied it for good.
+        denyCameraRequest()
+        compose.onNodeWithText(AccessOff).assertIsDisplayed()
+        compose.onNodeWithText(OpenSettings).assertIsDisplayed()
+    }
+
+    @Test
+    fun aDenialForGoodAfterAnEarlierRequestPointsToSettings() {
+        rememberAnEarlierRequest()
+        openScan()
+        compose.onNodeWithText("Take a photo").performClick()
+        denyCameraRequest()
+
+        compose.onNodeWithText(AccessOff).assertIsDisplayed()
+        compose.onNodeWithText(OpenSettings).assertIsDisplayed()
+    }
+
+    @Test
+    fun withoutAnAppSettingsPageOpenSettingsFallsBackToTheSettingsHome() {
+        rememberAnEarlierRequest()
+        openScan()
+        compose.onNodeWithText("Take a photo").performClick()
+        denyCameraRequest()
+        compose.runOnIdle {
+            startedActions()
+            shadowOf(compose.activity.application).checkActivities(true)
+            val settingsHome = ResolveInfo().apply {
+                activityInfo = ActivityInfo().apply {
+                    packageName = "settings.example.test"
+                    name = "settings.example.test.Home"
+                }
+            }
+            shadowOf(compose.activity.packageManager).addResolveInfoForIntent(Intent(Settings.ACTION_SETTINGS), settingsHome)
+        }
+
+        compose.onNodeWithText(OpenSettings).performClick()
+        compose.runOnIdle {
+            assertEquals(Settings.ACTION_SETTINGS, shadowOf(compose.activity).nextStartedActivity.action)
+        }
+    }
+
+    @Test
+    fun withNoSettingsAtAllOpenSettingsKeepsTheHintAndDoesNotCrash() {
+        rememberAnEarlierRequest()
+        openScan()
+        compose.onNodeWithText("Take a photo").performClick()
+        denyCameraRequest()
+        compose.runOnIdle {
+            startedActions()
+            shadowOf(compose.activity.application).checkActivities(true)
+        }
+
+        compose.onNodeWithText(OpenSettings).performClick()
+        compose.onNodeWithText(AccessOff).assertIsDisplayed()
+        compose.onNodeWithText(OpenSettings).assertIsDisplayed()
+        compose.runOnIdle { assertEquals(emptyList<String?>(), startedSettings()) }
+    }
+
+    @Test
+    fun returningWithTheCameraAllowedClearsOnlyTheSettingsHint() {
+        rememberAnEarlierRequest()
+        val scan = openScan()
+        compose.runOnIdle { scan.onTextRecognized("Fixture line") }
+        compose.onNodeWithText("Take a photo").performClick()
+        denyCameraRequest()
+        compose.onNodeWithText(AccessOff).assertIsDisplayed()
+
+        // Returning without a change keeps the hint.
+        compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.onNodeWithText(AccessOff).assertIsDisplayed()
+
+        shadowOf(compose.activity).grantPermissions(Manifest.permission.CAMERA)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.onNodeWithText(AccessOff).assertDoesNotExist()
+        compose.onNodeWithText(OpenSettings).assertDoesNotExist()
+        compose.runOnIdle {
+            assertNull(scan.ui.message)
+            assertEquals("Fixture line", scan.ui.text)
+        }
+    }
+
+    @Test
+    fun aNewRequestClearsTheSettingsHintWhileTheUserAnswers() {
+        rememberAnEarlierRequest()
+        val scan = openScan()
+        compose.onNodeWithText("Take a photo").performClick()
+        denyCameraRequest()
+        compose.onNodeWithText(AccessOff).assertIsDisplayed()
+        val first = compose.runOnIdle { shadowOf(compose.activity).lastRequestedPermission }
+
+        compose.onNodeWithText("Take a photo").performClick()
+        compose.onNodeWithText(AccessOff).assertDoesNotExist()
+        compose.onNodeWithText(OpenSettings).assertDoesNotExist()
+        compose.runOnIdle {
+            assertNull(scan.ui.message)
+            assertTrue(first !== shadowOf(compose.activity).lastRequestedPermission)
         }
     }
 
@@ -233,7 +360,11 @@ class ReceiptCameraPermissionTest {
         shadowOf(compose.activity.packageManager).setShouldShowRequestPermissionRationale(Manifest.permission.CAMERA, show)
     }
 
-    /** Denies the outstanding request while the system will no longer ask, as after a second "Don't allow". */
+    private fun rememberAnEarlierRequest() {
+        CameraPermissionHistory(ApplicationProvider.getApplicationContext()).markRequested()
+    }
+
+    /** Denies the outstanding request with the rationale flag false after it. */
     private fun denyCameraRequest() {
         val request = compose.runOnIdle { shadowOf(compose.activity).lastRequestedPermission }
         compose.runOnIdle {
@@ -241,8 +372,15 @@ class ReceiptCameraPermissionTest {
             compose.activity.onRequestPermissionsResult(
                 request.requestCode, request.requestedPermissions, intArrayOf(PackageManager.PERMISSION_DENIED),
             )
+            // The system's result dispatch also ends the request, so the activity may ask again.
+            ReflectionHelpers.setField(compose.activity, "mHasCurrentPermissionsRequest", false)
         }
     }
+
+    private fun startedSettings(): List<String?> = generateSequence { shadowOf(compose.activity).nextStartedActivity }
+        .map { it.action }
+        .filter { it == Settings.ACTION_SETTINGS || it == Settings.ACTION_APPLICATION_DETAILS_SETTINGS }
+        .toList()
 
     private fun startedActions(): List<String?> = generateSequence {
         shadowOf(compose.activity).nextStartedActivityForResult

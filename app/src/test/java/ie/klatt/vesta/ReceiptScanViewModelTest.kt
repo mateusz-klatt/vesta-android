@@ -55,10 +55,48 @@ class ReceiptScanViewModelTest {
     }
 
     @Test
-    fun aRequestResultIsDeniedForGoodOnlyWhenTheSystemWillNotAskAgain() {
-        assertFalse(isDeniedForGood(granted = true, shouldShowRationale = false))
-        assertFalse(isDeniedForGood(granted = false, shouldShowRationale = true))
-        assertTrue(isDeniedForGood(granted = false, shouldShowRationale = false))
+    fun aRequestResultIsDeniedForGoodOnlyWithEvidenceThatTheSystemWillNotAskAgain() {
+        fun forGood(granted: Boolean, before: Boolean, after: Boolean, requested: Boolean) =
+            isDeniedForGood(granted, rationaleBefore = before, rationaleAfter = after, requestedBefore = requested)
+
+        assertFalse(forGood(granted = true, before = true, after = false, requested = true))
+        assertFalse("A first \"Don't allow\"", forGood(granted = false, before = false, after = true, requested = false))
+        assertFalse("A dismissal that keeps the rationale", forGood(granted = false, before = true, after = true, requested = true))
+        assertFalse("A first-ever dismissal", forGood(granted = false, before = false, after = false, requested = false))
+        assertTrue("A second \"Don't allow\"", forGood(granted = false, before = true, after = false, requested = true))
+        assertTrue("No prompt after an earlier request", forGood(granted = false, before = false, after = false, requested = true))
+    }
+
+    @Test
+    fun restoredCameraAccessAndANewRequestClearOnlyTheSettingsHint() {
+        val scan = ReceiptScanViewModel(application, SavedStateHandle()) { "Unused fixture" }
+        scan.onTextRecognized("Fixture line")
+        scan.onCameraPermissionDenied(forGood = true)
+        scan.onCameraAccessRestored()
+        assertNull(scan.ui.message)
+        assertEquals("Fixture line", scan.ui.text)
+
+        scan.onCameraPermissionDenied(forGood = false)
+        scan.onCameraAccessRestored()
+        assertEquals("Only the Settings hint is cleared", R.string.camera_unavailable, scan.ui.message)
+
+        scan.onCameraPermissionDenied(forGood = true)
+        scan.requestCameraPermission(rationaleBefore = true)
+        assertNull(scan.ui.message)
+        assertTrue(scan.cameraRationaleBeforeRequest)
+        assertTrue(scan.takeCameraPermissionRequest())
+        assertFalse(scan.cameraRationaleBeforeRequest)
+    }
+
+    @Test
+    fun theRationaleAtLaunchSurvivesANewProcessWithTheOfflineRequest() {
+        val saved = SavedStateHandle()
+        ReceiptScanViewModel(application, saved) { "Unused fixture" }.requestCameraPermission(rationaleBefore = true)
+        val restored = ReceiptScanViewModel(application, saved) { "Unused fixture" }
+        assertTrue(restored.cameraRationaleBeforeRequest)
+        restored.leaveCapture()
+        assertFalse(restored.cameraRationaleBeforeRequest)
+        assertFalse(ReceiptScanViewModel(application, saved) { "Unused fixture" }.cameraRationaleBeforeRequest)
     }
 
     @Test
