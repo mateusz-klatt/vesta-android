@@ -157,6 +157,10 @@ internal class HestiaReceiptCandidate internal constructor(
     val fx: HestiaReceiptCandidateFx?,
     /** Whether Hestia offered this as a round-up or a similar amount rather than an exact match. */
     val hasMatchRule: Boolean,
+    /** Whether Hestia offered this as a weak similar-amount guess, from contract 0.75.0. */
+    val isSimilarAmount: Boolean = false,
+    /** Hestia's masked account suffix such as "•• 1234", from contract 0.82.0; null when absent or malformed. */
+    val accountLabel: String? = null,
 ) {
     /** Hestia refuses to link a transaction whose FX evidence conflicts, as its web review does. */
     val isLinkable: Boolean get() = fx?.conflicting != true
@@ -180,6 +184,9 @@ internal class HestiaReceiptCandidate internal constructor(
         private val Amount = Regex("[+\\-\u2212]?[0-9]{1,15}(?:\\.[0-9]{1,4})?")
         private val Currency = Regex("[A-Z]{3}")
         private val Directions = setOf("DBIT", "CRDT")
+        private const val SimilarAmountRule = "similar_amount"
+        // Hestia only ever sends a masked four-digit suffix; anything else is treated as absent.
+        private val AccountLabel = Regex("\u2022\u2022 [0-9]{4}")
         private val Strengths = setOf("id", "nip", "distinctive", "generic", "none", "medium", "strong", "weak", "ambiguous")
         private const val TransactionDate = "transaction_date"
         private const val BookingDate = "booking_date"
@@ -217,6 +224,8 @@ internal class HestiaReceiptCandidate internal constructor(
                 strength = item.stringField("match_strength")?.takeIf { it in Strengths },
                 fx = fx,
                 hasMatchRule = item["match_rule"].let { it != null && it != JsonNull },
+                isSimilarAmount = item.stringField("match_rule") == SimilarAmountRule,
+                accountLabel = item.stringField("account_label")?.takeIf(AccountLabel::matches),
             )
         }
 

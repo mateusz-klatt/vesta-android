@@ -231,6 +231,40 @@ class HestiaReceiptSubmissionScreenTest {
     }
 
     @Test
+    fun accountLabelTellsApartOnlyRowsThatWouldReadTheSame() {
+        val twin = fixtureCandidate(2).replace("\"amount\":\"4.52\"", "\"amount\":\"4.51\"")
+        val fixture = ReceiptSubmissionFixture(
+            requestScope, MatchGrants, payment = "card",
+            candidates = fixtureCandidates(
+                fixtureCandidate(1).withLabel("•• 1234"),
+                twin,
+                fixtureCandidate(3, date = "2026-12-04").withLabel("•• 9012"),
+            ),
+        )
+        compose.setContent {
+            MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = {}) }
+        }
+        compose.onNodeWithText("Read receipt").performClick()
+        val list = compose.onNode(hasScrollToIndexAction())
+        val labelled = hasText("Dec 3, 2026 · ", substring = true) and hasText("4.51 ✓ · •• 1234", substring = true)
+        val unlabelled = hasText("Dec 3, 2026 · ", substring = true) and hasText("4.51 ✓", substring = true) and
+            !hasText("••", substring = true)
+        val distinct = hasText("Dec 4, 2026 · ", substring = true) and !hasText("••", substring = true)
+        list.performScrollToNode(labelled)
+        compose.onNode(labelled).assertIsDisplayed()
+        list.performScrollToNode(unlabelled)
+        compose.onNode(unlabelled).assertIsDisplayed()
+        list.performScrollToNode(distinct)
+        compose.onNode(distinct).assertIsDisplayed()
+        compose.onNodeWithText("9012", substring = true).assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(listOf("parse-text"), fixture.actions)
+            // Add receipt keeps parse-text unversioned: 0.82.0 there would also change its candidates and FX tokens.
+            assertNull(fixture.requests.single().contractVersion)
+        }
+    }
+
+    @Test
     fun editedShopReplacesMatchesWithStaleNoticeAndEmptyListExplainsSavingUnlinked() {
         val fixture = ReceiptSubmissionFixture(requestScope, MatchGrants, payment = "card")
         compose.setContent {
@@ -733,6 +767,8 @@ private const val ConflictingFxJson = """{"source":"bank_original","receipt_amou
     "booked_amount":"4.51","booked_currency":"PLN","implied_rate":"4.51","quote":null,"stated_rate":null,"explicit_fee":null,"conflicting":true}"""
 
 private fun String.withFx(fx: String) = trimEnd().removeSuffix("}") + ",\"fx\":$fx}"
+
+private fun String.withLabel(label: String) = trimEnd().removeSuffix("}") + ",\"account_label\":\"$label\"}"
 
 private fun fixtureRef(index: Int) = index.toString(16).padStart(64, '0')
 

@@ -198,9 +198,10 @@ private fun LazyListScope.receiptBankTransaction(
                 ReceiptCandidateOption(
                     stringResource(R.string.hestia_submission_dont_link), page.candidate == null, enabled,
                 ) { onSelect(null) }
-                page.candidates.forEach { candidate ->
+                val labels = describeCandidates(page.candidates)
+                page.candidates.forEachIndexed { index, candidate ->
                     ReceiptCandidateOption(
-                        describeCandidate(candidate), page.candidate === candidate, enabled && candidate.isLinkable,
+                        labels[index], page.candidate === candidate, enabled && candidate.isLinkable,
                     ) { onSelect(candidate) }
                     if (!candidate.isLinkable) ReceiptFxConflict(Modifier.padding(start = 48.dp))
                 }
