@@ -80,7 +80,6 @@ internal class HestiaCalendarApi(private val transport: HestiaTransport = HttpsH
             HttpURLConnection.HTTP_FORBIDDEN,
             HttpURLConnection.HTTP_NOT_FOUND,
             HttpURLConnection.HTTP_BAD_METHOD,
-            HttpURLConnection.HTTP_NOT_IMPLEMENTED,
         )
     }
 }

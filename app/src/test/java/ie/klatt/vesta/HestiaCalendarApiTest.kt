@@ -59,7 +59,6 @@ class HestiaCalendarApiTest {
             HestiaResponse(403),
             HestiaResponse(404),
             HestiaResponse(405),
-            HestiaResponse(501),
             HestiaResponse(200, """{"auth_contract":2,"features":["capabilities"]}"""),
             HestiaResponse(200, """{"auth_contract":1,"features":["calendar_instances"]}"""),
             HestiaResponse(302),
@@ -90,6 +89,8 @@ class HestiaCalendarApiTest {
             HestiaResponse(200, """{"auth_contract":2}"""),
             HestiaResponse(200, "{broken"),
             HestiaResponse(500),
+            // A 5xx, including 501, is retryable so an already loaded agenda survives a transient fault.
+            HestiaResponse(501),
             HestiaResponse(503),
             HestiaResponse(408),
         )
