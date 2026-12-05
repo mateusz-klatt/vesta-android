@@ -6,6 +6,7 @@
     <string name="reading_receipt">Lendo o recibo…</string>
     <string name="recognized_text">Texto reconhecido</string>
     <string name="camera_unavailable">Não foi possível abrir a câmera.</string>
+    <string name="receipt_camera_access_off">O acesso à câmera está desativado. Permita o acesso nos Ajustes para tirar uma foto do recibo.</string>
     <string name="photo_picker_unavailable">Não foi possível abrir o seletor de fotos.</string>
     <string name="receipt_no_text">Nenhum texto legível foi encontrado. Tire uma foto mais nítida e de mais perto.</string>
     <string name="receipt_unreadable">Não foi possível ler esta foto. Tente outra.</string>

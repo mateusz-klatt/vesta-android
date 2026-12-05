@@ -6,6 +6,7 @@
     <string name="reading_receipt">Læser kvitteringen…</string>
     <string name="recognized_text">Genkendt tekst</string>
     <string name="camera_unavailable">Kameraet kunne ikke åbnes.</string>
+    <string name="receipt_camera_access_off">Kameraadgang er slået fra. Giv adgang i Indstillinger for at tage et foto af en kvittering.</string>
     <string name="photo_picker_unavailable">Fotovælgeren kunne ikke åbnes.</string>
     <string name="receipt_no_text">Ingen læsbar tekst. Prøv et skarpere foto taget tættere på.</string>
     <string name="receipt_unreadable">Dette foto kunne ikke læses. Prøv et andet.</string>

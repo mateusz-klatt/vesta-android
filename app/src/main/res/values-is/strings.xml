@@ -6,6 +6,7 @@
     <string name="reading_receipt">Les kvittun…</string>
     <string name="recognized_text">Texti sem greindist</string>
     <string name="camera_unavailable">Ekki tókst að opna myndavélina.</string>
+    <string name="receipt_camera_access_off">Slökkt er á aðgangi að myndavélinni. Leyfðu aðgang í Stillingum til að taka mynd af kvittun.</string>
     <string name="photo_picker_unavailable">Ekki tókst að opna myndavalið.</string>
     <string name="receipt_no_text">Enginn læsilegur texti fannst. Prófaðu að taka skarpari mynd nær kvittuninni.</string>
     <string name="receipt_unreadable">Ekki tókst að lesa þessa mynd. Prófaðu aðra mynd.</string>

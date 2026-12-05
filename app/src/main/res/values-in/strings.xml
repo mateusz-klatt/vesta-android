@@ -6,6 +6,7 @@
     <string name="reading_receipt">Membaca struk…</string>
     <string name="recognized_text">Teks yang dikenali</string>
     <string name="camera_unavailable">Kamera tidak dapat dibuka.</string>
+    <string name="receipt_camera_access_off">Akses kamera nonaktif. Izinkan akses di Pengaturan untuk memotret struk.</string>
     <string name="photo_picker_unavailable">Pemilih foto tidak dapat dibuka.</string>
     <string name="receipt_no_text">Tidak ada teks yang terbaca. Coba ambil foto yang lebih tajam dari jarak lebih dekat.</string>
     <string name="receipt_unreadable">Foto ini tidak dapat dibaca. Coba foto lain.</string>

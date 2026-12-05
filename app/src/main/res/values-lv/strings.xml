@@ -6,6 +6,7 @@
     <string name="reading_receipt">Notiek čeka nolasīšana…</string>
     <string name="recognized_text">Atpazītais teksts</string>
     <string name="camera_unavailable">Neizdevās atvērt kameru.</string>
+    <string name="receipt_camera_access_off">Piekļuve kamerai ir izslēgta. Lai nofotografētu čeku, atļaujiet piekļuvi iestatījumos.</string>
     <string name="photo_picker_unavailable">Neizdevās atvērt fotoattēlu atlasi.</string>
     <string name="receipt_no_text">Nav salasāma teksta. Mēģiniet uzņemt asāku fotoattēlu no tuvāka attāluma.</string>
     <string name="receipt_unreadable">Neizdevās nolasīt šo fotoattēlu. Mēģiniet ar citu.</string>

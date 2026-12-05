@@ -6,6 +6,7 @@
     <string name="reading_receipt">جارٍ قراءة الإيصال…</string>
     <string name="recognized_text">النص الذي تم التعرّف عليه</string>
     <string name="camera_unavailable">تعذّر فتح الكاميرا.</string>
+    <string name="receipt_camera_access_off">الوصول إلى الكاميرا معطّل. اسمح به في الإعدادات لالتقاط صورة للإيصال.</string>
     <string name="photo_picker_unavailable">تعذّر فتح أداة اختيار الصور.</string>
     <string name="receipt_no_text">لا يوجد نص مقروء. جرّب التقاط صورة أقرب وأكثر وضوحًا.</string>
     <string name="receipt_unreadable">تعذّرت قراءة هذه الصورة. جرّب صورة أخرى.</string>

@@ -7,6 +7,7 @@
     <string name="reading_receipt">Reading the receipt…</string>
     <string name="recognized_text">Recognized text</string>
     <string name="camera_unavailable">Could not open the camera.</string>
+    <string name="receipt_camera_access_off">Camera access is off. Allow access in Settings to take a receipt photo.</string>
     <string name="photo_picker_unavailable">Could not open the photo picker.</string>
     <string name="receipt_no_text">No readable text. Try a closer, sharper photo.</string>
     <string name="receipt_unreadable">Could not read this photo. Try a different one.</string>

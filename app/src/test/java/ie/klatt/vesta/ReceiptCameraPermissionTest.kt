@@ -3,6 +3,7 @@ package ie.klatt.vesta
 import android.Manifest
 import android.content.pm.PackageManager
 import android.provider.MediaStore
+import android.provider.Settings
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -59,18 +60,21 @@ class ReceiptCameraPermissionTest {
     }
 
     @Test
-    fun deniedShowsAMessageWithoutLaunchingAndPhotosStillWork() {
+    fun aDenialTheSystemWillAskAboutAgainKeepsThePlainMessageAndPhotosStillWork() {
         val scan = openScan()
         compose.onNodeWithText("Take a photo").performClick()
         val request = compose.runOnIdle { shadowOf(compose.activity).lastRequestedPermission }
 
         compose.runOnIdle {
+            // "Don't allow" once: the system will show the request again on the next tap.
+            setRationale(true)
             compose.activity.onRequestPermissionsResult(
                 request.requestCode, request.requestedPermissions, intArrayOf(PackageManager.PERMISSION_DENIED),
             )
         }
 
         compose.onNodeWithText("Could not open the camera.").assertIsDisplayed()
+        compose.onNodeWithText(OpenSettings).assertDoesNotExist()
         compose.runOnIdle {
             assertEquals(listOf(RequestPermissions), startedActions())
             assertFalse(scan.ui.isWaitingForPhoto)
@@ -80,6 +84,61 @@ class ReceiptCameraPermissionTest {
             assertEquals(listOf(MediaStore.ACTION_PICK_IMAGES), startedActions())
             assertTrue(scan.ui.isWaitingForPhoto)
         }
+    }
+
+    @Test
+    fun aDenialForGoodPointsToSettingsAndOpensThisAppsSettingsPage() {
+        val scan = openScan()
+        compose.onNodeWithText("Take a photo").performClick()
+        denyCameraRequest()
+
+        compose.onNodeWithText(AccessOff).assertIsDisplayed()
+        compose.onNodeWithText("Could not open the camera.").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(listOf(RequestPermissions), startedActions())
+            assertFalse(scan.ui.isWaitingForPhoto)
+        }
+
+        compose.onNodeWithText(OpenSettings).performClick()
+        compose.runOnIdle {
+            val settings = shadowOf(compose.activity).nextStartedActivity
+            assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, settings.action)
+            assertEquals("package:${compose.activity.packageName}", settings.dataString)
+        }
+    }
+
+    @Test
+    fun aDenialForGoodInTheLongReceiptFlowAlsoPointsToSettings() {
+        openScan()
+        compose.onNodeWithText("Scan a long receipt").performClick()
+        compose.onNodeWithText("Take a photo").performClick()
+        denyCameraRequest()
+
+        compose.onNodeWithText(AccessOff).assertIsDisplayed()
+        compose.onNodeWithText(OpenSettings).performClick()
+        compose.runOnIdle {
+            assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, shadowOf(compose.activity).nextStartedActivity.action)
+        }
+    }
+
+    @Test
+    fun theFirstRequestIsClassifiedByTheRationaleAfterItsResultNotBeforeIt() {
+        val scan = openScan()
+        // Before any request the rationale flag is false, which alone would look like a denial for good.
+        compose.runOnIdle { assertFalse(compose.activity.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)) }
+        compose.onNodeWithText("Take a photo").performClick()
+
+        compose.onNodeWithText(AccessOff).assertDoesNotExist()
+        compose.runOnIdle { assertNull(scan.ui.message) }
+        val request = compose.runOnIdle { shadowOf(compose.activity).lastRequestedPermission }
+        compose.runOnIdle {
+            setRationale(true)
+            compose.activity.onRequestPermissionsResult(
+                request.requestCode, request.requestedPermissions, intArrayOf(PackageManager.PERMISSION_DENIED),
+            )
+        }
+        compose.onNodeWithText("Could not open the camera.").assertIsDisplayed()
+        compose.onNodeWithText(AccessOff).assertDoesNotExist()
     }
 
     @Test
@@ -170,6 +229,21 @@ class ReceiptCameraPermissionTest {
         }
     }
 
+    private fun setRationale(show: Boolean) {
+        shadowOf(compose.activity.packageManager).setShouldShowRequestPermissionRationale(Manifest.permission.CAMERA, show)
+    }
+
+    /** Denies the outstanding request while the system will no longer ask, as after a second "Don't allow". */
+    private fun denyCameraRequest() {
+        val request = compose.runOnIdle { shadowOf(compose.activity).lastRequestedPermission }
+        compose.runOnIdle {
+            setRationale(false)
+            compose.activity.onRequestPermissionsResult(
+                request.requestCode, request.requestedPermissions, intArrayOf(PackageManager.PERMISSION_DENIED),
+            )
+        }
+    }
+
     private fun startedActions(): List<String?> = generateSequence {
         shadowOf(compose.activity).nextStartedActivityForResult
     }.map { it.intent.action }.toList()
@@ -182,5 +256,7 @@ class ReceiptCameraPermissionTest {
 
     private companion object {
         const val RequestPermissions = "android.content.pm.action.REQUEST_PERMISSIONS"
+        const val AccessOff = "Camera access is off. Allow access in Settings to take a receipt photo."
+        const val OpenSettings = "Open Settings"
     }
 }

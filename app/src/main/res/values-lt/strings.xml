@@ -6,6 +6,7 @@
     <string name="reading_receipt">Nuskaitomas kvitas…</string>
     <string name="recognized_text">Atpažintas tekstas</string>
     <string name="camera_unavailable">Nepavyko atidaryti fotoaparato.</string>
+    <string name="receipt_camera_access_off">Prieiga prie kameros išjungta. Norėdami nufotografuoti kvitą, suteikite prieigą nustatymuose.</string>
     <string name="photo_picker_unavailable">Nepavyko atidaryti nuotraukų pasirinkimo lango.</string>
     <string name="receipt_no_text">Nėra įskaitomo teksto. Pabandykite nufotografuoti iš arčiau, kad nuotrauka būtų ryškesnė.</string>
     <string name="receipt_unreadable">Nepavyko nuskaityti šios nuotraukos. Pabandykite kitą.</string>

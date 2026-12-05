@@ -6,6 +6,7 @@
     <string name="reading_receipt">Čitanje računa…</string>
     <string name="recognized_text">Prepoznati tekst</string>
     <string name="camera_unavailable">Nije moguće otvoriti kameru.</string>
+    <string name="receipt_camera_access_off">Pristup kameri je isključen. Dozvoli ga u podešavanjima za snimanje fotografije računa.</string>
     <string name="photo_picker_unavailable">Nije moguće otvoriti izbor fotografija.</string>
     <string name="receipt_no_text">Nema čitljivog teksta. Pokušaj sa oštrijom fotografijom snimljenom izbliza.</string>
     <string name="receipt_unreadable">Nije moguće pročitati tekst na ovoj fotografiji. Pokušaj s drugom.</string>

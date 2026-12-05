@@ -6,6 +6,7 @@
     <string name="reading_receipt">در حال خواندن رسید…</string>
     <string name="recognized_text">متن شناسایی‌شده</string>
     <string name="camera_unavailable">دوربین باز نشد.</string>
+    <string name="receipt_camera_access_off">دسترسی به دوربین غیرفعال است. برای گرفتن عکس از رسید، آن را در تنظیمات فعال کنید.</string>
     <string name="photo_picker_unavailable">ابزار انتخاب عکس باز نشد.</string>
     <string name="receipt_no_text">متن خوانایی پیدا نشد. عکسی واضح‌تر و از فاصلهٔ نزدیک‌تر را امتحان کنید.</string>
     <string name="receipt_unreadable">خواندن این عکس ممکن نشد. عکس دیگری را امتحان کنید.</string>

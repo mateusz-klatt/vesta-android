@@ -10,6 +10,7 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -31,6 +32,33 @@ class ReceiptScanViewModelTest {
     fun prepareCaptureProvider() {
         // Refresh FileProvider's cached path when Robolectric supplies a new app cache directory.
         Robolectric.setupContentProvider(ReceiptCaptureProvider::class.java)
+    }
+
+    @Test
+    fun onlyADenialForGoodOffersSettingsAndACameraFailureKeepsThePlainMessage() {
+        val scan = ReceiptScanViewModel(application, SavedStateHandle()) { "Unused fixture" }
+
+        scan.onCameraPermissionDenied(forGood = false)
+        assertEquals(R.string.camera_unavailable, scan.ui.message)
+        assertFalse(scan.ui.offersCameraSettings)
+
+        scan.onCameraPermissionDenied(forGood = true)
+        assertEquals(R.string.receipt_camera_access_off, scan.ui.message)
+        assertTrue(scan.ui.offersCameraSettings)
+
+        // A camera that fails after the permission was granted is not a Settings problem.
+        assertNotNull(scan.prepareCamera())
+        assertNull(scan.ui.message)
+        scan.onCameraUnavailable()
+        assertEquals(R.string.camera_unavailable, scan.ui.message)
+        assertFalse(scan.ui.offersCameraSettings)
+    }
+
+    @Test
+    fun aRequestResultIsDeniedForGoodOnlyWhenTheSystemWillNotAskAgain() {
+        assertFalse(isDeniedForGood(granted = true, shouldShowRationale = false))
+        assertFalse(isDeniedForGood(granted = false, shouldShowRationale = true))
+        assertTrue(isDeniedForGood(granted = false, shouldShowRationale = false))
     }
 
     @Test

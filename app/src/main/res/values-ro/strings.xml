@@ -6,6 +6,7 @@
     <string name="reading_receipt">Se citește bonul…</string>
     <string name="recognized_text">Text recunoscut</string>
     <string name="camera_unavailable">Camera nu a putut fi deschisă.</string>
+    <string name="receipt_camera_access_off">Accesul la cameră este dezactivat. Permite-l în Configurări pentru a fotografia un bon.</string>
     <string name="photo_picker_unavailable">Selectorul de fotografii nu a putut fi deschis.</string>
     <string name="receipt_no_text">Nu s-a găsit text lizibil. Încearcă o poză mai clară, făcută de mai aproape.</string>
     <string name="receipt_unreadable">Nu s-a putut citi textul din această poză. Încearcă alta.</string>

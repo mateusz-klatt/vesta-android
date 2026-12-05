@@ -6,6 +6,7 @@
     <string name="reading_receipt">Зчитування чека…</string>
     <string name="recognized_text">Розпізнаний текст</string>
     <string name="camera_unavailable">Не вдалося відкрити камеру.</string>
+    <string name="receipt_camera_access_off">Доступ до камери вимкнено. Надайте доступ у Параметрах, щоб сфотографувати чек.</string>
     <string name="photo_picker_unavailable">Не вдалося відкрити засіб вибору фотографій.</string>
     <string name="receipt_no_text">Розбірливого тексту не знайдено. Спробуйте зробити чіткіше фото з ближчої відстані.</string>
     <string name="receipt_unreadable">Не вдалося прочитати текст на цьому фото. Спробуйте інше.</string>

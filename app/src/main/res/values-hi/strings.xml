@@ -6,6 +6,7 @@
     <string name="reading_receipt">रसीद पढ़ी जा रही है…</string>
     <string name="recognized_text">पहचाना गया टेक्स्ट</string>
     <string name="camera_unavailable">कैमरा नहीं खुल सका।</string>
+    <string name="receipt_camera_access_off">कैमरे की अनुमति बंद है। रसीद की फ़ोटो लेने के लिए सेटिंग्स में अनुमति दें।</string>
     <string name="photo_picker_unavailable">फ़ोटो चुनने की स्क्रीन नहीं खुल सकी।</string>
     <string name="receipt_no_text">पढ़ने लायक टेक्स्ट नहीं मिला। पास से ली गई ज़्यादा साफ़ फ़ोटो आज़माएँ।</string>
     <string name="receipt_unreadable">इस फ़ोटो को पढ़ा नहीं जा सका। कोई दूसरी फ़ोटो आज़माएँ।</string>

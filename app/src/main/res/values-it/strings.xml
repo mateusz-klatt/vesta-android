@@ -6,6 +6,7 @@
     <string name="reading_receipt">Lettura dello scontrino…</string>
     <string name="recognized_text">Testo riconosciuto</string>
     <string name="camera_unavailable">Impossibile aprire la fotocamera.</string>
+    <string name="receipt_camera_access_off">L’accesso alla fotocamera è disattivato. Consentilo in Impostazioni per scattare una foto dello scontrino.</string>
     <string name="photo_picker_unavailable">Impossibile aprire il selettore di foto.</string>
     <string name="receipt_no_text">Nessun testo leggibile. Prova a scattare una foto più nitida da vicino.</string>
     <string name="receipt_unreadable">Impossibile leggere questa foto. Provane un’altra.</string>

@@ -6,6 +6,7 @@
     <string name="reading_receipt">レシートを読み取り中…</string>
     <string name="recognized_text">認識したテキスト</string>
     <string name="camera_unavailable">カメラを開けませんでした。</string>
+    <string name="receipt_camera_access_off">カメラへのアクセスがオフです。レシートを撮影するには「設定」で許可してください。</string>
     <string name="photo_picker_unavailable">写真選択画面を開けませんでした。</string>
     <string name="receipt_no_text">読み取れる文字がありません。もっと近くから、ピントを合わせて撮影してください。</string>
     <string name="receipt_unreadable">この写真を読み取れませんでした。別の写真をお試しください。</string>

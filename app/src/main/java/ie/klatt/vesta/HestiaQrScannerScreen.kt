@@ -1,13 +1,7 @@
 package ie.klatt.vesta
 
 import android.Manifest
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
-import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -83,24 +77,15 @@ internal fun rememberHestiaCameraPermission(onResult: (HestiaCameraAccess) -> Un
             },
             shouldShowRationale = shouldShowRationale,
             request = { launcher.launch(Manifest.permission.CAMERA) },
-            openSettings = {
-                val app = Uri.fromParts("package", context.packageName, null)
-                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app))
-            },
+            openSettings = context::openAppSettings,
         )
     }
 }
 
 internal fun cameraAccessAfterRequest(granted: Boolean, shouldShowRationale: Boolean): HestiaCameraAccess = when {
     granted -> HestiaCameraAccess.Available
-    shouldShowRationale -> HestiaCameraAccess.Rationale
-    else -> HestiaCameraAccess.Denied
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
+    isDeniedForGood(granted, shouldShowRationale) -> HestiaCameraAccess.Denied
+    else -> HestiaCameraAccess.Rationale
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

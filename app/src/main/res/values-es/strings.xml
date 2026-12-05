@@ -6,6 +6,7 @@
     <string name="reading_receipt">Leyendo el ticket…</string>
     <string name="recognized_text">Texto reconocido</string>
     <string name="camera_unavailable">No se pudo abrir la cámara.</string>
+    <string name="receipt_camera_access_off">El acceso a la cámara está desactivado. Permítelo en Ajustes para hacer una foto del ticket.</string>
     <string name="photo_picker_unavailable">No se pudo abrir el selector de fotos.</string>
     <string name="receipt_no_text">No hay texto legible. Prueba con una foto más nítida y tomada más de cerca.</string>
     <string name="receipt_unreadable">No se pudo leer esta foto. Prueba con otra.</string>

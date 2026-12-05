@@ -6,6 +6,7 @@
     <string name="reading_receipt">Nyugta beolvasása…</string>
     <string name="recognized_text">Felismert szöveg</string>
     <string name="camera_unavailable">Nem sikerült megnyitni a kamerát.</string>
+    <string name="receipt_camera_access_off">A kamerához nincs hozzáférés. A nyugta lefényképezéséhez engedélyezd a Beállításokban.</string>
     <string name="photo_picker_unavailable">Nem sikerült megnyitni a fotóválasztót.</string>
     <string name="receipt_no_text">Nincs olvasható szöveg. Készítsen élesebb fotót közelebbről.</string>
     <string name="receipt_unreadable">Nem sikerült beolvasni ezt a fotót. Próbálkozzon egy másikkal.</string>

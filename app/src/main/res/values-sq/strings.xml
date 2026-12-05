@@ -6,6 +6,7 @@
     <string name="reading_receipt">Po lexohet fatura…</string>
     <string name="recognized_text">Teksti i identifikuar</string>
     <string name="camera_unavailable">Kamera nuk u hap dot.</string>
+    <string name="receipt_camera_access_off">Qasja te kamera është e çaktivizuar. Lejoje te Cilësimet për të bërë një foto të faturës.</string>
     <string name="photo_picker_unavailable">Nuk u hap dot përzgjedhësi i fotove.</string>
     <string name="receipt_no_text">Nuk u gjet tekst i lexueshëm. Provo një foto më të qartë, të bërë nga më afër.</string>
     <string name="receipt_unreadable">Teksti në këtë foto nuk u lexua dot. Provo një foto tjetër.</string>

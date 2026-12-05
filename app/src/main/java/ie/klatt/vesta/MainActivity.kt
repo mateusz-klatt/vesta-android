@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -90,7 +91,14 @@ class MainActivity : ComponentActivity() {
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         // Only the capture that asked may continue; a result for an abandoned scan opens nothing.
         if (!scan.takeCameraPermissionRequest()) return@registerForActivityResult
-        if (granted) openCamera() else scan.onCameraPermissionDenied()
+        if (granted) {
+            openCamera()
+        } else {
+            // Asked only after a denied result: before any request the rationale flag is false as well.
+            scan.onCameraPermissionDenied(
+                forGood = isDeniedForGood(granted, shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)),
+            )
+        }
     }
     private val photoPicker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) {
         scan.onPhotoPicked(it)
@@ -333,6 +341,12 @@ internal fun ReceiptScreen(state: ReceiptScanUi, actions: ReceiptScreenActions, 
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
+                }
+                if (state.offersCameraSettings) {
+                    val context = LocalContext.current
+                    OutlinedButton(onClick = context::openAppSettings) {
+                        Text(stringResource(R.string.hestia_qr_open_settings))
+                    }
                 }
                 state.text?.takeIf { stagedPhotos == null }?.let { text ->
                     ReceiptOverlapNotice(state)

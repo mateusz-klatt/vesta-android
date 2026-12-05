@@ -6,6 +6,7 @@
     <string name="reading_receipt">Lecture du ticket…</string>
     <string name="recognized_text">Texte reconnu</string>
     <string name="camera_unavailable">Impossible d’ouvrir l’appareil photo.</string>
+    <string name="receipt_camera_access_off">L’accès à l’appareil photo est désactivé. Autorisez-le dans Réglages pour prendre un ticket en photo.</string>
     <string name="photo_picker_unavailable">Impossible d’ouvrir le sélecteur de photos.</string>
     <string name="receipt_no_text">Aucun texte lisible. Essayez une photo plus nette et prise de plus près.</string>
     <string name="receipt_unreadable">Impossible de lire cette photo. Essayez-en une autre.</string>

@@ -34,6 +34,7 @@ internal data class ReceiptScanUi(
     val trimmedSeams: List<Int> = emptyList(),
 ) {
     val isBusy: Boolean get() = isWaitingForPhoto || isReading
+    val offersCameraSettings: Boolean get() = message == R.string.receipt_camera_access_off
     val isStagingFull: Boolean get() = stagedPhotos?.let { ReceiptPhotoOrder(it).isFull } == true
 }
 
@@ -163,9 +164,14 @@ internal class ReceiptScanViewModel(
         return requester != null && requester === active
     }
 
-    fun onCameraPermissionDenied() {
+    /**
+     * A denial the system will ask about again keeps the plain failure message, and the next tap asks again.
+     * A denial for good says that only Settings can turn the camera back on.
+     */
+    fun onCameraPermissionDenied(forGood: Boolean) {
         if (ui.isBusy || camera != null) return
-        active.ui = active.ui.copy(message = R.string.camera_unavailable)
+        val message = if (forGood) R.string.receipt_camera_access_off else R.string.camera_unavailable
+        active.ui = active.ui.copy(message = message)
     }
 
     fun onCameraUnavailable() {

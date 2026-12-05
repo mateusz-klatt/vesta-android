@@ -6,6 +6,7 @@
     <string name="reading_receipt">Čtení účtenky…</string>
     <string name="recognized_text">Rozpoznaný text</string>
     <string name="camera_unavailable">Fotoaparát se nepodařilo otevřít.</string>
+    <string name="receipt_camera_access_off">Přístup k fotoaparátu je vypnutý. Povolte ho v nastavení a vyfoťte účtenku.</string>
     <string name="photo_picker_unavailable">Výběr fotografií se nepodařilo otevřít.</string>
     <string name="receipt_no_text">Nenašel se žádný čitelný text. Zkuste ostřejší fotku zblízka.</string>
     <string name="receipt_unreadable">Tuto fotografii se nepodařilo přečíst. Zkuste jinou.</string>
