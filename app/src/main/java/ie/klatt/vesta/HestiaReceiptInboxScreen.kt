@@ -180,7 +180,9 @@ internal fun HestiaReceiptInboxScreen(
         if (selected == null) {
             ReceiptInboxQueue(state, onSelect, onRefresh, contentModifier)
         } else if (picker != null) {
-            HestiaReceiptTransactionPicker(picker, review.picker, contentModifier)
+            // Rows are never shown as tappable while the receipt's issue blocks every link.
+            val blocked = selected.issue?.takeIf { it.blocksSave }?.message
+            HestiaReceiptTransactionPicker(picker.copy(blockedBy = blocked), review.picker, contentModifier)
         } else {
             Box(contentModifier, contentAlignment = Alignment.Center) {
                 when {
