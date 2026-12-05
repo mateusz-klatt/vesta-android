@@ -89,6 +89,8 @@ internal class HestiaConnectionViewModel(
     // Keep a bearer in memory and use it only through the session's immutable origin.
     private var session: HestiaSession? = null
     private var signingOutSession: HestiaSession? = null
+    // Attempts of the current sign-out that left it pending.
+    private var failedSignOuts = 0
     // Read under the session store's lock on the IO dispatcher.
     @Volatile private var generation = 0L
 
@@ -507,6 +509,7 @@ internal class HestiaConnectionViewModel(
             return
         }
         signingOutSession = previous
+        failedSignOuts = 0
         state.value = HestiaConnectionUi(address = current.address, page = HestiaConnectionPage.SigningOut(destination))
         retrySignOut()
     }
@@ -523,7 +526,7 @@ internal class HestiaConnectionViewModel(
             val previous = signingOutSession ?: when (val stored = store.readForSignOut()) {
                 is HestiaInstallationSessionRead.Found -> stored.session
                 HestiaInstallationSessionRead.Missing, HestiaInstallationSessionRead.Corrupt -> null
-                else -> return@startRequest pending
+                else -> return@startRequest abandonSignOut(store, page.destination, null, false, revision, pending)
             }
             requireCurrent(revision)
             if (previous != null) state.value = state.value.copy(address = previous.origin.address)
@@ -540,12 +543,39 @@ internal class HestiaConnectionViewModel(
                 val failure = previous?.let { revokeWithin(it) }
                 if (previous != null && queued && failure == null) store.dropRevocation(previous)
                 if (recorded || previous == null || failure != null) {
-                    return@startRequest pending.copy(message = failure?.messageResource() ?: pending.message)
+                    val stuck = pending.copy(message = failure?.messageResource() ?: pending.message)
+                    return@startRequest abandonSignOut(store, page.destination, previous, queued, revision, stuck)
                 }
             }
-            signingOutSession = null
-            Outcome(signedOutPage(page.destination, previous))
+            signedOut(page.destination, previous)
         }
+    }
+
+    /**
+     * The first attempt that cannot finish keeps the record and the intent, so a key that recovers can still clear
+     * it. A later, explicit retry discards the local session rather than leaving the sign-out pending for good.
+     */
+    private suspend fun abandonSignOut(
+        store: HestiaInstallationSessionStore,
+        destination: HestiaSignOutDestination,
+        previous: HestiaSession?,
+        queued: Boolean,
+        revision: Long,
+        pending: Outcome,
+    ): Outcome {
+        if (failedSignOuts++ == 0) return pending
+        val discarded = installationChanges.withLock { store.discardForSignOut() }
+        requireCurrent(revision)
+        if (!discarded) return pending
+        // An unreadable record's bearer is lost; one still held in memory is revoked if the server is reachable.
+        if (queued) retryRevocations() else if (previous != null) requests.launch { revokeWithin(previous) }
+        return signedOut(destination, previous)
+    }
+
+    private fun signedOut(destination: HestiaSignOutDestination, previous: HestiaSession?): Outcome {
+        signingOutSession = null
+        failedSignOuts = 0
+        return Outcome(signedOutPage(destination, previous))
     }
 
     private fun signedOutPage(destination: HestiaSignOutDestination, previous: HestiaSession?): HestiaConnectionPage =

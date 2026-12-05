@@ -332,6 +332,16 @@ internal class HestiaInstallationSessionStore(
         }
     }
 
+    /**
+     * Last resort for an explicit sign-out whose record stays unreadable: removes the record without the key, and
+     * then the pending intent. The key itself is kept.
+     */
+    suspend fun discardForSignOut(): Boolean = storageOperation(false) { checkCurrent ->
+        deleteRecord(checkCurrent)
+        Files.deleteIfExists(signOut.toPath())
+        true
+    }
+
     private fun signOutDestination(): HestiaSignOutDestination? = try {
         Files.newInputStream(signOut.toPath()).use {
             if (it.read() == ChangeServerFlag) HestiaSignOutDestination.Address else HestiaSignOutDestination.SignIn

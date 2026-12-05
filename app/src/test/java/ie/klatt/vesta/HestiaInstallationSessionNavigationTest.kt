@@ -627,6 +627,39 @@ class HestiaInstallationSessionNavigationTest {
         assertEquals(Bearer, storage.pendingRevocations().single().bearerToken)
     }
 
+    @Test
+    fun aSecondExplicitRetryDiscardsASessionTheKeystoreCannotRead() = runTest {
+        val keys = SessionKeys()
+        val storage = HestiaInstallationSessionStore(folder.newFolder(), keys)
+        assertTrue(storage.save(Session))
+        assertTrue(storage.beginSignOut(HestiaSignOutDestination.SignIn))
+        keys.available = false
+        val model = HestiaConnectionViewModel(
+            HestiaApi(HestiaTransport { error("An unreadable record has no bearer to send") }),
+            backgroundScope,
+            installationSessions = storage,
+        )
+        assertEquals(HestiaConnectionPage.SigningOut(HestiaSignOutDestination.SignIn), model.ui.first { !it.isBusy }.page)
+
+        model.retrySignOut()
+        val stillPending = model.ui.first { !it.isBusy }
+        assertEquals(HestiaConnectionPage.SigningOut(HestiaSignOutDestination.SignIn), stillPending.page)
+        assertEquals(R.string.hestia_sign_out_pending, stillPending.message)
+
+        model.retrySignOut()
+        val discarded = model.ui.first { !it.isBusy }
+        assertEquals(HestiaConnectionPage.Address, discarded.page)
+        assertNull(discarded.message)
+        keys.available = true
+        assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
+        val restarted = HestiaConnectionViewModel(
+            HestiaApi(HestiaTransport { error("Nothing to restore") }),
+            backgroundScope,
+            installationSessions = storage,
+        )
+        assertEquals(HestiaConnectionPage.Address, restarted.ui.first { !it.isBusy }.page)
+    }
+
     private fun revocationApi(paths: MutableList<String>, logout: () -> HestiaResponse) = HestiaApi(HestiaTransport { request ->
         paths += request.path
         assertEquals(Origin, request.origin)

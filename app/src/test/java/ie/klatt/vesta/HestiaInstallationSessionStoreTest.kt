@@ -325,6 +325,29 @@ class HestiaInstallationSessionStoreTest {
     }
 
     @Test
+    fun anExplicitSignOutCanDiscardARecordBehindAnUnclassifiedKeystoreError() = runTest {
+        val store = store()
+        assertTrue(store.save(session()))
+        val key = keys.key
+        val failing = object : HestiaInstallationSessionKeys by keys {
+            override fun current(): SecretKey? = throw KeyStoreException("Synthetic unclassified failure")
+        }
+        val stuck = HestiaInstallationSessionStore(folder.root, failing)
+        assertTrue(stuck.beginSignOut(HestiaSignOutDestination.SignIn))
+        assertEquals(HestiaInstallationSessionRead.Unavailable, stuck.readForSignOut())
+        assertFalse(stuck.finishSignOut(session()))
+
+        assertTrue(stuck.discardForSignOut())
+        assertFalse(file.exists())
+        assertEquals(HestiaInstallationSessionRead.Missing, stuck.read())
+        assertEquals(HestiaInstallationSessionRead.Missing, store().read())
+        // The key stays, so a later sign-in saves normally.
+        assertEquals(key, keys.key)
+        assertEquals(0, keys.deletions)
+        assertTrue(store.save(session()))
+    }
+
+    @Test
     fun signOutDoesNotDiscardADifferentReadableSession() = runTest {
         val store = store()
         val newer = session(bearer = ReplacementBearer)
