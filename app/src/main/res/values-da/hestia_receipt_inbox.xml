@@ -23,4 +23,11 @@
     <string name="hestia_receipt_inbox_linked_transaction">Tilknyttet transaktion</string>
     <string name="hestia_receipt_inbox_unavailable">Budget ikke tilgængeligt</string>
     <string name="hestia_receipt_inbox_rejected">Kvittering afvist</string>
+    <string name="hestia_receipt_inbox_transaction">Transaktion</string>
+    <string name="hestia_receipt_inbox_match_changed">Dette match har ændret sig. Åbn kvitteringen igen for at vælge en transaktion.</string>
+    <string name="hestia_receipt_inbox_invalid_total">Kvitteringens totalbeløb mangler eller er ugyldigt.</string>
+    <string name="hestia_receipt_inbox_totals_mismatch">Totalerne stemmer ikke</string>
+    <string name="hestia_receipt_inbox_partial_items">Varelinjerne blev kun delvist aflæst — kvitteringen bekræftes ud fra det samlede beløb.</string>
+    <string name="hestia_receipt_inbox_unusable_items">Varelinjerne kunne ikke bruges — kvitteringen bekræftes ud fra det samlede beløb.</string>
+    <string name="hestia_receipt_inbox_conflicting_fx">Modstridende omregningsoplysninger</string>
 </resources>

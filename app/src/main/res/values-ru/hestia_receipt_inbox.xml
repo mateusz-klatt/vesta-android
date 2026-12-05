@@ -23,4 +23,11 @@
     <string name="hestia_receipt_inbox_linked_transaction">Связанная операция</string>
     <string name="hestia_receipt_inbox_unavailable">Бюджет недоступен</string>
     <string name="hestia_receipt_inbox_rejected">Чек отклонён</string>
+    <string name="hestia_receipt_inbox_transaction">Операция</string>
+    <string name="hestia_receipt_inbox_match_changed">Это совпадение изменилось. Откройте чек ещё раз и выберите операцию.</string>
+    <string name="hestia_receipt_inbox_invalid_total">Итоговая сумма чека отсутствует или указана неверно.</string>
+    <string name="hestia_receipt_inbox_totals_mismatch">Итоговые суммы не сходятся</string>
+    <string name="hestia_receipt_inbox_partial_items">Позиции распознаны частично — чек будет подтверждён по итоговой сумме.</string>
+    <string name="hestia_receipt_inbox_unusable_items">Позиции не удалось использовать — чек будет подтверждён по итоговой сумме.</string>
+    <string name="hestia_receipt_inbox_conflicting_fx">Противоречивые данные о конвертации</string>
 </resources>

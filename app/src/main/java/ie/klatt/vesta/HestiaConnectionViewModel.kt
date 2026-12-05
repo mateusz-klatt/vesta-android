@@ -139,7 +139,8 @@ internal class HestiaConnectionViewModel(
         Outcome(HestiaConnectionPage.Address, message = message, canRetryRestore = true)
 
     fun openReceiptInbox() {
-        if (state.value.page !is HestiaConnectionPage.Home) return
+        // A refresh would re-verify the device and so discard the outcome of a Save in flight.
+        if (state.value.page !is HestiaConnectionPage.Home || receiptInbox.isSaving()) return
         devicePairing?.refresh { receiptInbox.open() }
     }
 

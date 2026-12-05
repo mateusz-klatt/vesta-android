@@ -23,4 +23,11 @@
     <string name="hestia_receipt_inbox_linked_transaction">ချိတ်ဆက်ထားသော ငွေလွှဲမှတ်တမ်း</string>
     <string name="hestia_receipt_inbox_unavailable">ဘတ်ဂျက်မရရှိနိုင်ပါ</string>
     <string name="hestia_receipt_inbox_rejected">ပြေစာပယ်ချခံခဲ့ရသည်</string>
+    <string name="hestia_receipt_inbox_transaction">ငွေပေးငွေယူ</string>
+    <string name="hestia_receipt_inbox_match_changed">ဤကိုက်ညီမှု ပြောင်းလဲသွားပါသည်။ ငွေပေးငွေယူတစ်ခု ရွေးရန် ပြေစာကို ပြန်ဖွင့်ပါ။</string>
+    <string name="hestia_receipt_inbox_invalid_total">ပြေစာ၏ စုစုပေါင်းငွေပမာဏ မပါဝင်ပါ သို့မဟုတ် မမှန်ကန်ပါ။</string>
+    <string name="hestia_receipt_inbox_totals_mismatch">စုစုပေါင်းငွေပမာဏများ မကိုက်ညီပါ</string>
+    <string name="hestia_receipt_inbox_partial_items">ပြေစာပါ ပစ္စည်းစာရင်းကို တစ်စိတ်တစ်ပိုင်းသာ ဖတ်နိုင်ခဲ့သည်။ ပြေစာကို စုစုပေါင်းငွေပမာဏအရ အတည်ပြုပါမည်။</string>
+    <string name="hestia_receipt_inbox_unusable_items">ပြေစာပါ ပစ္စည်းစာရင်းကို အသုံးမပြုနိုင်ခဲ့ပါ။ ပြေစာကို စုစုပေါင်းငွေပမာဏအရ အတည်ပြုပါမည်။</string>
+    <string name="hestia_receipt_inbox_conflicting_fx">ငွေကြေးပြောင်းလဲမှု အချက်အလက်များ ကွဲလွဲနေသည်</string>
 </resources>

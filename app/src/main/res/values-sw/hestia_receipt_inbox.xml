@@ -23,4 +23,11 @@
     <string name="hestia_receipt_inbox_linked_transaction">Muamala uliounganishwa</string>
     <string name="hestia_receipt_inbox_unavailable">Bajeti haipatikani</string>
     <string name="hestia_receipt_inbox_rejected">Risiti imekataliwa</string>
+    <string name="hestia_receipt_inbox_transaction">Muamala</string>
+    <string name="hestia_receipt_inbox_match_changed">Ulinganisho huu umebadilika. Fungua risiti tena ili uchague muamala.</string>
+    <string name="hestia_receipt_inbox_invalid_total">Jumla ya malipo kwenye risiti haipo au si halali.</string>
+    <string name="hestia_receipt_inbox_totals_mismatch">Jumla hazilingani</string>
+    <string name="hestia_receipt_inbox_partial_items">Bidhaa zilizosomwa ni sehemu tu ya orodha — risiti itathibitishwa kwa kutumia jumla ya malipo.</string>
+    <string name="hestia_receipt_inbox_unusable_items">Orodha ya bidhaa haikuweza kutumika — risiti itathibitishwa kwa kutumia jumla ya malipo.</string>
+    <string name="hestia_receipt_inbox_conflicting_fx">Taarifa zinazokinzana za ubadilishaji</string>
 </resources>

@@ -23,4 +23,11 @@
     <string name="hestia_receipt_inbox_linked_transaction">Transaksion i lidhur</string>
     <string name="hestia_receipt_inbox_unavailable">Buxheti nuk është i disponueshëm</string>
     <string name="hestia_receipt_inbox_rejected">Fatura u refuzua</string>
+    <string name="hestia_receipt_inbox_transaction">Transaksioni</string>
+    <string name="hestia_receipt_inbox_match_changed">Kjo përputhje ka ndryshuar. Hape përsëri faturën për të zgjedhur një transaksion.</string>
+    <string name="hestia_receipt_inbox_invalid_total">Shuma totale e faturës mungon ose është e pavlefshme.</string>
+    <string name="hestia_receipt_inbox_totals_mismatch">Totalët nuk përputhen</string>
+    <string name="hestia_receipt_inbox_partial_items">Zërat u lexuan pjesërisht — fatura do të konfirmohet sipas shumës së përgjithshme.</string>
+    <string name="hestia_receipt_inbox_unusable_items">Zërat nuk mund të përdoreshin — fatura do të konfirmohet sipas shumës së përgjithshme.</string>
+    <string name="hestia_receipt_inbox_conflicting_fx">Të dhëna kontradiktore të konvertimit</string>
 </resources>

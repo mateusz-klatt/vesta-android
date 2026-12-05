@@ -23,4 +23,11 @@
     <string name="hestia_receipt_inbox_linked_transaction">Կապակցված գործարք</string>
     <string name="hestia_receipt_inbox_unavailable">Բյուջեն հասանելի չէ</string>
     <string name="hestia_receipt_inbox_rejected">Անդորրագիրը մերժված է</string>
+    <string name="hestia_receipt_inbox_transaction">Գործարք</string>
+    <string name="hestia_receipt_inbox_match_changed">Այս համընկնումը փոխվել է։ Կրկին բացեք կտրոնը՝ գործարք ընտրելու համար։</string>
+    <string name="hestia_receipt_inbox_invalid_total">Անդորրագրի ընդհանուր գումարը բացակայում է կամ անվավեր է։</string>
+    <string name="hestia_receipt_inbox_totals_mismatch">Ընդհանուր գումարները չեն համընկնում</string>
+    <string name="hestia_receipt_inbox_partial_items">Ապրանքացանկը կարդացվել է միայն մասամբ․ անդորրագիրը կհաստատվի ընդհանուր գումարի հիման վրա։</string>
+    <string name="hestia_receipt_inbox_unusable_items">Ապրանքացանկը հնարավոր չեղավ օգտագործել․ անդորրագիրը կհաստատվի ընդհանուր գումարի հիման վրա։</string>
+    <string name="hestia_receipt_inbox_conflicting_fx">Փոխարկման հակասական տվյալներ</string>
 </resources>

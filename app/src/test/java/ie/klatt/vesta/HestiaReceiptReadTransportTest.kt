@@ -81,6 +81,18 @@ class HestiaReceiptReadTransportTest {
     }
 
     @Test
+    fun onlyAVersionedConfirmKeepsTheBodyOfA400() = runBlocking {
+        val confirmPath = "/api/budget/receipts/confirm"
+        val client = transport { reply(it) }
+        val versioned = HestiaRequest(origin, "POST", confirmPath, "hdt_fixture", body = "{}", contractVersion = "0.70.0")
+        assertEquals(denial, client.execute(versioned).body)
+        // The Add-receipt confirm sends no contract version and keeps master's behaviour.
+        val unversioned = client.execute(HestiaRequest(origin, "POST", confirmPath, "hdt_fixture", body = "{}"))
+        assertEquals(400, unversioned.status)
+        assertEquals("", unversioned.body)
+    }
+
+    @Test
     fun otherRequestsKeepTheirStatusWithoutReadingTheDenialBody() = runBlocking {
         val client = transport { reply(it) }
         val requests = listOf(

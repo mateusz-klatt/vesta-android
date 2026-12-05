@@ -1,6 +1,7 @@
 package ie.klatt.vesta
 
 import androidx.annotation.MainThread
+import androidx.annotation.StringRes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +21,7 @@ internal class HestiaReceiptInboxStore(
     private var active: Active? = null
     private var listJob: Job? = null
     private var detailJob: Job? = null
+    private var saveJob: Job? = null
 
     fun bind() {
         if (active != null && !hasCurrentScope()) close()
@@ -29,6 +31,8 @@ internal class HestiaReceiptInboxStore(
 
     fun open() {
         val access = currentAccess() ?: return
+        // A refresh waits for the Save in flight, as its outcome updates the queue.
+        if (isSaving() && hasCurrentScope()) return
         close()
         val scope = HestiaReceiptInboxScope(access.credential, access.grants)
         active = Active(access, scope)
@@ -40,6 +44,7 @@ internal class HestiaReceiptInboxStore(
         active = null
         listJob?.cancel()
         detailJob?.cancel()
+        saveJob?.cancel()
         mutableUi.value = null
     }
 
@@ -50,7 +55,7 @@ internal class HestiaReceiptInboxStore(
                 val receipts = loadAll(opened)
                 update(opened) { it.copy(content = HestiaReceiptInboxContent.Loaded(receipts)) }
             } catch (failure: HestiaReceiptInboxFailure) {
-                if (!handleDenial(opened, failure)) update(opened) { it.copy(content = failure.toUi()) }
+                if (!handleDenial(opened, failure)) update(opened) { it.copy(content = failure.kind.toUi()) }
             }
         }
     }
@@ -75,16 +80,18 @@ internal class HestiaReceiptInboxStore(
         val opened = active?.takeIf(::isCurrent) ?: return
         val state = mutableUi.value ?: return
         val list = state.content as? HestiaReceiptInboxContent.Loaded ?: return
-        if (state.isRefreshing) return
+        if (state.isRefreshing || isSaving()) return
         val summary = list.receipts.firstOrNull { it.id == id } ?: return
         detailJob?.cancel()
-        mutableUi.value = state.copy(selection = HestiaReceiptInboxSelection(summary))
+        mutableUi.value = state.copy(selection = HestiaReceiptInboxSelection(summary), notice = null)
         detailJob = requests.launch {
             try {
                 val detail = api.detail(opened.scope, id) { isCurrent(opened) && selected(id) }
-                updateSelection(opened, id) { it.copy(detail = detail) }
+                val canMatch = canMatch(opened)
+                update(opened) { it.copy(showsMatching = canMatch) }
+                updateSelection(opened, id) { it.withDetail(detail, canMatch) }
             } catch (failure: HestiaReceiptInboxFailure) {
-                if (!handleDenial(opened, failure)) updateSelection(opened, id) { it.copy(failure = failure.toUi()) }
+                if (!handleDenial(opened, failure)) updateSelection(opened, id) { it.copy(failure = failure.kind.toUi()) }
             }
         }
     }
@@ -93,6 +100,122 @@ internal class HestiaReceiptInboxStore(
         detailJob?.cancel()
         mutableUi.value = mutableUi.value?.copy(selection = null)
     }
+
+    /** Chooses the transaction to link, or none with a null [candidate]. */
+    fun selectCandidate(candidate: HestiaReceiptCandidate?) {
+        val opened = active?.takeIf(::isCurrent) ?: return
+        val state = mutableUi.value ?: return
+        // A reload replaces the choices, so none is taken until its outcome is shown.
+        val selected = state.selection?.takeIf { !it.saving && !it.reloading && it.canEdit } ?: return
+        if (!canMatch(opened)) return revokeMatching(state, selected)
+        if (candidate != null && !selected.canSelect(candidate, canMatch = true)) return
+        mutableUi.value = state.copy(selection = selected.copy(chosen = candidate, hasLinkChoice = true))
+    }
+
+    /**
+     * Reads the receipt again after a refused Save. What is shown stays until the read succeeds, so a
+     * failed read never blocks a Save that was still possible.
+     */
+    fun reload() {
+        val opened = active?.takeIf(::isCurrent) ?: return
+        val state = mutableUi.value ?: return
+        val selected = state.selection?.takeIf { it.issue?.reopens == true && !it.saving && !it.reloading } ?: return
+        val id = selected.summary.id
+        detailJob?.cancel()
+        mutableUi.value = state.copy(selection = selected.copy(reloading = true))
+        detailJob = requests.launch {
+            try {
+                val detail = api.detail(opened.scope, id) { isCurrent(opened) && selected(id) }
+                val canMatch = canMatch(opened)
+                update(opened) { it.copy(showsMatching = canMatch) }
+                updateSelection(opened, id) { HestiaReceiptInboxSelection(it.summary).withDetail(detail, canMatch) }
+            } catch (failure: HestiaReceiptInboxFailure) {
+                when {
+                    handleDenial(opened, failure) -> Unit
+                    // Only Hestia's own not-found code removes it; a bare proxy 404 keeps it for a retry.
+                    failure.kind == HestiaReceiptInboxFailureKind.ReceiptGone ->
+                        leaveQueue(opened, id, notice = failure.kind.toUi().message)
+                    else -> updateSelection(opened, id) {
+                        it.copy(reloading = false, issue = it.issue?.copy(message = failure.kind.toUi().message))
+                    }
+                }
+            }
+        }
+    }
+
+    /** Saves the selected imported receipt as stored, with the chosen link or none. */
+    fun save() {
+        val opened = active?.takeIf(::isCurrent) ?: return
+        val state = mutableUi.value ?: return
+        val selected = state.selection ?: return
+        val detail = selected.saveable ?: return
+        val plan = detail.confirmPlan as HestiaReceiptInboxConfirmPlan.Ready
+        val link = selected.chosen
+        if (link != null && !canMatch(opened)) return revokeMatching(state, selected)
+        val fields = detail.confirmation(plan, linking = link != null)
+        if (fields == null) {
+            val issue = HestiaReceiptInboxIssue(R.string.hestia_submission_rejected)
+            mutableUi.value = state.copy(selection = selected.copy(issue = issue))
+            return
+        }
+        val id = selected.summary.id
+        mutableUi.value = state.copy(selection = selected.copy(saving = true, issue = null))
+        saveJob = requests.launch {
+            try {
+                api.confirm(opened.scope, detail, fields, link) { isCurrent(opened) }
+                leaveQueue(opened, id, notice = null)
+            } catch (failure: HestiaReceiptInboxFailure) {
+                when {
+                    failure.kind == HestiaReceiptInboxFailureKind.AlreadySubmitted -> leaveQueue(opened, id, notice = null)
+                    handleDenial(opened, failure) -> Unit
+                    else -> refuseSave(opened, id, failure.kind, link)
+                }
+            } catch (_: IllegalArgumentException) {
+                refuseSave(opened, id, HestiaReceiptInboxFailureKind.Rejected, link)
+            }
+        }
+    }
+
+    /** Whether a Save is in flight. A refresh then waits, as the Save's outcome updates the queue. */
+    fun isSaving(): Boolean = saveJob?.isActive == true
+
+    /** The refusal stays on the receipt, or shows over the queue when the owner already went back. */
+    private fun refuseSave(
+        opened: Active,
+        id: String,
+        kind: HestiaReceiptInboxFailureKind,
+        link: HestiaReceiptCandidate?,
+    ) = update(opened) { state ->
+        val selected = state.selection
+        if (selected?.summary?.id == id) {
+            state.copy(selection = selected.afterRefusal(kind, link))
+        } else {
+            state.copy(notice = refusalIssue(kind).message)
+        }
+    }
+
+    /**
+     * Like iOS, a saved receipt leaves the queue and its detail closes without another read; so does
+     * one Hestia no longer has, with [notice]. No other receipt opens while saving, and opening one
+     * cancels a reload, so the only selection is this one.
+     */
+    private fun leaveQueue(opened: Active, id: String, @StringRes notice: Int?) = update(opened) { state ->
+        val list = state.content as? HestiaReceiptInboxContent.Loaded
+        state.copy(
+            content = list?.copy(receipts = list.receipts.filterNot { it.id == id }) ?: state.content,
+            selection = null,
+            notice = notice,
+        )
+    }
+
+    /** Without the live match grant, no transaction is offered or linked. */
+    private fun revokeMatching(state: HestiaReceiptInboxUi, selected: HestiaReceiptInboxSelection) {
+        val unlinked = selected.copy(candidates = emptyList(), chosen = null, hasLinkChoice = false)
+        mutableUi.value = state.copy(showsMatching = false, selection = unlinked)
+    }
+
+    private fun canMatch(opened: Active): Boolean =
+        opened.scope.canMatch && ReceiptMatch in currentAccess()?.grants.orEmpty()
 
     private fun handleDenial(opened: Active, failure: HestiaReceiptInboxFailure): Boolean {
         if (failure.kind !in AccessDenials || !isCurrent(opened)) return false
@@ -128,6 +251,7 @@ internal class HestiaReceiptInboxStore(
 
     private companion object {
         const val MaxPages = 100
+        const val ReceiptMatch = "budget.receipts.match"
         val AccessDenials = setOf(
             HestiaReceiptInboxFailureKind.Unauthorized,
             HestiaReceiptInboxFailureKind.DeviceExpired,
@@ -139,12 +263,65 @@ internal class HestiaReceiptInboxStore(
     }
 }
 
-private fun HestiaReceiptInboxFailure.toUi(): HestiaReceiptInboxContent.Failed = when (kind) {
-    HestiaReceiptInboxFailureKind.NotFound ->
+private fun HestiaReceiptInboxFailureKind.toUi(): HestiaReceiptInboxContent.Failed = when (this) {
+    HestiaReceiptInboxFailureKind.NotFound, HestiaReceiptInboxFailureKind.ReceiptGone ->
         HestiaReceiptInboxContent.Failed(R.string.hestia_receipt_inbox_rejected, retryable = false)
     HestiaReceiptInboxFailureKind.Unavailable ->
         HestiaReceiptInboxContent.Failed(R.string.hestia_receipt_inbox_unavailable)
     HestiaReceiptInboxFailureKind.Redirect -> HestiaReceiptInboxContent.Failed(R.string.hestia_redirect)
     HestiaReceiptInboxFailureKind.Network -> HestiaReceiptInboxContent.Failed(R.string.hestia_network_unavailable)
     else -> HestiaReceiptInboxContent.Failed(R.string.hestia_invalid_response)
+}
+
+private fun HestiaReceiptInboxSelection.withDetail(
+    loaded: HestiaReceiptInboxDetail,
+    canMatch: Boolean,
+): HestiaReceiptInboxSelection {
+    val selection = copy(detail = loaded, failure = null)
+    if (!selection.canEdit) return selection
+    // The FX header also exposes match rules this screen does not present.
+    val offered = if (canMatch && loaded.summary.payment.canLink) {
+        loaded.candidates.filter { if (it.fx != null) loaded.contract == HestiaReceiptInboxContract.Fx else !it.hasMatchRule }
+    } else {
+        emptyList()
+    }
+    val known = summary.knownReviewMetadata && loaded.summary.knownReviewMetadata && !selection.hasUnknownKind
+    val preselected = if (known) preselectedCandidate(offered) else null
+    return selection.copy(candidates = offered, chosen = preselected, hasLinkChoice = preselected != null)
+}
+
+private val PreselectedStrengths = setOf("id", "nip", "distinctive")
+private const val FxOnlyStrength = "strong"
+
+/** Only one unambiguous match is chosen up front. A strong match qualifies only with FX evidence. */
+private fun preselectedCandidate(candidates: List<HestiaReceiptCandidate>): HestiaReceiptCandidate? {
+    val candidate = candidates.singleOrNull() ?: return null
+    val fx = candidate.fx
+    if (!candidate.hasDirection || !candidate.isLinkable || fx?.knownSource == false) return null
+    return candidate.takeIf { it.strength in PreselectedStrengths || (it.strength == FxOnlyStrength && fx != null) }
+}
+
+/** A stale version needs a fresh read of the receipt before Save can send anything. */
+private fun refusalIssue(kind: HestiaReceiptInboxFailureKind): HestiaReceiptInboxIssue = when (kind) {
+    // The bank evidence changed, not the receipt: another transaction or no link can still be saved.
+    HestiaReceiptInboxFailureKind.LinkTaken ->
+        HestiaReceiptInboxIssue(R.string.hestia_submission_link_rejected, reopens = true)
+    HestiaReceiptInboxFailureKind.LinkStale ->
+        HestiaReceiptInboxIssue(R.string.hestia_receipt_inbox_match_changed, reopens = true)
+    HestiaReceiptInboxFailureKind.Conflict ->
+        HestiaReceiptInboxIssue(R.string.hestia_submission_changed, reopens = true, blocksSave = true)
+    HestiaReceiptInboxFailureKind.Rejected -> HestiaReceiptInboxIssue(R.string.hestia_submission_rejected)
+    else -> HestiaReceiptInboxIssue(kind.toUi().message)
+}
+
+private fun HestiaReceiptInboxSelection.afterRefusal(
+    kind: HestiaReceiptInboxFailureKind,
+    link: HestiaReceiptCandidate?,
+): HestiaReceiptInboxSelection {
+    val saved = copy(saving = false)
+    val issue = refusalIssue(kind)
+    // Hestia saved nothing, so the owner can pick another transaction or save without one.
+    val refused = link != null && (kind == HestiaReceiptInboxFailureKind.LinkTaken || kind == HestiaReceiptInboxFailureKind.LinkStale)
+    if (!refused) return saved.copy(issue = issue)
+    return saved.copy(candidates = candidates.filterNot { it === link }, chosen = null, hasLinkChoice = false, issue = issue)
 }

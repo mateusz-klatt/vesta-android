@@ -23,4 +23,11 @@
     <string name="hestia_receipt_inbox_linked_transaction">Transaction associée</string>
     <string name="hestia_receipt_inbox_unavailable">Budget indisponible</string>
     <string name="hestia_receipt_inbox_rejected">Ticket rejeté</string>
+    <string name="hestia_receipt_inbox_transaction">Transaction</string>
+    <string name="hestia_receipt_inbox_match_changed">Cette correspondance a changé. Ouvrez de nouveau le reçu pour choisir une transaction.</string>
+    <string name="hestia_receipt_inbox_invalid_total">Le montant total du reçu est manquant ou invalide.</string>
+    <string name="hestia_receipt_inbox_totals_mismatch">Les totaux ne concordent pas</string>
+    <string name="hestia_receipt_inbox_partial_items">Les lignes ont été lues en partie — le reçu sera confirmé sur la base de son montant total.</string>
+    <string name="hestia_receipt_inbox_unusable_items">Les lignes n’ont pas pu être utilisées — le reçu sera confirmé sur la base de son montant total.</string>
+    <string name="hestia_receipt_inbox_conflicting_fx">Informations de conversion contradictoires</string>
 </resources>

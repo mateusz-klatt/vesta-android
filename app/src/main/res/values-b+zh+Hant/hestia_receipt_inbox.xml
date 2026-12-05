@@ -23,4 +23,11 @@
     <string name="hestia_receipt_inbox_linked_transaction">已關聯的交易</string>
     <string name="hestia_receipt_inbox_unavailable">預算無法使用</string>
     <string name="hestia_receipt_inbox_rejected">收據被拒絕</string>
+    <string name="hestia_receipt_inbox_transaction">交易</string>
+    <string name="hestia_receipt_inbox_match_changed">此配對已變更。請重新開啟收據並選擇一筆交易。</string>
+    <string name="hestia_receipt_inbox_invalid_total">收據的總金額缺漏或無效。</string>
+    <string name="hestia_receipt_inbox_totals_mismatch">總計金額對不上</string>
+    <string name="hestia_receipt_inbox_partial_items">僅讀取到部分明細，收據將依總金額確認。</string>
+    <string name="hestia_receipt_inbox_unusable_items">明細無法使用，收據將依總金額確認。</string>
+    <string name="hestia_receipt_inbox_conflicting_fx">換算憑據互相衝突</string>
 </resources>
