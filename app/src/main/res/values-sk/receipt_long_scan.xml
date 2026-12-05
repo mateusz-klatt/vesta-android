@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">Naskenovať dlhú účtenku</string>
+    <string name="receipt_photos_hint" formatted="false">Foťte účtenku zhora nadol. Každá fotka by sa mala s predchádzajúcou prekrývať približne o 20–30 %.</string>
+    <string name="receipt_photos_add">Pridať ďalšiu fotku</string>
+    <string name="receipt_photos_choose">Vybrať fotky</string>
+    <string name="receipt_photo_number">Fotka %1$d</string>
+    <string name="receipt_photo_move_up">Presunúť fotku nahor</string>
+    <string name="receipt_photo_move_down">Presunúť fotku nadol</string>
+    <string name="receipt_photo_remove">Odobrať fotku</string>
+    <string name="receipt_photos_done">Hotovo</string>
+    <string name="receipt_photos_start_over">Začať odznova</string>
+    <string name="receipt_photos_limit">Môžete pridať až 8 fotiek účtenky.</string>
+    <string name="receipt_photos_overlap_estimated">Prekrytie fotiek bolo odhadnuté. Pred potvrdením skontrolujte riadky účtenky.</string>
+    <string name="receipt_photos_overlap_uncertain">Niektoré fotky sa môžu prekrývať. Pred potvrdením skontrolujte riadky účtenky.</string>
+</resources>

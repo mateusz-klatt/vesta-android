@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">Escanear un recibo largo</string>
+    <string name="receipt_photos_hint" formatted="false">Fotografía el recibo de arriba abajo. Haz que cada foto se solape con la anterior en torno a un 20–30 %.</string>
+    <string name="receipt_photos_add">Añadir otra foto</string>
+    <string name="receipt_photos_choose">Elegir fotos</string>
+    <string name="receipt_photo_number">Foto %1$d</string>
+    <string name="receipt_photo_move_up">Subir la foto</string>
+    <string name="receipt_photo_move_down">Bajar la foto</string>
+    <string name="receipt_photo_remove">Quitar foto</string>
+    <string name="receipt_photos_done">Listo</string>
+    <string name="receipt_photos_start_over">Empezar de nuevo</string>
+    <string name="receipt_photos_limit">Puedes añadir hasta 8 fotos del recibo.</string>
+    <string name="receipt_photos_overlap_estimated">Se ha estimado el solapamiento entre las fotos. Revisa las líneas del recibo antes de confirmar.</string>
+    <string name="receipt_photos_overlap_uncertain">Puede que algunas fotos se solapen. Revisa las líneas del recibo antes de confirmar.</string>
+</resources>

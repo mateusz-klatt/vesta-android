@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">اسکن رسید بلند</string>
+    <string name="receipt_photos_hint" formatted="false">از رسید از بالا به پایین عکس بگیرید. هر عکس را طوری بگیرید که حدود ۲۰ تا ۳۰ درصد از عکس قبلی را هم در بر بگیرد.</string>
+    <string name="receipt_photos_add">افزودن عکس دیگر</string>
+    <string name="receipt_photos_choose">انتخاب عکس‌ها</string>
+    <string name="receipt_photo_number">عکس %1$d</string>
+    <string name="receipt_photo_move_up">انتقال عکس به بالا</string>
+    <string name="receipt_photo_move_down">انتقال عکس به پایین</string>
+    <string name="receipt_photo_remove">برداشتن عکس</string>
+    <string name="receipt_photos_done">انجام شد</string>
+    <string name="receipt_photos_start_over">شروع دوباره</string>
+    <string name="receipt_photos_limit">می‌توانید حداکثر ۸ عکس از رسید اضافه کنید.</string>
+    <string name="receipt_photos_overlap_estimated">میزان هم‌پوشانی عکس‌ها برآورد شد. پیش از تأیید، سطرهای رسید را بررسی کنید.</string>
+    <string name="receipt_photos_overlap_uncertain">ممکن است بعضی عکس‌ها هم‌پوشانی داشته باشند. پیش از تأیید، سطرهای رسید را بررسی کنید.</string>
+</resources>

@@ -77,6 +77,46 @@ class LocalReceiptOcrTest {
         }
     }
 
+    @Test
+    fun readsLongReceiptPhotosInOrderAndRedactsTheMergedText() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        ReceiptScanner(context).use { scanner ->
+            val pages = listOf(scanner.createCapture(), scanner.createCapture())
+            try {
+                listOf(syntheticReceipt(), syntheticFooter()).zip(pages).forEach { (bitmap, page) ->
+                    try {
+                        checkNotNull(context.contentResolver.openOutputStream(page)).use { output ->
+                            check(bitmap.compress(Bitmap.CompressFormat.JPEG, 95, output))
+                        }
+                    } finally {
+                        bitmap.recycle()
+                    }
+                }
+
+                val result = runBlocking { withTimeout(60_000) { scanner.recognizePages(pages) } }
+                val header = result.text.indexOf("PARAGON")
+                val footer = result.text.indexOf("DZIEKUJEMY")
+                assertTrue("Both photos should be read in order", header >= 0 && footer > header)
+                assertFalse("The merged text should be redacted", result.text.contains("4111"))
+            } finally {
+                pages.forEach(scanner::deleteCapture)
+            }
+        }
+    }
+
+    private fun syntheticFooter(): Bitmap {
+        val bitmap = Bitmap.createBitmap(800, 200, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.WHITE)
+        val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK
+            typeface = Typeface.MONOSPACE
+            textSize = 46f
+        }
+        canvas.drawText("DZIEKUJEMY", 30f, 110f, ink)
+        return bitmap
+    }
+
     private fun syntheticReceipt(): Bitmap {
         val bitmap = Bitmap.createBitmap(800, 450, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)

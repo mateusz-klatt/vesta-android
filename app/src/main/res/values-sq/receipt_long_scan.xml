@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">Skano një kupon të gjatë</string>
+    <string name="receipt_photos_hint" formatted="false">Fotografojeni kuponin nga lart poshtë. Mbivendoseni çdo fotografi me të mëparshmen me rreth 20–30 për qind.</string>
+    <string name="receipt_photos_add">Shto një fotografi tjetër</string>
+    <string name="receipt_photos_choose">Zgjidh fotografi</string>
+    <string name="receipt_photo_number">Fotografia %1$d</string>
+    <string name="receipt_photo_move_up">Zhvendose fotografinë lart</string>
+    <string name="receipt_photo_move_down">Zhvendose fotografinë poshtë</string>
+    <string name="receipt_photo_remove">Hiq fotografinë</string>
+    <string name="receipt_photos_done">U krye</string>
+    <string name="receipt_photos_start_over">Fillo nga fillimi</string>
+    <string name="receipt_photos_limit">Mund të shtoni deri në 8 fotografi të kuponit.</string>
+    <string name="receipt_photos_overlap_estimated">Mbivendosja e fotografive është vlerësuar përafërsisht. Kontrolloni rreshtat e kuponit para se të konfirmoni.</string>
+    <string name="receipt_photos_overlap_uncertain">Disa fotografi mund të mbivendosen. Kontrolloni rreshtat e kuponit para se të konfirmoni.</string>
+</resources>

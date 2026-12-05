@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">Skanna ett långt kvitto</string>
+    <string name="receipt_photos_hint" formatted="false">Fotografera kvittot uppifrån och ner. Låt varje bild överlappa den föregående med ungefär 20–30 procent.</string>
+    <string name="receipt_photos_add">Lägg till en bild till</string>
+    <string name="receipt_photos_choose">Välj bilder</string>
+    <string name="receipt_photo_number">Bild %1$d</string>
+    <string name="receipt_photo_move_up">Flytta bilden uppåt</string>
+    <string name="receipt_photo_move_down">Flytta bilden nedåt</string>
+    <string name="receipt_photo_remove">Ta bort bild</string>
+    <string name="receipt_photos_done">Klar</string>
+    <string name="receipt_photos_start_over">Börja om</string>
+    <string name="receipt_photos_limit">Du kan lägga till upp till 8 bilder av kvittot.</string>
+    <string name="receipt_photos_overlap_estimated">Överlappningen mellan bilderna har uppskattats. Kontrollera raderna på kvittot innan du bekräftar.</string>
+    <string name="receipt_photos_overlap_uncertain">Vissa bilder kan överlappa. Kontrollera raderna på kvittot innan du bekräftar.</string>
+</resources>

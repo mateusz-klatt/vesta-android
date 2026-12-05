@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">लंबी रसीद स्कैन करें</string>
+    <string name="receipt_photos_hint" formatted="false">रसीद की फ़ोटो ऊपर से नीचे की ओर लें। हर नई फ़ोटो में पिछली फ़ोटो का लगभग 20–30 प्रतिशत हिस्सा रखें।</string>
+    <string name="receipt_photos_add">एक और फ़ोटो जोड़ें</string>
+    <string name="receipt_photos_choose">फ़ोटो चुनें</string>
+    <string name="receipt_photo_number">फ़ोटो %1$d</string>
+    <string name="receipt_photo_move_up">फ़ोटो ऊपर ले जाएँ</string>
+    <string name="receipt_photo_move_down">फ़ोटो नीचे ले जाएँ</string>
+    <string name="receipt_photo_remove">फ़ोटो हटाएँ</string>
+    <string name="receipt_photos_done">हो गया</string>
+    <string name="receipt_photos_start_over">फिर से शुरू करें</string>
+    <string name="receipt_photos_limit">आप रसीद की ज़्यादा से ज़्यादा 8 फ़ोटो जोड़ सकते हैं।</string>
+    <string name="receipt_photos_overlap_estimated">फ़ोटो के बीच का मिलान अनुमान के आधार पर किया गया है। पुष्टि करने से पहले रसीद की पंक्तियाँ जाँचें।</string>
+    <string name="receipt_photos_overlap_uncertain">कुछ फ़ोटो के हिस्से एक-दूसरे से मिल सकते हैं। पुष्टि करने से पहले रसीद की पंक्तियाँ जाँचें।</string>
+</resources>

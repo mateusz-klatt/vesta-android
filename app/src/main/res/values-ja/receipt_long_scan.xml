@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">長いレシートを読み取る</string>
+    <string name="receipt_photos_hint" formatted="false">レシートを上から下へ順に撮影してください。各写真は、前の写真と約20〜30%重なるように撮影してください。</string>
+    <string name="receipt_photos_add">写真を追加</string>
+    <string name="receipt_photos_choose">写真を選ぶ</string>
+    <string name="receipt_photo_number">写真%1$d</string>
+    <string name="receipt_photo_move_up">写真を上に移動</string>
+    <string name="receipt_photo_move_down">写真を下に移動</string>
+    <string name="receipt_photo_remove">写真を削除</string>
+    <string name="receipt_photos_done">完了</string>
+    <string name="receipt_photos_start_over">最初からやり直す</string>
+    <string name="receipt_photos_limit">レシートの写真は8枚まで追加できます。</string>
+    <string name="receipt_photos_overlap_estimated">写真の重なりは推定値です。確定する前にレシートの各行を確認してください。</string>
+    <string name="receipt_photos_overlap_uncertain">一部の写真が重複している可能性があります。確定する前にレシートの各行を確認してください。</string>
+</resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">Scanner un long reçu</string>
+    <string name="receipt_photos_hint" formatted="false">Photographiez le reçu de haut en bas. Faites en sorte que chaque photo chevauche la précédente d’environ 20 à 30 %.</string>
+    <string name="receipt_photos_add">Ajouter une autre photo</string>
+    <string name="receipt_photos_choose">Choisir des photos</string>
+    <string name="receipt_photo_number">Photo %1$d</string>
+    <string name="receipt_photo_move_up">Monter la photo</string>
+    <string name="receipt_photo_move_down">Descendre la photo</string>
+    <string name="receipt_photo_remove">Retirer la photo</string>
+    <string name="receipt_photos_done">OK</string>
+    <string name="receipt_photos_start_over">Recommencer</string>
+    <string name="receipt_photos_limit">Vous pouvez ajouter jusqu’à 8 photos du reçu.</string>
+    <string name="receipt_photos_overlap_estimated">Le chevauchement des photos a été estimé. Vérifiez les lignes du reçu avant de confirmer.</string>
+    <string name="receipt_photos_overlap_uncertain">Certaines photos peuvent se chevaucher. Vérifiez les lignes du reçu avant de confirmer.</string>
+</resources>

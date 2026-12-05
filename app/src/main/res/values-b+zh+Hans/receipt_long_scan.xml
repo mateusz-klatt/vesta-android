@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">扫描长小票</string>
+    <string name="receipt_photos_hint" formatted="false">请从上到下拍摄小票。拍摄时，让每张照片与上一张重叠约 20% 至 30%。</string>
+    <string name="receipt_photos_add">添加下一张照片</string>
+    <string name="receipt_photos_choose">选择照片</string>
+    <string name="receipt_photo_number">照片 %1$d</string>
+    <string name="receipt_photo_move_up">向上移动照片</string>
+    <string name="receipt_photo_move_down">向下移动照片</string>
+    <string name="receipt_photo_remove">移除照片</string>
+    <string name="receipt_photos_done">完成</string>
+    <string name="receipt_photos_start_over">重新开始</string>
+    <string name="receipt_photos_limit">你最多可以添加 8 张小票照片。</string>
+    <string name="receipt_photos_overlap_estimated">照片的重叠部分是估算得出的。确认前请检查小票上的各行。</string>
+    <string name="receipt_photos_overlap_uncertain">部分照片可能有重叠。确认前请检查小票上的各行。</string>
+</resources>

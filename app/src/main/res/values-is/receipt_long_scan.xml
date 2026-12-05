@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">Skanna langa kvittun</string>
+    <string name="receipt_photos_hint" formatted="false">Taktu myndir af kvittuninni ofan frá og niður. Láttu hverja mynd skarast við þá fyrri um það bil 20–30%.</string>
+    <string name="receipt_photos_add">Bæta við annarri mynd</string>
+    <string name="receipt_photos_choose">Velja myndir</string>
+    <string name="receipt_photo_number">Mynd %1$d</string>
+    <string name="receipt_photo_move_up">Færa mynd upp</string>
+    <string name="receipt_photo_move_down">Færa mynd niður</string>
+    <string name="receipt_photo_remove">Fjarlægja mynd</string>
+    <string name="receipt_photos_done">Lokið</string>
+    <string name="receipt_photos_start_over">Byrja upp á nýtt</string>
+    <string name="receipt_photos_limit">Þú getur bætt við allt að 8 myndum af kvittuninni.</string>
+    <string name="receipt_photos_overlap_estimated">Áætlað var hvar myndirnar skarast. Athugaðu línurnar á kvittuninni áður en þú staðfestir.</string>
+    <string name="receipt_photos_overlap_uncertain">Sumar myndir gætu skarast. Athugaðu línurnar á kvittuninni áður en þú staðfestir.</string>
+</resources>

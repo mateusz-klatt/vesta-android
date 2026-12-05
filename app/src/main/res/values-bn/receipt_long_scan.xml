@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">লম্বা রসিদ স্ক্যান করুন</string>
+    <string name="receipt_photos_hint" formatted="false">রসিদের ওপর থেকে নিচ পর্যন্ত ছবি তুলুন। প্রতিটি নতুন ছবিতে আগের ছবির প্রায় ২০–৩০% অংশ রাখুন।</string>
+    <string name="receipt_photos_add">আরেকটি ছবি যোগ করুন</string>
+    <string name="receipt_photos_choose">ছবি বেছে নিন</string>
+    <string name="receipt_photo_number">ছবি %1$d</string>
+    <string name="receipt_photo_move_up">ছবিটি ওপরে সরান</string>
+    <string name="receipt_photo_move_down">ছবিটি নিচে সরান</string>
+    <string name="receipt_photo_remove">ছবি সরান</string>
+    <string name="receipt_photos_done">সম্পন্ন</string>
+    <string name="receipt_photos_start_over">আবার শুরু করুন</string>
+    <string name="receipt_photos_limit">রসিদের সর্বোচ্চ ৮টি ছবি যোগ করতে পারেন।</string>
+    <string name="receipt_photos_overlap_estimated">ছবিগুলোর কতটা অংশ মিলে যায়, তা অনুমান করা হয়েছে। নিশ্চিত করার আগে রসিদের লাইনগুলো যাচাই করুন।</string>
+    <string name="receipt_photos_overlap_uncertain">কিছু ছবির অংশ একে অন্যের সঙ্গে মিলে যেতে পারে। নিশ্চিত করার আগে রসিদের লাইনগুলো যাচাই করুন।</string>
+</resources>

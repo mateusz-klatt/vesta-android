@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">Hosszú nyugta beolvasása</string>
+    <string name="receipt_photos_hint" formatted="false">Felülről lefelé haladva fotózd le a nyugtát. Az egymást követő fotók között legyen körülbelül 20–30 százalékos átfedés.</string>
+    <string name="receipt_photos_add">Újabb fotó hozzáadása</string>
+    <string name="receipt_photos_choose">Fotók kiválasztása</string>
+    <string name="receipt_photo_number">%1$d. fotó</string>
+    <string name="receipt_photo_move_up">Fotó mozgatása felfelé</string>
+    <string name="receipt_photo_move_down">Fotó mozgatása lefelé</string>
+    <string name="receipt_photo_remove">Fotó eltávolítása</string>
+    <string name="receipt_photos_done">Kész</string>
+    <string name="receipt_photos_start_over">Kezdés elölről</string>
+    <string name="receipt_photos_limit">A nyugtáról legfeljebb 8 fotót adhatsz hozzá.</string>
+    <string name="receipt_photos_overlap_estimated">A fotók átfedését becsléssel állapítottuk meg. A jóváhagyás előtt ellenőrizd a nyugta sorait.</string>
+    <string name="receipt_photos_overlap_uncertain">Előfordulhat, hogy egyes fotók átfedik egymást. A jóváhagyás előtt ellenőrizd a nyugta sorait.</string>
+</resources>

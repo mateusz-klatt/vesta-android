@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">Skenirajte dugačak račun</string>
+    <string name="receipt_photos_hint" formatted="false">Fotografirajte račun od vrha prema dnu. Neka se svaka fotografija preklapa s prethodnom za otprilike 20–30 %.</string>
+    <string name="receipt_photos_add">Dodajte još jednu fotografiju</string>
+    <string name="receipt_photos_choose">Odaberite fotografije</string>
+    <string name="receipt_photo_number">Fotografija %1$d</string>
+    <string name="receipt_photo_move_up">Pomaknite fotografiju gore</string>
+    <string name="receipt_photo_move_down">Pomaknite fotografiju dolje</string>
+    <string name="receipt_photo_remove">Uklonite fotografiju</string>
+    <string name="receipt_photos_done">Gotovo</string>
+    <string name="receipt_photos_start_over">Počni iznova</string>
+    <string name="receipt_photos_limit">Možete dodati do 8 fotografija računa.</string>
+    <string name="receipt_photos_overlap_estimated">Preklapanje fotografija je procijenjeno. Prije potvrde provjerite stavke računa.</string>
+    <string name="receipt_photos_overlap_uncertain">Neke se fotografije možda preklapaju. Prije potvrde provjerite stavke računa.</string>
+</resources>

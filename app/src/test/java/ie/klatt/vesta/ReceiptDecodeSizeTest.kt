@@ -22,4 +22,11 @@ class ReceiptDecodeSizeTest {
         assertEquals(1 to 4096, receiptDownsampleSize(1, 20000))
         assertEquals(4096 to 1, receiptDownsampleSize(20000, 1))
     }
+
+    @Test
+    fun scalesThumbnailsToTheirLongerEdge() {
+        assertNull(receiptThumbnailSize(100, 144))
+        assertEquals(72 to 144, receiptThumbnailSize(400, 800))
+        assertEquals(144 to 1, receiptThumbnailSize(20000, 1))
+    }
 }

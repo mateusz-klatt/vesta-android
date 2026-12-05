@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">Scan admháil fhada</string>
+    <string name="receipt_photos_hint" formatted="false">Tóg grianghraif den admháil ón mbarr anuas. Bíodh forluí thart ar 20–30 faoin gcéad idir gach grianghraf agus an ceann roimhe.</string>
+    <string name="receipt_photos_add">Cuir grianghraf eile leis</string>
+    <string name="receipt_photos_choose">Roghnaigh grianghraif</string>
+    <string name="receipt_photo_number">Grianghraf %1$d</string>
+    <string name="receipt_photo_move_up">Bog an grianghraf suas</string>
+    <string name="receipt_photo_move_down">Bog an grianghraf síos</string>
+    <string name="receipt_photo_remove">Bain an grianghraf</string>
+    <string name="receipt_photos_done">Déanta</string>
+    <string name="receipt_photos_start_over">Tosaigh arís</string>
+    <string name="receipt_photos_limit">Is féidir leat suas le 8 ngrianghraf den admháil a chur leis.</string>
+    <string name="receipt_photos_overlap_estimated">Rinneadh meastachán ar fhorluí na ngrianghraf. Seiceáil línte na hadmhála sula ndeimhníonn tú.</string>
+    <string name="receipt_photos_overlap_uncertain">Seans go bhfuil cuid de na grianghraif ag forluí. Seiceáil línte na hadmhála sula ndeimhníonn tú.</string>
+</resources>

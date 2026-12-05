@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">Сканировать длинный чек</string>
+    <string name="receipt_photos_hint" formatted="false">Фотографируйте чек сверху вниз. Следите, чтобы каждое фото перекрывалось с предыдущим примерно на 20–30%.</string>
+    <string name="receipt_photos_add">Добавить ещё фото</string>
+    <string name="receipt_photos_choose">Выбрать фотографии</string>
+    <string name="receipt_photo_number">Фото %1$d</string>
+    <string name="receipt_photo_move_up">Переместить фото вверх</string>
+    <string name="receipt_photo_move_down">Переместить фото вниз</string>
+    <string name="receipt_photo_remove">Удалить фото</string>
+    <string name="receipt_photos_done">Готово</string>
+    <string name="receipt_photos_start_over">Начать заново</string>
+    <string name="receipt_photos_limit">Можно добавить до 8 фотографий чека.</string>
+    <string name="receipt_photos_overlap_estimated">Перекрытие фотографий определено приблизительно. Перед подтверждением проверьте строки чека.</string>
+    <string name="receipt_photos_overlap_uncertain">Некоторые фотографии могут перекрываться. Перед подтверждением проверьте строки чека.</string>
+</resources>

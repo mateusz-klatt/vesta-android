@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">Skenēt garu čeku</string>
+    <string name="receipt_photos_hint" formatted="false">Fotografējiet čeku no augšas uz leju. Katram fotoattēlam jāpārklājas ar iepriekšējo aptuveni par 20–30 %.</string>
+    <string name="receipt_photos_add">Pievienot vēl vienu fotoattēlu</string>
+    <string name="receipt_photos_choose">Izvēlēties fotoattēlus</string>
+    <string name="receipt_photo_number">Fotoattēls %1$d</string>
+    <string name="receipt_photo_move_up">Pārvietot fotoattēlu augšup</string>
+    <string name="receipt_photo_move_down">Pārvietot fotoattēlu lejup</string>
+    <string name="receipt_photo_remove">Noņemt fotoattēlu</string>
+    <string name="receipt_photos_done">Gatavs</string>
+    <string name="receipt_photos_start_over">Sākt no jauna</string>
+    <string name="receipt_photos_limit">Varat pievienot līdz 8 čeka fotoattēliem.</string>
+    <string name="receipt_photos_overlap_estimated">Fotoattēlu pārklāšanās noteikta aptuveni. Pirms apstiprināšanas pārbaudiet čeka rindas.</string>
+    <string name="receipt_photos_overlap_uncertain">Daži fotoattēli var pārklāties. Pirms apstiprināšanas pārbaudiet čeka rindas.</string>
+</resources>

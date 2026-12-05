@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">Uzun bir fişi tara</string>
+    <string name="receipt_photos_hint" formatted="false">Fişi yukarıdan aşağıya doğru fotoğraflayın. Her fotoğraf bir öncekiyle yaklaşık yüzde 20–30 örtüşsün.</string>
+    <string name="receipt_photos_add">Başka fotoğraf ekle</string>
+    <string name="receipt_photos_choose">Fotoğrafları seç</string>
+    <string name="receipt_photo_number">Fotoğraf %1$d</string>
+    <string name="receipt_photo_move_up">Fotoğrafı yukarı taşı</string>
+    <string name="receipt_photo_move_down">Fotoğrafı aşağı taşı</string>
+    <string name="receipt_photo_remove">Fotoğrafı kaldır</string>
+    <string name="receipt_photos_done">Bitti</string>
+    <string name="receipt_photos_start_over">Baştan başla</string>
+    <string name="receipt_photos_limit">Fişin en fazla 8 fotoğrafını ekleyebilirsiniz.</string>
+    <string name="receipt_photos_overlap_estimated">Fotoğrafların ne kadar örtüştüğü tahmin edildi. Onaylamadan önce fişteki satırları kontrol edin.</string>
+    <string name="receipt_photos_overlap_uncertain">Bazı fotoğraflar örtüşebilir. Onaylamadan önce fişteki satırları kontrol edin.</string>
+</resources>

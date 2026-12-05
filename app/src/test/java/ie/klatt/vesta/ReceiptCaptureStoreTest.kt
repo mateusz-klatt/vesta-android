@@ -47,6 +47,21 @@ class ReceiptCaptureStoreTest {
     }
 
     @Test
+    fun retainsRestoredStagedCaptures() {
+        val directory = temporaryFolder.newFolder("receipt-captures")
+        val earlier = ReceiptCaptureStore()
+        val staged = listOf(earlier.createCapture(directory), earlier.createCapture(directory))
+        val abandoned = earlier.createCapture(directory)
+        val store = ReceiptCaptureStore()
+
+        store.removeAbandonedCaptures(directory, pendingName = null, stagedNames = staged.map(File::getName) + "../x")
+        store.removeAbandonedCaptures(directory, pendingName = null)
+
+        assertTrue(staged.all(File::isFile))
+        assertFalse(abandoned.exists())
+    }
+
+    @Test
     fun ignoresInvalidPendingNamesAndUnavailableDirectories() {
         val directory = temporaryFolder.newFolder("receipt-captures")
         val abandoned = File(directory, "receipt-123.jpg").apply { createNewFile() }

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">긴 영수증 스캔</string>
+    <string name="receipt_photos_hint" formatted="false">영수증을 위에서 아래로 차례대로 촬영하세요. 각 사진을 찍을 때 이전 사진과 약 20~30% 겹치게 하세요.</string>
+    <string name="receipt_photos_add">사진 추가</string>
+    <string name="receipt_photos_choose">사진 선택</string>
+    <string name="receipt_photo_number">사진 %1$d</string>
+    <string name="receipt_photo_move_up">사진을 위로 이동</string>
+    <string name="receipt_photo_move_down">사진을 아래로 이동</string>
+    <string name="receipt_photo_remove">사진 제거</string>
+    <string name="receipt_photos_done">완료</string>
+    <string name="receipt_photos_start_over">다시 시작</string>
+    <string name="receipt_photos_limit">영수증 사진은 최대 8장까지 추가할 수 있습니다.</string>
+    <string name="receipt_photos_overlap_estimated">사진의 겹치는 부분은 추정한 결과입니다. 확인하기 전에 영수증의 각 줄을 검토하세요.</string>
+    <string name="receipt_photos_overlap_uncertain">일부 사진의 내용이 겹칠 수 있습니다. 확인하기 전에 영수증의 각 줄을 검토하세요.</string>
+</resources>

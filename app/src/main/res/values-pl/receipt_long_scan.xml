@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">Zeskanuj długi paragon</string>
+    <string name="receipt_photos_hint" formatted="false">Fotografuj paragon od góry do dołu. Zrób każde zdjęcie tak, aby pokrywało się z poprzednim w około 20–30%.</string>
+    <string name="receipt_photos_add">Dodaj kolejne zdjęcie</string>
+    <string name="receipt_photos_choose">Wybierz zdjęcia</string>
+    <string name="receipt_photo_number">Zdjęcie %1$d</string>
+    <string name="receipt_photo_move_up">Przenieś zdjęcie w górę</string>
+    <string name="receipt_photo_move_down">Przenieś zdjęcie w dół</string>
+    <string name="receipt_photo_remove">Usuń zdjęcie</string>
+    <string name="receipt_photos_done">Gotowe</string>
+    <string name="receipt_photos_start_over">Zacznij od nowa</string>
+    <string name="receipt_photos_limit">Możesz dodać do 8 zdjęć paragonu.</string>
+    <string name="receipt_photos_overlap_estimated">Oszacowano zakres nakładania się zdjęć. Sprawdź pozycje paragonu przed potwierdzeniem.</string>
+    <string name="receipt_photos_overlap_uncertain">Niektóre zdjęcia mogą na siebie nachodzić. Sprawdź pozycje paragonu przed potwierdzeniem.</string>
+</resources>

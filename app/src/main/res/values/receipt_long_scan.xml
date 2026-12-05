@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">Scan a long receipt</string>
+    <string name="receipt_photos_hint" formatted="false">Photograph the receipt from top to bottom. Overlap each photo with the previous one by about 20–30%.</string>
+    <string name="receipt_photos_add">Add another photo</string>
+    <string name="receipt_photos_choose">Choose photos</string>
+    <string name="receipt_photo_number">Photo %1$d</string>
+    <string name="receipt_photo_move_up">Move photo up</string>
+    <string name="receipt_photo_move_down">Move photo down</string>
+    <string name="receipt_photo_remove">Remove photo</string>
+    <string name="receipt_photos_done">Done</string>
+    <string name="receipt_photos_start_over">Start over</string>
+    <string name="receipt_photos_limit">You can add up to 8 receipt photos.</string>
+    <string name="receipt_photos_overlap_estimated">Photo overlap was estimated. Check the receipt lines before confirming.</string>
+    <string name="receipt_photos_overlap_uncertain">Some photos may overlap. Check the receipt lines before confirming.</string>
+</resources>

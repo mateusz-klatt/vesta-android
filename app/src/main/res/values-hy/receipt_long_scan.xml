@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">Սկանավորել երկար կտրոնը</string>
+    <string name="receipt_photos_hint" formatted="false">Լուսանկարեք կտրոնը վերևից ներքև։ Լուսանկարեք այնպես, որ ամեն նոր լուսանկարում երևա նաև նախորդի մոտ 20–30 տոկոսը։</string>
+    <string name="receipt_photos_add">Ավելացնել ևս մեկ լուսանկար</string>
+    <string name="receipt_photos_choose">Ընտրել լուսանկարներ</string>
+    <string name="receipt_photo_number">Լուսանկար %1$d</string>
+    <string name="receipt_photo_move_up">Տեղափոխել լուսանկարը վերև</string>
+    <string name="receipt_photo_move_down">Տեղափոխել լուսանկարը ներքև</string>
+    <string name="receipt_photo_remove">Հեռացնել լուսանկարը</string>
+    <string name="receipt_photos_done">Պատրաստ է</string>
+    <string name="receipt_photos_start_over">Սկսել նորից</string>
+    <string name="receipt_photos_limit">Կարող եք ավելացնել կտրոնի մինչև 8 լուսանկար։</string>
+    <string name="receipt_photos_overlap_estimated">Լուսանկարների համընկնումը մոտավոր է հաշվարկվել։ Հաստատելուց առաջ ստուգեք կտրոնի տողերը։</string>
+    <string name="receipt_photos_overlap_uncertain">Որոշ լուսանկարներ կարող են համընկնող հատվածներ ունենալ։ Հաստատելուց առաջ ստուգեք կտրոնի տողերը։</string>
+</resources>

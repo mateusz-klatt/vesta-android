@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">Digitalizar um recibo longo</string>
+    <string name="receipt_photos_hint" formatted="false">Fotografe o recibo de cima para baixo. Sobreponha cada foto à anterior em cerca de 20 a 30%.</string>
+    <string name="receipt_photos_add">Adicionar outra foto</string>
+    <string name="receipt_photos_choose">Escolher fotos</string>
+    <string name="receipt_photo_number">Foto %1$d</string>
+    <string name="receipt_photo_move_up">Mover foto para cima</string>
+    <string name="receipt_photo_move_down">Mover foto para baixo</string>
+    <string name="receipt_photo_remove">Remover foto</string>
+    <string name="receipt_photos_done">OK</string>
+    <string name="receipt_photos_start_over">Recomeçar</string>
+    <string name="receipt_photos_limit">Você pode adicionar até 8 fotos do recibo.</string>
+    <string name="receipt_photos_overlap_estimated">A sobreposição entre as fotos foi estimada. Confira as linhas do recibo antes de confirmar.</string>
+    <string name="receipt_photos_overlap_uncertain">Algumas fotos podem se sobrepor. Confira as linhas do recibo antes de confirmar.</string>
+</resources>

@@ -86,6 +86,11 @@ class MainActivity : ComponentActivity() {
     private val photoPicker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) {
         scan.onPhotoPicked(it)
     }
+    private val multiPhotoPicker = registerForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(ReceiptPhotoOrder.MAX_PHOTOS),
+    ) {
+        scan.onPhotosPicked(it)
+    }
 
     // ComponentActivity's defaults include launch extras. Restore this screen from the registry alone.
     internal fun receiptStateCreationExtras(): CreationExtras = MutableCreationExtras().apply {
@@ -132,12 +137,16 @@ class MainActivity : ComponentActivity() {
                         BackHandler(onBack = returnToHestia)
                         ReceiptScreen(
                             state = scan.ui,
-                            onCamera = ::openCamera,
-                            onPhotoPicker = ::openPhotoPicker,
-                            onEditText = scan::editText,
-                            onHestia = returnToHestia,
-                            onPaste = if (capture != null) ::pasteReceiptText else null,
-                            onReview = if (capture != null) ::reviewScannedText else null,
+                            actions = ReceiptScreenActions(
+                                onCamera = ::openCamera,
+                                onPhotoPicker = ::openPhotoPicker,
+                                onLongReceipt = ::startLongReceipt,
+                                onEditText = scan::editText,
+                                onHestia = returnToHestia,
+                                onPaste = if (capture != null) ::pasteReceiptText else null,
+                                onReview = if (capture != null) ::reviewScannedText else null,
+                            ),
+                            staging = stagingActions,
                         )
                     }
                     else -> HestiaConnectionScreen(
@@ -191,9 +200,49 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val stagingActions by lazy {
+        ReceiptStagingActions(
+            onCamera = ::openCamera,
+            onChoosePhotos = ::openStagedPhotoPicker,
+            onMove = scan::moveStagedPhoto,
+            onRemove = scan::removeStagedPhoto,
+            onDone = scan::recognizeStagedPhotos,
+            onStartOver = scan::stopStaging,
+            thumbnail = scan::loadThumbnail,
+        )
+    }
+
+    private fun startLongReceipt() {
+        if (scan.submissionGeneration != null && !canCaptureReceiptForSubmission()) return
+        scan.startStaging()
+    }
+
+    private fun openStagedPhotoPicker() {
+        if (scan.submissionGeneration != null && !canCaptureReceiptForSubmission()) return
+        val slots = scan.prepareStagedPhotoPicker() ?: return
+        if (slots > 1) {
+            val request = PickVisualMediaRequest.Builder()
+                .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                .setMaxItems(slots)
+                .setOrderedSelection(true)
+                .build()
+            try {
+                multiPhotoPicker.launch(request)
+            } catch (_: RuntimeException) {
+                scan.onMultiPhotoPickerUnavailable()
+            }
+        } else {
+            launchPhotoPicker()
+        }
+    }
+
     private fun openPhotoPicker() {
         if (scan.submissionGeneration != null && !canCaptureReceiptForSubmission()) return
         if (!scan.preparePhotoPicker()) return
+        launchPhotoPicker()
+    }
+
+    private fun launchPhotoPicker() {
         try {
             photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         } catch (_: RuntimeException) {
@@ -205,16 +254,19 @@ class MainActivity : ComponentActivity() {
 private val LightScheme = lightColorScheme(primary = Color(0xFF245F56))
 private val DarkScheme = darkColorScheme(primary = Color(0xFF8FD3C4))
 
+internal class ReceiptScreenActions(
+    val onCamera: () -> Unit,
+    val onPhotoPicker: () -> Unit,
+    val onLongReceipt: () -> Unit,
+    val onHestia: () -> Unit,
+    val onEditText: (String) -> Unit,
+    val onPaste: (() -> Unit)?,
+    val onReview: (() -> Unit)?,
+)
+
 @Composable
-private fun ReceiptScreen(
-    state: ReceiptScanUi,
-    onCamera: () -> Unit,
-    onPhotoPicker: () -> Unit,
-    onHestia: () -> Unit,
-    onEditText: (String) -> Unit,
-    onPaste: (() -> Unit)?,
-    onReview: (() -> Unit)?,
-) {
+internal fun ReceiptScreen(state: ReceiptScanUi, actions: ReceiptScreenActions, staging: ReceiptStagingActions) {
+    val onPaste = actions.onPaste
     Scaffold { insets ->
         Box(
             modifier = Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding(),
@@ -231,26 +283,13 @@ private fun ReceiptScreen(
                 val title = if (onPaste == null) R.string.app_name else R.string.hestia_submission_title
                 Text(stringResource(title), style = MaterialTheme.typography.headlineLarge)
                 Text(stringResource(R.string.scan_on_device), style = MaterialTheme.typography.bodyLarge)
-                Button(
-                    onClick = onCamera,
-                    enabled = !state.isBusy && state.cameraAvailable,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(R.string.take_receipt_photo))
+                val stagedPhotos = state.stagedPhotos
+                if (stagedPhotos != null) {
+                    ReceiptPhotoStaging(state, stagedPhotos, staging)
+                } else {
+                    ReceiptCaptureOptions(state, actions)
                 }
-                OutlinedButton(
-                    onClick = onPhotoPicker,
-                    enabled = !state.isBusy && state.photoPickerAvailable,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(R.string.pick_receipt_photo))
-                }
-                if (onPaste != null) {
-                    TextButton(onClick = onPaste, enabled = !state.isBusy) {
-                        Text(stringResource(R.string.hestia_submission_paste))
-                    }
-                }
-                TextButton(onClick = onHestia) {
+                TextButton(onClick = actions.onHestia) {
                     val label = if (onPaste == null) R.string.hestia_open else R.string.hestia_pairing_cancel
                     Text(stringResource(label))
                 }
@@ -272,10 +311,13 @@ private fun ReceiptScreen(
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
-                state.text?.let { text ->
+                state.text?.takeIf { stagedPhotos == null }?.let { text ->
+                    state.overlapReview?.let { review ->
+                        Text(stringResource(review), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    }
                     OutlinedTextField(
                         value = text,
-                        onValueChange = onEditText,
+                        onValueChange = actions.onEditText,
                         enabled = !state.isBusy,
                         label = { Text(stringResource(R.string.recognized_text)) },
                         modifier = Modifier.fillMaxWidth(),
@@ -287,6 +329,7 @@ private fun ReceiptScreen(
                         ),
                         textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                     )
+                    val onReview = actions.onReview
                     if (onReview != null) {
                         Button(onClick = onReview, enabled = !state.isBusy && text.isNotBlank()) {
                             Text(stringResource(R.string.hestia_submission_text))
@@ -295,5 +338,32 @@ private fun ReceiptScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ReceiptCaptureOptions(state: ReceiptScanUi, actions: ReceiptScreenActions) {
+    Button(
+        onClick = actions.onCamera,
+        enabled = !state.isBusy && state.cameraAvailable,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(stringResource(R.string.take_receipt_photo))
+    }
+    OutlinedButton(
+        onClick = actions.onPhotoPicker,
+        enabled = !state.isBusy && state.photoPickerAvailable,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(stringResource(R.string.pick_receipt_photo))
+    }
+    val onPaste = actions.onPaste
+    if (onPaste != null) {
+        TextButton(onClick = onPaste, enabled = !state.isBusy) {
+            Text(stringResource(R.string.hestia_submission_paste))
+        }
+    }
+    OutlinedButton(onClick = actions.onLongReceipt, enabled = !state.isBusy, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.receipt_long_scan))
     }
 }

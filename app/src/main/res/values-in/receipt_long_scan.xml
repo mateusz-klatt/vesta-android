@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">Pindai struk panjang</string>
+    <string name="receipt_photos_hint" formatted="false">Foto struk dari atas ke bawah. Pastikan setiap foto mencakup sekitar 20–30 persen bagian dari foto sebelumnya.</string>
+    <string name="receipt_photos_add">Tambahkan foto lain</string>
+    <string name="receipt_photos_choose">Pilih foto</string>
+    <string name="receipt_photo_number">Foto %1$d</string>
+    <string name="receipt_photo_move_up">Geser foto ke atas</string>
+    <string name="receipt_photo_move_down">Geser foto ke bawah</string>
+    <string name="receipt_photo_remove">Hapus foto</string>
+    <string name="receipt_photos_done">Selesai</string>
+    <string name="receipt_photos_start_over">Mulai ulang</string>
+    <string name="receipt_photos_limit">Anda dapat menambahkan hingga 8 foto struk.</string>
+    <string name="receipt_photos_overlap_estimated">Tumpang tindih antar foto telah diperkirakan. Periksa baris pada struk sebelum mengonfirmasi.</string>
+    <string name="receipt_photos_overlap_uncertain">Beberapa foto mungkin tumpang tindih. Periksa baris pada struk sebelum mengonfirmasi.</string>
+</resources>
