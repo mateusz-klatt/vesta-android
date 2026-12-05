@@ -336,27 +336,73 @@ class HestiaQrLoginViewModelTest {
     @Test
     fun aBearerQueuedByAnOlderRollbackIsRevokedOnlyOnceANewerSessionNoLongerHoldsIt() = runTest {
         val storage = HestiaInstallationSessionStore(folder.newFolder(), SessionKeys())
-        val model = racingSignIns(newerBearer = Bearer, storage)
-        // The newer session holds the bearer the older rollback queued, so no pass logs it out yet.
-        assertTrue(requests.none { it.path == "/api/logout" })
-        assertEquals(listOf(Bearer), storage.pendingRevocations().map { it.bearerToken })
+        serve(Target)
+        routes["/api/logout"] = { HestiaResponse(200, """{"ok":true}""") }
+        val firstVerifying = CompletableDeferred<Unit>()
+        val firstVerification = CompletableDeferred<Unit>()
+        val newerVerifying = CompletableDeferred<Unit>()
+        val newerVerification = CompletableDeferred<Unit>()
+        var verifications = 0
+        // The first attempt is stuck in a verification that ignores cancellation; the newer one waits for the test.
+        routes["/api/whoami"] = {
+            when (++verifications) {
+                1 -> {
+                    firstVerifying.complete(Unit)
+                    withContext(NonCancellable) { firstVerification.await() }
+                    identity()
+                }
+                2 -> {
+                    newerVerifying.complete(Unit)
+                    newerVerification.await()
+                    identity()
+                }
+                else -> if (it.bearerToken == NewerBearer) identity() else HestiaResponse(401)
+            }
+        }
+        val model = HestiaConnectionViewModel(api(), backgroundScope, installationSessions = storage)
+        val rollbacks = MutableStateFlow(0)
+        model.afterRollback = { rollbacks.value++ }
+        val passes = MutableStateFlow(0)
+        model.afterRevocations = { passes.value++ }
+        model.ui.first { !it.isBusy }
+        passes.first { it >= 1 }
+        model.receiveQrScan(scan(Target))
+        model.confirmQrLogin()
+        firstVerifying.await()
+        model.editAddress("synthetic")
+        model.receiveQrScan(scan(Target))
+        model.confirmQrLogin()
+        newerVerifying.await()
 
-        // The session expires on the server, and a later QR sign-in installs a different bearer.
+        // Queue first: the older attempt rolls back while the newer one, verifying, holds the same bearer.
+        firstVerification.complete(Unit)
+        rollbacks.first { it >= 1 }
+        passes.first { it >= 2 }
+        assertEquals(listOf(Bearer), storage.pendingRevocations().map { it.bearerToken })
+        assertTrue(requests.none { it.path == "/api/logout" })
+
+        // Then save: the newer attempt installs the queued bearer, and the pass after it still skips it.
+        newerVerification.complete(Unit)
+        model.ui.first { it.page is HestiaConnectionPage.Home && !it.isBusy }
+        passes.first { it >= 3 }
+        assertEquals(Bearer, (storage.read() as HestiaInstallationSessionRead.Found).session.bearerToken)
+        assertEquals(listOf(Bearer), storage.pendingRevocations().map { it.bearerToken })
+        assertTrue(requests.none { it.path == "/api/logout" })
+
+        // Then replace: the session expires on the server, and a QR sign-in installs a different bearer.
         routes["/api/discovery"] = { HestiaResponse(401) }
         model.refreshHome()
         model.ui.first { it.page == HestiaConnectionPage.SignIn(Target) && !it.isBusy }
-        serve(Target)
+        routes["/api/discovery"] = {
+            HestiaResponse(200, """{"summary":{"total":2,"confirmed":1,"unknown":1},"mode":"home"}""")
+        }
         routes["/api/auth/qr-redeem"] = { HestiaResponse(200, """{"ok":true,"user":"owner","token":"$NewerBearer"}""") }
-        routes["/api/whoami"] = { if (it.bearerToken == NewerBearer) identity() else HestiaResponse(401) }
-        routes["/api/logout"] = { HestiaResponse(200, """{"ok":true}""") }
-        val passes = MutableStateFlow(0)
-        model.afterRevocations = { passes.value++ }
         model.refreshQrLoginAvailability()
         model.ui.first { it.canScanQrLogin }
         model.receiveQrScan(scan(Target))
         model.ui.first { it.page is HestiaConnectionPage.Home && !it.isBusy }
+        passes.first { it >= 4 }
 
-        passes.first { it >= 1 }
         assertEquals(listOf(Bearer), requests.filter { it.path == "/api/logout" }.map { it.bearerToken })
         assertTrue(storage.pendingRevocations().isEmpty())
         assertEquals(NewerBearer, (storage.read() as HestiaInstallationSessionRead.Found).session.bearerToken)

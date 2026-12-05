@@ -373,36 +373,33 @@ internal class HestiaConnectionViewModel(
      * the record this attempt wrote, never a newer sign-in that holds the same bearer, and queues the bearer for
      * revocation under the installation lock. The revocation pass is the only sender of these logouts and skips a
      * bearer while the stored record, the session or a sign-in in flight holds it, so a newer sign-in that took
-     * the same bearer is never logged out. If the bearer cannot be queued, it is logged out at once unless live.
+     * the same bearer is never logged out.
+     *
+     * Residuals, like the queue's bound of [HestiaInstallationSessionStore.MaxRevocations]: if the bearer cannot
+     * be queued, for example because the Keystore or the disk fails, nothing more is done, and the bearer stays
+     * valid on the server until it expires. Server-side revocation (hestia#408) is the remedy for both.
      */
     private suspend fun rollBack(candidate: HestiaSession, writeId: String, admitted: Boolean) =
         withContext(NonCancellable) {
             val store = installationSessions
-            val logOutNow = installationChanges.withLock {
+            val logOutWithoutStore = installationChanges.withLock {
                 if (admitted) signingInBearers -= candidate.bearerToken
-                val queued = store != null && try {
-                    store.clearIfWritten(writeId)
-                    store.queueRevocation(candidate, live = liveBearers())
-                } catch (_: Exception) {
-                    false
+                if (store != null) {
+                    try {
+                        store.clearIfWritten(writeId)
+                        store.queueRevocation(candidate, live = liveBearers())
+                    } catch (_: Exception) {
+                        // Unexpected storage errors leave the bearer unqueued; see the residual above.
+                    }
                 }
-                !queued && !isLive(store, candidate.bearerToken)
+                // Without a store there is no queue and no pass: logging out at once is the only option, as before.
+                store == null && session?.let { sameBearer(it.bearerToken, candidate.bearerToken) } != true
             }
-            if (logOutNow) revokeWithin(candidate) else retryRevocations()
+            if (logOutWithoutStore) revokeInstallation(candidate) else retryRevocations()
             afterRollback()
         }
 
     private fun liveBearers(): List<String> = listOfNotNull(session?.bearerToken) + signingInBearers
-
-    private suspend fun isLive(store: HestiaInstallationSessionStore?, bearer: String): Boolean {
-        val stored = try {
-            store?.holdsBearer(bearer) == true
-        } catch (_: Exception) {
-            // A record that cannot be read might hold it.
-            true
-        }
-        return stored || liveBearers().any { sameBearer(it, bearer) }
-    }
 
     /**
      * Admits a new bearer before it is verified, under the lock that revocation passes and rollbacks queue and

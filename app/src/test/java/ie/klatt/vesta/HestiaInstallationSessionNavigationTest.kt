@@ -992,6 +992,51 @@ class HestiaInstallationSessionNavigationTest {
         assertTrue(storage.pendingRevocations().isEmpty())
     }
 
+    @Test
+    fun aRolledBackBearerWhoseLogoutFailsStaysQueuedForALaterPass() = runTest {
+        val storage = storage()
+        val logouts = mutableListOf<String?>()
+        var online = false
+        val api = HestiaApi(HestiaTransport { request ->
+            when (request.path) {
+                "/api/whoami" -> if (request.bearerToken == null) {
+                    HestiaResponse(401)
+                } else {
+                    // The server answers for another account, so the sign-in rolls back.
+                    HestiaResponse(200, """{"user":"fixture-other-account","role":"viewer"}""")
+                }
+                "/api/login" -> HestiaResponse(200, """{"ok":true,"user":"$Actor","token":"$Bearer"}""")
+                "/api/logout" -> {
+                    logouts += request.bearerToken
+                    if (!online) throw HestiaFailure(HestiaFailureKind.Network)
+                    HestiaResponse(200, """{"ok":true}""")
+                }
+                else -> error("Unexpected route")
+            }
+        })
+        val model = HestiaConnectionViewModel(api, backgroundScope, installationSessions = storage)
+        val passes = model.revocationPasses()
+        model.ui.first { !it.isBusy && it.page == HestiaConnectionPage.Address }
+        model.editAddress(Origin.address)
+        model.connect()
+        model.ui.first { it.page == HestiaConnectionPage.SignIn(Origin) && !it.isBusy }
+        passes.first { it >= 2 }
+
+        model.signIn(Actor, "fixture-password")
+        assertEquals(R.string.hestia_invalid_response, model.ui.first { !it.isBusy }.message)
+        passes.first { it >= 3 }
+        assertEquals(listOf<String?>(Bearer), logouts)
+        assertEquals(listOf(Bearer), storage.pendingRevocations().map { it.bearerToken })
+
+        online = true
+        model.changeServer()
+        model.editAddress(Origin.address)
+        model.connect()
+        passes.first { it >= 4 }
+        assertEquals(listOf<String?>(Bearer, Bearer), logouts)
+        assertTrue(storage.pendingRevocations().isEmpty())
+    }
+
     private fun revocationApi(paths: MutableList<String>, logout: () -> HestiaResponse) = HestiaApi(HestiaTransport { request ->
         paths += request.path
         assertEquals(Origin, request.origin)
