@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_air_conditioning_title">Aer condiționat</string>
+    <string name="hestia_air_conditioning_mode">Mod</string>
+    <string name="hestia_air_conditioning_cool">Răcire</string>
+    <string name="hestia_air_conditioning_heat">Încălzire</string>
+    <string name="hestia_air_conditioning_auto">Automat</string>
+    <string name="hestia_air_conditioning_dry">Uscare</string>
+    <string name="hestia_air_conditioning_fan">Ventilator</string>
+    <string name="hestia_air_conditioning_on">Pornit</string>
+    <string name="hestia_air_conditioning_off">Oprit</string>
+</resources>

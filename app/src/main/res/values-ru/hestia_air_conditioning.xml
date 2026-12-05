@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_air_conditioning_title">Кондиционер</string>
+    <string name="hestia_air_conditioning_mode">Режим</string>
+    <string name="hestia_air_conditioning_cool">Охлаждение</string>
+    <string name="hestia_air_conditioning_heat">Обогрев</string>
+    <string name="hestia_air_conditioning_auto">Авто</string>
+    <string name="hestia_air_conditioning_dry">Осушение</string>
+    <string name="hestia_air_conditioning_fan">Вентилятор</string>
+    <string name="hestia_air_conditioning_on">Вкл.</string>
+    <string name="hestia_air_conditioning_off">Выкл.</string>
+</resources>

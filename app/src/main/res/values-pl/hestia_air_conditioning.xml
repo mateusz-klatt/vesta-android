@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_air_conditioning_title">Klimatyzacja</string>
+    <string name="hestia_air_conditioning_mode">Tryb</string>
+    <string name="hestia_air_conditioning_cool">Chłodzenie</string>
+    <string name="hestia_air_conditioning_heat">Grzanie</string>
+    <string name="hestia_air_conditioning_auto">Auto</string>
+    <string name="hestia_air_conditioning_dry">Osuszanie</string>
+    <string name="hestia_air_conditioning_fan">Wentylator</string>
+    <string name="hestia_air_conditioning_on">Wł</string>
+    <string name="hestia_air_conditioning_off">Wył</string>
+</resources>

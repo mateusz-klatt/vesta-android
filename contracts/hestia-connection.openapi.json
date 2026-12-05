@@ -5236,6 +5236,28 @@
         "title": "IrButton",
         "type": "object"
       },
+      "IrRequest": {
+        "additionalProperties": false,
+        "description": "POST /api/ir — transmit a saved Flipper IR signal (same 200/400/503 envelopes as /api/control).",
+        "properties": {
+          "button": {
+            "minLength": 1,
+            "title": "Button",
+            "type": "string"
+          },
+          "file": {
+            "minLength": 1,
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "button"
+        ],
+        "title": "IrRequest",
+        "type": "object"
+      },
       "Klima": {
         "description": "The A/C control map parsed from the klima.ir signal names — an empty ``{}`` when no klima.ir is\npresent, so every field is OPTIONAL (absent, never null). ``modes``/``power_on`` map each mode to its\nsorted temps; ``presets`` carries ``off`` + any non-temp signal.",
         "properties": {
@@ -7418,6 +7440,57 @@
         "summary": "Live updates (Server-Sent Events)",
         "x-required-permission": "ioc.view",
         "x-required-role": "viewer"
+      }
+    },
+    "/api/ir": {
+      "post": {
+        "description": "Requires the operator role.",
+        "operationId": "ir",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IrRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResult"
+                }
+              }
+            },
+            "description": "transmitted"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlError"
+                }
+              }
+            },
+            "description": "malformed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlError"
+                }
+              }
+            },
+            "description": "IR disabled / queue full / failed"
+          }
+        },
+        "summary": "Transmit a saved IR signal via the Flipper",
+        "x-required-permission": "ioc.control",
+        "x-required-role": "operator"
       }
     },
     "/api/login": {

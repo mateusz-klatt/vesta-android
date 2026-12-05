@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_air_conditioning_title">Kondicioner</string>
+    <string name="hestia_air_conditioning_mode">Modaliteti</string>
+    <string name="hestia_air_conditioning_cool">Ftohje</string>
+    <string name="hestia_air_conditioning_heat">Ngrohje</string>
+    <string name="hestia_air_conditioning_auto">Automatik</string>
+    <string name="hestia_air_conditioning_dry">Tharje</string>
+    <string name="hestia_air_conditioning_fan">Ventilator</string>
+    <string name="hestia_air_conditioning_on">Ndezur</string>
+    <string name="hestia_air_conditioning_off">Fikur</string>
+</resources>

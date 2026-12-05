@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_air_conditioning_title">Penyaman udara</string>
+    <string name="hestia_air_conditioning_mode">Mod</string>
+    <string name="hestia_air_conditioning_cool">Sejuk</string>
+    <string name="hestia_air_conditioning_heat">Panas</string>
+    <string name="hestia_air_conditioning_auto">Automatik</string>
+    <string name="hestia_air_conditioning_dry">Kering</string>
+    <string name="hestia_air_conditioning_fan">Kipas</string>
+    <string name="hestia_air_conditioning_on">Hidup</string>
+    <string name="hestia_air_conditioning_off">Mati</string>
+</resources>

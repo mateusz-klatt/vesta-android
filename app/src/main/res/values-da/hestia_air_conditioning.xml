@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_air_conditioning_title">Aircondition</string>
+    <string name="hestia_air_conditioning_mode">Tilstand</string>
+    <string name="hestia_air_conditioning_cool">Køl</string>
+    <string name="hestia_air_conditioning_heat">Varme</string>
+    <string name="hestia_air_conditioning_auto">Auto</string>
+    <string name="hestia_air_conditioning_dry">Affugtning</string>
+    <string name="hestia_air_conditioning_fan">Ventilator</string>
+    <string name="hestia_air_conditioning_on">Til</string>
+    <string name="hestia_air_conditioning_off">Fra</string>
+</resources>

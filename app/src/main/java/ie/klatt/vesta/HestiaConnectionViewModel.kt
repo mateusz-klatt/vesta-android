@@ -438,13 +438,30 @@ internal class HestiaConnectionViewModel(
         }
     }
 
+    fun sendAirConditioning(origin: HestiaOrigin, command: HestiaIrCommand) {
+        val page = state.value.page as? HestiaConnectionPage.Home ?: return
+        if (!page.supportsAirConditioningCommand(origin, command)) return
+        sendHomeControl(page, refreshOnFailure = AmbiguousIrFailures) { target, candidate ->
+            val active = state.value.page as? HestiaConnectionPage.Home
+            if (active?.supportsAirConditioningCommand(target, command) != true) {
+                throw HestiaFailure(HestiaFailureKind.DeviceUnavailable)
+            }
+            api.sendIr(target, candidate, command)
+        }
+    }
+
+    private fun HestiaConnectionPage.Home.supportsAirConditioningCommand(
+        origin: HestiaOrigin,
+        command: HestiaIrCommand,
+    ): Boolean = this.origin == origin && summary?.airConditioning?.supports(command) == true
+
     private fun sendScene(
         category: HestiaSceneCategory,
         send: suspend (HestiaOrigin, HestiaSession?) -> Unit,
     ) {
         val page = state.value.page as? HestiaConnectionPage.Home ?: return
         if (page.summary?.hasSceneCategory(category) != true) return
-        sendHomeControl(page, refreshOnAmbiguousFailure = true, send = send)
+        sendHomeControl(page, refreshOnFailure = AmbiguousControlFailures, send = send)
     }
 
     private fun sendDeviceControl(
@@ -477,7 +494,7 @@ internal class HestiaConnectionViewModel(
 
     private fun sendHomeControl(
         page: HestiaConnectionPage.Home,
-        refreshOnAmbiguousFailure: Boolean = false,
+        refreshOnFailure: Set<HestiaFailureKind> = emptySet(),
         followUp: (suspend (HestiaOrigin, HestiaSession?) -> Unit)? = null,
         send: suspend (HestiaOrigin, HestiaSession?) -> Unit,
     ) {
@@ -510,10 +527,9 @@ internal class HestiaConnectionViewModel(
                     }
                     else -> {
                         state.value = state.value.copy(message = failure.messageResource())
-                        val refreshIfAmbiguous = refreshOnAmbiguousFailure || followUp != null
-                        val mayHaveSent = failure.kind == HestiaFailureKind.Network ||
-                            failure.kind == HestiaFailureKind.InvalidResponse
-                        if (firstStepAcknowledged || (refreshIfAmbiguous && mayHaveSent)) {
+                        val mayHaveSent = failure.kind in refreshOnFailure ||
+                            followUp != null && failure.kind in AmbiguousControlFailures
+                        if (firstStepAcknowledged || mayHaveSent) {
                             // A command may already have changed the device. Refresh without sending it again.
                             reloadHome(page, candidate, revision, showError = false)
                         }
@@ -676,6 +692,8 @@ internal class HestiaConnectionViewModel(
 
     private companion object {
         const val InitialRetryMillis = 1_000L
+        val AmbiguousControlFailures = setOf(HestiaFailureKind.Network, HestiaFailureKind.InvalidResponse)
+        val AmbiguousIrFailures = AmbiguousControlFailures + HestiaFailureKind.DeviceUnavailable
     }
 }
 

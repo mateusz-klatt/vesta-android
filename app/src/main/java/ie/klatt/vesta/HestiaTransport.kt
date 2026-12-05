@@ -66,10 +66,16 @@ internal class HttpsHestiaTransport(
     private val callFactory: Call.Factory? = null,
 ) : HestiaTransport {
     override suspend fun execute(request: HestiaRequest): HestiaResponse {
-        // Hestia paces the scene's per-device commands before replying.
-        val isScene = request.method == "POST" && request.path == "/api/scene"
-        val timeoutMillis = if (isScene) SceneTimeoutMillis else TimeoutMillis
-        val factory = callFactory ?: if (isScene) sceneClient else defaultClient
+        val client = when {
+            request.method != "POST" -> defaultClient
+            // A queued IR transmission can take up to 120 seconds on Hestia.
+            request.path == "/api/ir" -> irClient
+            // Hestia paces the scene's per-device commands before replying.
+            request.path == "/api/scene" -> sceneClient
+            else -> defaultClient
+        }
+        val timeoutMillis = client.callTimeoutMillis.toLong()
+        val factory = callFactory ?: client
         val responseLimit = if (request.method == "GET" && request.path in BoundedBudgetPaths &&
             request.bearerToken != null
         ) MaxBudgetResponseBytes else MaxResponseBytes
@@ -182,6 +188,7 @@ internal class HttpsHestiaTransport(
     companion object {
         private const val TimeoutMillis = 10_000L
         private const val SceneTimeoutMillis = 60_000L
+        private const val IrTimeoutMillis = 125_000L
         private const val MaxResponseBytes = 2 * 1024 * 1024
         private const val MaxBudgetResponseBytes = 4 * 1024 * 1024
         private const val BudgetTransactionsPath = "/api/budget/analytics/transactions"
@@ -207,6 +214,10 @@ internal class HttpsHestiaTransport(
         internal val sceneClient = defaultClient.newBuilder()
             .readTimeout(SceneTimeoutMillis, TimeUnit.MILLISECONDS)
             .callTimeout(SceneTimeoutMillis, TimeUnit.MILLISECONDS)
+            .build()
+        internal val irClient = defaultClient.newBuilder()
+            .readTimeout(IrTimeoutMillis, TimeUnit.MILLISECONDS)
+            .callTimeout(IrTimeoutMillis, TimeUnit.MILLISECONDS)
             .build()
     }
 }

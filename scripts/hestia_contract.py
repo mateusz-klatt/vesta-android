@@ -29,6 +29,7 @@ OPERATIONS = {
     "/api/events": "get",
     "/api/logout": "post",
     "/api/control": "post",
+    "/api/ir": "post",
     "/api/scene": "post",
 }
 SCHEMA_REF = re.compile(r"#/components/schemas/([A-Za-z0-9_.-]+)")

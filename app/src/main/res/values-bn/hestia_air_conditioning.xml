@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_air_conditioning_title">এয়ার কন্ডিশনিং</string>
+    <string name="hestia_air_conditioning_mode">মোড</string>
+    <string name="hestia_air_conditioning_cool">ঠান্ডা</string>
+    <string name="hestia_air_conditioning_heat">গরম</string>
+    <string name="hestia_air_conditioning_auto">স্বয়ংক্রিয়</string>
+    <string name="hestia_air_conditioning_dry">শুষ্ক</string>
+    <string name="hestia_air_conditioning_fan">ফ্যান</string>
+    <string name="hestia_air_conditioning_on">চালু</string>
+    <string name="hestia_air_conditioning_off">বন্ধ</string>
+</resources>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_air_conditioning_title">Điều hòa</string>
+    <string name="hestia_air_conditioning_mode">Chế độ</string>
+    <string name="hestia_air_conditioning_cool">Làm mát</string>
+    <string name="hestia_air_conditioning_heat">Sưởi</string>
+    <string name="hestia_air_conditioning_auto">Tự động</string>
+    <string name="hestia_air_conditioning_dry">Hút ẩm</string>
+    <string name="hestia_air_conditioning_fan">Quạt</string>
+    <string name="hestia_air_conditioning_on">Bật</string>
+    <string name="hestia_air_conditioning_off">Tắt</string>
+</resources>

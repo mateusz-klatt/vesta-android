@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_air_conditioning_title">Air conditioning</string>
+    <string name="hestia_air_conditioning_mode">Mode</string>
+    <string name="hestia_air_conditioning_cool">Cool</string>
+    <string name="hestia_air_conditioning_heat">Heat</string>
+    <string name="hestia_air_conditioning_auto">Auto</string>
+    <string name="hestia_air_conditioning_dry">Dry</string>
+    <string name="hestia_air_conditioning_fan">Fan</string>
+    <string name="hestia_air_conditioning_on">On</string>
+    <string name="hestia_air_conditioning_off">Off</string>
+</resources>

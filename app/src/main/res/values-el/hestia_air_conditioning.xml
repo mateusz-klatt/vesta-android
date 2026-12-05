@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_air_conditioning_title">Κλιματισμός</string>
+    <string name="hestia_air_conditioning_mode">Λειτουργία</string>
+    <string name="hestia_air_conditioning_cool">Ψύξη</string>
+    <string name="hestia_air_conditioning_heat">Θέρμανση</string>
+    <string name="hestia_air_conditioning_auto">Αυτόματα</string>
+    <string name="hestia_air_conditioning_dry">Αφύγρανση</string>
+    <string name="hestia_air_conditioning_fan">Ανεμιστήρας</string>
+    <string name="hestia_air_conditioning_on">Ενεργό</string>
+    <string name="hestia_air_conditioning_off">Ανενεργό</string>
+</resources>

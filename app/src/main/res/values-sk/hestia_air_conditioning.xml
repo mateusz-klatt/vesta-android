@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_air_conditioning_title">Klimatizácia</string>
+    <string name="hestia_air_conditioning_mode">Režim</string>
+    <string name="hestia_air_conditioning_cool">Chladenie</string>
+    <string name="hestia_air_conditioning_heat">Kúrenie</string>
+    <string name="hestia_air_conditioning_auto">Automaticky</string>
+    <string name="hestia_air_conditioning_dry">Odvlhčovanie</string>
+    <string name="hestia_air_conditioning_fan">Ventilátor</string>
+    <string name="hestia_air_conditioning_on">Zapnuté</string>
+    <string name="hestia_air_conditioning_off">Vypnuté</string>
+</resources>

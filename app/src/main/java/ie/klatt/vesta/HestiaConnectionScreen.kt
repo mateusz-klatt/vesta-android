@@ -261,6 +261,11 @@ internal fun HestiaConnectionScreen(
                                 !state.switchControlDenied && !state.isBusy
                             key(page.origin) {
                                 summary.climate?.let { HestiaClimateHeader(it, temperatureScale) }
+                                summary.airConditioning?.let { airConditioning ->
+                                    HestiaAirConditioningCard(airConditioning, temperatureScale, controlEnabled) {
+                                        viewModel.sendAirConditioning(page.origin, it)
+                                    }
+                                }
                                 HestiaHomeScenes(
                                     summary = summary,
                                     enabled = controlEnabled,

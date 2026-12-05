@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_air_conditioning_title">Klima</string>
+    <string name="hestia_air_conditioning_mode">Mod</string>
+    <string name="hestia_air_conditioning_cool">Soğutma</string>
+    <string name="hestia_air_conditioning_heat">Isıtma</string>
+    <string name="hestia_air_conditioning_auto">Otomatik</string>
+    <string name="hestia_air_conditioning_dry">Nem alma</string>
+    <string name="hestia_air_conditioning_fan">Fan</string>
+    <string name="hestia_air_conditioning_on">Açık</string>
+    <string name="hestia_air_conditioning_off">Kapalı</string>
+</resources>

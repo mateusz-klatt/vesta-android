@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_air_conditioning_title">空调</string>
+    <string name="hestia_air_conditioning_mode">模式</string>
+    <string name="hestia_air_conditioning_cool">制冷</string>
+    <string name="hestia_air_conditioning_heat">制热</string>
+    <string name="hestia_air_conditioning_auto">自动</string>
+    <string name="hestia_air_conditioning_dry">除湿</string>
+    <string name="hestia_air_conditioning_fan">送风</string>
+    <string name="hestia_air_conditioning_on">开启</string>
+    <string name="hestia_air_conditioning_off">关闭</string>
+</resources>

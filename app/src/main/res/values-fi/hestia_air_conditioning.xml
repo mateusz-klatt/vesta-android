@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_air_conditioning_title">Ilmastointi</string>
+    <string name="hestia_air_conditioning_mode">Tila</string>
+    <string name="hestia_air_conditioning_cool">Jäähdytys</string>
+    <string name="hestia_air_conditioning_heat">Lämmitys</string>
+    <string name="hestia_air_conditioning_auto">Automaatti</string>
+    <string name="hestia_air_conditioning_dry">Kuivaus</string>
+    <string name="hestia_air_conditioning_fan">Tuuletin</string>
+    <string name="hestia_air_conditioning_on">Päällä</string>
+    <string name="hestia_air_conditioning_off">Pois</string>
+</resources>
