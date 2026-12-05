@@ -39,4 +39,5 @@
     <string name="hestia_submission_no_matches">Відповідної операції поки немає. Ви можете зберегти чек без неї.</string>
     <string name="hestia_submission_linked">Пов’язано з операцією</string>
     <string name="hestia_submission_awaiting_link">Очікується операція з банку</string>
+    <string name="hestia_submission_link_rejected">Виберіть іншу операцію або збережіть чек без неї.</string>
 </resources>

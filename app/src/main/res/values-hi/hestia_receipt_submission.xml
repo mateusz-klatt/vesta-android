@@ -39,4 +39,5 @@
     <string name="hestia_submission_no_matches">अभी कोई मेल खाता लेन-देन नहीं है। आप उसके बिना रसीद सहेज सकते हैं।</string>
     <string name="hestia_submission_linked">लेन-देन से जोड़ी गई</string>
     <string name="hestia_submission_awaiting_link">बैंक लेन-देन की प्रतीक्षा है</string>
+    <string name="hestia_submission_link_rejected">कोई दूसरा लेन-देन चुनें या उसके बिना रसीद सहेजें।</string>
 </resources>

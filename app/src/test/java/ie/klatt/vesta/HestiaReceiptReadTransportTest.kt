@@ -64,6 +64,23 @@ class HestiaReceiptReadTransportTest {
     }
 
     @Test
+    fun preservesALinkRefusalCodeOnlyForAConfirmConflict() = runBlocking {
+        val taken = """{"ok":false,"error":"budget_receipt_tx_already_linked"}"""
+        val confirmPath = "/api/budget/receipts/confirm"
+        val request = HestiaRequest(origin, "POST", confirmPath, "hdt_fixture", body = "{}")
+        val conflict = transport { reply(it, body = taken, status = 409) }.execute(request)
+        assertEquals(409, conflict.status)
+        assertEquals(taken, conflict.body)
+        val untrusted = listOf(
+            HestiaRequest(origin, "POST", confirmPath, body = "{}"),
+            HestiaRequest(origin, "POST", confirmPath, "hdt_fixture"),
+            HestiaRequest(origin, "POST", "/api/budget/receipts/parse-text", "hdt_fixture", body = "{}"),
+        )
+        val client = transport { reply(it, body = taken, status = 409) }
+        untrusted.forEach { assertEquals("", client.execute(it).body) }
+    }
+
+    @Test
     fun otherRequestsKeepTheirStatusWithoutReadingTheDenialBody() = runBlocking {
         val client = transport { reply(it) }
         val requests = listOf(

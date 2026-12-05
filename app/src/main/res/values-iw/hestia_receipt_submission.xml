@@ -39,4 +39,5 @@
     <string name="hestia_submission_no_matches">עדיין אין עסקה תואמת. אפשר לשמור את הקבלה בלעדיה.</string>
     <string name="hestia_submission_linked">קושרה לעסקה</string>
     <string name="hestia_submission_awaiting_link">ממתינה לעסקה מהבנק</string>
+    <string name="hestia_submission_link_rejected">בחר עסקה אחרת או שמור את הקבלה בלעדיה.</string>
 </resources>

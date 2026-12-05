@@ -39,4 +39,5 @@
     <string name="hestia_submission_no_matches">ยังไม่มีธุรกรรมที่ตรงกัน คุณสามารถบันทึกใบเสร็จโดยไม่มีธุรกรรมได้</string>
     <string name="hestia_submission_linked">เชื่อมโยงกับธุรกรรมแล้ว</string>
     <string name="hestia_submission_awaiting_link">กำลังรอธุรกรรมจากธนาคาร</string>
+    <string name="hestia_submission_link_rejected">เลือกธุรกรรมอื่นหรือบันทึกใบเสร็จโดยไม่มีธุรกรรม</string>
 </resources>

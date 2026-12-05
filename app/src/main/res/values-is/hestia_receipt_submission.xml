@@ -39,4 +39,5 @@
     <string name="hestia_submission_no_matches">Engin samsvarandi færsla er enn til. Þú getur vistað kvittunina án hennar.</string>
     <string name="hestia_submission_linked">Tengd við færslu</string>
     <string name="hestia_submission_awaiting_link">Beðið eftir bankafærslu</string>
+    <string name="hestia_submission_link_rejected">Veldu aðra færslu eða vistaðu kvittunina án hennar.</string>
 </resources>

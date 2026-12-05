@@ -39,4 +39,5 @@
     <string name="hestia_submission_no_matches">Wala pang tumutugmang transaksyon. Maaari mong i-save ang resibo nang wala ito.</string>
     <string name="hestia_submission_linked">Naiugnay sa transaksyon</string>
     <string name="hestia_submission_awaiting_link">Naghihintay sa transaksyon mula sa bangko</string>
+    <string name="hestia_submission_link_rejected">Pumili ng ibang transaksyon o i-save ang resibo nang wala ito.</string>
 </resources>

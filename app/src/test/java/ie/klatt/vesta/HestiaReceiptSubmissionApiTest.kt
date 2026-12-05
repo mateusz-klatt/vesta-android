@@ -208,31 +208,35 @@ class HestiaReceiptSubmissionApiTest {
 
     @Test
     fun matchGrantKeepsWellFormedCandidatesAndDropsMalformedOnes() = runTest {
-        val valid = candidate("acct-1", "entry-1")
+        val valid = candidate("acct-1", ref(1))
         val replies = listOf(
             valid.replace("\"merchant_token_hit\":true", "\"merchant_token_hit\":true,\"future_field\":{\"nested\":1}"),
-            candidate("acct-2", "entry-2", amount = "-7.00", direction = "FUTURE", strength = "future_strength",
+            candidate("acct-2", ref(2), amount = "-7.00", direction = "FUTURE", strength = "future_strength",
                 dates = """"transaction_date":null,"booking_date":"2026-12-02""""),
-            candidate("acct-3", "entry-3", amount = "\u22128.10", direction = "DBIT", hit = "false")
+            candidate("acct-3", ref(3), amount = "\u22128.10", direction = "DBIT", hit = "false")
                 .replace(",\"match_strength\":\"nip\"", "").replace("\"transaction_date\":\"2026-12-03\"", "\"transaction_date\":null")
                 .replace("\"booking_date\":\"2026-12-03\"", "\"booking_date\":null"),
             valid,
             "17",
-            candidate("acct-4", "entry-4", token = ""),
-            candidate("acct-5", "entry-5", token = "t".repeat(4097)),
-            candidate("a".repeat(129), "entry-6"),
-            candidate("acct-7", "e".repeat(1025)),
-            candidate("acct-8", "entry-8", amount = "1e3"),
-            candidate("acct-9", "entry-9", amount = "4.50", currency = "pln"),
-            candidate("acct-10", "entry-10", hit = "\"true\""),
-            candidate("acct-11", "entry-11").replace("\"merchant_token_hit\":true,", ""),
-            candidate("acct-12", "entry-12", dates = """"transaction_date":"2026-13-01","booking_date":null,"value_date":null"""),
-            candidate("acct-13", "entry-13", dates = """"transaction_date":20261203,"booking_date":null,"value_date":null"""),
-            candidate("acct-14", "entry-14").replace("\"currency\":\"PLN\",", ""),
-            candidate("acct-15", "entry-15", dates = """"transaction_date":null,"booking_date":{},"value_date":null"""),
-            candidate("acct-16", "entry-16").replace(",\"candidate_token\":\"fixture-token-entry-16\"", ""),
-            candidate("acct-17", "entry-17").replace("\"amount\":\"4.50\"", "\"amount\":4.5"),
-            candidate("acct-18", "entry-18").replace("\"match_strength\":\"nip\"", "\"match_strength\":null"),
+            candidate("acct-4", ref(4), token = ""),
+            candidate("acct-5", ref(5), token = "t".repeat(4097)),
+            candidate("a".repeat(129), ref(6)),
+            candidate("acct-7", "fixture-entry-7"),
+            candidate("acct-19", "A".repeat(64)),
+            candidate("acct-20", ref(20) + "0"),
+            candidate("acct-21", ref(21), token = "fixture\\ntoken"),
+            candidate("acct-22", ref(22), token = "fixture\\u0001token"),
+            candidate("acct-8", ref(8), amount = "1e3"),
+            candidate("acct-9", ref(9), amount = "4.50", currency = "pln"),
+            candidate("acct-10", ref(10), hit = "\"true\""),
+            candidate("acct-11", ref(11)).replace("\"merchant_token_hit\":true,", ""),
+            candidate("acct-12", ref(12), dates = """"transaction_date":"2026-13-01","booking_date":null,"value_date":null"""),
+            candidate("acct-13", ref(13), dates = """"transaction_date":20261203,"booking_date":null,"value_date":null"""),
+            candidate("acct-14", ref(14)).replace("\"currency\":\"PLN\",", ""),
+            candidate("acct-15", ref(15), dates = """"transaction_date":null,"booking_date":{},"value_date":null"""),
+            candidate("acct-16", ref(16)).replace(",\"candidate_token\":\"fixture-token-${ref(16)}\"", ""),
+            candidate("acct-17", ref(17)).replace("\"amount\":\"4.50\"", "\"amount\":4.5"),
+            candidate("acct-18", ref(18)).replace("\"match_strength\":\"nip\"", "\"match_strength\":null"),
         )
         val draft = api(authorization(Add, Match), credential(Add, Match)) {
             HestiaResponse(200, parseReply(replies.joinToString(",", "[", "]")))
@@ -242,7 +246,7 @@ class HestiaReceiptSubmissionApiTest {
         assertEquals(listOf("acct-1", "acct-2", "acct-3", "acct-18"), draft.candidates.map { it.accountId })
         val (first, unsigned, debit, nullStrength) = draft.candidates
         assertTrue(nullStrength.knownStrength)
-        assertEquals("entry-1", first.entryReference)
+        assertEquals(ref(1), first.entryReference)
         assertEquals(BigDecimal("4.50"), first.amount)
         assertEquals("PLN", first.currency)
         assertEquals(LocalDate.of(2026, 12, 3), first.date)
@@ -259,7 +263,7 @@ class HestiaReceiptSubmissionApiTest {
 
     @Test
     fun candidatesAreCappedAndAbsentOrForeignShapesYieldNone() = runTest {
-        val many = (1..105).joinToString(",", "[", "]") { candidate("acct-$it", "entry-$it") }
+        val many = (1..105).joinToString(",", "[", "]") { candidate("acct-$it", ref(it)) }
         val matching = api(authorization(Add, Match), credential(Add, Match)) { HestiaResponse(200, parseReply(many)) }
         assertEquals(100, matching.parseText("Fixture receipt", HestiaReceiptTextSource.Paste).candidates.size)
         for (shape in listOf(null, "null", "{}", "[]")) {
@@ -282,23 +286,65 @@ class HestiaReceiptSubmissionApiTest {
         val sent = mutableListOf<JsonObject>()
         val flow = api(authorization(Add, Match), credential(Add, Match)) { request ->
             if (request.path.endsWith("/parse-text")) {
-                HestiaResponse(200, parseReply("[${candidate("acct-1", "entry-1", token = "fixture-candidate-token")}]"))
+                HestiaResponse(200, parseReply("[${candidate("acct-1", ref(1), token = "fixture-candidate-token")}]"))
             } else {
                 sent += json(checkNotNull(request.body))
                 HestiaResponse(200, confirmReply())
             }
         }
         val draft = flow.parseText("Fixture receipt", HestiaReceiptTextSource.Paste)
-        flow.confirm(draft, review(), draft.candidates.single())
+        flow.confirm(draft, review(HestiaReceiptPayment.Card), draft.candidates.single())
         assertEquals(
-            json("""{"account_id":"acct-1","candidate_token":"fixture-candidate-token","entry_reference":"entry-1"}"""),
+            json("""{"account_id":"acct-1","candidate_token":"fixture-candidate-token","entry_reference":"${ref(1)}"}"""),
             sent.single()["link"],
         )
         val other = flow.parseText("Fixture receipt", HestiaReceiptTextSource.Paste)
-        assertTrue(runCatching { flow.confirm(draft, review(), other.candidates.single()) }.exceptionOrNull()
+        assertTrue(runCatching { flow.confirm(draft, review(HestiaReceiptPayment.Blik), other.candidates.single()) }.exceptionOrNull()
             is IllegalArgumentException)
-        assertEquals(1, sent.size)
+        for (payment in listOf(HestiaReceiptPayment.Cash, HestiaReceiptPayment.Mixed)) {
+            assertTrue(runCatching { flow.confirm(draft, review(payment), draft.candidates.single()) }.exceptionOrNull()
+                is IllegalArgumentException)
+        }
+        flow.confirm(draft, review(HestiaReceiptPayment.Unknown), draft.candidates.single())
+        assertEquals(2, sent.size)
     }
+
+    @Test
+    fun onlyCodedRefusalsOfASentLinkAreReadAsLinkRejections() = runTest {
+        val taken = """{"ok":false,"error":"budget_receipt_tx_already_linked"}"""
+        val stale = """{"ok":false,"error":"budget_receipt_stale_source"}"""
+        val outcomes = listOf(
+            LinkOutcome(true, 409, taken, HestiaReceiptWriteCode.LinkTaken),
+            LinkOutcome(true, 409, stale, HestiaReceiptWriteCode.LinkStale),
+            LinkOutcome(false, 409, taken, null),
+            LinkOutcome(true, 409, taken.replace("false", "true"), null),
+            LinkOutcome(true, 409, """{"ok":false,"error":"budget_receipt_conflict"}""", null),
+            LinkOutcome(true, 409, "", null),
+            LinkOutcome(true, 409, "[]", null),
+            LinkOutcome(true, 409, "{", null),
+            LinkOutcome(true, 409, "ł".repeat(2_100), null),
+            LinkOutcome(true, 409, " ".repeat(4_097), null),
+            LinkOutcome(true, 400, taken, null),
+        )
+        for (outcome in outcomes) {
+            val flow = api(authorization(Add, Match), credential(Add, Match)) { request ->
+                if (request.path.endsWith("/parse-text")) {
+                    HestiaResponse(200, parseReply("[${candidate("acct-1", ref(1))}]"))
+                } else {
+                    HestiaResponse(outcome.status, outcome.body)
+                }
+            }
+            val draft = flow.parseText("Fixture receipt", HestiaReceiptTextSource.Paste)
+            val link = draft.candidates.single().takeIf { outcome.withLink }
+            val failure = runCatching { flow.confirm(draft, review(HestiaReceiptPayment.Card), link) }
+                .exceptionOrNull() as HestiaReceiptWriteFailure
+            assertEquals(outcome.toString(), outcome.code, failure.code)
+            assertEquals(outcome.code != null, failure.linkRejected)
+            assertFalse(failure.draftMissing)
+        }
+    }
+
+    private data class LinkOutcome(val withLink: Boolean, val status: Int, val body: String, val code: HestiaReceiptWriteCode?)
 
     private fun api(transport: HestiaTransport) = HestiaReceiptSubmissionApi(authorization, credential(), { true }, transport)
 
@@ -331,6 +377,12 @@ class HestiaReceiptSubmissionApiTest {
          "credit_debit_indicator":"$direction",$dates,"merchant_token_hit":$hit,"match_strength":"$strength",
          "date_distance":0,"candidate_token":"$token"}
     """.trimIndent()
+
+    private fun review(payment: HestiaReceiptPayment) = HestiaReceiptConfirmation(
+        HestiaReceiptKind.Purchase, LocalDate.of(2026, 12, 3), "4.50", "PLN", payment,
+    )
+
+    private fun ref(index: Int) = index.toString(16).padStart(64, '0')
 
     private fun review(line: HestiaReceiptLineEdit? = null) = HestiaReceiptConfirmation(
         HestiaReceiptKind.Purchase, LocalDate.of(2026, 12, 3), "4.50", "PLN", HestiaReceiptPayment.Cash,

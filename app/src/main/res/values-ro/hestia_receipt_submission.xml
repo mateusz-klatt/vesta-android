@@ -39,4 +39,5 @@
     <string name="hestia_submission_no_matches">Nu există încă o tranzacție potrivită. Poți salva bonul fără una.</string>
     <string name="hestia_submission_linked">Asociat tranzacției</string>
     <string name="hestia_submission_awaiting_link">În așteptarea tranzacției bancare</string>
+    <string name="hestia_submission_link_rejected">Alege altă tranzacție sau salvează bonul fără una.</string>
 </resources>

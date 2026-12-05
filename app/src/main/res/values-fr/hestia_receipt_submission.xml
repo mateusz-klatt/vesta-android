@@ -39,4 +39,5 @@
     <string name="hestia_submission_no_matches">Aucune transaction correspondante pour le moment. Vous pouvez enregistrer le ticket sans elle.</string>
     <string name="hestia_submission_linked">Lié à la transaction</string>
     <string name="hestia_submission_awaiting_link">En attente de la transaction bancaire</string>
+    <string name="hestia_submission_link_rejected">Choisissez une autre transaction ou enregistrez le ticket sans elle.</string>
 </resources>

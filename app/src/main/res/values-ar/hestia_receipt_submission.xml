@@ -39,4 +39,5 @@
     <string name="hestia_submission_no_matches">لا توجد معاملة مطابقة بعد. يمكنك حفظ الإيصال بدونها.</string>
     <string name="hestia_submission_linked">تم الربط بالمعاملة</string>
     <string name="hestia_submission_awaiting_link">بانتظار المعاملة المصرفية</string>
+    <string name="hestia_submission_link_rejected">اختر معاملة مختلفة أو احفظ الإيصال بدونها.</string>
 </resources>

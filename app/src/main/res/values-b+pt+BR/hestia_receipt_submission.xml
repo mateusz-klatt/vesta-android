@@ -39,4 +39,5 @@
     <string name="hestia_submission_no_matches">Ainda não há transação correspondente. Você pode salvar o recibo sem ela.</string>
     <string name="hestia_submission_linked">Vinculado à transação</string>
     <string name="hestia_submission_awaiting_link">Aguardando a transação bancária</string>
+    <string name="hestia_submission_link_rejected">Escolha outra transação ou salve o recibo sem ela.</string>
 </resources>

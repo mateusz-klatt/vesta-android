@@ -39,4 +39,5 @@
     <string name="hestia_submission_no_matches">一致する取引がまだありません。取引なしでレシートを保存できます。</string>
     <string name="hestia_submission_linked">取引に紐づけました</string>
     <string name="hestia_submission_awaiting_link">銀行取引を待っています</string>
+    <string name="hestia_submission_link_rejected">別の取引を選択するか、取引なしでレシートを保存してください。</string>
 </resources>

@@ -39,4 +39,5 @@
     <string name="hestia_submission_no_matches">Bado hakuna muamala unaolingana. Unaweza kuhifadhi risiti bila huo.</string>
     <string name="hestia_submission_linked">Imeunganishwa na muamala</string>
     <string name="hestia_submission_awaiting_link">Inasubiri muamala kutoka benki</string>
+    <string name="hestia_submission_link_rejected">Chagua muamala tofauti au hifadhi risiti bila huo.</string>
 </resources>

@@ -39,4 +39,5 @@
     <string name="hestia_submission_no_matches">Atbilstoša darījuma vēl nav. Čeku varat saglabāt bez tā.</string>
     <string name="hestia_submission_linked">Saistīts ar darījumu</string>
     <string name="hestia_submission_awaiting_link">Gaida bankas darījumu</string>
+    <string name="hestia_submission_link_rejected">Izvēlieties citu darījumu vai saglabājiet čeku bez tā.</string>
 </resources>

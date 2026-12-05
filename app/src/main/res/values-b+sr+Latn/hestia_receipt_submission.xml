@@ -39,4 +39,5 @@
     <string name="hestia_submission_no_matches">Još nema odgovarajuće transakcije. Račun možeš sačuvati bez nje.</string>
     <string name="hestia_submission_linked">Povezano s transakcijom</string>
     <string name="hestia_submission_awaiting_link">Čeka se transakcija iz banke</string>
+    <string name="hestia_submission_link_rejected">Izaberi drugu transakciju ili sačuvaj račun bez nje.</string>
 </resources>

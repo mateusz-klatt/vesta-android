@@ -39,4 +39,5 @@
     <string name="hestia_submission_no_matches">Nessuna transazione corrispondente per ora. Puoi salvare lo scontrino senza.</string>
     <string name="hestia_submission_linked">Collegato alla transazione</string>
     <string name="hestia_submission_awaiting_link">In attesa della transazione bancaria</string>
+    <string name="hestia_submission_link_rejected">Scegli un’altra transazione o salva lo scontrino senza.</string>
 </resources>

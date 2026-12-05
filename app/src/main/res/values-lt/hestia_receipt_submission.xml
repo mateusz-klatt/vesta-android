@@ -39,4 +39,5 @@
     <string name="hestia_submission_no_matches">Atitinkančios operacijos dar nėra. Kvitą galite išsaugoti ir be jos.</string>
     <string name="hestia_submission_linked">Susieta su operacija</string>
     <string name="hestia_submission_awaiting_link">Laukiama banko operacijos</string>
+    <string name="hestia_submission_link_rejected">Pasirinkite kitą operaciją arba išsaugokite kvitą be jos.</string>
 </resources>

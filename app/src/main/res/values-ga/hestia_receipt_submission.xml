@@ -39,4 +39,5 @@
     <string name="hestia_submission_no_matches">Níl aon idirbheart meaitseála ann go fóil. Is féidir leat an admháil a shábháil gan é.</string>
     <string name="hestia_submission_linked">Nasctha le hidirbheart</string>
     <string name="hestia_submission_awaiting_link">Ag fanacht leis an idirbheart bainc</string>
+    <string name="hestia_submission_link_rejected">Roghnaigh idirbheart eile nó sábháil an admháil gan é.</string>
 </resources>

@@ -77,6 +77,8 @@ internal sealed interface HestiaReceiptSubmissionPage {
         val draft: HestiaReceiptDraft,
         val fields: HestiaReceiptReviewFields,
         val lines: List<HestiaReceiptReviewLine>,
+        /** The draft's candidates still on offer: one Hestia refused to link is removed. */
+        val candidates: List<HestiaReceiptCandidate>,
         /** The chosen bank transaction. Null saves the receipt unlinked. */
         val candidate: HestiaReceiptCandidate?,
     ) : HestiaReceiptSubmissionPage {
@@ -85,8 +87,9 @@ internal sealed interface HestiaReceiptSubmissionPage {
 
         fun totalMatches(amount: String): Boolean = linesTotal.compareTo(amount.toBigDecimal()) == 0
 
-        /** Hestia rejects a link on a cash or mixed payment. */
-        val canLink: Boolean get() = fields.payment != HestiaReceiptPayment.Cash && fields.payment != HestiaReceiptPayment.Mixed
+        fun withoutChosenCandidate(): Review = copy(candidates = candidates.filterNot { it === candidate }, candidate = null)
+
+        val canLink: Boolean get() = fields.payment.canLink
 
         val showsBankTransaction: Boolean get() = draft.canMatch && fields.kind != null && canLink
 
@@ -97,7 +100,8 @@ internal sealed interface HestiaReceiptSubmissionPage {
 
         val link: HestiaReceiptCandidate? get() = candidate.takeIf { canLink && !matchFieldsEdited }
     }
-    data class Saved(val linked: Boolean) : HestiaReceiptSubmissionPage
+    /** [linked] is Hestia's own answer; null when the reply did not say. */
+    data class Saved(val linked: Boolean?) : HestiaReceiptSubmissionPage
     data object Stopped : HestiaReceiptSubmissionPage
 }
 
@@ -137,7 +141,7 @@ internal class HestiaReceiptSubmissionStore(
     fun selectCandidate(candidate: HestiaReceiptCandidate?) {
         val current = ui.value
         val review = current.page as? HestiaReceiptSubmissionPage.Review ?: return
-        if (current.busy || candidate != null && review.draft.candidates.none { it === candidate }) return
+        if (current.busy || candidate != null && review.candidates.none { it === candidate }) return
         show(review.copy(candidate = candidate))
     }
 
@@ -155,7 +159,7 @@ internal class HestiaReceiptSubmissionStore(
                 HestiaReceiptReviewLine(name, net)
             }
             val fields = HestiaReceiptReviewFields.fromDraft(draft)
-            show(HestiaReceiptSubmissionPage.Review(draft, fields, lines, preselected(draft, fields)))
+            show(HestiaReceiptSubmissionPage.Review(draft, fields, lines, draft.candidates, preselected(draft, fields)))
         }
     }
 
@@ -164,10 +168,16 @@ internal class HestiaReceiptSubmissionStore(
         val confirmation = review.fields.confirmation() ?: return@performWrite
         if (!review.totalMatches(confirmation.totalAmount)) return@performWrite
         attempt(review, WriteKind.Save) {
-            val link = review.link
-            val receipt = api.confirm(review.draft, confirmation, link)
+            val receipt = try {
+                api.confirm(review.draft, confirmation, review.link)
+            } catch (failure: HestiaReceiptWriteFailure) {
+                if (!failure.linkRejected) throw failure
+                // Hestia saved nothing, so the owner can pick another transaction or save unlinked.
+                show(review.withoutChosenCandidate(), R.string.hestia_submission_link_rejected)
+                return@attempt
+            }
             previousText = ""
-            val linked = (receipt["linked"] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull ?: (link != null)
+            val linked = (receipt["linked"] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull
             show(HestiaReceiptSubmissionPage.Saved(linked))
         }
     }

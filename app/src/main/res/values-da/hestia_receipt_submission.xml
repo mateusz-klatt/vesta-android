@@ -39,4 +39,5 @@
     <string name="hestia_submission_no_matches">Der er endnu ingen matchende transaktion. Du kan gemme kvitteringen uden en.</string>
     <string name="hestia_submission_linked">Knyttet til transaktion</string>
     <string name="hestia_submission_awaiting_link">Venter på transaktionen fra banken</string>
+    <string name="hestia_submission_link_rejected">Vælg en anden transaktion, eller gem kvitteringen uden en.</string>
 </resources>

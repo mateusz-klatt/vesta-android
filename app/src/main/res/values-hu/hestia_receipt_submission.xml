@@ -39,4 +39,5 @@
     <string name="hestia_submission_no_matches">Még nincs megfelelő tranzakció. A nyugta enélkül is menthető.</string>
     <string name="hestia_submission_linked">Tranzakcióhoz kapcsolva</string>
     <string name="hestia_submission_awaiting_link">Banki tranzakcióra vár</string>
+    <string name="hestia_submission_link_rejected">Válassz másik tranzakciót, vagy mentsd a nyugtát anélkül.</string>
 </resources>

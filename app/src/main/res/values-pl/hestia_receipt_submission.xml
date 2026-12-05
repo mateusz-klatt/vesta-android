@@ -39,4 +39,5 @@
     <string name="hestia_submission_no_matches">Brak pasującej transakcji. Możesz zapisać paragon bez niej.</string>
     <string name="hestia_submission_linked">Powiązano z transakcją</string>
     <string name="hestia_submission_awaiting_link">Czeka na transakcję z banku</string>
+    <string name="hestia_submission_link_rejected">Wybierz inną transakcję albo zapisz paragon bez niej.</string>
 </resources>

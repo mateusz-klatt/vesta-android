@@ -97,7 +97,7 @@ class HestiaReceiptSubmissionScreenTest {
     fun inFlightConfirmationSurvivesDisposalAndRedeliveryToRecreatedScreen() {
         val entered = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
-        val fixture = ReceiptSubmissionFixture(requestScope, MatchGrants, payment = "card") { action ->
+        val fixture = ReceiptSubmissionFixture(requestScope, MatchGrants, payment = "card", confirmExtras = "") { action ->
             if (action == "confirm") {
                 entered.complete(Unit)
                 release.await()
@@ -115,9 +115,11 @@ class HestiaReceiptSubmissionScreenTest {
         compose.runOnIdle { visible.value = false }
         compose.onNodeWithText("Add receipt").assertDoesNotExist()
         compose.runOnIdle { release.complete(Unit) }
-        compose.waitUntil(3_000) { fixture.store.ui.value.page == HestiaReceiptSubmissionPage.Saved(linked = false) }
+        compose.waitUntil(3_000) { fixture.store.ui.value.page == HestiaReceiptSubmissionPage.Saved(linked = null) }
         compose.runOnIdle { visible.value = true }
         compose.onNodeWithText("Receipt saved").assertIsDisplayed()
+        compose.onNodeWithText("Waiting for the bank transaction").assertDoesNotExist()
+        compose.onNodeWithText("Linked to transaction").assertDoesNotExist()
         compose.runOnIdle { assertEquals(listOf("parse-text", "confirm"), fixture.actions) }
     }
 
@@ -128,6 +130,7 @@ class HestiaReceiptSubmissionScreenTest {
             candidates = fixtureCandidates(
                 fixtureCandidate(1), fixtureCandidate(2, hit = false, date = "2026-12-04"), fixtureCandidate(3, date = null),
             ),
+            confirmExtras = "\"linked\":true,",
         )
         compose.setContent {
             MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store) {} }
@@ -375,6 +378,7 @@ class HestiaReceiptSubmissionStoreTest {
         val fixture = ReceiptSubmissionFixture(
             this, MatchGrants, payment = "card", candidates = fixtureCandidates(fixtureCandidate(1)),
             draftExtras = KnownSource + "\"document_kind\":null,\"payment_evidence\":[{\"gateway_status\":\"paid\"}],",
+            confirmExtras = "\"linked\":true,",
         )
         val store = fixture.store
         store.readText().join()
@@ -385,7 +389,7 @@ class HestiaReceiptSubmissionStoreTest {
         assertEquals(HestiaReceiptSubmissionPage.Saved(linked = true), store.ui.value.page)
         val link = Json.parseToJsonElement(fixture.requests.last().body!!).jsonObject["link"]!!.jsonObject
         assertEquals(JsonPrimitive("fixture-account-1"), link["account_id"])
-        assertEquals(JsonPrimitive("fixture-entry-1"), link["entry_reference"])
+        assertEquals(JsonPrimitive(fixtureRef(1)), link["entry_reference"])
         assertEquals(JsonPrimitive("fixture-candidate-token-1"), link["candidate_token"])
     }
 
@@ -457,7 +461,7 @@ class HestiaReceiptSubmissionStoreTest {
         assertFalse(review.matchFieldsEdited)
         assertTrue(review.link != null)
         store.save().join()
-        assertEquals(HestiaReceiptSubmissionPage.Saved(linked = true), store.ui.value.page)
+        assertEquals(HestiaReceiptSubmissionPage.Saved(linked = null), store.ui.value.page)
     }
 
     @Test
@@ -499,7 +503,7 @@ class HestiaReceiptSubmissionStoreTest {
         saving.join()
         assertEquals(HestiaReceiptSubmissionPage.Saved(linked = true), store.ui.value.page)
         val link = Json.parseToJsonElement(fixture.requests.last().body!!).jsonObject["link"]!!.jsonObject
-        assertEquals(JsonPrimitive("fixture-entry-2"), link["entry_reference"])
+        assertEquals(JsonPrimitive(fixtureRef(2)), link["entry_reference"])
     }
 
     @Test
@@ -518,6 +522,49 @@ class HestiaReceiptSubmissionStoreTest {
         assertFalse((granted.store.ui.value.page as HestiaReceiptSubmissionPage.Review).showsBankTransaction)
     }
 
+    @Test
+    fun refusedLinkKeepsTheDraftForAnUnlinkedSave() = runTest {
+        for (code in listOf("budget_receipt_tx_already_linked", "budget_receipt_stale_source")) {
+            var confirms = 0
+            val fixture = ReceiptSubmissionFixture(
+                this, MatchGrants, payment = "card",
+                candidates = fixtureCandidates(fixtureCandidate(1), fixtureCandidate(2)),
+            ) { action ->
+                if (action == "confirm" && confirms++ == 0) HestiaResponse(409, """{"ok":false,"error":"$code"}""") else null
+            }
+            val store = fixture.store
+            store.readText().join()
+            val first = (store.ui.value.page as HestiaReceiptSubmissionPage.Review).candidates.first()
+            store.selectCandidate(first)
+            store.save().join()
+            val review = store.ui.value.page as HestiaReceiptSubmissionPage.Review
+            assertEquals(R.string.hestia_submission_link_rejected, store.ui.value.issue)
+            assertNull(review.candidate)
+            assertEquals(listOf("fixture-account-2"), review.candidates.map { it.accountId })
+            store.selectCandidate(first)
+            assertNull((store.ui.value.page as HestiaReceiptSubmissionPage.Review).candidate)
+            store.save().join()
+            assertEquals(HestiaReceiptSubmissionPage.Saved(linked = false), store.ui.value.page)
+            assertEquals(listOf("parse-text", "confirm", "confirm"), fixture.actions)
+            val bodies = fixture.requests.drop(1).map { Json.parseToJsonElement(it.body!!).jsonObject }
+            assertEquals(JsonPrimitive(fixtureRef(1)), bodies[0]["link"]!!.jsonObject["entry_reference"])
+            assertEquals(JsonNull, bodies[1]["link"])
+            assertEquals(bodies[0]["expected_version"], bodies[1]["expected_version"])
+        }
+    }
+
+    @Test
+    fun uncodedConflictOnALinkedSaveStaysUncertain() = runTest {
+        val fixture = ReceiptSubmissionFixture(
+            this, MatchGrants, payment = "card", candidates = fixtureCandidates(fixtureCandidate(1)),
+            draftExtras = KnownSource,
+        ) { action -> if (action == "confirm") HestiaResponse(409) else null }
+        fixture.store.readText().join()
+        fixture.store.save().join()
+        assertEquals(HestiaReceiptSubmissionPage.Stopped, fixture.store.ui.value.page)
+        assertEquals(R.string.hestia_submission_uncertain, fixture.store.ui.value.issue)
+    }
+
     private data class DeleteOutcome(val status: Int, val body: String, val issue: Int?)
 
     private data class Preselection(val payment: String, val candidates: String, val extras: String)
@@ -529,7 +576,7 @@ private class ReceiptSubmissionFixture(
     payment: String = "cash",
     candidates: String = "[]",
     draftExtras: String = "",
-    confirmExtras: String = "",
+    confirmExtras: String = "\"linked\":false,",
     override: suspend (String) -> HestiaResponse? = { null },
 ) {
     private val receiptId = "11111111-2222-4333-8444-555555555555"
@@ -575,10 +622,12 @@ private val MatchGrants = listOf(ReceiptAddGrant, ReceiptMatchGrant)
 private const val KnownSource = "\"source_kind\":\"local_ocr\","
 
 private fun fixtureCandidate(index: Int, strength: String = "nip", hit: Boolean = true, date: String? = "2026-12-03") = """
-    {"account_id":"fixture-account-$index","entry_reference":"fixture-entry-$index","amount":"4.5$index",
+    {"account_id":"fixture-account-$index","entry_reference":"${fixtureRef(index)}","amount":"4.5$index",
      "currency":"PLN","credit_debit_indicator":"DBIT","transaction_date":${date?.let { "\"$it\"" } ?: "null"},"booking_date":null,
      "value_date":null,"merchant_token_hit":$hit,"match_strength":"$strength","date_distance":0,
      "candidate_token":"fixture-candidate-token-$index"}
 """
+
+private fun fixtureRef(index: Int) = index.toString(16).padStart(64, '0')
 
 private fun fixtureCandidates(vararg items: String) = items.joinToString(",", "[", "]")

@@ -148,13 +148,15 @@ internal fun HestiaReceiptSubmissionScreen(store: HestiaReceiptSubmissionStore, 
                                 modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite },
                             )
                         }
-                        item {
-                            val outcome = if (page.linked) {
-                                R.string.hestia_submission_linked
-                            } else {
-                                R.string.hestia_submission_awaiting_link
+                        page.linked?.let { linked ->
+                            item {
+                                val outcome = if (linked) {
+                                    R.string.hestia_submission_linked
+                                } else {
+                                    R.string.hestia_submission_awaiting_link
+                                }
+                                Text(stringResource(outcome), color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Text(stringResource(outcome), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     HestiaReceiptSubmissionPage.Stopped -> ui.issue?.let { issue -> item { ReceiptIssue(issue) } }
@@ -186,7 +188,7 @@ private fun LazyListScope.receiptBankTransaction(
                 ReceiptCandidateOption(
                     stringResource(R.string.hestia_submission_dont_link), page.candidate == null, enabled,
                 ) { onSelect(null) }
-                page.draft.candidates.forEach { candidate ->
+                page.candidates.forEach { candidate ->
                     ReceiptCandidateOption(describeCandidate(candidate), page.candidate === candidate, enabled) {
                         onSelect(candidate)
                     }
@@ -194,7 +196,7 @@ private fun LazyListScope.receiptBankTransaction(
             }
         }
     }
-    if (page.draft.candidates.isEmpty()) {
+    if (page.candidates.isEmpty()) {
         item {
             Text(
                 stringResource(R.string.hestia_submission_no_matches), style = MaterialTheme.typography.bodySmall,

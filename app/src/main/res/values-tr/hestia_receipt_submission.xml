@@ -39,4 +39,5 @@
     <string name="hestia_submission_no_matches">Henüz eşleşen işlem yok. Fişi işlem olmadan kaydedebilirsiniz.</string>
     <string name="hestia_submission_linked">İşlemle eşleştirildi</string>
     <string name="hestia_submission_awaiting_link">Banka işlemi bekleniyor</string>
+    <string name="hestia_submission_link_rejected">Farklı bir işlem seçin veya fişi işlem olmadan kaydedin.</string>
 </resources>

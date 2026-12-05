@@ -39,4 +39,5 @@
     <string name="hestia_submission_no_matches">Vastaavaa tapahtumaa ei vielä ole. Voit tallentaa kuitin ilman sitä.</string>
     <string name="hestia_submission_linked">Yhdistetty tapahtumaan</string>
     <string name="hestia_submission_awaiting_link">Odottaa pankkitapahtumaa</string>
+    <string name="hestia_submission_link_rejected">Valitse toinen tapahtuma tai tallenna kuitti ilman sitä.</string>
 </resources>

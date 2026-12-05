@@ -84,14 +84,17 @@ internal class HttpsHestiaTransport(
         val captureReceiptReadError = request.bearerToken != null && request.contractVersion != null &&
             (request.method == "POST" && request.path == "/api/budget/receipts/list" ||
                 request.method == "GET" && request.path == "/api/budget/receipts/detail")
-        val captureReceiptDeleteError = request.method == "POST" && request.path == "/api/budget/receipts/delete" &&
-            request.query.isEmpty() && request.bearerToken != null && request.body != null
+        val receiptWrite = request.method == "POST" && request.query.isEmpty() && request.bearerToken != null &&
+            request.body != null
+        val captureReceiptDeleteError = receiptWrite && request.path == "/api/budget/receipts/delete"
+        val captureReceiptConfirmError = receiptWrite && request.path == "/api/budget/receipts/confirm"
         val captureBudgetCursorError = request.method == "GET" && request.path == BudgetTransactionsPath &&
             request.bearerToken != null && request.contractVersion != null && !request.query["cursor"].isNullOrEmpty()
         val capturedErrors = when {
             captureDenial -> DeviceRevocationErrors
             captureReceiptReadError -> ReceiptReadErrors
             captureReceiptDeleteError -> ReceiptDeleteErrors
+            captureReceiptConfirmError -> ReceiptConfirmErrors
             captureBudgetCursorError -> BudgetCursorErrors
             else -> emptySet()
         }
@@ -201,6 +204,7 @@ internal class HttpsHestiaTransport(
         private val DeviceRevocationErrors = setOf(HttpURLConnection.HTTP_UNAUTHORIZED)
         private val ReceiptReadErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_NOT_FOUND)
         private val ReceiptDeleteErrors = setOf(HttpURLConnection.HTTP_NOT_FOUND)
+        private val ReceiptConfirmErrors = setOf(HttpURLConnection.HTTP_CONFLICT)
         private val BudgetCursorErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_CONFLICT)
         private val JsonMediaType = "application/json".toMediaType()
         private val EmptyRequestBody = OneShotBody(ByteArray(0), null)

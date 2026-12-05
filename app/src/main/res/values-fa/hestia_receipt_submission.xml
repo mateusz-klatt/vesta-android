@@ -39,4 +39,5 @@
     <string name="hestia_submission_no_matches">هنوز تراکنش منطبقی وجود ندارد. می‌توانید رسید را بدون آن ذخیره کنید.</string>
     <string name="hestia_submission_linked">به تراکنش پیوند داده شد</string>
     <string name="hestia_submission_awaiting_link">در انتظار تراکنش بانکی</string>
+    <string name="hestia_submission_link_rejected">تراکنش دیگری انتخاب کنید یا رسید را بدون آن ذخیره کنید.</string>
 </resources>

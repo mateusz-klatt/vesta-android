@@ -39,4 +39,5 @@
     <string name="hestia_submission_no_matches">Ingen matchande transaktion ännu. Du kan spara kvittot utan en.</string>
     <string name="hestia_submission_linked">Kopplat till transaktionen</string>
     <string name="hestia_submission_awaiting_link">Väntar på banktransaktionen</string>
+    <string name="hestia_submission_link_rejected">Välj en annan transaktion eller spara kvittot utan en.</string>
 </resources>

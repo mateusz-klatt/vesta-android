@@ -39,4 +39,5 @@
     <string name="hestia_submission_no_matches">Δεν υπάρχει ακόμη αντίστοιχη συναλλαγή. Μπορείτε να αποθηκεύσετε την απόδειξη χωρίς αυτήν.</string>
     <string name="hestia_submission_linked">Συνδέθηκε με συναλλαγή</string>
     <string name="hestia_submission_awaiting_link">Αναμονή για τη συναλλαγή από την τράπεζα</string>
+    <string name="hestia_submission_link_rejected">Επιλέξτε διαφορετική συναλλαγή ή αποθηκεύστε την απόδειξη χωρίς αυτήν.</string>
 </resources>

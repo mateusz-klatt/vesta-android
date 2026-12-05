@@ -39,4 +39,5 @@
     <string name="hestia_submission_no_matches">Zatiaľ neexistuje zodpovedajúca transakcia. Účtenku môžete uložiť aj bez nej.</string>
     <string name="hestia_submission_linked">Prepojené s transakciou</string>
     <string name="hestia_submission_awaiting_link">Čaká na transakciu z banky</string>
+    <string name="hestia_submission_link_rejected">Vyberte inú transakciu alebo uložte účtenku bez nej.</string>
 </resources>

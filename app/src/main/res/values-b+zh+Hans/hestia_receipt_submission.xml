@@ -39,4 +39,5 @@
     <string name="hestia_submission_no_matches">暂时没有匹配的交易。你可以不关联交易而保存收据。</string>
     <string name="hestia_submission_linked">已关联交易</string>
     <string name="hestia_submission_awaiting_link">正在等待银行交易</string>
+    <string name="hestia_submission_link_rejected">选择其他交易，或不关联交易而保存收据。</string>
 </resources>

@@ -39,4 +39,5 @@
     <string name="hestia_submission_no_matches">Համապատասխան գործարք դեռ չկա: Դուք կարող եք պահպանել անդորրագիրը առանց դրա:</string>
     <string name="hestia_submission_linked">Կապվել է գործարքի հետ</string>
     <string name="hestia_submission_awaiting_link">Սպասում է բանկային գործարքին</string>
+    <string name="hestia_submission_link_rejected">Ընտրեք այլ գործարք կամ պահպանեք անդորրագիրը առանց դրա:</string>
 </resources>

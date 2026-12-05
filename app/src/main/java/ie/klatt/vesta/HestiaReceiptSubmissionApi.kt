@@ -30,7 +30,10 @@ internal enum class HestiaReceiptKind(val wireValue: String) {
 }
 
 internal enum class HestiaReceiptPayment(val wireValue: String) {
-    Card("card"), Blik("blik"), Cash("cash"), Mixed("mixed"), Unknown("unknown"),
+    Card("card"), Blik("blik"), Cash("cash"), Mixed("mixed"), Unknown("unknown");
+
+    /** Hestia rejects a bank-transaction link on a cash or mixed payment. */
+    val canLink: Boolean get() = this != Cash && this != Mixed
 }
 
 internal enum class HestiaReceiptLineKind(val wireValue: String) {
@@ -133,8 +136,11 @@ internal class HestiaReceiptCandidate internal constructor(
         // Hestia's own MAX_CANDIDATES for a parse preview.
         private const val MaxCount = 100
         private const val MaxAccountId = 128
-        private const val MaxEntryReference = 1024
         private const val MaxToken = 4096
+        // Hestia offers the SHA-256 of the provider reference and accepts nothing else back.
+        private val EntryReference = Regex("[0-9a-f]{64}")
+        // Hestia refuses a token with a line break; no control character belongs in one.
+        private val TokenControl = Regex("\\p{Cntrl}")
         private val Amount = Regex("[+\\-\u2212]?[0-9]{1,15}(?:\\.[0-9]{1,4})?")
         private val Currency = Regex("[A-Z]{3}")
         private val Directions = setOf("DBIT", "CRDT")
@@ -149,8 +155,8 @@ internal class HestiaReceiptCandidate internal constructor(
 
         private fun decode(item: JsonObject): HestiaReceiptCandidate? {
             val accountId = item.boundedText("account_id", MaxAccountId) ?: return null
-            val entryReference = item.boundedText("entry_reference", MaxEntryReference) ?: return null
-            val token = item.boundedText("candidate_token", MaxToken) ?: return null
+            val entryReference = item.stringField("entry_reference")?.takeIf(EntryReference::matches) ?: return null
+            val token = item.boundedText("candidate_token", MaxToken)?.takeUnless(TokenControl::containsMatchIn) ?: return null
             val amount = item.stringField("amount")?.takeIf(Amount::matches) ?: return null
             val currency = item.stringField("currency")?.takeIf(Currency::matches) ?: return null
             val merchantHit = (item["merchant_token_hit"] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull
@@ -190,13 +196,24 @@ internal class HestiaReceiptDraft internal constructor(
     val candidates: List<HestiaReceiptCandidate>,
 )
 
-internal enum class HestiaReceiptWriteCode { ReceiptNotFound }
+internal enum class HestiaReceiptWriteCode(val status: Int, val wireValue: String) {
+    ReceiptNotFound(HttpURLConnection.HTTP_NOT_FOUND, "budget_receipt_not_found"),
+
+    /** Another receipt holds the transaction. Hestia rolled the confirmation back. */
+    LinkTaken(HttpURLConnection.HTTP_CONFLICT, "budget_receipt_tx_already_linked"),
+
+    /** The transaction or its evidence changed since the preview. Hestia rolled the confirmation back. */
+    LinkStale(HttpURLConnection.HTTP_CONFLICT, "budget_receipt_stale_source"),
+}
 
 internal class HestiaReceiptWriteFailure(
     val status: Int,
     val code: HestiaReceiptWriteCode? = null,
 ) : Exception("Hestia receipt request failed (HTTP $status)") {
-    val draftMissing: Boolean get() = status == HttpURLConnection.HTTP_NOT_FOUND && code == HestiaReceiptWriteCode.ReceiptNotFound
+    val draftMissing: Boolean get() = code == HestiaReceiptWriteCode.ReceiptNotFound
+
+    /** The draft is still unsaved: only the requested link was refused. */
+    val linkRejected: Boolean get() = code == HestiaReceiptWriteCode.LinkTaken || code == HestiaReceiptWriteCode.LinkStale
 }
 
 /** A write flow bound to one live installation session and one scoped receipt credential. */
@@ -240,6 +257,7 @@ internal class HestiaReceiptSubmissionApi(
     ): JsonObject {
         require(draft.binding === binding) { "Draft belongs to another submission flow" }
         require(link == null || draft.candidates.any { it === link }) { "Candidate belongs to another draft" }
+        require(link == null || fields.payment.canLink) { "This payment method cannot be linked" }
         val lines = fields.lines
         require(lines == null || lines.size <= MaxLineItems) { "Too many receipt lines" }
         val body = buildJsonObject {
@@ -256,7 +274,9 @@ internal class HestiaReceiptSubmissionApi(
             fields.taxNumber?.let { put("raw_nip", it) }
             lines?.let { put("lines", JsonArray(it.map(HestiaReceiptLineEdit::encode))) }
         }
-        val response = write("confirm", body, MaxConfirmBodyBytes)
+        // Only a request that carried a link can be refused for it.
+        val codes = if (link == null) emptySet() else LinkCodes
+        val response = write("confirm", body, MaxConfirmBodyBytes, codes)
         val receipt = response["receipt"] as? JsonObject ?: invalidReceiptReply()
         if (response["ok"] != JsonPrimitive(true) || receipt.receiptId() != draft.id ||
             receipt.receiptVersion() <= draft.version || receipt["status"] != JsonPrimitive("confirmed")) {
@@ -271,11 +291,16 @@ internal class HestiaReceiptSubmissionApi(
             put("receipt_id", draft.id)
             put("expected_version", draft.version)
         }
-        val response = write("delete", body, MaxDeleteBodyBytes)
+        val response = write("delete", body, MaxDeleteBodyBytes, DeleteCodes)
         if (response["ok"] != JsonPrimitive(true) || response["deleted"] != JsonPrimitive(true)) invalidReceiptReply()
     }
 
-    private suspend fun write(operation: String, body: JsonObject, maxBytes: Int): JsonObject {
+    private suspend fun write(
+        operation: String,
+        body: JsonObject,
+        maxBytes: Int,
+        codes: Set<HestiaReceiptWriteCode> = emptySet(),
+    ): JsonObject {
         requireCurrent()
         if (ReceiptAdd !in authorization.receiptGrants(credential)) throw HestiaFailure(HestiaFailureKind.Forbidden)
         val payload = body.toString()
@@ -292,8 +317,7 @@ internal class HestiaReceiptSubmissionApi(
         // Confirm uses the server's receipt ID and expected version. A 409 may
         // mean an earlier attempt succeeded or the draft changed elsewhere.
         if (response.status != HttpURLConnection.HTTP_OK) {
-            val code = if (operation == "delete") response.readDeletionCode() else null
-            throw HestiaReceiptWriteFailure(response.status, code)
+            throw HestiaReceiptWriteFailure(response.status, response.readErrorCode(codes))
         }
         return response.json()
     }
@@ -312,7 +336,9 @@ internal class HestiaReceiptSubmissionApi(
         private const val MaxParseBodyBytes = 48 * 1024
         private const val MaxConfirmBodyBytes = 128 * 1024
         private const val MaxDeleteBodyBytes = 16 * 1024
-        private const val MaxDeleteErrorBytes = 4 * 1024
+        private const val MaxErrorBytes = 4 * 1024
+        private val DeleteCodes = setOf(HestiaReceiptWriteCode.ReceiptNotFound)
+        private val LinkCodes = setOf(HestiaReceiptWriteCode.LinkTaken, HestiaReceiptWriteCode.LinkStale)
         private val ReceiptTime = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
         private val ReceiptId = Regex("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
@@ -322,17 +348,17 @@ internal class HestiaReceiptSubmissionApi(
         private fun JsonObject.receiptVersion(): Int = (get("version") as? JsonPrimitive)
             ?.takeUnless { it.isString }?.intOrNull?.takeIf { it > 0 } ?: invalidReceiptReply()
 
-        private fun HestiaResponse.readDeletionCode(): HestiaReceiptWriteCode? {
-            if (status != HttpURLConnection.HTTP_NOT_FOUND || body.length !in 1..MaxDeleteErrorBytes ||
-                body.encodeToByteArray().size > MaxDeleteErrorBytes) return null
+        private fun HestiaResponse.readErrorCode(codes: Set<HestiaReceiptWriteCode>): HestiaReceiptWriteCode? {
+            val expected = codes.filter { it.status == status }
+            if (expected.isEmpty() || body.length !in 1..MaxErrorBytes ||
+                body.encodeToByteArray().size > MaxErrorBytes) return null
             val error = try {
                 Json.parseToJsonElement(body) as? JsonObject ?: return null
             } catch (_: SerializationException) {
                 return null
             }
-            return HestiaReceiptWriteCode.ReceiptNotFound.takeIf {
-                error["ok"] == JsonPrimitive(false) && error["error"] == JsonPrimitive("budget_receipt_not_found")
-            }
+            if (error["ok"] != JsonPrimitive(false)) return null
+            return expected.firstOrNull { error["error"] == JsonPrimitive(it.wireValue) }
         }
 
         private fun invalidReceiptReply(): Nothing = throw HestiaFailure(HestiaFailureKind.InvalidResponse)

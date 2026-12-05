@@ -39,4 +39,5 @@
     <string name="hestia_submission_no_matches">ကိုက်ညီသော ငွေပေးငွေယူ မရှိသေးပါ။ ငွေပေးငွေယူမပါဘဲ ပြေစာကိုသိမ်းဆည်းနိုင်သည်။</string>
     <string name="hestia_submission_linked">ငွေပေးငွေယူနှင့် ချိတ်ဆက်ပြီး</string>
     <string name="hestia_submission_awaiting_link">ဘဏ်ငွေပေးငွေယူကို စောင့်နေသည်</string>
+    <string name="hestia_submission_link_rejected">အခြားငွေပေးငွေယူတစ်ခုကို ရွေးချယ်ပါ သို့မဟုတ် ငွေပေးငွေယူမပါဘဲ ပြေစာကိုသိမ်းဆည်းပါ။</string>
 </resources>
