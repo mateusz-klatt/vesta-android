@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">Naskenovať kód z Hestie</string>
+    <string name="hestia_qr_scan_title">Naskenovať QR</string>
+    <string name="hestia_qr_confirm_title">Prihlásiť sa na tento server?</string>
+    <string name="hestia_qr_confirm_message">Prihlásiť sa na %1$s pomocou naskenovaného kódu?</string>
+    <string name="hestia_qr_not_sign_in_code">Toto nie je prihlasovací QR kód hestia.</string>
+    <string name="hestia_qr_camera_rationale">Vesta používa fotoaparát na skenovanie účteniek a prihlasovacích kódov.</string>
+    <string name="hestia_qr_camera_denied">Prístup k fotoaparátu je vypnutý. Povoľte ho v nastaveniach, aby ste mohli naskenovať prihlasovací kód.</string>
+    <string name="hestia_qr_open_settings">Otvoriť nastavenia</string>
+    <string name="hestia_qr_unavailable">Skenovanie QR kódov nie je dostupné.</string>
+    <string name="hestia_qr_unsupported">Tento server nepodporuje prihlasovanie pomocou QR kódu.</string>
+    <string name="hestia_qr_refused">Hestia odmietla žiadosť o prihlásenie.</string>
+    <string name="hestia_qr_origin_mismatch">Tento kód je určený pre iný server.</string>
+    <string name="hestia_qr_invalid_code">Kód je neplatný alebo jeho platnosť vypršala. Naskenujte nový.</string>
+    <string name="hestia_qr_rate_limited_in">Príliš veľa pokusov o prihlásenie. Skúste to znova o %1$s.</string>
+    <string name="hestia_qr_rate_limited">Príliš veľa pokusov o prihlásenie. Skúste to neskôr.</string>
+    <string name="hestia_qr_origin_unavailable">Skontrolujte adresu a či server beží.</string>
+    <string name="hestia_qr_failed">Skontrolujte adresu a skúste to znova.</string>
+</resources>

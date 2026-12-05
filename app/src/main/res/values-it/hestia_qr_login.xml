@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">Scansiona un codice da Hestia</string>
+    <string name="hestia_qr_scan_title">Scansiona QR</string>
+    <string name="hestia_qr_confirm_title">Accedere a questo server?</string>
+    <string name="hestia_qr_confirm_message">Accedere a %1$s con il codice scansionato?</string>
+    <string name="hestia_qr_not_sign_in_code">Questo non è un codice QR per accedere a hestia.</string>
+    <string name="hestia_qr_camera_rationale">Vesta usa la fotocamera per scansionare scontrini e codici di accesso.</string>
+    <string name="hestia_qr_camera_denied">L’accesso alla fotocamera è disattivato. Consentilo in Impostazioni per scansionare un codice di accesso.</string>
+    <string name="hestia_qr_open_settings">Apri Impostazioni</string>
+    <string name="hestia_qr_unavailable">La scansione dei codici QR non è disponibile.</string>
+    <string name="hestia_qr_unsupported">Questo server non supporta l’accesso con codice QR.</string>
+    <string name="hestia_qr_refused">Hestia ha rifiutato la richiesta di accesso.</string>
+    <string name="hestia_qr_origin_mismatch">Questo codice è per un altro server.</string>
+    <string name="hestia_qr_invalid_code">Il codice non è valido o è scaduto. Scansionane uno nuovo.</string>
+    <string name="hestia_qr_rate_limited_in">Troppi tentativi di accesso. Riprova tra %1$s.</string>
+    <string name="hestia_qr_rate_limited">Troppi tentativi di accesso. Riprova più tardi.</string>
+    <string name="hestia_qr_origin_unavailable">Controlla l’indirizzo e che il server sia in esecuzione.</string>
+    <string name="hestia_qr_failed">Controlla l’indirizzo e riprova.</string>
+</resources>

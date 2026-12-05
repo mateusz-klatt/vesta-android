@@ -2,6 +2,7 @@ package ie.klatt.vesta
 
 import androidx.annotation.MainThread
 import androidx.annotation.StringRes
+import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -17,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.math.ceil
 
 internal sealed interface HestiaConnectionPage {
     data object Address : HestiaConnectionPage
@@ -46,6 +48,30 @@ internal data class HestiaConnectionUi(
     val sessionWillNotPersist: Boolean = false,
     val switchControlDenied: Boolean = false,
     val canRetryRestore: Boolean = false,
+    val qrLogin: HestiaQrLoginUi = HestiaQrLoginUi(),
+) {
+    /** As on iOS: before a server is chosen, or on sign-in when the server advertises `qr_login`. */
+    val canScanQrLogin: Boolean
+        get() = when (page) {
+            HestiaConnectionPage.Address -> !isRestoring && !canRetryRestore
+            is HestiaConnectionPage.SignIn -> qrLogin.availableOrigin == page.origin
+            else -> false
+        }
+}
+
+internal sealed interface HestiaQrLoginMessage {
+    data class Text(@StringRes val resource: Int) : HestiaQrLoginMessage
+
+    /** Whole seconds, at most [HestiaQrLoginApi.MaximumRetryDelaySeconds]. */
+    data class RetryIn(val seconds: Long) : HestiaQrLoginMessage
+}
+
+internal data class HestiaQrLoginUi(
+    /** The sign-in origin whose features advertise `qr_login`. */
+    val availableOrigin: HestiaOrigin? = null,
+    /** A scanned origin awaiting confirmation. The code itself never leaves the view model. */
+    val pendingOrigin: HestiaOrigin? = null,
+    val message: HestiaQrLoginMessage? = null,
 )
 
 @MainThread
@@ -62,8 +88,23 @@ internal class HestiaConnectionViewModel(
     // Keep a bearer in memory and use it only through the session's immutable origin.
     private var session: HestiaSession? = null
     private var signingOutSession: HestiaSession? = null
-    private var generation = 0L
+    // Read under the session store's lock on the IO dispatcher.
+    @Volatile private var generation = 0L
+
+    /** Test hook: runs once a failed or superseded sign-in has rolled back and, if needed, logged out. */
+    @VisibleForTesting internal var afterRollback: () -> Unit = {}
+
+    // An address edit that waits for cleanup before it is shown.
+    @Volatile private var requestedAddress: String? = null
+
+    // The latest background supersession of a sign-in's record.
+    @Volatile private var cleanup: Job? = null
+
+    // The write of a sign-in that has saved, or is saving, but is not applied yet.
+    @Volatile private var savingWrite: String? = null
     private var request: Job? = null
+    private var qrProbe: Job? = null
+    private var pendingQrLogin: HestiaQrLoginPayload? = null
     private val discoveryLock = Mutex()
     private val installationChanges = Mutex()
     private var receiptSubmissionRequest = 0L
@@ -212,9 +253,29 @@ internal class HestiaConnectionViewModel(
 
     fun editAddress(address: String) {
         val current = state.value
-        if (current.page != HestiaConnectionPage.Address || current.isRestoring || current.address == address) return
+        // Compare with the latest requested address, which may still wait for cleanup, so the last edit wins.
+        val latest = requestedAddress ?: current.address
+        if (current.page != HestiaConnectionPage.Address || current.isRestoring || latest == address) return
         stopRequest()
-        state.value = HestiaConnectionUi(address = address)
+        requestedAddress = address
+        afterCleanup(current) {
+            requestedAddress = null
+            state.value = HestiaConnectionUi(address = address)
+        }
+    }
+
+    /**
+     * A superseded sign-in may have committed its record. Leaving it completes only once that record is removed
+     * or marked, so a process death in between never restores the cancelled sign-in. Main never waits.
+     */
+    private fun afterCleanup(current: HestiaConnectionUi, complete: () -> Unit) {
+        val pending = cleanup?.takeUnless { it.isCompleted } ?: return complete()
+        val revision = generation
+        state.value = current.copy(isBusy = true)
+        requests.launch {
+            pending.join()
+            if (revision == generation) complete()
+        }
     }
 
     fun connect() {
@@ -246,16 +307,114 @@ internal class HestiaConnectionViewModel(
         val origin = (state.value.page as? HestiaConnectionPage.SignIn)?.origin ?: return
         if (state.value.isBusy || user.isBlank() || password.isEmpty()) return
         startRequest { revision ->
-            val candidate = api.login(origin, user.trim(), password)
+            openSignedInInstallation(api.login(origin, user.trim(), password), revision)
+        }
+    }
+
+    /** Every new bearer, from a password or a QR code, is verified and persisted the same way. */
+    private suspend fun openSignedInInstallation(candidate: HestiaSession, revision: Long): Outcome {
+        val writeId = HestiaInstallationSessionStore.newWriteId()
+        return try {
+            val outcome = verifiedInstallation(candidate, revision)
+            outcome.copy(sessionWillNotPersist = !saveInstallation(candidate, revision, writeId))
+        } catch (failure: Exception) {
+            // A superseded login may return a token. Send logout only to its original server, and roll back only
+            // the record this attempt wrote, never a newer sign-in that happens to hold the same bearer. If the
+            // installed session or the stored record holds this bearer, logging it out would sign that one out too.
+            requests.launch {
+                val stored = installationChanges.withLock {
+                    val store = installationSessions
+                    store?.clearIfWritten(writeId)
+                    store?.holdsBearer(candidate.bearerToken) == true
+                }
+                val installed = session?.let { sameBearer(it.bearerToken, candidate.bearerToken) } == true
+                if (!stored && !installed) revokeInstallation(candidate)
+                afterRollback()
+            }
+            throw failure
+        }
+    }
+
+    /** Learns whether the sign-in server offers QR sign-in, as iOS does from its features probe. */
+    fun refreshQrLoginAvailability() {
+        val origin = (state.value.page as? HestiaConnectionPage.SignIn)?.origin ?: return
+        qrProbe?.cancel()
+        qrProbe = requests.launch {
+            val features = try {
+                api.qrLogin.features(origin)
+            } catch (_: HestiaFailure) {
+                HestiaQrLoginFeatures.Unsupported
+            }
+            val current = state.value
+            if ((current.page as? HestiaConnectionPage.SignIn)?.origin != origin) return@launch
+            state.value = current.copy(
+                qrLogin = current.qrLogin.copy(availableOrigin = origin.takeIf { features.qrLogin }),
+            )
+        }
+    }
+
+    /** Validates a scanned value before any request. A different server must be confirmed first. */
+    fun receiveQrScan(raw: String) {
+        val current = state.value
+        if (!current.canScanQrLogin || current.isBusy || pendingQrLogin != null) return
+        val payload = HestiaQrLoginPayload.parse(raw)
+        if (payload == null) {
+            updateQrLogin { it.copy(message = HestiaQrLoginMessage.Text(R.string.hestia_qr_not_sign_in_code)) }
+            return
+        }
+        val saved = (current.page as? HestiaConnectionPage.SignIn)?.origin
+        if (saved == payload.origin) {
+            updateQrLogin { it.copy(message = null) }
+            submitQrLogin(payload)
+        } else {
+            pendingQrLogin = payload
+            updateQrLogin { it.copy(pendingOrigin = payload.origin, message = null) }
+        }
+    }
+
+    fun confirmQrLogin() {
+        val payload = pendingQrLogin ?: return
+        pendingQrLogin = null
+        val current = state.value
+        val confirmed = current.qrLogin.pendingOrigin == payload.origin && current.canScanQrLogin && !current.isBusy
+        updateQrLogin { it.copy(pendingOrigin = null) }
+        if (confirmed) submitQrLogin(payload)
+    }
+
+    fun cancelQrLogin() {
+        pendingQrLogin = null
+        updateQrLogin { it.copy(pendingOrigin = null) }
+    }
+
+    private fun updateQrLogin(change: (HestiaQrLoginUi) -> HestiaQrLoginUi) {
+        state.value = state.value.copy(qrLogin = change(state.value.qrLogin))
+    }
+
+    private fun submitQrLogin(payload: HestiaQrLoginPayload) {
+        val returnPage = state.value.page
+        startRequest { revision ->
             try {
-                val outcome = verifiedInstallation(candidate, revision)
-                outcome.copy(sessionWillNotPersist = !saveInstallation(candidate, revision))
-            } catch (failure: Exception) {
-                // A superseded login may return a token. Send logout only to its original server.
-                logOutRemotely(candidate)
-                throw failure
+                qrInstallation(payload, revision)
+            } catch (failure: HestiaQrLoginFailure) {
+                requireCurrent(revision)
+                Outcome(returnPage, qrMessage = failure.error.message())
             }
         }
+    }
+
+    private suspend fun qrInstallation(payload: HestiaQrLoginPayload, revision: Long): Outcome {
+        val target = payload.origin
+        val features = try {
+            api.qrLogin.features(target)
+        } catch (_: HestiaFailure) {
+            throw HestiaQrLoginFailure(HestiaQrLoginError.Failed)
+        }
+        requireCurrent(revision)
+        if (!features.qrLogin) throw HestiaQrLoginFailure(HestiaQrLoginError.Unsupported)
+        if (features.qrOrigin != target) throw HestiaQrLoginFailure(HestiaQrLoginError.OriginMismatch)
+        val outcome = openSignedInInstallation(api.qrLogin.redeem(target, payload.code), revision)
+        state.value = state.value.copy(address = target.address)
+        return outcome
     }
 
     private suspend fun verifiedInstallation(candidate: HestiaSession, revision: Long): Outcome {
@@ -289,15 +448,21 @@ internal class HestiaConnectionViewModel(
         return Outcome(HestiaConnectionPage.Home(origin, identity, summary), candidate, message)
     }
 
-    private suspend fun saveInstallation(candidate: HestiaSession, revision: Long): Boolean {
+    private suspend fun saveInstallation(candidate: HestiaSession, revision: Long, writeId: String): Boolean {
         val store = installationSessions ?: return true
         return installationChanges.withLock {
             requireCurrent(revision)
             val job = currentCoroutineContext()[Job]
+            // Superseding a sign-in, by editing the address or leaving, bumps the generation that the store checks
+            // under its commit lock and then supersedes the write (see advanceGeneration), so the write either
+            // never happens or is removed.
+            // Shared by password and QR sign-in.
+            val isCurrent = { revision == generation && job?.isActive != false }
+            savingWrite = writeId
             val saved = withContext(NonCancellable) {
-                val result = store.save(candidate)
-                if (result && (revision != generation || job?.isActive == false)) {
-                    store.clearIfCurrent(candidate)
+                val result = store.save(candidate, isCurrent, writeId)
+                if (result && !isCurrent()) {
+                    store.clearIfWritten(writeId)
                 }
                 result
             }
@@ -328,8 +493,10 @@ internal class HestiaConnectionViewModel(
         stopRequest()
         session = null
         if (previous == null || installationSessions == null) {
-            state.value = HestiaConnectionUi(address = current.address, page = signedOutPage(destination, previous))
             logOutRemotely(previous)
+            afterCleanup(current) {
+                state.value = HestiaConnectionUi(address = current.address, page = signedOutPage(destination, previous))
+            }
             return
         }
         signingOutSession = previous
@@ -637,14 +804,37 @@ internal class HestiaConnectionViewModel(
         }
     }
 
-    private fun startRequest(isRestoring: Boolean = false, operation: suspend (Long) -> Outcome) {
+    /**
+     * Supersedes the running request. A sign-in that already committed its record but has not been applied
+     * yet is removed in the background under the store's commit lock, so a superseded sign-in is never restorable.
+     */
+    private fun advanceGeneration(): Long {
+        // The in-flight save rechecks the generation under the store's commit lock, so it is bumped at once.
         val revision = ++generation
-        state.value = state.value.copy(isBusy = true, isRestoring = isRestoring, message = null)
+        // A pending address edit completes only for its own generation, so any newer action drops it.
+        requestedAddress = null
+        val superseded = savingWrite
+        savingWrite = null
+        // Supersessions run in order, so the latest one finishing means every earlier one has too.
+        installationSessions?.supersede(superseded)?.let { cleanup = it }
+        return revision
+    }
+
+    private fun startRequest(isRestoring: Boolean = false, operation: suspend (Long) -> Outcome) {
+        val revision = advanceGeneration()
+        state.value = state.value.copy(
+            isBusy = true,
+            isRestoring = isRestoring,
+            message = null,
+            qrLogin = state.value.qrLogin.copy(message = null),
+        )
         request = requests.launch {
             try {
                 val outcome = operation(revision)
                 requireCurrent(revision)
                 session = outcome.session
+                // The sign-in is now the installation; leaving it later is a sign-out, not a rollback.
+                savingWrite = null
                 state.value = state.value.copy(
                     page = outcome.page,
                     isBusy = false,
@@ -652,6 +842,7 @@ internal class HestiaConnectionViewModel(
                     message = outcome.message,
                     sessionWillNotPersist = outcome.sessionWillNotPersist,
                     canRetryRestore = outcome.canRetryRestore,
+                    qrLogin = state.value.qrLogin.copy(message = outcome.qrMessage),
                 )
             } catch (failure: HestiaFailure) {
                 if (revision == generation) {
@@ -671,9 +862,12 @@ internal class HestiaConnectionViewModel(
     }
 
     private fun stopRequest() {
-        generation++
+        advanceGeneration()
         request?.cancel()
         request = null
+        qrProbe?.cancel()
+        qrProbe = null
+        pendingQrLogin = null
         calendar.unbind()
         receiptInbox.close()
         budget.close()
@@ -703,6 +897,7 @@ internal class HestiaConnectionViewModel(
         @StringRes val message: Int? = null,
         val sessionWillNotPersist: Boolean = false,
         val canRetryRestore: Boolean = false,
+        val qrMessage: HestiaQrLoginMessage? = null,
     )
 
     private companion object {
@@ -710,6 +905,23 @@ internal class HestiaConnectionViewModel(
         val AmbiguousControlFailures = setOf(HestiaFailureKind.Network, HestiaFailureKind.InvalidResponse)
         val AmbiguousIrFailures = AmbiguousControlFailures + HestiaFailureKind.DeviceUnavailable
     }
+}
+
+private fun HestiaQrLoginError.message(): HestiaQrLoginMessage = when (this) {
+    HestiaQrLoginError.Unsupported -> HestiaQrLoginMessage.Text(R.string.hestia_qr_unsupported)
+    HestiaQrLoginError.AmbiguousAuth -> HestiaQrLoginMessage.Text(R.string.hestia_qr_refused)
+    HestiaQrLoginError.OriginMismatch -> HestiaQrLoginMessage.Text(R.string.hestia_qr_origin_mismatch)
+    HestiaQrLoginError.InvalidCode -> HestiaQrLoginMessage.Text(R.string.hestia_qr_invalid_code)
+    is HestiaQrLoginError.RateLimited -> {
+        val delay = retryAfterSeconds
+        if (delay != null && delay > 0 && delay <= HestiaQrLoginApi.MaximumRetryDelaySeconds) {
+            HestiaQrLoginMessage.RetryIn(ceil(delay).toLong())
+        } else {
+            HestiaQrLoginMessage.Text(R.string.hestia_qr_rate_limited)
+        }
+    }
+    HestiaQrLoginError.OriginUnavailable -> HestiaQrLoginMessage.Text(R.string.hestia_qr_origin_unavailable)
+    HestiaQrLoginError.Failed -> HestiaQrLoginMessage.Text(R.string.hestia_qr_failed)
 }
 
 private fun HestiaFailure.messageResource(): Int = when (kind) {

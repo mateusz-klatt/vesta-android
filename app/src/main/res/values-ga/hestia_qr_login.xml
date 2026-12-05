@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">Scan cód ó Hestia</string>
+    <string name="hestia_qr_scan_title">Scan cód QR</string>
+    <string name="hestia_qr_confirm_title">Logáil isteach ar an bhfreastalaí seo?</string>
+    <string name="hestia_qr_confirm_message">Logáil isteach ar %1$s leis an gcód scanta?</string>
+    <string name="hestia_qr_not_sign_in_code">Ní cód QR logála isteach hestia é seo.</string>
+    <string name="hestia_qr_camera_rationale">Úsáideann Vesta an ceamara chun admhálacha agus cóid logála isteach a scanadh.</string>
+    <string name="hestia_qr_camera_denied">Tá rochtain ar an gceamara múchta. Ceadaigh rochtain sna Socruithe chun cód logála isteach a scanadh.</string>
+    <string name="hestia_qr_open_settings">Oscail Socruithe</string>
+    <string name="hestia_qr_unavailable">Níl scanadh cód QR ar fáil.</string>
+    <string name="hestia_qr_unsupported">Ní thacaíonn an freastalaí seo le logáil isteach le cód QR.</string>
+    <string name="hestia_qr_refused">Dhiúltaigh Hestia don iarratas logála isteach.</string>
+    <string name="hestia_qr_origin_mismatch">Is le freastalaí eile an cód seo.</string>
+    <string name="hestia_qr_invalid_code">Tá an cód neamhbhailí nó imithe in éag. Scan ceann nua.</string>
+    <string name="hestia_qr_rate_limited_in">Rinneadh an iomarca iarrachtaí logála isteach. Fan %1$s sula mbaineann tú triail eile as.</string>
+    <string name="hestia_qr_rate_limited">Rinneadh an iomarca iarrachtaí logála isteach. Bain triail eile as ar ball.</string>
+    <string name="hestia_qr_origin_unavailable">Seiceáil an seoladh agus go bhfuil an freastalaí ag rith.</string>
+    <string name="hestia_qr_failed">Seiceáil an seoladh agus bain triail eile as.</string>
+</resources>

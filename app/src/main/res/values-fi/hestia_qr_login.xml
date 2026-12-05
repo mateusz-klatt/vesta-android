@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">Skannaa koodi Hestiasta</string>
+    <string name="hestia_qr_scan_title">Skannaa QR-koodi</string>
+    <string name="hestia_qr_confirm_title">Kirjaudutaanko tälle palvelimelle?</string>
+    <string name="hestia_qr_confirm_message">Kirjaudutaanko palvelimeen %1$s skannatulla koodilla?</string>
+    <string name="hestia_qr_not_sign_in_code">Tämä ei ole hestian kirjautumis-QR-koodi.</string>
+    <string name="hestia_qr_camera_rationale">Vesta käyttää kameraa kuittien ja kirjautumiskoodien skannaamiseen.</string>
+    <string name="hestia_qr_camera_denied">Kameran käyttö ei ole sallittu. Salli se Asetuksissa, jotta voit skannata kirjautumiskoodin.</string>
+    <string name="hestia_qr_open_settings">Avaa Asetukset</string>
+    <string name="hestia_qr_unavailable">QR-koodin skannaus ei ole käytettävissä.</string>
+    <string name="hestia_qr_unsupported">Tämä palvelin ei tue kirjautumista QR-koodilla.</string>
+    <string name="hestia_qr_refused">Hestia hylkäsi kirjautumispyynnön.</string>
+    <string name="hestia_qr_origin_mismatch">Tämä koodi on toiselle palvelimelle.</string>
+    <string name="hestia_qr_invalid_code">Koodi on virheellinen tai vanhentunut. Skannaa uusi koodi.</string>
+    <string name="hestia_qr_rate_limited_in">Liian monta kirjautumisyritystä. Yritä uudelleen odotusajan (%1$s) kuluttua.</string>
+    <string name="hestia_qr_rate_limited">Liian monta kirjautumisyritystä. Yritä myöhemmin uudelleen.</string>
+    <string name="hestia_qr_origin_unavailable">Tarkista osoite ja että palvelin on käynnissä.</string>
+    <string name="hestia_qr_failed">Tarkista osoite ja yritä uudelleen.</string>
+</resources>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">Pindai kode dari Hestia</string>
+    <string name="hestia_qr_scan_title">Pindai QR</string>
+    <string name="hestia_qr_confirm_title">Masuk ke server ini?</string>
+    <string name="hestia_qr_confirm_message">Masuk ke %1$s dengan kode yang dipindai?</string>
+    <string name="hestia_qr_not_sign_in_code">Ini bukan kode QR untuk masuk ke hestia.</string>
+    <string name="hestia_qr_camera_rationale">Vesta menggunakan kamera untuk memindai struk dan kode masuk.</string>
+    <string name="hestia_qr_camera_denied">Akses kamera nonaktif. Izinkan akses di Pengaturan untuk memindai kode masuk.</string>
+    <string name="hestia_qr_open_settings">Buka Pengaturan</string>
+    <string name="hestia_qr_unavailable">Pemindaian kode QR tidak tersedia.</string>
+    <string name="hestia_qr_unsupported">Server ini tidak mendukung masuk dengan kode QR.</string>
+    <string name="hestia_qr_refused">Hestia menolak permintaan masuk.</string>
+    <string name="hestia_qr_origin_mismatch">Kode ini untuk server lain.</string>
+    <string name="hestia_qr_invalid_code">Kode ini tidak valid atau telah kedaluwarsa. Pindai kode baru.</string>
+    <string name="hestia_qr_rate_limited_in">Terlalu banyak percobaan masuk. Coba lagi dalam %1$s.</string>
+    <string name="hestia_qr_rate_limited">Terlalu banyak percobaan masuk. Coba lagi nanti.</string>
+    <string name="hestia_qr_origin_unavailable">Periksa alamat dan pastikan server berjalan.</string>
+    <string name="hestia_qr_failed">Periksa alamat dan coba lagi.</string>
+</resources>

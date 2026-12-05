@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">掃描 Hestia 中的 QR 碼</string>
+    <string name="hestia_qr_scan_title">掃描QR碼</string>
+    <string name="hestia_qr_confirm_title">登入此伺服器？</string>
+    <string name="hestia_qr_confirm_message">使用掃描的 QR 碼登入 %1$s？</string>
+    <string name="hestia_qr_not_sign_in_code">這不是 hestia 登入用的 QR 碼。</string>
+    <string name="hestia_qr_camera_rationale">Vesta 使用相機掃描收據和登入碼。</string>
+    <string name="hestia_qr_camera_denied">相機權限已關閉。請在「設定」中允許取用相機，以掃描登入碼。</string>
+    <string name="hestia_qr_open_settings">打開設定</string>
+    <string name="hestia_qr_unavailable">無法掃描 QR 碼。</string>
+    <string name="hestia_qr_unsupported">此伺服器不支援使用 QR 碼登入。</string>
+    <string name="hestia_qr_refused">Hestia 拒絕了登入要求。</string>
+    <string name="hestia_qr_origin_mismatch">此 QR 碼適用於其他伺服器。</string>
+    <string name="hestia_qr_invalid_code">此 QR 碼無效或已過期。請掃描新的 QR 碼。</string>
+    <string name="hestia_qr_rate_limited_in">登入嘗試次數過多。請在 %1$s 後再試。</string>
+    <string name="hestia_qr_rate_limited">登入嘗試次數過多。請稍後再試。</string>
+    <string name="hestia_qr_origin_unavailable">請檢查地址，並確認伺服器正在執行。</string>
+    <string name="hestia_qr_failed">請檢查地址後再試一次。</string>
+</resources>

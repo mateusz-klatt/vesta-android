@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.flow
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -43,10 +44,14 @@ class HestiaCalendarNavigationTest {
         compose.onNodeWithContentDescription("Calendar").assertDoesNotExist()
         compose.runOnIdle {
             assertEquals(
-                listOf("/api/whoami", "/api/login", "/api/whoami", "/api/discovery", "/api/auth/features"),
+                listOf(
+                    // The sign-in page asks whether the server offers QR sign-in.
+                    "/api/whoami", "/api/auth/features", "/api/login", "/api/whoami", "/api/discovery",
+                    "/api/auth/features",
+                ),
                 requests.map { it.path },
             )
-            assertNull(requests.last().bearerToken)
+            assertTrue(requests.filter { it.path == "/api/auth/features" }.all { it.bearerToken == null })
         }
     }
 
@@ -74,7 +79,8 @@ class HestiaCalendarNavigationTest {
         compose.onNodeWithContentDescription("Calendar").assertDoesNotExist()
         compose.onNodeWithText("Synthetic appointment").assertDoesNotExist()
         compose.runOnIdle {
-            assertNull(requests.single { it.path == "/api/auth/features" }.bearerToken)
+            val probes = requests.filter { it.path == "/api/auth/features" }
+            assertTrue(probes.isNotEmpty() && probes.all { it.bearerToken == null })
             assertEquals("test-bearer", requests.single { it.path == "/api/me/capabilities" }.bearerToken)
             assertEquals(2, loads)
             for (request in requests.filter { it.path == "/api/calendars/instances" }) {

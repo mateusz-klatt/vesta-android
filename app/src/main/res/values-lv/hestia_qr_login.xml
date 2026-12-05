@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">Skenēt kodu no Hestia</string>
+    <string name="hestia_qr_scan_title">Skenēt QR</string>
+    <string name="hestia_qr_confirm_title">Vai pierakstīties šajā serverī?</string>
+    <string name="hestia_qr_confirm_message">Vai pierakstīties serverī %1$s ar noskenēto kodu?</string>
+    <string name="hestia_qr_not_sign_in_code">Šis nav hestia pierakstīšanās QR kods.</string>
+    <string name="hestia_qr_camera_rationale">Vesta izmanto kameru, lai skenētu čekus un pierakstīšanās kodus.</string>
+    <string name="hestia_qr_camera_denied">Piekļuve kamerai ir izslēgta. Lai skenētu pierakstīšanās kodu, atļaujiet piekļuvi iestatījumos.</string>
+    <string name="hestia_qr_open_settings">Atvērt iestatījumus</string>
+    <string name="hestia_qr_unavailable">QR kodu skenēšana nav pieejama.</string>
+    <string name="hestia_qr_unsupported">Šis serveris neatbalsta pierakstīšanos ar QR kodu.</string>
+    <string name="hestia_qr_refused">Hestia noraidīja pierakstīšanās pieprasījumu.</string>
+    <string name="hestia_qr_origin_mismatch">Šis kods ir paredzēts citam serverim.</string>
+    <string name="hestia_qr_invalid_code">Kods nav derīgs vai tā termiņš ir beidzies. Noskenējiet jaunu kodu.</string>
+    <string name="hestia_qr_rate_limited_in">Pārāk daudz pierakstīšanās mēģinājumu. Mēģiniet vēlreiz pēc %1$s.</string>
+    <string name="hestia_qr_rate_limited">Pārāk daudz pierakstīšanās mēģinājumu. Mēģiniet vēlāk.</string>
+    <string name="hestia_qr_origin_unavailable">Pārbaudiet adresi un vai serveris darbojas.</string>
+    <string name="hestia_qr_failed">Pārbaudiet adresi un mēģiniet vēlreiz.</string>
+</resources>

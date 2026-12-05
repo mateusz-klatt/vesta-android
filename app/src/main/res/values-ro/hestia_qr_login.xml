@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">Scanează un cod din Hestia</string>
+    <string name="hestia_qr_scan_title">Scanează QR</string>
+    <string name="hestia_qr_confirm_title">Te autentifici pe acest server?</string>
+    <string name="hestia_qr_confirm_message">Te autentifici pe %1$s cu codul scanat?</string>
+    <string name="hestia_qr_not_sign_in_code">Acesta nu este un cod QR de autentificare în hestia.</string>
+    <string name="hestia_qr_camera_rationale">Vesta folosește camera pentru a scana bonuri și coduri de autentificare.</string>
+    <string name="hestia_qr_camera_denied">Accesul la cameră este dezactivat. Permite-l în Configurări pentru a scana un cod de autentificare.</string>
+    <string name="hestia_qr_open_settings">Deschide Configurări</string>
+    <string name="hestia_qr_unavailable">Scanarea codurilor QR nu este disponibilă.</string>
+    <string name="hestia_qr_unsupported">Acest server nu acceptă autentificarea prin cod QR.</string>
+    <string name="hestia_qr_refused">Hestia a refuzat cererea de autentificare.</string>
+    <string name="hestia_qr_origin_mismatch">Codul este pentru alt server.</string>
+    <string name="hestia_qr_invalid_code">Codul este nevalid sau a expirat. Scanează unul nou.</string>
+    <string name="hestia_qr_rate_limited_in">Prea multe încercări de autentificare. Încearcă din nou peste %1$s.</string>
+    <string name="hestia_qr_rate_limited">Prea multe încercări de autentificare. Încearcă mai târziu.</string>
+    <string name="hestia_qr_origin_unavailable">Verifică adresa și că serverul rulează.</string>
+    <string name="hestia_qr_failed">Verifică adresa și încearcă din nou.</string>
+</resources>

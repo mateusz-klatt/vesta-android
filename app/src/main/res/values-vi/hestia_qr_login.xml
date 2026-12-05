@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">Quét mã từ Hestia</string>
+    <string name="hestia_qr_scan_title">Quét QR</string>
+    <string name="hestia_qr_confirm_title">Đăng nhập vào máy chủ này?</string>
+    <string name="hestia_qr_confirm_message">Đăng nhập vào %1$s bằng mã đã quét?</string>
+    <string name="hestia_qr_not_sign_in_code">Đây không phải mã QR đăng nhập hestia.</string>
+    <string name="hestia_qr_camera_rationale">Vesta dùng camera để quét hóa đơn và mã đăng nhập.</string>
+    <string name="hestia_qr_camera_denied">Quyền truy cập camera đang tắt. Hãy bật quyền trong Cài đặt để quét mã đăng nhập.</string>
+    <string name="hestia_qr_open_settings">Mở Cài đặt</string>
+    <string name="hestia_qr_unavailable">Không thể quét mã QR.</string>
+    <string name="hestia_qr_unsupported">Máy chủ này không hỗ trợ đăng nhập bằng mã QR.</string>
+    <string name="hestia_qr_refused">Hestia đã từ chối yêu cầu đăng nhập.</string>
+    <string name="hestia_qr_origin_mismatch">Mã này dành cho máy chủ khác.</string>
+    <string name="hestia_qr_invalid_code">Mã không hợp lệ hoặc đã hết hạn. Hãy quét mã mới.</string>
+    <string name="hestia_qr_rate_limited_in">Bạn đã thử đăng nhập quá nhiều lần. Hãy thử lại sau %1$s.</string>
+    <string name="hestia_qr_rate_limited">Bạn đã thử đăng nhập quá nhiều lần. Hãy thử lại sau.</string>
+    <string name="hestia_qr_origin_unavailable">Kiểm tra địa chỉ và đảm bảo máy chủ đang chạy.</string>
+    <string name="hestia_qr_failed">Kiểm tra địa chỉ rồi thử lại.</string>
+</resources>

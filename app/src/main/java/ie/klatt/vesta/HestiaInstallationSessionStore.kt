@@ -6,6 +6,7 @@ import android.security.keystore.KeyExpiredException
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
+import androidx.annotation.VisibleForTesting
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -17,20 +18,29 @@ import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.nio.file.StandardOpenOption.CREATE_NEW
 import java.nio.file.StandardOpenOption.SYNC
 import java.nio.file.StandardOpenOption.WRITE
+import java.nio.file.attribute.BasicFileAttributes
 import java.security.GeneralSecurityException
 import java.security.InvalidKeyException
 import java.security.KeyStore
 import java.security.KeyStoreException
+import java.security.MessageDigest
 import java.security.ProviderException
 import java.security.UnrecoverableKeyException
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -65,6 +75,11 @@ internal class HestiaInstallationSessionStore(
 
     private val file = File(noBackupDirectory, "hestia-installation-session.v1")
     private val staging = File(noBackupDirectory, "hestia-installation-session.v1.tmp")
+    // One empty marker per superseded write id whose record could not be removed.
+    private val superseded = File(noBackupDirectory, "hestia-installation-session.v1.superseded")
+
+    /** Test hook: removes the committed record file. */
+    @VisibleForTesting internal var unlink: (File) -> Unit = { Files.deleteIfExists(it.toPath()) }
     private val signOut = File(signOutDirectory, "hestia-installation-sign-out.v1")
 
     suspend fun read(): HestiaInstallationSessionRead =
@@ -72,33 +87,123 @@ internal class HestiaInstallationSessionStore(
             signOutDestination()?.let { HestiaInstallationSessionRead.PendingSignOut(it) } ?: readRecord()
         }
 
-    suspend fun save(session: HestiaSession): Boolean = storageOperation(false) { checkCurrent ->
-        if (!session.canPersist() || signOutDestination() != null) return@storageOperation false
-        val cipher = encryptionCipher(checkCurrent)
-        val iv = cipher.iv
-        val plain = session.encodeRecord().toString().toByteArray(Charsets.UTF_8)
-        val encrypted = try {
-            if (iv.size != IvBytes || plain.size > MaxEnvelopeBytes - HeaderBytes - TagBytes) {
-                return@storageOperation false
+    /** Test hooks around the commit point of [save]: before its final check, and just after the atomic replace. */
+    @VisibleForTesting internal var beforeCommit: () -> Unit = {}
+
+    @VisibleForTesting internal var afterCommit: () -> Unit = {}
+
+    /**
+     * [isCurrent] is checked under the commit lock together with the atomic replace. A caller that supersedes the
+     * save through [supersede] therefore either prevents the write or removes it before it can be restored.
+     * [writeId] names this write, so a later rollback removes only the record this save produced.
+     */
+    suspend fun save(
+        session: HestiaSession,
+        isCurrent: () -> Boolean = { true },
+        writeId: String = newWriteId(),
+    ): Boolean =
+        storageOperation(false) { ensureActive ->
+            val checkCurrent = {
+                ensureActive()
+                if (!isCurrent()) throw CancellationException("Superseded installation save")
             }
-            cipher.doFinal(plain)
-        } finally {
-            plain.fill(0)
-        }
-        try {
-            FileOutputStream(staging).use { output ->
-                output.write(FormatVersion.toInt())
-                output.write(iv)
-                output.write(encrypted)
-                output.fd.sync()
+            if (!session.canPersist() || signOutDestination() != null) return@storageOperation false
+            val cipher = encryptionCipher(checkCurrent)
+            val iv = cipher.iv
+            val plain = session.encodeRecord(writeId).toString().toByteArray(Charsets.UTF_8)
+            val encrypted = try {
+                if (iv.size != IvBytes || plain.size > MaxEnvelopeBytes - HeaderBytes - TagBytes) {
+                    return@storageOperation false
+                }
+                cipher.doFinal(plain)
+            } finally {
+                plain.fill(0)
             }
-            checkCurrent()
-            Files.move(staging.toPath(), file.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
-        } finally {
-            Files.deleteIfExists(staging.toPath())
+            try {
+                FileOutputStream(staging).use { output ->
+                    output.write(FormatVersion.toInt())
+                    output.write(iv)
+                    output.write(encrypted)
+                    output.fd.sync()
+                }
+                beforeCommit()
+                synchronized(CommitLock) {
+                    checkCurrent()
+                    Files.move(staging.toPath(), file.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+                    committedWrites[file.path] = writeId
+                    afterCommit()
+                }
+            } finally {
+                Files.deleteIfExists(staging.toPath())
+            }
+            true
         }
-        true
+
+    /**
+     * Removes the record of the save named [writeId] if it already committed, after the caller made that save
+     * stale. Returns at once: the commit lock and unlink run in order on a background thread, after any commit in
+     * progress. A record that cannot be unlinked is marked superseded, so it is never restored.
+     */
+    fun supersede(writeId: String?): Job? {
+        if (writeId == null) return null
+        return Supersession.launch {
+            synchronized(CommitLock) {
+                if (committedWrites[file.path] != writeId) return@synchronized
+                supersededWrites += writeId
+                val removed = runCatching { unlink(file) }.recoverCatching { unlink(file) }.isSuccess
+                if (removed) {
+                    committedWrites.remove(file.path)
+                    supersededWrites -= writeId
+                } else {
+                    runCatching {
+                        Files.createDirectories(superseded.toPath())
+                        Files.write(supersededMarker(writeId), ByteArray(0))
+                    }
+                }
+            }
+        }
     }
+
+    /** Test hook: forgets what this process knows about committed and superseded writes, as a new process would. */
+    @VisibleForTesting internal fun forgetProcessState() = synchronized(CommitLock) {
+        committedWrites.clear()
+        supersededWrites.clear()
+    }
+
+    private fun supersededMarker(writeId: String) = superseded.toPath().resolve(writeId)
+
+    /**
+     * Fails closed: only a marker that definitely does not exist lets the record restore. Any other I/O error
+     * propagates, so this launch reports the session unavailable and deletes nothing, and a later launch retries.
+     */
+    private fun isSuperseded(writeId: String): Boolean = writeId in supersededWrites || try {
+        Files.readAttributes(supersededMarker(writeId), BasicFileAttributes::class.java)
+        true
+    } catch (_: NoSuchFileException) {
+        false
+    }
+
+    /** Whether the stored record holds [bearer], compared in constant time. An unreadable record holds none. */
+    suspend fun holdsBearer(bearer: String): Boolean = storageOperation(false) {
+        (readRecord() as? HestiaInstallationSessionRead.Found)?.session?.bearerToken?.let { sameBearer(it, bearer) } == true
+    }
+
+    /** Removes the record only if the save named [writeId] produced it. */
+    suspend fun clearIfWritten(writeId: String): HestiaInstallationSessionRemoval =
+        storageOperation(HestiaInstallationSessionRemoval.Unavailable) { checkCurrent ->
+            when (val stored = readStoredRecord()) {
+                is StoredRecord.Valid -> if (stored.writeId == writeId) {
+                    deleteRecord(checkCurrent)
+                } else {
+                    HestiaInstallationSessionRemoval.DifferentSession
+                }
+                is StoredRecord.Invalid -> if (stored.read == HestiaInstallationSessionRead.Missing) {
+                    HestiaInstallationSessionRemoval.Missing
+                } else {
+                    HestiaInstallationSessionRemoval.Unavailable
+                }
+            }
+        }
 
     suspend fun clearIfCurrent(expected: HestiaSession): HestiaInstallationSessionRemoval =
         storageOperation(HestiaInstallationSessionRemoval.Unavailable) { checkCurrent ->
@@ -157,7 +262,10 @@ internal class HestiaInstallationSessionStore(
     private fun deleteRecord(checkCurrent: () -> Unit): HestiaInstallationSessionRemoval {
         checkCurrent()
         Files.deleteIfExists(staging.toPath())
-        Files.deleteIfExists(file.toPath())
+        synchronized(CommitLock) {
+            Files.deleteIfExists(file.toPath())
+            committedWrites.remove(file.path)
+        }
         return HestiaInstallationSessionRemoval.Cleared
     }
 
@@ -175,35 +283,51 @@ internal class HestiaInstallationSessionStore(
         updateAAD(AssociatedData)
     }
 
-    private fun readRecord(): HestiaInstallationSessionRead {
+    private sealed interface StoredRecord {
+        data class Valid(val session: HestiaSession, val writeId: String?) : StoredRecord
+        data class Invalid(val read: HestiaInstallationSessionRead) : StoredRecord
+    }
+
+    private fun readRecord(): HestiaInstallationSessionRead = when (val stored = readStoredRecord()) {
+        is StoredRecord.Valid -> HestiaInstallationSessionRead.Found(stored.session)
+        is StoredRecord.Invalid -> stored.read
+    }
+
+    private fun readStoredRecord(): StoredRecord {
+        val corrupt = StoredRecord.Invalid(HestiaInstallationSessionRead.Corrupt)
         val envelope = try {
             Files.newInputStream(file.toPath()).use { it.readNBytes(MaxEnvelopeBytes + 1) }
         } catch (_: NoSuchFileException) {
-            return HestiaInstallationSessionRead.Missing
+            return StoredRecord.Invalid(HestiaInstallationSessionRead.Missing)
         }
         if (envelope.size !in (HeaderBytes + TagBytes)..MaxEnvelopeBytes || envelope[0] != FormatVersion) {
-            return HestiaInstallationSessionRead.Corrupt
+            return corrupt
         }
         val plain = try {
-            val key = keys.current() ?: return HestiaInstallationSessionRead.Corrupt
+            val key = keys.current() ?: return corrupt
             val cipher = newCipher().apply {
                 init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TagBytes * 8, envelope, 1, IvBytes))
                 updateAAD(AssociatedData)
             }
             cipher.doFinal(envelope, HeaderBytes, envelope.size - HeaderBytes)
         } catch (_: AEADBadTagException) {
-            return HestiaInstallationSessionRead.Corrupt
+            return corrupt
         } catch (failure: Exception) {
             if (!failure.isUnusableInstallationKey()) throw failure
-            return HestiaInstallationSessionRead.Corrupt
+            return corrupt
         }
-        val session = decodeRecord(plain) ?: return HestiaInstallationSessionRead.Corrupt
-        return HestiaInstallationSessionRead.Found(session)
+        val stored = decodeRecord(plain) ?: return corrupt
+        // A superseded sign-in whose record could not be removed is never restored.
+        return if (stored.writeId?.let(::isSuperseded) == true) {
+            StoredRecord.Invalid(HestiaInstallationSessionRead.Missing)
+        } else {
+            stored
+        }
     }
 
-    private fun decodeRecord(plain: ByteArray): HestiaSession? = try {
+    private fun decodeRecord(plain: ByteArray): StoredRecord.Valid? = try {
         (Json.parseToJsonElement(plain.decodeToString(throwOnInvalidSequence = true)) as? JsonObject)
-            ?.toInstallationSession()
+            ?.toInstallationSession()?.let { (session, writeId) -> StoredRecord.Valid(session, writeId) }
     } catch (_: SerializationException) {
         null
     } catch (_: CharacterCodingException) {
@@ -243,6 +367,14 @@ internal class HestiaInstallationSessionStore(
         private const val MaxEnvelopeBytes = 16 * 1024
         private val AssociatedData = "Vesta Hestia installation session v1".toByteArray(Charsets.UTF_8)
         private val RecordLock = Any()
+
+        // Guards only the commit point (check plus rename) and unlinks, never cryptography or fsync.
+        private val CommitLock = Any()
+        private val committedWrites = mutableMapOf<String, String>()
+        private val supersededWrites: MutableSet<String> = ConcurrentHashMap.newKeySet()
+        private val Supersession = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+
+        fun newWriteId(): String = UUID.randomUUID().toString()
 
         private fun newCipher(): Cipher = Cipher.getInstance("AES/GCM/NoPadding")
     }
@@ -314,23 +446,33 @@ private fun HestiaSession.canPersist(): Boolean =
     origin.address.length <= 2_048 && user.length <= 1_024 &&
         user.isNotBlank() && user.none(Char::isISOControl) && bearerToken.isHestiaBearerValue()
 
+/** Compares bearers in constant time for equal lengths, without logging or keeping either. */
+internal fun sameBearer(first: String, second: String): Boolean =
+    MessageDigest.isEqual(first.toByteArray(Charsets.UTF_8), second.toByteArray(Charsets.UTF_8))
+
 private fun HestiaSession.matches(expected: HestiaSession): Boolean =
     origin == expected.origin && user == expected.user && bearerToken == expected.bearerToken
 
-private fun HestiaSession.encodeRecord(): JsonObject = buildJsonObject {
+private fun HestiaSession.encodeRecord(writeId: String): JsonObject = buildJsonObject {
     put("origin", origin.address)
     put("actor", user)
     put("token", bearerToken)
+    put("write", writeId)
 }
 
-private fun JsonObject.toInstallationSession(): HestiaSession? {
-    if (keys != setOf("origin", "actor", "token")) return null
+/** Returns the session and the id of the write that stored it; records from before write ids have none. */
+private fun JsonObject.toInstallationSession(): Pair<HestiaSession, String?>? {
+    if (keys != setOf("origin", "actor", "token") && keys != setOf("origin", "actor", "token", "write")) return null
+    // The write id names a marker file, so it is limited to the characters of a UUID.
+    val writeId = if ("write" in keys) recordString("write")?.takeIf(WriteIdPattern::matches) ?: return null else null
     val address = recordString("origin") ?: return null
     val origin = HestiaOrigin.parse(address)?.takeIf { it.address == address } ?: return null
     val actor = recordString("actor") ?: return null
     val token = recordString("token") ?: return null
-    return HestiaSession(origin, actor, token).takeIf { it.canPersist() }
+    return HestiaSession(origin, actor, token).takeIf { it.canPersist() }?.let { it to writeId }
 }
 
 private fun JsonObject.recordString(field: String): String? =
     (this[field] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+private val WriteIdPattern = Regex("[A-Za-z0-9-]{1,64}")

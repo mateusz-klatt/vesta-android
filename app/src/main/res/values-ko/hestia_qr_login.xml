@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">Hestia 코드 스캔</string>
+    <string name="hestia_qr_scan_title">QR 스캔</string>
+    <string name="hestia_qr_confirm_title">이 서버에 로그인할까요?</string>
+    <string name="hestia_qr_confirm_message">스캔한 코드로 %1$s에 로그인할까요?</string>
+    <string name="hestia_qr_not_sign_in_code">hestia 로그인용 QR 코드가 아닙니다.</string>
+    <string name="hestia_qr_camera_rationale">Vesta가 영수증과 로그인 코드를 스캔하기 위해 카메라를 사용합니다.</string>
+    <string name="hestia_qr_camera_denied">카메라 접근이 꺼져 있습니다. 로그인 코드를 스캔하려면 설정에서 접근을 허용하세요.</string>
+    <string name="hestia_qr_open_settings">설정 열기</string>
+    <string name="hestia_qr_unavailable">QR 코드를 스캔할 수 없습니다.</string>
+    <string name="hestia_qr_unsupported">이 서버는 QR 코드 로그인을 지원하지 않습니다.</string>
+    <string name="hestia_qr_refused">Hestia가 로그인 요청을 거부했습니다.</string>
+    <string name="hestia_qr_origin_mismatch">이 코드는 다른 서버용입니다.</string>
+    <string name="hestia_qr_invalid_code">코드가 유효하지 않거나 만료되었습니다. 새 코드를 스캔하세요.</string>
+    <string name="hestia_qr_rate_limited_in">로그인 시도 횟수가 너무 많습니다. %1$s 후에 다시 시도하세요.</string>
+    <string name="hestia_qr_rate_limited">로그인 시도 횟수가 너무 많습니다. 나중에 다시 시도하세요.</string>
+    <string name="hestia_qr_origin_unavailable">주소와 서버가 실행 중인지 확인하십시오.</string>
+    <string name="hestia_qr_failed">주소를 확인하고 다시 시도하십시오.</string>
+</resources>

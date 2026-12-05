@@ -157,6 +157,56 @@ class ReceiptScanViewModelTest {
         assertFalse(hasCapture(pending))
     }
 
+    @Test
+    fun aCameraPermissionResultOpensTheCameraOnlyForTheScanThatAskedForIt() {
+        val scan = ReceiptScanViewModel(application, SavedStateHandle()) { error("No photo was taken") }
+        assertFalse("No request is pending", scan.takeCameraPermissionRequest())
+
+        scan.beginSubmission(1)
+        scan.requestCameraPermission()
+        scan.abandonSubmission()
+        assertFalse("The authenticated scan was abandoned", scan.takeCameraPermissionRequest())
+
+        scan.beginSubmission(1)
+        scan.requestCameraPermission()
+        scan.beginSubmission(1)
+        assertFalse("A new scan with the same generation is another capture", scan.takeCameraPermissionRequest())
+
+        scan.requestCameraPermission()
+        assertTrue(scan.takeCameraPermissionRequest())
+        assertFalse("Each request is consumed once", scan.takeCameraPermissionRequest())
+
+        scan.requestCameraPermission()
+        scan.leaveCapture()
+        assertFalse("The capture visit ended", scan.takeCameraPermissionRequest())
+    }
+
+    @Test
+    fun onlyAnOfflineCameraPermissionRequestSurvivesANewProcess() {
+        val authenticated = SavedStateHandle()
+        ReceiptScanViewModel(application, authenticated) { error("No photo was taken") }.apply {
+            beginSubmission(1)
+            requestCameraPermission()
+        }
+        val lostSubmission = ReceiptScanViewModel(application, copyOf(authenticated)) { error("No photo was taken") }
+        assertFalse(lostSubmission.takeCameraPermissionRequest())
+        assertNull(lostSubmission.ui.message)
+
+        val offline = SavedStateHandle()
+        ReceiptScanViewModel(application, offline) { error("No photo was taken") }.requestCameraPermission()
+        val restored = ReceiptScanViewModel(application, copyOf(offline)) { error("No photo was taken") }
+        assertTrue(restored.takeCameraPermissionRequest())
+
+        val left = SavedStateHandle()
+        ReceiptScanViewModel(application, left) { error("No photo was taken") }.apply {
+            requestCameraPermission()
+            leaveCapture()
+        }
+        val afterLeaving = ReceiptScanViewModel(application, copyOf(left)) { error("No photo was taken") }
+        assertFalse(afterLeaving.takeCameraPermissionRequest())
+        assertFalse("Each request is consumed once", restored.takeCameraPermissionRequest())
+    }
+
     private fun hasCapture(uri: Uri): Boolean = runCatching {
         application.contentResolver.openInputStream(uri)?.use { true } ?: false
     }.getOrDefault(false)

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">Nuskaityti kodą iš „Hestia“</string>
+    <string name="hestia_qr_scan_title">Nuskaityti QR</string>
+    <string name="hestia_qr_confirm_title">Prisijungti prie šio serverio?</string>
+    <string name="hestia_qr_confirm_message">Prisijungti prie %1$s naudojant nuskaitytą kodą?</string>
+    <string name="hestia_qr_not_sign_in_code">Tai ne „hestia“ prisijungimo QR kodas.</string>
+    <string name="hestia_qr_camera_rationale">Vesta naudoja kamerą kvitams ir prisijungimo kodams nuskaityti.</string>
+    <string name="hestia_qr_camera_denied">Prieiga prie kameros išjungta. Norėdami nuskaityti prisijungimo kodą, suteikite prieigą nustatymuose.</string>
+    <string name="hestia_qr_open_settings">Atidaryti nustatymus</string>
+    <string name="hestia_qr_unavailable">QR kodų nuskaityti negalima.</string>
+    <string name="hestia_qr_unsupported">Šis serveris nepalaiko prisijungimo QR kodu.</string>
+    <string name="hestia_qr_refused">„Hestia“ atmetė prisijungimo užklausą.</string>
+    <string name="hestia_qr_origin_mismatch">Šis kodas skirtas kitam serveriui.</string>
+    <string name="hestia_qr_invalid_code">Kodas negalioja arba baigėsi jo galiojimas. Nuskaitykite naują.</string>
+    <string name="hestia_qr_rate_limited_in">Per daug bandymų prisijungti. Bandykite dar kartą po nurodyto laiko (%1$s).</string>
+    <string name="hestia_qr_rate_limited">Per daug bandymų prisijungti. Bandykite vėliau.</string>
+    <string name="hestia_qr_origin_unavailable">Patikrinkite adresą ir ar serveris veikia.</string>
+    <string name="hestia_qr_failed">Patikrinkite adresą ir bandykite dar kartą.</string>
+</resources>

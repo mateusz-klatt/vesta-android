@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">Σαρώστε έναν κωδικό από το Hestia</string>
+    <string name="hestia_qr_scan_title">Σάρωση QR</string>
+    <string name="hestia_qr_confirm_title">Να συνδεθείτε σε αυτόν τον διακομιστή;</string>
+    <string name="hestia_qr_confirm_message">Να συνδεθείτε στο %1$s με τον σαρωμένο κωδικό;</string>
+    <string name="hestia_qr_not_sign_in_code">Αυτός δεν είναι κωδικός QR για σύνδεση στο hestia.</string>
+    <string name="hestia_qr_camera_rationale">Το Vesta χρησιμοποιεί την κάμερα για σάρωση αποδείξεων και κωδικών σύνδεσης.</string>
+    <string name="hestia_qr_camera_denied">Η πρόσβαση στην κάμερα είναι απενεργοποιημένη. Επιτρέψτε την στις Ρυθμίσεις για σάρωση του κωδικού σύνδεσης.</string>
+    <string name="hestia_qr_open_settings">Άνοιγμα ρυθμίσεων</string>
+    <string name="hestia_qr_unavailable">Η σάρωση κωδικών QR δεν είναι διαθέσιμη.</string>
+    <string name="hestia_qr_unsupported">Ο διακομιστής δεν υποστηρίζει σύνδεση με κωδικό QR.</string>
+    <string name="hestia_qr_refused">Το Hestia απέρριψε το αίτημα σύνδεσης.</string>
+    <string name="hestia_qr_origin_mismatch">Αυτός ο κωδικός είναι για άλλον διακομιστή.</string>
+    <string name="hestia_qr_invalid_code">Ο κωδικός δεν είναι έγκυρος ή έχει λήξει. Σαρώστε έναν νέο κωδικό.</string>
+    <string name="hestia_qr_rate_limited_in">Πάρα πολλές προσπάθειες σύνδεσης. Δοκιμάστε ξανά σε %1$s.</string>
+    <string name="hestia_qr_rate_limited">Πάρα πολλές προσπάθειες σύνδεσης. Δοκιμάστε ξανά αργότερα.</string>
+    <string name="hestia_qr_origin_unavailable">Ελέγξτε τη διεύθυνση και ότι ο διακομιστής λειτουργεί.</string>
+    <string name="hestia_qr_failed">Ελέγξτε τη διεύθυνση και δοκιμάστε ξανά.</string>
+</resources>

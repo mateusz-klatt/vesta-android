@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">Changanua msimbo kutoka Hestia</string>
+    <string name="hestia_qr_scan_title">Skani QR</string>
+    <string name="hestia_qr_confirm_title">Ungependa kuingia kwenye seva hii?</string>
+    <string name="hestia_qr_confirm_message">Ungependa kuingia kwenye %1$s kwa msimbo uliochanganuliwa?</string>
+    <string name="hestia_qr_not_sign_in_code">Huu si msimbo wa QR wa kuingia kwenye hestia.</string>
+    <string name="hestia_qr_camera_rationale">Vesta hutumia kamera kuchanganua risiti na misimbo ya kuingia.</string>
+    <string name="hestia_qr_camera_denied">Ufikiaji wa kamera umezimwa. Uruhusu kwenye Mipangilio ili kuchanganua msimbo wa kuingia.</string>
+    <string name="hestia_qr_open_settings">Fungua Mipangilio</string>
+    <string name="hestia_qr_unavailable">Uchanganuzi wa misimbo ya QR haupatikani.</string>
+    <string name="hestia_qr_unsupported">Seva hii hairuhusu kuingia kwa msimbo wa QR.</string>
+    <string name="hestia_qr_refused">Hestia imekataa ombi la kuingia.</string>
+    <string name="hestia_qr_origin_mismatch">Msimbo huu ni wa seva nyingine.</string>
+    <string name="hestia_qr_invalid_code">Msimbo huu si halali au umekwisha muda. Changanua msimbo mpya.</string>
+    <string name="hestia_qr_rate_limited_in">Umejaribu kuingia mara nyingi sana. Jaribu tena baada ya %1$s.</string>
+    <string name="hestia_qr_rate_limited">Umejaribu kuingia mara nyingi sana. Jaribu tena baadaye.</string>
+    <string name="hestia_qr_origin_unavailable">Angalia anwani na uhakikishe seva inaendeshwa.</string>
+    <string name="hestia_qr_failed">Angalia anwani kisha ujaribu tena.</string>
+</resources>

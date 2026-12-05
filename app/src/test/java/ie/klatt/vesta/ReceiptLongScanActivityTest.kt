@@ -1,5 +1,6 @@
 package ie.klatt.vesta
 
+import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
@@ -33,6 +34,8 @@ class ReceiptLongScanActivityTest {
     fun prepareCaptureProvider() {
         // Refresh FileProvider's cached path when Robolectric supplies a new app cache directory.
         Robolectric.setupContentProvider(ReceiptCaptureProvider::class.java)
+        // Receipt capture needs the CAMERA permission the QR scanner declares.
+        shadowOf(compose.activity).grantPermissions(Manifest.permission.CAMERA)
     }
 
     @Test

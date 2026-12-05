@@ -26,6 +26,7 @@ import okio.BufferedSink
 internal const val HestiaDeviceSelfRevokePath = "/api/budget/receipts/device-token/revoke"
 internal const val HestiaDeviceRevocationDenialMaxBytes = 4 * 1024
 internal const val HestiaDeviceExchangePath = "/api/auth/device-token"
+internal const val HestiaQrRedeemPath = "/api/auth/qr-redeem"
 
 internal class HestiaRequest(
     val origin: HestiaOrigin,
@@ -42,7 +43,7 @@ internal class HestiaRequest(
     }.build()
 }
 
-internal class HestiaResponse(val status: Int, val body: String = "") {
+internal class HestiaResponse(val status: Int, val body: String = "", val retryAfter: String? = null) {
     fun json(): JsonObject {
         when (status) {
             HttpURLConnection.HTTP_OK -> Unit
@@ -91,6 +92,9 @@ internal class HttpsHestiaTransport(
         val captureReceiptConfirmError = receiptWrite && request.path == "/api/budget/receipts/confirm"
         // A device-token denial names its cause, which decides whether pairing again can help.
         val captureReceiptWriteDenial = receiptWrite && request.path in ReceiptWritePaths
+        // A QR redeem is unauthenticated, so its error code is the only detail Vesta reads.
+        val captureQrRedeemError = request.method == "POST" && request.path == HestiaQrRedeemPath &&
+            request.bearerToken == null && request.query.isEmpty()
         val captureBudgetCursorError = request.method == "GET" && request.path == BudgetTransactionsPath &&
             request.bearerToken != null && request.contractVersion != null && !request.query["cursor"].isNullOrEmpty()
         // Only the device-limit conflict is read from a native exchange error; nothing else in it is used.
@@ -106,6 +110,7 @@ internal class HttpsHestiaTransport(
             captureReceiptConfirmError -> ReceiptConfirmErrors + HttpURLConnection.HTTP_UNAUTHORIZED
             captureBudgetCursorError -> BudgetCursorErrors
             captureReceiptWriteDenial -> setOf(HttpURLConnection.HTTP_UNAUTHORIZED)
+            captureQrRedeemError -> QrRedeemErrors
             else -> emptySet()
         }
         return try {
@@ -131,6 +136,7 @@ internal class HttpsHestiaTransport(
             .header("Accept", "application/json")
         bearerToken?.let { builder.header("Authorization", "Bearer $it") }
         contractVersion?.let { builder.header("X-Hestia-Contract-Version", it) }
+        if (path == HestiaQrRedeemPath) builder.header("Cache-Control", "no-store")
         return builder.build()
     }
 
@@ -165,10 +171,11 @@ internal class HttpsHestiaTransport(
         }
 
     private fun Response.readBounded(captureError: Boolean, responseLimit: Int): HestiaResponse {
+        val retryAfter = if (code == HttpTooManyRequests) header("Retry-After") else null
         if (captureError) {
-            return HestiaResponse(code, boundedJsonError())
+            return HestiaResponse(code, boundedJsonError(), retryAfter)
         }
-        if (code != HttpURLConnection.HTTP_OK) return HestiaResponse(code)
+        if (code != HttpURLConnection.HTTP_OK) return HestiaResponse(code, retryAfter = retryAfter)
         val bytes = body.byteStream().readNBytes(responseLimit + 1)
         if (bytes.size > responseLimit) {
             throw HestiaFailure(HestiaFailureKind.InvalidResponse)
@@ -223,6 +230,8 @@ internal class HttpsHestiaTransport(
         )
         private val VersionedReceiptConfirmErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_CONFLICT)
         private val BudgetCursorErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_CONFLICT)
+        private val QrRedeemErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_UNAUTHORIZED)
+        private const val HttpTooManyRequests = 429
         private val JsonMediaType = "application/json".toMediaType()
         private val EmptyRequestBody = OneShotBody(ByteArray(0), null)
         internal val defaultClient = OkHttpClient.Builder()
