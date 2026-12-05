@@ -304,6 +304,78 @@ class HestiaInstallationSessionStoreTest {
     }
 
     @Test
+    fun aLegacySignOutIntentMovesToNoBackupStorage() = runTest {
+        for ((flag, destination) in listOf(1 to HestiaSignOutDestination.SignIn, 2 to HestiaSignOutDestination.Address)) {
+            val noBackup = folder.newFolder()
+            val legacy = folder.newFolder()
+            val original = HestiaInstallationSessionStore(noBackup, keys)
+            assertTrue(original.save(session()))
+            File(legacy, SignOutMarker).writeBytes(byteArrayOf(flag.toByte()))
+
+            val store = HestiaInstallationSessionStore(noBackup, keys, legacySignOutDirectory = legacy)
+            assertEquals(HestiaInstallationSessionRead.PendingSignOut(destination), store.read())
+            assertFalse(File(legacy, SignOutMarker).exists())
+            assertArrayEquals(byteArrayOf(flag.toByte()), File(noBackup, SignOutMarker).readBytes())
+            // The intent still blocks a restore and a new save until the sign-out finishes.
+            assertFalse(store.save(session(bearer = ReplacementBearer)))
+            assertTrue(store.finishSignOut(session()))
+            assertEquals(HestiaInstallationSessionRead.Missing, store.read())
+            assertFalse(File(noBackup, SignOutMarker).exists())
+        }
+    }
+
+    @Test
+    fun aNewerNoBackupIntentWinsOverALegacyOne() = runTest {
+        val legacy = folder.newFolder()
+        File(legacy, SignOutMarker).writeBytes(byteArrayOf(1))
+        assertTrue(store().beginSignOut(HestiaSignOutDestination.Address))
+
+        val store = HestiaInstallationSessionStore(folder.root, keys, legacySignOutDirectory = legacy)
+        assertEquals(HestiaInstallationSessionRead.PendingSignOut(HestiaSignOutDestination.Address), store.read())
+        assertFalse(File(legacy, SignOutMarker).exists())
+    }
+
+    @Test
+    fun aLegacyIntentThatCannotBeReadOrVerifiedDiscardsTheSession() = runTest {
+        val unreadable: (File) -> Unit = { assertTrue(it.setReadable(false, false)) }
+        for (damage in listOf<(File) -> Unit>({ it.writeBytes(ByteArray(0)) }, { it.writeBytes(byteArrayOf(7)) }, {
+            it.writeBytes(byteArrayOf(1))
+            unreadable(it)
+        })) {
+            val noBackup = folder.newFolder()
+            val legacy = folder.newFolder()
+            assertTrue(HestiaInstallationSessionStore(noBackup, keys).save(session()))
+            damage(File(legacy, SignOutMarker))
+
+            val store = HestiaInstallationSessionStore(noBackup, keys, legacySignOutDirectory = legacy)
+            assertEquals(HestiaInstallationSessionRead.Missing, store.read())
+            assertFalse(File(noBackup, "hestia-installation-session.v1").exists())
+            assertFalse(File(noBackup, SignOutMarker).exists())
+            assertFalse(File(legacy, SignOutMarker).exists())
+            // Signed out for good: a later sign-in saves and restores normally.
+            assertTrue(store.save(session(bearer = ReplacementBearer)))
+            assertSession(session(bearer = ReplacementBearer), store.restored())
+        }
+    }
+
+    @Test
+    fun aLegacyIntentThatCannotBeRemovedKeepsTheStoreUnavailableAndNeverRestores() = runTest {
+        val legacy = folder.newFolder()
+        assertTrue(store().save(session()))
+        File(legacy, SignOutMarker).writeBytes(ByteArray(0))
+        assertTrue(legacy.setWritable(false, false))
+        try {
+            val store = HestiaInstallationSessionStore(folder.root, keys, legacySignOutDirectory = legacy)
+            assertEquals(HestiaInstallationSessionRead.Unavailable, store.read())
+            assertFalse(file.exists())
+            assertFalse(store.save(session()))
+        } finally {
+            legacy.setWritable(true, false)
+        }
+        assertEquals(HestiaInstallationSessionRead.Missing, HestiaInstallationSessionStore(folder.root, keys, legacySignOutDirectory = legacy).read())
+    }
+
+    @Test
     fun signOutKeepsThePendingIntentAndCiphertextUntilTheKeyRecovers() = runTest {
         val store = store()
         assertTrue(store.save(session()))
@@ -711,6 +783,7 @@ class HestiaInstallationSessionStoreTest {
     }
 
     private companion object {
+        const val SignOutMarker = "hestia-installation-sign-out.v1"
         val Origin = checkNotNull(HestiaOrigin.parse("https://session.example.test"))
         val EquivalentOrigin = checkNotNull(HestiaOrigin.parse("HTTPS://SESSION.EXAMPLE.TEST:443/"))
         val OtherOrigin = checkNotNull(HestiaOrigin.parse("https://session.example.test:8443"))

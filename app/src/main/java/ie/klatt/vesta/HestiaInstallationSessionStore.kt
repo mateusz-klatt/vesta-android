@@ -11,6 +11,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.charset.CharacterCodingException
+import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.NoSuchFileException
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
@@ -64,14 +65,19 @@ internal enum class HestiaInstallationSessionRemoval {
 
 internal enum class HestiaSignOutDestination { SignIn, Address }
 
-/** Stores one verified installation login and restores it as a candidate for server verification. */
+/**
+ * Stores one verified installation login and restores it as a candidate for server verification. The record and
+ * the sign-out intent live in no-backup storage, so neither a backup nor a device transfer carries them.
+ */
 internal class HestiaInstallationSessionStore(
     noBackupDirectory: File,
     private val keys: HestiaInstallationSessionKeys,
     signOutDirectory: File = noBackupDirectory,
+    legacySignOutDirectory: File? = null,
 ) {
+    // Earlier versions kept the sign-out intent in filesDir, which is eligible for device-to-device transfer.
     constructor(context: Context) : this(
-        context.noBackupFilesDir, AndroidHestiaInstallationSessionKeys(), context.filesDir,
+        context.noBackupFilesDir, AndroidHestiaInstallationSessionKeys(), legacySignOutDirectory = context.filesDir,
     )
 
     private val file = File(noBackupDirectory, "hestia-installation-session.v1")
@@ -82,6 +88,7 @@ internal class HestiaInstallationSessionStore(
     /** Test hook: removes the committed record file. */
     @VisibleForTesting internal var unlink: (File) -> Unit = { Files.deleteIfExists(it.toPath()) }
     private val signOut = File(signOutDirectory, "hestia-installation-sign-out.v1")
+    private val legacySignOut = legacySignOutDirectory?.let { File(it, signOut.name) }
 
     // Bearers of finished sign-outs that the server has not confirmed revoking yet. Sealed like the record.
     private val revocations = File(noBackupDirectory, "hestia-installation-revocations.v1")
@@ -368,6 +375,32 @@ internal class HestiaInstallationSessionStore(
         null
     }
 
+    /**
+     * Moves a sign-out intent from its legacy location before any other operation. Fails closed: a legacy marker
+     * that cannot be read, or names no known destination, discards the local session so it is never restored.
+     * Any other I/O error leaves the legacy marker in place and the operation reports the store unavailable.
+     */
+    private fun migrateLegacySignOut() {
+        val legacy = legacySignOut ?: return
+        val flag = try {
+            Files.newInputStream(legacy.toPath()).use { it.read() }
+        } catch (_: NoSuchFileException) {
+            return
+        } catch (_: IOException) {
+            null
+        }
+        if (flag == SignOutFlag || flag == ChangeServerFlag) {
+            try {
+                Files.write(signOut.toPath(), byteArrayOf(flag.toByte()), CREATE_NEW, WRITE, SYNC)
+            } catch (_: FileAlreadyExistsException) {
+                // An intent already in no-backup storage is newer and wins.
+            }
+        } else {
+            deleteRecord {}
+        }
+        Files.delete(legacy.toPath())
+    }
+
     private fun removeRecord(
         expected: HestiaSession?,
         checkCurrent: () -> Unit,
@@ -470,6 +503,7 @@ internal class HestiaInstallationSessionStore(
             try {
                 synchronized(RecordLock) {
                     context.ensureActive()
+                    migrateLegacySignOut()
                     operation(context::ensureActive)
                 }
             } catch (_: IOException) {
