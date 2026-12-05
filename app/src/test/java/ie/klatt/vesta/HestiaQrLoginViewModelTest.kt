@@ -479,6 +479,31 @@ class HestiaQrLoginViewModelTest {
         assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
     }
 
+    @Test
+    fun anEditDroppedByANewerActionCanBeEnteredAgain() = runTest {
+        val storage = HestiaInstallationSessionStore(folder.newFolder(), SessionKeys())
+        serve(Target)
+        routes["/api/logout"] = { HestiaResponse(200, """{"ok":true}""") }
+        val model = HestiaConnectionViewModel(api(), backgroundScope, installationSessions = storage)
+        model.ui.first { !it.isBusy }
+        val release = holdCommit(storage)
+
+        model.receiveQrScan(scan(Target))
+        model.confirmQrLogin()
+        awaitCommit(release)
+        model.editAddress("synthetic")
+        // A newer action supersedes the waiting edit before its cleanup finishes.
+        model.changeServer()
+        release.second.countDown()
+        model.ui.first { !it.isBusy }
+        runCurrent()
+
+        model.editAddress("synthetic")
+        model.ui.first { !it.isBusy }
+        runCurrent()
+        assertEquals("synthetic", model.ui.value.address)
+    }
+
     /** Makes the next save hold the commit lock right after its record is written, until released. */
     private fun holdCommit(storage: HestiaInstallationSessionStore): Pair<CountDownLatch, CountDownLatch> {
         val committed = CountDownLatch(1)

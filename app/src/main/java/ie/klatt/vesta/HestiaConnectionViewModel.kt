@@ -811,6 +811,8 @@ internal class HestiaConnectionViewModel(
     private fun advanceGeneration(): Long {
         // The in-flight save rechecks the generation under the store's commit lock, so it is bumped at once.
         val revision = ++generation
+        // A pending address edit completes only for its own generation, so any newer action drops it.
+        requestedAddress = null
         val superseded = savingWrite
         savingWrite = null
         // Supersessions run in order, so the latest one finishing means every earlier one has too.
