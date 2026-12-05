@@ -236,7 +236,9 @@ internal class HestiaInstallationSessionStore(
             return@storageOperation false
         }
         checkCurrent()
+        // The record is gone, so the intent may go, including one whose move out of legacy storage failed.
         Files.deleteIfExists(signOut.toPath())
+        legacySignOut?.let { Files.deleteIfExists(it.toPath()) }
         true
     }
 
@@ -360,15 +362,33 @@ internal class HestiaInstallationSessionStore(
     suspend fun discardForSignOut(): Boolean = storageOperation(false) { checkCurrent ->
         deleteRecord(checkCurrent)
         Files.deleteIfExists(signOut.toPath())
+        legacySignOut?.let { Files.deleteIfExists(it.toPath()) }
         true
     }
 
-    private fun signOutDestination(): HestiaSignOutDestination? = try {
-        Files.newInputStream(signOut.toPath()).use {
-            if (it.read() == ChangeServerFlag) HestiaSignOutDestination.Address else HestiaSignOutDestination.SignIn
+    /**
+     * A valid marker names its destination. Otherwise a legacy intent that could not be moved yet still counts,
+     * and any other marker content fails closed as a pending sign-out.
+     */
+    private fun signOutDestination(): HestiaSignOutDestination? {
+        val stored = try {
+            Files.newInputStream(signOut.toPath()).use { it.readNBytes(2) }
+        } catch (_: NoSuchFileException) {
+            null
         }
-    } catch (_: NoSuchFileException) {
-        null
+        val flag = stored?.singleOrNull()?.toInt()?.takeIf { it == SignOutFlag || it == ChangeServerFlag }
+            ?: legacySignOut?.let {
+                try {
+                    readMarker(it)
+                } catch (_: NoSuchFileException) {
+                    null
+                }
+            }
+        return when {
+            flag == ChangeServerFlag -> HestiaSignOutDestination.Address
+            flag != null || stored != null -> HestiaSignOutDestination.SignIn
+            else -> null
+        }
     }
 
     /**
@@ -378,6 +398,7 @@ internal class HestiaInstallationSessionStore(
      * - A valid marker in no-backup storage is newer and wins over a valid legacy one.
      * - Otherwise a valid legacy marker replaces a missing, empty or invalid marker in no-backup storage, which an
      *   interrupted write may have left. The replacement is published atomically before the legacy marker goes.
+     *   If it cannot be published, the record is discarded and the legacy marker stays and still counts.
      * Any other I/O error leaves the legacy marker in place and the operation reports the store unavailable.
      */
     private fun migrateLegacySignOut() {
@@ -392,7 +413,14 @@ internal class HestiaInstallationSessionStore(
         if (flag == null) {
             deleteRecord {}
         } else if (!hasValidMarker()) {
-            publishMarker(flag)
+            try {
+                publishMarker(flag)
+            } catch (_: IOException) {
+                // Honour the intent anyway: discard the record so nothing can restore it, and keep the legacy
+                // marker, which signOutDestination still reads, for a later repair.
+                deleteRecord {}
+                return
+            }
         }
         Files.delete(legacy.toPath())
     }

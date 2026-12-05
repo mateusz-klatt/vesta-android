@@ -357,6 +357,48 @@ class HestiaInstallationSessionStoreTest {
     }
 
     @Test
+    fun aLegacyIntentThatCannotBeRepublishedStillSignsOutAndIsRepairedLater() = runTest {
+        val legacy = folder.newFolder()
+        assertTrue(store().save(session()))
+        File(folder.root, SignOutMarker).writeBytes(ByteArray(0))
+        File(legacy, SignOutMarker).writeBytes(byteArrayOf(2))
+        // The repair cannot stage the marker while a non-empty folder stands in its staging file's place.
+        val blocked = File(folder.root, "$SignOutMarker.tmp").apply { assertTrue(mkdir()) }
+        File(blocked, "synthetic").writeBytes(ByteArray(0))
+
+        val store = HestiaInstallationSessionStore(folder.root, keys, legacySignOutDirectory = legacy)
+        assertEquals(HestiaInstallationSessionRead.PendingSignOut(HestiaSignOutDestination.Address), store.read())
+        assertFalse(file.exists())
+        assertTrue(File(legacy, SignOutMarker).exists())
+        assertEquals(HestiaInstallationSessionRead.Missing, store.readForSignOut())
+        assertFalse(store.save(session(bearer = ReplacementBearer)))
+        assertFalse(file.exists())
+
+        assertTrue(blocked.deleteRecursively())
+        assertEquals(HestiaInstallationSessionRead.PendingSignOut(HestiaSignOutDestination.Address), store.read())
+        assertArrayEquals(byteArrayOf(2), File(folder.root, SignOutMarker).readBytes())
+        assertFalse(File(legacy, SignOutMarker).exists())
+        assertTrue(store.finishSignOut(null))
+        assertEquals(HestiaInstallationSessionRead.Missing, store.read())
+    }
+
+    @Test
+    fun finishingASignOutWhoseLegacyIntentCannotMoveClearsBothMarkersOnlyAfterTheRecord() = runTest {
+        val legacy = folder.newFolder()
+        assertTrue(store().save(session()))
+        File(legacy, SignOutMarker).writeBytes(byteArrayOf(1))
+        val blocked = File(folder.root, "$SignOutMarker.tmp").apply { assertTrue(mkdir()) }
+        File(blocked, "synthetic").writeBytes(ByteArray(0))
+
+        val store = HestiaInstallationSessionStore(folder.root, keys, legacySignOutDirectory = legacy)
+        assertEquals(HestiaInstallationSessionRead.PendingSignOut(HestiaSignOutDestination.SignIn), store.read())
+        assertTrue(store.finishSignOut(null))
+        assertFalse(file.exists())
+        assertFalse(File(legacy, SignOutMarker).exists())
+        assertEquals(HestiaInstallationSessionRead.Missing, store.read())
+    }
+
+    @Test
     fun anInvalidIntentInBothLocationsDiscardsTheSessionAndStaysPending() = runTest {
         val legacy = folder.newFolder()
         assertTrue(store().save(session()))
