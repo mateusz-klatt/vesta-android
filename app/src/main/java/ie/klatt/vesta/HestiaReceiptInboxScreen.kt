@@ -80,6 +80,17 @@ internal data class HestiaReceiptInboxSelection(
 
     val canSave: Boolean get() = saveable != null
 
+    /**
+     * Like iOS, only a purchase paid by card or transfer, ready to save, can link a searched transaction.
+     * A stale receipt version waits for a reload, as Save does.
+     */
+    val canPickTransaction: Boolean
+        get() = currentDetail?.takeIf {
+            !saving && !reloading && issue?.blocksSave != true && canEdit && !hasUnknownKind &&
+                it.summary.kind == HestiaReceiptKind.Purchase &&
+                it.summary.payment.canLink && it.confirmPlan is HestiaReceiptInboxConfirmPlan.Ready
+        } != null
+
     fun canSelect(candidate: HestiaReceiptCandidate, canMatch: Boolean): Boolean =
         !saving && !reloading && canEdit && canMatch && candidates.any { it === candidate } && candidate.isLinkable
 }
@@ -99,6 +110,10 @@ internal data class HestiaReceiptInboxUi(
     val selection: HestiaReceiptInboxSelection? = null,
     val isRefreshing: Boolean = false,
     val showsMatching: Boolean = false,
+    /** The device transaction search Hestia advertised, or null when it offers none. */
+    val transactionSearch: HestiaReceiptTransactionSearchContract? = null,
+    /** The transaction picker over the selected receipt. */
+    val picker: HestiaReceiptPickerUi? = null,
     /** The outcome of a Save that failed after its receipt was closed. */
     @param:StringRes val notice: Int? = null,
 )
@@ -116,13 +131,20 @@ internal fun HestiaReceiptInboxScreen(
 ) {
     val selected = state.selection
     val detail = selected?.detail?.takeIf { it.summary.id == selected.summary.id }
-    val onDismiss = if (selected == null) onClose else onBackToInbox
+    val picker = state.picker?.takeIf { detail != null }
+    val onDismiss = when {
+        picker != null -> review.picker.onClose
+        selected == null -> onClose
+        else -> onBackToInbox
+    }
     BackHandler(onBack = onDismiss)
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
-                    val title = if (selected == null) {
+                    val title = if (picker != null) {
+                        stringResource(R.string.hestia_receipt_picker_title)
+                    } else if (selected == null) {
                         stringResource(R.string.hestia_receipt_inbox_receipts)
                     } else {
                         detail?.summary?.shopName ?: selected.summary.shopName
@@ -132,7 +154,8 @@ internal fun HestiaReceiptInboxScreen(
                 },
                 actions = {
                     if (selected?.saving == true) CircularProgressIndicator(Modifier.size(24.dp))
-                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.display_settings_done)) }
+                    val dismiss = if (picker != null) R.string.hestia_receipt_picker_cancel else R.string.display_settings_done
+                    TextButton(onClick = onDismiss, enabled = picker?.confirming != true) { Text(stringResource(dismiss)) }
                 },
             )
         },
@@ -140,10 +163,12 @@ internal fun HestiaReceiptInboxScreen(
         val contentModifier = Modifier.fillMaxSize().padding(insets)
         if (selected == null) {
             ReceiptInboxQueue(state, onSelect, onRefresh, contentModifier)
+        } else if (picker != null) {
+            HestiaReceiptTransactionPicker(picker, review.picker, contentModifier)
         } else {
             Box(contentModifier, contentAlignment = Alignment.Center) {
                 when {
-                    detail != null -> ReceiptInboxDetail(selected, detail, state.showsMatching, review)
+                    detail != null -> ReceiptInboxDetail(selected, detail, state, review)
                     selected.failure != null -> ReceiptInboxFailure(selected.failure) { onRetryDetail(selected.summary.id) }
                     else -> CircularProgressIndicator()
                 }
@@ -235,15 +260,17 @@ internal class HestiaReceiptInboxReviewActions(
     val onSelectCandidate: (HestiaReceiptCandidate?) -> Unit,
     val onSave: () -> Unit,
     val onReload: () -> Unit,
+    val picker: HestiaReceiptPickerActions = HestiaReceiptPickerActions(),
 )
 
 @Composable
 private fun ReceiptInboxDetail(
     selection: HestiaReceiptInboxSelection,
     detail: HestiaReceiptInboxDetail,
-    showsMatching: Boolean,
+    state: HestiaReceiptInboxUi,
     review: HestiaReceiptInboxReviewActions,
 ) {
+    val showsMatching = state.showsMatching
     val listed = selection.summary
     val receipt = detail.summary
     LazyColumn(
@@ -271,10 +298,16 @@ private fun ReceiptInboxDetail(
             detail.fx?.let { fx -> item { ReceiptInboxFx(fx) } }
         }
         if (selection.canEdit) {
+            val canSearch = showsMatching && state.transactionSearch != null
             receiptTransaction(selection, showsMatching, review.onSelectCandidate)
+            if (canSearch) receiptFindTransaction(selection, review.picker.onOpen)
             receiptSave(selection, detail.confirmPlan, review.onSave, review.onReload)
-        } else if (receipt.status.requiresWebReview ||
-            (listed.status.requiresWebReview && receipt.status == HestiaReceiptInboxStatus.Imported)
+        } else {
+            // A receipt that became read-only (e.g. linked elsewhere) still explains why.
+            selection.issue?.let { issue -> item { Column { ReceiptInboxIssue(issue, selection, review.onReload) } } }
+        }
+        if (!selection.canEdit && (receipt.status.requiresWebReview ||
+            (listed.status.requiresWebReview && receipt.status == HestiaReceiptInboxStatus.Imported))
         ) {
             item { ReceiptInboxCaption(stringResource(R.string.hestia_receipt_inbox_finish_on_web)) }
         }
@@ -308,6 +341,13 @@ private fun LazyListScope.receiptTransaction(
                 !selection.saving && !selection.reloading && showsMatching,
             ) { onSelect(null) }
         }
+    }
+}
+
+/** iOS's way to search any bank transaction when the candidates are wrong. */
+private fun LazyListScope.receiptFindTransaction(selection: HestiaReceiptInboxSelection, onOpen: () -> Unit) {
+    if (selection.canPickTransaction) {
+        item { TextButton(onClick = onOpen) { Text(stringResource(R.string.hestia_receipt_picker_open)) } }
     }
 }
 
@@ -346,18 +386,25 @@ private fun LazyListScope.receiptSave(
             Button(onClick = onSave, enabled = selection.canSave, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.hestia_submission_save))
             }
-            selection.issue?.let { issue ->
-                Text(
-                    stringResource(issue.message),
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
-                if (issue.reopens) {
-                    TextButton(onClick = onReopen, enabled = !selection.saving && !selection.reloading) {
-                        Text(stringResource(R.string.hestia_receipt_inbox_retry))
-                    }
-                }
-            }
+            selection.issue?.let { ReceiptInboxIssue(it, selection, onReopen) }
+        }
+    }
+}
+
+@Composable
+private fun ReceiptInboxIssue(
+    issue: HestiaReceiptInboxIssue,
+    selection: HestiaReceiptInboxSelection,
+    onReopen: () -> Unit,
+) {
+    Text(
+        stringResource(issue.message),
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
+    if (issue.reopens) {
+        TextButton(onClick = onReopen, enabled = !selection.saving && !selection.reloading) {
+            Text(stringResource(R.string.hestia_receipt_inbox_retry))
         }
     }
 }

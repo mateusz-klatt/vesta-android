@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">Find en anden transaktion…</string>
+    <string name="hestia_receipt_picker_title">Banktransaktion</string>
+    <string name="hestia_receipt_picker_search">Søg efter beløb eller tekst</string>
+    <string name="hestia_receipt_picker_sort">Sortering</string>
+    <string name="hestia_receipt_picker_closest_date">Nærmeste dato</string>
+    <string name="hestia_receipt_picker_closest_amount">Nærmeste beløb</string>
+    <string name="hestia_receipt_picker_show_linked">Vis tilknyttede transaktioner</string>
+    <string name="hestia_receipt_picker_searching">Søger efter transaktioner…</string>
+    <string name="hestia_receipt_picker_empty">Ingen transaktioner</string>
+    <string name="hestia_receipt_picker_failed">Kunne ikke søge efter transaktioner</string>
+    <string name="hestia_receipt_picker_load_more">Indlæs flere</string>
+    <string name="hestia_receipt_picker_cancel">Annuller</string>
+    <string name="hestia_receipt_picker_linked_receipt">Knyttet til en kvittering</string>
+    <string name="hestia_receipt_picker_reserved_group">Reserveret til en gruppe af kvitteringer</string>
+    <string name="hestia_receipt_picker_transfer">Del af en overførsel</string>
+    <string name="hestia_receipt_picker_currency_differs">Transaktionens valuta afviger fra kvitteringens</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s d</string>
+    <string name="hestia_receipt_picker_footer">Tryk på en transaktion for at knytte den til kvitteringen og gemme kvitteringen.</string>
+    <string name="hestia_receipt_picker_linking">Tilknytter transaktionen…</string>
+    <string name="hestia_receipt_picker_link_failed">Kunne ikke tilknytte kvitteringen</string>
+    <string name="hestia_receipt_picker_already_linked">Transaktionen har allerede en kvittering</string>
+    <string name="hestia_receipt_picker_stale">Banktransaktionen er ændret</string>
+</resources>

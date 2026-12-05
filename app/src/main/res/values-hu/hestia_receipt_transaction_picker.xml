@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">Másik tranzakció keresése…</string>
+    <string name="hestia_receipt_picker_title">Banki tranzakció</string>
+    <string name="hestia_receipt_picker_search">Keresés összeg vagy szöveg alapján</string>
+    <string name="hestia_receipt_picker_sort">Rendezés</string>
+    <string name="hestia_receipt_picker_closest_date">Legközelebbi dátum</string>
+    <string name="hestia_receipt_picker_closest_amount">Legközelebbi összeg</string>
+    <string name="hestia_receipt_picker_show_linked">Kapcsolt tranzakciók megjelenítése</string>
+    <string name="hestia_receipt_picker_searching">Tranzakciók keresése…</string>
+    <string name="hestia_receipt_picker_empty">Nincsenek tranzakciók</string>
+    <string name="hestia_receipt_picker_failed">Nem sikerült keresni a tranzakciók között</string>
+    <string name="hestia_receipt_picker_load_more">Továbbiak betöltése</string>
+    <string name="hestia_receipt_picker_cancel">Mégse</string>
+    <string name="hestia_receipt_picker_linked_receipt">Nyugtához kapcsolva</string>
+    <string name="hestia_receipt_picker_reserved_group">Nyugtacsoporthoz fenntartva</string>
+    <string name="hestia_receipt_picker_transfer">Egy átutalás része</string>
+    <string name="hestia_receipt_picker_currency_differs">A tranzakció pénzneme eltér a nyugtáétól</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s nap</string>
+    <string name="hestia_receipt_picker_footer">Koppints egy tranzakcióra a nyugta hozzákapcsolásához és mentéséhez.</string>
+    <string name="hestia_receipt_picker_linking">Tranzakció összekapcsolása…</string>
+    <string name="hestia_receipt_picker_link_failed">Nem sikerült összekapcsolni a nyugtát</string>
+    <string name="hestia_receipt_picker_already_linked">A tranzakcióhoz már tartozik nyugta</string>
+    <string name="hestia_receipt_picker_stale">A banki tranzakció megváltozott</string>
+</resources>

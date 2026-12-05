@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">Atrast citu darījumu…</string>
+    <string name="hestia_receipt_picker_title">Bankas darījums</string>
+    <string name="hestia_receipt_picker_search">Meklēt pēc summas vai teksta</string>
+    <string name="hestia_receipt_picker_sort">Kārtošana</string>
+    <string name="hestia_receipt_picker_closest_date">Tuvākais datums</string>
+    <string name="hestia_receipt_picker_closest_amount">Tuvākā summa</string>
+    <string name="hestia_receipt_picker_show_linked">Rādīt saistītos darījumus</string>
+    <string name="hestia_receipt_picker_searching">Meklē darījumus…</string>
+    <string name="hestia_receipt_picker_empty">Nav darījumu</string>
+    <string name="hestia_receipt_picker_failed">Neizdevās meklēt darījumus</string>
+    <string name="hestia_receipt_picker_load_more">Ielādēt vairāk</string>
+    <string name="hestia_receipt_picker_cancel">Atcelt</string>
+    <string name="hestia_receipt_picker_linked_receipt">Saistīts ar čeku</string>
+    <string name="hestia_receipt_picker_reserved_group">Rezervēts čeku grupai</string>
+    <string name="hestia_receipt_picker_transfer">Pārskaitījuma daļa</string>
+    <string name="hestia_receipt_picker_currency_differs">Darījuma valūta atšķiras no čeka valūtas</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s d.</string>
+    <string name="hestia_receipt_picker_footer">Pieskarieties darījumam, lai to sasaistītu ar čeku un saglabātu čeku.</string>
+    <string name="hestia_receipt_picker_linking">Saista darījumu…</string>
+    <string name="hestia_receipt_picker_link_failed">Neizdevās sasaistīt čeku</string>
+    <string name="hestia_receipt_picker_already_linked">Darījumam jau ir čeks</string>
+    <string name="hestia_receipt_picker_stale">Bankas darījums ir mainījies</string>
+</resources>

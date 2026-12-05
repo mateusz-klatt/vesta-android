@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">Найти другую операцию…</string>
+    <string name="hestia_receipt_picker_title">Банковская операция</string>
+    <string name="hestia_receipt_picker_search">Поиск по сумме или тексту</string>
+    <string name="hestia_receipt_picker_sort">Сортировка</string>
+    <string name="hestia_receipt_picker_closest_date">Ближайшая дата</string>
+    <string name="hestia_receipt_picker_closest_amount">Ближайшая сумма</string>
+    <string name="hestia_receipt_picker_show_linked">Показать связанные операции</string>
+    <string name="hestia_receipt_picker_searching">Поиск операций…</string>
+    <string name="hestia_receipt_picker_empty">Нет операций</string>
+    <string name="hestia_receipt_picker_failed">Не удалось выполнить поиск операций</string>
+    <string name="hestia_receipt_picker_load_more">Загрузить ещё</string>
+    <string name="hestia_receipt_picker_cancel">Отмена</string>
+    <string name="hestia_receipt_picker_linked_receipt">Связана с чеком</string>
+    <string name="hestia_receipt_picker_reserved_group">Зарезервирована для группы чеков</string>
+    <string name="hestia_receipt_picker_transfer">Часть перевода</string>
+    <string name="hestia_receipt_picker_currency_differs">Валюта операции отличается от валюты чека</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s дн.</string>
+    <string name="hestia_receipt_picker_footer">Нажмите на операцию, чтобы привязать её к чеку и сохранить чек.</string>
+    <string name="hestia_receipt_picker_linking">Привязываем операцию…</string>
+    <string name="hestia_receipt_picker_link_failed">Не удалось привязать чек</string>
+    <string name="hestia_receipt_picker_already_linked">У этой операции уже есть чек</string>
+    <string name="hestia_receipt_picker_stale">Банковская операция изменилась</string>
+</resources>

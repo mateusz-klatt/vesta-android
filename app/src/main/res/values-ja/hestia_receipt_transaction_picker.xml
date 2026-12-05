@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">別の取引を探す…</string>
+    <string name="hestia_receipt_picker_title">銀行取引</string>
+    <string name="hestia_receipt_picker_search">金額またはテキストで検索</string>
+    <string name="hestia_receipt_picker_sort">並べ替え</string>
+    <string name="hestia_receipt_picker_closest_date">日付が近い順</string>
+    <string name="hestia_receipt_picker_closest_amount">金額が近い順</string>
+    <string name="hestia_receipt_picker_show_linked">紐付け済みの取引を表示</string>
+    <string name="hestia_receipt_picker_searching">取引を検索中…</string>
+    <string name="hestia_receipt_picker_empty">取引なし</string>
+    <string name="hestia_receipt_picker_failed">取引を検索できませんでした</string>
+    <string name="hestia_receipt_picker_load_more">さらに読み込む</string>
+    <string name="hestia_receipt_picker_cancel">キャンセル</string>
+    <string name="hestia_receipt_picker_linked_receipt">レシートに紐付け済み</string>
+    <string name="hestia_receipt_picker_reserved_group">レシートグループ用に確保済み</string>
+    <string name="hestia_receipt_picker_transfer">資金移動の一部</string>
+    <string name="hestia_receipt_picker_currency_differs">取引とレシートの通貨が異なります</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s日</string>
+    <string name="hestia_receipt_picker_footer">取引をタップすると、レシートにリンクして保存します。</string>
+    <string name="hestia_receipt_picker_linking">取引をリンク中…</string>
+    <string name="hestia_receipt_picker_link_failed">レシートをリンクできませんでした</string>
+    <string name="hestia_receipt_picker_already_linked">この取引にはすでにレシートがあります</string>
+    <string name="hestia_receipt_picker_stale">銀行取引が変更されました</string>
+</resources>

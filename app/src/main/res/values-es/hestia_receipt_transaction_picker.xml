@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">Buscar otra transacción…</string>
+    <string name="hestia_receipt_picker_title">Transacción bancaria</string>
+    <string name="hestia_receipt_picker_search">Buscar por importe o texto</string>
+    <string name="hestia_receipt_picker_sort">Ordenar</string>
+    <string name="hestia_receipt_picker_closest_date">Fecha más cercana</string>
+    <string name="hestia_receipt_picker_closest_amount">Importe más cercano</string>
+    <string name="hestia_receipt_picker_show_linked">Mostrar transacciones vinculadas</string>
+    <string name="hestia_receipt_picker_searching">Buscando transacciones…</string>
+    <string name="hestia_receipt_picker_empty">Sin transacciones</string>
+    <string name="hestia_receipt_picker_failed">No se pudieron buscar transacciones</string>
+    <string name="hestia_receipt_picker_load_more">Cargar más</string>
+    <string name="hestia_receipt_picker_cancel">Cancelar</string>
+    <string name="hestia_receipt_picker_linked_receipt">Vinculada a un recibo</string>
+    <string name="hestia_receipt_picker_reserved_group">Reservada para un grupo de recibos</string>
+    <string name="hestia_receipt_picker_transfer">Parte de una transferencia</string>
+    <string name="hestia_receipt_picker_currency_differs">La moneda es distinta a la del recibo</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s d</string>
+    <string name="hestia_receipt_picker_footer">Toca una transacción para vincularla al recibo y guardar el recibo.</string>
+    <string name="hestia_receipt_picker_linking">Vinculando transacción…</string>
+    <string name="hestia_receipt_picker_link_failed">No se pudo vincular el recibo</string>
+    <string name="hestia_receipt_picker_already_linked">La transacción ya tiene un ticket</string>
+    <string name="hestia_receipt_picker_stale">La transacción bancaria ha cambiado</string>
+</resources>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">Znajdź inną transakcję…</string>
+    <string name="hestia_receipt_picker_title">Transakcja bankowa</string>
+    <string name="hestia_receipt_picker_search">Szukaj według kwoty lub opisu</string>
+    <string name="hestia_receipt_picker_sort">Sortowanie</string>
+    <string name="hestia_receipt_picker_closest_date">Najbliższa data</string>
+    <string name="hestia_receipt_picker_closest_amount">Najbliższa kwota</string>
+    <string name="hestia_receipt_picker_show_linked">Pokaż powiązane</string>
+    <string name="hestia_receipt_picker_searching">Wyszukiwanie transakcji…</string>
+    <string name="hestia_receipt_picker_empty">Brak transakcji</string>
+    <string name="hestia_receipt_picker_failed">Nie udało się wyszukać transakcji</string>
+    <string name="hestia_receipt_picker_load_more">Wczytaj więcej</string>
+    <string name="hestia_receipt_picker_cancel">Anuluj</string>
+    <string name="hestia_receipt_picker_linked_receipt">Powiązana z paragonem</string>
+    <string name="hestia_receipt_picker_reserved_group">Zarezerwowana dla grupy paragonów</string>
+    <string name="hestia_receipt_picker_transfer">Część przelewu</string>
+    <string name="hestia_receipt_picker_currency_differs">Waluta transakcji jest inna niż waluta paragonu</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s d</string>
+    <string name="hestia_receipt_picker_footer">Stuknij transakcję, by powiązać ją z paragonem i go zapisać.</string>
+    <string name="hestia_receipt_picker_linking">Powiązywanie transakcji…</string>
+    <string name="hestia_receipt_picker_link_failed">Nie udało się powiązać paragonu</string>
+    <string name="hestia_receipt_picker_already_linked">Transakcja ma już paragon</string>
+    <string name="hestia_receipt_picker_stale">Transakcja bankowa się zmieniła</string>
+</resources>

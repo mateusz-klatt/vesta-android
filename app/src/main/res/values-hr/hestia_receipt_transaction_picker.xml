@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">Pronađi drugu transakciju…</string>
+    <string name="hestia_receipt_picker_title">Bankovna transakcija</string>
+    <string name="hestia_receipt_picker_search">Pretraži po iznosu ili tekstu</string>
+    <string name="hestia_receipt_picker_sort">Razvrstaj</string>
+    <string name="hestia_receipt_picker_closest_date">Najbliži datum</string>
+    <string name="hestia_receipt_picker_closest_amount">Najbliži iznos</string>
+    <string name="hestia_receipt_picker_show_linked">Prikaži povezane transakcije</string>
+    <string name="hestia_receipt_picker_searching">Traženje transakcija…</string>
+    <string name="hestia_receipt_picker_empty">Nema transakcija</string>
+    <string name="hestia_receipt_picker_failed">Pretraživanje transakcija nije uspjelo</string>
+    <string name="hestia_receipt_picker_load_more">Učitaj više</string>
+    <string name="hestia_receipt_picker_cancel">Odustani</string>
+    <string name="hestia_receipt_picker_linked_receipt">Povezano s računom</string>
+    <string name="hestia_receipt_picker_reserved_group">Rezervirano za grupu računa</string>
+    <string name="hestia_receipt_picker_transfer">Dio prijenosa</string>
+    <string name="hestia_receipt_picker_currency_differs">Valuta transakcije razlikuje se od valute računa</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s d</string>
+    <string name="hestia_receipt_picker_footer">Dodirni transakciju kako bi je povezao s računom i spremio račun.</string>
+    <string name="hestia_receipt_picker_linking">Povezivanje transakcije…</string>
+    <string name="hestia_receipt_picker_link_failed">Račun nije bilo moguće povezati</string>
+    <string name="hestia_receipt_picker_already_linked">Transakcija već ima račun</string>
+    <string name="hestia_receipt_picker_stale">Bankovna transakcija je promijenjena</string>
+</resources>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">Aimsigh idirbheart eile…</string>
+    <string name="hestia_receipt_picker_title">Idirbheart bainc</string>
+    <string name="hestia_receipt_picker_search">Cuardaigh de réir suime nó téacs</string>
+    <string name="hestia_receipt_picker_sort">Sórtáil</string>
+    <string name="hestia_receipt_picker_closest_date">An dáta is gaire</string>
+    <string name="hestia_receipt_picker_closest_amount">An méid is gaire</string>
+    <string name="hestia_receipt_picker_show_linked">Taispeáin idirbhearta nasctha</string>
+    <string name="hestia_receipt_picker_searching">Ag cuardach idirbheart…</string>
+    <string name="hestia_receipt_picker_empty">Gan idirbhearta</string>
+    <string name="hestia_receipt_picker_failed">Níorbh fhéidir idirbhearta a chuardach</string>
+    <string name="hestia_receipt_picker_load_more">Lódáil tuilleadh</string>
+    <string name="hestia_receipt_picker_cancel">Cealaigh</string>
+    <string name="hestia_receipt_picker_linked_receipt">Nasctha le hadmháil</string>
+    <string name="hestia_receipt_picker_reserved_group">Curtha in áirithe do ghrúpa admhálacha</string>
+    <string name="hestia_receipt_picker_transfer">Cuid d’aistriú airgid</string>
+    <string name="hestia_receipt_picker_currency_differs">Ní hionann airgeadra an idirbhirt agus airgeadra an admhála</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s lá</string>
+    <string name="hestia_receipt_picker_footer">Tapáil idirbheart chun é a nascadh leis an admháil agus an admháil a shábháil.</string>
+    <string name="hestia_receipt_picker_linking">An t-idirbheart á nascadh…</string>
+    <string name="hestia_receipt_picker_link_failed">Níorbh fhéidir an admháil a nascadh</string>
+    <string name="hestia_receipt_picker_already_linked">Tá admháil ann don idirbheart seo cheana féin</string>
+    <string name="hestia_receipt_picker_stale">Athraíodh an t-idirbheart bainc</string>
+</resources>

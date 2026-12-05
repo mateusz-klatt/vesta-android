@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">Gjej një transaksion tjetër…</string>
+    <string name="hestia_receipt_picker_title">Transaksion bankar</string>
+    <string name="hestia_receipt_picker_search">Kërko sipas shumës ose tekstit</string>
+    <string name="hestia_receipt_picker_sort">Renditja</string>
+    <string name="hestia_receipt_picker_closest_date">Data më e afërt</string>
+    <string name="hestia_receipt_picker_closest_amount">Shuma më e afërt</string>
+    <string name="hestia_receipt_picker_show_linked">Shfaq transaksionet e lidhura</string>
+    <string name="hestia_receipt_picker_searching">Po kërkohen transaksionet…</string>
+    <string name="hestia_receipt_picker_empty">Pa transaksione</string>
+    <string name="hestia_receipt_picker_failed">Kërkimi i transaksioneve dështoi</string>
+    <string name="hestia_receipt_picker_load_more">Ngarko më shumë</string>
+    <string name="hestia_receipt_picker_cancel">Anulo</string>
+    <string name="hestia_receipt_picker_linked_receipt">Lidhur me një kupon</string>
+    <string name="hestia_receipt_picker_reserved_group">Rezervuar për një grup kuponësh</string>
+    <string name="hestia_receipt_picker_transfer">Pjesë e një transferte</string>
+    <string name="hestia_receipt_picker_currency_differs">Monedha e transaksionit ndryshon nga ajo e faturës</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s ditë</string>
+    <string name="hestia_receipt_picker_footer">Prek një transaksion për ta lidhur me faturën dhe për ta ruajtur faturën.</string>
+    <string name="hestia_receipt_picker_linking">Po lidhet transaksioni…</string>
+    <string name="hestia_receipt_picker_link_failed">Fatura nuk u lidh dot</string>
+    <string name="hestia_receipt_picker_already_linked">Transaksioni ka tashmë një faturë</string>
+    <string name="hestia_receipt_picker_stale">Transaksioni bankar ndryshoi</string>
+</resources>

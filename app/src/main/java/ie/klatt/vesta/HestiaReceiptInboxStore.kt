@@ -4,6 +4,7 @@ import androidx.annotation.MainThread
 import androidx.annotation.StringRes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -22,6 +23,11 @@ internal class HestiaReceiptInboxStore(
     private var listJob: Job? = null
     private var detailJob: Job? = null
     private var saveJob: Job? = null
+    private var featuresJob: Job? = null
+    private var searchJob: Job? = null
+    private var searchGeneration = 0L
+    private var searchCursor: String? = null
+    private val searchCursors = mutableSetOf<String>()
 
     fun bind() {
         if (active != null && !hasCurrentScope()) close()
@@ -38,6 +44,7 @@ internal class HestiaReceiptInboxStore(
         active = Active(access, scope)
         mutableUi.value = HestiaReceiptInboxUi(showsMatching = scope.canMatch)
         loadQueue()
+        loadTransactionSearch()
     }
 
     fun close() {
@@ -45,7 +52,18 @@ internal class HestiaReceiptInboxStore(
         listJob?.cancel()
         detailJob?.cancel()
         saveJob?.cancel()
+        featuresJob?.cancel()
+        cancelSearch()
         mutableUi.value = null
+    }
+
+    private fun loadTransactionSearch() {
+        val opened = active ?: return
+        if (!opened.scope.canMatch) return
+        featuresJob = requests.launch {
+            val contract = api.transactionSearch(opened.scope) { isCurrent(opened) }
+            update(opened) { it.copy(transactionSearch = contract) }
+        }
     }
 
     private fun loadQueue() {
@@ -83,7 +101,8 @@ internal class HestiaReceiptInboxStore(
         if (state.isRefreshing || isSaving()) return
         val summary = list.receipts.firstOrNull { it.id == id } ?: return
         detailJob?.cancel()
-        mutableUi.value = state.copy(selection = HestiaReceiptInboxSelection(summary), notice = null)
+        cancelSearch()
+        mutableUi.value = state.copy(selection = HestiaReceiptInboxSelection(summary), notice = null, picker = null)
         detailJob = requests.launch {
             try {
                 val detail = api.detail(opened.scope, id) { isCurrent(opened) && selected(id) }
@@ -98,7 +117,8 @@ internal class HestiaReceiptInboxStore(
 
     fun backToInbox() {
         detailJob?.cancel()
-        mutableUi.value = mutableUi.value?.copy(selection = null)
+        cancelSearch()
+        mutableUi.value = mutableUi.value?.copy(selection = null, picker = null)
     }
 
     /** Chooses the transaction to link, or none with a null [candidate]. */
@@ -112,6 +132,264 @@ internal class HestiaReceiptInboxStore(
         mutableUi.value = state.copy(selection = selected.copy(chosen = candidate, hasLinkChoice = true))
     }
 
+    /** Opens the transaction search over the selected receipt, as iOS's Find another transaction. */
+    fun openPicker() {
+        val opened = active?.takeIf(::isCurrent) ?: return
+        val state = mutableUi.value ?: return
+        val selected = state.selection?.takeIf { it.canPickTransaction } ?: return
+        val contract = state.transactionSearch ?: return
+        if (!canMatch(opened)) return revokeMatching(state, selected)
+        cancelSearch()
+        val picker = HestiaReceiptPickerUi(
+            showsOptions = contract == HestiaReceiptTransactionSearchContract.Picker,
+            receiptCurrency = selected.detail?.summary?.currency,
+        )
+        mutableUi.value = state.copy(picker = picker)
+    }
+
+    fun closePicker() {
+        if (mutableUi.value?.picker?.confirming == true) return
+        cancelSearch()
+        mutableUi.value = mutableUi.value?.copy(picker = null)
+    }
+
+    /** Searches again for [query] after a pause, cancelling the search in flight. */
+    fun searchTransactions(query: HestiaReceiptTransactionQuery) {
+        val state = mutableUi.value ?: return
+        val picker = state.picker?.takeIf { !it.confirming } ?: return
+        val shown = if (picker.showsOptions) query else query.copy(sort = HestiaReceiptTransactionSort.Date, includeLinked = false)
+        cancelSearch()
+        val pending = if (shown.text.isBlank()) HestiaReceiptPickerResults.Idle else HestiaReceiptPickerResults.Loading
+        // A new search drops the old one's pages, cursor and page failure.
+        val reset = picker.copy(
+            query = shown, results = pending, loadingMore = false, pageFailure = null, canLoadMore = false, restartsSearch = false,
+        )
+        mutableUi.value = state.copy(picker = reset)
+        if (pending == HestiaReceiptPickerResults.Loading) runSearch(debounced = true)
+    }
+
+    /** Reads the next page of the current search. */
+    fun loadMoreTransactions() {
+        val state = mutableUi.value ?: return
+        val picker = state.picker?.takeIf { it.canLoadMore && !it.loadingMore && !it.confirming } ?: return
+        if (picker.results !is HestiaReceiptPickerResults.Loaded || searchJob?.isActive == true) return
+        mutableUi.value = state.copy(picker = picker.copy(loadingMore = true, pageFailure = null, restartsSearch = false))
+        runSearch(debounced = false)
+    }
+
+    /** Retries the failed page with its cursor, or starts the search over once Hestia refused the cursor. */
+    fun retrySearch() {
+        val picker = mutableUi.value?.picker ?: return
+        if (picker.pageFailure != null && !picker.restartsSearch) loadMoreTransactions() else searchTransactions(picker.query)
+    }
+
+    /**
+     * Like iOS, a tap links the searched transaction and saves the receipt at once, with the same
+     * fields a plain Save sends. Only one confirm is in flight.
+     */
+    fun pickTransaction(transaction: HestiaReceiptSearchTransaction) {
+        val opened = active?.takeIf(::isCurrent) ?: return
+        val state = mutableUi.value ?: return
+        val picker = state.picker ?: return
+        val selected = state.selection?.takeIf { it.canPickTransaction } ?: return
+        if (!picker.canPick(transaction) || isSaving()) return
+        if (!canMatch(opened)) return revokeMatching(state, selected)
+        val detail = requireNotNull(selected.detail)
+        val plan = detail.confirmPlan as HestiaReceiptInboxConfirmPlan.Ready
+        val fields = detail.confirmation(plan, linking = true)
+        val id = selected.summary.id
+        if (fields == null) return refuseSave(opened, id, HestiaReceiptInboxFailureKind.Rejected)
+        mutableUi.value = state.copy(
+            selection = selected.copy(saving = true, issue = null),
+            picker = picker.copy(confirming = true, refusal = null),
+        )
+        saveJob = requests.launch {
+            try {
+                api.confirm(opened.scope, detail, fields, transaction) { isCurrent(opened) }
+                leaveQueue(opened, id, notice = null)
+            } catch (failure: HestiaReceiptInboxFailure) {
+                when {
+                    failure.kind == HestiaReceiptInboxFailureKind.AlreadySubmitted -> leaveQueue(opened, id, notice = null)
+                    handleDenial(opened, failure) -> Unit
+                    failure.kind in LinkRefusals -> refuseLink(opened, id, failure.kind, transaction)
+                    // Hestia sends the same not-found code for a deleted receipt and a gone transaction.
+                    failure.kind == HestiaReceiptInboxFailureKind.ReceiptGone -> recheckReceipt(
+                        opened, id,
+                        present = { refuseLink(opened, id, HestiaReceiptInboxFailureKind.LinkStale, transaction) },
+                        unknown = { keepForReload(opened, id, it) },
+                    )
+                    else -> refuseSave(opened, id, failure.kind)
+                }
+            } catch (_: IllegalArgumentException) {
+                refuseSave(opened, id, HestiaReceiptInboxFailureKind.Rejected)
+            }
+        }
+    }
+
+    /** Hestia saved nothing: the picker stays open without that row, as the owner can tap another. */
+    private fun refuseLink(
+        opened: Active,
+        id: String,
+        kind: HestiaReceiptInboxFailureKind,
+        transaction: HestiaReceiptSearchTransaction,
+    ) = update(opened) { state ->
+        val selected = state.selection?.takeIf { it.summary.id == id } ?: return@update state
+        val picker = state.picker ?: return@update state.copy(selection = selected.copy(saving = false))
+        val results = (picker.results as? HestiaReceiptPickerResults.Loaded)
+            ?.let { loaded -> loaded.copy(transactions = loaded.transactions.filterNot { it === transaction }) }
+            ?: picker.results
+        state.copy(
+            selection = selected.copy(saving = false),
+            picker = picker.copy(confirming = false, results = results, refusal = HestiaReceiptPickerRefusal.of(kind)),
+        )
+    }
+
+    private fun runSearch(debounced: Boolean) {
+        val opened = active?.takeIf(::isCurrent) ?: return
+        val state = mutableUi.value ?: return
+        val picker = state.picker ?: return
+        val id = state.selection?.summary?.id ?: return
+        val generation = ++searchGeneration
+        var cursor = searchCursor.takeIf { !debounced }
+        val current = { isCurrent(opened) && selected(id) && generation == searchGeneration }
+        searchJob = requests.launch {
+            if (debounced) delay(SearchDebounceMillis)
+            var contract = mutableUi.value?.transactionSearch ?: return@launch
+            try {
+                val page = try {
+                    api.searchTransactions(opened.scope, id, picker.query, contract, cursor, current)
+                } catch (failure: HestiaReceiptInboxFailure) {
+                    if (failure.kind != HestiaReceiptInboxFailureKind.UnsupportedContract ||
+                        contract != HestiaReceiptTransactionSearchContract.Picker
+                    ) {
+                        throw failure
+                    }
+                    // Start over on the older search rather than carrying picker results or cursors into it.
+                    contract = HestiaReceiptTransactionSearchContract.Search
+                    update(opened) { it.copy(transactionSearch = contract) }
+                    searchCursors.clear()
+                    cursor = null
+                    updatePicker { it.copy(showsOptions = false, results = HestiaReceiptPickerResults.Loading, loadingMore = false) }
+                    val legacy = picker.query.copy(sort = HestiaReceiptTransactionSort.Date, includeLinked = false)
+                    updatePicker { it.copy(query = legacy) }
+                    api.searchTransactions(opened.scope, id, legacy, contract, null, current)
+                }
+                if (!current()) return@launch
+                if (canMatch(opened)) showPage(page, contract, cursor) else revokeMatching()
+            } catch (failure: HestiaReceiptInboxFailure) {
+                // Like iOS, a search refusal stays in the picker; only a lost session closes the review.
+                if (failure.kind != HestiaReceiptInboxFailureKind.Forbidden && handleDenial(opened, failure)) return@launch
+                if (!current()) return@launch
+                val shown = { showSearchFailure(failure.kind, paging = cursor != null) }
+                if (failure.kind == HestiaReceiptInboxFailureKind.ReceiptGone) {
+                    recheckReceipt(opened, id, present = shown, unknown = { if (current()) shown() })
+                } else {
+                    shown()
+                }
+            }
+        }
+    }
+
+    private fun showSearchFailure(kind: HestiaReceiptInboxFailureKind, paging: Boolean) {
+        val message = kind.toUi().message
+        updatePicker {
+            if (paging) {
+                it.copy(loadingMore = false, pageFailure = message, restartsSearch = kind == HestiaReceiptInboxFailureKind.CursorExpired)
+            } else {
+                it.copy(results = HestiaReceiptPickerResults.Failed(message))
+            }
+        }
+    }
+
+    /**
+     * Reads the receipt again after Hestia's not-found code: a receipt that is gone leaves the queue
+     * with a notice, as a reload does. One that changed replaces what is shown, as a reload does, so
+     * nothing is confirmed against the old version. One that is unchanged runs [present].
+     */
+    private suspend fun recheckReceipt(
+        opened: Active,
+        id: String,
+        present: () -> Unit,
+        unknown: (HestiaReceiptInboxFailureKind) -> Unit,
+    ) {
+        try {
+            val fresh = api.detail(opened.scope, id) { isCurrent(opened) && selected(id) }
+            val shown = mutableUi.value?.selection?.detail?.summary
+            if (shown != null && fresh.summary.version == shown.version &&
+                fresh.summary.isEditableInReview == shown.isEditableInReview
+            ) {
+                present()
+            } else {
+                replaceDetail(opened, id, fresh)
+            }
+        } catch (failure: HestiaReceiptInboxFailure) {
+            when {
+                handleDenial(opened, failure) -> Unit
+                failure.kind == HestiaReceiptInboxFailureKind.ReceiptGone ->
+                    leaveQueue(opened, id, notice = failure.kind.toUi().message)
+                else -> unknown(failure.kind)
+            }
+        }
+    }
+
+    /** Shows a receipt Hestia changed, closing the picker, as a reload after a conflict would. */
+    private fun replaceDetail(opened: Active, id: String, fresh: HestiaReceiptInboxDetail) {
+        cancelSearch()
+        val canMatch = canMatch(opened)
+        update(opened) { it.copy(showsMatching = canMatch, picker = null) }
+        updateSelection(opened, id) {
+            HestiaReceiptInboxSelection(it.summary).withDetail(fresh, canMatch)
+                .copy(issue = HestiaReceiptInboxIssue(R.string.hestia_submission_changed))
+        }
+    }
+
+    /**
+     * Hestia saved nothing, but whether the receipt is still there is unknown. The receipt stays, and
+     * Try again reads it again without another write.
+     */
+    private fun keepForReload(opened: Active, id: String, kind: HestiaReceiptInboxFailureKind) = update(opened) { state ->
+        val selected = state.selection?.takeIf { it.summary.id == id } ?: return@update state
+        val issue = HestiaReceiptInboxIssue(kind.toUi().message, reopens = true)
+        state.copy(selection = selected.copy(saving = false, issue = issue), picker = null)
+    }
+
+    private fun showPage(
+        page: HestiaReceiptTransactionPage,
+        contract: HestiaReceiptTransactionSearchContract,
+        cursor: String?,
+    ) {
+        cursor?.let(searchCursors::add)
+        updatePicker { picker ->
+            val previous = (picker.results as? HestiaReceiptPickerResults.Loaded)?.transactions.takeIf { cursor != null }
+                .orEmpty()
+            val showsLinked = contract == HestiaReceiptTransactionSearchContract.Picker && picker.query.includeLinked
+            val seen = previous.mapTo(mutableSetOf()) { it.id }
+            val added = page.transactions.filter { (showsLinked || it.holder == null) && seen.add(it.id) }
+            val rows = (previous + added).take(MaxSearchRows)
+            searchCursor = page.nextCursor?.takeIf { it !in searchCursors && rows.size < MaxSearchRows }
+            picker.copy(
+                results = HestiaReceiptPickerResults.Loaded(rows),
+                loadingMore = false,
+                pageFailure = null,
+                canLoadMore = searchCursor != null,
+            )
+        }
+    }
+
+    private fun updatePicker(change: (HestiaReceiptPickerUi) -> HestiaReceiptPickerUi) {
+        val state = mutableUi.value ?: return
+        val picker = state.picker ?: return
+        mutableUi.value = state.copy(picker = change(picker))
+    }
+
+    private fun cancelSearch() {
+        searchGeneration++
+        searchJob?.cancel()
+        searchJob = null
+        searchCursor = null
+        searchCursors.clear()
+    }
+
     /**
      * Reads the receipt again after a refused Save. What is shown stays until the read succeeds, so a
      * failed read never blocks a Save that was still possible.
@@ -122,7 +400,8 @@ internal class HestiaReceiptInboxStore(
         val selected = state.selection?.takeIf { it.issue?.reopens == true && !it.saving && !it.reloading } ?: return
         val id = selected.summary.id
         detailJob?.cancel()
-        mutableUi.value = state.copy(selection = selected.copy(reloading = true))
+        cancelSearch()
+        mutableUi.value = state.copy(selection = selected.copy(reloading = true), picker = null)
         detailJob = requests.launch {
             try {
                 val detail = api.detail(opened.scope, id) { isCurrent(opened) && selected(id) }
@@ -159,7 +438,8 @@ internal class HestiaReceiptInboxStore(
             return
         }
         val id = selected.summary.id
-        mutableUi.value = state.copy(selection = selected.copy(saving = true, issue = null))
+        cancelSearch()
+        mutableUi.value = state.copy(selection = selected.copy(saving = true, issue = null), picker = null)
         saveJob = requests.launch {
             try {
                 api.confirm(opened.scope, detail, fields, link) { isCurrent(opened) }
@@ -184,11 +464,12 @@ internal class HestiaReceiptInboxStore(
         opened: Active,
         id: String,
         kind: HestiaReceiptInboxFailureKind,
-        link: HestiaReceiptCandidate?,
+        link: HestiaReceiptCandidate? = null,
     ) = update(opened) { state ->
         val selected = state.selection
         if (selected?.summary?.id == id) {
-            state.copy(selection = selected.afterRefusal(kind, link))
+            // A refusal of a searched link closes the picker, so the issue shows on the receipt.
+            state.copy(selection = selected.afterRefusal(kind, link), picker = null)
         } else {
             state.copy(notice = refusalIssue(kind).message)
         }
@@ -204,14 +485,21 @@ internal class HestiaReceiptInboxStore(
         state.copy(
             content = list?.copy(receipts = list.receipts.filterNot { it.id == id }) ?: state.content,
             selection = null,
+            picker = null,
             notice = notice,
         )
     }
 
+    private fun revokeMatching() {
+        val state = mutableUi.value ?: return
+        state.selection?.let { revokeMatching(state, it) }
+    }
+
     /** Without the live match grant, no transaction is offered or linked. */
     private fun revokeMatching(state: HestiaReceiptInboxUi, selected: HestiaReceiptInboxSelection) {
+        cancelSearch()
         val unlinked = selected.copy(candidates = emptyList(), chosen = null, hasLinkChoice = false)
-        mutableUi.value = state.copy(showsMatching = false, selection = unlinked)
+        mutableUi.value = state.copy(showsMatching = false, selection = unlinked, picker = null)
     }
 
     private fun canMatch(opened: Active): Boolean =
@@ -251,6 +539,9 @@ internal class HestiaReceiptInboxStore(
 
     private companion object {
         const val MaxPages = 100
+        const val SearchDebounceMillis = 350L
+        val LinkRefusals = setOf(HestiaReceiptInboxFailureKind.LinkTaken, HestiaReceiptInboxFailureKind.LinkStale)
+        const val MaxSearchRows = 200
         const val ReceiptMatch = "budget.receipts.match"
         val AccessDenials = setOf(
             HestiaReceiptInboxFailureKind.Unauthorized,

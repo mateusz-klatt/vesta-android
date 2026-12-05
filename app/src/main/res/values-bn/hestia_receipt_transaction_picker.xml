@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">অন্য একটি লেনদেন খুঁজুন…</string>
+    <string name="hestia_receipt_picker_title">ব্যাংক লেনদেন</string>
+    <string name="hestia_receipt_picker_search">টাকার পরিমাণ বা লেখা দিয়ে খুঁজুন</string>
+    <string name="hestia_receipt_picker_sort">সাজান</string>
+    <string name="hestia_receipt_picker_closest_date">নিকটতম তারিখ</string>
+    <string name="hestia_receipt_picker_closest_amount">নিকটতম পরিমাণ</string>
+    <string name="hestia_receipt_picker_show_linked">লিঙ্ক করা লেনদেন দেখান</string>
+    <string name="hestia_receipt_picker_searching">লেনদেন খোঁজা হচ্ছে…</string>
+    <string name="hestia_receipt_picker_empty">লেনদেন নেই</string>
+    <string name="hestia_receipt_picker_failed">লেনদেন খোঁজা যায়নি</string>
+    <string name="hestia_receipt_picker_load_more">আরও লোড করুন</string>
+    <string name="hestia_receipt_picker_cancel">বাতিল</string>
+    <string name="hestia_receipt_picker_linked_receipt">রসিদের সঙ্গে লিঙ্ক করা</string>
+    <string name="hestia_receipt_picker_reserved_group">রসিদের একটি দলের জন্য সংরক্ষিত</string>
+    <string name="hestia_receipt_picker_transfer">টাকা স্থানান্তরের অংশ</string>
+    <string name="hestia_receipt_picker_currency_differs">লেনদেনের মুদ্রা রসিদের মুদ্রা থেকে আলাদা</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s দিন</string>
+    <string name="hestia_receipt_picker_footer">রসিদের সঙ্গে যুক্ত করে রসিদটি সংরক্ষণ করতে একটি লেনদেনে ট্যাপ করুন।</string>
+    <string name="hestia_receipt_picker_linking">লেনদেন যুক্ত করা হচ্ছে…</string>
+    <string name="hestia_receipt_picker_link_failed">রসিদটি যুক্ত করা যায়নি</string>
+    <string name="hestia_receipt_picker_already_linked">এই লেনদেনের ইতিমধ্যেই একটি রসিদ আছে</string>
+    <string name="hestia_receipt_picker_stale">ব্যাংক লেনদেন পরিবর্তন হয়েছে</string>
+</resources>

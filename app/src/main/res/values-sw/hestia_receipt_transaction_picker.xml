@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">Tafuta muamala mwingine…</string>
+    <string name="hestia_receipt_picker_title">Muamala wa benki</string>
+    <string name="hestia_receipt_picker_search">Tafuta kwa kiasi au maandishi</string>
+    <string name="hestia_receipt_picker_sort">Panga</string>
+    <string name="hestia_receipt_picker_closest_date">Tarehe ya karibu zaidi</string>
+    <string name="hestia_receipt_picker_closest_amount">Kiasi cha karibu zaidi</string>
+    <string name="hestia_receipt_picker_show_linked">Onyesha miamala iliyounganishwa</string>
+    <string name="hestia_receipt_picker_searching">Inatafuta miamala…</string>
+    <string name="hestia_receipt_picker_empty">Hakuna miamala</string>
+    <string name="hestia_receipt_picker_failed">Haikuwezekana kutafuta miamala</string>
+    <string name="hestia_receipt_picker_load_more">Pakia zaidi</string>
+    <string name="hestia_receipt_picker_cancel">Ghairi</string>
+    <string name="hestia_receipt_picker_linked_receipt">Umeunganishwa na risiti</string>
+    <string name="hestia_receipt_picker_reserved_group">Umetengewa kikundi cha risiti</string>
+    <string name="hestia_receipt_picker_transfer">Sehemu ya uhamisho wa pesa</string>
+    <string name="hestia_receipt_picker_currency_differs">Sarafu ya muamala ni tofauti na ya risiti</string>
+    <string name="hestia_receipt_picker_day_delta">siku %1$s</string>
+    <string name="hestia_receipt_picker_footer">Gusa muamala ili kuuunganisha na risiti na kuhifadhi risiti.</string>
+    <string name="hestia_receipt_picker_linking">Inaunganisha muamala…</string>
+    <string name="hestia_receipt_picker_link_failed">Haikuwezekana kuunganisha risiti</string>
+    <string name="hestia_receipt_picker_already_linked">Muamala huu tayari una risiti</string>
+    <string name="hestia_receipt_picker_stale">Muamala wa benki umebadilika</string>
+</resources>

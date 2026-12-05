@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">Andere Transaktion suchen…</string>
+    <string name="hestia_receipt_picker_title">Banktransaktion</string>
+    <string name="hestia_receipt_picker_search">Nach Betrag oder Text suchen</string>
+    <string name="hestia_receipt_picker_sort">Sortierung</string>
+    <string name="hestia_receipt_picker_closest_date">Kleinster Datumsabstand</string>
+    <string name="hestia_receipt_picker_closest_amount">Kleinste Betragsabweichung</string>
+    <string name="hestia_receipt_picker_show_linked">Verknüpfte Buchungen anzeigen</string>
+    <string name="hestia_receipt_picker_searching">Transaktionen werden gesucht…</string>
+    <string name="hestia_receipt_picker_empty">Keine Transaktionen</string>
+    <string name="hestia_receipt_picker_failed">Transaktionen konnten nicht gesucht werden</string>
+    <string name="hestia_receipt_picker_load_more">Mehr laden</string>
+    <string name="hestia_receipt_picker_cancel">Abbrechen</string>
+    <string name="hestia_receipt_picker_linked_receipt">Mit einem Beleg verknüpft</string>
+    <string name="hestia_receipt_picker_reserved_group">Für eine Beleggruppe reserviert</string>
+    <string name="hestia_receipt_picker_transfer">Teil einer Überweisung</string>
+    <string name="hestia_receipt_picker_currency_differs">Die Währung weicht von der Belegwährung ab</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s T.</string>
+    <string name="hestia_receipt_picker_footer">Tippe auf eine Transaktion, um sie mit dem Beleg zu verknüpfen und den Beleg zu speichern.</string>
+    <string name="hestia_receipt_picker_linking">Transaktion wird verknüpft…</string>
+    <string name="hestia_receipt_picker_link_failed">Beleg konnte nicht verknüpft werden</string>
+    <string name="hestia_receipt_picker_already_linked">Die Transaktion hat bereits einen Beleg</string>
+    <string name="hestia_receipt_picker_stale">Banktransaktion wurde geändert</string>
+</resources>

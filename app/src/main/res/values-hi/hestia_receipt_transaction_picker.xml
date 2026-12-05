@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">कोई दूसरा लेन-देन ढूँढें…</string>
+    <string name="hestia_receipt_picker_title">बैंक लेन-देन</string>
+    <string name="hestia_receipt_picker_search">राशि या टेक्स्ट से खोजें</string>
+    <string name="hestia_receipt_picker_sort">क्रमबद्ध करें</string>
+    <string name="hestia_receipt_picker_closest_date">सबसे नज़दीकी तारीख</string>
+    <string name="hestia_receipt_picker_closest_amount">सबसे नज़दीकी रकम</string>
+    <string name="hestia_receipt_picker_show_linked">लिंक किए गए लेन-देन दिखाएँ</string>
+    <string name="hestia_receipt_picker_searching">लेन-देन खोजे जा रहे हैं…</string>
+    <string name="hestia_receipt_picker_empty">कोई लेन-देन नहीं</string>
+    <string name="hestia_receipt_picker_failed">लेन-देन की खोज नहीं हो सकी</string>
+    <string name="hestia_receipt_picker_load_more">और लोड करें</string>
+    <string name="hestia_receipt_picker_cancel">रद्द करें</string>
+    <string name="hestia_receipt_picker_linked_receipt">रसीद से लिंक किया गया</string>
+    <string name="hestia_receipt_picker_reserved_group">रसीदों के एक समूह के लिए आरक्षित</string>
+    <string name="hestia_receipt_picker_transfer">धन हस्तांतरण का हिस्सा</string>
+    <string name="hestia_receipt_picker_currency_differs">लेन-देन की मुद्रा रसीद की मुद्रा से अलग है</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s दिन</string>
+    <string name="hestia_receipt_picker_footer">लेन-देन को रसीद से जोड़ने और रसीद सहेजने के लिए उस पर टैप करें।</string>
+    <string name="hestia_receipt_picker_linking">लेन-देन जोड़ा जा रहा है…</string>
+    <string name="hestia_receipt_picker_link_failed">रसीद को जोड़ा नहीं जा सका</string>
+    <string name="hestia_receipt_picker_already_linked">इस लेन-देन की पहले से ही एक रसीद है</string>
+    <string name="hestia_receipt_picker_stale">बैंक लेन-देन बदल गया है</string>
+</resources>

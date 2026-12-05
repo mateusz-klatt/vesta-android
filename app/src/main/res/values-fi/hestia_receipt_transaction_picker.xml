@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">Etsi toinen tilitapahtuma…</string>
+    <string name="hestia_receipt_picker_title">Pankkitapahtuma</string>
+    <string name="hestia_receipt_picker_search">Hae summalla tai tekstillä</string>
+    <string name="hestia_receipt_picker_sort">Järjestä</string>
+    <string name="hestia_receipt_picker_closest_date">Lähin päivämäärä</string>
+    <string name="hestia_receipt_picker_closest_amount">Lähin summa</string>
+    <string name="hestia_receipt_picker_show_linked">Näytä linkitetyt tapahtumat</string>
+    <string name="hestia_receipt_picker_searching">Haetaan tilitapahtumia…</string>
+    <string name="hestia_receipt_picker_empty">Ei tapahtumia</string>
+    <string name="hestia_receipt_picker_failed">Tilitapahtumien haku epäonnistui</string>
+    <string name="hestia_receipt_picker_load_more">Lataa lisää</string>
+    <string name="hestia_receipt_picker_cancel">Peruuta</string>
+    <string name="hestia_receipt_picker_linked_receipt">Linkitetty kuittiin</string>
+    <string name="hestia_receipt_picker_reserved_group">Varattu kuittiryhmälle</string>
+    <string name="hestia_receipt_picker_transfer">Osa tilisiirtoa</string>
+    <string name="hestia_receipt_picker_currency_differs">Tilitapahtuman valuutta poikkeaa kuitin valuutasta</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s pv</string>
+    <string name="hestia_receipt_picker_footer">Napauta tilitapahtumaa, niin se yhdistetään kuittiin ja kuitti tallennetaan.</string>
+    <string name="hestia_receipt_picker_linking">Yhdistetään tilitapahtumaa…</string>
+    <string name="hestia_receipt_picker_link_failed">Kuitin yhdistäminen epäonnistui</string>
+    <string name="hestia_receipt_picker_already_linked">Tilitapahtumalla on jo kuitti</string>
+    <string name="hestia_receipt_picker_stale">Pankkitapahtuma on muuttunut</string>
+</resources>

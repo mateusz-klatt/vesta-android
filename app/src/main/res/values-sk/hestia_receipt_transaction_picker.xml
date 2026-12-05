@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">Nájsť inú transakciu…</string>
+    <string name="hestia_receipt_picker_title">Banková transakcia</string>
+    <string name="hestia_receipt_picker_search">Hľadať podľa sumy alebo textu</string>
+    <string name="hestia_receipt_picker_sort">Zoradenie</string>
+    <string name="hestia_receipt_picker_closest_date">Najbližší dátum</string>
+    <string name="hestia_receipt_picker_closest_amount">Najbližšia suma</string>
+    <string name="hestia_receipt_picker_show_linked">Zobraziť prepojené transakcie</string>
+    <string name="hestia_receipt_picker_searching">Hľadanie transakcií…</string>
+    <string name="hestia_receipt_picker_empty">Žiadne transakcie</string>
+    <string name="hestia_receipt_picker_failed">Transakcie sa nepodarilo vyhľadať</string>
+    <string name="hestia_receipt_picker_load_more">Načítať viac</string>
+    <string name="hestia_receipt_picker_cancel">Zrušiť</string>
+    <string name="hestia_receipt_picker_linked_receipt">Prepojené s účtenkou</string>
+    <string name="hestia_receipt_picker_reserved_group">Vyhradené pre skupinu účteniek</string>
+    <string name="hestia_receipt_picker_transfer">Súčasť prevodu</string>
+    <string name="hestia_receipt_picker_currency_differs">Mena transakcie sa líši od meny bločka</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s d</string>
+    <string name="hestia_receipt_picker_footer">Ťuknutím na transakciu ju prepojíte s bločkom a bloček uložíte.</string>
+    <string name="hestia_receipt_picker_linking">Prepája sa transakcia…</string>
+    <string name="hestia_receipt_picker_link_failed">Bloček sa nepodarilo prepojiť</string>
+    <string name="hestia_receipt_picker_already_linked">Transakcia už má účtenku</string>
+    <string name="hestia_receipt_picker_stale">Banková transakcia sa zmenila</string>
+</resources>

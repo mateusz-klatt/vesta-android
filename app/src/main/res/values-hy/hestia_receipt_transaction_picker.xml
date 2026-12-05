@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">Գտնել մեկ այլ գործարք…</string>
+    <string name="hestia_receipt_picker_title">Բանկային գործարք</string>
+    <string name="hestia_receipt_picker_search">Որոնել ըստ գումարի կամ տեքստի</string>
+    <string name="hestia_receipt_picker_sort">Տեսակավորում</string>
+    <string name="hestia_receipt_picker_closest_date">Ամենամոտ ամսաթիվը</string>
+    <string name="hestia_receipt_picker_closest_amount">Ամենամոտ գումարը</string>
+    <string name="hestia_receipt_picker_show_linked">Ցույց տալ կապակցված գործարքները</string>
+    <string name="hestia_receipt_picker_searching">Գործարքների որոնում…</string>
+    <string name="hestia_receipt_picker_empty">Գործարքներ չկան</string>
+    <string name="hestia_receipt_picker_failed">Չհաջողվեց որոնել գործարքները</string>
+    <string name="hestia_receipt_picker_load_more">Բեռնել ավելին</string>
+    <string name="hestia_receipt_picker_cancel">Չեղարկել</string>
+    <string name="hestia_receipt_picker_linked_receipt">Կապակցված է կտրոնին</string>
+    <string name="hestia_receipt_picker_reserved_group">Վերապահված է կտրոնների խմբի համար</string>
+    <string name="hestia_receipt_picker_transfer">Փոխանցման մաս</string>
+    <string name="hestia_receipt_picker_currency_differs">Գործարքի արժույթը տարբերվում է կտրոնի արժույթից</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s օր</string>
+    <string name="hestia_receipt_picker_footer">Հպեք գործարքին, որպեսզի այն կապեք կտրոնին և պահպանեք կտրոնը։</string>
+    <string name="hestia_receipt_picker_linking">Գործարքի կապակցում…</string>
+    <string name="hestia_receipt_picker_link_failed">Չհաջողվեց կապակցել կտրոնը</string>
+    <string name="hestia_receipt_picker_already_linked">Գործարքն արդեն ունի անդորրագիր</string>
+    <string name="hestia_receipt_picker_stale">Բանկային գործարքը փոխվել է</string>
+</resources>

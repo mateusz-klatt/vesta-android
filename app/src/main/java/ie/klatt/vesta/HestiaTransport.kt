@@ -85,7 +85,8 @@ internal class HttpsHestiaTransport(
             request.path == HestiaDeviceSelfRevokePath && request.query.isEmpty() && request.bearerToken != null
         val captureReceiptReadError = request.bearerToken != null && request.contractVersion != null &&
             (request.method == "POST" && request.path == "/api/budget/receipts/list" ||
-                request.method == "GET" && request.path == "/api/budget/receipts/detail")
+                request.method == "GET" && request.path == "/api/budget/receipts/detail" ||
+                request.method == "POST" && request.path == HestiaReceiptTransactionSearchPath)
         val receiptWrite = request.method == "POST" && request.query.isEmpty() && request.bearerToken != null &&
             request.body != null
         val captureReceiptDeleteError = receiptWrite && request.path == "/api/budget/receipts/delete"
@@ -105,6 +106,8 @@ internal class HttpsHestiaTransport(
             captureExchangeError -> DeviceExchangeErrors
             captureReceiptReadError -> ReceiptReadErrors
             captureReceiptDeleteError -> ReceiptDeleteErrors + HttpURLConnection.HTTP_UNAUTHORIZED
+            // A searched transaction's confirm also reads a 404: its code tells a deleted receipt from a gone transaction.
+            captureReceiptConfirmError && request.contractVersion == ManualLinkContract -> ManualLinkConfirmErrors
             // Only the versioned review confirm reads a 400's code, to fall back on an older contract.
             captureReceiptConfirmError && request.contractVersion != null -> VersionedReceiptConfirmErrors
             captureReceiptConfirmError -> ReceiptConfirmErrors + HttpURLConnection.HTTP_UNAUTHORIZED
@@ -229,6 +232,8 @@ internal class HttpsHestiaTransport(
             "/api/budget/receipts/parse-text", "/api/budget/receipts/confirm", "/api/budget/receipts/delete",
         )
         private val VersionedReceiptConfirmErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_CONFLICT)
+        private val ManualLinkConfirmErrors = VersionedReceiptConfirmErrors + HttpURLConnection.HTTP_NOT_FOUND
+        private val ManualLinkContract = HestiaReceiptTransactionSearchContract.Search.version
         private val BudgetCursorErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_CONFLICT)
         private val QrRedeemErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_UNAUTHORIZED)
         private const val HttpTooManyRequests = 429

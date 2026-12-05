@@ -18,6 +18,8 @@ internal object ReceiptReviewFixtures {
         private var detailFirst: HestiaResponse? = null,
         private val listed: JsonObject = receiptJson(),
         private val listFailure: HestiaResponse? = null,
+        private val features: (String?) -> HestiaResponse = { HestiaResponse(404) },
+        val search: MutableList<HestiaResponse> = mutableListOf(),
     ) : HestiaTransport {
         val requests = mutableListOf<HestiaRequest>()
 
@@ -26,6 +28,8 @@ internal object ReceiptReviewFixtures {
             return when (request.path) {
                 ListPath -> listFailure ?: HestiaResponse(200, """{"receipts":[$listed],"next_cursor":null}""")
                 DetailPath -> detailFirst?.also { detailFirst = null } ?: detail
+                FeaturesPath -> features(request.contractVersion)
+                HestiaReceiptTransactionSearchPath -> search.removeAt(0)
                 else -> {
                     confirmFailure?.let { throw it }
                     confirm.removeAt(0)
@@ -42,6 +46,7 @@ internal object ReceiptReviewFixtures {
     const val ListPath = "/api/budget/receipts/list"
     const val DetailPath = "/api/budget/receipts/detail"
     const val ConfirmPath = "/api/budget/receipts/confirm"
+    const val FeaturesPath = "/api/auth/features"
     val EntryA = "a".repeat(64)
     val EntryB = "b".repeat(64)
     val ReviewPermissions = setOf("budget.receipts.add", "budget.receipts.view", "budget.receipts.edit")

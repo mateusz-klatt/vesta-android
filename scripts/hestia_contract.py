@@ -24,6 +24,7 @@ OPERATIONS = {
     "/api/auth/features": "get",
     "/api/auth/qr-redeem": "post",
     "/api/budget/receipts/device-token/revoke": "post",
+    "/api/budget/receipts/device-token/transaction-search": "post",
     "/api/calendars/instances": "get",
     "/api/login": "post",
     "/api/me/capabilities": "get",

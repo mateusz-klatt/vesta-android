@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">חיפוש עסקה אחרת…</string>
+    <string name="hestia_receipt_picker_title">עסקה בנקאית</string>
+    <string name="hestia_receipt_picker_search">חיפוש לפי סכום או טקסט</string>
+    <string name="hestia_receipt_picker_sort">מיון</string>
+    <string name="hestia_receipt_picker_closest_date">התאריך הקרוב ביותר</string>
+    <string name="hestia_receipt_picker_closest_amount">הסכום הקרוב ביותר</string>
+    <string name="hestia_receipt_picker_show_linked">הצגת עסקאות מקושרות</string>
+    <string name="hestia_receipt_picker_searching">מתבצע חיפוש עסקאות…</string>
+    <string name="hestia_receipt_picker_empty">אין עסקאות</string>
+    <string name="hestia_receipt_picker_failed">לא ניתן היה לחפש עסקאות</string>
+    <string name="hestia_receipt_picker_load_more">טעינה נוספת</string>
+    <string name="hestia_receipt_picker_cancel">ביטול</string>
+    <string name="hestia_receipt_picker_linked_receipt">מקושרת לקבלה</string>
+    <string name="hestia_receipt_picker_reserved_group">שמורה לקבוצת קבלות</string>
+    <string name="hestia_receipt_picker_transfer">חלק מהעברה</string>
+    <string name="hestia_receipt_picker_currency_differs">מטבע העסקה שונה ממטבע הקבלה</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s ימ׳</string>
+    <string name="hestia_receipt_picker_footer">יש להקיש על עסקה כדי לקשר אותה לקבלה ולשמור את הקבלה.</string>
+    <string name="hestia_receipt_picker_linking">העסקה מקושרת כעת…</string>
+    <string name="hestia_receipt_picker_link_failed">לא ניתן היה לקשר את הקבלה</string>
+    <string name="hestia_receipt_picker_already_linked">לעסקה הזאת כבר יש קבלה</string>
+    <string name="hestia_receipt_picker_stale">העסקה הבנקאית השתנתה</string>
+</resources>

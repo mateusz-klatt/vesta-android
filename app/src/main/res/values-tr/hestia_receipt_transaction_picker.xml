@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">Başka bir işlem bul…</string>
+    <string name="hestia_receipt_picker_title">Banka işlemi</string>
+    <string name="hestia_receipt_picker_search">Tutar veya metinle ara</string>
+    <string name="hestia_receipt_picker_sort">Sırala</string>
+    <string name="hestia_receipt_picker_closest_date">En yakın tarih</string>
+    <string name="hestia_receipt_picker_closest_amount">En yakın tutar</string>
+    <string name="hestia_receipt_picker_show_linked">Bağlı işlemleri göster</string>
+    <string name="hestia_receipt_picker_searching">İşlemler aranıyor…</string>
+    <string name="hestia_receipt_picker_empty">İşlem yok</string>
+    <string name="hestia_receipt_picker_failed">İşlemler aranamadı</string>
+    <string name="hestia_receipt_picker_load_more">Daha fazla yükle</string>
+    <string name="hestia_receipt_picker_cancel">İptal</string>
+    <string name="hestia_receipt_picker_linked_receipt">Bir fişe bağlı</string>
+    <string name="hestia_receipt_picker_reserved_group">Bir fiş grubu için ayrılmış</string>
+    <string name="hestia_receipt_picker_transfer">Bir para transferinin parçası</string>
+    <string name="hestia_receipt_picker_currency_differs">İşlemin para birimi fiştekinden farklı</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s gün</string>
+    <string name="hestia_receipt_picker_footer">Fişi işleme bağlayıp kaydetmek için bir işleme dokunun.</string>
+    <string name="hestia_receipt_picker_linking">İşlem bağlanıyor…</string>
+    <string name="hestia_receipt_picker_link_failed">Fiş bağlanamadı</string>
+    <string name="hestia_receipt_picker_already_linked">İşlemin zaten bir fişi var</string>
+    <string name="hestia_receipt_picker_stale">Banka işlemi değişti</string>
+</resources>

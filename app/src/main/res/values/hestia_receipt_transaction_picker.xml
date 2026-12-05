@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_picker_open">Find another transaction…</string>
+    <string name="hestia_receipt_picker_title">Bank transaction</string>
+    <string name="hestia_receipt_picker_search">Search by amount or text</string>
+    <string name="hestia_receipt_picker_sort">Sort</string>
+    <string name="hestia_receipt_picker_closest_date">Closest date</string>
+    <string name="hestia_receipt_picker_closest_amount">Closest amount</string>
+    <string name="hestia_receipt_picker_show_linked">Show linked</string>
+    <string name="hestia_receipt_picker_searching">Searching transactions…</string>
+    <string name="hestia_receipt_picker_empty">No transactions</string>
+    <string name="hestia_receipt_picker_failed">Couldn’t search transactions</string>
+    <string name="hestia_receipt_picker_load_more">Load more</string>
+    <string name="hestia_receipt_picker_cancel">Cancel</string>
+    <string name="hestia_receipt_picker_linked_receipt">Linked to a receipt</string>
+    <string name="hestia_receipt_picker_reserved_group">Reserved for a receipt group</string>
+    <string name="hestia_receipt_picker_transfer">Part of a transfer</string>
+    <string name="hestia_receipt_picker_currency_differs">Currency differs from the receipt</string>
+    <string name="hestia_receipt_picker_day_delta">%1$s d</string>
+    <string name="hestia_receipt_picker_footer">Tap a transaction to link it and save the receipt.</string>
+    <string name="hestia_receipt_picker_linking">Linking transaction…</string>
+    <string name="hestia_receipt_picker_link_failed">Couldn’t link the receipt</string>
+    <string name="hestia_receipt_picker_already_linked">Transaction already has a receipt</string>
+    <string name="hestia_receipt_picker_stale">Bank transaction changed</string>
+</resources>
