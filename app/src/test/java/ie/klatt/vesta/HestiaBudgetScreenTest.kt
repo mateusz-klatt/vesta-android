@@ -1,23 +1,37 @@
 package ie.klatt.vesta
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.YearMonth
@@ -146,6 +160,170 @@ class HestiaBudgetScreenTest {
         }
         compose.onNodeWithText("Not allowed").assertIsDisplayed()
         compose.onNodeWithText("Try again").assertDoesNotExist()
+    }
+
+    @Test
+    fun showsTheTotalCardWithMonthlyBarsAndTheCatalogCardBelowTheBudgetCategories() {
+        val overview = HestiaBudgetOverview(
+            period = "2030-04",
+            currencies = listOf(
+                HestiaBudgetCurrencyTotal("USD", BigDecimal("42.50")),
+                HestiaBudgetCurrencyTotal("EUR", BigDecimal("7")),
+            ),
+            categories = listOf(
+                HestiaBudgetOverviewCategory("sample-food", "Sample food", "USD", BigDecimal("40.25")),
+                HestiaBudgetOverviewCategory(null, null, "USD", BigDecimal("2.25")),
+            ),
+        )
+        val catalog = listOf(
+            HestiaBudgetCategoryDefinition("sample-food", "sample-food-internal", "Sample food label", colorHue = 120),
+            HestiaBudgetCategoryDefinition("sample-idle", "Sample idle", archived = true),
+            HestiaBudgetCategoryDefinition("sample-idle", "Sample duplicate"),
+        )
+        val months = listOf(
+            HestiaBudgetChartMonth(YearMonth.of(2030, 3), BigDecimal("100"), BigDecimal("80")),
+            HestiaBudgetChartMonth(YearMonth.of(2030, 4), BigDecimal("100"), BigDecimal("20.5")),
+        )
+        compose.setContent {
+            MaterialTheme {
+                HestiaBudgetScreen(
+                    HestiaBudgetUi(
+                        HestiaBudgetContent.Loaded(sampleBudget()),
+                        analytics = HestiaBudgetAnalyticsContent.Loaded(HestiaBudgetAnalytics(overview, months)),
+                        catalog = catalog,
+                        catalogStatus = HestiaBudgetCatalogStatus.Loaded,
+                    ),
+                    {}, {}, {}, {}, {},
+                )
+            }
+        }
+
+        compose.onAllNodesWithText("Categories").assertCountEquals(2)
+        listOf("Total", "2030-04", "USD", "$42.50", "EUR", "€7.00").forEach {
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText(it))
+            compose.onNodeWithText(it).assertIsDisplayed()
+        }
+        compose.onNodeWithContentDescription("2030-03 $80.00").assertIsDisplayed()
+        compose.onNodeWithContentDescription("2030-04 $20.50").assertIsDisplayed()
+        listOf("Sample food", "$40.25", "Uncategorised", "$2.25", "Sample idle").forEach {
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText(it))
+            compose.onNodeWithText(it).assertIsDisplayed()
+        }
+        compose.onNodeWithText("Sample food label").assertDoesNotExist()
+        compose.onNodeWithText("Sample duplicate").assertDoesNotExist()
+        compose.onNodeWithText("No categories").assertIsDisplayed()
+    }
+
+    @Test
+    fun omitsBarsWithoutHistoryAndRetriesFailedAnalyticsThroughRefresh() {
+        val state = mutableStateOf(
+            HestiaBudgetUi(
+                HestiaBudgetContent.Loaded(sampleBudget()),
+                analytics = HestiaBudgetAnalyticsContent.Loaded(
+                    HestiaBudgetAnalytics(HestiaBudgetOverview("2030-04", emptyList(), emptyList()), emptyList()),
+                ),
+                catalogStatus = HestiaBudgetCatalogStatus.Loaded,
+            ),
+        )
+        var refresh = 0
+        compose.setContent {
+            MaterialTheme { HestiaBudgetScreen(state.value, {}, {}, {}, { refresh++ }, {}) }
+        }
+        compose.onNodeWithText("Total").assertIsDisplayed()
+        compose.onNodeWithText("Spent").assertDoesNotExist()
+        compose.onNode(hasContentDescription("2030-04", substring = true)).assertDoesNotExist()
+        compose.onAllNodesWithText("No categories").assertCountEquals(2)
+
+        compose.runOnIdle { state.value = state.value.copy(analytics = HestiaBudgetAnalyticsContent.Loading) }
+        compose.onNodeWithText("Total").assertDoesNotExist()
+
+        compose.runOnIdle {
+            state.value = state.value.copy(
+                analytics = HestiaBudgetAnalyticsContent.Failed(HestiaBudgetContent.Failed(R.string.hestia_network_unavailable)),
+            )
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Try again"))
+        compose.onNodeWithText("Try again").performClick()
+        compose.runOnIdle { assertEquals(1, refresh) }
+    }
+
+    @Test
+    fun aFailedOrLoadingCatalogIsNotShownAsCompleteCategoryData() {
+        val analytics = HestiaBudgetAnalytics(
+            HestiaBudgetOverview(
+                "2030-04",
+                listOf(HestiaBudgetCurrencyTotal("USD", BigDecimal("5"))),
+                listOf(HestiaBudgetOverviewCategory("sample-food", "Sample food", "USD", BigDecimal("5"))),
+            ),
+            emptyList(),
+        )
+        val state = mutableStateOf(
+            HestiaBudgetUi(
+                HestiaBudgetContent.Loaded(sampleBudget()),
+                analytics = HestiaBudgetAnalyticsContent.Loaded(analytics),
+                catalog = listOf(HestiaBudgetCategoryDefinition("sample-stale", "Sample stale")),
+                catalogStatus = HestiaBudgetCatalogStatus.Failed(HestiaBudgetContent.Failed(R.string.hestia_network_unavailable)),
+            ),
+        )
+        var refresh = 0
+        compose.setContent {
+            MaterialTheme { HestiaBudgetScreen(state.value, {}, {}, {}, { refresh++ }, {}) }
+        }
+        compose.onNodeWithText("Total").assertIsDisplayed()
+        compose.onAllNodesWithText("Categories").assertCountEquals(2)
+        compose.onNodeWithText("Sample stale").assertDoesNotExist()
+        compose.onNodeWithText("Sample food").assertDoesNotExist()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Try again"))
+        compose.onNodeWithText("Could not reach Hestia over HTTPS. Check the address and network connection.").assertIsDisplayed()
+        compose.onNodeWithText("Try again").performClick()
+        compose.runOnIdle {
+            assertEquals(1, refresh)
+            state.value = state.value.copy(catalogStatus = HestiaBudgetCatalogStatus.Loading)
+        }
+        compose.onNodeWithText("Try again").assertDoesNotExist()
+        compose.onNodeWithText("Sample stale").assertDoesNotExist()
+        compose.runOnIdle { state.value = state.value.copy(catalogStatus = HestiaBudgetCatalogStatus.Loaded) }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Sample stale"))
+        compose.onNodeWithText("Sample stale").assertIsDisplayed()
+    }
+
+    @Test
+    fun analyticsFinishingKeepsTheTransactionsAnchorInPlace() {
+        val state = mutableStateOf(
+            HestiaBudgetUi(
+                HestiaBudgetContent.Loaded(sampleBudget()),
+                analytics = HestiaBudgetAnalyticsContent.Loading,
+                catalogStatus = HestiaBudgetCatalogStatus.Loaded,
+            ),
+        )
+        compose.setContent {
+            MaterialTheme {
+                HestiaBudgetScreen(
+                    state = state.value,
+                    onPreviousMonth = {},
+                    onNextMonth = {},
+                    onSelectCurrency = {},
+                    onRefresh = {},
+                    onClose = {},
+                    transactions = { Box(Modifier.fillMaxWidth().height(3000.dp).testTag("transactions")) },
+                )
+            }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag("transactions"))
+        compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        val before = compose.onNodeWithTag("transactions").getUnclippedBoundsInRoot().top
+        compose.onNodeWithText("Total").assertDoesNotExist()
+
+        compose.runOnIdle {
+            state.value = state.value.copy(
+                analytics = HestiaBudgetAnalyticsContent.Loaded(
+                    HestiaBudgetAnalytics(HestiaBudgetOverview("2030-04", emptyList(), emptyList()), emptyList()),
+                ),
+            )
+        }
+        compose.waitForIdle()
+        assertEquals(before, compose.onNodeWithTag("transactions").getUnclippedBoundsInRoot().top)
     }
 
     @Test

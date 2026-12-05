@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hestia_budget_title">Költségvetés</string>
+    <string name="hestia_budget_total">Összesen</string>
     <string name="hestia_budget_previous_month">Előző hónap</string>
     <string name="hestia_budget_next_month">Következő hónap</string>
     <string name="hestia_budget_currency">Pénznem</string>

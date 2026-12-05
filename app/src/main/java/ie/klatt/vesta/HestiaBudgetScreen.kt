@@ -14,10 +14,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -52,6 +54,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import java.math.BigDecimal
@@ -67,7 +70,23 @@ internal data class HestiaBudgetUi(
     val content: HestiaBudgetContent = HestiaBudgetContent.Loading,
     val canGoNext: Boolean = false,
     val isRefreshing: Boolean = false,
+    val analytics: HestiaBudgetAnalyticsContent? = null,
+    val catalog: List<HestiaBudgetCategoryDefinition> = emptyList(),
+    val catalogStatus: HestiaBudgetCatalogStatus = HestiaBudgetCatalogStatus.Loading,
 )
+
+/** Whether [HestiaBudgetUi.catalog] is the complete catalog; after a failure it is only stale data. */
+internal sealed interface HestiaBudgetCatalogStatus {
+    data object Loading : HestiaBudgetCatalogStatus
+    data object Loaded : HestiaBudgetCatalogStatus
+    data class Failed(val failure: HestiaBudgetContent.Failed) : HestiaBudgetCatalogStatus
+}
+
+internal sealed interface HestiaBudgetAnalyticsContent {
+    data object Loading : HestiaBudgetAnalyticsContent
+    data class Loaded(val analytics: HestiaBudgetAnalytics) : HestiaBudgetAnalyticsContent
+    data class Failed(val failure: HestiaBudgetContent.Failed) : HestiaBudgetAnalyticsContent
+}
 
 internal sealed interface HestiaBudgetContent {
     data object Loading : HestiaBudgetContent
@@ -114,6 +133,7 @@ internal fun HestiaBudgetScreen(
             ) {
                 MonthlyBudget(
                     content.monthly, state.canGoNext, onPreviousMonth, onNextMonth, onSelectCurrency, onCategory, transactions,
+                    BudgetAnalyticsState(state.analytics, state.catalog, state.catalogStatus, onRefresh),
                 )
             }
             is HestiaBudgetContent.Failed -> Box(body.padding(24.dp), contentAlignment = Alignment.Center) {
@@ -132,6 +152,7 @@ private fun MonthlyBudget(
     onSelectCurrency: (String) -> Unit,
     onCategory: ((HestiaBudgetCategory) -> Unit)?,
     transactions: @Composable () -> Unit,
+    analytics: BudgetAnalyticsState,
 ) {
     val locale = LocalLocale.current.platformLocale
     val formats = remember(locale, monthly.currency) { BudgetFormats(locale, monthly.currency) }
@@ -142,19 +163,59 @@ private fun MonthlyBudget(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
+        item(key = "month") {
             BudgetMonthSwitcher(monthTitle, monthly, canGoNext, onPreviousMonth, onNextMonth, onSelectCurrency)
         }
-        item { BudgetSummaryCard(monthly.summary, formats) }
-        monthly.pace?.let { pace -> item { BudgetPaceCard(pace, formats) } }
-        item { BudgetCategoryCard(monthly.categories, formats, onCategory) }
-        item { transactions() }
+        item(key = "summary") { BudgetSummaryCard(monthly.summary, formats) }
+        monthly.pace?.let { pace -> item(key = "pace") { BudgetPaceCard(pace, formats) } }
+        item(key = "categories") { BudgetCategoryCard(monthly.categories, formats, onCategory) }
+        when (val content = analytics.content) {
+            null -> Unit
+            HestiaBudgetAnalyticsContent.Loading -> item(key = "analytics-loading") { BudgetPendingCard(null) }
+            is HestiaBudgetAnalyticsContent.Loaded -> {
+                item(key = "analytics-total") { BudgetTotalCard(content.analytics, monthly.currency, locale) }
+                item(key = "analytics-catalog") {
+                    when (val status = analytics.catalogStatus) {
+                        HestiaBudgetCatalogStatus.Loaded ->
+                            BudgetCatalogCard(content.analytics.overview, analytics.catalog, locale)
+                        HestiaBudgetCatalogStatus.Loading -> BudgetPendingCard(R.string.hestia_budget_categories)
+                        is HestiaBudgetCatalogStatus.Failed ->
+                            BudgetFailedCard(R.string.hestia_budget_categories, status.failure, analytics.onRetry)
+                    }
+                }
+            }
+            is HestiaBudgetAnalyticsContent.Failed -> item(key = "analytics-failed") {
+                BudgetFailedCard(null, content.failure, analytics.onRetry)
+            }
+        }
+        item(key = "transactions") { transactions() }
         monthly.ledgerAsOf?.let { stamp ->
-            item {
+            item(key = "ledger-as-of") {
                 BudgetLabeledValue(R.string.hestia_budget_data_as_of, formats.dateTime.format(Date.from(stamp)))
             }
         }
     }
+}
+
+@Composable
+private fun BudgetPendingCard(@StringRes title: Int?) {
+    BudgetCard {
+        title?.let { BudgetCardHeading(it) }
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+    }
+}
+
+@Composable
+private fun BudgetFailedCard(@StringRes title: Int?, failure: HestiaBudgetContent.Failed, onRetry: () -> Unit) {
+    BudgetCard {
+        title?.let { BudgetCardHeading(it) }
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { BudgetStatus(failure, onRetry) }
+    }
+}
+
+@Composable
+private fun BudgetCardHeading(@StringRes title: Int) {
+    Text(stringResource(title), modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
 }
 
 @Composable
@@ -326,6 +387,148 @@ private fun BudgetCategoryRow(category: HestiaBudgetCategory, formats: BudgetFor
                 modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
                 color = progressColor,
             )
+        }
+    }
+}
+
+private class BudgetAnalyticsState(
+    val content: HestiaBudgetAnalyticsContent?,
+    val catalog: List<HestiaBudgetCategoryDefinition>,
+    val catalogStatus: HestiaBudgetCatalogStatus,
+    val onRetry: () -> Unit,
+)
+
+/** The "Total" card: per-currency net spending and the monthly spend bars. */
+@Composable
+private fun BudgetTotalCard(analytics: HestiaBudgetAnalytics, currency: String, locale: Locale) {
+    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
+    BudgetCard {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.hestia_budget_total),
+                modifier = Modifier.weight(1f).semantics { heading() },
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(analytics.overview.period, style = MaterialTheme.typography.labelSmall, color = secondary)
+        }
+        analytics.overview.currencies.forEach { total ->
+            val amount = remember(locale, total) { BudgetFormats(locale, total.currency).amount(total.netSpending) }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(total.currency, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.hestia_budget_spent), style = MaterialTheme.typography.bodyMedium, color = secondary)
+                Text(amount, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        if (analytics.months.isNotEmpty()) {
+            Text(stringResource(R.string.hestia_budget_spent), style = MaterialTheme.typography.labelSmall, color = secondary)
+            BudgetMonthlyBars(analytics.months, currency, locale)
+        }
+    }
+}
+
+@Composable
+private fun BudgetMonthlyBars(months: List<HestiaBudgetChartMonth>, currency: String, locale: Locale) {
+    val formats = remember(locale, currency) { BudgetFormats(locale, currency) }
+    val values = months.map { it.spent.toDouble().takeIf(Double::isFinite)?.coerceAtLeast(0.0) ?: 0.0 }
+    val maximum = maxOf(1.0, values.maxOrNull() ?: 1.0)
+    val barColor = MaterialTheme.colorScheme.primary
+    Row(
+        modifier = Modifier.fillMaxWidth().height(84.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        months.forEachIndexed { index, month ->
+            val label = "${month.period} ${formats.amount(month.spent)}"
+            val barHeight = maxOf(3.0, 64.0 * values[index] / maximum).dp
+            Column(
+                modifier = Modifier.weight(1f).clearAndSetSemantics { contentDescription = label },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Box(Modifier.fillMaxWidth().height(barHeight).background(barColor, RoundedCornerShape(3.dp)))
+                Text(
+                    month.period.toString().takeLast(2),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+private class BudgetCatalogRow(
+    val id: String,
+    val title: String?,
+    val total: HestiaBudgetOverviewCategory?,
+    val colorHue: Int?,
+    val archived: Boolean,
+)
+
+/** Overview category totals first, then catalog categories without spending, each id once. */
+private fun budgetCatalogRows(
+    overview: HestiaBudgetOverview,
+    definitions: List<HestiaBudgetCategoryDefinition>,
+): List<BudgetCatalogRow> {
+    val byId = definitions.distinctBy { it.id }.associateBy { it.id }
+    val totals = overview.categories.map { total ->
+        val definition = total.categoryId?.let(byId::get)
+        BudgetCatalogRow(
+            id = total.id,
+            title = total.name ?: definition?.title,
+            total = total,
+            colorHue = definition?.colorHue,
+            archived = definition?.archived ?: total.archived,
+        )
+    }
+    val represented = overview.categories.mapNotNull { it.categoryId }.toSet()
+    val unspent = definitions.filter { it.id !in represented }.map {
+        BudgetCatalogRow(id = it.id, title = it.title, total = null, colorHue = it.colorHue, archived = it.archived)
+    }
+    return (totals + unspent).distinctBy { it.id }
+}
+
+/** The analytics "Categories" card: overview totals joined with the category catalog. */
+@Composable
+private fun BudgetCatalogCard(
+    overview: HestiaBudgetOverview,
+    definitions: List<HestiaBudgetCategoryDefinition>,
+    locale: Locale,
+) {
+    val rows = remember(overview, definitions) { budgetCatalogRows(overview, definitions) }
+    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
+    BudgetCard {
+        Text(
+            stringResource(R.string.hestia_budget_categories),
+            modifier = Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleMedium,
+        )
+        if (rows.isEmpty()) {
+            Text(stringResource(R.string.hestia_budget_no_categories), color = secondary)
+        }
+        rows.forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                row.colorHue?.let { hue ->
+                    Box(Modifier.size(8.dp).background(Color.hsv(hue.toFloat(), 0.65f, 0.85f), CircleShape))
+                }
+                Text(
+                    row.title ?: stringResource(R.string.hestia_budget_uncategorised),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    textDecoration = if (row.archived) TextDecoration.LineThrough else null,
+                )
+                row.total?.let { total ->
+                    val amount = remember(locale, total) { BudgetFormats(locale, total.currency).amount(total.netSpending) }
+                    Text(amount, style = MaterialTheme.typography.bodyMedium, color = secondary)
+                }
+            }
         }
     }
 }

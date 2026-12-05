@@ -17,6 +17,8 @@ OPERATIONS = {
     "/api/budget/receipts/confirm": "post",
     "/api/budget/receipts/delete": "post",
     "/api/budget/analytics/monthly-budget": "get",
+    "/api/budget/analytics/monthly-budget/charts": "get",
+    "/api/budget/analytics/overview": "get",
     "/api/budget/analytics/categories": "get",
     "/api/budget/analytics/transactions": "get",
     "/api/auth/features": "get",

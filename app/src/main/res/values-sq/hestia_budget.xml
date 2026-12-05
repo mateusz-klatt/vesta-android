@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hestia_budget_title">Buxheti</string>
+    <string name="hestia_budget_total">Gjithsej</string>
     <string name="hestia_budget_previous_month">Muaji i kaluar</string>
     <string name="hestia_budget_next_month">Muaji i ardhshëm</string>
     <string name="hestia_budget_currency">Monedha</string>
