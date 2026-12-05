@@ -55,11 +55,15 @@ internal class HestiaCalendarStore(
                 api.isAvailable(current.origin, current.identity, current.session)
             } catch (failure: HestiaFailure) {
                 currentCoroutineContext().ensureActive()
-                if (failure.kind == HestiaFailureKind.Unauthorized) {
-                    expire(current)
-                    return@launch
+                when (failure.kind) {
+                    HestiaFailureKind.Unauthorized -> {
+                        expire(current)
+                        return@launch
+                    }
+                    // A retryable probe failure keeps the last known availability instead of hiding Calendar.
+                    in RetryableProbeFailures -> return@launch
+                    else -> false
                 }
-                false
             }
             currentCoroutineContext().ensureActive()
             if (available) {
@@ -178,3 +182,6 @@ internal class HestiaCalendarStore(
         val session: HestiaSession?,
     )
 }
+
+// Network covers I/O failures and timeouts; InvalidResponse covers a 5xx or a malformed probe reply.
+private val RetryableProbeFailures = setOf(HestiaFailureKind.Network, HestiaFailureKind.InvalidResponse)

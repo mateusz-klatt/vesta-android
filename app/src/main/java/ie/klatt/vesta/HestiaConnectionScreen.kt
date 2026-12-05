@@ -3,6 +3,7 @@ package ie.klatt.vesta
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.annotation.StringRes
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,7 +24,10 @@ import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
@@ -44,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -224,6 +229,8 @@ internal fun HestiaConnectionScreen(
                     TextButton(onClick = onReceipts) { Text(stringResource(R.string.hestia_submission_scan)) }
                     Text(stringResource(R.string.hestia_title), style = MaterialTheme.typography.headlineLarge)
                 }
+                // As on iOS, Home shows its notice first so a failed refresh is visible above the kept content.
+                if (home != null) state.message?.let { HomeErrorCard(it) }
                 if (state.sessionWillNotPersist) HestiaError(R.string.hestia_session_storage_error)
                 when (val page = state.page) {
                     HestiaConnectionPage.Address -> {
@@ -310,7 +317,7 @@ internal fun HestiaConnectionScreen(
                         Text(stringResource(R.string.hestia_connecting))
                     }
                 }
-                state.message?.let { HestiaError(it) }
+                if (home == null) state.message?.let { HestiaError(it) }
             }
         }
     }
@@ -473,6 +480,29 @@ private fun LocalNetworkAccess(enabled: Boolean) {
         }
     }
     if (denied) HestiaError(R.string.hestia_local_network_denied)
+}
+
+@Composable
+private fun HomeErrorCard(@StringRes message: Int) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        ),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(painterResource(R.drawable.ic_home_error), contentDescription = null)
+            Text(
+                text = stringResource(message),
+                modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+    }
 }
 
 @Composable
