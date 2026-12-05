@@ -14,7 +14,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
 
 internal data class HestiaReceiptReviewFields(
     val shop: String,
@@ -177,7 +176,7 @@ internal class HestiaReceiptSubmissionStore(
                 return@attempt
             }
             previousText = ""
-            val linked = (receipt["linked"] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull
+            val linked = receipt["linked"].jsonBoolean()
             show(HestiaReceiptSubmissionPage.Saved(linked))
         }
     }

@@ -449,6 +449,19 @@ class HestiaReceiptSubmissionStoreTest {
     }
 
     @Test
+    fun lenientBooleanLiteralIsNotALinkOutcome() = runTest {
+        val fixture = ReceiptSubmissionFixture(
+            this, MatchGrants, payment = "card", candidates = fixtureCandidates(fixtureCandidate(1)),
+            draftExtras = KnownSource, confirmExtras = "\"linked\":TRUE,",
+        )
+        val store = fixture.store
+        store.readText().join()
+        assertTrue((store.ui.value.page as HestiaReceiptSubmissionPage.Review).link != null)
+        store.save().join()
+        assertEquals(HestiaReceiptSubmissionPage.Saved(linked = null), store.ui.value.page)
+    }
+
+    @Test
     fun whitespaceOnlyShopEditKeepsTheMatchAndServerOutcomeWins() = runTest {
         val fixture = ReceiptSubmissionFixture(
             this, MatchGrants, payment = "card", candidates = fixtureCandidates(fixtureCandidate(1)),

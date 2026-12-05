@@ -13,10 +13,10 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
@@ -140,7 +140,8 @@ internal class HestiaReceiptCandidate internal constructor(
         // Hestia offers the SHA-256 of the provider reference and accepts nothing else back.
         private val EntryReference = Regex("[0-9a-f]{64}")
         // Hestia refuses a token with a line break; no control character belongs in one.
-        private val TokenControl = Regex("\\p{Cntrl}")
+        // Hestia issues and accepts only unpadded base64url candidate tokens.
+        private val TokenAlphabet = Regex("[A-Za-z0-9_-]+")
         private val Amount = Regex("[+\\-\u2212]?[0-9]{1,15}(?:\\.[0-9]{1,4})?")
         private val Currency = Regex("[A-Z]{3}")
         private val Directions = setOf("DBIT", "CRDT")
@@ -156,11 +157,10 @@ internal class HestiaReceiptCandidate internal constructor(
         private fun decode(item: JsonObject): HestiaReceiptCandidate? {
             val accountId = item.boundedText("account_id", MaxAccountId) ?: return null
             val entryReference = item.stringField("entry_reference")?.takeIf(EntryReference::matches) ?: return null
-            val token = item.boundedText("candidate_token", MaxToken)?.takeUnless(TokenControl::containsMatchIn) ?: return null
+            val token = item.boundedText("candidate_token", MaxToken)?.takeIf(TokenAlphabet::matches) ?: return null
             val amount = item.stringField("amount")?.takeIf(Amount::matches) ?: return null
             val currency = item.stringField("currency")?.takeIf(Currency::matches) ?: return null
-            val merchantHit = (item["merchant_token_hit"] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull
-                ?: return null
+            val merchantHit = item["merchant_token_hit"].jsonBoolean() ?: return null
             // Each date is optional, but one that is present must be a calendar date.
             val dates = DateFields.mapNotNull { item[it]?.takeUnless { value -> value == JsonNull } }
                 .map { (it as? JsonPrimitive)?.calendarDate() ?: return null }
@@ -367,3 +367,10 @@ internal class HestiaReceiptSubmissionApi(
 
 private val ReceiptDecimal = Regex("-?[0-9]{1,9}(?:\\.[0-9]{1,4})?")
 internal fun String.isReceiptDecimal(): Boolean = ReceiptDecimal.matches(this)
+
+/** A JSON `true` or `false` literal; anything else, including lenient spellings such as `TRUE`, is `null`. */
+internal fun JsonElement?.jsonBoolean(): Boolean? = when (this) {
+    JsonPrimitive(true) -> true
+    JsonPrimitive(false) -> false
+    else -> null
+}
