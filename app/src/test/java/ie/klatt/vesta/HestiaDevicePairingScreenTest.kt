@@ -115,7 +115,38 @@ class HestiaDevicePairingScreenTest {
         compose.onNodeWithText("Pairing may have completed. Check paired devices in Hestia before trying again.")
             .assertIsDisplayed()
         compose.onNodeWithText("I checked paired devices").performClick()
+        compose.onNodeWithText(
+            "Pairing may already have added this device to Hestia. Remove it from Hestia’s device list, " +
+                "or keep it there, before you pair again.",
+        ).assertIsDisplayed()
+        compose.runOnIdle { assertEquals(emptyList<String>(), actions) }
+        compose.onNode(hasText("Cancel") and hasAnyAncestor(isDialog())).performClick()
+        compose.runOnIdle { assertEquals(emptyList<String>(), actions) }
+
+        compose.onNodeWithText("I checked paired devices").performClick()
+        compose.onNode(hasText("I checked paired devices") and hasAnyAncestor(isDialog())).performClick()
         compose.runOnIdle { assertEquals(listOf("reset"), actions) }
+    }
+
+    @Test
+    fun expiredInstallationSessionStaysOpenWithSignIn() {
+        show(HestiaDevicePairingState(denial = HestiaDevicePairingDenial.SignInRequired))
+        compose.onNodeWithText("Sign-in required").assertIsDisplayed()
+        compose.onNode(hasText("Pair device") and hasClickAction()).assertDoesNotExist()
+        compose.runOnIdle { assertEquals(emptyList<String>(), actions) }
+        compose.onNodeWithText("Sign in").performClick()
+        compose.runOnIdle { assertEquals(listOf("sign in"), actions) }
+    }
+
+    @Test
+    fun forbiddenCapabilitiesExplainTheDenialAndKeepPairingDisabled() {
+        show(HestiaDevicePairingState(denial = HestiaDevicePairingDenial.Forbidden))
+        compose.onNodeWithText("You don’t have permission to use this feature.").assertIsDisplayed()
+        compose.onNode(hasText("Pair device") and hasClickAction()).assertDoesNotExist()
+        compose.onNodeWithText("Sign in").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(emptyList<String>(), actions) }
+        compose.onNodeWithText("Cancel").performClick()
+        compose.runOnIdle { assertEquals(listOf("close"), actions) }
     }
 
     @Test

@@ -8,4 +8,6 @@
     <string name="hestia_pairing_update_required">Оновіть Hestia, щоб створити пару з цим пристроєм.</string>
     <string name="hestia_pairing_device_limit_owner">У Hestia вже сполучено 5 пристроїв. Видаліть один зі списку пристроїв у Hestia.</string>
     <string name="hestia_pairing_device_limit_delegate">У Hestia вже сполучено 5 пристроїв. Попросіть власника книги обліку видалити один із них.</string>
+    <string name="hestia_pairing_sign_in_required">Потрібен вхід</string>
+    <string name="hestia_pairing_reset_confirmation">Можливо, цей пристрій уже додано до Hestia. Перш ніж знову створювати пару, видаліть його зі списку пристроїв у Hestia або залиште його там.</string>
 </resources>

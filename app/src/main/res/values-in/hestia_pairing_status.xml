@@ -8,4 +8,6 @@
     <string name="hestia_pairing_update_required">Perbarui Hestia untuk memasangkan perangkat ini.</string>
     <string name="hestia_pairing_device_limit_owner">Sudah ada 5 perangkat yang dipasangkan di Hestia. Hapus salah satunya dari daftar perangkat Hestia.</string>
     <string name="hestia_pairing_device_limit_delegate">Sudah ada 5 perangkat yang dipasangkan di Hestia. Minta pemilik buku besar untuk menghapus salah satunya.</string>
+    <string name="hestia_pairing_sign_in_required">Perlu masuk</string>
+    <string name="hestia_pairing_reset_confirmation">Pemasangan mungkin sudah menambahkan perangkat ini ke Hestia. Hapus dari daftar perangkat Hestia, atau biarkan di sana, sebelum memasangkan lagi.</string>
 </resources>

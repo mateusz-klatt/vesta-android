@@ -8,4 +8,6 @@
     <string name="hestia_pairing_update_required">এই ডিভাইস পেয়ার করতে Hestia আপডেট করুন।</string>
     <string name="hestia_pairing_device_limit_owner">Hestia-তে ইতিমধ্যে ৫টি ডিভাইস পেয়ার করা আছে। Hestia-র ডিভাইস তালিকা থেকে একটি সরান।</string>
     <string name="hestia_pairing_device_limit_delegate">Hestia-তে ইতিমধ্যে ৫টি ডিভাইস পেয়ার করা আছে। হিসাবখাতার মালিককে একটি সরাতে বলুন।</string>
+    <string name="hestia_pairing_sign_in_required">সাইন ইন করা প্রয়োজন</string>
+    <string name="hestia_pairing_reset_confirmation">পেয়ারিং হয়তো এই ডিভাইসটি ইতিমধ্যে Hestia-তে যোগ করেছে। আবার পেয়ার করার আগে Hestia-র ডিভাইস তালিকা থেকে এটি সরান, অথবা সেখানে রেখে দিন।</string>
 </resources>

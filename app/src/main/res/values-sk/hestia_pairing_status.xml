@@ -8,4 +8,6 @@
     <string name="hestia_pairing_update_required">Ak chcete spárovať toto zariadenie, aktualizujte Hestiu.</string>
     <string name="hestia_pairing_device_limit_owner">Hestia už má 5 spárovaných zariadení. Odstráňte jedno zo zoznamu zariadení v Hestii.</string>
     <string name="hestia_pairing_device_limit_delegate">Hestia už má 5 spárovaných zariadení. Požiadajte vlastníka účtovnej knihy, aby jedno odstránil.</string>
+    <string name="hestia_pairing_sign_in_required">Vyžaduje sa prihlásenie</string>
+    <string name="hestia_pairing_reset_confirmation">Párovanie už možno pridalo toto zariadenie do Hestie. Pred ďalším párovaním ho odstráňte zo zoznamu zariadení v Hestii alebo ho tam ponechajte.</string>
 </resources>

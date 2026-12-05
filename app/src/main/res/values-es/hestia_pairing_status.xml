@@ -8,4 +8,6 @@
     <string name="hestia_pairing_update_required">Actualiza Hestia para enlazar este dispositivo.</string>
     <string name="hestia_pairing_device_limit_owner">Hestia ya tiene 5 dispositivos vinculados. Elimina uno de la lista de dispositivos de Hestia.</string>
     <string name="hestia_pairing_device_limit_delegate">Hestia ya tiene 5 dispositivos vinculados. Pide al propietario del libro de cuentas que elimine uno.</string>
+    <string name="hestia_pairing_sign_in_required">Se requiere iniciar sesión</string>
+    <string name="hestia_pairing_reset_confirmation">Puede que el enlace ya haya añadido este dispositivo a Hestia. Quítalo de la lista de dispositivos de Hestia o mantenlo ahí antes de volver a enlazar.</string>
 </resources>

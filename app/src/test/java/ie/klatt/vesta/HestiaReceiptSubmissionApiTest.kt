@@ -13,6 +13,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
@@ -88,6 +89,30 @@ class HestiaReceiptSubmissionApiTest {
         assertEquals(JsonNull, sentLine["ptu_code"])
         assertEquals(JsonPrimitive("paste"), requests[2].jsonBody()["source_kind"])
         assertEquals(json("""{"receipt_id":"$receiptId","expected_version":1}"""), requests[3].jsonBody())
+    }
+
+    @Test
+    fun onlyACodedDeviceTokenDenialAsksToPairAgainThroughTheRealTransport() = runBlocking {
+        val replies = listOf(
+            """{"ok":false,"error":"device_token_expired"}""" to true,
+            """{"ok":false,"error":"device_token_revoked"}""" to true,
+            """{"ok":false,"error":"device_token_invalid"}""" to true,
+            """{"ok":false,"error":"auth_required"}""" to false,
+            """{"error":{"code":"device_token_revoked"}}""" to false,
+            "" to false,
+        )
+        for ((payload, pairing) in replies) {
+            val client = HttpsHestiaTransport.defaultClient.newBuilder().addInterceptor { chain ->
+                Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(401)
+                    .message("Unauthorized")
+                    .body(payload.toResponseBody("application/json".toMediaType())).build()
+            }.build()
+            val failure = runCatching {
+                api(HttpsHestiaTransport(client)).parseText("Fixture receipt", HestiaReceiptTextSource.Paste)
+            }.exceptionOrNull() as HestiaReceiptWriteFailure
+            assertEquals(401, failure.status)
+            assertEquals(payload, pairing, failure.requiresPairing)
+        }
     }
 
     @Test

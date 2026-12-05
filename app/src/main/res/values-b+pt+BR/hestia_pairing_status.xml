@@ -8,4 +8,6 @@
     <string name="hestia_pairing_update_required">Atualize a Hestia para emparelhar este dispositivo.</string>
     <string name="hestia_pairing_device_limit_owner">Já há 5 dispositivos emparelhados na Hestia. Remova um da lista de dispositivos da Hestia.</string>
     <string name="hestia_pairing_device_limit_delegate">Já há 5 dispositivos emparelhados na Hestia. Peça ao proprietário do livro de contas que remova um deles.</string>
+    <string name="hestia_pairing_sign_in_required">É necessário entrar</string>
+    <string name="hestia_pairing_reset_confirmation">O emparelhamento pode já ter adicionado este dispositivo à Hestia. Remova-o da lista de dispositivos da Hestia, ou mantenha-o lá, antes de emparelhar novamente.</string>
 </resources>

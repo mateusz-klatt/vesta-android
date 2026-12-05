@@ -8,4 +8,6 @@
     <string name="hestia_pairing_update_required">Թարմացրեք Hestia-ն՝ այս սարքը զուգակցելու համար։</string>
     <string name="hestia_pairing_device_limit_owner">Hestia-ում արդեն զուգակցված է 5 սարք։ Մեկը հեռացրեք Hestia-ի սարքերի ցանկից։</string>
     <string name="hestia_pairing_device_limit_delegate">Hestia-ում արդեն զուգակցված է 5 սարք։ Խնդրեք հաշվեմատյանի սեփականատիրոջը հեռացնել դրանցից մեկը։</string>
+    <string name="hestia_pairing_sign_in_required">Մուտք գործելը պարտադիր է։</string>
+    <string name="hestia_pairing_reset_confirmation">Զուգակցումը գուցե արդեն ավելացրել է այս սարքը Hestia-ում։ Նորից զուգակցելուց առաջ հեռացրեք այն Hestia-ի սարքերի ցանկից կամ թողեք այնտեղ։</string>
 </resources>

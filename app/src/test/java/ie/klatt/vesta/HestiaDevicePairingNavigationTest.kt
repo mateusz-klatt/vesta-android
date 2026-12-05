@@ -212,6 +212,32 @@ class HestiaDevicePairingNavigationTest {
     private var disableReceiptsOnDetail = false
     private var legacyServer = false
     private var rejectDevice = false
+    private var capabilitiesDenial: Int? = null
+
+    @Test
+    fun capabilityDenialOnScreenEntryKeepsThePairingScreenWithRecovery() {
+        val viewModel = showHome()
+        awaitAction("Pair device")
+        compose.runOnIdle { capabilitiesDenial = 403 }
+        compose.onNodeWithContentDescription("Pair device").performClick()
+        awaitText("You don’t have permission to use this feature.")
+        compose.onNode(hasText("Pair device") and hasClickAction()).assertDoesNotExist()
+        compose.runOnIdle { assertTrue(viewModel.devicePairingScreen.value) }
+        compose.onNodeWithText("Cancel").performClick()
+
+        compose.runOnIdle {
+            capabilitiesDenial = 401
+            viewModel.openDevicePairingScreen()
+        }
+        awaitText("Sign-in required")
+        compose.runOnIdle { assertTrue(viewModel.devicePairingScreen.value) }
+        compose.onNodeWithText("Sign in").performClick()
+        compose.onNodeWithText("Username").assertIsDisplayed()
+        compose.runOnIdle {
+            assertFalse(viewModel.devicePairingScreen.value)
+            assertFalse(requests.any { it.path == Exchange })
+        }
+    }
     private lateinit var storage: HestiaDeviceCredentialStore
 
     @Test
@@ -298,7 +324,7 @@ class HestiaDevicePairingNavigationTest {
             } else {
                 HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange"]}""")
             }
-            "/api/me/capabilities" -> HestiaResponse(200, """
+            "/api/me/capabilities" -> capabilitiesDenial?.let { HestiaResponse(it) } ?: HestiaResponse(200, """
                 {"user":"$Actor","own_budget":null,"delegated_receipts":
                    {"can_use":true,"permissions":$grants}}
             """.trimIndent())
@@ -308,7 +334,7 @@ class HestiaDevicePairingNavigationTest {
                    "expires_at":"2099-01-02T00:00:00Z"}
             """.trimIndent())
             Revoke, "/api/logout" -> HestiaResponse(200, """{"ok":true}""")
-            ParseReceipt -> if (rejectDevice) HestiaResponse(401) else HestiaResponse(200, """
+            ParseReceipt -> if (rejectDevice) HestiaResponse(401, """{"ok":false,"error":"device_token_revoked"}""") else HestiaResponse(200, """
                 {"receipt_id":"$ReceiptId","version":1,"draft":{"receipt_id":"$ReceiptId","version":1,
                  "status":"draft","raw_shop_name":"Fixture receipt shop","receipt_date":"2030-01-03",
                  "total_amount":"4.50","currency":"PLN","receipt_kind":"purchase","payment_method":"cash",

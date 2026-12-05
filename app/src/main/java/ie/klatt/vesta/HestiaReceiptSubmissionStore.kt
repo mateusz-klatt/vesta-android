@@ -233,8 +233,8 @@ internal class HestiaReceiptSubmissionStore(
             throw error
         } catch (error: HestiaReceiptWriteFailure) {
             when {
-                error.status == 401 -> stop(R.string.hestia_submission_access, requiresPairing = true)
-                error.status == 403 -> stop(R.string.hestia_submission_access)
+                error.status == 401 || error.status == 403 ->
+                    stop(R.string.hestia_submission_access, requiresPairing = error.requiresPairing)
                 kind == WriteKind.Read && error.status !in DefiniteRejections ->
                     stop(R.string.hestia_submission_draft_uncertain)
                 kind == WriteKind.Save && error.status !in DefiniteRejections ->

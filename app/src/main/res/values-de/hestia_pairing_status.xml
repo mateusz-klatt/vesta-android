@@ -8,4 +8,6 @@
     <string name="hestia_pairing_update_required">Aktualisiere Hestia, um dieses Gerät zu koppeln.</string>
     <string name="hestia_pairing_device_limit_owner">In Hestia sind bereits 5 Geräte gekoppelt. Entferne eines aus der Geräteliste in Hestia.</string>
     <string name="hestia_pairing_device_limit_delegate">In Hestia sind bereits 5 Geräte gekoppelt. Bitte die Person, der das Haushaltsbuch gehört, eines zu entfernen.</string>
+    <string name="hestia_pairing_sign_in_required">Anmeldung erforderlich</string>
+    <string name="hestia_pairing_reset_confirmation">Die Kopplung hat dieses Gerät möglicherweise schon zu Hestia hinzugefügt. Entferne es aus der Geräteliste in Hestia oder behalte es dort, bevor du erneut koppelst.</string>
 </resources>

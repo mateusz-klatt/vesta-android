@@ -220,7 +220,8 @@ class HestiaDevicePairingControllerTest {
         expired.controller.pair()
         runCurrent()
         assertEquals(listOf(ExchangePath), expired.posts.map { it.path })
-        assertEquals(HestiaPairingAttemptRead.Missing, expired.attempts.read(Origin, Actor))
+        // A bare 401 does not prove that nothing was minted, so its marker stays for a confirmed reset.
+        assertTrue(expired.attempts.read(Origin, Actor) is HestiaPairingAttemptRead.Pending)
 
         val conflict = Fixture(backgroundScope, exchange = { HestiaResponse(409) })
         conflict.bindReady()
@@ -230,6 +231,73 @@ class HestiaDevicePairingControllerTest {
         runCurrent()
         assertEquals(listOf(ExchangePath), conflict.posts.map { it.path })
         assertFalse(conflict.current.canPair)
+    }
+
+    @Test
+    fun genericClientErrorsKeepTheMarkerBecauseTheirProvenanceIsUnknown() = runTest {
+        for (status in listOf(400, 403, 404, 413)) {
+            val fixture = Fixture(backgroundScope, exchange = { HestiaResponse(status) })
+            fixture.bindReady()
+            fixture.controller.pair()
+            fixture.await { it.problem == HestiaDevicePairingProblem.ExchangeUncertain && it.ui?.isBusy == false }
+            assertTrue(fixture.attempts.read(Origin, Actor) is HestiaPairingAttemptRead.Pending)
+            assertFalse(fixture.current.canPair)
+            assertTrue(fixture.current.canResetAttempt)
+            fixture.controller.pair()
+            runCurrent()
+            assertEquals(listOf(ExchangePath), fixture.posts.map { it.path })
+        }
+    }
+
+    @Test
+    fun lostReplyAfterTheServerMintedKeepsTheMarkerAcrossRefreshAndRestart() = runTest {
+        var minted = 0
+        val fixture = Fixture(backgroundScope, exchange = {
+            // Hestia committed a new slot, but the reply never reached this device.
+            minted++
+            throw HestiaFailure(HestiaFailureKind.Network)
+        })
+        fixture.bindReady()
+        fixture.controller.pair()
+        fixture.await { it.problem == HestiaDevicePairingProblem.ExchangeUncertain && it.ui?.isBusy == false }
+        assertEquals(1, minted)
+        assertEquals(HestiaDeviceCredentialRead.Missing, fixture.store.read(Origin, Actor))
+        val marker = (fixture.attempts.read(Origin, Actor) as HestiaPairingAttemptRead.Pending).attempt
+
+        fixture.controller.refresh()
+        fixture.await { it.problem == HestiaDevicePairingProblem.ExchangeUncertain }
+        val restarted = fixture.newController(backgroundScope)
+        restarted.bind(Session)
+        val state = restarted.state.first { it.problem == HestiaDevicePairingProblem.ExchangeUncertain }
+        assertFalse(state.canPair)
+        restarted.pair()
+        runCurrent()
+        assertEquals(1, minted)
+        assertEquals(marker, (fixture.attempts.read(Origin, Actor) as HestiaPairingAttemptRead.Pending).attempt)
+
+        // Only the user's confirmation that the leftover slot was removed or kept drops the marker.
+        restarted.resetUncertainPairingAfterConfirmation()
+        restarted.state.first { it.canPair }
+        assertEquals(HestiaPairingAttemptRead.Missing, fixture.attempts.read(Origin, Actor))
+    }
+
+    @Test
+    fun capabilityDenialIsReportedInsteadOfLookingUnavailable() = runTest {
+        for ((status, denial) in listOf(
+            401 to HestiaDevicePairingDenial.SignInRequired,
+            403 to HestiaDevicePairingDenial.Forbidden,
+        )) {
+            val fixture = Fixture(backgroundScope, capabilitiesReply = { HestiaResponse(status) })
+            fixture.controller.bind(Session)
+            fixture.await { !it.isChecking }
+            assertEquals(denial, fixture.current.denial)
+            assertNull(fixture.current.ui)
+            assertFalse(fixture.current.canPair)
+            assertFalse(fixture.current.requiresUpdate)
+            fixture.controller.pair()
+            runCurrent()
+            assertTrue(fixture.posts.isEmpty())
+        }
     }
 
     @Test
@@ -681,6 +749,7 @@ class HestiaDevicePairingControllerTest {
         var receiptPermissions: List<String> = listOf(ReceiptAdd),
         var permitsBudget: Boolean = false,
         var delegatedReceipts: List<String> = emptyList(),
+        var capabilitiesReply: (() -> HestiaResponse)? = null,
         features: suspend (HestiaRequest) -> HestiaResponse = { Modern },
         exchange: suspend (HestiaRequest) -> HestiaResponse = { exchangeReply() },
         revoke: suspend (HestiaRequest) -> HestiaResponse = { Revoked },
@@ -696,7 +765,8 @@ class HestiaDevicePairingControllerTest {
                 requests += request
                 when (request.path) {
                     FeaturesPath -> features(request)
-                    CapabilitiesPath -> capabilities(permitsReceipts, receiptPermissions, permitsBudget, delegatedReceipts)
+                    CapabilitiesPath -> capabilitiesReply?.invoke()
+                        ?: capabilities(permitsReceipts, receiptPermissions, permitsBudget, delegatedReceipts)
                     ExchangePath -> exchange(request)
                     RevokePath -> revoke(request).also { revoked.complete(Unit) }
                     else -> error("Unexpected request")

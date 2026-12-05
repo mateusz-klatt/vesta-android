@@ -8,4 +8,6 @@
     <string name="hestia_pairing_update_required">Ažurirajte Hestiju da biste uparili ovaj uređaj.</string>
     <string name="hestia_pairing_device_limit_owner">Hestia već ima 5 uparenih uređaja. Uklonite jedan sa liste uređaja u Hestiji.</string>
     <string name="hestia_pairing_device_limit_delegate">Hestia već ima 5 uparenih uređaja. Zamolite vlasnika glavne knjige da ukloni jedan.</string>
+    <string name="hestia_pairing_sign_in_required">Potrebna je prijava</string>
+    <string name="hestia_pairing_reset_confirmation">Uparivanje je možda već dodalo ovaj uređaj u Hestiju. Pre ponovnog uparivanja uklonite ga sa liste uređaja u Hestiji ili ga tamo zadržite.</string>
 </resources>

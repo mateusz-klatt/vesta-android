@@ -8,4 +8,6 @@
     <string name="hestia_pairing_update_required">Az eszköz párosításához frissítse a Hestiát.</string>
     <string name="hestia_pairing_device_limit_owner">A Hestiához már 5 eszköz van párosítva. Távolíts el egyet a Hestia eszközlistájáról.</string>
     <string name="hestia_pairing_device_limit_delegate">A Hestiához már 5 eszköz van párosítva. Kérd meg a főkönyv tulajdonosát, hogy távolítson el egyet.</string>
+    <string name="hestia_pairing_sign_in_required">Bejelentkezés szükséges</string>
+    <string name="hestia_pairing_reset_confirmation">Lehet, hogy a párosítás már hozzáadta ezt az eszközt a Hestiához. Az újabb párosítás előtt távolítsa el a Hestia eszközlistájáról, vagy hagyja ott.</string>
 </resources>

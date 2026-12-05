@@ -8,4 +8,6 @@
     <string name="hestia_pairing_update_required">Nuashonraigh Hestia chun an gléas seo a phéireáil.</string>
     <string name="hestia_pairing_device_limit_owner">Tá 5 ghléas péireáilte le Hestia cheana féin. Bain ceann díobh de liosta gléasanna Hestia.</string>
     <string name="hestia_pairing_device_limit_delegate">Tá 5 ghléas péireáilte le Hestia cheana féin. Iarr ar úinéir an mhórleabhair ceann díobh a bhaint.</string>
+    <string name="hestia_pairing_sign_in_required">Tá síniú isteach de dhíth</string>
+    <string name="hestia_pairing_reset_confirmation">Seans gur chuir an phéireáil an gléas seo le Hestia cheana féin. Bain é de liosta gléasanna Hestia, nó coinnigh ann é, sula bpéireálann tú arís.</string>
 </resources>

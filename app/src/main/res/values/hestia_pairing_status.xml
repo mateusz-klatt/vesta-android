@@ -8,4 +8,6 @@
     <string name="hestia_pairing_update_required">Update Hestia to pair this device.</string>
     <string name="hestia_pairing_device_limit_owner">Hestia already has 5 paired devices. Remove one in Hestia’s device list.</string>
     <string name="hestia_pairing_device_limit_delegate">Hestia already has 5 paired devices. Ask the ledger owner to remove one.</string>
+    <string name="hestia_pairing_sign_in_required">Sign-in required</string>
+    <string name="hestia_pairing_reset_confirmation">Pairing may already have added this device to Hestia. Remove it from Hestia’s device list, or keep it there, before you pair again.</string>
 </resources>

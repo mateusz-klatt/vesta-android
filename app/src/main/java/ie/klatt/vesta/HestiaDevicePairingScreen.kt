@@ -58,11 +58,13 @@ internal fun HestiaDevicePairingScreen(
     // Like iOS, close once a pairing this screen started has completed.
     var requested by rememberSaveable { mutableStateOf(false) }
     var confirmUnpair by rememberSaveable(ui?.accessGeneration, status) { mutableStateOf(false) }
+    var confirmReset by rememberSaveable(ui?.accessGeneration, status, state.canResetAttempt) { mutableStateOf(false) }
     LaunchedEffect(requested, status, busy) {
         if (requested && !busy && status == HestiaDevicePairingStatus.Paired) onClose()
     }
-    // Access was withdrawn, or the server could not be checked: there is nothing left to pair here.
-    val gone = ui == null && !state.isChecking && !state.requiresUpdate
+    // Pairing is unavailable without a reason to show (no grant, or the server could not be checked).
+    // A denial stays on screen so the user can sign in or see why pairing is off.
+    val gone = ui == null && !state.isChecking && !state.requiresUpdate && state.denial == null
     LaunchedEffect(gone) {
         if (gone) onClose()
     }
@@ -89,6 +91,11 @@ internal fun HestiaDevicePairingScreen(
             ) {
                 if (state.requiresUpdate) {
                     PairingNotice(R.string.hestia_pairing_update_required)
+                } else if (state.denial == HestiaDevicePairingDenial.SignInRequired) {
+                    PairingNotice(R.string.hestia_pairing_sign_in_required)
+                    Button(onClick = onSignInAgain) { Text(stringResource(R.string.hestia_sign_in)) }
+                } else if (state.denial == HestiaDevicePairingDenial.Forbidden) {
+                    PairingNotice(R.string.hestia_control_forbidden)
                 } else if (ui == null) {
                     CircularProgressIndicator()
                 } else {
@@ -116,7 +123,7 @@ internal fun HestiaDevicePairingScreen(
                         }
                     }
                     if (state.canResetAttempt) {
-                        TextButton(onClick = onResetAttempt, enabled = !busy) {
+                        TextButton(onClick = { confirmReset = true }, enabled = !busy) {
                             Text(stringResource(R.string.hestia_pairing_checked_devices))
                         }
                     }
@@ -126,6 +133,16 @@ internal fun HestiaDevicePairingScreen(
         }
     }
 
+    if (confirmReset && state.canResetAttempt) {
+        HestiaResetAttemptConfirmation(
+            busy = busy,
+            onDismiss = { confirmReset = false },
+            onConfirm = {
+                confirmReset = false
+                onResetAttempt()
+            },
+        )
+    }
     if (confirmUnpair && ui != null) {
         HestiaUnpairConfirmation(
             title = if (ui.budgetOnly) R.string.hestia_budget_title else R.string.hestia_pairing_receipts,

@@ -8,4 +8,6 @@
     <string name="hestia_pairing_update_required">ဤစက်ကို တွဲချိတ်ရန် Hestia ကို အပ်ဒိတ်လုပ်ပါ။</string>
     <string name="hestia_pairing_device_limit_owner">Hestia တွင် ချိတ်ဆက်ထားသော စက် ၅ လုံး ရှိပြီးသားဖြစ်သည်။ Hestia ၏ စက်စာရင်းမှ တစ်လုံးကို ဖယ်ရှားပါ။</string>
     <string name="hestia_pairing_device_limit_delegate">Hestia တွင် ချိတ်ဆက်ထားသော စက် ၅ လုံး ရှိပြီးသားဖြစ်သည်။ စာရင်းစာအုပ်ပိုင်ရှင်ကို တစ်လုံး ဖယ်ရှားပေးရန် တောင်းဆိုပါ။</string>
+    <string name="hestia_pairing_sign_in_required">ဝင်ရောက်ရန် လိုအပ်သည်။</string>
+    <string name="hestia_pairing_reset_confirmation">တွဲချိတ်မှုက ဤစက်ကို Hestia ထဲသို့ ထည့်ပြီးဖြစ်နိုင်သည်။ ထပ်မံတွဲချိတ်ခြင်းမပြုမီ Hestia ၏ စက်စာရင်းမှ ဖယ်ရှားပါ သို့မဟုတ် ထိုတွင် ထားရှိပါ။</string>
 </resources>

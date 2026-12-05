@@ -79,6 +79,7 @@ internal fun HestiaDevicePairingSection(
     }
     // Discard confirmation from any previous account, permission set, or status.
     var confirmUnpair by remember(ui.accessGeneration, ui.status, ui.needsSignIn) { mutableStateOf(false) }
+    var confirmReset by remember(ui.accessGeneration, ui.status, onResetAttempt != null) { mutableStateOf(false) }
 
     Column(modifier.fillMaxWidth()) {
         Text(
@@ -121,7 +122,7 @@ internal fun HestiaDevicePairingSection(
         }
         if (onResetAttempt != null) {
             TextButton(
-                onClick = onResetAttempt,
+                onClick = { confirmReset = true },
                 modifier = Modifier.padding(horizontal = 16.dp),
                 enabled = !ui.isBusy,
             ) {
@@ -142,6 +143,16 @@ internal fun HestiaDevicePairingSection(
         }
     }
 
+    if (confirmReset && onResetAttempt != null) {
+        HestiaResetAttemptConfirmation(
+            busy = ui.isBusy,
+            onDismiss = { confirmReset = false },
+            onConfirm = {
+                confirmReset = false
+                onResetAttempt()
+            },
+        )
+    }
     if (confirmUnpair) {
         HestiaUnpairConfirmation(
             title = title,
@@ -165,6 +176,26 @@ internal fun HestiaUnpairButton(enabled: Boolean, onClick: () -> Unit) {
     ) {
         Text(stringResource(R.string.hestia_pairing_unpair_device))
     }
+}
+
+/**
+ * An uncertain pairing may have left an active device in Hestia whose reply never arrived. The marker is
+ * dropped only after the user confirms that device was removed from Hestia's list or is kept on purpose.
+ */
+@Composable
+internal fun HestiaResetAttemptConfirmation(busy: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        text = { Text(stringResource(R.string.hestia_pairing_reset_confirmation)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm, enabled = !busy) {
+                Text(stringResource(R.string.hestia_pairing_checked_devices))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.hestia_pairing_cancel)) }
+        },
+    )
 }
 
 /** Unpairing revokes this device's credential on Hestia, so it is always confirmed first. */

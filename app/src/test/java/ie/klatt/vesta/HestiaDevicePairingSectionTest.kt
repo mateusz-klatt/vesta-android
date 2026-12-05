@@ -105,6 +105,29 @@ class HestiaDevicePairingSectionTest {
         compose.onNodeWithText("Unpair device").assertIsDisplayed()
     }
 
+    @Test
+    fun resetOfAnUncertainPairingNeedsAnExplicitConfirmation() {
+        state.value = HestiaDevicePairingUi(HestiaDevicePairingStatus.NotPaired)
+        compose.setContent {
+            MaterialTheme {
+                HestiaDevicePairingSection(
+                    state = state.value,
+                    onPair = { actions += "pair" },
+                    onUnpair = { actions += "unpair" },
+                    onSignInAgain = { actions += "sign in" },
+                    onResetAttempt = { actions += "reset" },
+                )
+            }
+        }
+        compose.onNodeWithText("I checked paired devices").performClick()
+        compose.runOnIdle { assertEquals(emptyList<String>(), actions) }
+        confirmation("Cancel").performClick()
+        compose.runOnIdle { assertEquals(emptyList<String>(), actions) }
+        compose.onNodeWithText("I checked paired devices").performClick()
+        confirmation("I checked paired devices").performClick()
+        compose.runOnIdle { assertEquals(listOf("reset"), actions) }
+    }
+
     private fun confirmation(label: String) = compose.onNode(hasText(label) and hasAnyAncestor(isDialog()))
 
     private fun show(initial: HestiaDevicePairingUi? = null, requiresUpdate: Boolean = false) {

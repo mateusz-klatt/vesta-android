@@ -8,4 +8,6 @@
     <string name="hestia_pairing_update_required">Päivitä Hestia muodostaaksesi laiteparin tämän laitteen kanssa.</string>
     <string name="hestia_pairing_device_limit_owner">Hestiassa on jo 5 liitettyä laitetta. Poista yksi Hestian laiteluettelosta.</string>
     <string name="hestia_pairing_device_limit_delegate">Hestiassa on jo 5 liitettyä laitetta. Pyydä tilikirjan omistajaa poistamaan yksi.</string>
+    <string name="hestia_pairing_sign_in_required">Sisäänkirjautuminen vaaditaan</string>
+    <string name="hestia_pairing_reset_confirmation">Laiteparin muodostus on ehkä jo lisännyt tämän laitteen Hestiaan. Poista se Hestian laiteluettelosta tai pidä se siellä, ennen kuin muodostat laiteparin uudelleen.</string>
 </resources>

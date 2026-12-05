@@ -8,4 +8,6 @@
     <string name="hestia_pairing_update_required">อัปเดต Hestia เพื่อจับคู่อุปกรณ์นี้</string>
     <string name="hestia_pairing_device_limit_owner">Hestia มีอุปกรณ์ที่จับคู่แล้ว 5 เครื่อง ให้นำออกหนึ่งเครื่องจากรายการอุปกรณ์ใน Hestia</string>
     <string name="hestia_pairing_device_limit_delegate">Hestia มีอุปกรณ์ที่จับคู่แล้ว 5 เครื่อง ขอให้เจ้าของสมุดบัญชีนำออกหนึ่งเครื่อง</string>
+    <string name="hestia_pairing_sign_in_required">ต้องลงชื่อเข้าใช้</string>
+    <string name="hestia_pairing_reset_confirmation">การจับคู่อาจเพิ่มอุปกรณ์นี้ลงใน Hestia แล้ว ให้นำออกจากรายการอุปกรณ์ของ Hestia หรือเก็บไว้ที่นั่น ก่อนจับคู่อีกครั้ง</string>
 </resources>

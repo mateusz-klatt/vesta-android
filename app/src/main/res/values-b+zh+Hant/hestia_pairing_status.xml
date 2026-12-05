@@ -8,4 +8,6 @@
     <string name="hestia_pairing_update_required">請更新 Hestia 以配對此裝置。</string>
     <string name="hestia_pairing_device_limit_owner">Hestia 已配對 5 部裝置。請在 Hestia 的裝置清單中移除一部。</string>
     <string name="hestia_pairing_device_limit_delegate">Hestia 已配對 5 部裝置。請洽帳本擁有者移除一部。</string>
+    <string name="hestia_pairing_sign_in_required">需要登入</string>
+    <string name="hestia_pairing_reset_confirmation">配對可能已將此裝置加入 Hestia。再次配對前，請將其從 Hestia 的裝置清單中移除，或保留在那裡。</string>
 </resources>

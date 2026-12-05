@@ -8,4 +8,6 @@
     <string name="hestia_pairing_update_required">इस डिवाइस को पेयर करने के लिए Hestia अपडेट करें।</string>
     <string name="hestia_pairing_device_limit_owner">Hestia से पहले ही 5 डिवाइस पेयर हैं। Hestia की डिवाइस सूची से एक हटाएँ।</string>
     <string name="hestia_pairing_device_limit_delegate">Hestia से पहले ही 5 डिवाइस पेयर हैं। खाता-बही के मालिक से एक हटाने को कहें।</string>
+    <string name="hestia_pairing_sign_in_required">साइन इन करना आवश्यक है</string>
+    <string name="hestia_pairing_reset_confirmation">पेयरिंग ने शायद इस डिवाइस को पहले ही Hestia में जोड़ दिया है। फिर से पेयर करने से पहले इसे Hestia की डिवाइस सूची से हटाएँ, या वहीं रहने दें।</string>
 </resources>

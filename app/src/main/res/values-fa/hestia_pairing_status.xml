@@ -8,4 +8,6 @@
     <string name="hestia_pairing_update_required">برای جفت‌سازی این دستگاه، Hestia را به‌روزرسانی کنید.</string>
     <string name="hestia_pairing_device_limit_owner">در Hestia از قبل ۵ دستگاه جفت شده‌اند. یکی را از فهرست دستگاه‌های Hestia حذف کنید.</string>
     <string name="hestia_pairing_device_limit_delegate">در Hestia از قبل ۵ دستگاه جفت شده‌اند. از مالک دفتر حساب بخواهید یکی را حذف کند.</string>
+    <string name="hestia_pairing_sign_in_required">ورود لازم است</string>
+    <string name="hestia_pairing_reset_confirmation">ممکن است جفت‌سازی این دستگاه را از قبل به Hestia افزوده باشد. پیش از جفت‌سازی دوباره، آن را از فهرست دستگاه‌های Hestia حذف کنید یا همان‌جا نگه دارید.</string>
 </resources>

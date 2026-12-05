@@ -95,7 +95,9 @@ class HestiaReceiptSubmissionScreenTest {
 
     @Test
     fun rejectedDeviceCredentialOffersPairAgainOnlyWhenTheHostCanPair() {
-        val fixture = ReceiptSubmissionFixture(requestScope) { action -> if (action == "parse-text") HestiaResponse(401) else null }
+        val fixture = ReceiptSubmissionFixture(requestScope) { action ->
+            if (action == "parse-text") HestiaResponse(401, RevokedDevice) else null
+        }
         var pairAgain = 0
         val host = mutableStateOf(true)
         compose.setContent {
@@ -115,6 +117,17 @@ class HestiaReceiptSubmissionScreenTest {
             assertEquals(1, pairAgain)
             host.value = false
         }
+        compose.onNodeWithText("Pair again").assertDoesNotExist()
+    }
+
+    @Test
+    fun bareUnauthorizedReplyShowsTheGenericErrorWithoutPairAgain() {
+        val fixture = ReceiptSubmissionFixture(requestScope) { action -> if (action == "parse-text") HestiaResponse(401) else null }
+        compose.setContent {
+            MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = {}, onPairAgain = {}) }
+        }
+        compose.onNodeWithText("Read receipt").performClick()
+        compose.onNodeWithText("You don’t have permission to use this feature.").assertIsDisplayed()
         compose.onNodeWithText("Pair again").assertDoesNotExist()
     }
 
@@ -227,8 +240,17 @@ class HestiaReceiptSubmissionScreenTest {
 class HestiaReceiptSubmissionStoreTest {
     @Test
     fun onlyAnUnauthorizedDeviceRequiresPairingAgain() = runTest {
-        for ((status, pairing) in listOf(401 to true, 403 to false, 400 to false)) {
-            val fixture = ReceiptSubmissionFixture(this) { action -> if (action == "parse-text") HestiaResponse(status) else null }
+        val outcomes = listOf(
+            HestiaResponse(401, RevokedDevice) to true,
+            HestiaResponse(401, """{"ok":false,"error":"device_token_expired"}""") to true,
+            HestiaResponse(401, """{"ok":false,"error":"device_token_invalid"}""") to true,
+            HestiaResponse(401) to false,
+            HestiaResponse(401, """{"ok":false,"error":"auth_required"}""") to false,
+            HestiaResponse(403, RevokedDevice) to false,
+            HestiaResponse(400) to false,
+        )
+        for ((reply, pairing) in outcomes) {
+            val fixture = ReceiptSubmissionFixture(this) { action -> if (action == "parse-text") reply else null }
             fixture.store.readText().join()
             assertEquals(pairing, fixture.store.ui.value.requiresPairing)
         }
@@ -664,6 +686,7 @@ private class ReceiptSubmissionFixture(
 }
 
 private const val ReceiptAddGrant = "budget.receipts.add"
+private const val RevokedDevice = """{"ok":false,"error":"device_token_revoked"}"""
 private const val ReceiptMatchGrant = "budget.receipts.match"
 private val MatchGrants = listOf(ReceiptAddGrant, ReceiptMatchGrant)
 private const val KnownSource = "\"source_kind\":\"local_ocr\","

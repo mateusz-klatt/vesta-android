@@ -89,6 +89,8 @@ internal class HttpsHestiaTransport(
             request.body != null
         val captureReceiptDeleteError = receiptWrite && request.path == "/api/budget/receipts/delete"
         val captureReceiptConfirmError = receiptWrite && request.path == "/api/budget/receipts/confirm"
+        // A device-token denial names its cause, which decides whether pairing again can help.
+        val captureReceiptWriteDenial = receiptWrite && request.path in ReceiptWritePaths
         val captureBudgetCursorError = request.method == "GET" && request.path == BudgetTransactionsPath &&
             request.bearerToken != null && request.contractVersion != null && !request.query["cursor"].isNullOrEmpty()
         // Only the device-limit conflict is read from a native exchange error; nothing else in it is used.
@@ -98,9 +100,10 @@ internal class HttpsHestiaTransport(
             captureDenial -> DeviceRevocationErrors
             captureExchangeError -> DeviceExchangeErrors
             captureReceiptReadError -> ReceiptReadErrors
-            captureReceiptDeleteError -> ReceiptDeleteErrors
-            captureReceiptConfirmError -> ReceiptConfirmErrors
+            captureReceiptDeleteError -> ReceiptDeleteErrors + HttpURLConnection.HTTP_UNAUTHORIZED
+            captureReceiptConfirmError -> ReceiptConfirmErrors + HttpURLConnection.HTTP_UNAUTHORIZED
             captureBudgetCursorError -> BudgetCursorErrors
+            captureReceiptWriteDenial -> setOf(HttpURLConnection.HTTP_UNAUTHORIZED)
             else -> emptySet()
         }
         return try {
@@ -213,6 +216,9 @@ internal class HttpsHestiaTransport(
         private val ReceiptReadErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_NOT_FOUND)
         private val ReceiptDeleteErrors = setOf(HttpURLConnection.HTTP_NOT_FOUND)
         private val ReceiptConfirmErrors = setOf(HttpURLConnection.HTTP_CONFLICT)
+        private val ReceiptWritePaths = setOf(
+            "/api/budget/receipts/parse-text", "/api/budget/receipts/confirm", "/api/budget/receipts/delete",
+        )
         private val BudgetCursorErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_CONFLICT)
         private val JsonMediaType = "application/json".toMediaType()
         private val EmptyRequestBody = OneShotBody(ByteArray(0), null)

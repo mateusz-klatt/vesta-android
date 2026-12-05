@@ -8,4 +8,6 @@
     <string name="hestia_pairing_update_required">حدّث Hestia لإقران هذا الجهاز.</string>
     <string name="hestia_pairing_device_limit_owner">لدى Hestia بالفعل 5 أجهزة مقترنة. أزل أحدها من قائمة الأجهزة في Hestia.</string>
     <string name="hestia_pairing_device_limit_delegate">لدى Hestia بالفعل 5 أجهزة مقترنة. اطلب من مالك دفتر الحسابات إزالة أحدها.</string>
+    <string name="hestia_pairing_sign_in_required">تسجيل الدخول مطلوب</string>
+    <string name="hestia_pairing_reset_confirmation">ربما أضاف الإقران هذا الجهاز إلى Hestia بالفعل. أزله من قائمة الأجهزة في Hestia أو أبقِه فيها قبل الإقران مرة أخرى.</string>
 </resources>

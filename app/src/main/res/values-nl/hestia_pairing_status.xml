@@ -8,4 +8,6 @@
     <string name="hestia_pairing_update_required">Werk Hestia bij om dit apparaat te koppelen.</string>
     <string name="hestia_pairing_device_limit_owner">Hestia heeft al 5 gekoppelde apparaten. Verwijder er één uit de apparatenlijst in Hestia.</string>
     <string name="hestia_pairing_device_limit_delegate">Hestia heeft al 5 gekoppelde apparaten. Vraag de eigenaar van het kasboek om er één te verwijderen.</string>
+    <string name="hestia_pairing_sign_in_required">Inloggen vereist</string>
+    <string name="hestia_pairing_reset_confirmation">Het koppelen heeft dit apparaat mogelijk al aan Hestia toegevoegd. Verwijder het uit de apparatenlijst van Hestia of houd het daar voordat je opnieuw koppelt.</string>
 </resources>

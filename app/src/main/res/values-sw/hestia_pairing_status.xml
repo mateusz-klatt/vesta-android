@@ -8,4 +8,6 @@
     <string name="hestia_pairing_update_required">Sasisha Hestia ili kuoanisha kifaa hiki.</string>
     <string name="hestia_pairing_device_limit_owner">Hestia tayari ina vifaa 5 vilivyooanishwa. Ondoa kimoja kwenye orodha ya vifaa vya Hestia.</string>
     <string name="hestia_pairing_device_limit_delegate">Hestia tayari ina vifaa 5 vilivyooanishwa. Mwombe mmiliki wa daftari la hesabu aondoe kimoja.</string>
+    <string name="hestia_pairing_sign_in_required">Kuingia kunahitajika</string>
+    <string name="hestia_pairing_reset_confirmation">Huenda uoanishaji tayari umeongeza kifaa hiki kwenye Hestia. Kiondoe kwenye orodha ya vifaa vya Hestia, au kiache hapo, kabla ya kuoanisha tena.</string>
 </resources>
