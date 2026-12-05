@@ -608,6 +608,22 @@ class HestiaInstallationSessionStoreTest {
     }
 
     @Test
+    fun aFullQueueEvictsTheOldestBearerThatIsNotLive() = runTest {
+        val store = store()
+        val stored = session(bearer = "synthetic-bearer-0")
+        assertTrue(store.save(stored))
+        val sessions = (0 until HestiaInstallationSessionStore.MaxRevocations).map { session(bearer = "synthetic-bearer-$it") }
+        for (queued in sessions) assertTrue(store.queueRevocation(queued))
+
+        // The stored record holds bearer 0 and the caller names bearer 1 live, so bearer 2 goes first.
+        assertTrue(store.queueRevocation(session(bearer = "synthetic-bearer-new"), live = listOf("synthetic-bearer-1")))
+        val pending = store.pendingRevocations().map { it.bearerToken }
+        assertEquals(HestiaInstallationSessionStore.MaxRevocations, pending.size)
+        assertFalse(pending.contains("synthetic-bearer-2"))
+        assertTrue(pending.containsAll(listOf("synthetic-bearer-0", "synthetic-bearer-1", "synthetic-bearer-new")))
+    }
+
+    @Test
     fun aRevocationQueueThatCannotBeDecryptedIsDiscardedButAnUnavailableKeyKeepsIt() = runTest {
         val store = store()
         assertTrue(store.save(session()))

@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -765,7 +766,8 @@ class HestiaInstallationSessionNavigationTest {
         fixture.online = true
         fixture.model.signOut()
         fixture.model.ui.first { it.page == HestiaConnectionPage.SignIn(Origin) && !it.isBusy }
-        fixture.passes.first { it >= 3 }
+        // Passes ran at launch, on Connect, after the sign-in and after the sign-out.
+        fixture.passes.first { it >= 4 }
         assertTrue(fixture.storage.pendingRevocations().isEmpty())
         assertTrue(fixture.revoked.containsAll(listOf(Bearer, NewerBearer)))
     }
@@ -945,6 +947,49 @@ class HestiaInstallationSessionNavigationTest {
         assertEquals(HestiaConnectionPage.SignIn(Origin), model.ui.first { !it.isBusy }.page)
         assertEquals(listOf("/api/logout", "/api/logout"), paths)
         assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
+    }
+
+    @Test
+    fun aSignInCancelledByTeardownQueuesItsBearerAndTheNextLaunchRevokesIt() = runTest {
+        val storage = storage()
+        val paths = mutableListOf<String>()
+        val verifying = CompletableDeferred<Unit>()
+        val api = HestiaApi(HestiaTransport { request ->
+            paths += request.path
+            when (request.path) {
+                "/api/whoami" -> if (request.bearerToken == null) {
+                    HestiaResponse(401)
+                } else {
+                    verifying.complete(Unit)
+                    awaitCancellation()
+                }
+                "/api/login" -> HestiaResponse(200, """{"ok":true,"user":"$Actor","token":"$Bearer"}""")
+                "/api/logout" -> HestiaResponse(200, """{"ok":true}""")
+                else -> error("Unexpected route")
+            }
+        })
+        val scope = CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext[Job]))
+        val model = HestiaConnectionViewModel(api, scope, installationSessions = storage)
+        model.ui.first { !it.isBusy && it.page == HestiaConnectionPage.Address }
+        model.editAddress(Origin.address)
+        model.connect()
+        model.ui.first { it.page == HestiaConnectionPage.SignIn(Origin) && !it.isBusy }
+        model.signIn(Actor, "fixture-password")
+        verifying.await()
+        val rolledBack = CompletableDeferred<Unit>()
+        model.afterRollback = { rolledBack.complete(Unit) }
+
+        // The view model is torn down while the sign-in verifies its bearer.
+        scope.cancel()
+        rolledBack.await()
+        assertEquals(listOf(Bearer), storage.pendingRevocations().map { it.bearerToken })
+        assertFalse(paths.contains("/api/logout"))
+
+        val nextLaunch = HestiaConnectionViewModel(api, backgroundScope, installationSessions = storage)
+        val passes = nextLaunch.revocationPasses()
+        passes.first { it >= 1 }
+        assertEquals(1, paths.count { it == "/api/logout" })
+        assertTrue(storage.pendingRevocations().isEmpty())
     }
 
     private fun revocationApi(paths: MutableList<String>, logout: () -> HestiaResponse) = HestiaApi(HestiaTransport { request ->

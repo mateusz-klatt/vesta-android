@@ -239,15 +239,33 @@ internal class HestiaInstallationSessionStore(
 
     /**
      * Keeps [session]'s bearer, sealed with the installation key, until the server confirms its logout. Never
-     * repairs the key, so a queued revocation cannot make the stored record unreadable. At most
-     * [MaxRevocations] bearers are kept; the oldest is dropped first.
+     * repairs the key, so a queued revocation cannot make the stored record unreadable.
+     *
+     * At most [MaxRevocations] bearers are kept. Past the bound, the oldest bearer that is not live is evicted
+     * first: live means the stored record or [live] holds it, and a live bearer is revoked later through its own
+     * sign-out. Residual: with more than [MaxRevocations] bearers that are not live, the oldest one is dropped
+     * without a logout and stays valid on the server until it expires.
      */
-    suspend fun queueRevocation(session: HestiaSession): Boolean = storageOperation(false) {
-        if (!session.canPersist()) return@storageOperation false
-        val queued = readRevocations().filterNot { it.matches(session) } + session
-        writeRevocations(queued.takeLast(MaxRevocations))
-        true
-    }
+    suspend fun queueRevocation(session: HestiaSession, live: Collection<String> = emptyList()): Boolean =
+        storageOperation(false) {
+            if (!session.canPersist()) return@storageOperation false
+            val queued = (readRevocations().filterNot { it.matches(session) } + session).toMutableList()
+            if (queued.size > MaxRevocations) {
+                // An unreadable record protects nothing; the bound still holds.
+                val stored = try {
+                    (readRecord() as? HestiaInstallationSessionRead.Found)?.session?.bearerToken
+                } catch (_: Exception) {
+                    null
+                }
+                val keep = live + listOfNotNull(stored)
+                while (queued.size > MaxRevocations) {
+                    val victim = queued.indexOfFirst { entry -> keep.none { sameBearer(it, entry.bearerToken) } }
+                    queued.removeAt(victim.coerceAtLeast(0))
+                }
+            }
+            writeRevocations(queued)
+            true
+        }
 
     /** Bearers still to revoke. A queue that can no longer be decrypted is discarded, as its bearers are lost. */
     suspend fun pendingRevocations(): List<HestiaSession> = storageOperation(emptyList()) { readRevocations() }

@@ -107,8 +107,8 @@ internal class HestiaConnectionViewModel(
     // Bearers of sign-ins that are being verified or saved and are not the installed session yet.
     private val signingInBearers = mutableListOf<String>()
 
-    // Bearers a revocation pass or a sign-in rollback has sent, or is sending, a logout for in this process.
-    // Marked under the installation lock before sending, so a sign-in that receives one knows it may be dead.
+    // Bearers a revocation pass has sent, or is sending, a logout for in this process. Marked under the
+    // installation lock before sending, so a sign-in that receives one knows it may be dead.
     private val sentLogouts = mutableListOf<String>()
 
     // An address edit that waits for cleanup before it is shown.
@@ -357,37 +357,56 @@ internal class HestiaConnectionViewModel(
             outcome.copy(sessionWillNotPersist = !saveInstallation(candidate, revision, writeId)).also {
                 // From here the bearer is in the stored record and, without suspending, the installed session.
                 signingInBearers -= candidate.bearerToken
+                // A bearer queued by an earlier rollback may have stopped being live.
+                retryRevocations()
             }
         } catch (failure: Exception) {
             // A colliding bearer is already queued for revocation or being logged out, so it needs no logout here.
             if (failure is BearerCollision) throw failure
-            // A superseded login may return a token. Send logout only to its original server, and roll back only
-            // the record this attempt wrote, never a newer sign-in that happens to hold the same bearer. If the
-            // installed session, the stored record or another attempt in flight holds this bearer, logging it out
-            // would sign that one out too. That attempt owns the bearer from here: it becomes the session, or its
-            // own rollback, which every failure after admission reaches, logs it out.
-            val ownEntry = admitted
-            requests.launch {
-                val revoke = installationChanges.withLock {
-                    if (ownEntry) signingInBearers -= candidate.bearerToken
-                    val store = installationSessions
-                    store?.clearIfWritten(writeId)
-                    val stored = store?.holdsBearer(candidate.bearerToken) == true
-                    val installed = session?.let { sameBearer(it.bearerToken, candidate.bearerToken) } == true
-                    val owned = signingInBearers.any { sameBearer(it, candidate.bearerToken) }
-                    // Registered before it is sent, so no sign-in can admit this bearer while the logout is in flight.
-                    (!stored && !installed && !owned).also { if (it) markSent(candidate.bearerToken) }
-                }
-                if (revoke) revokeInstallation(candidate)
-                afterRollback()
-            }
+            rollBack(candidate, writeId, admitted)
             throw failure
         }
     }
 
     /**
-     * Admits a new bearer before it is verified, under the lock that revocation passes and rollbacks register
-     * their logouts under. A bearer that is queued for revocation, or that a logout was sent for, may be dead: it
+     * Rolls back a failed sign-in, even while its request or the whole view model is being cancelled: removes only
+     * the record this attempt wrote, never a newer sign-in that holds the same bearer, and queues the bearer for
+     * revocation under the installation lock. The revocation pass is the only sender of these logouts and skips a
+     * bearer while the stored record, the session or a sign-in in flight holds it, so a newer sign-in that took
+     * the same bearer is never logged out. If the bearer cannot be queued, it is logged out at once unless live.
+     */
+    private suspend fun rollBack(candidate: HestiaSession, writeId: String, admitted: Boolean) =
+        withContext(NonCancellable) {
+            val store = installationSessions
+            val logOutNow = installationChanges.withLock {
+                if (admitted) signingInBearers -= candidate.bearerToken
+                val queued = store != null && try {
+                    store.clearIfWritten(writeId)
+                    store.queueRevocation(candidate, live = liveBearers())
+                } catch (_: Exception) {
+                    false
+                }
+                !queued && !isLive(store, candidate.bearerToken)
+            }
+            if (logOutNow) revokeWithin(candidate) else retryRevocations()
+            afterRollback()
+        }
+
+    private fun liveBearers(): List<String> = listOfNotNull(session?.bearerToken) + signingInBearers
+
+    private suspend fun isLive(store: HestiaInstallationSessionStore?, bearer: String): Boolean {
+        val stored = try {
+            store?.holdsBearer(bearer) == true
+        } catch (_: Exception) {
+            // A record that cannot be read might hold it.
+            true
+        }
+        return stored || liveBearers().any { sameBearer(it, bearer) }
+    }
+
+    /**
+     * Admits a new bearer before it is verified, under the lock that revocation passes and rollbacks queue and
+     * register their logouts under. A bearer that is queued for revocation, or that a logout was sent for, may be dead: it
      * is never verified or saved, and the queue is left as it is. From here on, revocation passes skip the bearer
      * until it is installed or rolled back.
      */
@@ -614,7 +633,7 @@ internal class HestiaConnectionViewModel(
         // Queue the bearer before its record goes, so a failed logout is retried on a later launch. A bearer that
         // cannot be queued keeps its record and the pending sign-out until the server confirms the logout.
         val queued = previous != null && try {
-            installationChanges.withLock { store.queueRevocation(previous) }
+            installationChanges.withLock { store.queueRevocation(previous, live = liveBearers()) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
