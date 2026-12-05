@@ -397,10 +397,12 @@ class HestiaQrLoginViewModelTest {
         // The sign-in is superseded after its record replaced the old one but before the model applied it.
         storage.afterCommit = { model.editAddress("synthetic") }
         routes["/api/logout"] = { HestiaResponse(200, """{"ok":true}""") }
+        val rolledBack = CompletableDeferred<Unit>()
+        model.afterRollback = { rolledBack.complete(Unit) }
 
         model.receiveQrScan(scan(Target))
         model.confirmQrLogin()
-        model.ui.first { !it.isBusy && it.address == "synthetic" }
+        rolledBack.await()
         runCurrent()
 
         assertEquals(HestiaConnectionPage.Address, model.ui.value.page)

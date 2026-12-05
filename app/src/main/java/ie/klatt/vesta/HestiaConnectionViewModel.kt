@@ -427,8 +427,9 @@ internal class HestiaConnectionViewModel(
         return installationChanges.withLock {
             requireCurrent(revision)
             val job = currentCoroutineContext()[Job]
-            // Superseding a sign-in, by editing the address or leaving, bumps the generation through the store's
-            // commit lock (see advanceGeneration), so the write either never happens or is removed at once.
+            // Superseding a sign-in, by editing the address or leaving, bumps the generation that the store checks
+            // under its commit lock and then supersedes the write (see advanceGeneration), so the write either
+            // never happens or is removed.
             // Shared by password and QR sign-in.
             val isCurrent = { revision == generation && job?.isActive != false }
             savingWrite = writeId
@@ -777,14 +778,15 @@ internal class HestiaConnectionViewModel(
 
     /**
      * Supersedes the running request. A sign-in that already committed its record but has not been applied
-     * yet is removed under the same lock, so a superseded sign-in is never restorable.
+     * yet is removed in the background under the store's commit lock, so a superseded sign-in is never restorable.
      */
     private fun advanceGeneration(): Long {
-        val store = installationSessions ?: return ++generation
+        // The in-flight save rechecks the generation under the store's commit lock, so it is bumped at once.
+        val revision = ++generation
         val superseded = savingWrite
         savingWrite = null
-        store.supersede(superseded) { generation++ }
-        return generation
+        installationSessions?.supersede(superseded)
+        return revision
     }
 
     private fun startRequest(isRestoring: Boolean = false, operation: suspend (Long) -> Outcome) {

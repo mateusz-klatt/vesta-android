@@ -122,6 +122,7 @@ class MainActivity : ComponentActivity() {
                 val capture = scan.submissionGeneration
                 val returnToHestia = {
                     hestia.closeReceiptSubmission()
+                    scan.leaveCapture()
                     scan.abandonSubmission()
                     scan.abandonOfflineStaging()
                     showOfflineScan = false

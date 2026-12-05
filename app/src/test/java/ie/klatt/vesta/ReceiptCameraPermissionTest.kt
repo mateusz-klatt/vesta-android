@@ -144,6 +144,32 @@ class ReceiptCameraPermissionTest {
         }
     }
 
+    @Test
+    fun aGrantAfterLeavingTheScanOpensNothingEvenIfTheScanWasReopened() {
+        val scan = openScan()
+        compose.onNodeWithText("Take a photo").performClick()
+        val request = compose.runOnIdle { shadowOf(compose.activity).lastRequestedPermission }
+        compose.runOnIdle {
+            startedActions()
+            compose.activity.onBackPressedDispatcher.onBackPressed()
+        }
+        // The same offline scan object is used again by the next visit.
+        compose.onNodeWithText("Scan receipt").performClick()
+
+        compose.runOnIdle {
+            shadowOf(compose.activity).grantPermissions(Manifest.permission.CAMERA)
+            compose.activity.onRequestPermissionsResult(
+                request.requestCode, request.requestedPermissions, intArrayOf(PackageManager.PERMISSION_GRANTED),
+            )
+        }
+        compose.runOnIdle {
+            assertEquals(emptyList<String?>(), startedActions())
+            assertFalse(scan.ui.isWaitingForPhoto)
+            assertNull(scan.ui.message)
+            assertNull(scan.ui.stagedPhotos)
+        }
+    }
+
     private fun startedActions(): List<String?> = generateSequence {
         shadowOf(compose.activity).nextStartedActivityForResult
     }.map { it.intent.action }.toList()

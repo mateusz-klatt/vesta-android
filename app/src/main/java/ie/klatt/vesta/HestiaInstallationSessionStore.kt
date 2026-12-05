@@ -26,15 +26,20 @@ import java.security.MessageDigest
 import java.security.ProviderException
 import java.security.UnrecoverableKeyException
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -69,6 +74,10 @@ internal class HestiaInstallationSessionStore(
 
     private val file = File(noBackupDirectory, "hestia-installation-session.v1")
     private val staging = File(noBackupDirectory, "hestia-installation-session.v1.tmp")
+    private val superseded = File(noBackupDirectory, "hestia-installation-session.v1.superseded")
+
+    /** Test hook: removes the committed record file. */
+    @VisibleForTesting internal var unlink: (File) -> Unit = { Files.deleteIfExists(it.toPath()) }
     private val signOut = File(signOutDirectory, "hestia-installation-sign-out.v1")
 
     suspend fun read(): HestiaInstallationSessionRead =
@@ -129,18 +138,37 @@ internal class HestiaInstallationSessionStore(
         }
 
     /**
-     * Runs [change], which makes an in-flight [save] stale, atomically with that save's commit. If the save named
-     * [writeId] already replaced the record, it is removed before this returns. Only a rename or unlink runs under
-     * the commit lock, so this is short enough for the main thread.
+     * Removes the record of the save named [writeId] if it already committed, after the caller made that save
+     * stale. Returns at once: the commit lock and unlink run in order on a background thread, after any commit in
+     * progress. A record that cannot be unlinked is marked superseded, so it is never restored.
      */
-    fun supersede(writeId: String?, change: () -> Unit) {
-        synchronized(CommitLock) {
-            change()
-            if (writeId != null && committedWrites[file.path] == writeId) {
-                Files.deleteIfExists(file.toPath())
-                committedWrites.remove(file.path)
+    fun supersede(writeId: String?): Job? {
+        if (writeId == null) return null
+        return Supersession.launch {
+            synchronized(CommitLock) {
+                if (committedWrites[file.path] != writeId) return@synchronized
+                supersededWrites += writeId
+                val removed = runCatching { unlink(file) }.recoverCatching { unlink(file) }.isSuccess
+                if (removed) {
+                    committedWrites.remove(file.path)
+                    supersededWrites -= writeId
+                } else {
+                    runCatching { Files.write(superseded.toPath(), writeId.toByteArray(Charsets.UTF_8)) }
+                }
             }
         }
+    }
+
+    /** Test hook: forgets what this process knows about committed and superseded writes, as a new process would. */
+    @VisibleForTesting internal fun forgetProcessState() = synchronized(CommitLock) {
+        committedWrites.clear()
+        supersededWrites.clear()
+    }
+
+    private fun isSuperseded(writeId: String): Boolean = writeId in supersededWrites || try {
+        Files.readAllBytes(superseded.toPath()).decodeToString() == writeId
+    } catch (_: IOException) {
+        false
     }
 
     /** Whether the stored record holds [bearer], compared in constant time. An unreadable record holds none. */
@@ -276,7 +304,13 @@ internal class HestiaInstallationSessionStore(
             if (!failure.isUnusableInstallationKey()) throw failure
             return corrupt
         }
-        return decodeRecord(plain) ?: corrupt
+        val stored = decodeRecord(plain) ?: return corrupt
+        // A superseded sign-in whose record could not be removed is never restored.
+        return if (stored.writeId?.let(::isSuperseded) == true) {
+            StoredRecord.Invalid(HestiaInstallationSessionRead.Missing)
+        } else {
+            stored
+        }
     }
 
     private fun decodeRecord(plain: ByteArray): StoredRecord.Valid? = try {
@@ -325,6 +359,8 @@ internal class HestiaInstallationSessionStore(
         // Guards only the commit point (check plus rename) and unlinks, never cryptography or fsync.
         private val CommitLock = Any()
         private val committedWrites = mutableMapOf<String, String>()
+        private val supersededWrites: MutableSet<String> = ConcurrentHashMap.newKeySet()
+        private val Supersession = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
 
         fun newWriteId(): String = UUID.randomUUID().toString()
 

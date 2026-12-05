@@ -58,7 +58,8 @@ internal class ReceiptScanViewModel(
     private var picker by mutableStateOf<PendingPicker?>(null)
     private var multiPicker by mutableStateOf<PendingPicker?>(null)
 
-    // The scan whose camera permission request is outstanding. Only the offline scan survives a new process.
+    // The scan whose camera permission request is outstanding, for the current capture visit only.
+    // Only the offline scan's request survives a new process, and only until the visit ends.
     private var cameraPermissionFor: Scan? = null
 
     val ui: ReceiptScanUi
@@ -140,6 +141,15 @@ internal class ReceiptScanViewModel(
     fun requestCameraPermission() {
         cameraPermissionFor = active
         savedState[CameraPermissionOffline] = active === offline
+    }
+
+    /**
+     * Ends this capture visit. A permission result that arrives later belongs to no capture, even if the user
+     * comes back to the same offline scan before answering.
+     */
+    fun leaveCapture() {
+        cameraPermissionFor = null
+        savedState.remove<Boolean>(CameraPermissionOffline)
     }
 
     /**

@@ -175,6 +175,10 @@ class ReceiptScanViewModelTest {
         scan.requestCameraPermission()
         assertTrue(scan.takeCameraPermissionRequest())
         assertFalse("Each request is consumed once", scan.takeCameraPermissionRequest())
+
+        scan.requestCameraPermission()
+        scan.leaveCapture()
+        assertFalse("The capture visit ended", scan.takeCameraPermissionRequest())
     }
 
     @Test
@@ -192,6 +196,14 @@ class ReceiptScanViewModelTest {
         ReceiptScanViewModel(application, offline) { error("No photo was taken") }.requestCameraPermission()
         val restored = ReceiptScanViewModel(application, copyOf(offline)) { error("No photo was taken") }
         assertTrue(restored.takeCameraPermissionRequest())
+
+        val left = SavedStateHandle()
+        ReceiptScanViewModel(application, left) { error("No photo was taken") }.apply {
+            requestCameraPermission()
+            leaveCapture()
+        }
+        val afterLeaving = ReceiptScanViewModel(application, copyOf(left)) { error("No photo was taken") }
+        assertFalse(afterLeaving.takeCameraPermissionRequest())
         assertFalse("Each request is consumed once", restored.takeCameraPermissionRequest())
     }
 

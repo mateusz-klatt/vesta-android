@@ -1,6 +1,7 @@
 package ie.klatt.vesta
 
 import java.io.File
+import java.io.IOException
 import java.security.InvalidKeyException
 import java.security.KeyStoreException
 import java.security.ProviderException
@@ -14,6 +15,7 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
@@ -26,6 +28,7 @@ import kotlinx.serialization.json.put
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -58,42 +61,67 @@ class HestiaInstallationSessionStoreTest {
     }
 
     @Test
-    fun aSupersessionThatWinsTheCommitLockPreventsTheWrite() = runTest {
+    fun aSaveMadeStaleBeforeTheCommitLockNeverWrites() = runTest {
         val store = store()
         var current = true
         // The hook runs after the staged record is synced and before the commit lock is taken.
-        store.beforeCommit = { store.supersede("synthetic-write") { current = false } }
+        store.beforeCommit = { current = false }
 
         val failure = runCatching { store.save(session(), { current }, "synthetic-write") }.exceptionOrNull()
 
         assertTrue(failure is CancellationException)
         assertFalse(staging.exists())
+        checkNotNull(store.supersede("synthetic-write")).join()
         assertEquals(HestiaInstallationSessionRead.Missing, store.read())
     }
 
     @Test
-    fun aSupersessionRacingTheAtomicWriteRemovesTheCommittedRecord() = runTest {
+    fun aSupersessionDuringTheCommitReturnsAtOnceAndThenRemovesTheRecord() = runTest {
         val store = store()
         var current = true
-        var superseding: Thread? = null
-        // Between the final check and the end of the commit, a supersession has to wait for the commit lock.
+        var supersession: Job? = null
+        // The hook runs while the save holds the commit lock, just after the atomic replace.
         store.afterCommit = {
-            val thread = Thread { store.supersede("synthetic-write") { current = false } }.also { it.start() }
-            while (thread.state != Thread.State.BLOCKED) Thread.onSpinWait()
-            superseding = thread
+            current = false
+            val caller = Thread { supersession = store.supersede("synthetic-write") }.also { it.start() }
+            caller.join(5_000)
+            if (caller.isAlive) throw AssertionError("supersede waited for the commit lock")
+            if (checkNotNull(supersession).isCompleted) throw AssertionError("supersede ran without the commit lock")
         }
 
         assertTrue(store.save(session(), { current }, "synthetic-write"))
-        checkNotNull(superseding).join()
+        checkNotNull(supersession).join()
 
-        assertFalse(current)
         assertEquals(HestiaInstallationSessionRead.Missing, store.read())
         // A supersession that names another write, or none, leaves a committed record alone.
         store.afterCommit = {}
         assertTrue(store.save(session(), writeId = "newer-write"))
-        store.supersede("synthetic-write") {}
-        store.supersede(null) {}
+        checkNotNull(store.supersede("synthetic-write")).join()
+        assertNull(store.supersede(null))
         assertEquals(Actor, store.restored().user)
+    }
+
+    @Test
+    fun aSupersededRecordThatCannotBeRemovedIsNeverRestored() = runTest {
+        val store = store()
+        assertTrue(store.save(session(), writeId = "synthetic-write"))
+        var attempts = 0
+        store.unlink = {
+            attempts++
+            throw IOException("Synthetic unlink failure")
+        }
+
+        checkNotNull(store.supersede("synthetic-write")).join()
+
+        assertEquals(2, attempts)
+        assertTrue(file.exists())
+        assertEquals(HestiaInstallationSessionRead.Missing, store.read())
+        // A new process only has the marker on disk.
+        store.forgetProcessState()
+        assertEquals(HestiaInstallationSessionRead.Missing, store().read())
+        // A later sign-in replaces the record and restores normally.
+        assertTrue(store.save(session(), writeId = "newer-write"))
+        assertSession(session(), store().restored())
     }
 
     @Test
