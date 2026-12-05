@@ -7,7 +7,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -109,7 +108,8 @@ internal class HestiaBudgetStore(
         val previous = mutableUi.value?.takeIf { keepPrevious && it.content is HestiaBudgetContent.Loaded }
         val previousMonth = (previous?.content as? HestiaBudgetContent.Loaded)?.monthly
         analyticsRequest?.cancel()
-        mutableUi.value = previous?.copy(isRefreshing = true) ?: HestiaBudgetUi(catalog = opened.catalog)
+        mutableUi.value = previous?.copy(isRefreshing = true)
+            ?: HestiaBudgetUi(catalog = opened.catalog, catalogStatus = opened.catalogStatus)
         request = requests.launch {
             try {
                 val result = api.monthlyBudget(opened.apiAccess, period, currency) { isCurrent(opened) }
@@ -128,6 +128,7 @@ internal class HestiaBudgetStore(
                     canGoNext = result.period < currentMonth,
                     analytics = keptAnalytics ?: HestiaBudgetAnalyticsContent.Loading,
                     catalog = opened.catalog,
+                    catalogStatus = opened.catalogStatus,
                 )
                 loadAnalytics(opened, result.period, result.currency)
                 val query = HestiaBudgetTransactionQuery(result.period, result.currency)
@@ -141,6 +142,10 @@ internal class HestiaBudgetStore(
         }
     }
 
+    /**
+     * Loads the category catalog. A failure keeps any earlier catalog only as stale data for hues and
+     * marks the catalog as failed, so the screen never presents it as the complete category list.
+     */
     private fun loadCategoryCatalog(opened: Active) {
         catalogRequest?.cancel()
         catalogRequest = requests.launch {
@@ -148,36 +153,58 @@ internal class HestiaBudgetStore(
                 val catalog = api.categoryCatalog(opened.apiAccess) { isCurrent(opened) }
                 if (!isCurrent(opened)) return@launch
                 opened.catalog = catalog
-                val latest = opened.latestMonth ?: return@launch
-                val screen = mutableUi.value ?: return@launch
-                if (screen.content is HestiaBudgetContent.Loaded) {
-                    mutableUi.value = screen.copy(
-                        content = HestiaBudgetContent.Loaded(latest.withCatalogHues(catalog.colorHues())),
-                        catalog = catalog,
-                    )
-                }
+                opened.catalogStatus = HestiaBudgetCatalogStatus.Loaded
             } catch (failure: HestiaBudgetFailure) {
-                if (isCurrent(opened)) handleDenial(failure)
+                if (!isCurrent(opened) || handleDenial(failure)) return@launch
+                opened.catalogStatus = HestiaBudgetCatalogStatus.Failed(failure.budgetUi())
             }
+            showCatalog(opened)
         }
     }
 
-    /** Loads the overview totals and monthly chart history for the month and currency on screen. */
+    private fun showCatalog(opened: Active) {
+        val screen = mutableUi.value ?: return
+        val latest = opened.latestMonth
+        val content = if (latest != null && screen.content is HestiaBudgetContent.Loaded) {
+            HestiaBudgetContent.Loaded(latest.withCatalogHues(opened.catalog.colorHues()))
+        } else {
+            screen.content
+        }
+        mutableUi.value = screen.copy(content = content, catalog = opened.catalog, catalogStatus = opened.catalogStatus)
+    }
+
+    /**
+     * Loads the overview totals and monthly chart history for the month and currency on screen. Each
+     * endpoint settles on its own, so a 401/403 from either closes Budget as soon as it arrives instead
+     * of being cancelled or masked by the other endpoint's ordinary failure.
+     */
     private fun loadAnalytics(opened: Active, period: YearMonth, currency: String) {
         analyticsRequest?.cancel()
         analyticsRequest = requests.launch {
-            try {
-                val analytics = coroutineScope {
-                    val overview = async { api.overview(opened.apiAccess, period, currency) { isCurrent(opened) } }
-                    val months = async { api.monthlyCharts(opened.apiAccess, period, currency) { isCurrent(opened) } }
-                    HestiaBudgetAnalytics(overview.await(), months.await())
-                }
-                showAnalytics(opened, period, currency, HestiaBudgetAnalyticsContent.Loaded(analytics))
-            } catch (failure: HestiaBudgetFailure) {
-                if (!isCurrent(opened) || handleDenial(failure)) return@launch
-                showAnalytics(opened, period, currency, HestiaBudgetAnalyticsContent.Failed(failure.budgetUi()))
+            val overview = async {
+                readAnalytics(opened) { api.overview(opened.apiAccess, period, currency) { isCurrent(opened) } }
             }
+            val months = async {
+                readAnalytics(opened) { api.monthlyCharts(opened.apiAccess, period, currency) { isCurrent(opened) } }
+            }
+            val overviewResult = overview.await()
+            val monthsResult = months.await()
+            if (!isCurrent(opened)) return@launch
+            val failure = overviewResult.exceptionOrNull() ?: monthsResult.exceptionOrNull()
+            val analytics = if (failure is HestiaBudgetFailure) {
+                HestiaBudgetAnalyticsContent.Failed(failure.budgetUi())
+            } else {
+                HestiaBudgetAnalyticsContent.Loaded(HestiaBudgetAnalytics(overviewResult.getOrThrow(), monthsResult.getOrThrow()))
+            }
+            showAnalytics(opened, period, currency, analytics)
         }
+    }
+
+    private suspend fun <T> readAnalytics(opened: Active, read: suspend () -> T): Result<T> = try {
+        Result.success(read())
+    } catch (failure: HestiaBudgetFailure) {
+        if (isCurrent(opened)) handleDenial(failure)
+        Result.failure(failure)
     }
 
     private fun showAnalytics(opened: Active, period: YearMonth, currency: String, analytics: HestiaBudgetAnalyticsContent) {
@@ -233,6 +260,7 @@ internal class HestiaBudgetStore(
         var period: YearMonth? = null
         var currency: String? = null
         var catalog = emptyList<HestiaBudgetCategoryDefinition>()
+        var catalogStatus: HestiaBudgetCatalogStatus = HestiaBudgetCatalogStatus.Loading
         var latestMonth: HestiaBudgetMonthly? = null
     }
 

@@ -218,7 +218,7 @@ class HestiaBudgetApiTest {
     fun readsSixMonthsOfChartHistoryAndTreatsAMissingSeriesAsNoBars() = runTest {
         val requests = mutableListOf<HestiaRequest>()
         var body = """
-            {"budget":{"future":true},"series":{"daily":[{"date":"2030-05-01","cumulative_spent":"1.00"}],
+            {"budget":{"period":"2030-05","currency":"PLN","future":true},"series":{"daily":[{"date":"2030-05-01","cumulative_spent":"1.00"}],
              "category_labels":[],"months":[
                {"period":"2030-04","has_activity":true,"is_current_month":false,"income_estimate_partial":false,
                 "provisional":false,"start_budget":"100.00","spent":"80.25","categories":[]},
@@ -244,7 +244,7 @@ class HestiaBudgetApiTest {
             months,
         )
 
-        body = """{"budget":{},"series":null}"""
+        body = """{"budget":{"period":"2030-05","currency":"PLN"},"series":null}"""
         assertTrue(api.monthlyCharts(access(), YearMonth.of(2030, 5), "PLN", history = 12) { true }.isEmpty())
         assertEquals("12", requests.last().query["history"])
     }
@@ -280,10 +280,12 @@ class HestiaBudgetApiTest {
             }.kind)
         }
         val badCharts = listOf(
-            """{"series":[]}""",
-            """{"series":{"months":null}}""",
-            """{"series":{"months":[{"period":"2030-13","start_budget":"1","spent":"1"}]}}""",
-            """{"series":{"months":[{"period":"2030-05","start_budget":"1","spent":"-"}]}}""",
+            """{"budget":{"period":"2030-05","currency":"EUR"},"series":[]}""",
+            """{"budget":{"period":"2030-05","currency":"EUR"},"series":{"months":null}}""",
+            """{"budget":{"period":"2030-05","currency":"EUR"},"series":{"months":[{"period":"2030-13","start_budget":"1","spent":"1"}]}}""",
+            """{"budget":{"period":"2030-05","currency":"EUR"},"series":{"months":[{"period":"2030-05","start_budget":"1","spent":"-"}]}}""",
+            """{"series":null}""",
+            """{"budget":{"period":"2030-5","currency":"EUR"},"series":null}""",
         )
         for (body in badCharts) {
             val api = HestiaBudgetApi(HestiaTransport { HestiaResponse(200, body) })
@@ -295,6 +297,43 @@ class HestiaBudgetApiTest {
         assertEquals(HestiaBudgetFailureKind.Unauthorized, fails<HestiaBudgetFailure> {
             denied.overview(access, YearMonth.of(2030, 5), "EUR") { true }
         }.kind)
+    }
+
+    @Test
+    fun rejectsWellFormedAnalyticsRepliesScopedToAnotherMonthOrCurrency() = runTest {
+        val access = access()
+        val row = """{"category_id":"fixture-food","name":"Fixture food","archived":false,"currency":"EUR",
+                      "expenses":"1.00","refunds":"0","net_spending":"1.00"}"""
+        val total = """{"currency":"EUR","net_spending":"1.00"}"""
+        val otherScopes = listOf(
+            """{"period":"2030-04","currencies":[$total],"categories":[$row]}""",
+            """{"period":"2030","currencies":[$total],"categories":[$row]}""",
+            """{"period":"2030-05","currencies":[{"currency":"PLN","net_spending":"1.00"}],"categories":[$row]}""",
+            """{"period":"2030-05","currencies":[$total],"categories":[${row.replace("EUR", "PLN")}]}""",
+        )
+        for (body in otherScopes) {
+            val api = HestiaBudgetApi(HestiaTransport { HestiaResponse(200, body) })
+            assertEquals(HestiaBudgetFailureKind.InvalidResponse, fails<HestiaBudgetFailure> {
+                api.overview(access, YearMonth.of(2030, 5), "EUR") { true }
+            }.kind)
+        }
+        val matching = HestiaBudgetApi(HestiaTransport {
+            HestiaResponse(200, """{"period":"2030-05","currencies":[$total],"categories":[$row]}""")
+        })
+        assertEquals("2030-05", matching.overview(access, YearMonth.of(2030, 5), "EUR") { true }.period)
+
+        val months = """"series":{"daily":[],"category_labels":[],"months":[
+            {"period":"2030-05","start_budget":"10.00","spent":"1.00"}]}"""
+        for (budget in listOf("""{"period":"2030-04","currency":"EUR"}""", """{"period":"2030-05","currency":"PLN"}""")) {
+            val api = HestiaBudgetApi(HestiaTransport { HestiaResponse(200, """{"budget":$budget,$months}""") })
+            assertEquals(HestiaBudgetFailureKind.InvalidResponse, fails<HestiaBudgetFailure> {
+                api.monthlyCharts(access, YearMonth.of(2030, 5), "EUR") { true }
+            }.kind)
+        }
+        val charts = HestiaBudgetApi(HestiaTransport {
+            HestiaResponse(200, """{"budget":{"period":"2030-05","currency":"EUR"},$months}""")
+        })
+        assertEquals(1, charts.monthlyCharts(access, YearMonth.of(2030, 5), "EUR") { true }.size)
     }
 
     @Test
