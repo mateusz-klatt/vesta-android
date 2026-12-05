@@ -349,28 +349,36 @@ internal class HestiaConnectionViewModel(
     /** Every new bearer, from a password or a QR code, is verified and persisted the same way. */
     private suspend fun openSignedInInstallation(candidate: HestiaSession, revision: Long): Outcome {
         val writeId = HestiaInstallationSessionStore.newWriteId()
+        var admitted = false
         return try {
             admitSignIn(candidate)
+            admitted = true
             val outcome = verifiedInstallation(candidate, revision)
             outcome.copy(sessionWillNotPersist = !saveInstallation(candidate, revision, writeId)).also {
                 // From here the bearer is in the stored record and, without suspending, the installed session.
                 signingInBearers -= candidate.bearerToken
             }
         } catch (failure: Exception) {
+            // A colliding bearer is already queued for revocation or being logged out, so it needs no logout here.
+            if (failure is BearerCollision) throw failure
             // A superseded login may return a token. Send logout only to its original server, and roll back only
             // the record this attempt wrote, never a newer sign-in that happens to hold the same bearer. If the
-            // installed session or the stored record holds this bearer, logging it out would sign that one out too.
+            // installed session, the stored record or another attempt in flight holds this bearer, logging it out
+            // would sign that one out too. That attempt owns the bearer from here: it becomes the session, or its
+            // own rollback, which every failure after admission reaches, logs it out.
+            val ownEntry = admitted
             requests.launch {
                 val revoke = installationChanges.withLock {
+                    if (ownEntry) signingInBearers -= candidate.bearerToken
                     val store = installationSessions
                     store?.clearIfWritten(writeId)
                     val stored = store?.holdsBearer(candidate.bearerToken) == true
                     val installed = session?.let { sameBearer(it.bearerToken, candidate.bearerToken) } == true
+                    val owned = signingInBearers.any { sameBearer(it, candidate.bearerToken) }
                     // Registered before it is sent, so no sign-in can admit this bearer while the logout is in flight.
-                    (!stored && !installed).also { if (it) markSent(candidate.bearerToken) }
+                    (!stored && !installed && !owned).also { if (it) markSent(candidate.bearerToken) }
                 }
                 if (revoke) revokeInstallation(candidate)
-                signingInBearers -= candidate.bearerToken
                 afterRollback()
             }
             throw failure

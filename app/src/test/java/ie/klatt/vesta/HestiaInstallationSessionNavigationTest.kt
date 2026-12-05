@@ -6,6 +6,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -15,6 +16,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Request
@@ -768,6 +770,7 @@ class HestiaInstallationSessionNavigationTest {
         assertTrue(fixture.revoked.containsAll(listOf(Bearer, NewerBearer)))
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun aPasswordSignInThatCollidesTwiceFailsRetryably() = runTest {
         val fixture = CollidingSignIn(this, logins = listOf(Bearer, Bearer))
@@ -779,6 +782,10 @@ class HestiaInstallationSessionNavigationTest {
         assertEquals(2, fixture.loginCount)
         assertTrue(fixture.verified.isEmpty())
         assertEquals(HestiaInstallationSessionRead.Missing, fixture.storage.read())
+        // Only the passes at launch and on Connect tried the queued bearer; neither collision sent a logout.
+        withContext(Dispatchers.IO) { Thread.sleep(200) }
+        runCurrent()
+        assertEquals(2, fixture.logoutAttempts)
         assertEquals(listOf(Bearer), fixture.storage.pendingRevocations().map { it.bearerToken })
     }
 
@@ -819,6 +826,7 @@ class HestiaInstallationSessionNavigationTest {
         val logoutStarted = CompletableDeferred<Unit>()
         val releaseLogouts = CompletableDeferred<Unit>()
         var loginCount = 0
+        var logoutAttempts = 0
         lateinit var model: HestiaConnectionViewModel
         lateinit var passes: MutableStateFlow<Int>
 
@@ -834,6 +842,7 @@ class HestiaInstallationSessionNavigationTest {
                 }
                 "/api/discovery" -> HestiaResponse(403)
                 "/api/logout" -> {
+                    logoutAttempts++
                     if (!online) throw HestiaFailure(HestiaFailureKind.Network)
                     logoutStarted.complete(Unit)
                     if (holdLogouts) releaseLogouts.await()
