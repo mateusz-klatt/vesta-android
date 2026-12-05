@@ -216,7 +216,7 @@ internal class HestiaReceiptInboxStore(
                     failure.kind == HestiaReceiptInboxFailureKind.ReceiptGone -> recheckReceipt(
                         opened, id,
                         present = { refuseLink(opened, id, HestiaReceiptInboxFailureKind.LinkStale, transaction) },
-                        unknown = { refuseSave(opened, id, it) },
+                        unknown = { keepForReload(opened, id, it) },
                     )
                     else -> refuseSave(opened, id, failure.kind)
                 }
@@ -303,7 +303,8 @@ internal class HestiaReceiptInboxStore(
 
     /**
      * Reads the receipt again after Hestia's not-found code: a receipt that is gone leaves the queue
-     * with a notice, as a reload does; one that is still there runs [present].
+     * with a notice, as a reload does. One that changed replaces what is shown, as a reload does, so
+     * nothing is confirmed against the old version. One that is unchanged runs [present].
      */
     private suspend fun recheckReceipt(
         opened: Active,
@@ -312,8 +313,15 @@ internal class HestiaReceiptInboxStore(
         unknown: (HestiaReceiptInboxFailureKind) -> Unit,
     ) {
         try {
-            api.detail(opened.scope, id) { isCurrent(opened) && selected(id) }
-            present()
+            val fresh = api.detail(opened.scope, id) { isCurrent(opened) && selected(id) }
+            val shown = mutableUi.value?.selection?.detail?.summary
+            if (shown != null && fresh.summary.version == shown.version &&
+                fresh.summary.isEditableInReview == shown.isEditableInReview
+            ) {
+                present()
+            } else {
+                replaceDetail(opened, id, fresh)
+            }
         } catch (failure: HestiaReceiptInboxFailure) {
             when {
                 handleDenial(opened, failure) -> Unit
@@ -322,6 +330,27 @@ internal class HestiaReceiptInboxStore(
                 else -> unknown(failure.kind)
             }
         }
+    }
+
+    /** Shows a receipt Hestia changed, closing the picker, as a reload after a conflict would. */
+    private fun replaceDetail(opened: Active, id: String, fresh: HestiaReceiptInboxDetail) {
+        cancelSearch()
+        val canMatch = canMatch(opened)
+        update(opened) { it.copy(showsMatching = canMatch, picker = null) }
+        updateSelection(opened, id) {
+            HestiaReceiptInboxSelection(it.summary).withDetail(fresh, canMatch)
+                .copy(issue = HestiaReceiptInboxIssue(R.string.hestia_submission_changed))
+        }
+    }
+
+    /**
+     * Hestia saved nothing, but whether the receipt is still there is unknown. The receipt stays, and
+     * Try again reads it again without another write.
+     */
+    private fun keepForReload(opened: Active, id: String, kind: HestiaReceiptInboxFailureKind) = update(opened) { state ->
+        val selected = state.selection?.takeIf { it.summary.id == id } ?: return@update state
+        val issue = HestiaReceiptInboxIssue(kind.toUi().message, reopens = true)
+        state.copy(selection = selected.copy(saving = false, issue = issue), picker = null)
     }
 
     private fun showPage(

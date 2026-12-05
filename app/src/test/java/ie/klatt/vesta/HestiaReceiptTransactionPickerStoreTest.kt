@@ -462,20 +462,108 @@ class HestiaReceiptTransactionPickerStoreTest {
     }
 
     @Test
-    fun aNotFoundThatCannotBeCheckedClosesThePickerWithTheReadFailure() = runTest {
-        val routes = Routes(
-            detail = HestiaResponse(503),
-            detailFirst = detailReply(candidates = emptyList()),
-            confirm = mutableListOf(HestiaResponse(404, """{"error":"budget_receipt_not_found"}""")),
-            features = { HestiaResponse(200, """{"auth_contract":2,"features":[],"receipt_device_transaction_search":true}""") },
-            search = mutableListOf(page(listOf(row(1)), null)),
+    fun aGoneTransactionOnAChangedReceiptShowsTheFreshReceiptInstead() = runTest {
+        val details = Details(detailReply(candidates = emptyList()), detailReply(receiptJson(version = 5), emptyList()))
+        val savedFresh = HestiaResponse(200, """{"ok":true,"receipt":${receiptJson(status = "confirmed", version = 6)}}""")
+        val routes = routes(
+            search = mutableListOf(page(listOf(row(1), row(2)), null), page(listOf(row(2)), null)),
+            confirm = mutableListOf(notFound, savedFresh),
         )
-        val harness = Harness(this, routes)
+        val harness = Harness(this, routes, details.over(routes))
+        harness.tapFirst()
+        settle()
+
+        assertNull(harness.ui.picker)
+        val fresh = requireNotNull(harness.ui.selection)
+        assertEquals(5, fresh.detail?.summary?.version)
+        assertEquals(HestiaReceiptInboxIssue(R.string.hestia_submission_changed), fresh.issue)
+        assertFalse(fresh.saving)
+        assertEquals(1, routes.requests.count { it.path == ConfirmPath })
+
+        harness.tapFirst(open = false)
+        settle()
+        val versions = routes.requests.filter { it.path == ConfirmPath }
+            .map { (json(requireNotNull(it.body)) as JsonObject)["expected_version"] }
+        assertEquals(listOf(JsonPrimitive(3), JsonPrimitive(5)), versions)
+        assertNull(harness.ui.selection)
+    }
+
+    @Test
+    fun aGoneTransactionOnAReceiptNoLongerEditableClosesThePicker() = runTest {
+        val linked = receiptJson(extra = mapOf("linked" to JsonPrimitive(true)))
+        val details = Details(detailReply(candidates = emptyList()), detailReply(linked, emptyList()))
+        val routes = routes(search = mutableListOf(page(listOf(row(1)), null)), confirm = mutableListOf(notFound))
+        val harness = Harness(this, routes, details.over(routes))
         harness.tapFirst()
         settle()
         assertNull(harness.ui.picker)
-        assertEquals(R.string.hestia_receipt_inbox_unavailable, harness.ui.selection?.issue?.message)
+        assertFalse(requireNotNull(harness.ui.selection).canEdit)
+        harness.store.openPicker()
+        assertNull(harness.ui.picker)
     }
+
+    @Test
+    fun anInconclusiveRecheckKeepsTheReceiptForTryAgain() = runTest {
+        val outcomes = listOf(
+            notFound to { harness: Harness ->
+                assertNull(harness.ui.selection)
+                assertEquals(R.string.hestia_receipt_inbox_rejected, harness.ui.notice)
+            },
+            detailReply(receiptJson(version = 5), emptyList()) to { harness: Harness ->
+                assertEquals(5, harness.ui.selection?.detail?.summary?.version)
+                assertNull(harness.ui.selection?.issue)
+            },
+        )
+        for ((reread, check) in outcomes) {
+            val details = Details(detailReply(candidates = emptyList()), HestiaResponse(503), reread)
+            val routes = routes(search = mutableListOf(page(listOf(row(1)), null)), confirm = mutableListOf(notFound))
+            val harness = Harness(this, routes, details.over(routes))
+            harness.tapFirst()
+            settle()
+
+            assertNull(harness.ui.picker)
+            val kept = requireNotNull(harness.ui.selection)
+            assertFalse(kept.saving)
+            assertEquals(HestiaReceiptInboxIssue(R.string.hestia_receipt_inbox_unavailable, reopens = true), kept.issue)
+            harness.store.reload()
+            settle()
+            check(harness)
+            assertEquals(1, routes.requests.count { it.path == ConfirmPath })
+        }
+    }
+
+    @Test
+    fun aLateRecheckReplyAfterTheSessionChangedIsIgnored() = runTest {
+        val release = CompletableDeferred<Unit>()
+        val details = Details(detailReply(candidates = emptyList()), notFound, gateSecond = release)
+        val routes = routes(search = mutableListOf(page(listOf(row(1)), null)), confirm = mutableListOf(notFound))
+        val harness = Harness(this, routes, details.over(routes))
+        harness.tapFirst()
+        settle()
+        assertTrue(harness.ui.picker?.confirming == true)
+
+        harness.available = false
+        release.complete(Unit)
+        settle()
+        assertTrue(harness.ui.picker?.confirming == true)
+        assertNull(harness.ui.notice)
+        harness.store.bind()
+        assertNull(harness.store.ui.value)
+    }
+
+    /** Detail replies in order, the second one optionally held until [gateSecond] completes. */
+    private class Details(vararg replies: HestiaResponse, private val gateSecond: CompletableDeferred<Unit>? = null) {
+        private val queue = ArrayDeque(replies.toList())
+        private var reads = 0
+
+        fun over(routes: Routes) = HestiaTransport { request ->
+            if (request.path != ReceiptReviewFixtures.DetailPath) return@HestiaTransport routes.execute(request)
+            if (++reads == 2) gateSecond?.await()
+            queue.removeFirst()
+        }
+    }
+
+    private val notFound = HestiaResponse(404, """{"error":"budget_receipt_not_found"}""")
 
     private fun routes(
         detail: HestiaResponse = detailReply(candidates = emptyList()),
