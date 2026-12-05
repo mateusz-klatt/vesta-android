@@ -340,6 +340,47 @@ class HestiaInstallationSessionNavigationTest {
         assertEquals(listOf("/api/whoami", "/api/discovery"), paths)
     }
 
+    @Test
+    fun editingTheAddressInTheRetryStateKeepsTheSavedLoginReachable() = runTest {
+        val keys = SessionKeys()
+        val storage = HestiaInstallationSessionStore(folder.newFolder(), keys)
+        assertTrue(storage.save(Session))
+        keys.available = false
+        val api = HestiaApi(HestiaTransport { request ->
+            assertTrue(request.bearerToken == Bearer)
+            when (request.path) {
+                "/api/whoami" -> HestiaResponse(200, Identity)
+                "/api/discovery" -> HestiaResponse(403)
+                "/api/logout" -> HestiaResponse(200, """{"ok":true}""")
+                else -> error("Unexpected route")
+            }
+        })
+        val model = HestiaConnectionViewModel(api, backgroundScope, installationSessions = storage)
+        assertTrue(model.ui.first { !it.isBusy }.canRetryRestore)
+
+        model.editAddress("https://other.example.test")
+        val edited = model.ui.value
+        assertEquals("https://other.example.test", edited.address)
+        assertFalse(edited.canRetryRestore)
+        assertTrue(edited.canScanQrLogin)
+
+        model.editAddress("")
+        val reverted = model.ui.value
+        assertEquals("", reverted.address)
+        assertTrue(reverted.canRetryRestore)
+
+        keys.available = true
+        model.connect()
+        assertEquals(HomeWithoutRooms, model.ui.first { !it.isBusy }.page)
+        // Once restored, the retry address no longer applies.
+        model.signOut()
+        model.ui.first { it.page == HestiaConnectionPage.SignIn(Origin) && !it.isBusy }
+        model.changeServer()
+        model.editAddress("x")
+        model.editAddress("")
+        assertFalse(model.ui.value.canRetryRestore)
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun aWhoamiDeadlineAllowsRetryingTheStoredLoginWithoutAPassword() = runTest {

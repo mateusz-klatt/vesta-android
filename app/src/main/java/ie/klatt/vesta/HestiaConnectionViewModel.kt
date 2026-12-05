@@ -114,6 +114,9 @@ internal class HestiaConnectionViewModel(
     // An address edit that waits for cleanup before it is shown.
     @Volatile private var requestedAddress: String? = null
 
+    // The address shown when a saved installation could not be restored yet. Editing back to it offers the retry.
+    private var restoreRetryAddress: String? = null
+
     // The latest background supersession of a sign-in's record.
     @Volatile private var cleanup: Job? = null
 
@@ -278,7 +281,7 @@ internal class HestiaConnectionViewModel(
         requestedAddress = address
         afterCleanup(current) {
             requestedAddress = null
-            state.value = HestiaConnectionUi(address = address)
+            state.value = HestiaConnectionUi(address = address, canRetryRestore = address == restoreRetryAddress)
         }
     }
 
@@ -995,6 +998,7 @@ internal class HestiaConnectionViewModel(
                 val outcome = operation(revision)
                 requireCurrent(revision)
                 session = outcome.session
+                restoreRetryAddress = state.value.address.takeIf { outcome.canRetryRestore }
                 // The sign-in is now the installation; leaving it later is a sign-out, not a rollback.
                 savingWrite = null
                 state.value = state.value.copy(
