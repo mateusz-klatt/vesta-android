@@ -117,26 +117,31 @@ class HestiaReceiptCandidateLabelsTest {
     }
 
     @Test
-    fun similarAmountGuessesAreDroppedSoEvidenceIsStillSuggestedAndReviewReasonIsTolerated() = runTest {
-        // From 0.75.0 Hestia offers weak similar-amount guesses only when nothing else matches. Like iOS, review never
-        // shows them; at 0.74.0 the same receipt had no candidates and so offered its evidence target.
+    fun aLoneSimilarAmountGuessIsDroppedAndReviewReasonIsTolerated() = runTest {
+        // From 0.75.0 Hestia offers a weak similar-amount guess only when nothing else matches. Like iOS, review never shows it.
         val receipt = receiptJson(extra = mapOf("review_reason" to JsonPrimitive("attachment_unreadable")))
-        val guesses = listOf(
-            candidate(EntryA, strength = "weak", rule = "similar_amount"),
-            candidate(EntryB, strength = "weak", rule = "similar_amount"),
-        )
-        val routes = Routes(detail = HestiaReceiptEvidenceTest.evidenceReply(receipt = receipt, candidates = guesses))
+        val guess = candidate(EntryA, strength = "weak", rule = "similar_amount")
+        val routes = Routes(detail = HestiaReceiptEvidenceTest.evidenceReply(receipt = receipt, target = null, candidates = listOf(guess)))
         val read = HestiaReceiptInboxApi(routes).evidenceDetail(scope(), FirstId) { true }
         assertEquals(emptyList<HestiaReceiptCandidate>(), read.candidates)
-        assertEquals(HestiaReceiptEvidenceTest.Target, read.evidenceTarget)
+        assertNull(read.evidenceTarget)
         assertEquals(FirstId, read.summary.id)
+        assertEquals(true, decodeOne(null, rule = "similar_amount")?.isSimilarAmount)
 
         // Other match rules still reach the review store, which keeps its own filter.
         val roundUp = Routes(detail = detailReply(candidates = listOf(candidate(EntryA, rule = "rounded_up"))))
         val kept = HestiaReceiptInboxApi(roundUp).detail(scope(), FirstId) { true }.candidates.single()
         assertEquals(true, kept.hasMatchRule)
         assertEquals(false, kept.isSimilarAmount)
-        assertEquals(true, decodeOne(null, rule = "similar_amount")?.isSimilarAmount)
+    }
+
+    @Test
+    fun anEvidenceTargetWithoutCandidatesIsSuggestedAt082() = runTest {
+        val routes = Routes(detail = HestiaReceiptEvidenceTest.evidenceReply(candidates = emptyList()))
+        val read = HestiaReceiptInboxApi(routes).evidenceDetail(scope(), FirstId) { true }
+        assertEquals(listOf("0.82.0"), routes.requests.map { it.contractVersion })
+        assertEquals(emptyList<HestiaReceiptCandidate>(), read.candidates)
+        assertEquals(HestiaReceiptEvidenceTest.Target, read.evidenceTarget)
     }
 
     @Test

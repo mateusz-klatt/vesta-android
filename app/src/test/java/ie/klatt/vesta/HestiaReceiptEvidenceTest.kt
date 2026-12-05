@@ -373,6 +373,20 @@ class HestiaReceiptEvidenceTest {
         assertNotNull(throttled.selection.offeredEvidence)
         assertEquals(listOf("0.82.0", "0.82.0", "0.60.0"), limited.details().map { it.contractVersion })
 
+        // A Hestia older than 0.82.0 that rate-limits the 0.74.0 retry shows the same rate limit: the 429
+        // reads neither as an unsupported contract nor as a reason to go below 0.74.0, and Try again starts at 0.82.0.
+        val olderReplies = ArrayDeque(listOf(Unsupported, HestiaResponse(429, """{"error":"device_token_rate_limited"}""")))
+        val olderLimited = EvidenceRoutes(evidence = { olderReplies.removeFirst() })
+        val olderThrottled = Harness(this, olderLimited)
+        assertEquals(HestiaReceiptInboxContent.Failed(R.string.hestia_receipt_rate_limited), olderThrottled.openFirst().failure)
+        assertNull(olderThrottled.selection.detail)
+        assertEquals(listOf("0.82.0", "0.74.0"), olderLimited.details().map { it.contractVersion })
+        olderLimited.evidence = { evidenceReply() }
+        olderThrottled.store.select(FirstId)
+        runCurrent()
+        assertNotNull(olderThrottled.selection.offeredEvidence)
+        assertEquals(listOf("0.82.0", "0.74.0", "0.82.0", "0.60.0"), olderLimited.details().map { it.contractVersion })
+
         val unavailable = Harness(this, EvidenceRoutes(evidence = { HestiaResponse(503) }))
         assertNotNull(unavailable.openFirst().failure)
 
