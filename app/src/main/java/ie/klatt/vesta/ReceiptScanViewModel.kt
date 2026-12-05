@@ -58,6 +58,9 @@ internal class ReceiptScanViewModel(
     private var picker by mutableStateOf<PendingPicker?>(null)
     private var multiPicker by mutableStateOf<PendingPicker?>(null)
 
+    // The scan whose camera permission request is outstanding. Only the offline scan survives a new process.
+    private var cameraPermissionFor: Scan? = null
+
     val ui: ReceiptScanUi
         get() {
             val scan = active
@@ -92,6 +95,7 @@ internal class ReceiptScanViewModel(
                 staging = true,
             )
         }
+        if (savedState.get<Any>(CameraPermissionOffline) == true) cameraPermissionFor = offline
         // Only the offline scan's photos survive a new process, like its pending camera capture.
         restoreStagedPhotos()
         scanner.removeAbandonedCaptures(camera?.uri, offline.staged.orEmpty())
@@ -130,6 +134,23 @@ internal class ReceiptScanViewModel(
         savedState[CameraStaging] = staging
         scan.ui = scan.ui.copy(message = null)
         return uri
+    }
+
+    /** Binds the camera permission request about to be launched to the scan that asked for it. */
+    fun requestCameraPermission() {
+        cameraPermissionFor = active
+        savedState[CameraPermissionOffline] = active === offline
+    }
+
+    /**
+     * Consumes the pending permission request. True only if the scan that asked for it is still the current scan:
+     * a result for an abandoned scan, or for an authenticated scan lost with its process, opens no camera.
+     */
+    fun takeCameraPermissionRequest(): Boolean {
+        val requester = cameraPermissionFor
+        cameraPermissionFor = null
+        savedState.remove<Boolean>(CameraPermissionOffline)
+        return requester != null && requester === active
     }
 
     fun onCameraPermissionDenied() {
@@ -457,6 +478,7 @@ internal class ReceiptScanViewModel(
 
     private companion object {
         const val CameraUri = "receiptCameraUri"
+        const val CameraPermissionOffline = "receiptCameraPermissionOffline"
         const val PhotoPicker = "receiptPhotoPicker"
         const val DiscardCameraInNewProcess = "receiptDiscardCameraInNewProcess"
         const val DiscardPickerInNewProcess = "receiptDiscardPickerInNewProcess"

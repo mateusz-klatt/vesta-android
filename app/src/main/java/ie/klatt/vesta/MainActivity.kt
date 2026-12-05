@@ -88,6 +88,8 @@ class MainActivity : ComponentActivity() {
 
     // A declared CAMERA permission must be granted before ACTION_IMAGE_CAPTURE may be launched.
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        // Only the capture that asked may continue; a result for an abandoned scan opens nothing.
+        if (!scan.takeCameraPermissionRequest()) return@registerForActivityResult
         if (granted) openCamera() else scan.onCameraPermissionDenied()
     }
     private val photoPicker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) {
@@ -208,6 +210,7 @@ class MainActivity : ComponentActivity() {
     private fun openCamera() {
         if (scan.submissionGeneration != null && !canCaptureReceiptForSubmission()) return
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            scan.requestCameraPermission()
             cameraPermission.launch(Manifest.permission.CAMERA)
             return
         }

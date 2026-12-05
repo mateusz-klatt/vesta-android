@@ -89,6 +89,9 @@ internal class HestiaConnectionViewModel(
     private var signingOutSession: HestiaSession? = null
     // Read under the session store's lock on the IO dispatcher.
     @Volatile private var generation = 0L
+
+    // The write of a sign-in that has saved, or is saving, but is not applied yet.
+    @Volatile private var savingWrite: String? = null
     private var request: Job? = null
     private var qrProbe: Job? = null
     private var pendingQrLogin: HestiaQrLoginPayload? = null
@@ -279,13 +282,20 @@ internal class HestiaConnectionViewModel(
     }
 
     /** Every new bearer, from a password or a QR code, is verified and persisted the same way. */
-    private suspend fun openSignedInInstallation(candidate: HestiaSession, revision: Long): Outcome = try {
-        val outcome = verifiedInstallation(candidate, revision)
-        outcome.copy(sessionWillNotPersist = !saveInstallation(candidate, revision))
-    } catch (failure: Exception) {
-        // A superseded login may return a token. Send logout only to its original server.
-        logOutRemotely(candidate)
-        throw failure
+    private suspend fun openSignedInInstallation(candidate: HestiaSession, revision: Long): Outcome {
+        val writeId = HestiaInstallationSessionStore.newWriteId()
+        return try {
+            val outcome = verifiedInstallation(candidate, revision)
+            outcome.copy(sessionWillNotPersist = !saveInstallation(candidate, revision, writeId))
+        } catch (failure: Exception) {
+            // A superseded login may return a token. Send logout only to its original server, and roll back only
+            // the record this attempt wrote, never a newer sign-in that happens to hold the same bearer.
+            requests.launch {
+                installationChanges.withLock { installationSessions?.clearIfWritten(writeId) }
+                revokeInstallation(candidate)
+            }
+            throw failure
+        }
     }
 
     /** Learns whether the sign-in server offers QR sign-in, as iOS does from its features probe. */
@@ -401,18 +411,20 @@ internal class HestiaConnectionViewModel(
         return Outcome(HestiaConnectionPage.Home(origin, identity, summary), candidate, message)
     }
 
-    private suspend fun saveInstallation(candidate: HestiaSession, revision: Long): Boolean {
+    private suspend fun saveInstallation(candidate: HestiaSession, revision: Long, writeId: String): Boolean {
         val store = installationSessions ?: return true
         return installationChanges.withLock {
             requireCurrent(revision)
             val job = currentCoroutineContext()[Job]
-            // Superseding a sign-in, by editing the address or leaving, is checked again right before the
-            // atomic write, so a cancelled sign-in never becomes restorable. Shared by password and QR sign-in.
+            // Superseding a sign-in, by editing the address or leaving, bumps the generation through the store's
+            // commit lock (see advanceGeneration), so the write either never happens or is removed at once.
+            // Shared by password and QR sign-in.
             val isCurrent = { revision == generation && job?.isActive != false }
+            savingWrite = writeId
             val saved = withContext(NonCancellable) {
-                val result = store.save(candidate, isCurrent)
+                val result = store.save(candidate, isCurrent, writeId)
                 if (result && !isCurrent()) {
-                    store.clearIfCurrent(candidate)
+                    store.clearIfWritten(writeId)
                 }
                 result
             }
@@ -752,8 +764,20 @@ internal class HestiaConnectionViewModel(
         }
     }
 
+    /**
+     * Supersedes the running request. A sign-in that already committed its record but has not been applied
+     * yet is removed under the same lock, so a superseded sign-in is never restorable.
+     */
+    private fun advanceGeneration(): Long {
+        val store = installationSessions ?: return ++generation
+        val superseded = savingWrite
+        savingWrite = null
+        store.supersede(superseded) { generation++ }
+        return generation
+    }
+
     private fun startRequest(isRestoring: Boolean = false, operation: suspend (Long) -> Outcome) {
-        val revision = ++generation
+        val revision = advanceGeneration()
         state.value = state.value.copy(
             isBusy = true,
             isRestoring = isRestoring,
@@ -765,6 +789,8 @@ internal class HestiaConnectionViewModel(
                 val outcome = operation(revision)
                 requireCurrent(revision)
                 session = outcome.session
+                // The sign-in is now the installation; leaving it later is a sign-out, not a rollback.
+                savingWrite = null
                 state.value = state.value.copy(
                     page = outcome.page,
                     isBusy = false,
@@ -792,7 +818,7 @@ internal class HestiaConnectionViewModel(
     }
 
     private fun stopRequest() {
-        generation++
+        advanceGeneration()
         request?.cancel()
         request = null
         qrProbe?.cancel()

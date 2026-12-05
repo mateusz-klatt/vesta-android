@@ -45,7 +45,7 @@ class HestiaInstallationSessionStoreTest {
         assertTrue(store.save(session()))
         // Supersede the save once the staged record is synced, right before it would replace the current one.
         val failure = runCatching {
-            store.save(session(actor = "superseded-account")) { !staging.exists() }
+            store.save(session(actor = "superseded-account"), isCurrent = { !staging.exists() })
         }.exceptionOrNull()
 
         assertTrue(failure is CancellationException)
@@ -53,8 +53,69 @@ class HestiaInstallationSessionStoreTest {
         assertEquals(Actor, store.restored().user)
 
         store.clearIfCurrent(session())
-        assertTrue(runCatching { store.save(session()) { false } }.exceptionOrNull() is CancellationException)
+        assertTrue(runCatching { store.save(session(), isCurrent = { false }) }.exceptionOrNull() is CancellationException)
         assertEquals(HestiaInstallationSessionRead.Missing, store.read())
+    }
+
+    @Test
+    fun aSupersessionThatWinsTheCommitLockPreventsTheWrite() = runTest {
+        val store = store()
+        var current = true
+        // The hook runs after the staged record is synced and before the commit lock is taken.
+        store.beforeCommit = { store.supersede("synthetic-write") { current = false } }
+
+        val failure = runCatching { store.save(session(), { current }, "synthetic-write") }.exceptionOrNull()
+
+        assertTrue(failure is CancellationException)
+        assertFalse(staging.exists())
+        assertEquals(HestiaInstallationSessionRead.Missing, store.read())
+    }
+
+    @Test
+    fun aSupersessionRacingTheAtomicWriteRemovesTheCommittedRecord() = runTest {
+        val store = store()
+        var current = true
+        var superseding: Thread? = null
+        // Between the final check and the end of the commit, a supersession has to wait for the commit lock.
+        store.afterCommit = {
+            val thread = Thread { store.supersede("synthetic-write") { current = false } }.also { it.start() }
+            while (thread.state != Thread.State.BLOCKED) Thread.onSpinWait()
+            superseding = thread
+        }
+
+        assertTrue(store.save(session(), { current }, "synthetic-write"))
+        checkNotNull(superseding).join()
+
+        assertFalse(current)
+        assertEquals(HestiaInstallationSessionRead.Missing, store.read())
+        // A supersession that names another write, or none, leaves a committed record alone.
+        store.afterCommit = {}
+        assertTrue(store.save(session(), writeId = "newer-write"))
+        store.supersede("synthetic-write") {}
+        store.supersede(null) {}
+        assertEquals(Actor, store.restored().user)
+    }
+
+    @Test
+    fun rollbackRemovesOnlyTheRecordItsOwnWriteProduced() = runTest {
+        val store = store()
+        assertEquals(HestiaInstallationSessionRemoval.Missing, store.clearIfWritten("cancelled-write"))
+        assertTrue(store.save(session(), writeId = "cancelled-write"))
+        // A newer sign-in for the same account received the same bearer and replaced the record.
+        assertTrue(store.save(session(), writeId = "newer-write"))
+
+        assertEquals(HestiaInstallationSessionRemoval.DifferentSession, store.clearIfWritten("cancelled-write"))
+        assertSession(session(), store.restored())
+
+        assertEquals(HestiaInstallationSessionRemoval.Cleared, store.clearIfWritten("newer-write"))
+        assertEquals(HestiaInstallationSessionRead.Missing, store.read())
+
+        // Records written before write ids still restore, but no rollback can claim them.
+        file.writeBytes(sealRecord(record()))
+        assertSession(session(), store.restored())
+        assertEquals(HestiaInstallationSessionRemoval.DifferentSession, store.clearIfWritten("cancelled-write"))
+        file.writeBytes(sealRecord("[]".encodeToByteArray()))
+        assertEquals(HestiaInstallationSessionRemoval.Unavailable, store.clearIfWritten("cancelled-write"))
     }
 
     @Test
@@ -253,6 +314,8 @@ class HestiaInstallationSessionStoreTest {
             "oversized actor" to record(actor = JsonPrimitive("x".repeat(1_025))),
             "control character in actor" to record(actor = JsonPrimitive("synthetic\u0000actor")),
             "invalid bearer" to record(token = JsonPrimitive("invalid synthetic bearer")),
+            "numeric write id" to record(write = JsonPrimitive(7)),
+            "unknown field" to record(write = JsonPrimitive("synthetic-write"), extra = "synthetic"),
         )
         for ((description, plain) in malformed) {
             val envelope = sealRecord(plain)
@@ -421,10 +484,14 @@ class HestiaInstallationSessionStoreTest {
         origin: JsonElement = JsonPrimitive(Origin.address),
         actor: JsonElement = JsonPrimitive(Actor),
         token: JsonElement = JsonPrimitive(Bearer),
+        write: JsonElement? = null,
+        extra: String? = null,
     ): ByteArray = buildJsonObject {
         put("origin", origin)
         put("actor", actor)
         put("token", token)
+        if (write != null) put("write", write)
+        if (extra != null) put(extra, JsonPrimitive("synthetic"))
     }.toString().encodeToByteArray()
 
     private fun sealRecord(plain: ByteArray): ByteArray {

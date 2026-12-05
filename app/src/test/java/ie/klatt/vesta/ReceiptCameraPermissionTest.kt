@@ -95,6 +95,55 @@ class ReceiptCameraPermissionTest {
         }
     }
 
+    @Test
+    fun aGrantAfterActivityRecreationStillTakesThePictureForTheSameScan() {
+        openScan()
+        compose.onNodeWithText("Take a photo").performClick()
+        val request = compose.runOnIdle { shadowOf(compose.activity).lastRequestedPermission }
+        compose.runOnIdle { startedActions() }
+
+        compose.activityRule.scenario.recreate()
+        val scan = compose.runOnIdle { ViewModelProvider(compose.activity)[ReceiptScanViewModel::class.java] }
+        compose.runOnIdle {
+            shadowOf(compose.activity).grantPermissions(Manifest.permission.CAMERA)
+            compose.activity.onRequestPermissionsResult(
+                request.requestCode, request.requestedPermissions, intArrayOf(PackageManager.PERMISSION_GRANTED),
+            )
+        }
+        compose.runOnIdle {
+            assertEquals(listOf(MediaStore.ACTION_IMAGE_CAPTURE), startedActions())
+            assertTrue(scan.ui.isWaitingForPhoto)
+        }
+    }
+
+    @Test
+    fun aResultForAnAbandonedScanOpensNoOfflineCamera() {
+        val scan = openScan()
+        compose.onNodeWithText("Take a photo").performClick()
+        val request = compose.runOnIdle { shadowOf(compose.activity).lastRequestedPermission }
+        compose.runOnIdle {
+            startedActions()
+            // Stand in for an authenticated scan that asked and was abandoned before the user answered,
+            // leaving the offline scan current.
+            scan.beginSubmission(1)
+            scan.requestCameraPermission()
+            scan.abandonSubmission()
+        }
+
+        compose.runOnIdle {
+            shadowOf(compose.activity).grantPermissions(Manifest.permission.CAMERA)
+            compose.activity.onRequestPermissionsResult(
+                request.requestCode, request.requestedPermissions, intArrayOf(PackageManager.PERMISSION_GRANTED),
+            )
+        }
+        compose.runOnIdle {
+            assertEquals(emptyList<String?>(), startedActions())
+            assertFalse(scan.ui.isWaitingForPhoto)
+            assertNull(scan.ui.message)
+            assertNull(scan.ui.stagedPhotos)
+        }
+    }
+
     private fun startedActions(): List<String?> = generateSequence {
         shadowOf(compose.activity).nextStartedActivityForResult
     }.map { it.intent.action }.toList()

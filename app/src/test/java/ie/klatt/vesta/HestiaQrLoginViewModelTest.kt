@@ -5,10 +5,12 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -311,6 +313,62 @@ class HestiaQrLoginViewModelTest {
         assertEquals(Target, logout.origin)
         assertEquals(Bearer, logout.bearerToken)
         assertTrue(requests.none { it.path == "/api/discovery" })
+        assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
+    }
+
+    @Test
+    fun aCancelledSignInDoesNotRollBackANewerSignInWithTheSameBearer() = runTest {
+        val storage = HestiaInstallationSessionStore(folder.newFolder(), SessionKeys())
+        serve(Target)
+        val firstVerification = CompletableDeferred<Unit>()
+        var verifications = 0
+        // The first attempt is stuck in a verification that ignores cancellation, like a blocking socket read.
+        routes["/api/whoami"] = {
+            if (++verifications == 1) withContext(NonCancellable) { firstVerification.await() }
+            identity()
+        }
+        val loggedOut = CompletableDeferred<Unit>()
+        routes["/api/logout"] = {
+            loggedOut.complete(Unit)
+            HestiaResponse(200, """{"ok":true}""")
+        }
+        val model = HestiaConnectionViewModel(api(), backgroundScope, installationSessions = storage)
+        model.ui.first { !it.isBusy }
+        model.receiveQrScan(scan(Target))
+        model.confirmQrLogin()
+        runCurrent()
+        assertEquals(1, verifications)
+
+        model.editAddress("synthetic")
+        model.receiveQrScan(scan(Target))
+        model.confirmQrLogin()
+        model.ui.first { it.page is HestiaConnectionPage.Home }
+        firstVerification.complete(Unit)
+        loggedOut.await()
+        runCurrent()
+
+        // Same account and bearer, but the newer sign-in wrote the record, so the rollback leaves it alone.
+        val saved = storage.read() as HestiaInstallationSessionRead.Found
+        assertEquals(Bearer, saved.session.bearerToken)
+        assertEquals(HestiaConnectionPage.Home(Target, Owner, HestiaHomeSummary(2, 1, 1, "home")), model.ui.value.page)
+    }
+
+    @Test
+    fun leavingASignInWhoseRecordJustCommittedRemovesTheRecord() = runTest {
+        val storage = HestiaInstallationSessionStore(folder.newFolder(), SessionKeys())
+        serve(Target)
+        val model = HestiaConnectionViewModel(api(), backgroundScope, installationSessions = storage)
+        model.ui.first { !it.isBusy }
+        // The sign-in is superseded after its record replaced the old one but before the model applied it.
+        storage.afterCommit = { model.editAddress("synthetic") }
+        routes["/api/logout"] = { HestiaResponse(200, """{"ok":true}""") }
+
+        model.receiveQrScan(scan(Target))
+        model.confirmQrLogin()
+        model.ui.first { !it.isBusy && it.address == "synthetic" }
+        runCurrent()
+
+        assertEquals(HestiaConnectionPage.Address, model.ui.value.page)
         assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
     }
 
