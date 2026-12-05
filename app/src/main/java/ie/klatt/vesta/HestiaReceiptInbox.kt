@@ -1,7 +1,13 @@
 package ie.klatt.vesta
 
 import java.text.Normalizer
+import java.time.LocalDate
+import java.time.LocalTime
 import java.util.Locale
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 internal enum class HestiaReceiptInboxStatus {
     Imported, NeedsReview, Draft, Confirmed, Unknown;
@@ -30,9 +36,24 @@ internal data class HestiaReceiptInboxSummary(
     val hasDocument: Boolean? = null,
     val payeeHost: String? = null,
     val linked: Boolean = false,
+    val version: Int? = null,
+    val receiptKind: String? = null,
+    val paymentMethod: String? = null,
+    val receiptTime: String? = null,
+    val documentKind: String? = null,
+    val hasLinkedTransaction: Boolean = false,
+    /** Whether every review enum Hestia sent is one Vesta knows. Unknown values rule out a preselected match. */
+    val knownReviewMetadata: Boolean = false,
 ) {
     val shopName: String? get() = preferredShopName ?: normalizedRawShopName
     val date: String? get() = receiptDate ?: dueDate
+    val kind: HestiaReceiptKind? get() = HestiaReceiptKind.entries.firstOrNull { it.wireValue == receiptKind }
+    val payment: HestiaReceiptPayment
+        get() = HestiaReceiptPayment.entries.firstOrNull { it.wireValue == paymentMethod } ?: HestiaReceiptPayment.Unknown
+
+    /** Draft and needs-review receipts need the web editor and its bank-link controls. */
+    val isEditableInReview: Boolean
+        get() = status == HestiaReceiptInboxStatus.Imported && !linked && !hasLinkedTransaction && version != null
 
     internal val preferredShopName: String? get() = displayShopName?.takeUnless(String::isBlank)
     internal val normalizedRawShopName: String? get() = rawShopName
@@ -46,10 +67,69 @@ internal data class HestiaReceiptInboxSummary(
     }
 }
 
+private val IsoDate = Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")
+private val CurrencyCode = Regex("[A-Z]{3}")
+private val ReceiptTime = Regex("(?:[01][0-9]|2[0-3]):[0-5][0-9]")
+
+internal enum class HestiaReceiptInboxContract(val version: String) { Legacy("0.60.0"), Fx("0.70.0") }
+
 internal data class HestiaReceiptInboxDetail(
     val summary: HestiaReceiptInboxSummary,
     val fx: HestiaReceiptInboxFx? = null,
-)
+    /** The stored lines, or null when Hestia did not send a readable list. */
+    val lines: List<HestiaReceiptStoredLine>? = null,
+    /** Bank transactions on offer, read only with the match grant. */
+    val candidates: List<HestiaReceiptCandidate> = emptyList(),
+    /** The contract this detail was read with. Confirm uses the same one. */
+    val contract: HestiaReceiptInboxContract = HestiaReceiptInboxContract.Legacy,
+) {
+    /** What a plain Save would send, or why it cannot be sent. */
+    val confirmPlan: HestiaReceiptInboxConfirmPlan by lazy(::planConfirmation)
+
+    /** The confirm fields for [plan], or null when a stored field cannot be confirmed as it is. */
+    fun confirmation(plan: HestiaReceiptInboxConfirmPlan.Ready, linking: Boolean): HestiaReceiptConfirmation? {
+        val kind = summary.kind ?: return null
+        val date = summary.receiptDate?.takeIf(IsoDate::matches)
+            ?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return null
+        val currency = summary.currency?.takeIf(CurrencyCode::matches) ?: return null
+        val time = summary.receiptTime?.takeUnless(String::isEmpty)?.let {
+            if (!ReceiptTime.matches(it)) return null
+            LocalTime.parse(it)
+        }
+        if (linking && !summary.payment.canLink) return null
+        return try {
+            HestiaReceiptConfirmation(kind, date, plan.total, currency, summary.payment, time, lines = plan.lines)
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+
+    private fun planConfirmation(): HestiaReceiptInboxConfirmPlan {
+        if (summary.kind == null) return HestiaReceiptInboxConfirmPlan.Blocked(HestiaReceiptConfirmLineError.InvalidForm)
+        val total = summary.totalAmount?.let(HestiaReceiptConfirmLines::normalizeTotal)
+            ?: return HestiaReceiptInboxConfirmPlan.Blocked(HestiaReceiptConfirmLineError.InvalidTotal)
+        val stored = lines ?: return HestiaReceiptInboxConfirmPlan.Blocked(HestiaReceiptConfirmLineError.InvalidForm)
+        return try {
+            val plan = HestiaReceiptConfirmLines.plan(summary.documentKind, stored, total)
+            val sent = HestiaReceiptConfirmLines.linesForRequest(
+                plan, summary.documentKind, stored, summary.invoiceNumber, summary.rawShopName, total,
+            )
+            HestiaReceiptInboxConfirmPlan.Ready(total, sent, plan.adjustment)
+        } catch (failure: HestiaReceiptConfirmLineFailure) {
+            HestiaReceiptInboxConfirmPlan.Blocked(failure.error)
+        }
+    }
+}
+
+internal sealed interface HestiaReceiptInboxConfirmPlan {
+    data class Ready(
+        val total: String,
+        val lines: List<HestiaReceiptLineEdit>?,
+        val adjustment: HestiaReceiptTotalAdjustment?,
+    ) : HestiaReceiptInboxConfirmPlan
+
+    data class Blocked(val error: HestiaReceiptConfirmLineError) : HestiaReceiptInboxConfirmPlan
+}
 
 internal data class HestiaReceiptInboxFx(
     val receiptAmount: String,
@@ -87,3 +167,20 @@ internal fun groupHestiaReceiptInbox(receipts: List<HestiaReceiptInboxSummary>):
             receipts = group,
         )
     }
+
+private val SourceKinds = setOf("live_text", "local_ocr", "cloud_ai", "paste", "photo", "email", "attachment")
+private val DocumentKinds = setOf("receipt", "invoice", "payment_confirmation")
+private val GatewayStatuses = setOf("registered", "paid")
+
+/** Whether a stored receipt's source, document, gateway and evidence values are all ones Vesta knows. */
+internal fun JsonObject.hasKnownReviewMetadata(): Boolean =
+    textValue("source_kind") in SourceKinds && optionalIn("document_kind", DocumentKinds) &&
+        optionalIn("gateway_status", GatewayStatuses) &&
+        (get("payment_evidence") as? JsonArray).orEmpty().all {
+            (it as? JsonObject)?.optionalIn("gateway_status", GatewayStatuses) == true
+        }
+
+private fun JsonObject.optionalIn(name: String, known: Set<String>): Boolean =
+    get(name).let { it == null || it == JsonNull || textValue(name) in known }
+
+private fun JsonObject.textValue(name: String): String? = (get(name) as? JsonPrimitive)?.takeIf { it.isString }?.content

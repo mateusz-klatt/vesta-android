@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import java.time.Instant
@@ -198,9 +199,10 @@ private fun LazyListScope.receiptBankTransaction(
                     stringResource(R.string.hestia_submission_dont_link), page.candidate == null, enabled,
                 ) { onSelect(null) }
                 page.candidates.forEach { candidate ->
-                    ReceiptCandidateOption(describeCandidate(candidate), page.candidate === candidate, enabled) {
-                        onSelect(candidate)
-                    }
+                    ReceiptCandidateOption(
+                        describeCandidate(candidate), page.candidate === candidate, enabled && candidate.isLinkable,
+                    ) { onSelect(candidate) }
+                    if (!candidate.isLinkable) ReceiptFxConflict(Modifier.padding(start = 48.dp))
                 }
             }
         }
@@ -216,7 +218,7 @@ private fun LazyListScope.receiptBankTransaction(
 }
 
 @Composable
-private fun ReceiptCandidateOption(label: String, selected: Boolean, enabled: Boolean, onSelect: () -> Unit) {
+internal fun ReceiptCandidateOption(label: String, selected: Boolean, enabled: Boolean, onSelect: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect)
             .padding(vertical = 4.dp),
@@ -228,10 +230,16 @@ private fun ReceiptCandidateOption(label: String, selected: Boolean, enabled: Bo
     }
 }
 
+/** Hestia's web review label for a transaction that cannot be linked until its FX evidence is resolved. */
 @Composable
-private fun describeCandidate(candidate: HestiaReceiptCandidate): String {
+internal fun ReceiptFxConflict(modifier: Modifier = Modifier) {
+    Text(stringResource(R.string.hestia_receipt_inbox_conflicting_fx), modifier, fontWeight = FontWeight.Bold)
+}
+
+@Composable
+internal fun describeCandidate(candidate: HestiaReceiptCandidate, day: LocalDate? = candidate.date): String {
     val locale = LocalConfiguration.current.locales[0]
-    val date = candidate.date?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)) ?: "—"
+    val date = day?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)) ?: "—"
     val amount = formatHestiaTransactionMoney(candidate.amount, candidate.currency, locale)
     val merchant = if (candidate.merchantTokenHit) " ✓" else ""
     return "$date · $amount$merchant"

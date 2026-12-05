@@ -162,6 +162,35 @@ class HestiaReceiptSubmissionScreenTest {
     }
 
     @Test
+    fun conflictingFxEvidenceIsShownButCannotBeChosenOrSent() {
+        val fixture = ReceiptSubmissionFixture(
+            requestScope, MatchGrants, payment = "card",
+            candidates = fixtureCandidates(fixtureCandidate(1).withFx(ConflictingFxJson)),
+            draftExtras = KnownSource + "\"document_kind\":null,\"payment_evidence\":[{\"gateway_status\":\"paid\"}],",
+        )
+        compose.setContent {
+            MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store) {} }
+        }
+        compose.onNodeWithText("Read receipt").performClick()
+        val list = compose.onNode(hasScrollToIndexAction())
+        val conflicting = hasText("Dec 3, 2026 · ", substring = true)
+        list.performScrollToNode(hasText("Conflicting conversion evidence"))
+        compose.onNodeWithText("Conflicting conversion evidence").assertIsDisplayed()
+        compose.onNode(conflicting).assertIsNotEnabled().assertIsNotSelected().performClick().assertIsNotSelected()
+        val review = fixture.store.ui.value.page as HestiaReceiptSubmissionPage.Review
+        assertNull(review.candidate)
+        fixture.store.selectCandidate(review.candidates.single())
+        assertNull((fixture.store.ui.value.page as HestiaReceiptSubmissionPage.Review).candidate)
+        list.performScrollToNode(hasText("Don’t link"))
+        compose.onNodeWithText("Don’t link").assertIsSelected()
+        list.performScrollToNode(hasText("Save receipt"))
+        compose.onNodeWithText("Save receipt").performClick()
+        compose.runOnIdle {
+            assertEquals(JsonNull, Json.parseToJsonElement(fixture.requests.last().body!!).jsonObject["link"])
+        }
+    }
+
+    @Test
     fun choosingABankTransactionLinksItOnSave() {
         val fixture = ReceiptSubmissionFixture(
             requestScope, MatchGrants, payment = "card",
@@ -463,6 +492,8 @@ class HestiaReceiptSubmissionStoreTest {
             Preselection("blik", one, KnownSource + "\"gateway_status\":\"future\","),
             Preselection("blik", one, KnownSource + "\"payment_evidence\":[{\"gateway_status\":\"future\"}],"),
             Preselection("blik", one, KnownSource + "\"payment_evidence\":[7],"),
+            // A conflicting FX candidate is dropped before preselection, so it is never chosen.
+            Preselection("card", fixtureCandidates(fixtureCandidate(1).withFx(ConflictingFxJson)), KnownSource),
         )
         for (case in cases) {
             val fixture = ReceiptSubmissionFixture(
@@ -697,6 +728,11 @@ private fun fixtureCandidate(index: Int, strength: String = "nip", hit: Boolean 
      "value_date":null,"merchant_token_hit":$hit,"match_strength":"$strength","date_distance":0,
      "candidate_token":"fixture-candidate-token-$index"}
 """
+
+private const val ConflictingFxJson = """{"source":"bank_original","receipt_amount":"1.00","receipt_currency":"EUR",
+    "booked_amount":"4.51","booked_currency":"PLN","implied_rate":"4.51","quote":null,"stated_rate":null,"explicit_fee":null,"conflicting":true}"""
+
+private fun String.withFx(fx: String) = trimEnd().removeSuffix("}") + ",\"fx\":$fx}"
 
 private fun fixtureRef(index: Int) = index.toString(16).padStart(64, '0')
 

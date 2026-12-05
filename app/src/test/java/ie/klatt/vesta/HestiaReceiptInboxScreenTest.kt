@@ -1,8 +1,35 @@
 package ie.klatt.vesta
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onAllNodesWithText
+import ie.klatt.vesta.ReceiptReviewFixtures.ConfirmPath
+import ie.klatt.vesta.ReceiptReviewFixtures.ConflictingFx
+import ie.klatt.vesta.ReceiptReviewFixtures.EntryA
+import ie.klatt.vesta.ReceiptReviewFixtures.EntryB
+import ie.klatt.vesta.ReceiptReviewFixtures.FirstId
+import ie.klatt.vesta.ReceiptReviewFixtures.Fx
+import ie.klatt.vesta.ReceiptReviewFixtures.Routes
+import ie.klatt.vesta.ReceiptReviewFixtures.access
+import ie.klatt.vesta.ReceiptReviewFixtures.candidate
+import ie.klatt.vesta.ReceiptReviewFixtures.detailReply
+import ie.klatt.vesta.ReceiptReviewFixtures.saved
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -55,7 +82,7 @@ class HestiaReceiptInboxScreenTest {
         val state = HestiaReceiptInboxUi(content = HestiaReceiptInboxContent.Loaded(listOf(receipt)))
         compose.setContent {
             MaterialTheme {
-                HestiaReceiptInboxScreen(state, { selected = it }, {}, {}, {}, { closed++ })
+                HestiaReceiptInboxScreen(state, { selected = it }, {}, {}, {}, { closed++ }, NoReview)
             }
         }
 
@@ -73,6 +100,18 @@ class HestiaReceiptInboxScreenTest {
     }
 
     @Test
+    fun aSaveRefusedAfterGoingBackShowsOverTheQueue() {
+        val state = HestiaReceiptInboxUi(
+            content = HestiaReceiptInboxContent.Loaded(listOf(receipt)),
+            notice = R.string.hestia_submission_link_rejected,
+        )
+        compose.setContent {
+            MaterialTheme { HestiaReceiptInboxScreen(state, {}, {}, {}, {}, {}, NoReview) }
+        }
+        compose.onNodeWithText("Pick a different transaction or save the receipt without one.").assertIsDisplayed()
+    }
+
+    @Test
     fun detailRejectsAnotherReceiptAndShowsFxOnlyWithMatchingAccess() {
         val old = receipt.copy(id = "older", displayShopName = "Different shop", totalAmount = "99.99")
         val selected = receipt.copy(status = HestiaReceiptInboxStatus.NeedsReview)
@@ -84,7 +123,7 @@ class HestiaReceiptInboxScreenTest {
         var returned = false
         compose.setContent {
             MaterialTheme {
-                HestiaReceiptInboxScreen(state.value, {}, {}, {}, { returned = true }, {})
+                HestiaReceiptInboxScreen(state.value, {}, {}, {}, { returned = true }, {}, NoReview)
             }
         }
 
@@ -112,7 +151,7 @@ class HestiaReceiptInboxScreenTest {
         var retriedId: String? = null
         compose.setContent {
             MaterialTheme {
-                HestiaReceiptInboxScreen(state.value, {}, { refreshCount++ }, { retriedId = it }, {}, {})
+                HestiaReceiptInboxScreen(state.value, {}, { refreshCount++ }, { retriedId = it }, {}, {}, NoReview)
             }
         }
 
@@ -136,6 +175,168 @@ class HestiaReceiptInboxScreenTest {
             assertEquals(receipt.id, retriedId)
         }
     }
+
+    @Test
+    fun choosingATransactionAndSavingRemovesTheReceiptFromTheInbox() {
+        val routes = Routes(
+            detail = detailReply(candidates = listOf(candidate(EntryA), candidate(EntryB, booking = "2030-04-06"))),
+            confirm = mutableListOf(saved()),
+        )
+        val requests = MainScope()
+        val store = HestiaReceiptInboxStore(requests, HestiaReceiptInboxApi(routes), access { true }, onDenied = {})
+        compose.setContent {
+            MaterialTheme {
+                val state by store.ui.collectAsState()
+                state?.let {
+                    HestiaReceiptInboxScreen(
+                        it, store::select, store::open, store::select, store::backToInbox, store::close,
+                        HestiaReceiptInboxReviewActions(store::selectCandidate, store::save, store::reload),
+                    )
+                }
+            }
+        }
+        compose.runOnIdle { store.open() }
+        compose.waitUntil { compose.onAllNodesWithText("2030-04-04").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("2030-04-04").performClick()
+        compose.waitUntil { compose.onAllNodesWithText("Transaction").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Save receipt").assertIsNotEnabled()
+        compose.onNodeWithText("Don’t link").assertIsNotSelected().performClick().assertIsSelected()
+        compose.onNodeWithText("Apr 6, 2030", substring = true).performClick()
+        compose.onNodeWithText("Apr 6, 2030", substring = true).assertIsSelected()
+        compose.onNodeWithText("Don’t link").assertIsNotSelected()
+        compose.onNodeWithText("Save receipt").assertIsEnabled().performClick()
+
+        compose.waitUntil { compose.onAllNodesWithText("No receipts to review").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Receipts").assertIsDisplayed()
+        val confirm = routes.requests.single { it.path == ConfirmPath }
+        val link = (Json.parseToJsonElement(requireNotNull(confirm.body)) as JsonObject)["link"] as JsonObject
+        assertEquals(EntryB, link["entry_reference"]?.jsonPrimitive?.content)
+        requests.cancel()
+    }
+
+    @Test
+    fun transactionSectionExplainsWhatSaveWillDo() {
+        val editable = reviewSelection(listOf(candidate(EntryA, fx = ConflictingFx), candidate(EntryB, fx = Fx)))
+        assertEquals(2, editable.candidates.size)
+        val state = mutableStateOf(HestiaReceiptInboxUi(selection = editable, showsMatching = true))
+        var reloads = 0
+        val review = HestiaReceiptInboxReviewActions({}, {}) { reloads++ }
+        compose.setContent {
+            MaterialTheme {
+                HestiaReceiptInboxScreen(state.value, {}, {}, {}, {}, {}, review)
+            }
+        }
+
+        compose.onNodeWithText("Transaction").assertIsDisplayed()
+        compose.onAllNodesWithText("10.00 EUR").assertCountEquals(2)
+        compose.onNodeWithText("Conflicting conversion evidence").assertIsDisplayed()
+        // Both fixture candidates share a date, so the conflicting one is told apart by its position.
+        val rows = compose.onAllNodesWithText("Apr 5, 2030", substring = true)
+        rows[0].assertIsNotEnabled().performClick()
+        rows[1].assertIsEnabled()
+        compose.onNodeWithText("Don’t link").assertIsEnabled()
+
+        fun show(selection: HestiaReceiptInboxSelection, matching: Boolean = true) =
+            compose.runOnIdle { state.value = HestiaReceiptInboxUi(selection = selection, showsMatching = matching) }
+
+        show(reviewSelection(), matching = false)
+        compose.onNodeWithText("No matching transaction yet. You can save the receipt without one.").assertIsDisplayed()
+        compose.onNodeWithText("Don’t link").assertIsNotEnabled().assertIsSelected()
+
+        show(reviewSelection(kind = "future"))
+        compose.onNodeWithText("Type").assertIsDisplayed()
+        compose.onNodeWithText("Save receipt").assertIsNotEnabled()
+
+        val notes = listOf(
+            reviewSelection(lines = null) to listOf("Receipt rejected", "The server could not accept this receipt."),
+            reviewSelection(total = "0") to listOf("The receipt total is missing or invalid."),
+            reviewSelection(document = "payment_confirmation", total = "20") to listOf(
+                "Totals don’t add up", "Fix the receipt text so the item totals add up to the total, then read it again.",
+            ),
+            reviewSelection(total = "20") to
+                listOf("Items were read partially — the receipt is confirmed using its total."),
+            reviewSelection(lines = listOf(storedLine("future"))) to
+                listOf("The items could not be used — the receipt is confirmed using its total."),
+        )
+        for ((selection, texts) in notes) {
+            show(selection)
+            texts.forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        }
+
+        show(reviewSelection().copy(issue = HestiaReceiptInboxIssue(R.string.hestia_submission_link_rejected)))
+        compose.onNodeWithText("Pick a different transaction or save the receipt without one.").assertIsDisplayed()
+        compose.onNodeWithText("Try again").assertDoesNotExist()
+        show(reviewSelection().copy(issue = HestiaReceiptInboxIssue(R.string.hestia_submission_changed, true, blocksSave = true)))
+        compose.onNodeWithText("Receipt changed elsewhere").assertIsDisplayed()
+        compose.onNodeWithText("Save receipt").assertIsNotEnabled()
+        compose.onNodeWithText("Try again").performClick()
+        compose.runOnIdle { assertEquals(1, reloads) }
+        val imported = reviewSelection()
+        val webOnly = HestiaReceiptInboxSelection(
+            imported.summary.copy(status = HestiaReceiptInboxStatus.NeedsReview),
+            imported.detail?.copy(summary = imported.summary.copy(linked = true)),
+        )
+        show(webOnly)
+        compose.onNodeWithText("Finish this receipt on the web.").assertIsDisplayed()
+        show(webOnly.copy(detail = imported.detail?.copy(summary = imported.summary.copy(status = HestiaReceiptInboxStatus.Draft))))
+        compose.onNodeWithText("Finish this receipt on the web.").assertIsDisplayed()
+        show(webOnly.copy(summary = imported.summary.copy(linked = true)))
+        compose.onNodeWithText("Finish this receipt on the web.").assertDoesNotExist()
+        compose.onNodeWithText("Transaction").assertDoesNotExist()
+
+        show(
+            reviewSelection().copy(
+                saving = true,
+                issue = HestiaReceiptInboxIssue(R.string.hestia_receipt_inbox_match_changed, reopens = true),
+            ),
+        )
+        compose.onNodeWithText("Try again").assertIsNotEnabled()
+        val stale = reviewSelection(listOf(candidate(EntryB))).copy(
+            issue = HestiaReceiptInboxIssue(R.string.hestia_receipt_inbox_match_changed, true),
+            hasLinkChoice = true,
+        )
+        show(stale.copy(reloading = true))
+        compose.onNodeWithText("Try again").assertIsNotEnabled()
+        compose.onNodeWithText("Don’t link").assertIsNotEnabled()
+        compose.onNodeWithText("Apr 5, 2030", substring = true).assertIsNotEnabled()
+        compose.onNodeWithText("Save receipt").assertIsNotEnabled()
+        // A changed match still lets the owner save without a link.
+        show(stale)
+        compose.onNodeWithText("This match changed. Open the receipt again to choose a transaction.").assertIsDisplayed()
+        compose.onNodeWithText("Save receipt").assertIsEnabled()
+        compose.onNodeWithText("Try again").performClick()
+        compose.runOnIdle { assertEquals(2, reloads) }
+    }
+
+    private fun reviewSelection(
+        candidates: List<JsonObject> = emptyList(),
+        kind: String = "purchase",
+        total: String = "14.50",
+        document: String? = null,
+        lines: List<HestiaReceiptStoredLine>? = listOf(storedLine()),
+    ): HestiaReceiptInboxSelection {
+        val summary = HestiaReceiptInboxSummary(
+            id = FirstId,
+            status = HestiaReceiptInboxStatus.Imported,
+            rawShopName = "Fixture shop",
+            receiptDate = "2030-04-04",
+            totalAmount = total,
+            currency = "PLN",
+            version = 3,
+            receiptKind = kind,
+            paymentMethod = "card",
+            documentKind = document,
+            knownReviewMetadata = true,
+        )
+        val offered = HestiaReceiptCandidate.decodeAll(buildJsonObject { put("candidates", JsonArray(candidates)) })
+        val detail = HestiaReceiptInboxDetail(summary, lines = lines, candidates = offered, contract = HestiaReceiptInboxContract.Fx)
+        return HestiaReceiptInboxSelection(summary, detail, candidates = offered)
+    }
+
+    private fun storedLine(kind: String = "item") =
+        HestiaReceiptStoredLine(kind, "Fixture item", "1", "14.50", "0", "14.50", "A", null, null)
+
+    private val NoReview = HestiaReceiptInboxReviewActions({}, {}, {})
 
     private val receipt = HestiaReceiptInboxSummary(
         id = "fixture-17",

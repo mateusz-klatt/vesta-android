@@ -23,4 +23,11 @@
     <string name="hestia_receipt_inbox_linked_transaction">Länkad transaktion</string>
     <string name="hestia_receipt_inbox_unavailable">Budgeten är inte tillgänglig</string>
     <string name="hestia_receipt_inbox_rejected">Kvitto avvisades</string>
+    <string name="hestia_receipt_inbox_transaction">Transaktion</string>
+    <string name="hestia_receipt_inbox_match_changed">Den här matchningen har ändrats. Öppna kvittot igen för att välja en transaktion.</string>
+    <string name="hestia_receipt_inbox_invalid_total">Kvittots totalbelopp saknas eller är ogiltigt.</string>
+    <string name="hestia_receipt_inbox_totals_mismatch">Summorna stämmer inte</string>
+    <string name="hestia_receipt_inbox_partial_items">Raderna lästes bara in delvis — kvittot bekräftas utifrån totalbeloppet.</string>
+    <string name="hestia_receipt_inbox_unusable_items">Raderna kunde inte användas — kvittot bekräftas utifrån totalbeloppet.</string>
+    <string name="hestia_receipt_inbox_conflicting_fx">Motstridiga omräkningsuppgifter</string>
 </resources>

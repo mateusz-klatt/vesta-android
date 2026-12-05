@@ -310,6 +310,36 @@ class HestiaReceiptSubmissionApiTest {
     }
 
     @Test
+    fun conflictingFxIsKeptButNeverLinkedAndMalformedFxIsDropped() = runTest {
+        val fx = """{"source":"bank_original","receipt_amount":"1.00","receipt_currency":"EUR","booked_amount":"4.50",
+            "booked_currency":"PLN","implied_rate":"4.51","quote":null,"stated_rate":null,"explicit_fee":null,"conflicting":%s}"""
+        fun withFx(index: Int, value: String) = candidate("acct-$index", ref(index)).trimEnd().removeSuffix("}") + ",\"fx\":$value}"
+        val candidates = listOf(
+            withFx(1, fx.format("true")),
+            withFx(2, fx.format("false")),
+            withFx(3, fx.format("\"false\"")),
+            withFx(4, fx.format("null")),
+            withFx(5, "\"malformed\""),
+            withFx(6, "null"),
+            withFx(8, fx.format("false").replace("\"implied_rate\":\"4.51\",", "")),
+            candidate("acct-7", ref(7)),
+        ).joinToString(",", "[", "]")
+        val requests = mutableListOf<HestiaRequest>()
+        val flow = api(authorization(Add, Match), credential(Add, Match)) { request ->
+            requests += request
+            HestiaResponse(200, parseReply(candidates))
+        }
+        val draft = flow.parseText("Fixture receipt", HestiaReceiptTextSource.Paste)
+        assertEquals(listOf("acct-1", "acct-2", "acct-6", "acct-7"), draft.candidates.map { it.accountId })
+        assertEquals(listOf(false, true, true, true), draft.candidates.map { it.isLinkable })
+        assertEquals(true, draft.candidates[1].fx?.knownSource)
+        assertNull(draft.candidates[2].fx)
+        assertTrue(runCatching { flow.confirm(draft, review(HestiaReceiptPayment.Card), draft.candidates.first()) }
+            .exceptionOrNull() is IllegalArgumentException)
+        assertEquals(1, requests.size)
+    }
+
+    @Test
     fun confirmSendsOnlyTheDraftsOwnChosenCandidate() = runTest {
         val sent = mutableListOf<JsonObject>()
         val flow = api(authorization(Add, Match), credential(Add, Match)) { request ->

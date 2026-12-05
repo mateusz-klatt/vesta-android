@@ -23,4 +23,11 @@
     <string name="hestia_receipt_inbox_linked_transaction">Powiązana transakcja</string>
     <string name="hestia_receipt_inbox_unavailable">Budżet niedostępny</string>
     <string name="hestia_receipt_inbox_rejected">Paragon odrzucony</string>
+    <string name="hestia_receipt_inbox_transaction">Transakcja</string>
+    <string name="hestia_receipt_inbox_match_changed">To dopasowanie się zmieniło. Otwórz paragon ponownie i wybierz transakcję.</string>
+    <string name="hestia_receipt_inbox_invalid_total">Brakuje kwoty całkowitej paragonu lub jest ona nieprawidłowa.</string>
+    <string name="hestia_receipt_inbox_totals_mismatch">Kwoty się nie sumują</string>
+    <string name="hestia_receipt_inbox_partial_items">Pozycje odczytane częściowo — paragon zostanie potwierdzony na podstawie kwoty całkowitej.</string>
+    <string name="hestia_receipt_inbox_unusable_items">Nie udało się użyć pozycji — paragon zostanie potwierdzony na podstawie kwoty całkowitej.</string>
+    <string name="hestia_receipt_inbox_conflicting_fx">Sprzeczne dane o przewalutowaniu</string>
 </resources>

@@ -23,4 +23,11 @@
     <string name="hestia_receipt_inbox_linked_transaction">Povezana transakcija</string>
     <string name="hestia_receipt_inbox_unavailable">Proračun nije dostupan</string>
     <string name="hestia_receipt_inbox_rejected">Račun je odbijen</string>
+    <string name="hestia_receipt_inbox_transaction">Transakcija</string>
+    <string name="hestia_receipt_inbox_match_changed">Ovo se podudaranje promijenilo. Ponovno otvorite račun i odaberite transakciju.</string>
+    <string name="hestia_receipt_inbox_invalid_total">Ukupni iznos računa nedostaje ili nije valjan.</string>
+    <string name="hestia_receipt_inbox_totals_mismatch">Ukupni iznosi se ne slažu</string>
+    <string name="hestia_receipt_inbox_partial_items">Stavke su djelomično očitane — račun će se potvrditi prema ukupnom iznosu.</string>
+    <string name="hestia_receipt_inbox_unusable_items">Stavke se ne mogu upotrijebiti — račun će se potvrditi prema ukupnom iznosu.</string>
+    <string name="hestia_receipt_inbox_conflicting_fx">Proturječni podaci o konverziji</string>
 </resources>

@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -142,7 +141,7 @@ internal class HestiaReceiptSubmissionStore(
     fun selectCandidate(candidate: HestiaReceiptCandidate?) {
         val current = ui.value
         val review = current.page as? HestiaReceiptSubmissionPage.Review ?: return
-        if (current.busy || candidate != null && review.candidates.none { it === candidate }) return
+        if (current.busy || candidate != null && (!candidate.isLinkable || review.candidates.none { it === candidate })) return
         show(review.copy(candidate = candidate))
     }
 
@@ -279,25 +278,13 @@ internal class HestiaReceiptSubmissionStore(
     private companion object {
         val DefiniteRejections = setOf(400, 411, 413, 415, 429)
         val PreselectPayments = setOf(HestiaReceiptPayment.Card, HestiaReceiptPayment.Blik)
-        val SourceKinds = setOf("live_text", "local_ocr", "cloud_ai", "paste", "photo", "email", "attachment")
-        val DocumentKinds = setOf("receipt", "invoice", "payment_confirmation")
-        val GatewayStatuses = setOf("registered", "paid")
 
         /** Only an unambiguous match is chosen up front: one known-strength candidate on a card or BLIK payment. */
         fun preselected(draft: HestiaReceiptDraft, fields: HestiaReceiptReviewFields): HestiaReceiptCandidate? =
             draft.candidates.singleOrNull()?.takeIf {
-                it.knownStrength && fields.payment in PreselectPayments && draft.detail.hasKnownReviewMetadata()
+                it.knownStrength && it.isLinkable && fields.payment in PreselectPayments &&
+                    draft.detail.hasKnownReviewMetadata()
             }
-
-        fun JsonObject.hasKnownReviewMetadata(): Boolean =
-            text("source_kind") in SourceKinds && optionalIn("document_kind", DocumentKinds) &&
-                optionalIn("gateway_status", GatewayStatuses) &&
-                (get("payment_evidence") as? JsonArray).orEmpty().all {
-                    (it as? JsonObject)?.optionalIn("gateway_status", GatewayStatuses) == true
-                }
-
-        fun JsonObject.optionalIn(name: String, known: Set<String>): Boolean =
-            get(name).let { it == null || it == JsonNull || text(name) in known }
     }
 }
 

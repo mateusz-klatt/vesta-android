@@ -91,6 +91,7 @@ class HestiaReceiptInboxApiTest {
             HestiaResponse(401) to HestiaReceiptInboxFailureKind.Unauthorized,
             HestiaResponse(403) to HestiaReceiptInboxFailureKind.Forbidden,
             HestiaResponse(404) to HestiaReceiptInboxFailureKind.NotFound,
+            HestiaResponse(404, """{"ok":false,"error":"budget_receipt_not_found"}""") to HestiaReceiptInboxFailureKind.ReceiptGone,
             HestiaResponse(429) to HestiaReceiptInboxFailureKind.RateLimited,
             HestiaResponse(503) to HestiaReceiptInboxFailureKind.Unavailable,
             HestiaResponse(302) to HestiaReceiptInboxFailureKind.Redirect,

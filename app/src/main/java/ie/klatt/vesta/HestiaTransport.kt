@@ -101,6 +101,8 @@ internal class HttpsHestiaTransport(
             captureExchangeError -> DeviceExchangeErrors
             captureReceiptReadError -> ReceiptReadErrors
             captureReceiptDeleteError -> ReceiptDeleteErrors + HttpURLConnection.HTTP_UNAUTHORIZED
+            // Only the versioned review confirm reads a 400's code, to fall back on an older contract.
+            captureReceiptConfirmError && request.contractVersion != null -> VersionedReceiptConfirmErrors
             captureReceiptConfirmError -> ReceiptConfirmErrors + HttpURLConnection.HTTP_UNAUTHORIZED
             captureBudgetCursorError -> BudgetCursorErrors
             captureReceiptWriteDenial -> setOf(HttpURLConnection.HTTP_UNAUTHORIZED)
@@ -219,6 +221,7 @@ internal class HttpsHestiaTransport(
         private val ReceiptWritePaths = setOf(
             "/api/budget/receipts/parse-text", "/api/budget/receipts/confirm", "/api/budget/receipts/delete",
         )
+        private val VersionedReceiptConfirmErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_CONFLICT)
         private val BudgetCursorErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_CONFLICT)
         private val JsonMediaType = "application/json".toMediaType()
         private val EmptyRequestBody = OneShotBody(ByteArray(0), null)

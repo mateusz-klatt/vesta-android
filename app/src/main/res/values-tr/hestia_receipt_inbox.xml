@@ -23,4 +23,11 @@
     <string name="hestia_receipt_inbox_linked_transaction">Bağlı işlem</string>
     <string name="hestia_receipt_inbox_unavailable">Bütçe kullanılamıyor</string>
     <string name="hestia_receipt_inbox_rejected">Fiş reddedildi</string>
+    <string name="hestia_receipt_inbox_transaction">İşlem</string>
+    <string name="hestia_receipt_inbox_match_changed">Bu eşleşme değişti. Bir işlem seçmek için fişi yeniden açın.</string>
+    <string name="hestia_receipt_inbox_invalid_total">Fişin toplam tutarı eksik veya geçersiz.</string>
+    <string name="hestia_receipt_inbox_totals_mismatch">Toplamlar uyuşmuyor</string>
+    <string name="hestia_receipt_inbox_partial_items">Kalemler kısmen okundu — fiş toplam tutarı esas alınarak onaylanacak.</string>
+    <string name="hestia_receipt_inbox_unusable_items">Kalemler kullanılamadı — fiş toplam tutarı esas alınarak onaylanacak.</string>
+    <string name="hestia_receipt_inbox_conflicting_fx">Çelişkili dönüşüm bilgileri</string>
 </resources>

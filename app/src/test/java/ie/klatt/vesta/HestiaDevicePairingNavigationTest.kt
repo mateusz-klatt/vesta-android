@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -27,6 +28,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -213,6 +215,8 @@ class HestiaDevicePairingNavigationTest {
     private var legacyServer = false
     private var rejectDevice = false
     private var capabilitiesDenial: Int? = null
+    private var editableReceipts = false
+    private var confirmGate: CompletableDeferred<Unit>? = null
 
     @Test
     fun capabilityDenialOnScreenEntryKeepsThePairingScreenWithRecovery() {
@@ -249,6 +253,39 @@ class HestiaDevicePairingNavigationTest {
         }
     }
     private lateinit var storage: HestiaDeviceCredentialStore
+
+    @Test
+    fun refreshingTheInboxWaitsForTheSaveInFlight() {
+        grants = """["budget.receipts.add","budget.receipts.view","budget.receipts.edit"]"""
+        editableReceipts = true
+        val viewModel = showHome()
+        compose.onNodeWithContentDescription("Settings").performClick()
+        awaitText("Not paired")
+        compose.onNodeWithText("Pair device").performScrollTo().performClick()
+        pairOnScreen()
+        awaitText("Paired")
+        compose.onNodeWithText("Done").performScrollTo().performClick()
+        awaitAction("Review receipts")
+        compose.onNodeWithContentDescription("Review receipts").performClick()
+        awaitText("Fixture invoice")
+        compose.onNodeWithText("Fixture invoice").performClick()
+        awaitText("Transaction")
+        val gate = CompletableDeferred<Unit>()
+        confirmGate = gate
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Save receipt"))
+        compose.onNodeWithText("Save receipt").performClick()
+        compose.waitForIdle()
+        assertTrue(requests.any { it.path == ConfirmReceipt })
+        val probes = requests.count { it.path == "/api/me/capabilities" }
+        // Pull to refresh in the queue while the Save is still in flight.
+        compose.runOnIdle { viewModel.openReceiptInbox() }
+        compose.runOnIdle {
+            assertEquals(probes, requests.count { it.path == "/api/me/capabilities" })
+            gate.complete(Unit)
+        }
+        awaitText("No receipts to review")
+        compose.runOnIdle { assertEquals(1, requests.count { it.path == ConfirmReceipt }) }
+    }
 
     @Test
     fun delegatedAddReceiptOpensFromHomeAndSavesUsingTheCurrentDeviceOnly() {
@@ -288,7 +325,7 @@ class HestiaDevicePairingNavigationTest {
         }
         storage = HestiaDeviceCredentialStore(files.newFolder(), keys)
         val attempts = FileHestiaDevicePairingAttemptStore(files.newFolder())
-        val api = HestiaApi(HestiaTransport(::reply), HestiaEventSource { _, _ -> flow { awaitCancellation() } })
+        val api = HestiaApi(HestiaTransport { reply(it) }, HestiaEventSource { _, _ -> flow { awaitCancellation() } })
         val viewModel = HestiaConnectionViewModel(api, requestScope) { scope, exchange ->
             HestiaDevicePairingController(scope, storage, attempts, exchange)
         }
@@ -322,7 +359,7 @@ class HestiaDevicePairingNavigationTest {
         return viewModel
     }
 
-    private fun reply(request: HestiaRequest): HestiaResponse {
+    private suspend fun reply(request: HestiaRequest): HestiaResponse {
         requests += request
         return when (request.path) {
             "/api/whoami" -> if (request.bearerToken == null) HestiaResponse(401)
@@ -350,7 +387,11 @@ class HestiaDevicePairingNavigationTest {
                  "total_amount":"4.50","currency":"PLN","receipt_kind":"purchase","payment_method":"cash",
                  "lines":[{"raw_name":"Fixture item","net_line_total":"4.50"}]}}
             """.trimIndent())
-            ConfirmReceipt -> HestiaResponse(200, """
+            ConfirmReceipt -> if (editableReceipts) {
+                confirmGate?.await()
+                val saved = ReceiptReviewFixtures.receiptJson(ReceiptId, status = "confirmed", version = 4)
+                HestiaResponse(200, """{"ok":true,"receipt":$saved}""")
+            } else HestiaResponse(200, """
                 {"ok":true,"receipt":{"receipt_id":"$ReceiptId","version":2,"status":"confirmed"}}
             """.trimIndent())
             ListReceipts -> {
@@ -367,7 +408,9 @@ class HestiaDevicePairingNavigationTest {
         }
     }
 
-    private fun receipt(invoice: String) = """
+    private fun receipt(invoice: String) = if (editableReceipts) {
+        ReceiptReviewFixtures.receiptJson(ReceiptId, extra = mapOf("invoice_number" to JsonPrimitive(invoice))).toString()
+    } else """
         {"receipt_id":"$ReceiptId","status":"imported","display_shop_name":"Fixture shop","invoice_number":"$invoice"}
     """.trimIndent()
 
