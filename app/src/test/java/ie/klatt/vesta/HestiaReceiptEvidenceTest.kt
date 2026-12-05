@@ -639,6 +639,12 @@ class HestiaReceiptEvidenceTest {
         advanceTimeBy(1_000)
         runCurrent()
         assertEquals(HestiaReceiptPickerResults.Failed(R.string.hestia_receipt_rate_limited), harness.ui.picker?.results)
+        harness.store.closePicker()
+        assertFalse(harness.selection.canSave)
+        routes.evidence = { evidenceReply() }
+        harness.store.reload()
+        runCurrent()
+        assertTrue(harness.selection.canSave)
 
         // A rate-limited re-check after a pick keeps the receipt with Try again, which reads 0.74.0 again.
         val picked = EvidenceRoutes(
@@ -654,12 +660,22 @@ class HestiaReceiptEvidenceTest {
         runCurrent()
         pick.store.pickTransaction((requireNotNull(pick.ui.picker).results as HestiaReceiptPickerResults.Loaded).transactions.first())
         runCurrent()
-        assertEquals(HestiaReceiptInboxIssue(R.string.hestia_receipt_rate_limited, reopens = true), pick.selection.issue)
+        assertEquals(HestiaReceiptInboxIssue(R.string.hestia_receipt_rate_limited, reopens = true, blocksSave = true), pick.selection.issue)
+        // Save waits: the receipt's candidates may be ones the evidence contract now suppresses.
+        assertFalse(pick.selection.canSave)
+        pick.store.save()
+        runCurrent()
+        assertEquals(1, picked.requests.count { it.path == ReceiptReviewFixtures.ConfirmPath })
+        // A Try again that is rate limited again keeps Save waiting.
+        pick.store.reload()
+        runCurrent()
+        assertFalse(pick.selection.canSave)
         picked.evidence = { evidenceReply() }
         pick.store.reload()
         runCurrent()
         assertEquals("0.74.0", picked.details().takeLast(2).first().contractVersion)
         assertNull(pick.selection.issue)
+        assertTrue(pick.selection.canSave)
     }
 
     @Test
@@ -706,7 +722,7 @@ class HestiaReceiptEvidenceTest {
         runCurrent()
         harness.store.pickTransaction((requireNotNull(harness.ui.picker).results as HestiaReceiptPickerResults.Loaded).transactions.first())
         runCurrent()
-        assertEquals(HestiaReceiptInboxIssue(R.string.hestia_receipt_rate_limited, reopens = true), harness.selection.issue)
+        assertEquals(HestiaReceiptInboxIssue(R.string.hestia_receipt_rate_limited, reopens = true, blocksSave = true), harness.selection.issue)
         assertNull(harness.selection.offeredEvidence)
     }
 

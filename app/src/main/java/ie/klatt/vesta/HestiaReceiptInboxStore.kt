@@ -290,7 +290,13 @@ internal class HestiaReceiptInboxStore(
                         // A rate-limited re-check says so, and the picker's Try again searches again.
                         when {
                             !current() -> Unit
-                            kind == HestiaReceiptInboxFailureKind.RateLimited -> showSearchFailure(kind, paging = cursor != null)
+                            kind == HestiaReceiptInboxFailureKind.RateLimited -> {
+                                showSearchFailure(kind, paging = cursor != null)
+                                // Save waits for Try again, as the receipt's candidates may be stale.
+                                updateSelection(opened, id) {
+                                    it.copy(issue = HestiaReceiptInboxIssue(kind.toUi().message, reopens = true, blocksSave = true))
+                                }
+                            }
                             else -> shown()
                         }
                     })
@@ -386,7 +392,8 @@ internal class HestiaReceiptInboxStore(
      */
     private fun keepForReload(opened: Active, id: String, kind: HestiaReceiptInboxFailureKind) = update(opened) { state ->
         val selected = state.selection?.takeIf { it.summary.id == id } ?: return@update state
-        val issue = HestiaReceiptInboxIssue(kind.toUi().message, reopens = true)
+        // A rate-limited re-check may have missed candidates the evidence contract suppresses: Save waits.
+        val issue = HestiaReceiptInboxIssue(kind.toUi().message, reopens = true, blocksSave = kind == HestiaReceiptInboxFailureKind.RateLimited)
         state.copy(selection = selected.copy(saving = false, issue = issue), picker = null)
     }
 
@@ -455,7 +462,10 @@ internal class HestiaReceiptInboxStore(
                     failure.kind == HestiaReceiptInboxFailureKind.ReceiptGone ->
                         leaveQueue(opened, id, notice = failure.kind.toUi().message)
                     else -> updateSelection(opened, id) {
-                        it.copy(reloading = false, issue = it.issue?.copy(message = failure.kind.toUi().message))
+                        it.copy(reloading = false, issue = it.issue?.let { issue ->
+                            val limited = failure.kind == HestiaReceiptInboxFailureKind.RateLimited
+                            issue.copy(message = failure.kind.toUi().message, blocksSave = issue.blocksSave || limited)
+                        })
                     }
                 }
             }
