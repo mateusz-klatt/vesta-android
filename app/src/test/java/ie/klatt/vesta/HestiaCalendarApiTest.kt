@@ -7,6 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 class HestiaCalendarApiTest {
@@ -41,7 +42,7 @@ class HestiaCalendarApiTest {
         assertFalse(api.isAvailable(origin, viewer, session))
         assertFalse(api.isAvailable(origin, viewer, session))
         assertTrue(api.isAvailable(origin, HestiaIdentity.AuthenticationOff, null))
-        assertFalse(api.isAvailable(origin, HestiaIdentity.AuthenticationOff, null))
+        assertFailure(HestiaFailureKind.InvalidResponse) { api.isAvailable(origin, HestiaIdentity.AuthenticationOff, null) }
         assertFalse(api.isAvailable(otherOrigin, viewer, session))
         assertFalse(api.isAvailable(origin, HestiaIdentity.AuthenticationOff, session))
         assertFalse(api.isAvailable(origin, HestiaIdentity.SignInRequired, null))
@@ -61,8 +62,8 @@ class HestiaCalendarApiTest {
             HestiaResponse(501),
             HestiaResponse(200, """{"auth_contract":2,"features":["capabilities"]}"""),
             HestiaResponse(200, """{"auth_contract":1,"features":["calendar_instances"]}"""),
-            HestiaResponse(200, """{"auth_contract":"2","features":["calendar_instances"]}"""),
-            HestiaResponse(200, """{"auth_contract":2,"features":[9,"calendar_instances"]}"""),
+            HestiaResponse(302),
+            HestiaResponse(410),
         )
         for (reply in featureReplies) {
             val api = HestiaCalendarApi { request ->
@@ -78,6 +79,48 @@ class HestiaCalendarApiTest {
         assertTrue(api.isAvailable(origin, viewer, session))
         assertFalse(api.isAvailable(origin, viewer.copy(role = HestiaRole.Unknown), session))
         assertTrue(api.isAvailable(origin, HestiaIdentity.AuthenticationOff, null))
+    }
+
+    @Test
+    fun malformedOrRetryableProbeRepliesFailWhileDefinitiveRefusalsReturnFalse() = runTest {
+        val malformedFeatures = listOf(
+            HestiaResponse(200, """{"auth_contract":"2","features":["calendar_instances"]}"""),
+            HestiaResponse(200, """{"features":["calendar_instances"]}"""),
+            HestiaResponse(200, """{"auth_contract":2,"features":[9,"calendar_instances"]}"""),
+            HestiaResponse(200, """{"auth_contract":2}"""),
+            HestiaResponse(200, "{broken"),
+            HestiaResponse(500),
+            HestiaResponse(503),
+            HestiaResponse(408),
+        )
+        for (reply in malformedFeatures) {
+            val api = HestiaCalendarApi { reply }
+            assertFailure(HestiaFailureKind.InvalidResponse) { api.isAvailable(origin, viewer, session) }
+        }
+
+        val malformedCapabilities = listOf(
+            HestiaResponse(200, """{"user":"viewer"}"""),
+            HestiaResponse(200, """{"user":"viewer","installation_permissions":"calendar.view"}"""),
+            HestiaResponse(200, """{"installation_permissions":["calendar.view"]}"""),
+            HestiaResponse(200, """{"user":7,"installation_permissions":["calendar.view"]}"""),
+            HestiaResponse(200, """{"user":["viewer"],"installation_permissions":["calendar.view"]}"""),
+            HestiaResponse(502),
+        )
+        val definitiveCapabilities = listOf(HestiaResponse(302), HestiaResponse(404), HestiaResponse(410))
+        for (reply in malformedCapabilities + definitiveCapabilities) {
+            val api = HestiaCalendarApi { request ->
+                when (request.path) {
+                    "/api/auth/features" -> HestiaResponse(200, featureDocument)
+                    "/api/me/capabilities" -> reply
+                    else -> error("Unexpected route ${request.path}")
+                }
+            }
+            if (reply in definitiveCapabilities) {
+                assertFalse(api.isAvailable(origin, viewer, session))
+            } else {
+                assertFailure(HestiaFailureKind.InvalidResponse) { api.isAvailable(origin, viewer, session) }
+            }
+        }
     }
 
     @Test
@@ -128,6 +171,15 @@ class HestiaCalendarApiTest {
             .exceptionOrNull() as HestiaFailure
         assertEquals(HestiaFailureKind.Unauthorized, crossOrigin.kind)
         assertTrue(responses.isEmpty())
+    }
+
+    private suspend fun assertFailure(kind: HestiaFailureKind, block: suspend () -> Unit) {
+        try {
+            block()
+            fail("Expected $kind")
+        } catch (failure: HestiaFailure) {
+            assertEquals(kind, failure.kind)
+        }
     }
 
     private companion object {

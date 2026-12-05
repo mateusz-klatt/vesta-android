@@ -27,11 +27,12 @@ internal class HestiaCalendarApi(private val transport: HestiaTransport = HttpsH
         val featuresResponse = transport.execute(HestiaRequest(origin, "GET", "/api/auth/features"))
         // Legacy Hestia can reject an unknown public route before resolving it.
         if (featuresResponse.status in LegacyFeatureStatuses) return false
-        val featureDocument = featuresResponse.json()
+        val featureDocument = featuresResponse.probeJson() ?: return false
+        // A malformed document is a retryable InvalidResponse; only a well-formed reply decides availability.
         val contract = (featureDocument["auth_contract"] as? JsonPrimitive)
-            ?.takeUnless { it.isString }?.intOrNull ?: return false
+            ?.takeUnless { it.isString }?.intOrNull ?: throw invalidResponse()
         if (contract < 2) return false
-        val features = featureDocument.stringList("features") ?: return false
+        val features = featureDocument.stringList("features") ?: throw invalidResponse()
         if ("calendar_instances" !in features) return false
 
         if ("capabilities" !in features) {
@@ -39,10 +40,14 @@ internal class HestiaCalendarApi(private val transport: HestiaTransport = HttpsH
         }
         val caps = transport.execute(
             HestiaRequest(origin, "GET", "/api/me/capabilities", session.tokenFor(origin)),
-        ).json()
-        val permissions = caps.stringList("installation_permissions") ?: return false
-        if (authenticationOff) return caps["user"] == JsonNull
-        val user = (caps["user"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        ).probeJson() ?: return false
+        val permissions = caps.stringList("installation_permissions") ?: throw invalidResponse()
+        val user = when (val value = caps["user"]) {
+            JsonNull -> null
+            is JsonPrimitive -> value.takeIf { it.isString }?.content ?: throw invalidResponse()
+            else -> throw invalidResponse()
+        }
+        if (authenticationOff) return user == null
         return user == actor?.name && "calendar.view" in permissions
     }
 
@@ -79,6 +84,23 @@ internal class HestiaCalendarApi(private val transport: HestiaTransport = HttpsH
         )
     }
 }
+
+/**
+ * Decodes a probe reply, or returns null for a definitive refusal (a redirect, a missing or removed route, any
+ * other 4xx). 401 and 403 keep their failures; a timeout, a 5xx or an unreadable body is a retryable
+ * InvalidResponse, as an I/O failure is a retryable Network failure.
+ */
+private fun HestiaResponse.probeJson(): JsonObject? = when (status) {
+    HttpURLConnection.HTTP_OK,
+    HttpURLConnection.HTTP_UNAUTHORIZED,
+    HttpURLConnection.HTTP_FORBIDDEN,
+    -> json()
+    HttpURLConnection.HTTP_CLIENT_TIMEOUT -> throw invalidResponse()
+    in 500..599 -> throw invalidResponse()
+    else -> null
+}
+
+private fun invalidResponse() = HestiaFailure(HestiaFailureKind.InvalidResponse)
 
 private fun JsonObject.stringList(field: String): List<String>? = (this[field] as? JsonArray)?.map { value ->
     val string = (value as? JsonPrimitive)?.takeIf { it.isString } ?: return null

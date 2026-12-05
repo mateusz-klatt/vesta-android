@@ -60,9 +60,9 @@ internal class HestiaCalendarStore(
                         expire(current)
                         return@launch
                     }
-                    HestiaFailureKind.Forbidden -> false
-                    // A transient probe failure keeps the last known availability instead of hiding Calendar.
-                    else -> return@launch
+                    // A retryable probe failure keeps the last known availability instead of hiding Calendar.
+                    in RetryableProbeFailures -> return@launch
+                    else -> false
                 }
             }
             currentCoroutineContext().ensureActive()
@@ -182,3 +182,6 @@ internal class HestiaCalendarStore(
         val session: HestiaSession?,
     )
 }
+
+// Network covers I/O failures and timeouts; InvalidResponse covers a 5xx or a malformed probe reply.
+private val RetryableProbeFailures = setOf(HestiaFailureKind.Network, HestiaFailureKind.InvalidResponse)

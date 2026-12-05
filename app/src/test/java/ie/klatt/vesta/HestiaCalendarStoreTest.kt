@@ -275,6 +275,38 @@ class HestiaCalendarStoreTest {
         assertEquals(5, fixture.requests.count { it.path == CapabilitiesPath })
     }
 
+    @Test
+    fun reprobesKeepALoadedAgendaOnlyForRetryableWireReplies() = runTest {
+        val malformed = HestiaResponse(200, """{"user":"viewer","installation_permissions":"calendar.view"}""")
+        val unavailable = HestiaResponse(503)
+        val definitive = listOf(
+            HestiaResponse(302),
+            HestiaResponse(404),
+            HestiaResponse(200, """{"user":"viewer","installation_permissions":["ioc.view"]}"""),
+        )
+        for (reply in listOf(malformed, unavailable) + definitive) {
+            var probes = 0
+            val fixture = Fixture(backgroundScope, capabilities = { if (++probes == 1) Allowed else reply })
+            fixture.bind()
+            runCurrent()
+            fixture.store.open()
+            runCurrent()
+            assertEquals("Example event", fixture.summary)
+
+            fixture.store.refreshAvailability()
+            runCurrent()
+
+            assertEquals(2, probes)
+            if (reply in definitive) {
+                assertEquals(HestiaCalendarState(), fixture.store.ui.value)
+            } else {
+                assertTrue(fixture.store.ui.value.isAvailable)
+                assertEquals("Example event", fixture.summary)
+            }
+            assertTrue(fixture.denials.isEmpty())
+        }
+    }
+
     private class Fixture(
         scope: CoroutineScope,
         features: suspend (HestiaRequest) -> HestiaResponse = { Features },
