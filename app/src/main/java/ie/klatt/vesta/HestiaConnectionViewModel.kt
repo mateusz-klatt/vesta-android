@@ -94,6 +94,9 @@ internal class HestiaConnectionViewModel(
     /** Test hook: runs once a failed or superseded sign-in has rolled back and, if needed, logged out. */
     @VisibleForTesting internal var afterRollback: () -> Unit = {}
 
+    // The latest background supersession of a sign-in's record.
+    @Volatile private var cleanup: Job? = null
+
     // The write of a sign-in that has saved, or is saving, but is not applied yet.
     @Volatile private var savingWrite: String? = null
     private var request: Job? = null
@@ -249,7 +252,19 @@ internal class HestiaConnectionViewModel(
         val current = state.value
         if (current.page != HestiaConnectionPage.Address || current.isRestoring || current.address == address) return
         stopRequest()
-        state.value = HestiaConnectionUi(address = address)
+        val pending = cleanup?.takeUnless { it.isCompleted }
+        if (pending == null) {
+            state.value = HestiaConnectionUi(address = address)
+            return
+        }
+        // A superseded sign-in may have committed its record. The edit completes only once that record is removed
+        // or marked, so a process death in between never restores the cancelled sign-in.
+        val revision = generation
+        state.value = current.copy(isBusy = true)
+        requests.launch {
+            pending.join()
+            if (revision == generation) state.value = HestiaConnectionUi(address = address)
+        }
     }
 
     fun connect() {
@@ -785,7 +800,8 @@ internal class HestiaConnectionViewModel(
         val revision = ++generation
         val superseded = savingWrite
         savingWrite = null
-        installationSessions?.supersede(superseded)
+        // Supersessions run in order, so the latest one finishing means every earlier one has too.
+        installationSessions?.supersede(superseded)?.let { cleanup = it }
         return revision
     }
 

@@ -1,9 +1,12 @@
 package ie.klatt.vesta
 
 import java.security.KeyStoreException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
@@ -386,6 +389,38 @@ class HestiaQrLoginViewModelTest {
         rolledBack.await()
         runCurrent()
         return model
+    }
+
+    @Test
+    fun anAddressEditCompletesOnlyAfterTheSupersededRecordIsRemoved() = runTest {
+        val storage = HestiaInstallationSessionStore(folder.newFolder(), SessionKeys())
+        serve(Target)
+        routes["/api/logout"] = { HestiaResponse(200, """{"ok":true}""") }
+        val model = HestiaConnectionViewModel(api(), backgroundScope, installationSessions = storage)
+        model.ui.first { !it.isBusy }
+        val committed = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        // The save holds the commit lock after its record replaced the old one, so cleanup cannot run yet.
+        storage.afterCommit = {
+            committed.countDown()
+            if (!release.await(5, TimeUnit.SECONDS)) throw AssertionError("The cleanup was never released")
+        }
+
+        model.receiveQrScan(scan(Target))
+        model.confirmQrLogin()
+        runCurrent()
+        assertTrue("The sign-in never committed", withContext(Dispatchers.IO) { committed.await(5, TimeUnit.SECONDS) })
+        model.editAddress("synthetic")
+        runCurrent()
+
+        // The edit is pending while the superseded record may still restore.
+        assertTrue(model.ui.value.isBusy)
+        assertFalse(model.ui.value.address == "synthetic")
+
+        release.countDown()
+        model.ui.first { it.address == "synthetic" }
+        assertEquals(HestiaConnectionUi(address = "synthetic"), model.ui.value)
+        assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
     }
 
     @Test

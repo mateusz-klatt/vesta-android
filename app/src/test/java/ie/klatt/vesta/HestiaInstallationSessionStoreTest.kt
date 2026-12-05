@@ -125,6 +125,32 @@ class HestiaInstallationSessionStoreTest {
     }
 
     @Test
+    fun anUnreadableSupersededMarkerFailsClosedWithoutDeletingAnything() = runTest {
+        val store = store()
+        assertTrue(store.save(session(), writeId = "synthetic-write"))
+        val record = file.readBytes()
+        // Marker lookups fail with an I/O error other than "no such file" while the folder cannot be searched.
+        val markers = File(folder.root, "hestia-installation-session.v1.superseded").apply { mkdir() }
+        assertTrue(markers.setExecutable(false, false) && markers.setReadable(false, false))
+
+        assertEquals(HestiaInstallationSessionRead.Unavailable, store.read())
+        assertEquals(HestiaInstallationSessionRemoval.Unavailable, store.clearIfWritten("synthetic-write"))
+        assertFalse(store.holdsBearer(Bearer))
+        assertArrayEquals(record, file.readBytes())
+
+        // A later launch whose marker lookup works restores the record.
+        assertTrue(markers.setExecutable(true) && markers.setReadable(true))
+        assertSession(session(), store().restored())
+    }
+
+    @Test
+    fun aWriteIdThatCannotNameAMarkerIsRejected() = runTest {
+        store().save(session())
+        file.writeBytes(sealRecord(record(write = JsonPrimitive("../synthetic"))))
+        assertEquals(HestiaInstallationSessionRead.Corrupt, store().read())
+    }
+
+    @Test
     fun rollbackRemovesOnlyTheRecordItsOwnWriteProduced() = runTest {
         val store = store()
         assertEquals(HestiaInstallationSessionRemoval.Missing, store.clearIfWritten("cancelled-write"))

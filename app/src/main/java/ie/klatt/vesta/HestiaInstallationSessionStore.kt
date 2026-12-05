@@ -18,6 +18,7 @@ import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.nio.file.StandardOpenOption.CREATE_NEW
 import java.nio.file.StandardOpenOption.SYNC
 import java.nio.file.StandardOpenOption.WRITE
+import java.nio.file.attribute.BasicFileAttributes
 import java.security.GeneralSecurityException
 import java.security.InvalidKeyException
 import java.security.KeyStore
@@ -74,6 +75,7 @@ internal class HestiaInstallationSessionStore(
 
     private val file = File(noBackupDirectory, "hestia-installation-session.v1")
     private val staging = File(noBackupDirectory, "hestia-installation-session.v1.tmp")
+    // One empty marker per superseded write id whose record could not be removed.
     private val superseded = File(noBackupDirectory, "hestia-installation-session.v1.superseded")
 
     /** Test hook: removes the committed record file. */
@@ -153,7 +155,10 @@ internal class HestiaInstallationSessionStore(
                     committedWrites.remove(file.path)
                     supersededWrites -= writeId
                 } else {
-                    runCatching { Files.write(superseded.toPath(), writeId.toByteArray(Charsets.UTF_8)) }
+                    runCatching {
+                        Files.createDirectories(superseded.toPath())
+                        Files.write(supersededMarker(writeId), ByteArray(0))
+                    }
                 }
             }
         }
@@ -165,9 +170,16 @@ internal class HestiaInstallationSessionStore(
         supersededWrites.clear()
     }
 
+    private fun supersededMarker(writeId: String) = superseded.toPath().resolve(writeId)
+
+    /**
+     * Fails closed: only a marker that definitely does not exist lets the record restore. Any other I/O error
+     * propagates, so this launch reports the session unavailable and deletes nothing, and a later launch retries.
+     */
     private fun isSuperseded(writeId: String): Boolean = writeId in supersededWrites || try {
-        Files.readAllBytes(superseded.toPath()).decodeToString() == writeId
-    } catch (_: IOException) {
+        Files.readAttributes(supersededMarker(writeId), BasicFileAttributes::class.java)
+        true
+    } catch (_: NoSuchFileException) {
         false
     }
 
@@ -451,7 +463,8 @@ private fun HestiaSession.encodeRecord(writeId: String): JsonObject = buildJsonO
 /** Returns the session and the id of the write that stored it; records from before write ids have none. */
 private fun JsonObject.toInstallationSession(): Pair<HestiaSession, String?>? {
     if (keys != setOf("origin", "actor", "token") && keys != setOf("origin", "actor", "token", "write")) return null
-    val writeId = if ("write" in keys) recordString("write") ?: return null else null
+    // The write id names a marker file, so it is limited to the characters of a UUID.
+    val writeId = if ("write" in keys) recordString("write")?.takeIf(WriteIdPattern::matches) ?: return null else null
     val address = recordString("origin") ?: return null
     val origin = HestiaOrigin.parse(address)?.takeIf { it.address == address } ?: return null
     val actor = recordString("actor") ?: return null
@@ -461,3 +474,5 @@ private fun JsonObject.toInstallationSession(): Pair<HestiaSession, String?>? {
 
 private fun JsonObject.recordString(field: String): String? =
     (this[field] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+private val WriteIdPattern = Regex("[A-Za-z0-9-]{1,64}")
