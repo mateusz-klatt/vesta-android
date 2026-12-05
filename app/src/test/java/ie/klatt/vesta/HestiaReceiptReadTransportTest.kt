@@ -94,6 +94,21 @@ class HestiaReceiptReadTransportTest {
     }
 
     @Test
+    fun onlyTheSearchedLinkConfirmKeepsTheBodyOfA404() = runBlocking {
+        val confirmPath = "/api/budget/receipts/confirm"
+        val missing = """{"ok":false,"error":"budget_receipt_not_found"}"""
+        val client = transport { reply(it, body = missing, status = 404) }
+        val linked = HestiaRequest(origin, "POST", confirmPath, "hdt_fixture", body = "{}", contractVersion = "0.71.0")
+        assertEquals(missing, client.execute(linked).body)
+        val candidate = HestiaRequest(origin, "POST", confirmPath, "hdt_fixture", body = "{}", contractVersion = "0.70.0")
+        assertEquals("", client.execute(candidate).body)
+        val search = HestiaRequest(
+            origin, "POST", HestiaReceiptTransactionSearchPath, "hdt_fixture", body = "{}", contractVersion = "0.71.0",
+        )
+        assertEquals(missing, client.execute(search).body)
+    }
+
+    @Test
     fun otherRequestsKeepTheirStatusWithoutReadingTheDenialBody() = runBlocking {
         val client = transport { reply(it) }
         val requests = listOf(

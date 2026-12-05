@@ -12,6 +12,7 @@ import ie.klatt.vesta.ReceiptReviewFixtures.saved
 import ie.klatt.vesta.ReceiptTransactionFixtures.page
 import ie.klatt.vesta.ReceiptTransactionFixtures.row
 import ie.klatt.vesta.ReceiptTransactionFixtures.transactionId
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -226,8 +227,9 @@ class HestiaReceiptTransactionPickerStoreTest {
         val missing = Harness(this, routes(search = mutableListOf(page(listOf(row(1)), null)), confirm = mutableListOf(gone)))
         missing.tapFirst()
         settle()
-        assertNull(missing.ui.picker)
-        assertEquals(R.string.hestia_receipt_inbox_rejected, missing.ui.selection?.issue?.message)
+        // The receipt reads back, so the transaction is the one that is gone.
+        assertEquals(HestiaReceiptPickerRefusal.of(HestiaReceiptInboxFailureKind.LinkStale), missing.ui.picker?.refusal)
+        assertEquals(2, missing.routes.requests.count { it.path == ReceiptReviewFixtures.DetailPath })
 
         val revoked = Harness(this, routes(
             search = mutableListOf(page(listOf(row(1)), null)),
@@ -352,6 +354,129 @@ class HestiaReceiptTransactionPickerStoreTest {
         assertEquals(3, harness.searches().size)
     }
 
+    @Test
+    fun aStaleReceiptVersionBlocksThePickerUntilAReload() = runTest {
+        val conflict = HestiaResponse(409, """{"error":"budget_receipt_conflict"}""")
+        val routes = routes(search = mutableListOf(page(listOf(row(1), row(2)), null)), confirm = mutableListOf(conflict))
+        val harness = Harness(this, routes)
+        harness.openPicker()
+        harness.store.searchTransactions(HestiaReceiptTransactionQuery("fixture"))
+        settle()
+        val (first, second) = (harness.ui.picker?.results as HestiaReceiptPickerResults.Loaded).transactions
+        harness.store.pickTransaction(first)
+        settle()
+
+        assertTrue(requireNotNull(harness.ui.selection).issue?.blocksSave == true)
+        assertFalse(requireNotNull(harness.ui.selection).canPickTransaction)
+        harness.store.openPicker()
+        assertNull(harness.ui.picker)
+        harness.store.pickTransaction(second)
+        settle()
+        assertEquals(1, routes.requests.count { it.path == ConfirmPath })
+    }
+
+    @Test
+    fun aNewSearchDropsThePendingPageAndItsFailureOffersRetry() = runTest {
+        val routes = routes(search = mutableListOf(page(listOf(row(1)), "c2"), HestiaResponse(503), page(listOf(row(4)), null)))
+        val harness = Harness(this, routes)
+        harness.openPicker()
+        harness.store.searchTransactions(HestiaReceiptTransactionQuery("fixture"))
+        settle()
+        harness.store.loadMoreTransactions()
+        assertTrue(requireNotNull(harness.ui.picker).loadingMore)
+        harness.store.searchTransactions(HestiaReceiptTransactionQuery("other"))
+
+        val pending = requireNotNull(harness.ui.picker)
+        assertEquals(listOf(false, null, false), listOf(pending.loadingMore, pending.pageFailure, pending.canLoadMore))
+        settle()
+        val failed = requireNotNull(harness.ui.picker)
+        assertEquals(HestiaReceiptPickerResults.Failed(R.string.hestia_receipt_inbox_unavailable), failed.results)
+        assertFalse(failed.loadingMore)
+        assertEquals(2, harness.searches().size)
+        assertNull((json(requireNotNull(harness.searches().last().body)) as JsonObject)["cursor"])
+
+        harness.store.retrySearch()
+        settle()
+        val loaded = harness.ui.picker?.results as HestiaReceiptPickerResults.Loaded
+        assertEquals(listOf(transactionId(4)), loaded.transactions.map { it.id })
+    }
+
+    @Test
+    fun anExpiredCursorStartsTheSearchOverWhileATransientFailureRetriesThePage() = runTest {
+        val expired = HestiaResponse(400, """{"error":"budget_receipt_invalid_request"}""")
+        val routes = routes(search = mutableListOf(
+            page(listOf(row(1)), "c2"), expired, page(listOf(row(1)), "c3"), HestiaResponse(429), page(listOf(row(2)), null),
+        ))
+        val harness = Harness(this, routes)
+        harness.openPicker()
+        harness.store.searchTransactions(HestiaReceiptTransactionQuery("fixture"))
+        settle()
+        harness.store.loadMoreTransactions()
+        settle()
+        val refused = requireNotNull(harness.ui.picker)
+        assertTrue(refused.restartsSearch)
+        assertEquals(R.string.hestia_invalid_response, refused.pageFailure)
+
+        harness.store.retrySearch()
+        settle()
+        val restarted = requireNotNull(harness.ui.picker)
+        assertFalse(restarted.restartsSearch)
+        assertNull(restarted.pageFailure)
+        assertEquals(listOf(transactionId(1)), (restarted.results as HestiaReceiptPickerResults.Loaded).transactions.map { it.id })
+
+        harness.store.loadMoreTransactions()
+        settle()
+        val transient = requireNotNull(harness.ui.picker)
+        assertFalse(transient.restartsSearch)
+        assertEquals(R.string.hestia_invalid_response, transient.pageFailure)
+        harness.store.retrySearch()
+        settle()
+        val cursors = harness.searches().map { (json(requireNotNull(it.body)) as JsonObject)["cursor"] }
+        assertEquals(listOf(null, JsonPrimitive("c2"), null, JsonPrimitive("c3"), JsonPrimitive("c3")), cursors)
+        val loaded = harness.ui.picker?.results as HestiaReceiptPickerResults.Loaded
+        assertEquals(listOf(1, 2).map(::transactionId), loaded.transactions.map { it.id })
+    }
+
+    @Test
+    fun aSearchReplyAfterTheSessionChangedIsIgnored() = runTest {
+        val routes = routes(search = mutableListOf(page(listOf(row(1)), null)))
+        val release = CompletableDeferred<Unit>()
+        val gated = HestiaTransport { request ->
+            if (request.path == HestiaReceiptTransactionSearchPath) release.await()
+            routes.execute(request)
+        }
+        val harness = Harness(this, routes, gated)
+        harness.openPicker()
+        harness.store.searchTransactions(HestiaReceiptTransactionQuery("fixture"))
+        settle()
+        // The request is on the wire, waiting for Hestia's reply.
+        assertTrue(harness.searches().isEmpty())
+
+        harness.available = false
+        release.complete(Unit)
+        settle()
+        assertEquals(1, routes.requests.count { it.path == HestiaReceiptTransactionSearchPath })
+        assertEquals(HestiaReceiptPickerResults.Loading, harness.ui.picker?.results)
+        harness.store.bind()
+        assertNull(harness.store.ui.value)
+    }
+
+    @Test
+    fun aNotFoundThatCannotBeCheckedClosesThePickerWithTheReadFailure() = runTest {
+        val routes = Routes(
+            detail = HestiaResponse(503),
+            detailFirst = detailReply(candidates = emptyList()),
+            confirm = mutableListOf(HestiaResponse(404, """{"error":"budget_receipt_not_found"}""")),
+            features = { HestiaResponse(200, """{"auth_contract":2,"features":[],"receipt_device_transaction_search":true}""") },
+            search = mutableListOf(page(listOf(row(1)), null)),
+        )
+        val harness = Harness(this, routes)
+        harness.tapFirst()
+        settle()
+        assertNull(harness.ui.picker)
+        assertEquals(R.string.hestia_receipt_inbox_unavailable, harness.ui.selection?.issue?.message)
+    }
+
     private fun routes(
         detail: HestiaResponse = detailReply(candidates = emptyList()),
         search: MutableList<HestiaResponse> = mutableListOf(),
@@ -363,13 +488,13 @@ class HestiaReceiptTransactionPickerStoreTest {
         search = search,
     )
 
-    private class Harness(private val test: TestScope, val routes: Routes) {
+    private class Harness(private val test: TestScope, val routes: Routes, transport: HestiaTransport = routes) {
         var canMatch = true
         var available = true
         var denials = 0
         val store = HestiaReceiptInboxStore(
             test.backgroundScope,
-            HestiaReceiptInboxApi(routes),
+            HestiaReceiptInboxApi(transport),
             currentAccess = access({ available }) { canMatch },
             onDenied = { denials++ },
         )

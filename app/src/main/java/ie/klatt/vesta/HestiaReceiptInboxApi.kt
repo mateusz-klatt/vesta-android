@@ -62,6 +62,9 @@ internal enum class HestiaReceiptInboxFailureKind {
 
     /** Hestia refused the confirm request itself. */
     Rejected,
+
+    /** Hestia refused a search cursor, as it does once the cursor expires: the search must start over. */
+    CursorExpired,
 }
 
 internal class HestiaReceiptInboxFailure(val kind: HestiaReceiptInboxFailureKind) : Exception(kind.name)
@@ -212,7 +215,7 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
                 contractVersion = contract.version,
             ),
             isCurrent,
-        )
+        ) { searchFailure(cursor != null) }
         val rows = document["items"] as? JsonArray ?: invalidReceiptResponse()
         val next = when (val value = document["next_cursor"]) {
             JsonNull -> null
@@ -377,6 +380,7 @@ private const val MultiStatusContract = "0.65.0"
 private const val ContractInvalid = "budget_receipt_contract_version_invalid"
 private const val VersionConflict = "budget_receipt_conflict"
 private const val AlreadySubmitted = "already_submitted"
+private const val InvalidRequest = "budget_receipt_invalid_request"
 private val ConfirmRejections = setOf(400, 411, 413, 415)
 private const val MaxCursorLength = 8_192
 private val NeedsActionStatuses = listOf("imported", "needs_review", "draft")
@@ -488,6 +492,14 @@ private fun HestiaResponse.inboxFailure(): HestiaReceiptInboxFailure {
     }
     return HestiaReceiptInboxFailure(kind)
 }
+
+/** Hestia expires search cursors after 15 minutes and refuses them as an invalid request. */
+private fun HestiaResponse.searchFailure(paging: Boolean): HestiaReceiptInboxFailure =
+    if (paging && status == HttpURLConnection.HTTP_BAD_REQUEST && receiptErrorCode(body) == InvalidRequest) {
+        HestiaReceiptInboxFailure(HestiaReceiptInboxFailureKind.CursorExpired)
+    } else {
+        inboxFailure()
+    }
 
 /** Link refusals count only for a request that carried a link. */
 private fun HestiaResponse.confirmFailure(linking: Boolean): HestiaReceiptInboxFailure {

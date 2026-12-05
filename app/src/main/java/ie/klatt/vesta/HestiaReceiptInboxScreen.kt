@@ -80,10 +80,14 @@ internal data class HestiaReceiptInboxSelection(
 
     val canSave: Boolean get() = saveable != null
 
-    /** Like iOS, only a purchase paid by card or transfer, ready to save, can link a searched transaction. */
+    /**
+     * Like iOS, only a purchase paid by card or transfer, ready to save, can link a searched transaction.
+     * A stale receipt version waits for a reload, as Save does.
+     */
     val canPickTransaction: Boolean
         get() = currentDetail?.takeIf {
-            !saving && !reloading && canEdit && !hasUnknownKind && it.summary.kind == HestiaReceiptKind.Purchase &&
+            !saving && !reloading && issue?.blocksSave != true && canEdit && !hasUnknownKind &&
+                it.summary.kind == HestiaReceiptKind.Purchase &&
                 it.summary.payment.canLink && it.confirmPlan is HestiaReceiptInboxConfirmPlan.Ready
         } != null
 

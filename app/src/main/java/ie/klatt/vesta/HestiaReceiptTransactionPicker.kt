@@ -54,6 +54,8 @@ internal data class HestiaReceiptPickerUi(
     val loadingMore: Boolean = false,
     @param:StringRes val pageFailure: Int? = null,
     val canLoadMore: Boolean = false,
+    /** Whether Hestia refused the next page's cursor, so a retry starts the search over. */
+    val restartsSearch: Boolean = false,
     /** Whether a tapped transaction is being linked and the receipt saved. */
     val confirming: Boolean = false,
     /** Why Hestia refused the last tapped transaction. */
@@ -195,7 +197,8 @@ private fun LazyListScope.pickerResults(picker: HestiaReceiptPickerUi, actions: 
                         } else {
                             R.string.hestia_receipt_inbox_retry
                         }
-                        TextButton(onClick = actions.onLoadMore) { Text(stringResource(title)) }
+                        val retry = if (picker.pageFailure == null) actions.onLoadMore else actions.onRetry
+                        TextButton(onClick = retry) { Text(stringResource(title)) }
                     }
                 }
             }

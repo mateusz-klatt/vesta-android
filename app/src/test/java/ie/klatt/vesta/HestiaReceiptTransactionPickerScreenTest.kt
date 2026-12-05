@@ -152,8 +152,9 @@ class HestiaReceiptTransactionPickerScreenTest {
             )
         }
         compose.onNodeWithText("Couldn’t search transactions").assertIsDisplayed()
+        // A failed page retries through the store, which knows whether its cursor is still usable.
         compose.onNodeWithText("Try again").performClick()
-        assertEquals(1, loads)
+        assertEquals(listOf(2, 0), listOf(retries, loads))
         compose.runOnIdle { state.value = state.value.copy(loadingMore = true) }
         compose.onNodeWithText("Searching transactions…").assertIsDisplayed()
         compose.onNodeWithText("Available payee", substring = true).assertIsNotEnabled()

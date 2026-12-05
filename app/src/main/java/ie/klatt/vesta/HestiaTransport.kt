@@ -102,6 +102,8 @@ internal class HttpsHestiaTransport(
             captureExchangeError -> DeviceExchangeErrors
             captureReceiptReadError -> ReceiptReadErrors
             captureReceiptDeleteError -> ReceiptDeleteErrors + HttpURLConnection.HTTP_UNAUTHORIZED
+            // A searched transaction's confirm also reads a 404: its code tells a deleted receipt from a gone transaction.
+            captureReceiptConfirmError && request.contractVersion == ManualLinkContract -> ManualLinkConfirmErrors
             // Only the versioned review confirm reads a 400's code, to fall back on an older contract.
             captureReceiptConfirmError && request.contractVersion != null -> VersionedReceiptConfirmErrors
             captureReceiptConfirmError -> ReceiptConfirmErrors + HttpURLConnection.HTTP_UNAUTHORIZED
@@ -223,6 +225,8 @@ internal class HttpsHestiaTransport(
             "/api/budget/receipts/parse-text", "/api/budget/receipts/confirm", "/api/budget/receipts/delete",
         )
         private val VersionedReceiptConfirmErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_CONFLICT)
+        private val ManualLinkConfirmErrors = VersionedReceiptConfirmErrors + HttpURLConnection.HTTP_NOT_FOUND
+        private val ManualLinkContract = HestiaReceiptTransactionSearchContract.Search.version
         private val BudgetCursorErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_CONFLICT)
         private val JsonMediaType = "application/json".toMediaType()
         private val EmptyRequestBody = OneShotBody(ByteArray(0), null)
