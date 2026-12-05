@@ -5,4 +5,9 @@
     <string name="hestia_pairing_uncertain_problem">Parowanie mogło się zakończyć. Przed ponowną próbą sprawdź sparowane urządzenia w Hestii.</string>
     <string name="hestia_pairing_rejected_problem">Hestia odrzuciła próbę sparowania tego urządzenia.</string>
     <string name="hestia_pairing_checked_devices">Sprawdzono sparowane urządzenia</string>
+    <string name="hestia_pairing_update_required">Zaktualizuj Hestię, aby sparować to urządzenie.</string>
+    <string name="hestia_pairing_device_limit_owner">W Hestii jest już 5 sparowanych urządzeń. Usuń jedno z listy urządzeń w Hestii.</string>
+    <string name="hestia_pairing_device_limit_delegate">W Hestii jest już 5 sparowanych urządzeń. Poproś właściciela księgi budżetowej o usunięcie jednego z nich.</string>
+    <string name="hestia_pairing_sign_in_required">Wymagane logowanie</string>
+    <string name="hestia_pairing_reset_confirmation">Parowanie mogło już dodać to urządzenie do Hestii. Przed ponownym parowaniem usuń je z listy urządzeń w Hestii albo pozostaw je tam.</string>
 </resources>

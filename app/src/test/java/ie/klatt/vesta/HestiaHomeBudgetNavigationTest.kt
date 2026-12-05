@@ -2,9 +2,8 @@ package ie.klatt.vesta
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -50,7 +49,9 @@ class HestiaHomeBudgetNavigationTest {
         compose.onNodeWithContentDescription("Settings").performClick()
         awaitText("Not paired")
         compose.onNodeWithText("Pair device").performScrollTo().performClick()
-        compose.onNode(hasText("Pair device") and hasAnyAncestor(isDialog())).performClick()
+        val pairButton = hasText("Pair device") and hasClickAction()
+        compose.waitUntil(5_000) { compose.onAllNodes(pairButton).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(pairButton).performClick()
         awaitText("Paired")
         compose.onNodeWithText("Done").performScrollTo().performClick()
 

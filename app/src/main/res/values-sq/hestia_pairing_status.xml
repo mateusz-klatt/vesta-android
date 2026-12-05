@@ -5,4 +5,9 @@
     <string name="hestia_pairing_uncertain_problem">Çiftimi mund të ketë përfunduar. Kontrollo pajisjet e çiftuara në Hestia para se të provosh përsëri.</string>
     <string name="hestia_pairing_rejected_problem">Hestia e refuzoi çiftimin e kësaj pajisjeje.</string>
     <string name="hestia_pairing_checked_devices">I kontrollova pajisjet e çiftuara</string>
+    <string name="hestia_pairing_update_required">Përditëso Hestia-n për të çiftuar këtë pajisje.</string>
+    <string name="hestia_pairing_device_limit_owner">Hestia ka tashmë 5 pajisje të çiftuara. Hiq një nga lista e pajisjeve në Hestia.</string>
+    <string name="hestia_pairing_device_limit_delegate">Hestia ka tashmë 5 pajisje të çiftuara. Kërkoji pronarit të librit të llogarive të heqë njërën.</string>
+    <string name="hestia_pairing_sign_in_required">Kërkohet hyrja</string>
+    <string name="hestia_pairing_reset_confirmation">Çiftimi mund ta ketë shtuar tashmë këtë pajisje në Hestia. Hiqe nga lista e pajisjeve të Hestia-s, ose mbaje atje, përpara se ta çiftosh përsëri.</string>
 </resources>

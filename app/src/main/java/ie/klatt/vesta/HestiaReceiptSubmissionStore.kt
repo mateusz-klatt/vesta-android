@@ -108,6 +108,8 @@ internal data class HestiaReceiptSubmissionUi(
     val busy: Boolean = false,
     @param:StringRes val issue: Int? = null,
     val closed: Boolean = false,
+    /** Hestia no longer accepts this device's credential, so the device must be paired again (iOS requiresPairing). */
+    val requiresPairing: Boolean = false,
 )
 
 /** An in-memory editor for one scoped receipt. The host drops it when the live access changes. */
@@ -230,7 +232,8 @@ internal class HestiaReceiptSubmissionStore(
             throw error
         } catch (error: HestiaReceiptWriteFailure) {
             when {
-                error.status == 401 || error.status == 403 -> stop(R.string.hestia_submission_access)
+                error.status == 401 || error.status == 403 ->
+                    stop(R.string.hestia_submission_access, requiresPairing = error.requiresPairing)
                 kind == WriteKind.Read && error.status !in DefiniteRejections ->
                     stop(R.string.hestia_submission_draft_uncertain)
                 kind == WriteKind.Save && error.status !in DefiniteRejections ->
@@ -256,9 +259,13 @@ internal class HestiaReceiptSubmissionStore(
         mutableUi.value = HestiaReceiptSubmissionUi(page, issue = issue)
     }
 
-    private fun stop(@StringRes issue: Int? = null) {
+    private fun stop(@StringRes issue: Int? = null, requiresPairing: Boolean = false) {
         previousText = ""
-        show(HestiaReceiptSubmissionPage.Stopped, issue)
+        mutableUi.value = HestiaReceiptSubmissionUi(
+            HestiaReceiptSubmissionPage.Stopped,
+            issue = issue,
+            requiresPairing = requiresPairing,
+        )
     }
 
     private fun finishClose() {

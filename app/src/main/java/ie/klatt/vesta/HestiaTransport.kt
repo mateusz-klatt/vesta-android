@@ -25,6 +25,7 @@ import okio.BufferedSink
 
 internal const val HestiaDeviceSelfRevokePath = "/api/budget/receipts/device-token/revoke"
 internal const val HestiaDeviceRevocationDenialMaxBytes = 4 * 1024
+internal const val HestiaDeviceExchangePath = "/api/auth/device-token"
 
 internal class HestiaRequest(
     val origin: HestiaOrigin,
@@ -88,16 +89,23 @@ internal class HttpsHestiaTransport(
             request.body != null
         val captureReceiptDeleteError = receiptWrite && request.path == "/api/budget/receipts/delete"
         val captureReceiptConfirmError = receiptWrite && request.path == "/api/budget/receipts/confirm"
+        // A device-token denial names its cause, which decides whether pairing again can help.
+        val captureReceiptWriteDenial = receiptWrite && request.path in ReceiptWritePaths
         val captureBudgetCursorError = request.method == "GET" && request.path == BudgetTransactionsPath &&
             request.bearerToken != null && request.contractVersion != null && !request.query["cursor"].isNullOrEmpty()
+        // Only the device-limit conflict is read from a native exchange error; nothing else in it is used.
+        val captureExchangeError = request.method == "POST" && request.path == HestiaDeviceExchangePath &&
+            request.query.isEmpty() && request.bearerToken != null && request.body != null
         val capturedErrors = when {
             captureDenial -> DeviceRevocationErrors
+            captureExchangeError -> DeviceExchangeErrors
             captureReceiptReadError -> ReceiptReadErrors
-            captureReceiptDeleteError -> ReceiptDeleteErrors
+            captureReceiptDeleteError -> ReceiptDeleteErrors + HttpURLConnection.HTTP_UNAUTHORIZED
             // Only the versioned review confirm reads a 400's code, to fall back on an older contract.
             captureReceiptConfirmError && request.contractVersion != null -> VersionedReceiptConfirmErrors
-            captureReceiptConfirmError -> ReceiptConfirmErrors
+            captureReceiptConfirmError -> ReceiptConfirmErrors + HttpURLConnection.HTTP_UNAUTHORIZED
             captureBudgetCursorError -> BudgetCursorErrors
+            captureReceiptWriteDenial -> setOf(HttpURLConnection.HTTP_UNAUTHORIZED)
             else -> emptySet()
         }
         return try {
@@ -206,9 +214,13 @@ internal class HttpsHestiaTransport(
         )
         private const val MaxJsonErrorBytes = HestiaDeviceRevocationDenialMaxBytes
         private val DeviceRevocationErrors = setOf(HttpURLConnection.HTTP_UNAUTHORIZED)
+        private val DeviceExchangeErrors = setOf(HttpURLConnection.HTTP_CONFLICT)
         private val ReceiptReadErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_NOT_FOUND)
         private val ReceiptDeleteErrors = setOf(HttpURLConnection.HTTP_NOT_FOUND)
         private val ReceiptConfirmErrors = setOf(HttpURLConnection.HTTP_CONFLICT)
+        private val ReceiptWritePaths = setOf(
+            "/api/budget/receipts/parse-text", "/api/budget/receipts/confirm", "/api/budget/receipts/delete",
+        )
         private val VersionedReceiptConfirmErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_CONFLICT)
         private val BudgetCursorErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_CONFLICT)
         private val JsonMediaType = "application/json".toMediaType()

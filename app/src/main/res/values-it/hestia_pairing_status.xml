@@ -5,4 +5,9 @@
     <string name="hestia_pairing_uncertain_problem">L’abbinamento potrebbe essere già completato. Controlla i dispositivi abbinati in Hestia prima di riprovare.</string>
     <string name="hestia_pairing_rejected_problem">Hestia ha rifiutato l’abbinamento di questo dispositivo.</string>
     <string name="hestia_pairing_checked_devices">Ho controllato i dispositivi abbinati</string>
+    <string name="hestia_pairing_update_required">Aggiorna Hestia per abbinare questo dispositivo.</string>
+    <string name="hestia_pairing_device_limit_owner">Hestia ha già 5 dispositivi abbinati. Rimuovine uno dall’elenco dei dispositivi in Hestia.</string>
+    <string name="hestia_pairing_device_limit_delegate">Hestia ha già 5 dispositivi abbinati. Chiedi al proprietario del registro contabile di rimuoverne uno.</string>
+    <string name="hestia_pairing_sign_in_required">Accesso richiesto</string>
+    <string name="hestia_pairing_reset_confirmation">L’abbinamento potrebbe aver già aggiunto questo dispositivo a Hestia. Rimuovilo dall’elenco dei dispositivi di Hestia, o mantienilo lì, prima di abbinarlo di nuovo.</string>
 </resources>

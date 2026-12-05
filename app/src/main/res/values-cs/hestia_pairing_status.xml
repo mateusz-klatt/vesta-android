@@ -5,4 +5,9 @@
     <string name="hestia_pairing_uncertain_problem">Spárování už možná proběhlo. Než to zkusíte znovu, zkontrolujte spárovaná zařízení v Hestii.</string>
     <string name="hestia_pairing_rejected_problem">Hestia odmítla spárování tohoto zařízení.</string>
     <string name="hestia_pairing_checked_devices">Spárovaná zařízení zkontrolována</string>
+    <string name="hestia_pairing_update_required">Pro spárování tohoto zařízení aktualizujte Hestii.</string>
+    <string name="hestia_pairing_device_limit_owner">Hestia už má 5 spárovaných zařízení. Jedno odeberte ze seznamu zařízení v Hestii.</string>
+    <string name="hestia_pairing_device_limit_delegate">Hestia už má 5 spárovaných zařízení. Požádejte vlastníka účetní knihy, aby jedno odebral.</string>
+    <string name="hestia_pairing_sign_in_required">Je vyžadováno přihlášení</string>
+    <string name="hestia_pairing_reset_confirmation">Párování už možná přidalo toto zařízení do Hestie. Před dalším párováním ho odeberte ze seznamu zařízení v Hestii, nebo ho tam ponechte.</string>
 </resources>

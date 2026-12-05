@@ -5,4 +5,9 @@
     <string name="hestia_pairing_uncertain_problem">ייתכן שהקישור הושלם. לפני ניסיון נוסף, יש לבדוק את המכשירים המקושרים ב־Hestia.</string>
     <string name="hestia_pairing_rejected_problem">Hestia דחתה את הקישור למכשיר הזה.</string>
     <string name="hestia_pairing_checked_devices">בדקתי את המכשירים המקושרים</string>
+    <string name="hestia_pairing_update_required">יש לעדכן את Hestia כדי לקשר את המכשיר הזה.</string>
+    <string name="hestia_pairing_device_limit_owner">כבר משויכים ל‑Hestia חמישה מכשירים. יש להסיר אחד מרשימת המכשירים של Hestia.</string>
+    <string name="hestia_pairing_device_limit_delegate">כבר משויכים ל‑Hestia חמישה מכשירים. יש לבקש מבעלי ספר החשבונות להסיר אחד מהם.</string>
+    <string name="hestia_pairing_sign_in_required">נדרשת כניסה</string>
+    <string name="hestia_pairing_reset_confirmation">ייתכן שהקישור כבר הוסיף את המכשיר הזה ל‑Hestia. יש להסיר אותו מרשימת המכשירים של Hestia, או להשאיר אותו שם, לפני קישור מחדש.</string>
 </resources>

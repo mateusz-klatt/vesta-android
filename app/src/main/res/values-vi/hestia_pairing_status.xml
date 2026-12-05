@@ -5,4 +5,9 @@
     <string name="hestia_pairing_uncertain_problem">Quá trình ghép đôi có thể đã hoàn tất. Hãy kiểm tra các thiết bị đã ghép đôi trong Hestia trước khi thử lại.</string>
     <string name="hestia_pairing_rejected_problem">Hestia đã từ chối ghép đôi thiết bị này.</string>
     <string name="hestia_pairing_checked_devices">Tôi đã kiểm tra các thiết bị đã ghép đôi</string>
+    <string name="hestia_pairing_update_required">Hãy cập nhật Hestia để ghép đôi thiết bị này.</string>
+    <string name="hestia_pairing_device_limit_owner">Hestia đã ghép đôi 5 thiết bị. Hãy xóa một thiết bị trong danh sách thiết bị của Hestia.</string>
+    <string name="hestia_pairing_device_limit_delegate">Hestia đã ghép đôi 5 thiết bị. Hãy nhờ chủ sổ kế toán xóa một thiết bị.</string>
+    <string name="hestia_pairing_sign_in_required">Cần đăng nhập</string>
+    <string name="hestia_pairing_reset_confirmation">Việc ghép đôi có thể đã thêm thiết bị này vào Hestia. Hãy xóa thiết bị khỏi danh sách thiết bị của Hestia, hoặc giữ lại ở đó, trước khi ghép đôi lại.</string>
 </resources>

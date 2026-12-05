@@ -324,6 +324,47 @@ class HestiaDeviceExchangeApiTest {
     }
 
     @Test
+    fun exchangeConflictCarriesOnlyAWellFormedAuthErrorCode() = runTest {
+        val transport = FixtureTransport(
+            features(), capabilities(),
+            HestiaResponse(409, """{"error":{"code":"device_token_limit_reached"}}"""),
+            HestiaResponse(409, """{"ok":false,"error":"device_token_limit_reached"}"""),
+            HestiaResponse(409, """{"error":{"code":7}}"""),
+            HestiaResponse(409, "{"),
+            HestiaResponse(409),
+        )
+        val api = HestiaDeviceExchangeApi(transport)
+        val authorization = checkNotNull(api.probe(session, current))
+        val codes = List(5) {
+            fails<HestiaDeviceRequestFailure> { api.exchange(authorization, "Fixture Android", isCurrent = current) }
+        }
+        assertEquals(List(5) { 409 }, codes.map { it.status })
+        assertEquals(listOf(HestiaDeviceExchangeApi.DeviceLimitReached, null, null, null, null), codes.map { it.code })
+        assertTrue(authorization.pairsOwnSlot)
+    }
+
+    @Test
+    fun transportReadsTheConflictBodyOfANativeExchangeOnly() = runBlocking {
+        val body = """{"error":{"code":"device_token_limit_reached"}}"""
+        val exchange = HestiaRequest(origin, "POST", HestiaDeviceExchangePath, session.bearerToken, "{}")
+        assertEquals(body, revocationTransport(409, body.toResponseBody(JsonMediaType)).execute(exchange).body)
+
+        val ignored = listOf(
+            HestiaRequest(origin, "POST", HestiaDeviceExchangePath, body = "{}"),
+            HestiaRequest(origin, "POST", HestiaDeviceExchangePath, session.bearerToken),
+            HestiaRequest(origin, "GET", HestiaDeviceExchangePath, session.bearerToken),
+            HestiaRequest(origin, "POST", "/api/me/capabilities", session.bearerToken, "{}"),
+        )
+        ignored.forEach {
+            val reply = revocationTransport(409, body.toResponseBody(JsonMediaType)).execute(it)
+            assertEquals(409, reply.status)
+            assertEquals("", reply.body)
+        }
+        val unauthorized = revocationTransport(401, body.toResponseBody(JsonMediaType)).execute(exchange)
+        assertEquals("", unauthorized.body)
+    }
+
+    @Test
     fun explicitDeviceDenialsFromTheSameJsonEndpointSettleUnpair() = runBlocking {
         val device = credential()
         val denied = listOf(

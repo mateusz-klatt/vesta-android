@@ -5,4 +5,9 @@
     <string name="hestia_pairing_uncertain_problem">Peranti mungkin sudah dipasangkan. Semak peranti yang dipasangkan dalam Hestia sebelum mencuba lagi.</string>
     <string name="hestia_pairing_rejected_problem">Hestia menolak pemasangan peranti ini.</string>
     <string name="hestia_pairing_checked_devices">Saya sudah menyemak peranti yang dipasangkan</string>
+    <string name="hestia_pairing_update_required">Kemas kini Hestia untuk memasangkan peranti ini.</string>
+    <string name="hestia_pairing_device_limit_owner">Hestia sudah mempunyai 5 peranti yang dipasangkan. Alih keluar satu daripada senarai peranti Hestia.</string>
+    <string name="hestia_pairing_device_limit_delegate">Hestia sudah mempunyai 5 peranti yang dipasangkan. Minta pemilik lejar mengalih keluar satu peranti.</string>
+    <string name="hestia_pairing_sign_in_required">Log masuk diperlukan</string>
+    <string name="hestia_pairing_reset_confirmation">Pemasangan mungkin sudah menambahkan peranti ini ke Hestia. Alih keluar daripada senarai peranti Hestia, atau simpan di sana, sebelum memasangkan semula.</string>
 </resources>

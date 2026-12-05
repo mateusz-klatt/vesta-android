@@ -5,6 +5,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -61,7 +62,7 @@ class HestiaDevicePairingNavigationTest {
         awaitText("Not paired")
         compose.onNodeWithText("Pair device").performScrollTo().performClick()
         compose.runOnIdle { assertFalse(requests.any { it.path == Exchange }) }
-        confirmation("Pair device").performClick()
+        pairOnScreen()
         awaitText("Paired")
         compose.onNodeWithText("Pair again").assertDoesNotExist()
         val credential = runBlocking { storage.read(origin, Actor) } as HestiaDeviceCredentialRead.Found
@@ -100,7 +101,7 @@ class HestiaDevicePairingNavigationTest {
         compose.onNodeWithContentDescription("Settings").performClick()
         awaitText("Not paired")
         compose.onNodeWithText("Pair device").performScrollTo().performClick()
-        confirmation("Pair device").performClick()
+        pairOnScreen()
         awaitText("Paired")
         compose.runOnIdle { assertTrue(viewModel.devicePairing?.state?.value?.canReviewReceipts == true) }
         compose.onNodeWithText("Done").performScrollTo().performClick()
@@ -133,10 +134,125 @@ class HestiaDevicePairingNavigationTest {
         compose.onNodeWithText("Username").assertIsDisplayed()
     }
 
+    @Test
+    fun homeOffersPairDeviceInTheAddReceiptSlotUntilPairedAndCancelSendsNothing() {
+        val viewModel = showHome(withSubmission = true)
+        awaitAction("Pair device")
+        compose.onNodeWithContentDescription("Add receipt").assertDoesNotExist()
+
+        compose.onNodeWithContentDescription("Pair device").performClick()
+        awaitPairButton()
+        compose.onNode(hasText("Pair device") and hasClickAction()).assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        awaitAction("Pair device")
+        compose.runOnIdle { assertFalse(requests.any { it.path == Exchange }) }
+
+        compose.onNodeWithContentDescription("Pair device").performClick()
+        pairOnScreen()
+        awaitAction("Add receipt")
+        compose.onNodeWithContentDescription("Pair device").assertDoesNotExist()
+        compose.onNodeWithText("Cancel").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(1, requests.count { it.path == Exchange })
+            viewModel.openDevicePairingScreen()
+            assertTrue(viewModel.devicePairingScreen.value)
+            viewModel.signOut()
+            assertFalse(viewModel.devicePairingScreen.value)
+            viewModel.openDevicePairingScreen()
+            assertFalse(viewModel.devicePairingScreen.value)
+        }
+    }
+
+    @Test
+    fun serverWithoutDeviceExchangeAsksForAnUpdateInsteadOfPairing() {
+        legacyServer = true
+        val viewModel = showHome(withSubmission = true)
+        compose.waitUntil(5_000) { viewModel.devicePairing?.state?.value?.requiresUpdate == true }
+        compose.onNodeWithContentDescription("Pair device").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Settings").performClick()
+        awaitText("Not paired")
+        compose.onNodeWithText("Pair device").performScrollTo().performClick()
+
+        awaitText("Update Hestia to pair this device.")
+        compose.onNode(hasText("Pair device") and hasClickAction()).assertDoesNotExist()
+        compose.onNodeWithText("Cancel").performClick()
+        awaitText("Not paired")
+        compose.runOnIdle {
+            assertFalse(requests.any { it.path == Exchange || it.path == "/api/me/capabilities" })
+        }
+    }
+
+    @Test
+    fun rejectedDeviceCredentialOffersPairAgainFromAddReceipt() {
+        val viewModel = showHome(withSubmission = true)
+        awaitAction("Pair device")
+        compose.onNodeWithContentDescription("Pair device").performClick()
+        pairOnScreen()
+        awaitAction("Add receipt")
+        compose.runOnIdle { rejectDevice = true }
+        compose.onNodeWithContentDescription("Add receipt").performClick()
+        awaitText("Read receipt")
+        compose.onNodeWithText("Pair again").assertDoesNotExist()
+        compose.onNodeWithText("Read receipt").performClick()
+
+        awaitText("Pair again")
+        compose.onNodeWithText("Pair again").performClick()
+        awaitText("Unpair device")
+        compose.runOnIdle { assertTrue(viewModel.receiptSubmission.value == null) }
+        compose.onNodeWithText("Unpair device").performClick()
+        confirmation("Unpair device").performClick()
+        awaitPairButton()
+        compose.runOnIdle { rejectDevice = false }
+        pairOnScreen()
+        awaitAction("Add receipt")
+        compose.runOnIdle {
+            assertEquals(2, requests.count { it.path == Exchange })
+            assertEquals(1, requests.count { it.path == Revoke })
+        }
+    }
+
     private var grants = """["budget.receipts.add"]"""
     private var disableReceiptsOnDetail = false
+    private var legacyServer = false
+    private var rejectDevice = false
+    private var capabilitiesDenial: Int? = null
     private var editableReceipts = false
     private var confirmGate: CompletableDeferred<Unit>? = null
+
+    @Test
+    fun capabilityDenialOnScreenEntryKeepsThePairingScreenWithRecovery() {
+        val viewModel = showHome()
+        awaitAction("Pair device")
+        compose.runOnIdle { capabilitiesDenial = 403 }
+        compose.onNodeWithContentDescription("Pair device").performClick()
+        awaitText("You don’t have permission to use this feature.")
+        compose.onNode(hasText("Pair device") and hasClickAction()).assertDoesNotExist()
+        compose.runOnIdle { assertTrue(viewModel.devicePairingScreen.value) }
+        compose.onNodeWithText("Cancel").performClick()
+
+        // After Cancel, the denial keeps the Home entry point, which reopens the explanation.
+        awaitAction("Pair device")
+        compose.runOnIdle { capabilitiesDenial = 401 }
+        compose.onNodeWithContentDescription("Pair device").performClick()
+        awaitText("Sign-in required")
+        compose.onNodeWithText("Sign in").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+
+        // Settings keeps its entry point for the same denial.
+        awaitAction("Pair device")
+        compose.onNodeWithContentDescription("Settings").performClick()
+        awaitText("Not paired")
+        compose.runOnIdle { assertEquals(HestiaDevicePairingDenial.SignInRequired, viewModel.devicePairing?.state?.value?.denial) }
+        compose.onNodeWithText("Pair device").performScrollTo().performClick()
+        awaitText("Sign-in required")
+        compose.runOnIdle { assertTrue(viewModel.devicePairingScreen.value) }
+        compose.onNodeWithText("Sign in").performClick()
+        compose.onNodeWithText("Username").assertIsDisplayed()
+        compose.runOnIdle {
+            assertFalse(viewModel.devicePairingScreen.value)
+            assertFalse(requests.any { it.path == Exchange })
+        }
+    }
     private lateinit var storage: HestiaDeviceCredentialStore
 
     @Test
@@ -147,7 +263,7 @@ class HestiaDevicePairingNavigationTest {
         compose.onNodeWithContentDescription("Settings").performClick()
         awaitText("Not paired")
         compose.onNodeWithText("Pair device").performScrollTo().performClick()
-        confirmation("Pair device").performClick()
+        pairOnScreen()
         awaitText("Paired")
         compose.onNodeWithText("Done").performScrollTo().performClick()
         awaitAction("Review receipts")
@@ -179,7 +295,7 @@ class HestiaDevicePairingNavigationTest {
         compose.onNodeWithContentDescription("Settings").performClick()
         awaitText("Not paired")
         compose.onNodeWithText("Pair device").performScrollTo().performClick()
-        confirmation("Pair device").performClick()
+        pairOnScreen()
         awaitText("Paired")
         compose.onNodeWithText("Done").performScrollTo().performClick()
 
@@ -220,7 +336,10 @@ class HestiaDevicePairingNavigationTest {
                 val submission by viewModel.receiptSubmission.collectAsState()
                 val current = submission?.takeIf(viewModel::isCurrentReceiptSubmission)
                 if (current != null) {
-                    HestiaReceiptSubmissionScreen(current.store, viewModel::closeReceiptSubmission)
+                    HestiaReceiptSubmissionScreen(current.store, viewModel::closeReceiptSubmission) {
+                        viewModel.closeReceiptSubmission()
+                        viewModel.openDevicePairingScreen()
+                    }
                 } else {
                     val onAddReceipt: (() -> Unit)? = if (withSubmission) {
                         { viewModel.openReceiptSubmission("Fixture receipt text", HestiaReceiptTextSource.LocalOcr) }
@@ -248,8 +367,12 @@ class HestiaDevicePairingNavigationTest {
             else HestiaResponse(200, """{"user":"$Actor","role":"viewer"}""")
             "/api/login" -> HestiaResponse(200, """{"ok":true,"user":"$Actor","token":"$InstallationBearer"}""")
             "/api/discovery" -> HestiaResponse(403)
-            "/api/auth/features" -> HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange"]}""")
-            "/api/me/capabilities" -> HestiaResponse(200, """
+            "/api/auth/features" -> if (legacyServer) {
+                HestiaResponse(200, """{"auth_contract":2,"features":["capabilities"]}""")
+            } else {
+                HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange"]}""")
+            }
+            "/api/me/capabilities" -> capabilitiesDenial?.let { HestiaResponse(it) } ?: HestiaResponse(200, """
                 {"user":"$Actor","own_budget":null,"delegated_receipts":
                    {"can_use":true,"permissions":$grants}}
             """.trimIndent())
@@ -259,7 +382,7 @@ class HestiaDevicePairingNavigationTest {
                    "expires_at":"2099-01-02T00:00:00Z"}
             """.trimIndent())
             Revoke, "/api/logout" -> HestiaResponse(200, """{"ok":true}""")
-            ParseReceipt -> HestiaResponse(200, """
+            ParseReceipt -> if (rejectDevice) HestiaResponse(401, """{"ok":false,"error":"device_token_revoked"}""") else HestiaResponse(200, """
                 {"receipt_id":"$ReceiptId","version":1,"draft":{"receipt_id":"$ReceiptId","version":1,
                  "status":"draft","raw_shop_name":"Fixture receipt shop","receipt_date":"2030-01-03",
                  "total_amount":"4.50","currency":"PLN","receipt_kind":"purchase","payment_method":"cash",
@@ -293,6 +416,18 @@ class HestiaDevicePairingNavigationTest {
     """.trimIndent()
 
     private fun confirmation(label: String) = compose.onNode(hasText(label) and hasAnyAncestor(isDialog()))
+
+    /** Taps the Pair button of the full-screen flow, which only appears once Hestia has been checked. */
+    private fun pairOnScreen() {
+        awaitPairButton()
+        compose.onNode(hasText("Pair device") and hasClickAction()).performClick()
+    }
+
+    private fun awaitPairButton() {
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(hasText("Pair device") and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
 
     private fun awaitAction(label: String) {
         compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty() }

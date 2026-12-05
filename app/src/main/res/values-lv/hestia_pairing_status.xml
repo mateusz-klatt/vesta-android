@@ -5,4 +5,9 @@
     <string name="hestia_pairing_uncertain_problem">Ierīce, iespējams, jau ir savienota pārī. Pirms mēģināt vēlreiz, pārbaudiet pārī savienotās ierīces lietotnē Hestia.</string>
     <string name="hestia_pairing_rejected_problem">Hestia noraidīja šīs ierīces savienošanu pārī.</string>
     <string name="hestia_pairing_checked_devices">Pārbaudīju pārī savienotās ierīces</string>
+    <string name="hestia_pairing_update_required">Atjauniniet Hestia, lai savienotu šo ierīci pārī.</string>
+    <string name="hestia_pairing_device_limit_owner">Ar Hestia jau ir savienotas pārī 5 ierīces. Noņemiet vienu no Hestia ierīču saraksta.</string>
+    <string name="hestia_pairing_device_limit_delegate">Ar Hestia jau ir savienotas pārī 5 ierīces. Lūdziet uzskaites žurnāla īpašniekam noņemt vienu no tām.</string>
+    <string name="hestia_pairing_sign_in_required">Nepieciešama pierakstīšanās</string>
+    <string name="hestia_pairing_reset_confirmation">Savienošana pārī, iespējams, jau ir pievienojusi šo ierīci Hestia. Pirms atkārtotas savienošanas noņemiet to no Hestia ierīču saraksta vai paturiet to tur.</string>
 </resources>

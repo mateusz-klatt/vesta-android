@@ -5,4 +5,9 @@
     <string name="hestia_pairing_uncertain_problem">Le jumelage a peut-être abouti. Vérifiez les appareils jumelés dans Hestia avant de réessayer.</string>
     <string name="hestia_pairing_rejected_problem">Hestia a refusé le jumelage de cet appareil.</string>
     <string name="hestia_pairing_checked_devices">Appareils jumelés vérifiés</string>
+    <string name="hestia_pairing_update_required">Mettez à jour Hestia pour jumeler cet appareil.</string>
+    <string name="hestia_pairing_device_limit_owner">Hestia compte déjà 5 appareils jumelés. Supprimez-en un de la liste des appareils dans Hestia.</string>
+    <string name="hestia_pairing_device_limit_delegate">Hestia compte déjà 5 appareils jumelés. Demandez à la personne qui gère le registre des comptes d’en supprimer un.</string>
+    <string name="hestia_pairing_sign_in_required">Connexion requise</string>
+    <string name="hestia_pairing_reset_confirmation">Le jumelage a peut-être déjà ajouté cet appareil à Hestia. Supprimez-le de la liste des appareils de Hestia, ou conservez-le, avant de jumeler à nouveau.</string>
 </resources>

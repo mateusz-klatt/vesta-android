@@ -50,7 +50,7 @@ class HestiaReceiptSubmissionScreenTest {
         val fixture = ReceiptSubmissionFixture(requestScope)
         var closed = false
         compose.setContent {
-            MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store) { closed = true } }
+            MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = { closed = true }) }
         }
         compose.onNodeWithText("Read receipt").performClick()
         compose.onNodeWithText("Fixture shop").assertIsDisplayed()
@@ -94,6 +94,44 @@ class HestiaReceiptSubmissionScreenTest {
     }
 
     @Test
+    fun rejectedDeviceCredentialOffersPairAgainOnlyWhenTheHostCanPair() {
+        val fixture = ReceiptSubmissionFixture(requestScope) { action ->
+            if (action == "parse-text") HestiaResponse(401, RevokedDevice) else null
+        }
+        var pairAgain = 0
+        val host = mutableStateOf(true)
+        compose.setContent {
+            MaterialTheme {
+                HestiaReceiptSubmissionScreen(
+                    fixture.store,
+                    onClose = {},
+                    onPairAgain = if (host.value) ({ pairAgain += 1 }) else null,
+                )
+            }
+        }
+        compose.onNodeWithText("Pair again").assertDoesNotExist()
+        compose.onNodeWithText("Read receipt").performClick()
+        compose.onNodeWithText("You don’t have permission to use this feature.").assertIsDisplayed()
+        compose.onNodeWithText("Pair again").performClick()
+        compose.runOnIdle {
+            assertEquals(1, pairAgain)
+            host.value = false
+        }
+        compose.onNodeWithText("Pair again").assertDoesNotExist()
+    }
+
+    @Test
+    fun bareUnauthorizedReplyShowsTheGenericErrorWithoutPairAgain() {
+        val fixture = ReceiptSubmissionFixture(requestScope) { action -> if (action == "parse-text") HestiaResponse(401) else null }
+        compose.setContent {
+            MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = {}, onPairAgain = {}) }
+        }
+        compose.onNodeWithText("Read receipt").performClick()
+        compose.onNodeWithText("You don’t have permission to use this feature.").assertIsDisplayed()
+        compose.onNodeWithText("Pair again").assertDoesNotExist()
+    }
+
+    @Test
     fun inFlightConfirmationSurvivesDisposalAndRedeliveryToRecreatedScreen() {
         val entered = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
@@ -106,7 +144,7 @@ class HestiaReceiptSubmissionScreenTest {
         }
         val visible = mutableStateOf(true)
         compose.setContent {
-            MaterialTheme { if (visible.value) HestiaReceiptSubmissionScreen(fixture.store) {} }
+            MaterialTheme { if (visible.value) HestiaReceiptSubmissionScreen(fixture.store, onClose = {}) }
         }
         compose.onNodeWithText("Read receipt").performClick()
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Save receipt"))
@@ -131,7 +169,7 @@ class HestiaReceiptSubmissionScreenTest {
             draftExtras = KnownSource + "\"document_kind\":null,\"payment_evidence\":[{\"gateway_status\":\"paid\"}],",
         )
         compose.setContent {
-            MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store) {} }
+            MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = {}) }
         }
         compose.onNodeWithText("Read receipt").performClick()
         val list = compose.onNode(hasScrollToIndexAction())
@@ -162,7 +200,7 @@ class HestiaReceiptSubmissionScreenTest {
             confirmExtras = "\"linked\":true,",
         )
         compose.setContent {
-            MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store) {} }
+            MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = {}) }
         }
         compose.onNodeWithText("Read receipt").performClick()
         val list = compose.onNode(hasScrollToIndexAction())
@@ -196,7 +234,7 @@ class HestiaReceiptSubmissionScreenTest {
     fun editedShopReplacesMatchesWithStaleNoticeAndEmptyListExplainsSavingUnlinked() {
         val fixture = ReceiptSubmissionFixture(requestScope, MatchGrants, payment = "card")
         compose.setContent {
-            MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store) {} }
+            MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = {}) }
         }
         compose.onNodeWithText("Read receipt").performClick()
         val list = compose.onNode(hasScrollToIndexAction())
@@ -215,7 +253,7 @@ class HestiaReceiptSubmissionScreenTest {
     fun editingTheAmountShowsHowToFixANonMatchingItemSum() {
         val fixture = ReceiptSubmissionFixture(requestScope)
         compose.setContent {
-            MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store) {} }
+            MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = {}) }
         }
         compose.onNodeWithText("Read receipt").performClick()
         compose.onNode(hasSetTextAction() and hasText("4.50")).performTextReplacement("5.50")
@@ -229,6 +267,24 @@ class HestiaReceiptSubmissionScreenTest {
 }
 
 class HestiaReceiptSubmissionStoreTest {
+    @Test
+    fun onlyAnUnauthorizedDeviceRequiresPairingAgain() = runTest {
+        val outcomes = listOf(
+            HestiaResponse(401, RevokedDevice) to true,
+            HestiaResponse(401, """{"ok":false,"error":"device_token_expired"}""") to true,
+            HestiaResponse(401, """{"ok":false,"error":"device_token_invalid"}""") to true,
+            HestiaResponse(401) to false,
+            HestiaResponse(401, """{"ok":false,"error":"auth_required"}""") to false,
+            HestiaResponse(403, RevokedDevice) to false,
+            HestiaResponse(400) to false,
+        )
+        for ((reply, pairing) in outcomes) {
+            val fixture = ReceiptSubmissionFixture(this) { action -> if (action == "parse-text") reply else null }
+            fixture.store.readText().join()
+            assertEquals(pairing, fixture.store.ui.value.requiresPairing)
+        }
+    }
+
     @Test
     fun readEditsAndSavesOneVersionWhileSecondTapIsIgnored() = runTest {
         val started = CompletableDeferred<Unit>()
@@ -661,6 +717,7 @@ private class ReceiptSubmissionFixture(
 }
 
 private const val ReceiptAddGrant = "budget.receipts.add"
+private const val RevokedDevice = """{"ok":false,"error":"device_token_revoked"}"""
 private const val ReceiptMatchGrant = "budget.receipts.match"
 private val MatchGrants = listOf(ReceiptAddGrant, ReceiptMatchGrant)
 private const val KnownSource = "\"source_kind\":\"local_ocr\","

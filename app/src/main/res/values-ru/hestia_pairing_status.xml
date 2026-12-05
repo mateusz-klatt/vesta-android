@@ -5,4 +5,9 @@
     <string name="hestia_pairing_uncertain_problem">Возможно, сопряжение уже завершено. Прежде чем повторить попытку, проверьте список сопряжённых устройств в Hestia.</string>
     <string name="hestia_pairing_rejected_problem">Hestia отклонила сопряжение этого устройства.</string>
     <string name="hestia_pairing_checked_devices">Список сопряжённых устройств проверен</string>
+    <string name="hestia_pairing_update_required">Обновите Hestia, чтобы создать пару с этим устройством.</string>
+    <string name="hestia_pairing_device_limit_owner">В Hestia уже сопряжено 5 устройств. Удалите одно из списка устройств в Hestia.</string>
+    <string name="hestia_pairing_device_limit_delegate">В Hestia уже сопряжено 5 устройств. Попросите владельца книги учёта удалить одно из них.</string>
+    <string name="hestia_pairing_sign_in_required">Требуется вход</string>
+    <string name="hestia_pairing_reset_confirmation">Возможно, это устройство уже добавлено в Hestia. Прежде чем снова создавать пару, удалите его из списка устройств в Hestia или оставьте его там.</string>
 </resources>

@@ -295,6 +295,11 @@ internal enum class HestiaReceiptWriteCode(val status: Int, val wireValue: Strin
 
     /** The transaction or its evidence changed since the preview. Hestia rolled the confirmation back. */
     LinkStale(HttpURLConnection.HTTP_CONFLICT, "budget_receipt_stale_source"),
+
+    /** Hestia no longer accepts this device credential; only pairing again can restore access. */
+    DeviceTokenExpired(HttpURLConnection.HTTP_UNAUTHORIZED, "device_token_expired"),
+    DeviceTokenRevoked(HttpURLConnection.HTTP_UNAUTHORIZED, "device_token_revoked"),
+    DeviceTokenInvalid(HttpURLConnection.HTTP_UNAUTHORIZED, "device_token_invalid"),
 }
 
 internal class HestiaReceiptWriteFailure(
@@ -305,6 +310,10 @@ internal class HestiaReceiptWriteFailure(
 
     /** The draft is still unsaved: only the requested link was refused. */
     val linkRejected: Boolean get() = code == HestiaReceiptWriteCode.LinkTaken || code == HestiaReceiptWriteCode.LinkStale
+
+    /** Like iOS ReceiptError.requiresPairing: only an explicit device-token denial, never a bare 401. */
+    val requiresPairing: Boolean get() = code == HestiaReceiptWriteCode.DeviceTokenExpired ||
+        code == HestiaReceiptWriteCode.DeviceTokenRevoked || code == HestiaReceiptWriteCode.DeviceTokenInvalid
 }
 
 /** A write flow bound to one live installation session and one scoped receipt credential. */
@@ -389,7 +398,7 @@ internal class HestiaReceiptSubmissionApi(
         // Confirm uses the server's receipt ID and expected version. A 409 may
         // mean an earlier attempt succeeded or the draft changed elsewhere.
         if (response.status != HttpURLConnection.HTTP_OK) {
-            throw HestiaReceiptWriteFailure(response.status, response.readErrorCode(codes))
+            throw HestiaReceiptWriteFailure(response.status, response.readErrorCode(codes + DeviceDenialCodes))
         }
         return response.json()
     }
@@ -420,6 +429,11 @@ internal class HestiaReceiptSubmissionApi(
         private const val MaxDeleteBodyBytes = 16 * 1024
         private const val MaxErrorBytes = 4 * 1024
         private val DeleteCodes = setOf(HestiaReceiptWriteCode.ReceiptNotFound)
+        private val DeviceDenialCodes = setOf(
+            HestiaReceiptWriteCode.DeviceTokenExpired,
+            HestiaReceiptWriteCode.DeviceTokenRevoked,
+            HestiaReceiptWriteCode.DeviceTokenInvalid,
+        )
         private val LinkCodes = setOf(HestiaReceiptWriteCode.LinkTaken, HestiaReceiptWriteCode.LinkStale)
         private val ReceiptId = Regex("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 

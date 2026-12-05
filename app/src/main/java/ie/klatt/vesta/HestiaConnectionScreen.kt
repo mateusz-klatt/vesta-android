@@ -65,6 +65,7 @@ internal fun HestiaConnectionScreen(
     val state by viewModel.ui.collectAsState()
     val calendar by viewModel.calendar.ui.collectAsState()
     val pairing = viewModel.devicePairing?.state?.collectAsState()?.value
+    val pairingScreen by viewModel.devicePairingScreen.collectAsState()
     val inbox by viewModel.receiptInbox.ui.collectAsState()
     val budget by viewModel.budget.ui.collectAsState()
     val budgetTransactions by viewModel.budget.transactions.ui.collectAsState()
@@ -149,6 +150,22 @@ internal fun HestiaConnectionScreen(
             return
         }
     }
+    val devicePairing = viewModel.devicePairing
+    if (pairingScreen && home != null && devicePairing != null && pairing != null) {
+        HestiaDevicePairingScreen(
+            state = pairing,
+            onPair = devicePairing::pair,
+            onUnpair = devicePairing::unpair,
+            onSignInAgain = {
+                viewModel.closeDevicePairingScreen()
+                showSettings = false
+                viewModel.signOut()
+            },
+            onResetAttempt = devicePairing::resetUncertainPairingAfterConfirmation,
+            onClose = viewModel::closeDevicePairingScreen,
+        )
+        return
+    }
     if (showSettings && home != null) {
         DisplaySettingsScreen(
             page = home,
@@ -162,6 +179,7 @@ internal fun HestiaConnectionScreen(
                 viewModel.signOut()
             },
             devicePairing = viewModel.devicePairing,
+            onOpenPairing = viewModel::openDevicePairingScreen,
         )
         return
     }
@@ -173,11 +191,14 @@ internal fun HestiaConnectionScreen(
                         canReviewReceipts = pairing?.canReviewReceipts == true,
                         canReadBudget = pairing?.canReadNativeBudget == true,
                         canAddReceipt = pairing?.canSubmitReceipt == true && onAddReceipt != null,
+                        canPairDevice = pairing?.denial != null ||
+                            pairing?.ui?.let { it.status != HestiaDevicePairingStatus.Paired } == true,
                         calendarAvailable = calendar.isAvailable,
                         onReviewReceipts = viewModel::openReceiptInbox,
                         onBudget = viewModel::openBudget,
                         onAddReceipt = { onAddReceipt?.invoke() },
                         onCalendar = viewModel.calendar::open,
+                        onPairDevice = viewModel::openDevicePairingScreen,
                         onSettings = {
                             viewModel.openDevicePairing()
                             showSettings = true

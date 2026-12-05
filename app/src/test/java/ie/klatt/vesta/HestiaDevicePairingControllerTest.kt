@@ -52,6 +52,79 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
+    fun onlyAnAnsweringServerWithoutDeviceExchangeAsksForAnUpdate() = runTest {
+        val legacy = Fixture(backgroundScope, features = {
+            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities"]}""")
+        })
+        legacy.controller.bind(Session)
+        assertTrue(legacy.current.isChecking)
+        legacy.await { it.requiresUpdate }
+        assertNull(legacy.current.ui)
+        assertFalse(legacy.current.isChecking)
+        assertFalse(legacy.current.canPair)
+        assertEquals(listOf(FeaturesPath), legacy.requests.map { it.path })
+
+        val unreachable = Fixture(backgroundScope, features = { throw HestiaFailure(HestiaFailureKind.Network) })
+        unreachable.controller.bind(Session)
+        unreachable.await { !it.isChecking }
+        assertFalse(unreachable.current.requiresUpdate)
+        assertNull(unreachable.current.ui)
+
+        val modern = Fixture(backgroundScope)
+        modern.bindReady()
+        assertFalse(modern.current.requiresUpdate)
+        assertFalse(modern.current.isChecking)
+    }
+
+    @Test
+    fun deviceLimitConflictShowsTheRefusedDeviceAndAllowsARetryThatClearsIt() = runTest {
+        var limited = true
+        val fixture = Fixture(backgroundScope, exchange = {
+            if (limited) HestiaResponse(409, """{"error":{"code":"device_token_limit_reached"}}""") else exchangeReply()
+        })
+        fixture.bindReady()
+        fixture.controller.pair()
+        fixture.await { it.deviceLimit != null && it.ui?.isBusy == false }
+        assertEquals(HestiaDeviceLimit("Vesta Android", null, isOwner = true), fixture.current.deviceLimit)
+        assertNull(fixture.current.problem)
+        assertTrue(fixture.current.canPair)
+        assertEquals(HestiaPairingAttemptRead.Missing, fixture.attempts.read(Origin, Actor))
+        assertEquals(HestiaDeviceCredentialRead.Missing, fixture.store.read(Origin, Actor))
+        assertEquals(R.string.hestia_pairing_device_limit_owner, fixture.current.displayMessage())
+
+        limited = false
+        fixture.controller.pair()
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired }
+        assertNull(fixture.current.deviceLimit)
+        assertNull(fixture.current.displayMessage())
+        assertEquals(listOf(ExchangePath, ExchangePath), fixture.posts.map { it.path })
+    }
+
+    @Test
+    fun delegatedDeviceLimitAsksTheLedgerOwnerAndOtherConflictsStayUncertain() = runTest {
+        val delegated = Fixture(
+            backgroundScope,
+            permitsReceipts = false,
+            delegatedReceipts = listOf(ReceiptAdd),
+            exchange = { HestiaResponse(409, """{"error":{"code":"device_token_limit_reached"}}""") },
+        )
+        delegated.bindReady()
+        delegated.controller.pair()
+        delegated.await { it.deviceLimit != null && it.ui?.isBusy == false }
+        assertFalse(delegated.current.deviceLimit!!.isOwner)
+        assertEquals(R.string.hestia_pairing_device_limit_delegate, delegated.current.displayMessage())
+
+        for (body in listOf("""{"error":{"code":"device_token_prior_invalid"}}""", """{"ok":false,"error":"device_token_limit_reached"}""")) {
+            val conflict = Fixture(backgroundScope, exchange = { HestiaResponse(409, body) })
+            conflict.bindReady()
+            conflict.controller.pair()
+            conflict.await { it.problem == HestiaDevicePairingProblem.ExchangeUncertain }
+            assertNull(conflict.current.deviceLimit)
+            assertFalse(conflict.current.canPair)
+        }
+    }
+
+    @Test
     fun refreshedNarrowedOrRemovedReceiptGrantsStillAllowExplicitUnpair() = runTest {
         val issued = listOf(ReceiptAdd, ReceiptView)
         for (remaining in listOf(listOf(ReceiptAdd), emptyList())) {
@@ -147,7 +220,8 @@ class HestiaDevicePairingControllerTest {
         expired.controller.pair()
         runCurrent()
         assertEquals(listOf(ExchangePath), expired.posts.map { it.path })
-        assertEquals(HestiaPairingAttemptRead.Missing, expired.attempts.read(Origin, Actor))
+        // A bare 401 does not prove that nothing was minted, so its marker stays for a confirmed reset.
+        assertTrue(expired.attempts.read(Origin, Actor) is HestiaPairingAttemptRead.Pending)
 
         val conflict = Fixture(backgroundScope, exchange = { HestiaResponse(409) })
         conflict.bindReady()
@@ -157,6 +231,115 @@ class HestiaDevicePairingControllerTest {
         runCurrent()
         assertEquals(listOf(ExchangePath), conflict.posts.map { it.path })
         assertFalse(conflict.current.canPair)
+    }
+
+    @Test
+    fun genericClientErrorsKeepTheMarkerBecauseTheirProvenanceIsUnknown() = runTest {
+        for (status in listOf(400, 404, 413)) {
+            val fixture = Fixture(backgroundScope, exchange = { HestiaResponse(status) })
+            fixture.bindReady()
+            fixture.controller.pair()
+            fixture.await { it.problem == HestiaDevicePairingProblem.ExchangeUncertain && it.ui?.isBusy == false }
+            assertTrue(fixture.attempts.read(Origin, Actor) is HestiaPairingAttemptRead.Pending)
+            assertFalse(fixture.current.canPair)
+            assertTrue(fixture.current.canResetAttempt)
+            fixture.controller.pair()
+            runCurrent()
+            assertEquals(listOf(ExchangePath), fixture.posts.map { it.path })
+        }
+    }
+
+    @Test
+    fun deniedExchangeSendsNothingAgainUntilAFreshCapabilityCheckSucceeds() = runTest {
+        var forbidden = true
+        val fixture = Fixture(backgroundScope, exchange = {
+            if (forbidden) HestiaResponse(403, """{"error":{"code":"budget_forbidden"}}""") else exchangeReply()
+        })
+        fixture.bindReady()
+        fixture.controller.pair()
+        fixture.await { it.ui?.message == R.string.hestia_control_forbidden && it.ui?.isBusy == false }
+        assertTrue(fixture.attempts.read(Origin, Actor) is HestiaPairingAttemptRead.Pending)
+        assertFalse(fixture.current.canPair)
+        assertFalse(fixture.current.canResetAttempt)
+
+        // A confirmed reset and another tap must not reuse the grants Hestia just refused.
+        fixture.controller.resetUncertainPairingAfterConfirmation()
+        fixture.controller.pair()
+        runCurrent()
+        assertTrue(fixture.attempts.read(Origin, Actor) is HestiaPairingAttemptRead.Pending)
+        assertEquals(listOf(ExchangePath), fixture.posts.map { it.path })
+        assertEquals(1, fixture.requests.count { it.path == CapabilitiesPath })
+
+        // A failed re-check keeps pairing disabled as well.
+        fixture.capabilitiesReply = { HestiaResponse(503) }
+        fixture.controller.refresh()
+        fixture.await { !it.isChecking }
+        fixture.controller.pair()
+        runCurrent()
+        assertEquals(listOf(ExchangePath), fixture.posts.map { it.path })
+
+        fixture.capabilitiesReply = null
+        forbidden = false
+        fixture.controller.refresh()
+        val rechecked = fixture.await { it.canResetAttempt }
+        assertFalse(rechecked.canPair)
+        assertEquals(3, fixture.requests.count { it.path == CapabilitiesPath })
+        fixture.controller.resetUncertainPairingAfterConfirmation()
+        fixture.await { it.canPair }
+        fixture.controller.pair()
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired }
+        assertEquals(listOf(ExchangePath, ExchangePath), fixture.posts.map { it.path })
+    }
+
+    @Test
+    fun lostReplyAfterTheServerMintedKeepsTheMarkerAcrossRefreshAndRestart() = runTest {
+        var minted = 0
+        val fixture = Fixture(backgroundScope, exchange = {
+            // Hestia committed a new slot, but the reply never reached this device.
+            minted++
+            throw HestiaFailure(HestiaFailureKind.Network)
+        })
+        fixture.bindReady()
+        fixture.controller.pair()
+        fixture.await { it.problem == HestiaDevicePairingProblem.ExchangeUncertain && it.ui?.isBusy == false }
+        assertEquals(1, minted)
+        assertEquals(HestiaDeviceCredentialRead.Missing, fixture.store.read(Origin, Actor))
+        val marker = (fixture.attempts.read(Origin, Actor) as HestiaPairingAttemptRead.Pending).attempt
+
+        fixture.controller.refresh()
+        fixture.await { it.problem == HestiaDevicePairingProblem.ExchangeUncertain }
+        val restarted = fixture.newController(backgroundScope)
+        restarted.bind(Session)
+        val state = restarted.state.first { it.problem == HestiaDevicePairingProblem.ExchangeUncertain }
+        assertFalse(state.canPair)
+        restarted.pair()
+        runCurrent()
+        assertEquals(1, minted)
+        assertEquals(marker, (fixture.attempts.read(Origin, Actor) as HestiaPairingAttemptRead.Pending).attempt)
+
+        // Only the user's confirmation that the leftover slot was removed or kept drops the marker.
+        restarted.resetUncertainPairingAfterConfirmation()
+        restarted.state.first { it.canPair }
+        assertEquals(HestiaPairingAttemptRead.Missing, fixture.attempts.read(Origin, Actor))
+    }
+
+    @Test
+    fun capabilityDenialIsReportedInsteadOfLookingUnavailable() = runTest {
+        for ((status, denial) in listOf(
+            401 to HestiaDevicePairingDenial.SignInRequired,
+            403 to HestiaDevicePairingDenial.Forbidden,
+        )) {
+            val fixture = Fixture(backgroundScope, capabilitiesReply = { HestiaResponse(status) })
+            fixture.controller.bind(Session)
+            fixture.await { !it.isChecking }
+            assertEquals(denial, fixture.current.denial)
+            assertNull(fixture.current.ui)
+            assertFalse(fixture.current.canPair)
+            assertFalse(fixture.current.requiresUpdate)
+            fixture.controller.pair()
+            runCurrent()
+            assertTrue(fixture.posts.isEmpty())
+        }
     }
 
     @Test
@@ -607,6 +790,8 @@ class HestiaDevicePairingControllerTest {
         var permitsReceipts: Boolean = true,
         var receiptPermissions: List<String> = listOf(ReceiptAdd),
         var permitsBudget: Boolean = false,
+        var delegatedReceipts: List<String> = emptyList(),
+        var capabilitiesReply: (() -> HestiaResponse)? = null,
         features: suspend (HestiaRequest) -> HestiaResponse = { Modern },
         exchange: suspend (HestiaRequest) -> HestiaResponse = { exchangeReply() },
         revoke: suspend (HestiaRequest) -> HestiaResponse = { Revoked },
@@ -622,7 +807,8 @@ class HestiaDevicePairingControllerTest {
                 requests += request
                 when (request.path) {
                     FeaturesPath -> features(request)
-                    CapabilitiesPath -> capabilities(permitsReceipts, receiptPermissions, permitsBudget)
+                    CapabilitiesPath -> capabilitiesReply?.invoke()
+                        ?: capabilities(permitsReceipts, receiptPermissions, permitsBudget, delegatedReceipts)
                     ExchangePath -> exchange(request)
                     RevokePath -> revoke(request).also { revoked.complete(Unit) }
                     else -> error("Unexpected request")
@@ -674,10 +860,19 @@ class HestiaDevicePairingControllerTest {
         val Modern = HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange"]}""")
         val Revoked = HestiaResponse(200, """{"ok":true}""")
 
-        fun capabilities(receipts: Boolean, permissions: List<String>, budget: Boolean = false) = HestiaResponse(200, """
-            {"user":"$Actor","own_budget":{"permissions":${(if (budget) permissions + BudgetView else permissions).toJsonArray()},
-              "can_use_receipts":$receipts,"can_view":$budget},"delegated_receipts":null}
-        """.trimIndent())
+        fun capabilities(
+            receipts: Boolean,
+            permissions: List<String>,
+            budget: Boolean = false,
+            delegated: List<String> = emptyList(),
+        ): HestiaResponse {
+            val delegatedReceipts = if (delegated.isEmpty()) "null" else
+                "{\"can_use\":true,\"permissions\":${delegated.toJsonArray()}}"
+            return HestiaResponse(200, """
+                {"user":"$Actor","own_budget":{"permissions":${(if (budget) permissions + BudgetView else permissions).toJsonArray()},
+                  "can_use_receipts":$receipts,"can_view":$budget},"delegated_receipts":$delegatedReceipts}
+            """.trimIndent())
+        }
 
         fun exchangeReply(
             token: String = OneDevice,

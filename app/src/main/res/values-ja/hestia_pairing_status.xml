@@ -5,4 +5,9 @@
     <string name="hestia_pairing_uncertain_problem">ペアリングが完了している可能性があります。再試行する前に、Hestiaでペアリング済みのデバイスを確認してください。</string>
     <string name="hestia_pairing_rejected_problem">Hestiaがこのデバイスのペアリングを拒否しました。</string>
     <string name="hestia_pairing_checked_devices">ペアリング済みのデバイスを確認しました</string>
+    <string name="hestia_pairing_update_required">このデバイスをペアリングするには、Hestiaをアップデートしてください。</string>
+    <string name="hestia_pairing_device_limit_owner">Hestia にはすでに5台のデバイスがペアリングされています。Hestia のデバイス一覧から1台を削除してください。</string>
+    <string name="hestia_pairing_device_limit_delegate">Hestia にはすでに5台のデバイスがペアリングされています。家計簿の所有者に1台削除してもらってください。</string>
+    <string name="hestia_pairing_sign_in_required">サインインが必要です</string>
+    <string name="hestia_pairing_reset_confirmation">ペアリングによって、このデバイスがすでにHestiaに追加されている可能性があります。もう一度ペアリングする前に、Hestiaのデバイス一覧から削除するか、そのまま残してください。</string>
 </resources>

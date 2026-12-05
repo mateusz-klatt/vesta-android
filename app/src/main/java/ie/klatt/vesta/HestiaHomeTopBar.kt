@@ -36,6 +36,9 @@ internal enum class HomeAction(@StringRes val label: Int, @DrawableRes val icon:
     AddReceipt(R.string.hestia_submission_title, R.drawable.ic_home_add_receipt),
     Calendar(R.string.hestia_calendar_open, R.drawable.ic_home_calendar),
     Settings(R.string.display_settings_title, R.drawable.ic_home_settings),
+
+    /** Shown in the Add receipt slot while this device is not paired, like the iOS `link` button. */
+    PairDevice(R.string.hestia_pairing_pair_device, R.drawable.ic_home_pair),
 }
 
 internal class HomeToolbarItem(val action: HomeAction, val onClick: () -> Unit)
@@ -51,10 +54,16 @@ internal fun homeToolbarItems(
     onAddReceipt: () -> Unit,
     onCalendar: () -> Unit,
     onSettings: () -> Unit,
+    canPairDevice: Boolean = false,
+    onPairDevice: () -> Unit = {},
 ): List<HomeToolbarItem> = buildList {
     if (canReviewReceipts) add(HomeToolbarItem(HomeAction.ReviewReceipts, onReviewReceipts))
     if (canReadBudget) add(HomeToolbarItem(HomeAction.Budget, onBudget))
-    if (canAddReceipt) add(HomeToolbarItem(HomeAction.AddReceipt, onAddReceipt))
+    if (canAddReceipt) {
+        add(HomeToolbarItem(HomeAction.AddReceipt, onAddReceipt))
+    } else if (canPairDevice) {
+        add(HomeToolbarItem(HomeAction.PairDevice, onPairDevice))
+    }
     if (calendarAvailable) add(HomeToolbarItem(HomeAction.Calendar, onCalendar))
     add(HomeToolbarItem(HomeAction.Settings, onSettings))
 }
