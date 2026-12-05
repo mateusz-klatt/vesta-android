@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">Hestiaのコードをスキャン</string>
+    <string name="hestia_qr_scan_title">QRをスキャン</string>
+    <string name="hestia_qr_confirm_title">このサーバーにサインインしますか？</string>
+    <string name="hestia_qr_confirm_message">読み取ったコードで%1$sにサインインしますか？</string>
+    <string name="hestia_qr_not_sign_in_code">これはhestiaのサインイン用QRコードではありません。</string>
+    <string name="hestia_qr_camera_rationale">Vestaはレシートとサインインコードのスキャンにカメラを使用します。</string>
+    <string name="hestia_qr_camera_denied">カメラへのアクセスがオフです。サインインコードを読み取るには「設定」で許可してください。</string>
+    <string name="hestia_qr_open_settings">設定を開く</string>
+    <string name="hestia_qr_unavailable">QRコードを読み取れません。</string>
+    <string name="hestia_qr_unsupported">このサーバーはQRコードでのサインインに対応していません。</string>
+    <string name="hestia_qr_refused">Hestiaがサインイン要求を拒否しました。</string>
+    <string name="hestia_qr_origin_mismatch">このコードは別のサーバー用です。</string>
+    <string name="hestia_qr_invalid_code">コードが無効か期限切れです。新しいコードを読み取ってください。</string>
+    <string name="hestia_qr_rate_limited_in">サインインの試行回数が多すぎます。%1$s後に再試行してください。</string>
+    <string name="hestia_qr_rate_limited">サインインの試行回数が多すぎます。しばらくしてから再試行してください。</string>
+    <string name="hestia_qr_origin_unavailable">アドレスとサーバーが動作していることを確認してください。</string>
+    <string name="hestia_qr_failed">アドレスを確認して、もう一度お試しください。</string>
+</resources>

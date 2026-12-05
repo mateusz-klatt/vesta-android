@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">اسکن کد Hestia</string>
+    <string name="hestia_qr_scan_title">اسکن QR</string>
+    <string name="hestia_qr_confirm_title">وارد این سرور می‌شوید؟</string>
+    <string name="hestia_qr_confirm_message">با کد اسکن‌شده وارد %1$s می‌شوید؟</string>
+    <string name="hestia_qr_not_sign_in_code">این کد QR برای ورود به hestia نیست.</string>
+    <string name="hestia_qr_camera_rationale">Vesta از دوربین برای اسکن رسیدها و کدهای ورود استفاده می‌کند.</string>
+    <string name="hestia_qr_camera_denied">دسترسی به دوربین غیرفعال است. برای اسکن کد ورود، آن را در تنظیمات فعال کنید.</string>
+    <string name="hestia_qr_open_settings">باز کردن تنظیمات</string>
+    <string name="hestia_qr_unavailable">اسکن کد QR در دسترس نیست.</string>
+    <string name="hestia_qr_unsupported">این سرور از ورود با کد QR پشتیبانی نمی‌کند.</string>
+    <string name="hestia_qr_refused">Hestia درخواست ورود را رد کرد.</string>
+    <string name="hestia_qr_origin_mismatch">این کد برای سرور دیگری است.</string>
+    <string name="hestia_qr_invalid_code">این کد نامعتبر است یا منقضی شده. کد جدیدی اسکن کنید.</string>
+    <string name="hestia_qr_rate_limited_in">تعداد تلاش‌های ورود زیاد است. %1$s دیگر دوباره امتحان کنید.</string>
+    <string name="hestia_qr_rate_limited">تعداد تلاش‌های ورود زیاد است. بعداً دوباره امتحان کنید.</string>
+    <string name="hestia_qr_origin_unavailable">نشانی را بررسی کنید و مطمئن شوید سرور در حال اجراست.</string>
+    <string name="hestia_qr_failed">نشانی را بررسی کنید و دوباره تلاش کنید.</string>
+</resources>

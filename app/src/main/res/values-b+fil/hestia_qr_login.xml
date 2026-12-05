@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">Mag-scan ng code mula sa Hestia</string>
+    <string name="hestia_qr_scan_title">I-scan ang QR</string>
+    <string name="hestia_qr_confirm_title">Mag-sign in sa server na ito?</string>
+    <string name="hestia_qr_confirm_message">Mag-sign in sa %1$s gamit ang na-scan na code?</string>
+    <string name="hestia_qr_not_sign_in_code">Hindi ito QR code para mag-sign in sa hestia.</string>
+    <string name="hestia_qr_camera_rationale">Ginagamit ng Vesta ang camera para mag-scan ng mga resibo at code sa pag-sign in.</string>
+    <string name="hestia_qr_camera_denied">Naka-off ang access sa camera. Payagan ito sa Mga Setting para mag-scan ng code sa pag-sign in.</string>
+    <string name="hestia_qr_open_settings">Buksan ang Mga Setting</string>
+    <string name="hestia_qr_unavailable">Hindi magagamit ang pag-scan ng QR code.</string>
+    <string name="hestia_qr_unsupported">Hindi puwedeng mag-sign in sa server na ito gamit ang QR code.</string>
+    <string name="hestia_qr_refused">Tinanggihan ng Hestia ang kahilingang mag-sign in.</string>
+    <string name="hestia_qr_origin_mismatch">Para sa ibang server ang code na ito.</string>
+    <string name="hestia_qr_invalid_code">Hindi wasto o nag-expire na ang code. Mag-scan ng bago.</string>
+    <string name="hestia_qr_rate_limited_in">Masyadong maraming beses sinubukang mag-sign in. Maghintay ng %1$s bago subukan ulit.</string>
+    <string name="hestia_qr_rate_limited">Masyadong maraming beses sinubukang mag-sign in. Subukan ulit mamaya.</string>
+    <string name="hestia_qr_origin_unavailable">Suriin ang address at kung tumatakbo ang server.</string>
+    <string name="hestia_qr_failed">Suriin ang address at subukan ulit.</string>
+</resources>

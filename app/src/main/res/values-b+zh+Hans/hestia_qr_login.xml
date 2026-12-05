@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">扫描 Hestia 中的二维码</string>
+    <string name="hestia_qr_scan_title">扫描QR码</string>
+    <string name="hestia_qr_confirm_title">登录此服务器？</string>
+    <string name="hestia_qr_confirm_message">使用扫描的二维码登录 %1$s？</string>
+    <string name="hestia_qr_not_sign_in_code">这不是 hestia 登录二维码。</string>
+    <string name="hestia_qr_camera_rationale">Vesta 使用相机扫描收据和登录码。</string>
+    <string name="hestia_qr_camera_denied">相机权限已关闭。请在“设置”中允许访问相机，以扫描登录码。</string>
+    <string name="hestia_qr_open_settings">打开设置</string>
+    <string name="hestia_qr_unavailable">无法扫描二维码。</string>
+    <string name="hestia_qr_unsupported">此服务器不支持扫码登录。</string>
+    <string name="hestia_qr_refused">Hestia 拒绝了登录请求。</string>
+    <string name="hestia_qr_origin_mismatch">此二维码适用于其他服务器。</string>
+    <string name="hestia_qr_invalid_code">此二维码无效或已过期。请扫描新的二维码。</string>
+    <string name="hestia_qr_rate_limited_in">登录尝试次数过多。请在 %1$s 后重试。</string>
+    <string name="hestia_qr_rate_limited">登录尝试次数过多。请稍后重试。</string>
+    <string name="hestia_qr_origin_unavailable">检查地址，并确认服务器正在运行。</string>
+    <string name="hestia_qr_failed">检查地址后重试。</string>
+</resources>

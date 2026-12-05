@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">Hestia’dan bir kod tara</string>
+    <string name="hestia_qr_scan_title">QR tara</string>
+    <string name="hestia_qr_confirm_title">Bu sunucuda oturum açılsın mı?</string>
+    <string name="hestia_qr_confirm_message">Taranan kodla %1$s üzerinde oturum açılsın mı?</string>
+    <string name="hestia_qr_not_sign_in_code">Bu, hestia’da oturum açmak için kullanılan bir QR kodu değil.</string>
+    <string name="hestia_qr_camera_rationale">Vesta, fişleri ve oturum açma kodlarını taramak için kamerayı kullanır.</string>
+    <string name="hestia_qr_camera_denied">Kamera erişimi kapalı. Oturum açma kodunu taramak için Ayarlar’dan erişime izin verin.</string>
+    <string name="hestia_qr_open_settings">Ayarları Aç</string>
+    <string name="hestia_qr_unavailable">QR kodu taranamıyor.</string>
+    <string name="hestia_qr_unsupported">Bu sunucu QR koduyla oturum açmayı desteklemiyor.</string>
+    <string name="hestia_qr_refused">Hestia oturum açma isteğini reddetti.</string>
+    <string name="hestia_qr_origin_mismatch">Bu kod başka bir sunucuya ait.</string>
+    <string name="hestia_qr_invalid_code">Kod geçersiz veya süresi dolmuş. Yeni bir kod tarayın.</string>
+    <string name="hestia_qr_rate_limited_in">Çok fazla oturum açma denemesi. %1$s sonra tekrar deneyin.</string>
+    <string name="hestia_qr_rate_limited">Çok fazla oturum açma denemesi. Daha sonra tekrar deneyin.</string>
+    <string name="hestia_qr_origin_unavailable">Adresi ve sunucunun çalıştığını kontrol edin.</string>
+    <string name="hestia_qr_failed">Adresi kontrol edip tekrar deneyin.</string>
+</resources>

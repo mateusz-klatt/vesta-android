@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">Skano një kod nga Hestia</string>
+    <string name="hestia_qr_scan_title">Skano QR</string>
+    <string name="hestia_qr_confirm_title">Të hysh në këtë server?</string>
+    <string name="hestia_qr_confirm_message">Të hysh në %1$s me kodin e skanuar?</string>
+    <string name="hestia_qr_not_sign_in_code">Ky nuk është kod QR për të hyrë në hestia.</string>
+    <string name="hestia_qr_camera_rationale">Vesta përdor kamerën për të skanuar fatura dhe kode hyrjeje.</string>
+    <string name="hestia_qr_camera_denied">Qasja te kamera është e çaktivizuar. Lejoje te Cilësimet për të skanuar kodin e hyrjes.</string>
+    <string name="hestia_qr_open_settings">Hap cilësimet</string>
+    <string name="hestia_qr_unavailable">Skanimi i kodeve QR nuk ofrohet.</string>
+    <string name="hestia_qr_unsupported">Ky server nuk mbështet hyrjen me kod QR.</string>
+    <string name="hestia_qr_refused">Hestia e refuzoi kërkesën për hyrje.</string>
+    <string name="hestia_qr_origin_mismatch">Ky kod është për një server tjetër.</string>
+    <string name="hestia_qr_invalid_code">Kodi është i pavlefshëm ose ka skaduar. Skano një kod të ri.</string>
+    <string name="hestia_qr_rate_limited_in">Shumë përpjekje për të hyrë. Provo sërish pas %1$s.</string>
+    <string name="hestia_qr_rate_limited">Shumë përpjekje për të hyrë. Provo sërish më vonë.</string>
+    <string name="hestia_qr_origin_unavailable">Kontrollo adresën dhe që serveri po punon.</string>
+    <string name="hestia_qr_failed">Kontrollo adresën dhe provo përsëri.</string>
+</resources>

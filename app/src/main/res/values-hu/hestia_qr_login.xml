@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">Hestia-kód beolvasása</string>
+    <string name="hestia_qr_scan_title">QR beolvasása</string>
+    <string name="hestia_qr_confirm_title">Bejelentkezel erre a szerverre?</string>
+    <string name="hestia_qr_confirm_message">Bejelentkezel a(z) %1$s szerverre a beolvasott kóddal?</string>
+    <string name="hestia_qr_not_sign_in_code">Ez nem hestia bejelentkezési QR-kód.</string>
+    <string name="hestia_qr_camera_rationale">A Vesta a kamerát nyugták és bejelentkezési kódok beolvasására használja.</string>
+    <string name="hestia_qr_camera_denied">A kamerához nincs hozzáférés. A bejelentkezési kód beolvasásához engedélyezd a Beállításokban.</string>
+    <string name="hestia_qr_open_settings">Beállítások megnyitása</string>
+    <string name="hestia_qr_unavailable">A QR-kód beolvasása nem érhető el.</string>
+    <string name="hestia_qr_unsupported">Ez a szerver nem támogatja a QR-kódos bejelentkezést.</string>
+    <string name="hestia_qr_refused">A Hestia elutasította a bejelentkezési kérelmet.</string>
+    <string name="hestia_qr_origin_mismatch">Ez a kód másik szerverhez tartozik.</string>
+    <string name="hestia_qr_invalid_code">A kód érvénytelen vagy lejárt. Olvass be egy újat.</string>
+    <string name="hestia_qr_rate_limited_in">Túl sok bejelentkezési kísérlet. Próbáld újra a várakozási idő (%1$s) letelte után.</string>
+    <string name="hestia_qr_rate_limited">Túl sok bejelentkezési kísérlet. Próbáld újra később.</string>
+    <string name="hestia_qr_origin_unavailable">Ellenőrizd a címet, és hogy fut-e a szerver.</string>
+    <string name="hestia_qr_failed">Ellenőrizd a címet, és próbáld újra.</string>
+</resources>

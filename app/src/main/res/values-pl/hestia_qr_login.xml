@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">Zeskanuj kod z Hestii</string>
+    <string name="hestia_qr_scan_title">Skanuj kod QR</string>
+    <string name="hestia_qr_confirm_title">Zalogować się do tego serwera?</string>
+    <string name="hestia_qr_confirm_message">Zalogować się do %1$s zeskanowanym kodem?</string>
+    <string name="hestia_qr_not_sign_in_code">To nie jest kod QR do logowania w hestii.</string>
+    <string name="hestia_qr_camera_rationale">Vesta używa aparatu do skanowania paragonów i kodów logowania.</string>
+    <string name="hestia_qr_camera_denied">Dostęp do aparatu jest wyłączony. Włącz go w Ustawieniach, aby zeskanować kod logowania.</string>
+    <string name="hestia_qr_open_settings">Otwórz Ustawienia</string>
+    <string name="hestia_qr_unavailable">Skanowanie kodów QR jest niedostępne.</string>
+    <string name="hestia_qr_unsupported">Ten serwer nie obsługuje logowania kodem QR.</string>
+    <string name="hestia_qr_refused">Hestia odrzuciła żądanie logowania.</string>
+    <string name="hestia_qr_origin_mismatch">Ten kod dotyczy innego serwera.</string>
+    <string name="hestia_qr_invalid_code">Kod jest nieprawidłowy lub wygasł. Zeskanuj nowy kod.</string>
+    <string name="hestia_qr_rate_limited_in">Zbyt wiele prób logowania. Odczekaj %1$s i spróbuj ponownie.</string>
+    <string name="hestia_qr_rate_limited">Zbyt wiele prób logowania. Spróbuj ponownie później.</string>
+    <string name="hestia_qr_origin_unavailable">Sprawdź adres i czy serwer działa.</string>
+    <string name="hestia_qr_failed">Sprawdź adres i spróbuj ponownie.</string>
+</resources>

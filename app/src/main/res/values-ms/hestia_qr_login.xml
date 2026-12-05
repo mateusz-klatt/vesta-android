@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">Imbas kod daripada Hestia</string>
+    <string name="hestia_qr_scan_title">Imbas QR</string>
+    <string name="hestia_qr_confirm_title">Log masuk ke pelayan ini?</string>
+    <string name="hestia_qr_confirm_message">Log masuk ke %1$s dengan kod yang diimbas?</string>
+    <string name="hestia_qr_not_sign_in_code">Ini bukan kod QR log masuk hestia.</string>
+    <string name="hestia_qr_camera_rationale">Vesta menggunakan kamera untuk mengimbas resit dan kod log masuk.</string>
+    <string name="hestia_qr_camera_denied">Akses kamera dimatikan. Benarkan akses dalam Tetapan untuk mengimbas kod log masuk.</string>
+    <string name="hestia_qr_open_settings">Buka Tetapan</string>
+    <string name="hestia_qr_unavailable">Imbasan kod QR tidak tersedia.</string>
+    <string name="hestia_qr_unsupported">Pelayan ini tidak menyokong log masuk dengan kod QR.</string>
+    <string name="hestia_qr_refused">Hestia menolak permintaan log masuk.</string>
+    <string name="hestia_qr_origin_mismatch">Kod ini untuk pelayan lain.</string>
+    <string name="hestia_qr_invalid_code">Kod ini tidak sah atau sudah tamat tempoh. Imbas kod baharu.</string>
+    <string name="hestia_qr_rate_limited_in">Terlalu banyak percubaan log masuk. Tunggu %1$s sebelum mencuba lagi.</string>
+    <string name="hestia_qr_rate_limited">Terlalu banyak percubaan log masuk. Cuba lagi kemudian.</string>
+    <string name="hestia_qr_origin_unavailable">Semak alamat dan pastikan pelayan sedang berjalan.</string>
+    <string name="hestia_qr_failed">Semak alamat dan cuba lagi.</string>
+</resources>

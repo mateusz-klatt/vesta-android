@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">Scan a code from Hestia</string>
+    <string name="hestia_qr_scan_title">Scan QR</string>
+    <string name="hestia_qr_confirm_title">Sign in to this server?</string>
+    <string name="hestia_qr_confirm_message">Sign in to %1$s using the scanned code?</string>
+    <string name="hestia_qr_not_sign_in_code">This isn’t a hestia sign-in QR code.</string>
+    <string name="hestia_qr_camera_rationale">Vesta uses the camera to scan receipts and sign-in codes.</string>
+    <string name="hestia_qr_camera_denied">Camera access is off. Allow access in Settings to scan a sign-in code.</string>
+    <string name="hestia_qr_open_settings">Open Settings</string>
+    <string name="hestia_qr_unavailable">QR scanning is unavailable.</string>
+    <string name="hestia_qr_unsupported">This server doesn’t support QR sign-in.</string>
+    <string name="hestia_qr_refused">Hestia refused the sign-in request.</string>
+    <string name="hestia_qr_origin_mismatch">This code is for a different server.</string>
+    <string name="hestia_qr_invalid_code">This code is invalid or has expired. Scan a new one.</string>
+    <string name="hestia_qr_rate_limited_in">Too many sign-in attempts. Try again in %1$s.</string>
+    <string name="hestia_qr_rate_limited">Too many sign-in attempts. Try again later.</string>
+    <string name="hestia_qr_origin_unavailable">Check the address and that the server is running.</string>
+    <string name="hestia_qr_failed">Check the address and try again.</string>
+</resources>

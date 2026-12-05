@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">Hestia မှ ကုဒ်ကို စကင်ဖတ်ပါ</string>
+    <string name="hestia_qr_scan_title">QR စကင်န်ဖတ်ရန်</string>
+    <string name="hestia_qr_confirm_title">ဤဆာဗာသို့ အကောင့်ဝင်မလား။</string>
+    <string name="hestia_qr_confirm_message">စကင်ဖတ်ထားသောကုဒ်ဖြင့် %1$s သို့ အကောင့်ဝင်မလား။</string>
+    <string name="hestia_qr_not_sign_in_code">၎င်းသည် hestia အကောင့်ဝင်ရန် QR ကုဒ်မဟုတ်ပါ။</string>
+    <string name="hestia_qr_camera_rationale">Vesta သည် ပြေစာများနှင့် အကောင့်ဝင်ကုဒ်များကို စကင်ဖတ်ရန် ကင်မရာကို အသုံးပြုသည်။</string>
+    <string name="hestia_qr_camera_denied">ကင်မရာ အသုံးပြုခွင့်ကို ပိတ်ထားသည်။ အကောင့်ဝင်ကုဒ်ကို စကင်ဖတ်ရန် ဆက်တင်များတွင် ခွင့်ပြုပါ။</string>
+    <string name="hestia_qr_open_settings">ဆက်တင်များ ဖွင့်ရန်</string>
+    <string name="hestia_qr_unavailable">QR ကုဒ်ကို စကင်ဖတ်၍ မရပါ။</string>
+    <string name="hestia_qr_unsupported">ဤဆာဗာတွင် QR ကုဒ်ဖြင့် အကောင့်ဝင်၍ မရပါ။</string>
+    <string name="hestia_qr_refused">Hestia က အကောင့်ဝင်ရန် တောင်းဆိုမှုကို ငြင်းပယ်ခဲ့သည်။</string>
+    <string name="hestia_qr_origin_mismatch">ဤကုဒ်သည် အခြားဆာဗာအတွက် ဖြစ်သည်။</string>
+    <string name="hestia_qr_invalid_code">ကုဒ် မမှန်ကန်ပါ သို့မဟုတ် သက်တမ်းကုန်သွားပြီ။ ကုဒ်အသစ်ကို စကင်ဖတ်ပါ။</string>
+    <string name="hestia_qr_rate_limited_in">အကောင့်ဝင်ရန် ကြိုးစားမှု များလွန်းသည်။ %1$s ကြာပြီးမှ ထပ်ကြိုးစားပါ။</string>
+    <string name="hestia_qr_rate_limited">အကောင့်ဝင်ရန် ကြိုးစားမှု များလွန်းသည်။ နောက်မှ ထပ်ကြိုးစားပါ။</string>
+    <string name="hestia_qr_origin_unavailable">လိပ်စာနှင့် ဆာဗာ လုပ်ဆောင်နေကြောင်း စစ်ဆေးပါ။</string>
+    <string name="hestia_qr_failed">လိပ်စာကို စစ်ဆေးပြီး ထပ်မံကြိုးစားပါ။</string>
+</resources>

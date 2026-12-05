@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">Սկանավորել Hestia-ի կոդը</string>
+    <string name="hestia_qr_scan_title">Սկանավորել QR</string>
+    <string name="hestia_qr_confirm_title">Մուտք գործե՞լ այս սերվեր։</string>
+    <string name="hestia_qr_confirm_message">Մուտք գործե՞լ %1$s՝ սկանավորված կոդով։</string>
+    <string name="hestia_qr_not_sign_in_code">Սա hestia մուտք գործելու QR կոդ չէ։</string>
+    <string name="hestia_qr_camera_rationale">Vesta-ն օգտագործում է տեսախցիկը անդորրագրեր և մուտքի կոդեր սկանավորելու համար։</string>
+    <string name="hestia_qr_camera_denied">Տեսախցիկի հասանելիությունն անջատված է։ Մուտքի կոդը սկանավորելու համար միացրեք այն կարգավորումներում։</string>
+    <string name="hestia_qr_open_settings">Բացել կարգավորումները</string>
+    <string name="hestia_qr_unavailable">QR կոդի սկանավորումն անհասանելի է։</string>
+    <string name="hestia_qr_unsupported">Այս սերվերը չի աջակցում QR կոդով մուտքը։</string>
+    <string name="hestia_qr_refused">Hestia-ն մերժեց մուտքի հարցումը։</string>
+    <string name="hestia_qr_origin_mismatch">Այս կոդը նախատեսված է մեկ այլ սերվերի համար։</string>
+    <string name="hestia_qr_invalid_code">Կոդն անվավեր է կամ ժամկետանց։ Սկանավորեք նոր կոդ։</string>
+    <string name="hestia_qr_rate_limited_in">Մուտք գործելու չափազանց շատ փորձեր։ Նորից փորձեք %1$s անց։</string>
+    <string name="hestia_qr_rate_limited">Մուտք գործելու չափազանց շատ փորձեր։ Նորից փորձեք ավելի ուշ։</string>
+    <string name="hestia_qr_origin_unavailable">Ստուգեք հասցեն և համոզվեք, որ սերվերը աշխատում է։</string>
+    <string name="hestia_qr_failed">Ստուգեք հասցեն և կրկին փորձեք։</string>
+</resources>

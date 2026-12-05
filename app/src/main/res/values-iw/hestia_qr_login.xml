@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">סריקת קוד מ‑Hestia</string>
+    <string name="hestia_qr_scan_title">סרוק QR</string>
+    <string name="hestia_qr_confirm_title">להיכנס לשרת הזה?</string>
+    <string name="hestia_qr_confirm_message">להיכנס ל‑%1$s באמצעות הקוד שנסרק?</string>
+    <string name="hestia_qr_not_sign_in_code">זה אינו קוד QR לכניסה ל‑hestia.</string>
+    <string name="hestia_qr_camera_rationale">Vesta משתמשת במצלמה לסריקת קבלות וקודי כניסה.</string>
+    <string name="hestia_qr_camera_denied">הגישה למצלמה כבויה. יש לאפשר אותה בהגדרות כדי לסרוק קוד כניסה.</string>
+    <string name="hestia_qr_open_settings">פתיחת ההגדרות</string>
+    <string name="hestia_qr_unavailable">סריקת קודי QR אינה זמינה.</string>
+    <string name="hestia_qr_unsupported">השרת הזה אינו תומך בכניסה באמצעות קוד QR.</string>
+    <string name="hestia_qr_refused">Hestia דחתה את בקשת הכניסה.</string>
+    <string name="hestia_qr_origin_mismatch">הקוד הזה מיועד לשרת אחר.</string>
+    <string name="hestia_qr_invalid_code">הקוד שגוי או שתוקפו פג. יש לסרוק קוד חדש.</string>
+    <string name="hestia_qr_rate_limited_in">יותר מדי ניסיונות כניסה. כדאי לנסות שוב בעוד %1$s.</string>
+    <string name="hestia_qr_rate_limited">יותר מדי ניסיונות כניסה. כדאי לנסות שוב מאוחר יותר.</string>
+    <string name="hestia_qr_origin_unavailable">יש לבדוק את הכתובת ושהשרת פועל.</string>
+    <string name="hestia_qr_failed">יש לבדוק את הכתובת ולנסות שוב.</string>
+</resources>

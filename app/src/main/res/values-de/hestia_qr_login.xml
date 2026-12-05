@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">Code aus Hestia scannen</string>
+    <string name="hestia_qr_scan_title">QR-Code scannen</string>
+    <string name="hestia_qr_confirm_title">Bei diesem Server anmelden?</string>
+    <string name="hestia_qr_confirm_message">Mit dem gescannten Code bei %1$s anmelden?</string>
+    <string name="hestia_qr_not_sign_in_code">Das ist kein QR-Code zur Anmeldung bei hestia.</string>
+    <string name="hestia_qr_camera_rationale">Vesta verwendet die Kamera zum Scannen von Belegen und Anmeldecodes.</string>
+    <string name="hestia_qr_camera_denied">Der Kamerazugriff ist deaktiviert. Erlaube ihn in den Einstellungen, um einen Anmeldecode zu scannen.</string>
+    <string name="hestia_qr_open_settings">Einstellungen öffnen</string>
+    <string name="hestia_qr_unavailable">Das Scannen von QR-Codes ist nicht verfügbar.</string>
+    <string name="hestia_qr_unsupported">Dieser Server unterstützt keine Anmeldung per QR-Code.</string>
+    <string name="hestia_qr_refused">Hestia hat die Anmeldeanfrage abgelehnt.</string>
+    <string name="hestia_qr_origin_mismatch">Dieser Code gehört zu einem anderen Server.</string>
+    <string name="hestia_qr_invalid_code">Dieser Code ist ungültig oder abgelaufen. Scanne einen neuen.</string>
+    <string name="hestia_qr_rate_limited_in">Zu viele Anmeldeversuche. Versuche es in %1$s erneut.</string>
+    <string name="hestia_qr_rate_limited">Zu viele Anmeldeversuche. Versuche es später erneut.</string>
+    <string name="hestia_qr_origin_unavailable">Prüfe die Adresse und ob der Server läuft.</string>
+    <string name="hestia_qr_failed">Prüfe die Adresse und versuche es erneut.</string>
+</resources>

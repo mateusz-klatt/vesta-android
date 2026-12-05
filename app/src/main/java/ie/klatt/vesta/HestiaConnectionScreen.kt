@@ -2,6 +2,9 @@ package ie.klatt.vesta
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.icu.text.MeasureFormat
+import android.icu.util.Measure
+import android.icu.util.MeasureUnit
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.annotation.StringRes
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,12 +26,14 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -66,6 +71,8 @@ internal fun HestiaConnectionScreen(
     viewModel: HestiaConnectionViewModel,
     onReceipts: () -> Unit,
     onAddReceipt: (() -> Unit)? = null,
+    qrScanner: @Composable (onPayload: (String) -> Unit, onCancel: () -> Unit) -> Unit =
+        { onPayload, onCancel -> HestiaQrScannerScreen(onPayload, onCancel) },
 ) {
     val state by viewModel.ui.collectAsState()
     val calendar by viewModel.calendar.ui.collectAsState()
@@ -171,6 +178,21 @@ internal fun HestiaConnectionScreen(
         )
         return
     }
+    var scanningQr by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.canScanQrLogin) { if (!state.canScanQrLogin) scanningQr = false }
+    if (scanningQr && state.canScanQrLogin) {
+        qrScanner(
+            { payload ->
+                scanningQr = false
+                viewModel.receiveQrScan(payload)
+            },
+            { scanningQr = false },
+        )
+        return
+    }
+    state.qrLogin.pendingOrigin?.let { origin ->
+        QrLoginConfirmation(origin, onConfirm = viewModel::confirmQrLogin, onCancel = viewModel::cancelQrLogin)
+    }
     if (showSettings && home != null) {
         DisplaySettingsScreen(
             page = home,
@@ -252,11 +274,14 @@ internal fun HestiaConnectionScreen(
                             val label = if (state.canRetryRestore) R.string.hestia_restore_retry else R.string.hestia_connect
                             Text(stringResource(label))
                         }
+                        QrLoginSection(state) { scanningQr = true }
                         LocalNetworkAccess(enabled = !state.isBusy)
                     }
 
                     is HestiaConnectionPage.SignIn -> {
+                        LaunchedEffect(page.origin) { viewModel.refreshQrLoginAvailability() }
                         SignInForm(page.origin, state.isBusy, viewModel::signIn)
+                        QrLoginSection(state) { scanningQr = true }
                         TextButton(onClick = viewModel::changeServer) {
                             Text(stringResource(R.string.hestia_change_server))
                         }
@@ -354,6 +379,44 @@ private fun SignInForm(origin: HestiaOrigin, busy: Boolean, onSignIn: (String, S
     ) {
         Text(stringResource(R.string.hestia_sign_in))
     }
+}
+
+@Composable
+private fun QrLoginSection(state: HestiaConnectionUi, onScan: () -> Unit) {
+    if (!state.canScanQrLogin) return
+    OutlinedButton(onClick = onScan, enabled = !state.isBusy, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.hestia_qr_scan))
+    }
+    state.qrLogin.message?.let { message ->
+        Text(
+            text = when (message) {
+                is HestiaQrLoginMessage.Text -> stringResource(message.resource)
+                is HestiaQrLoginMessage.RetryIn -> {
+                    val locale = LocalConfiguration.current.locales[0]
+                    val delay = remember(locale, message.seconds) {
+                        MeasureFormat.getInstance(locale, MeasureFormat.FormatWidth.WIDE)
+                            .format(Measure(message.seconds, MeasureUnit.SECOND))
+                    }
+                    stringResource(R.string.hestia_qr_rate_limited_in, delay)
+                }
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
+}
+
+@Composable
+private fun QrLoginConfirmation(origin: HestiaOrigin, onConfirm: () -> Unit, onCancel: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(R.string.hestia_qr_confirm_title)) },
+        // Isolate this left-to-right origin inside the translated prompt.
+        text = { Text(stringResource(R.string.hestia_qr_confirm_message, "\u2066${origin.address}\u2069")) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.hestia_sign_in)) } },
+        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.hestia_pairing_cancel)) } },
+    )
 }
 
 @Composable

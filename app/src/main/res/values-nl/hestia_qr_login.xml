@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">Een code uit Hestia scannen</string>
+    <string name="hestia_qr_scan_title">Scan QR-code</string>
+    <string name="hestia_qr_confirm_title">Inloggen op deze server?</string>
+    <string name="hestia_qr_confirm_message">Inloggen op %1$s met de gescande code?</string>
+    <string name="hestia_qr_not_sign_in_code">Dit is geen QR-code om in te loggen bij hestia.</string>
+    <string name="hestia_qr_camera_rationale">Vesta gebruikt de camera om bonnen en inlogcodes te scannen.</string>
+    <string name="hestia_qr_camera_denied">Cameratoegang is uitgeschakeld. Geef toegang in Instellingen om een inlogcode te scannen.</string>
+    <string name="hestia_qr_open_settings">Open Instellingen</string>
+    <string name="hestia_qr_unavailable">QR-codes scannen is niet beschikbaar.</string>
+    <string name="hestia_qr_unsupported">Deze server ondersteunt inloggen met een QR-code niet.</string>
+    <string name="hestia_qr_refused">Hestia heeft het inlogverzoek geweigerd.</string>
+    <string name="hestia_qr_origin_mismatch">Deze code is voor een andere server.</string>
+    <string name="hestia_qr_invalid_code">De code is ongeldig of verlopen. Scan een nieuwe code.</string>
+    <string name="hestia_qr_rate_limited_in">Te veel inlogpogingen. Probeer het over %1$s opnieuw.</string>
+    <string name="hestia_qr_rate_limited">Te veel inlogpogingen. Probeer het later opnieuw.</string>
+    <string name="hestia_qr_origin_unavailable">Controleer het adres en of de server actief is.</string>
+    <string name="hestia_qr_failed">Controleer het adres en probeer het opnieuw.</string>
+</resources>

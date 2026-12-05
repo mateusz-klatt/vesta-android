@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">Hestia থেকে একটি কোড স্ক্যান করুন</string>
+    <string name="hestia_qr_scan_title">QR স্ক্যান করুন</string>
+    <string name="hestia_qr_confirm_title">এই সার্ভারে সাইন ইন করবেন?</string>
+    <string name="hestia_qr_confirm_message">স্ক্যান করা কোড দিয়ে %1$s-এ সাইন ইন করবেন?</string>
+    <string name="hestia_qr_not_sign_in_code">এটি hestia-তে সাইন ইন করার QR কোড নয়।</string>
+    <string name="hestia_qr_camera_rationale">Vesta রসিদ ও সাইন-ইন কোড স্ক্যান করতে ক্যামেরা ব্যবহার করে।</string>
+    <string name="hestia_qr_camera_denied">ক্যামেরা ব্যবহারের অনুমতি নেই। সাইন-ইন কোড স্ক্যান করতে সেটিংসে অনুমতি দিন।</string>
+    <string name="hestia_qr_open_settings">সেটিংস খুলুন</string>
+    <string name="hestia_qr_unavailable">QR কোড স্ক্যান করা যাচ্ছে না।</string>
+    <string name="hestia_qr_unsupported">এই সার্ভারে QR কোড দিয়ে সাইন ইন করা যায় না।</string>
+    <string name="hestia_qr_refused">Hestia সাইন-ইনের অনুরোধ প্রত্যাখ্যান করেছে।</string>
+    <string name="hestia_qr_origin_mismatch">এই কোডটি অন্য সার্ভারের জন্য।</string>
+    <string name="hestia_qr_invalid_code">এই কোডটি ভুল অথবা এর মেয়াদ শেষ। নতুন কোড স্ক্যান করুন।</string>
+    <string name="hestia_qr_rate_limited_in">সাইন-ইনের চেষ্টা অনেকবার করা হয়েছে। %1$s পরে আবার চেষ্টা করুন।</string>
+    <string name="hestia_qr_rate_limited">সাইন-ইনের চেষ্টা অনেকবার করা হয়েছে। পরে আবার চেষ্টা করুন।</string>
+    <string name="hestia_qr_origin_unavailable">ঠিকানা এবং সার্ভার চলছে কি না যাচাই করুন।</string>
+    <string name="hestia_qr_failed">ঠিকানা যাচাই করে আবার চেষ্টা করুন।</string>
+</resources>

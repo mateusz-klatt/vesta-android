@@ -1,0 +1,431 @@
+package ie.klatt.vesta
+
+import java.security.KeyStoreException
+import javax.crypto.SecretKey
+import javax.crypto.spec.SecretKeySpec
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class HestiaQrLoginViewModelTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    private val requests = mutableListOf<HestiaRequest>()
+    private val routes = mutableMapOf<String, suspend (HestiaRequest) -> HestiaResponse>()
+
+    @Test
+    fun addressScanWaitsForConfirmationAndThenSignsInThroughTheVerifiedSessionPath() = runTest {
+        val storage = HestiaInstallationSessionStore(folder.newFolder(), SessionKeys())
+        serve(Target)
+        val model = HestiaConnectionViewModel(api(), backgroundScope, installationSessions = storage)
+        model.ui.first { !it.isBusy }
+        assertTrue(model.ui.value.canScanQrLogin)
+
+        model.receiveQrScan(scan(Target))
+        runCurrent()
+
+        assertEquals(Target, model.ui.value.qrLogin.pendingOrigin)
+        assertTrue("No request may precede confirmation", requests.isEmpty())
+
+        model.confirmQrLogin()
+        model.ui.first { !it.isBusy }
+
+        assertEquals(
+            listOf("/api/auth/features", "/api/auth/qr-redeem", "/api/whoami", "/api/discovery"),
+            requests.map { it.path },
+        )
+        assertTrue(requests.all { it.origin == Target })
+        assertEquals(listOf(null, null, Bearer, Bearer), requests.map { it.bearerToken })
+        val ui = model.ui.value
+        assertEquals(HestiaConnectionPage.Home(Target, Owner, HestiaHomeSummary(2, 1, 1, "home")), ui.page)
+        assertEquals(Target.address, ui.address)
+        assertNull(ui.qrLogin.pendingOrigin)
+        assertNull(ui.qrLogin.message)
+        assertFalse(ui.sessionWillNotPersist)
+        val saved = storage.read() as HestiaInstallationSessionRead.Found
+        assertEquals(Target, saved.session.origin)
+        assertEquals("owner", saved.session.user)
+        assertEquals(Bearer, saved.session.bearerToken)
+    }
+
+    @Test
+    fun cancellingTheConfirmationSendsNothing() = runTest {
+        serve(Target)
+        val model = HestiaConnectionViewModel(api(), backgroundScope)
+
+        model.receiveQrScan(scan(Target))
+        model.cancelQrLogin()
+        model.confirmQrLogin()
+        runCurrent()
+
+        assertTrue(requests.isEmpty())
+        assertEquals(HestiaConnectionUi(), model.ui.value)
+    }
+
+    @Test
+    fun editingTheAddressDropsAPendingScan() = runTest {
+        serve(Target)
+        val model = HestiaConnectionViewModel(api(), backgroundScope)
+
+        model.receiveQrScan(scan(Target))
+        model.editAddress("https://other.example")
+        model.confirmQrLogin()
+        runCurrent()
+
+        assertTrue(requests.isEmpty())
+        assertNull(model.ui.value.qrLogin.pendingOrigin)
+    }
+
+    @Test
+    fun aStalePendingScanIsNotSubmittedAfterThePromptWasCleared() = runTest {
+        serve(Target)
+        val model = HestiaConnectionViewModel(api(), backgroundScope)
+        model.editAddress("https://other.example")
+
+        model.receiveQrScan(scan(Target))
+        model.editAddress("https://hestia.example")
+        model.confirmQrLogin()
+        runCurrent()
+        assertTrue(requests.isEmpty())
+
+        // A later scan is accepted again once the stale one was dropped.
+        model.receiveQrScan(scan(Target))
+        assertEquals(Target, model.ui.value.qrLogin.pendingOrigin)
+    }
+
+    @Test
+    fun invalidScanShowsAMessageWithoutAnyRequest() = runTest {
+        val model = HestiaConnectionViewModel(api(), backgroundScope)
+
+        model.receiveQrScan("https://hestia.example/login")
+        runCurrent()
+
+        assertTrue(requests.isEmpty())
+        assertNull(model.ui.value.qrLogin.pendingOrigin)
+        assertEquals(
+            HestiaQrLoginMessage.Text(R.string.hestia_qr_not_sign_in_code),
+            model.ui.value.qrLogin.message,
+        )
+        // A valid scan clears the old message.
+        model.receiveQrScan(scan(Target))
+        assertNull(model.ui.value.qrLogin.message)
+    }
+
+    @Test
+    fun signInPageOffersScanningOnlyWhenTheServerAdvertisesQrLogin() = runTest {
+        routes["/api/whoami"] = { HestiaResponse(401) }
+        routes["/api/auth/features"] = { HestiaResponse(200, """{"auth_contract":2,"features":["capabilities"],"qr_origin":null}""") }
+        val model = signInModel(Target)
+        assertFalse(model.ui.value.canScanQrLogin)
+
+        model.refreshQrLoginAvailability()
+        runCurrent()
+        assertFalse(model.ui.value.canScanQrLogin)
+        model.receiveQrScan(scan(Target))
+        assertNull(model.ui.value.qrLogin.pendingOrigin)
+
+        routes["/api/auth/features"] = { features(Target) }
+        model.refreshQrLoginAvailability()
+        runCurrent()
+        assertTrue(model.ui.value.canScanQrLogin)
+        assertEquals(Target, model.ui.value.qrLogin.availableOrigin)
+
+        routes["/api/auth/features"] = { throw HestiaFailure(HestiaFailureKind.Network) }
+        model.refreshQrLoginAvailability()
+        runCurrent()
+        assertFalse(model.ui.value.canScanQrLogin)
+    }
+
+    @Test
+    fun availabilityForAnEarlierPageIsIgnored() = runTest {
+        routes["/api/whoami"] = { HestiaResponse(401) }
+        val features = CompletableDeferred<HestiaResponse>()
+        routes["/api/auth/features"] = { features.await() }
+        val model = signInModel(Target)
+
+        model.refreshQrLoginAvailability()
+        runCurrent()
+        model.changeServer()
+        features.complete(features(Target))
+        runCurrent()
+
+        assertEquals(HestiaConnectionPage.Address, model.ui.value.page)
+        assertNull(model.ui.value.qrLogin.availableOrigin)
+        // Only the sign-in page probes availability.
+        val before = requests.size
+        model.refreshQrLoginAvailability()
+        runCurrent()
+        assertEquals(before, requests.size)
+    }
+
+    @Test
+    fun availabilityArrivingAfterAPasswordSignInIsIgnored() = runTest {
+        serve(Target)
+        val features = CompletableDeferred<HestiaResponse>()
+        routes["/api/auth/features"] = { features.await() }
+        routes["/api/whoami"] = { if (it.bearerToken == null) HestiaResponse(401) else identity() }
+        routes["/api/login"] = { HestiaResponse(200, """{"ok":true,"user":"owner","token":"$Bearer"}""") }
+        val model = signInModel(Target)
+
+        model.refreshQrLoginAvailability()
+        runCurrent()
+        model.signIn("owner", "fake-password")
+        runCurrent()
+        assertTrue(model.ui.value.page is HestiaConnectionPage.Home)
+        features.complete(features(Target))
+        runCurrent()
+
+        assertNull(model.ui.value.qrLogin.availableOrigin)
+    }
+
+    @Test
+    fun scanForTheShownSignInServerSignsInWithoutConfirmation() = runTest {
+        serve(Target)
+        routes["/api/whoami"] = { if (it.bearerToken == null) HestiaResponse(401) else identity() }
+        val model = signInModel(Target)
+        model.refreshQrLoginAvailability()
+        runCurrent()
+        requests.clear()
+
+        model.receiveQrScan(scan(Target))
+        runCurrent()
+
+        assertNull(model.ui.value.qrLogin.pendingOrigin)
+        assertEquals(
+            listOf("/api/auth/features", "/api/auth/qr-redeem", "/api/whoami", "/api/discovery"),
+            requests.map { it.path },
+        )
+        assertTrue(model.ui.value.page is HestiaConnectionPage.Home)
+    }
+
+    @Test
+    fun scanForAnotherServerOnSignInAsksFirstAndKeepsThePageOnFailure() = runTest {
+        serve(Target)
+        routes["/api/whoami"] = { HestiaResponse(401) }
+        routes["/api/auth/qr-redeem"] = { HestiaResponse(401, """{"error":{"code":"qr_code_invalid"}}""") }
+        val model = signInModel(Saved)
+        routes["/api/auth/features"] = {
+            features(if (it.origin == Saved) Saved else Target)
+        }
+        model.refreshQrLoginAvailability()
+        runCurrent()
+        requests.clear()
+
+        model.receiveQrScan(scan(Target))
+        assertEquals(Target, model.ui.value.qrLogin.pendingOrigin)
+        assertTrue(requests.isEmpty())
+        model.confirmQrLogin()
+        runCurrent()
+
+        assertEquals(listOf(Target, Target), requests.map { it.origin })
+        val ui = model.ui.value
+        assertEquals(HestiaConnectionPage.SignIn(Saved), ui.page)
+        assertEquals(Saved.address, ui.address)
+        assertEquals(HestiaQrLoginMessage.Text(R.string.hestia_qr_invalid_code), ui.qrLogin.message)
+        assertNull(ui.message)
+        assertFalse(ui.isBusy)
+    }
+
+    @Test
+    fun serverRefusalsAreShownWithoutDetail() = runTest {
+        val cases = listOf(
+            HestiaResponse(400, """{"error":{"code":"qr_auth_ambiguous"}}""") to
+                HestiaQrLoginMessage.Text(R.string.hestia_qr_refused),
+            HestiaResponse(400, """{"error":{"code":"qr_origin_mismatch"}}""") to
+                HestiaQrLoginMessage.Text(R.string.hestia_qr_origin_mismatch),
+            HestiaResponse(503) to HestiaQrLoginMessage.Text(R.string.hestia_qr_origin_unavailable),
+            HestiaResponse(500) to HestiaQrLoginMessage.Text(R.string.hestia_qr_failed),
+            HestiaResponse(429, retryAfter = "29.5") to HestiaQrLoginMessage.Text(R.string.hestia_qr_rate_limited),
+            HestiaResponse(429, retryAfter = "0") to HestiaQrLoginMessage.Text(R.string.hestia_qr_rate_limited),
+            HestiaResponse(429, retryAfter = "30") to HestiaQrLoginMessage.RetryIn(30),
+        )
+        cases.forEach { (reply, expected) ->
+            requests.clear()
+            serve(Target)
+            routes["/api/auth/qr-redeem"] = { reply }
+            assertEquals(expected, failedScan())
+            assertEquals(listOf("/api/auth/features", "/api/auth/qr-redeem"), requests.map { it.path })
+        }
+    }
+
+    @Test
+    fun theFeaturesProbeOfTheScannedServerGatesTheRedeem() = runTest {
+        val cases = listOf(
+            HestiaResponse(200, """{"auth_contract":2,"features":[],"qr_origin":null}""") to
+                HestiaQrLoginMessage.Text(R.string.hestia_qr_unsupported),
+            HestiaResponse(404) to HestiaQrLoginMessage.Text(R.string.hestia_qr_unsupported),
+            features(Saved) to HestiaQrLoginMessage.Text(R.string.hestia_qr_origin_mismatch),
+            HestiaResponse(200, """{"auth_contract":2,"features":["qr_login"],"qr_origin":null}""") to
+                HestiaQrLoginMessage.Text(R.string.hestia_qr_origin_mismatch),
+            null to HestiaQrLoginMessage.Text(R.string.hestia_qr_failed),
+        )
+        cases.forEach { (reply, expected) ->
+            requests.clear()
+            serve(Target)
+            routes["/api/auth/features"] = { reply ?: throw HestiaFailure(HestiaFailureKind.Network) }
+            assertEquals(expected, failedScan())
+            assertEquals(listOf("/api/auth/features"), requests.map { it.path })
+        }
+    }
+
+    @Test
+    fun aRedeemedSessionThatFailsVerificationIsLoggedOutAndNotKept() = runTest {
+        val storage = HestiaInstallationSessionStore(folder.newFolder(), SessionKeys())
+        serve(Target)
+        routes["/api/whoami"] = { HestiaResponse(200, """{"user":"someone-else","role":"admin"}""") }
+        val loggedOut = CompletableDeferred<Unit>()
+        routes["/api/logout"] = {
+            loggedOut.complete(Unit)
+            HestiaResponse(200, """{"ok":true}""")
+        }
+        val model = HestiaConnectionViewModel(api(), backgroundScope, installationSessions = storage)
+        model.ui.first { !it.isBusy }
+
+        model.receiveQrScan(scan(Target))
+        model.confirmQrLogin()
+        model.ui.first { !it.isBusy }
+        loggedOut.await()
+
+        val ui = model.ui.value
+        assertEquals(HestiaConnectionPage.Address, ui.page)
+        assertEquals(R.string.hestia_invalid_response, ui.message)
+        assertNull(ui.qrLogin.message)
+        assertEquals("", ui.address)
+        val logout = requests.single { it.path == "/api/logout" }
+        assertEquals(Target, logout.origin)
+        assertEquals(Bearer, logout.bearerToken)
+        assertTrue(requests.none { it.path == "/api/discovery" })
+        assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
+    }
+
+    @Test
+    fun scansAreIgnoredWhileARequestRunsOrAPromptIsOpen() = runTest {
+        serve(Target)
+        val redeem = CompletableDeferred<HestiaResponse>()
+        routes["/api/auth/qr-redeem"] = { redeem.await() }
+        val model = HestiaConnectionViewModel(api(), backgroundScope)
+
+        model.receiveQrScan(scan(Target))
+        model.receiveQrScan(scan(Saved))
+        assertEquals(Target, model.ui.value.qrLogin.pendingOrigin)
+
+        model.confirmQrLogin()
+        runCurrent()
+        assertTrue(model.ui.value.isBusy)
+        model.receiveQrScan(scan(Saved))
+        model.receiveQrScan("not a code")
+        assertNull(model.ui.value.qrLogin.pendingOrigin)
+        assertNull(model.ui.value.qrLogin.message)
+
+        redeem.complete(HestiaResponse(401, """{"error":{"code":"qr_code_invalid"}}"""))
+        runCurrent()
+        assertEquals(listOf("/api/auth/features", "/api/auth/qr-redeem"), requests.map { it.path })
+    }
+
+    @Test
+    fun confirmationIsDroppedIfTheRequestStartedMeanwhile() = runTest {
+        serve(Target)
+        val whoami = CompletableDeferred<HestiaResponse>()
+        routes["/api/whoami"] = { whoami.await() }
+        val model = HestiaConnectionViewModel(api(), backgroundScope)
+        model.editAddress(Target.address)
+
+        model.receiveQrScan(scan(Target))
+        model.connect()
+        model.confirmQrLogin()
+        runCurrent()
+
+        assertEquals(listOf("/api/whoami"), requests.map { it.path })
+        assertNull(model.ui.value.qrLogin.pendingOrigin)
+    }
+
+    @Test
+    fun scanningIsOfferedOnlyOnTheAddressAndSignInPages() {
+        val ready = HestiaConnectionUi()
+        assertTrue(ready.canScanQrLogin)
+        assertFalse(ready.copy(isRestoring = true).canScanQrLogin)
+        assertFalse(ready.copy(canRetryRestore = true).canScanQrLogin)
+        val signIn = HestiaConnectionUi(page = HestiaConnectionPage.SignIn(Target))
+        assertFalse(signIn.canScanQrLogin)
+        assertFalse(signIn.copy(qrLogin = HestiaQrLoginUi(availableOrigin = Saved)).canScanQrLogin)
+        assertTrue(signIn.copy(qrLogin = HestiaQrLoginUi(availableOrigin = Target)).canScanQrLogin)
+        val home = HestiaConnectionUi(page = HestiaConnectionPage.Home(Target, Owner, null))
+        assertFalse(home.copy(qrLogin = HestiaQrLoginUi(availableOrigin = Target)).canScanQrLogin)
+        assertFalse(HestiaConnectionUi(page = HestiaConnectionPage.SigningOut(HestiaSignOutDestination.Address)).canScanQrLogin)
+    }
+
+    private suspend fun TestScope.failedScan(): HestiaQrLoginMessage? {
+        val model = HestiaConnectionViewModel(api(), backgroundScope)
+        model.receiveQrScan(scan(Target))
+        model.confirmQrLogin()
+        runCurrent()
+        assertEquals(HestiaConnectionPage.Address, model.ui.value.page)
+        assertFalse(model.ui.value.isBusy)
+        assertNull(model.ui.value.message)
+        return model.ui.value.qrLogin.message
+    }
+
+    private fun TestScope.signInModel(origin: HestiaOrigin): HestiaConnectionViewModel {
+        val model = HestiaConnectionViewModel(api(), backgroundScope)
+        model.editAddress(origin.address)
+        model.connect()
+        runCurrent()
+        assertEquals(HestiaConnectionPage.SignIn(origin), model.ui.value.page)
+        return model
+    }
+
+    private fun serve(origin: HestiaOrigin) {
+        routes["/api/auth/features"] = { features(origin) }
+        routes["/api/auth/qr-redeem"] = {
+            HestiaResponse(200, """{"ok":true,"user":"owner","token":"$Bearer"}""")
+        }
+        routes["/api/whoami"] = { if (it.bearerToken == Bearer) identity() else HestiaResponse(401) }
+        routes["/api/discovery"] = {
+            HestiaResponse(200, """{"summary":{"total":2,"confirmed":1,"unknown":1},"mode":"home"}""")
+        }
+    }
+
+    private fun api() = HestiaApi(HestiaTransport { request ->
+        requests += request
+        val route = routes[request.path] ?: error("Unexpected request ${request.path}")
+        route(request)
+    })
+
+    private fun features(origin: HestiaOrigin) =
+        HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","qr_login"],"qr_origin":"${origin.address}"}""")
+
+    private fun identity() = HestiaResponse(200, """{"user":"owner","role":"admin"}""")
+
+    private fun scan(origin: HestiaOrigin) = "hestia-login:${origin.address}#$FakeCode"
+
+    private class SessionKeys : HestiaInstallationSessionKeys {
+        private var key: SecretKey? = SecretKeySpec(ByteArray(32), "AES")
+
+        override fun current(): SecretKey? = key
+
+        override fun getOrCreate(): SecretKey = key ?: throw KeyStoreException("No key")
+
+        override fun delete() {
+            key = null
+        }
+    }
+
+    private companion object {
+        const val Bearer = "fake-qr-session-token"
+        const val FakeCode = "AAAAAAAAAAAAAAAAAAA"
+        val Target = requireNotNull(HestiaOrigin.parse("https://hestia.example"))
+        val Saved = requireNotNull(HestiaOrigin.parse("https://hestia.example:8443"))
+        val Owner = HestiaIdentity.User("owner", HestiaRole.Admin)
+    }
+}

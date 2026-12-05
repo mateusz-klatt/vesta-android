@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">สแกนรหัสจาก Hestia</string>
+    <string name="hestia_qr_scan_title">สแกน QR</string>
+    <string name="hestia_qr_confirm_title">เข้าสู่ระบบบนเซิร์ฟเวอร์นี้หรือไม่</string>
+    <string name="hestia_qr_confirm_message">ใช้รหัสที่สแกนเพื่อเข้าสู่ระบบบน %1$s หรือไม่</string>
+    <string name="hestia_qr_not_sign_in_code">นี่ไม่ใช่คิวอาร์โค้ดสำหรับเข้าสู่ระบบ hestia</string>
+    <string name="hestia_qr_camera_rationale">Vesta ใช้กล้องเพื่อสแกนใบเสร็จและรหัสเข้าสู่ระบบ</string>
+    <string name="hestia_qr_camera_denied">ยังไม่ได้อนุญาตให้ใช้กล้อง เปิดสิทธิ์ในการตั้งค่าเพื่อสแกนรหัสเข้าสู่ระบบ</string>
+    <string name="hestia_qr_open_settings">เปิดการตั้งค่า</string>
+    <string name="hestia_qr_unavailable">ไม่สามารถสแกนคิวอาร์โค้ดได้</string>
+    <string name="hestia_qr_unsupported">เซิร์ฟเวอร์นี้ไม่รองรับการเข้าสู่ระบบด้วยคิวอาร์โค้ด</string>
+    <string name="hestia_qr_refused">Hestia ปฏิเสธคำขอเข้าสู่ระบบ</string>
+    <string name="hestia_qr_origin_mismatch">รหัสนี้ใช้สำหรับเซิร์ฟเวอร์อื่น</string>
+    <string name="hestia_qr_invalid_code">รหัสนี้ไม่ถูกต้องหรือหมดอายุแล้ว ให้สแกนรหัสใหม่</string>
+    <string name="hestia_qr_rate_limited_in">พยายามเข้าสู่ระบบหลายครั้งเกินไป โปรดลองอีกครั้งในอีก %1$s</string>
+    <string name="hestia_qr_rate_limited">พยายามเข้าสู่ระบบหลายครั้งเกินไป โปรดลองอีกครั้งในภายหลัง</string>
+    <string name="hestia_qr_origin_unavailable">ตรวจสอบที่อยู่และตรวจสอบว่าเซิร์ฟเวอร์กำลังทำงานอยู่</string>
+    <string name="hestia_qr_failed">ตรวจสอบที่อยู่แล้วลองอีกครั้ง</string>
+</resources>

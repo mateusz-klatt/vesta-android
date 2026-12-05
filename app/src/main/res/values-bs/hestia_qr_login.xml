@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">Skeniraj kod iz Hestije</string>
+    <string name="hestia_qr_scan_title">Skeniraj QR</string>
+    <string name="hestia_qr_confirm_title">Prijaviti se na ovaj server?</string>
+    <string name="hestia_qr_confirm_message">Prijaviti se na %1$s skeniranim kodom?</string>
+    <string name="hestia_qr_not_sign_in_code">Ovo nije hestia QR kod za prijavu.</string>
+    <string name="hestia_qr_camera_rationale">Vesta koristi kameru za skeniranje računa i kodova za prijavu.</string>
+    <string name="hestia_qr_camera_denied">Pristup kameri je isključen. Omogući ga u postavkama za skeniranje koda za prijavu.</string>
+    <string name="hestia_qr_open_settings">Otvori postavke</string>
+    <string name="hestia_qr_unavailable">Skeniranje QR kodova nije dostupno.</string>
+    <string name="hestia_qr_unsupported">Ovaj server ne podržava prijavu QR kodom.</string>
+    <string name="hestia_qr_refused">Hestia je odbila zahtjev za prijavu.</string>
+    <string name="hestia_qr_origin_mismatch">Ovaj kod je za drugi server.</string>
+    <string name="hestia_qr_invalid_code">Ovaj kod je nevažeći ili je istekao. Skeniraj novi.</string>
+    <string name="hestia_qr_rate_limited_in">Previše pokušaja prijave. Pokušaj ponovo za %1$s.</string>
+    <string name="hestia_qr_rate_limited">Previše pokušaja prijave. Pokušaj ponovo kasnije.</string>
+    <string name="hestia_qr_origin_unavailable">Provjerite adresu i da li server radi.</string>
+    <string name="hestia_qr_failed">Provjerite adresu i pokušajte ponovo.</string>
+</resources>

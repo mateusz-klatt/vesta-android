@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_qr_scan">امسح رمزًا من Hestia</string>
+    <string name="hestia_qr_scan_title">مسح QR ضوئيًا</string>
+    <string name="hestia_qr_confirm_title">هل تريد تسجيل الدخول إلى هذا الخادم؟</string>
+    <string name="hestia_qr_confirm_message">هل تريد تسجيل الدخول إلى %1$s باستخدام الرمز الممسوح؟</string>
+    <string name="hestia_qr_not_sign_in_code">هذا ليس رمز QR لتسجيل الدخول إلى hestia.</string>
+    <string name="hestia_qr_camera_rationale">تستخدم Vesta الكاميرا لمسح الإيصالات ورموز تسجيل الدخول.</string>
+    <string name="hestia_qr_camera_denied">الوصول إلى الكاميرا معطّل. اسمح به في الإعدادات لمسح رمز تسجيل الدخول.</string>
+    <string name="hestia_qr_open_settings">فتح الإعدادات</string>
+    <string name="hestia_qr_unavailable">مسح رموز QR غير متاح.</string>
+    <string name="hestia_qr_unsupported">هذا الخادم لا يدعم تسجيل الدخول برمز QR.</string>
+    <string name="hestia_qr_refused">رفض Hestia طلب تسجيل الدخول.</string>
+    <string name="hestia_qr_origin_mismatch">هذا الرمز مخصّص لخادم آخر.</string>
+    <string name="hestia_qr_invalid_code">هذا الرمز غير صالح أو انتهت صلاحيته. امسح رمزًا جديدًا.</string>
+    <string name="hestia_qr_rate_limited_in">محاولات تسجيل دخول كثيرة. حاول مجددًا بعد %1$s.</string>
+    <string name="hestia_qr_rate_limited">محاولات تسجيل دخول كثيرة. حاول مجددًا لاحقًا.</string>
+    <string name="hestia_qr_origin_unavailable">تحقق من العنوان ومن أن الخادم يعمل.</string>
+    <string name="hestia_qr_failed">تحقق من العنوان وحاول مرة أخرى.</string>
+</resources>
