@@ -302,8 +302,12 @@ private fun ReceiptInboxDetail(
             receiptTransaction(selection, showsMatching, review.onSelectCandidate)
             if (canSearch) receiptFindTransaction(selection, review.picker.onOpen)
             receiptSave(selection, detail.confirmPlan, review.onSave, review.onReload)
-        } else if (receipt.status.requiresWebReview ||
-            (listed.status.requiresWebReview && receipt.status == HestiaReceiptInboxStatus.Imported)
+        } else {
+            // A receipt that became read-only (e.g. linked elsewhere) still explains why.
+            selection.issue?.let { issue -> item { Column { ReceiptInboxIssue(issue, selection, review.onReload) } } }
+        }
+        if (!selection.canEdit && (receipt.status.requiresWebReview ||
+            (listed.status.requiresWebReview && receipt.status == HestiaReceiptInboxStatus.Imported))
         ) {
             item { ReceiptInboxCaption(stringResource(R.string.hestia_receipt_inbox_finish_on_web)) }
         }
@@ -382,18 +386,25 @@ private fun LazyListScope.receiptSave(
             Button(onClick = onSave, enabled = selection.canSave, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.hestia_submission_save))
             }
-            selection.issue?.let { issue ->
-                Text(
-                    stringResource(issue.message),
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
-                if (issue.reopens) {
-                    TextButton(onClick = onReopen, enabled = !selection.saving && !selection.reloading) {
-                        Text(stringResource(R.string.hestia_receipt_inbox_retry))
-                    }
-                }
-            }
+            selection.issue?.let { ReceiptInboxIssue(it, selection, onReopen) }
+        }
+    }
+}
+
+@Composable
+private fun ReceiptInboxIssue(
+    issue: HestiaReceiptInboxIssue,
+    selection: HestiaReceiptInboxSelection,
+    onReopen: () -> Unit,
+) {
+    Text(
+        stringResource(issue.message),
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
+    if (issue.reopens) {
+        TextButton(onClick = onReopen, enabled = !selection.saving && !selection.reloading) {
+            Text(stringResource(R.string.hestia_receipt_inbox_retry))
         }
     }
 }

@@ -283,6 +283,10 @@ class HestiaReceiptInboxScreenTest {
         show(webOnly.copy(summary = imported.summary.copy(linked = true)))
         compose.onNodeWithText("Finish this receipt on the web.").assertDoesNotExist()
         compose.onNodeWithText("Transaction").assertDoesNotExist()
+        // A receipt that became read-only after a re-check still shows why.
+        show(webOnly.copy(issue = HestiaReceiptInboxIssue(R.string.hestia_submission_changed)))
+        compose.onNodeWithText("Receipt changed elsewhere").assertIsDisplayed()
+        compose.onNodeWithText("Save receipt").assertDoesNotExist()
 
         show(
             reviewSelection().copy(
