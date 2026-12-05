@@ -94,6 +94,9 @@ internal class HestiaConnectionViewModel(
     /** Test hook: runs once a failed or superseded sign-in has rolled back and, if needed, logged out. */
     @VisibleForTesting internal var afterRollback: () -> Unit = {}
 
+    // An address edit that waits for cleanup before it is shown.
+    @Volatile private var requestedAddress: String? = null
+
     // The latest background supersession of a sign-in's record.
     @Volatile private var cleanup: Job? = null
 
@@ -250,20 +253,28 @@ internal class HestiaConnectionViewModel(
 
     fun editAddress(address: String) {
         val current = state.value
-        if (current.page != HestiaConnectionPage.Address || current.isRestoring || current.address == address) return
+        // Compare with the latest requested address, which may still wait for cleanup, so the last edit wins.
+        val latest = requestedAddress ?: current.address
+        if (current.page != HestiaConnectionPage.Address || current.isRestoring || latest == address) return
         stopRequest()
-        val pending = cleanup?.takeUnless { it.isCompleted }
-        if (pending == null) {
+        requestedAddress = address
+        afterCleanup(current) {
+            requestedAddress = null
             state.value = HestiaConnectionUi(address = address)
-            return
         }
-        // A superseded sign-in may have committed its record. The edit completes only once that record is removed
-        // or marked, so a process death in between never restores the cancelled sign-in.
+    }
+
+    /**
+     * A superseded sign-in may have committed its record. Leaving it completes only once that record is removed
+     * or marked, so a process death in between never restores the cancelled sign-in. Main never waits.
+     */
+    private fun afterCleanup(current: HestiaConnectionUi, complete: () -> Unit) {
+        val pending = cleanup?.takeUnless { it.isCompleted } ?: return complete()
         val revision = generation
         state.value = current.copy(isBusy = true)
         requests.launch {
             pending.join()
-            if (revision == generation) state.value = HestiaConnectionUi(address = address)
+            if (revision == generation) complete()
         }
     }
 
@@ -482,8 +493,10 @@ internal class HestiaConnectionViewModel(
         stopRequest()
         session = null
         if (previous == null || installationSessions == null) {
-            state.value = HestiaConnectionUi(address = current.address, page = signedOutPage(destination, previous))
             logOutRemotely(previous)
+            afterCleanup(current) {
+                state.value = HestiaConnectionUi(address = current.address, page = signedOutPage(destination, previous))
+            }
             return
         }
         signingOutSession = previous

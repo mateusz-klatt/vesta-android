@@ -424,6 +424,78 @@ class HestiaQrLoginViewModelTest {
     }
 
     @Test
+    fun changingServerCompletesOnlyAfterTheSupersededRecordIsRemoved() = runTest {
+        val storage = HestiaInstallationSessionStore(folder.newFolder(), SessionKeys())
+        serve(Target)
+        routes["/api/whoami"] = { if (it.bearerToken == null) HestiaResponse(401) else identity() }
+        routes["/api/logout"] = { HestiaResponse(200, """{"ok":true}""") }
+        val model = HestiaConnectionViewModel(api(), backgroundScope, installationSessions = storage)
+        model.ui.first { !it.isBusy }
+        model.editAddress(Target.address)
+        model.connect()
+        model.ui.first { it.page == HestiaConnectionPage.SignIn(Target) }
+        model.refreshQrLoginAvailability()
+        runCurrent()
+        val release = holdCommit(storage)
+
+        model.receiveQrScan(scan(Target))
+        awaitCommit(release)
+        model.changeServer()
+        runCurrent()
+
+        assertEquals(HestiaConnectionPage.SignIn(Target), model.ui.value.page)
+        assertTrue(model.ui.value.isBusy)
+
+        release.second.countDown()
+        model.ui.first { it.page == HestiaConnectionPage.Address }
+        assertEquals(HestiaConnectionUi(address = Target.address), model.ui.value)
+        assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
+    }
+
+    @Test
+    fun theLastAddressEditWinsWhileAnEarlierOneWaitsForCleanup() = runTest {
+        val storage = HestiaInstallationSessionStore(folder.newFolder(), SessionKeys())
+        serve(Target)
+        routes["/api/logout"] = { HestiaResponse(200, """{"ok":true}""") }
+        val model = HestiaConnectionViewModel(api(), backgroundScope, installationSessions = storage)
+        model.ui.first { !it.isBusy }
+        val shown = model.ui.value.address
+        val release = holdCommit(storage)
+
+        model.receiveQrScan(scan(Target))
+        model.confirmQrLogin()
+        awaitCommit(release)
+        model.editAddress("synthetic")
+        // Reverting to the address still shown is a new edit, not a no-op.
+        model.editAddress(shown)
+        model.editAddress(shown)
+        runCurrent()
+        assertTrue(model.ui.value.isBusy)
+
+        release.second.countDown()
+        model.ui.first { !it.isBusy }
+        runCurrent()
+        assertEquals(HestiaConnectionUi(address = shown), model.ui.value)
+        assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
+    }
+
+    /** Makes the next save hold the commit lock right after its record is written, until released. */
+    private fun holdCommit(storage: HestiaInstallationSessionStore): Pair<CountDownLatch, CountDownLatch> {
+        val committed = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        storage.afterCommit = {
+            committed.countDown()
+            if (!release.await(5, TimeUnit.SECONDS)) throw AssertionError("The cleanup was never released")
+        }
+        return committed to release
+    }
+
+    private suspend fun TestScope.awaitCommit(latches: Pair<CountDownLatch, CountDownLatch>) {
+        runCurrent()
+        assertTrue("The sign-in never committed", withContext(Dispatchers.IO) { latches.first.await(5, TimeUnit.SECONDS) })
+    }
+
+    @Test
     fun leavingASignInWhoseRecordJustCommittedRemovesTheRecord() = runTest {
         val storage = HestiaInstallationSessionStore(folder.newFolder(), SessionKeys())
         serve(Target)
