@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">Hluti af millifærslu</string>
     <string name="hestia_receipt_picker_currency_differs">Gjaldmiðill færslunnar er annar en á kvittuninni</string>
     <string name="hestia_receipt_picker_day_delta">%1$s d.</string>
+    <string name="hestia_receipt_picker_footer">Pikkaðu á færslu til að tengja hana við kvittunina og vista kvittunina.</string>
+    <string name="hestia_receipt_picker_linking">Tengi færslu…</string>
+    <string name="hestia_receipt_picker_link_failed">Ekki tókst að tengja kvittunina</string>
+    <string name="hestia_receipt_picker_already_linked">Færslan hefur þegar kvittun</string>
+    <string name="hestia_receipt_picker_stale">Bankafærslunni hefur verið breytt</string>
 </resources>

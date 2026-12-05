@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">Del av en overføring</string>
     <string name="hestia_receipt_picker_currency_differs">Transaksjonsvalutaen er en annen enn på kvitteringen</string>
     <string name="hestia_receipt_picker_day_delta">%1$s d</string>
+    <string name="hestia_receipt_picker_footer">Trykk på en transaksjon for å koble den til kvitteringen og lagre kvitteringen.</string>
+    <string name="hestia_receipt_picker_linking">Kobler til transaksjonen…</string>
+    <string name="hestia_receipt_picker_link_failed">Kunne ikke koble til kvitteringen</string>
+    <string name="hestia_receipt_picker_already_linked">Transaksjonen har allerede en kvittering</string>
+    <string name="hestia_receipt_picker_stale">Banktransaksjonen er endret</string>
 </resources>

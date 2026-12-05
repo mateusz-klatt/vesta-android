@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">Onderdeel van een overboeking</string>
     <string name="hestia_receipt_picker_currency_differs">De valuta wijkt af van die op de bon</string>
     <string name="hestia_receipt_picker_day_delta">%1$s d</string>
+    <string name="hestia_receipt_picker_footer">Tik op een transactie om deze aan de bon te koppelen en de bon op te slaan.</string>
+    <string name="hestia_receipt_picker_linking">Transactie wordt gekoppeld…</string>
+    <string name="hestia_receipt_picker_link_failed">De bon kon niet worden gekoppeld</string>
+    <string name="hestia_receipt_picker_already_linked">Deze transactie heeft al een bon</string>
+    <string name="hestia_receipt_picker_stale">Banktransactie is gewijzigd</string>
 </resources>

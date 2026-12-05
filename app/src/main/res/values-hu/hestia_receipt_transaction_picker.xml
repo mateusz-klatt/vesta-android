@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">Egy átutalás része</string>
     <string name="hestia_receipt_picker_currency_differs">A tranzakció pénzneme eltér a nyugtáétól</string>
     <string name="hestia_receipt_picker_day_delta">%1$s nap</string>
+    <string name="hestia_receipt_picker_footer">Koppints egy tranzakcióra a nyugta hozzákapcsolásához és mentéséhez.</string>
+    <string name="hestia_receipt_picker_linking">Tranzakció összekapcsolása…</string>
+    <string name="hestia_receipt_picker_link_failed">Nem sikerült összekapcsolni a nyugtát</string>
+    <string name="hestia_receipt_picker_already_linked">A tranzakcióhoz már tartozik nyugta</string>
+    <string name="hestia_receipt_picker_stale">A banki tranzakció megváltozott</string>
 </resources>

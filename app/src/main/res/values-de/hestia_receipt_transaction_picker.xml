@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">Teil einer Überweisung</string>
     <string name="hestia_receipt_picker_currency_differs">Die Währung weicht von der Belegwährung ab</string>
     <string name="hestia_receipt_picker_day_delta">%1$s T.</string>
+    <string name="hestia_receipt_picker_footer">Tippe auf eine Transaktion, um sie mit dem Beleg zu verknüpfen und den Beleg zu speichern.</string>
+    <string name="hestia_receipt_picker_linking">Transaktion wird verknüpft…</string>
+    <string name="hestia_receipt_picker_link_failed">Beleg konnte nicht verknüpft werden</string>
+    <string name="hestia_receipt_picker_already_linked">Die Transaktion hat bereits einen Beleg</string>
+    <string name="hestia_receipt_picker_stale">Banktransaktion wurde geändert</string>
 </resources>

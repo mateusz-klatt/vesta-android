@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">Pervedimo dalis</string>
     <string name="hestia_receipt_picker_currency_differs">Operacijos valiuta skiriasi nuo kvito valiutos</string>
     <string name="hestia_receipt_picker_day_delta">%1$s d.</string>
+    <string name="hestia_receipt_picker_footer">Bakstelėkite operaciją, kad susietumėte ją su kvitu ir išsaugotumėte kvitą.</string>
+    <string name="hestia_receipt_picker_linking">Susiejama operacija…</string>
+    <string name="hestia_receipt_picker_link_failed">Nepavyko susieti kvito</string>
+    <string name="hestia_receipt_picker_already_linked">Operacija jau turi kvitą</string>
+    <string name="hestia_receipt_picker_stale">Banko operacija pasikeitė</string>
 </resources>

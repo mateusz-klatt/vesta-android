@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">Sebahagian daripada pindahan</string>
     <string name="hestia_receipt_picker_currency_differs">Mata wang transaksi berbeza daripada mata wang resit</string>
     <string name="hestia_receipt_picker_day_delta">%1$s hari</string>
+    <string name="hestia_receipt_picker_footer">Ketik transaksi untuk memautkannya kepada resit dan menyimpan resit itu.</string>
+    <string name="hestia_receipt_picker_linking">Memautkan transaksi…</string>
+    <string name="hestia_receipt_picker_link_failed">Resit tidak dapat dipautkan</string>
+    <string name="hestia_receipt_picker_already_linked">Transaksi ini sudah mempunyai resit</string>
+    <string name="hestia_receipt_picker_stale">Transaksi bank telah berubah</string>
 </resources>

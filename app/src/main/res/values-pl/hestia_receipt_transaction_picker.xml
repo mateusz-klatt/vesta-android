@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">Część przelewu</string>
     <string name="hestia_receipt_picker_currency_differs">Waluta transakcji jest inna niż waluta paragonu</string>
     <string name="hestia_receipt_picker_day_delta">%1$s d</string>
+    <string name="hestia_receipt_picker_footer">Stuknij transakcję, by powiązać ją z paragonem i go zapisać.</string>
+    <string name="hestia_receipt_picker_linking">Powiązywanie transakcji…</string>
+    <string name="hestia_receipt_picker_link_failed">Nie udało się powiązać paragonu</string>
+    <string name="hestia_receipt_picker_already_linked">Transakcja ma już paragon</string>
+    <string name="hestia_receipt_picker_stale">Transakcja bankowa się zmieniła</string>
 </resources>

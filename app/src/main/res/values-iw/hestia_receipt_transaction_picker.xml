@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">חלק מהעברה</string>
     <string name="hestia_receipt_picker_currency_differs">מטבע העסקה שונה ממטבע הקבלה</string>
     <string name="hestia_receipt_picker_day_delta">%1$s ימ׳</string>
+    <string name="hestia_receipt_picker_footer">יש להקיש על עסקה כדי לקשר אותה לקבלה ולשמור את הקבלה.</string>
+    <string name="hestia_receipt_picker_linking">העסקה מקושרת כעת…</string>
+    <string name="hestia_receipt_picker_link_failed">לא ניתן היה לקשר את הקבלה</string>
+    <string name="hestia_receipt_picker_already_linked">לעסקה הזאת כבר יש קבלה</string>
+    <string name="hestia_receipt_picker_stale">העסקה הבנקאית השתנתה</string>
 </resources>

@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">转账的一部分</string>
     <string name="hestia_receipt_picker_currency_differs">交易币种与收据币种不同</string>
     <string name="hestia_receipt_picker_day_delta">%1$s 天</string>
+    <string name="hestia_receipt_picker_footer">轻点一笔交易，将其关联到收据并保存收据。</string>
+    <string name="hestia_receipt_picker_linking">正在关联交易…</string>
+    <string name="hestia_receipt_picker_link_failed">无法关联收据</string>
+    <string name="hestia_receipt_picker_already_linked">该交易已有收据</string>
+    <string name="hestia_receipt_picker_stale">银行交易已更改</string>
 </resources>

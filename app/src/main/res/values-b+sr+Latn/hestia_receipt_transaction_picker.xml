@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">Deo prenosa</string>
     <string name="hestia_receipt_picker_currency_differs">Valuta transakcije razlikuje se od valute računa</string>
     <string name="hestia_receipt_picker_day_delta">%1$s d</string>
+    <string name="hestia_receipt_picker_footer">Dodirni transakciju da je povežeš sa računom i sačuvaš račun.</string>
+    <string name="hestia_receipt_picker_linking">Povezivanje transakcije…</string>
+    <string name="hestia_receipt_picker_link_failed">Račun nije mogao da se poveže</string>
+    <string name="hestia_receipt_picker_already_linked">Transakcija već ima račun</string>
+    <string name="hestia_receipt_picker_stale">Bankovna transakcija je promenjena</string>
 </resources>

@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">Pārskaitījuma daļa</string>
     <string name="hestia_receipt_picker_currency_differs">Darījuma valūta atšķiras no čeka valūtas</string>
     <string name="hestia_receipt_picker_day_delta">%1$s d.</string>
+    <string name="hestia_receipt_picker_footer">Pieskarieties darījumam, lai to sasaistītu ar čeku un saglabātu čeku.</string>
+    <string name="hestia_receipt_picker_linking">Saista darījumu…</string>
+    <string name="hestia_receipt_picker_link_failed">Neizdevās sasaistīt čeku</string>
+    <string name="hestia_receipt_picker_already_linked">Darījumam jau ir čeks</string>
+    <string name="hestia_receipt_picker_stale">Bankas darījums ir mainījies</string>
 </resources>

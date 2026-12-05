@@ -57,8 +57,6 @@ internal data class HestiaReceiptInboxSelection(
     val candidates: List<HestiaReceiptCandidate> = emptyList(),
     /** The chosen bank transaction. Null saves the receipt without one. */
     val chosen: HestiaReceiptCandidate? = null,
-    /** A transaction the owner picked from the search. It replaces any chosen candidate. */
-    val picked: HestiaReceiptSearchTransaction? = null,
     /** Whether a link or Don't link was chosen, by the owner or by an unambiguous match. */
     val hasLinkChoice: Boolean = false,
     val saving: Boolean = false,
@@ -153,7 +151,7 @@ internal fun HestiaReceiptInboxScreen(
                 actions = {
                     if (selected?.saving == true) CircularProgressIndicator(Modifier.size(24.dp))
                     val dismiss = if (picker != null) R.string.hestia_receipt_picker_cancel else R.string.display_settings_done
-                    TextButton(onClick = onDismiss) { Text(stringResource(dismiss)) }
+                    TextButton(onClick = onDismiss, enabled = picker?.confirming != true) { Text(stringResource(dismiss)) }
                 },
             )
         },
@@ -298,7 +296,7 @@ private fun ReceiptInboxDetail(
         if (selection.canEdit) {
             val canSearch = showsMatching && state.transactionSearch != null
             receiptTransaction(selection, showsMatching, review.onSelectCandidate)
-            if (canSearch) receiptPickedTransaction(selection, review.picker.onOpen)
+            if (canSearch) receiptFindTransaction(selection, review.picker.onOpen)
             receiptSave(selection, detail.confirmPlan, review.onSave, review.onReload)
         } else if (receipt.status.requiresWebReview ||
             (listed.status.requiresWebReview && receipt.status == HestiaReceiptInboxStatus.Imported)
@@ -329,8 +327,7 @@ private fun LazyListScope.receiptTransaction(
             } else {
                 ReceiptInboxCaption(stringResource(R.string.hestia_submission_no_matches))
             }
-            val unlinked = selection.chosen == null && selection.picked == null &&
-                (selection.hasLinkChoice || selection.candidates.isEmpty())
+            val unlinked = selection.chosen == null && (selection.hasLinkChoice || selection.candidates.isEmpty())
             ReceiptCandidateOption(
                 stringResource(R.string.hestia_submission_dont_link), unlinked,
                 !selection.saving && !selection.reloading && showsMatching,
@@ -339,11 +336,8 @@ private fun LazyListScope.receiptTransaction(
     }
 }
 
-/** The transaction picked from the search, and the way to find another, as iOS offers it. */
-private fun LazyListScope.receiptPickedTransaction(selection: HestiaReceiptInboxSelection, onOpen: () -> Unit) {
-    selection.picked?.let { picked ->
-        item { ReceiptCandidateOption(describePickedTransaction(picked), selected = true, enabled = !selection.saving) {} }
-    }
+/** iOS's way to search any bank transaction when the candidates are wrong. */
+private fun LazyListScope.receiptFindTransaction(selection: HestiaReceiptInboxSelection, onOpen: () -> Unit) {
     if (selection.canPickTransaction) {
         item { TextButton(onClick = onOpen) { Text(stringResource(R.string.hestia_receipt_picker_open)) } }
     }

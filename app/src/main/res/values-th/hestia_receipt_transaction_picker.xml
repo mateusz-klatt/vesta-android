@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">ส่วนหนึ่งของการโอนเงิน</string>
     <string name="hestia_receipt_picker_currency_differs">สกุลเงินของธุรกรรมต่างจากสกุลเงินในใบเสร็จ</string>
     <string name="hestia_receipt_picker_day_delta">%1$s วัน</string>
+    <string name="hestia_receipt_picker_footer">แตะธุรกรรมเพื่อเชื่อมโยงกับใบเสร็จและบันทึกใบเสร็จ</string>
+    <string name="hestia_receipt_picker_linking">กำลังเชื่อมโยงธุรกรรม…</string>
+    <string name="hestia_receipt_picker_link_failed">ไม่สามารถเชื่อมโยงใบเสร็จได้</string>
+    <string name="hestia_receipt_picker_already_linked">รายการธุรกรรมนี้มีใบเสร็จแล้ว</string>
+    <string name="hestia_receipt_picker_stale">ธุรกรรมธนาคารมีการเปลี่ยนแปลง</string>
 </resources>

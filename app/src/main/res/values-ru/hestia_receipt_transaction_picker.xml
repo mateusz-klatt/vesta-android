@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">Часть перевода</string>
     <string name="hestia_receipt_picker_currency_differs">Валюта операции отличается от валюты чека</string>
     <string name="hestia_receipt_picker_day_delta">%1$s дн.</string>
+    <string name="hestia_receipt_picker_footer">Нажмите на операцию, чтобы привязать её к чеку и сохранить чек.</string>
+    <string name="hestia_receipt_picker_linking">Привязываем операцию…</string>
+    <string name="hestia_receipt_picker_link_failed">Не удалось привязать чек</string>
+    <string name="hestia_receipt_picker_already_linked">У этой операции уже есть чек</string>
+    <string name="hestia_receipt_picker_stale">Банковская операция изменилась</string>
 </resources>

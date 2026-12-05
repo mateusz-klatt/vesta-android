@@ -6,8 +6,6 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsNotSelected
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -20,7 +18,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertSame
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -43,7 +40,7 @@ class HestiaReceiptTransactionPickerScreenTest {
     )))
 
     @Test
-    fun findAnotherTransactionOpensThePickerAndAPickReturnsToTheDetail() {
+    fun findAnotherTransactionOpensThePickerAndATapLinksTheRow() {
         val state = mutableStateOf(HestiaReceiptInboxUi(
             selection = selection(),
             showsMatching = true,
@@ -52,6 +49,7 @@ class HestiaReceiptTransactionPickerScreenTest {
         val searches = mutableListOf<HestiaReceiptTransactionQuery>()
         var closes = 0
         var loads = 0
+        val taps = mutableListOf<HestiaReceiptSearchTransaction>()
         val picker = HestiaReceiptPickerActions(
             onOpen = { state.value = state.value.copy(picker = HestiaReceiptPickerUi(showsOptions = true, receiptCurrency = "PLN")) },
             onClose = { closes++ },
@@ -63,9 +61,12 @@ class HestiaReceiptTransactionPickerScreenTest {
                 )
             },
             onLoadMore = { loads++ },
-            onPick = { picked ->
-                val chosen = state.value.selection?.copy(picked = picked, hasLinkChoice = true)
-                state.value = state.value.copy(selection = chosen, picker = null)
+            onPick = { tapped ->
+                taps += tapped
+                state.value = state.value.copy(
+                    selection = state.value.selection?.copy(saving = true),
+                    picker = state.value.picker?.copy(confirming = true),
+                )
             },
         )
         compose.setContent {
@@ -98,11 +99,25 @@ class HestiaReceiptTransactionPickerScreenTest {
         compose.onNodeWithText("Cancel").performClick()
         assertEquals(1, closes)
 
+        compose.onNodeWithText("Tap a transaction to link it and save the receipt.").assertIsDisplayed()
         compose.onNodeWithText("Available payee", substring = true).performClick()
-        compose.onNodeWithText("Transaction").assertIsDisplayed()
-        assertSame(transactions.first(), state.value.selection?.picked)
-        compose.onNodeWithText("Available payee · Apr 5, 2030 · ", substring = true).assertIsSelected()
-        compose.onNodeWithText("Don’t link").assertIsNotSelected()
+        assertEquals(listOf(transactions.first()), taps)
+        compose.onNodeWithText("Linking transaction…").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").assertIsNotEnabled()
+        compose.onNodeWithText("Available payee", substring = true).assertIsNotEnabled().performClick()
+        assertEquals(1, taps.size)
+
+        compose.runOnIdle {
+            val refusal = HestiaReceiptPickerRefusal.of(HestiaReceiptInboxFailureKind.LinkTaken)
+            state.value = state.value.copy(
+                selection = state.value.selection?.copy(saving = false),
+                picker = state.value.picker?.copy(confirming = false, refusal = refusal),
+            )
+        }
+        compose.onNodeWithText("Transaction already has a receipt").assertIsDisplayed()
+        compose.onNodeWithText("Pick a different transaction or save the receipt without one.").assertIsDisplayed()
+        compose.onNodeWithText("budget_receipt_tx_already_linked").assertIsDisplayed()
+        compose.onNodeWithText("Available payee", substring = true).assertIsEnabled()
     }
 
     @Test

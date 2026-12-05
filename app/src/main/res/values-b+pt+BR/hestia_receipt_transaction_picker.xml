@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">Parte de uma transferência</string>
     <string name="hestia_receipt_picker_currency_differs">A moeda da transação é diferente da moeda do recibo</string>
     <string name="hestia_receipt_picker_day_delta">%1$s d</string>
+    <string name="hestia_receipt_picker_footer">Toque em uma transação para vinculá-la ao recibo e salvar o recibo.</string>
+    <string name="hestia_receipt_picker_linking">Vinculando a transação…</string>
+    <string name="hestia_receipt_picker_link_failed">Não foi possível vincular o recibo</string>
+    <string name="hestia_receipt_picker_already_linked">A transação já tem um recibo</string>
+    <string name="hestia_receipt_picker_stale">A transação bancária mudou</string>
 </resources>

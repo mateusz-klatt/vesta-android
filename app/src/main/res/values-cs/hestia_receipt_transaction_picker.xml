@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">Součást převodu</string>
     <string name="hestia_receipt_picker_currency_differs">Měna transakce se liší od měny účtenky</string>
     <string name="hestia_receipt_picker_day_delta">%1$s d</string>
+    <string name="hestia_receipt_picker_footer">Klepnutím na transakci ji propojíte s účtenkou a účtenku uložíte.</string>
+    <string name="hestia_receipt_picker_linking">Propojování transakce…</string>
+    <string name="hestia_receipt_picker_link_failed">Účtenku se nepodařilo propojit</string>
+    <string name="hestia_receipt_picker_already_linked">Transakce už má účtenku</string>
+    <string name="hestia_receipt_picker_stale">Bankovní transakce se změnila</string>
 </resources>

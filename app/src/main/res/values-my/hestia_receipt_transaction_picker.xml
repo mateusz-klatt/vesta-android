@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">ငွေလွှဲမှုတစ်ခု၏ အစိတ်အပိုင်း</string>
     <string name="hestia_receipt_picker_currency_differs">ငွေလွှဲမှတ်တမ်းနှင့် ပြေစာ၏ ငွေကြေးအမျိုးအစား မတူပါ</string>
     <string name="hestia_receipt_picker_day_delta">%1$s ရက်</string>
+    <string name="hestia_receipt_picker_footer">ငွေလွှဲမှတ်တမ်းကို နှိပ်၍ ပြေစာနှင့် ချိတ်ဆက်ပြီး ပြေစာကို သိမ်းပါ။</string>
+    <string name="hestia_receipt_picker_linking">ငွေလွှဲမှတ်တမ်းကို ချိတ်ဆက်နေသည်…</string>
+    <string name="hestia_receipt_picker_link_failed">ပြေစာကို ချိတ်ဆက်၍ မရပါ</string>
+    <string name="hestia_receipt_picker_already_linked">ဤငွေပေးငွေယူတွင် ပြေစာရှိပြီးသားဖြစ်သည်</string>
+    <string name="hestia_receipt_picker_stale">ဘဏ်ငွေပေးငွေယူ ပြောင်းလဲသွားသည်</string>
 </resources>

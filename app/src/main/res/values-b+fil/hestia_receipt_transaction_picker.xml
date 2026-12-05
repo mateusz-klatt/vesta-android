@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">Bahagi ng paglilipat ng pera</string>
     <string name="hestia_receipt_picker_currency_differs">Iba ang salapi ng transaksyon sa nasa resibo</string>
     <string name="hestia_receipt_picker_day_delta">%1$s araw</string>
+    <string name="hestia_receipt_picker_footer">Mag-tap ng transaksyon para iugnay ito sa resibo at i-save ang resibo.</string>
+    <string name="hestia_receipt_picker_linking">Iniuugnay ang transaksyon…</string>
+    <string name="hestia_receipt_picker_link_failed">Hindi maiugnay ang resibo</string>
+    <string name="hestia_receipt_picker_already_linked">May resibo na ang transaksyon</string>
+    <string name="hestia_receipt_picker_stale">Nagbago ang transaksyon sa bangko</string>
 </resources>

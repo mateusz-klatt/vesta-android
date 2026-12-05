@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">Bir para transferinin parçası</string>
     <string name="hestia_receipt_picker_currency_differs">İşlemin para birimi fiştekinden farklı</string>
     <string name="hestia_receipt_picker_day_delta">%1$s gün</string>
+    <string name="hestia_receipt_picker_footer">Fişi işleme bağlayıp kaydetmek için bir işleme dokunun.</string>
+    <string name="hestia_receipt_picker_linking">İşlem bağlanıyor…</string>
+    <string name="hestia_receipt_picker_link_failed">Fiş bağlanamadı</string>
+    <string name="hestia_receipt_picker_already_linked">İşlemin zaten bir fişi var</string>
+    <string name="hestia_receipt_picker_stale">Banka işlemi değişti</string>
 </resources>

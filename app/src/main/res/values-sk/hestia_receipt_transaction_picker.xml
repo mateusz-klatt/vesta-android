@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">Súčasť prevodu</string>
     <string name="hestia_receipt_picker_currency_differs">Mena transakcie sa líši od meny bločka</string>
     <string name="hestia_receipt_picker_day_delta">%1$s d</string>
+    <string name="hestia_receipt_picker_footer">Ťuknutím na transakciu ju prepojíte s bločkom a bloček uložíte.</string>
+    <string name="hestia_receipt_picker_linking">Prepája sa transakcia…</string>
+    <string name="hestia_receipt_picker_link_failed">Bloček sa nepodarilo prepojiť</string>
+    <string name="hestia_receipt_picker_already_linked">Transakcia už má účtenku</string>
+    <string name="hestia_receipt_picker_stale">Banková transakcia sa zmenila</string>
 </resources>

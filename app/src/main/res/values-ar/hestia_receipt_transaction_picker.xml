@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">جزء من تحويل</string>
     <string name="hestia_receipt_picker_currency_differs">عملة المعاملة تختلف عن عملة الإيصال</string>
     <string name="hestia_receipt_picker_day_delta">%1$s ي</string>
+    <string name="hestia_receipt_picker_footer">اضغط على معاملة لربطها بالإيصال وحفظه.</string>
+    <string name="hestia_receipt_picker_linking">جارٍ ربط المعاملة…</string>
+    <string name="hestia_receipt_picker_link_failed">تعذّر ربط الإيصال</string>
+    <string name="hestia_receipt_picker_already_linked">تحتوي المعاملة على إيصال بالفعل</string>
+    <string name="hestia_receipt_picker_stale">تم تغيير المعاملة المصرفية</string>
 </resources>

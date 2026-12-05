@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">이체의 일부</string>
     <string name="hestia_receipt_picker_currency_differs">거래의 통화가 영수증의 통화와 다릅니다</string>
     <string name="hestia_receipt_picker_day_delta">%1$s일</string>
+    <string name="hestia_receipt_picker_footer">거래를 탭하면 영수증에 연결하고 영수증을 저장합니다.</string>
+    <string name="hestia_receipt_picker_linking">거래 연결 중…</string>
+    <string name="hestia_receipt_picker_link_failed">영수증을 연결하지 못했습니다</string>
+    <string name="hestia_receipt_picker_already_linked">이 거래에는 이미 영수증이 있습니다</string>
+    <string name="hestia_receipt_picker_stale">은행 거래가 변경되었습니다</string>
 </resources>

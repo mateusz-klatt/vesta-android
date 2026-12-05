@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">Sehemu ya uhamisho wa pesa</string>
     <string name="hestia_receipt_picker_currency_differs">Sarafu ya muamala ni tofauti na ya risiti</string>
     <string name="hestia_receipt_picker_day_delta">siku %1$s</string>
+    <string name="hestia_receipt_picker_footer">Gusa muamala ili kuuunganisha na risiti na kuhifadhi risiti.</string>
+    <string name="hestia_receipt_picker_linking">Inaunganisha muamala…</string>
+    <string name="hestia_receipt_picker_link_failed">Haikuwezekana kuunganisha risiti</string>
+    <string name="hestia_receipt_picker_already_linked">Muamala huu tayari una risiti</string>
+    <string name="hestia_receipt_picker_stale">Muamala wa benki umebadilika</string>
 </resources>

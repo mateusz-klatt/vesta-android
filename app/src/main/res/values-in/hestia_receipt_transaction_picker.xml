@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">Bagian dari transfer</string>
     <string name="hestia_receipt_picker_currency_differs">Mata uang transaksi berbeda dari mata uang struk</string>
     <string name="hestia_receipt_picker_day_delta">%1$s hari</string>
+    <string name="hestia_receipt_picker_footer">Ketuk transaksi untuk menautkannya ke struk dan menyimpan struk.</string>
+    <string name="hestia_receipt_picker_linking">Menautkan transaksi…</string>
+    <string name="hestia_receipt_picker_link_failed">Tidak dapat menautkan struk</string>
+    <string name="hestia_receipt_picker_already_linked">Transaksi ini sudah memiliki struk</string>
+    <string name="hestia_receipt_picker_stale">Transaksi bank berubah</string>
 </resources>

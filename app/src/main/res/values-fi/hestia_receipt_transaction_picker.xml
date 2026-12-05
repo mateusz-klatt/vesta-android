@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">Osa tilisiirtoa</string>
     <string name="hestia_receipt_picker_currency_differs">Tilitapahtuman valuutta poikkeaa kuitin valuutasta</string>
     <string name="hestia_receipt_picker_day_delta">%1$s pv</string>
+    <string name="hestia_receipt_picker_footer">Napauta tilitapahtumaa, niin se yhdistetään kuittiin ja kuitti tallennetaan.</string>
+    <string name="hestia_receipt_picker_linking">Yhdistetään tilitapahtumaa…</string>
+    <string name="hestia_receipt_picker_link_failed">Kuitin yhdistäminen epäonnistui</string>
+    <string name="hestia_receipt_picker_already_linked">Tilitapahtumalla on jo kuitti</string>
+    <string name="hestia_receipt_picker_stale">Pankkitapahtuma on muuttunut</string>
 </resources>

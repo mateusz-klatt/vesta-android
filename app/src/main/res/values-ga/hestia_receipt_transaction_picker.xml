@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">Cuid d’aistriú airgid</string>
     <string name="hestia_receipt_picker_currency_differs">Ní hionann airgeadra an idirbhirt agus airgeadra an admhála</string>
     <string name="hestia_receipt_picker_day_delta">%1$s lá</string>
+    <string name="hestia_receipt_picker_footer">Tapáil idirbheart chun é a nascadh leis an admháil agus an admháil a shábháil.</string>
+    <string name="hestia_receipt_picker_linking">An t-idirbheart á nascadh…</string>
+    <string name="hestia_receipt_picker_link_failed">Níorbh fhéidir an admháil a nascadh</string>
+    <string name="hestia_receipt_picker_already_linked">Tá admháil ann don idirbheart seo cheana féin</string>
+    <string name="hestia_receipt_picker_stale">Athraíodh an t-idirbheart bainc</string>
 </resources>

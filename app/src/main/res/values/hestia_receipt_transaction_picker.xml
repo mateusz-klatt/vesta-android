@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">Part of a transfer</string>
     <string name="hestia_receipt_picker_currency_differs">Currency differs from the receipt</string>
     <string name="hestia_receipt_picker_day_delta">%1$s d</string>
+    <string name="hestia_receipt_picker_footer">Tap a transaction to link it and save the receipt.</string>
+    <string name="hestia_receipt_picker_linking">Linking transaction…</string>
+    <string name="hestia_receipt_picker_link_failed">Couldn’t link the receipt</string>
+    <string name="hestia_receipt_picker_already_linked">Transaction already has a receipt</string>
+    <string name="hestia_receipt_picker_stale">Bank transaction changed</string>
 </resources>

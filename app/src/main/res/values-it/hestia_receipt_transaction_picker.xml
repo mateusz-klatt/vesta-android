@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">Parte di un trasferimento</string>
     <string name="hestia_receipt_picker_currency_differs">La valuta è diversa da quella della ricevuta</string>
     <string name="hestia_receipt_picker_day_delta">%1$s g</string>
+    <string name="hestia_receipt_picker_footer">Tocca una transazione per collegarla alla ricevuta e salvare la ricevuta.</string>
+    <string name="hestia_receipt_picker_linking">Collegamento della transazione…</string>
+    <string name="hestia_receipt_picker_link_failed">Impossibile collegare la ricevuta</string>
+    <string name="hestia_receipt_picker_already_linked">La transazione ha già uno scontrino</string>
+    <string name="hestia_receipt_picker_stale">La transazione bancaria è cambiata</string>
 </resources>

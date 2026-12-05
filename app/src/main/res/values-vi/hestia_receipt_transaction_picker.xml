@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">Một phần của giao dịch chuyển tiền</string>
     <string name="hestia_receipt_picker_currency_differs">Đơn vị tiền tệ của giao dịch khác với trên biên lai</string>
     <string name="hestia_receipt_picker_day_delta">%1$s ngày</string>
+    <string name="hestia_receipt_picker_footer">Chạm vào một giao dịch để liên kết giao dịch đó với biên lai và lưu biên lai.</string>
+    <string name="hestia_receipt_picker_linking">Đang liên kết giao dịch…</string>
+    <string name="hestia_receipt_picker_link_failed">Không thể liên kết biên lai</string>
+    <string name="hestia_receipt_picker_already_linked">Giao dịch đã có hóa đơn</string>
+    <string name="hestia_receipt_picker_stale">Giao dịch ngân hàng đã thay đổi</string>
 </resources>

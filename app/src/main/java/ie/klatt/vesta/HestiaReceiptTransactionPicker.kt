@@ -54,13 +54,37 @@ internal data class HestiaReceiptPickerUi(
     val loadingMore: Boolean = false,
     @param:StringRes val pageFailure: Int? = null,
     val canLoadMore: Boolean = false,
+    /** Whether a tapped transaction is being linked and the receipt saved. */
+    val confirming: Boolean = false,
+    /** Why Hestia refused the last tapped transaction. */
+    val refusal: HestiaReceiptPickerRefusal? = null,
 ) {
     fun currencyMatches(transaction: HestiaReceiptSearchTransaction): Boolean = transaction.currency == receiptCurrency
 
-    /** Like iOS, only an available row in the receipt's currency from the shown results is picked. */
+    /** Like iOS, only an available row in the receipt's currency from the shown results is linked. */
     fun canPick(transaction: HestiaReceiptSearchTransaction): Boolean =
-        !loadingMore && transaction.isLinkable && currencyMatches(transaction) &&
+        !loadingMore && !confirming && transaction.isLinkable && currencyMatches(transaction) &&
             (results as? HestiaReceiptPickerResults.Loaded)?.transactions?.any { it === transaction } == true
+}
+
+/** Hestia's refusal of a tapped transaction, shown as iOS does: a title, why, and the wire code. */
+internal data class HestiaReceiptPickerRefusal(
+    @param:StringRes val title: Int,
+    @param:StringRes val message: Int?,
+    val code: String,
+) {
+    internal companion object {
+        fun of(kind: HestiaReceiptInboxFailureKind): HestiaReceiptPickerRefusal = when (kind) {
+            HestiaReceiptInboxFailureKind.LinkTaken -> HestiaReceiptPickerRefusal(
+                R.string.hestia_receipt_picker_already_linked, R.string.hestia_submission_link_rejected,
+                HestiaReceiptWriteCode.LinkTaken.wireValue,
+            )
+            else -> HestiaReceiptPickerRefusal(
+                R.string.hestia_receipt_picker_stale, R.string.hestia_receipt_inbox_match_changed,
+                HestiaReceiptWriteCode.LinkStale.wireValue,
+            )
+        }
+    }
 }
 
 /** The transaction picker's actions. */
@@ -107,6 +131,8 @@ internal fun HestiaReceiptTransactionPicker(
             )
         }
         if (picker.showsOptions) item { PickerOptions(query, actions.onSearch) }
+        if (picker.confirming) item { PickerProgress(R.string.hestia_receipt_picker_linking) }
+        picker.refusal?.let { item { PickerRefusal(it) } }
         pickerResults(picker, actions)
     }
 }
@@ -156,6 +182,9 @@ private fun LazyListScope.pickerResults(picker: HestiaReceiptPickerUi, actions: 
                 PickerRow(transaction, picker) { actions.onPick(transaction) }
             }
             picker.pageFailure?.let { failure -> item { PickerFailure(failure, onRetry = null) } }
+            if (results.transactions.any { it.holder == null }) {
+                item { PickerCaption(stringResource(R.string.hestia_receipt_picker_footer)) }
+            }
             if (picker.canLoadMore) {
                 item {
                     if (picker.loadingMore) {
@@ -205,15 +234,6 @@ private fun PickerRow(transaction: HestiaReceiptSearchTransaction, picker: Hesti
     }
 }
 
-/** The picked transaction as the detail's Transaction section shows it. */
-@Composable
-internal fun describePickedTransaction(transaction: HestiaReceiptSearchTransaction): String {
-    val locale = LocalConfiguration.current.locales[0]
-    val name = transaction.counterparty ?: transaction.title ?: stringResource(R.string.hestia_receipt_inbox_unknown)
-    val date = transaction.date?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)) ?: "—"
-    return "$name · $date · ${formatHestiaTransactionMoney(transaction.amount, transaction.currency, locale)}"
-}
-
 private val HestiaReceiptTransactionHolder.label: Int
     get() = when (this) {
         HestiaReceiptTransactionHolder.Receipt -> R.string.hestia_receipt_picker_linked_receipt
@@ -223,14 +243,26 @@ private val HestiaReceiptTransactionHolder.label: Int
     }
 
 @Composable
-private fun PickerProgress() {
+private fun PickerRefusal(refusal: HestiaReceiptPickerRefusal) {
+    Column(
+        Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(stringResource(refusal.title), color = MaterialTheme.colorScheme.error)
+        refusal.message?.let { PickerCaption(stringResource(it)) }
+        PickerCaption(refusal.code)
+    }
+}
+
+@Composable
+private fun PickerProgress(@StringRes label: Int = R.string.hestia_receipt_picker_searching) {
     Row(
         Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CircularProgressIndicator(Modifier.size(24.dp))
-        Text(stringResource(R.string.hestia_receipt_picker_searching))
+        Text(stringResource(label))
     }
 }
 

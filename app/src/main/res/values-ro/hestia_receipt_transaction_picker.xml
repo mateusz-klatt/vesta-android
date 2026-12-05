@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">Parte a unui transfer</string>
     <string name="hestia_receipt_picker_currency_differs">Moneda tranzacției diferă de cea a bonului</string>
     <string name="hestia_receipt_picker_day_delta">%1$s z</string>
+    <string name="hestia_receipt_picker_footer">Atinge o tranzacție pentru a o asocia cu bonul și a salva bonul.</string>
+    <string name="hestia_receipt_picker_linking">Se asociază tranzacția…</string>
+    <string name="hestia_receipt_picker_link_failed">Bonul nu a putut fi asociat</string>
+    <string name="hestia_receipt_picker_already_linked">Tranzacția are deja un bon</string>
+    <string name="hestia_receipt_picker_stale">Tranzacția bancară s-a schimbat</string>
 </resources>

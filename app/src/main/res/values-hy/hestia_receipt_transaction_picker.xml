@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">Փոխանցման մաս</string>
     <string name="hestia_receipt_picker_currency_differs">Գործարքի արժույթը տարբերվում է կտրոնի արժույթից</string>
     <string name="hestia_receipt_picker_day_delta">%1$s օր</string>
+    <string name="hestia_receipt_picker_footer">Հպեք գործարքին, որպեսզի այն կապեք կտրոնին և պահպանեք կտրոնը։</string>
+    <string name="hestia_receipt_picker_linking">Գործարքի կապակցում…</string>
+    <string name="hestia_receipt_picker_link_failed">Չհաջողվեց կապակցել կտրոնը</string>
+    <string name="hestia_receipt_picker_already_linked">Գործարքն արդեն ունի անդորրագիր</string>
+    <string name="hestia_receipt_picker_stale">Բանկային գործարքը փոխվել է</string>
 </resources>

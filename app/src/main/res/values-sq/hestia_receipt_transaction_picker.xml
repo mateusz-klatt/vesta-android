@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">Pjesë e një transferte</string>
     <string name="hestia_receipt_picker_currency_differs">Monedha e transaksionit ndryshon nga ajo e faturës</string>
     <string name="hestia_receipt_picker_day_delta">%1$s ditë</string>
+    <string name="hestia_receipt_picker_footer">Prek një transaksion për ta lidhur me faturën dhe për ta ruajtur faturën.</string>
+    <string name="hestia_receipt_picker_linking">Po lidhet transaksioni…</string>
+    <string name="hestia_receipt_picker_link_failed">Fatura nuk u lidh dot</string>
+    <string name="hestia_receipt_picker_already_linked">Transaksioni ka tashmë një faturë</string>
+    <string name="hestia_receipt_picker_stale">Transaksioni bankar ndryshoi</string>
 </resources>

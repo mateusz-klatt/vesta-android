@@ -5,9 +5,7 @@ import ie.klatt.vesta.ReceiptReviewFixtures.FirstId
 import ie.klatt.vesta.ReceiptReviewFixtures.Routes
 import ie.klatt.vesta.ReceiptReviewFixtures.Unsupported
 import ie.klatt.vesta.ReceiptReviewFixtures.access
-import ie.klatt.vesta.ReceiptReviewFixtures.candidate
 import ie.klatt.vesta.ReceiptReviewFixtures.detailReply
-import ie.klatt.vesta.ReceiptReviewFixtures.EntryA
 import ie.klatt.vesta.ReceiptReviewFixtures.json
 import ie.klatt.vesta.ReceiptReviewFixtures.receiptJson
 import ie.klatt.vesta.ReceiptReviewFixtures.saved
@@ -25,9 +23,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -127,7 +123,7 @@ class HestiaReceiptTransactionPickerStoreTest {
     }
 
     @Test
-    fun aPickedTransactionBecomesTheLinkAndSaveSendsIt() = runTest {
+    fun aTapLinksTheTransactionAndSavesTheReceiptWithOneConfirm() = runTest {
         val rows = listOf(row(1), row(2, currency = "EUR"), row(3, linked = "transfer"))
         val routes = routes(search = mutableListOf(page(rows, null)), confirm = mutableListOf(saved()))
         val harness = Harness(this, routes)
@@ -138,20 +134,18 @@ class HestiaReceiptTransactionPickerStoreTest {
 
         harness.store.pickTransaction(otherCurrency)
         harness.store.pickTransaction(held)
-        assertNotNull(harness.ui.picker)
+        assertTrue(routes.requests.none { it.path == ConfirmPath })
+        harness.store.pickTransaction(available)
         harness.store.pickTransaction(available)
 
-        val selection = requireNotNull(harness.ui.selection)
-        assertNull(harness.ui.picker)
-        assertSame(available, selection.picked)
-        assertNull(selection.chosen)
-        assertTrue(selection.hasLinkChoice)
-        assertTrue(selection.canSave)
-
-        harness.store.save()
         assertTrue(harness.ui.selection?.saving == true)
-        harness.store.openPicker()
-        assertNull(harness.ui.picker)
+        assertTrue(harness.ui.picker?.confirming == true)
+        assertFalse(harness.ui.picker!!.canPick(available))
+        // No other search, page, Save or Cancel while the confirm is in flight.
+        harness.store.closePicker()
+        harness.store.searchTransactions(HestiaReceiptTransactionQuery("other"))
+        harness.store.save()
+        assertEquals(HestiaReceiptTransactionQuery("fixture", includeLinked = true), harness.ui.picker?.query)
         settle()
         val confirm = routes.requests.single { it.path == ConfirmPath }
         assertEquals("0.71.0", confirm.contractVersion)
@@ -160,55 +154,109 @@ class HestiaReceiptTransactionPickerStoreTest {
             (json(requireNotNull(confirm.body)) as JsonObject)["link"],
         )
         assertNull(harness.ui.selection)
+        assertNull(harness.ui.picker)
+        assertEquals(emptyList<HestiaReceiptInboxSummary>(), (harness.ui.content as HestiaReceiptInboxContent.Loaded).receipts)
     }
 
     @Test
-    fun aRefusedPickedLinkIsClearedAndAnotherCanBePicked() = runTest {
+    fun aRefusedLinkKeepsThePickerOpenWithoutThatRow() = runTest {
+        val taken = HestiaResponse(409, """{"error":"budget_receipt_tx_already_linked"}""")
         val stale = HestiaResponse(409, """{"error":"budget_receipt_stale_source"}""")
+        val routes = routes(search = mutableListOf(page(listOf(row(1), row(2), row(3)), null)), confirm = mutableListOf(taken, stale))
+        val harness = Harness(this, routes)
+        harness.openPicker()
+        harness.store.searchTransactions(HestiaReceiptTransactionQuery("fixture"))
+        settle()
+        val (first, second) = (harness.ui.picker?.results as HestiaReceiptPickerResults.Loaded).transactions
+
+        harness.store.pickTransaction(first)
+        settle()
+        val refused = requireNotNull(harness.ui.picker)
+        assertFalse(refused.confirming)
+        assertEquals(
+            HestiaReceiptPickerRefusal(
+                R.string.hestia_receipt_picker_already_linked, R.string.hestia_submission_link_rejected,
+                "budget_receipt_tx_already_linked",
+            ),
+            refused.refusal,
+        )
+        assertEquals(listOf(2, 3).map(::transactionId), (refused.results as HestiaReceiptPickerResults.Loaded).transactions.map { it.id })
+        assertFalse(requireNotNull(harness.ui.selection).saving)
+
+        harness.store.pickTransaction(second)
+        assertNull(harness.ui.picker?.refusal)
+        settle()
+        assertEquals(
+            HestiaReceiptPickerRefusal(
+                R.string.hestia_receipt_picker_stale, R.string.hestia_receipt_inbox_match_changed, "budget_receipt_stale_source",
+            ),
+            harness.ui.picker?.refusal,
+        )
+        assertEquals(2, routes.requests.count { it.path == ConfirmPath })
+    }
+
+    @Test
+    fun otherRefusalsCloseThePickerWithTheReviewIssue() = runTest {
         val conflict = HestiaResponse(409, """{"error":"budget_receipt_conflict"}""")
+        val gone = HestiaResponse(404, """{"error":"budget_receipt_not_found"}""")
         val routes = routes(
             search = mutableListOf(page(listOf(row(1)), null), page(listOf(row(1)), null)),
-            confirm = mutableListOf(stale, conflict),
+            confirm = mutableListOf(conflict, HestiaResponse(200, """{"ok":true,"receipt":${receiptJson(status = "confirmed", version = 4)}}""")),
         )
         val harness = Harness(this, routes)
-        harness.pickFirst()
-        harness.store.save()
+        harness.tapFirst()
         settle()
-
-        val refused = requireNotNull(harness.ui.selection)
-        assertNull(refused.picked)
-        assertFalse(refused.hasLinkChoice)
-        assertEquals(R.string.hestia_receipt_inbox_match_changed, refused.issue?.message)
-        assertTrue(refused.canPickTransaction)
-
-        // A stale receipt version blocks Save, and a reload drops the pick.
-        harness.pickFirst(open = false)
-        harness.store.save()
-        settle()
+        assertNull(harness.ui.picker)
         val blocked = requireNotNull(harness.ui.selection)
-        assertNotNull(blocked.picked)
+        assertEquals(R.string.hestia_submission_changed, blocked.issue?.message)
         assertFalse(blocked.canSave)
-        harness.store.openPicker()
+        assertFalse(blocked.saving)
+
+        // A reload clears the stale version, after which another tap can save.
         harness.store.reload()
         assertTrue(harness.ui.selection?.reloading == true)
-        assertNull(harness.ui.picker)
         harness.store.openPicker()
         assertNull(harness.ui.picker)
         settle()
-        assertNull(harness.ui.selection?.picked)
         assertNull(harness.ui.selection?.issue)
+        harness.tapFirst(open = false)
+        settle()
+        assertNull(harness.ui.selection)
+
+        val missing = Harness(this, routes(search = mutableListOf(page(listOf(row(1)), null)), confirm = mutableListOf(gone)))
+        missing.tapFirst()
+        settle()
+        assertNull(missing.ui.picker)
+        assertEquals(R.string.hestia_receipt_inbox_rejected, missing.ui.selection?.issue?.message)
+
+        val revoked = Harness(this, routes(
+            search = mutableListOf(page(listOf(row(1)), null)),
+            confirm = mutableListOf(HestiaResponse(401, """{"error":"device_token_revoked"}""")),
+        ))
+        revoked.tapFirst()
+        settle()
+        assertNull(revoked.store.ui.value)
+        assertEquals(1, revoked.denials)
     }
 
     @Test
-    fun choosingACandidateReplacesThePickedTransaction() = runTest {
-        val routes = routes(detail = detailReply(candidates = listOf(candidate(EntryA))), search = mutableListOf(page(listOf(row(1)), null)))
+    fun aTapOnAnUnconfirmableReceiptIsRefusedWithoutARequest() = runTest {
+        val noDate = detailReply(receiptJson(extra = mapOf("receipt_date" to JsonPrimitive("2030-02-30"))), emptyList())
+        val routes = routes(detail = noDate, search = mutableListOf(page(listOf(row(1)), null)))
         val harness = Harness(this, routes)
-        harness.pickFirst()
-        assertNotNull(harness.ui.selection?.picked)
-        val offered = requireNotNull(harness.ui.selection).candidates.single()
-        harness.store.selectCandidate(offered)
-        assertNull(harness.ui.selection?.picked)
-        assertSame(offered, harness.ui.selection?.chosen)
+        harness.tapFirst()
+        assertNull(harness.ui.picker)
+        assertEquals(R.string.hestia_submission_rejected, harness.ui.selection?.issue?.message)
+        assertTrue(routes.requests.none { it.path == ConfirmPath })
+
+        val withdrawn = Harness(this, routes(search = mutableListOf(page(listOf(row(1)), null))))
+        withdrawn.openPicker()
+        withdrawn.store.searchTransactions(HestiaReceiptTransactionQuery("x"))
+        settle()
+        withdrawn.canMatch = false
+        withdrawn.store.pickTransaction((withdrawn.ui.picker?.results as HestiaReceiptPickerResults.Loaded).transactions.single())
+        assertNull(withdrawn.ui.picker)
+        assertFalse(withdrawn.ui.showsMatching)
     }
 
     @Test
@@ -284,9 +332,12 @@ class HestiaReceiptTransactionPickerStoreTest {
 
     @Test
     fun theScreenActionsDriveTheStore() = runTest {
-        val harness = Harness(this, routes(search = mutableListOf(page(listOf(row(1)), "c2"), page(emptyList(), null), page(listOf(row(1)), null))))
+        val harness = Harness(this, routes(search = mutableListOf(page(listOf(row(1)), "c2"), page(emptyList(), null), page(listOf(row(1)), null)), confirm = mutableListOf(saved())))
         harness.openFirst()
         val actions = HestiaReceiptPickerActions.of(harness.store)
+        actions.onOpen()
+        actions.onClose()
+        assertNull(harness.ui.picker)
         actions.onOpen()
         actions.onSearch(HestiaReceiptTransactionQuery("x"))
         settle()
@@ -296,10 +347,8 @@ class HestiaReceiptTransactionPickerStoreTest {
         settle()
         val loaded = harness.ui.picker?.results as HestiaReceiptPickerResults.Loaded
         actions.onPick(loaded.transactions.single())
-        assertNotNull(harness.ui.selection?.picked)
-        actions.onOpen()
-        actions.onClose()
-        assertNull(harness.ui.picker)
+        settle()
+        assertNull(harness.store.ui.value?.selection)
         assertEquals(3, harness.searches().size)
     }
 
@@ -340,7 +389,7 @@ class HestiaReceiptTransactionPickerStoreTest {
             store.openPicker()
         }
 
-        fun pickFirst(open: Boolean = true) {
+        fun tapFirst(open: Boolean = true) {
             if (open) openFirst()
             store.openPicker()
             store.searchTransactions(HestiaReceiptTransactionQuery("fixture"))

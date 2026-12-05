@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">Μέρος μεταφοράς χρημάτων</string>
     <string name="hestia_receipt_picker_currency_differs">Το νόμισμα διαφέρει από εκείνο της απόδειξης</string>
     <string name="hestia_receipt_picker_day_delta">%1$s ημ.</string>
+    <string name="hestia_receipt_picker_footer">Πάτησε μια συναλλαγή για να τη συνδέσεις με την απόδειξη και να αποθηκεύσεις την απόδειξη.</string>
+    <string name="hestia_receipt_picker_linking">Σύνδεση συναλλαγής…</string>
+    <string name="hestia_receipt_picker_link_failed">Η σύνδεση της απόδειξης απέτυχε</string>
+    <string name="hestia_receipt_picker_already_linked">Η συναλλαγή έχει ήδη απόδειξη</string>
+    <string name="hestia_receipt_picker_stale">Η τραπεζική συναλλαγή άλλαξε</string>
 </resources>

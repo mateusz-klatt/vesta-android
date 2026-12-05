@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">資金移動の一部</string>
     <string name="hestia_receipt_picker_currency_differs">取引とレシートの通貨が異なります</string>
     <string name="hestia_receipt_picker_day_delta">%1$s日</string>
+    <string name="hestia_receipt_picker_footer">取引をタップすると、レシートにリンクして保存します。</string>
+    <string name="hestia_receipt_picker_linking">取引をリンク中…</string>
+    <string name="hestia_receipt_picker_link_failed">レシートをリンクできませんでした</string>
+    <string name="hestia_receipt_picker_already_linked">この取引にはすでにレシートがあります</string>
+    <string name="hestia_receipt_picker_stale">銀行取引が変更されました</string>
 </resources>

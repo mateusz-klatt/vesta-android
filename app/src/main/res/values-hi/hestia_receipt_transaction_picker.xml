@@ -17,4 +17,9 @@
     <string name="hestia_receipt_picker_transfer">धन हस्तांतरण का हिस्सा</string>
     <string name="hestia_receipt_picker_currency_differs">लेन-देन की मुद्रा रसीद की मुद्रा से अलग है</string>
     <string name="hestia_receipt_picker_day_delta">%1$s दिन</string>
+    <string name="hestia_receipt_picker_footer">लेन-देन को रसीद से जोड़ने और रसीद सहेजने के लिए उस पर टैप करें।</string>
+    <string name="hestia_receipt_picker_linking">लेन-देन जोड़ा जा रहा है…</string>
+    <string name="hestia_receipt_picker_link_failed">रसीद को जोड़ा नहीं जा सका</string>
+    <string name="hestia_receipt_picker_already_linked">इस लेन-देन की पहले से ही एक रसीद है</string>
+    <string name="hestia_receipt_picker_stale">बैंक लेन-देन बदल गया है</string>
 </resources>
