@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">このレシートまたは候補のレシートは利用できなくなりました。</string>
     <string name="hestia_receipt_evidence_changed">添付先の候補が変わったか、レシートはすでに添付されています。</string>
     <string name="hestia_receipt_evidence_rejected">レシートを証拠書類として添付できませんでした。</string>
-    <string name="hestia_receipt_evidence_rate_limited">レシートが多すぎるため、1分後にもう一度お試しください</string>
+    <string name="hestia_receipt_rate_limited">レシートが多すぎるため、1分後にもう一度お試しください</string>
 </resources>

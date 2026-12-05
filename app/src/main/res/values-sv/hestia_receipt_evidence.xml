@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">Det här kvittot eller det föreslagna kvittot är inte längre tillgängligt.</string>
     <string name="hestia_receipt_evidence_changed">Förslaget har ändrats eller så har kvittot redan bifogats.</string>
     <string name="hestia_receipt_evidence_rejected">Kvittot kunde inte bifogas som underlag.</string>
-    <string name="hestia_receipt_evidence_rate_limited">För många kvitton, försök igen om en minut</string>
+    <string name="hestia_receipt_rate_limited">För många kvitton, försök igen om en minut</string>
 </resources>

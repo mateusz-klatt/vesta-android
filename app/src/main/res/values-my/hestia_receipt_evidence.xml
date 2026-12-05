@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">ဤပြေစာ သို့မဟုတ် အကြံပြုထားသော ပြေစာကို မရနိုင်တော့ပါ။</string>
     <string name="hestia_receipt_evidence_changed">အကြံပြုချက် ပြောင်းလဲသွားပါသည် သို့မဟုတ် ပြေစာကို ပူးတွဲပြီးဖြစ်ပါသည်။</string>
     <string name="hestia_receipt_evidence_rejected">ပြေစာကို အထောက်အထားအဖြစ် တွဲ၍မရပါ။</string>
-    <string name="hestia_receipt_evidence_rate_limited">ပြေစာများလွန်းသည်၊ တစ်မိနစ်အကြာတွင် ထပ်မံကြိုးစားပါ</string>
+    <string name="hestia_receipt_rate_limited">ပြေစာများလွန်းသည်၊ တစ်မိနစ်အကြာတွင် ထပ်မံကြိုးစားပါ</string>
 </resources>

@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">Diese oder die vorgeschlagene Quittung ist nicht mehr verfügbar.</string>
     <string name="hestia_receipt_evidence_changed">Der Vorschlag hat sich geändert oder die Quittung wurde bereits angehängt.</string>
     <string name="hestia_receipt_evidence_rejected">Die Quittung konnte nicht als Nachweis angehängt werden.</string>
-    <string name="hestia_receipt_evidence_rate_limited">Zu viele Belege, versuche es in einer Minute erneut</string>
+    <string name="hestia_receipt_rate_limited">Zu viele Belege, versuche es in einer Minute erneut</string>
 </resources>

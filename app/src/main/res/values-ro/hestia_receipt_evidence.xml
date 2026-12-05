@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">Acest bon sau bonul sugerat nu mai este disponibil.</string>
     <string name="hestia_receipt_evidence_changed">Sugestia s-a schimbat sau bonul a fost deja atașat.</string>
     <string name="hestia_receipt_evidence_rejected">Bonul nu a putut fi atașat ca dovadă.</string>
-    <string name="hestia_receipt_evidence_rate_limited">Prea multe bonuri, încearcă din nou peste un minut</string>
+    <string name="hestia_receipt_rate_limited">Prea multe bonuri, încearcă din nou peste un minut</string>
 </resources>

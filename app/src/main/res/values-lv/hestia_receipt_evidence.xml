@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">Šis vai ieteiktais čeks vairs nav pieejams.</string>
     <string name="hestia_receipt_evidence_changed">Ieteikums ir mainījies vai čeks jau ir pievienots.</string>
     <string name="hestia_receipt_evidence_rejected">Neizdevās pievienot čeku kā pierādījumu.</string>
-    <string name="hestia_receipt_evidence_rate_limited">Pārāk daudz čeku, mēģiniet vēlreiz pēc minūtes</string>
+    <string name="hestia_receipt_rate_limited">Pārāk daudz čeku, mēģiniet vēlreiz pēc minūtes</string>
 </resources>

@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">這張收據或建議連結的收據已無法使用。</string>
     <string name="hestia_receipt_evidence_changed">附加建議已變更，或收據已附加。</string>
     <string name="hestia_receipt_evidence_rejected">無法將收據附加為佐證。</string>
-    <string name="hestia_receipt_evidence_rate_limited">收據過多，請在一分鐘後再試一次</string>
+    <string name="hestia_receipt_rate_limited">收據過多，請在一分鐘後再試一次</string>
 </resources>

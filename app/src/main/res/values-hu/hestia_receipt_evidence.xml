@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">Ez a nyugta vagy a javasolt nyugta már nem érhető el.</string>
     <string name="hestia_receipt_evidence_changed">A javaslat megváltozott, vagy a nyugtát már csatolták.</string>
     <string name="hestia_receipt_evidence_rejected">A nyugtát nem sikerült bizonylatként csatolni.</string>
-    <string name="hestia_receipt_evidence_rate_limited">Túl sok nyugta, próbáld újra egy perc múlva</string>
+    <string name="hestia_receipt_rate_limited">Túl sok nyugta, próbáld újra egy perc múlva</string>
 </resources>

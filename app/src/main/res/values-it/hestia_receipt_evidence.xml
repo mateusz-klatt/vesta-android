@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">Questa ricevuta o quella suggerita non è più disponibile.</string>
     <string name="hestia_receipt_evidence_changed">Il suggerimento è cambiato o la ricevuta è già stata allegata.</string>
     <string name="hestia_receipt_evidence_rejected">Non è stato possibile allegare la ricevuta come giustificativo.</string>
-    <string name="hestia_receipt_evidence_rate_limited">Troppi scontrini, riprova tra un minuto</string>
+    <string name="hestia_receipt_rate_limited">Troppi scontrini, riprova tra un minuto</string>
 </resources>

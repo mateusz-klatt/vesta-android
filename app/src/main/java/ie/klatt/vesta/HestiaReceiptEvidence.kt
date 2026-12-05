@@ -82,8 +82,6 @@ internal fun HestiaReceiptInboxFailureKind.evidenceRefusal(@StringRes otherwise:
             refusal(R.string.hestia_receipt_evidence_changed, refreshes = true)
         HestiaReceiptInboxFailureKind.EvidenceConflict ->
             refusal(R.string.hestia_receipt_evidence_rejected, withdraws = true, refreshes = true)
-        // Attach shares the device's 30-a-minute receipt limit from 0.74.0; iOS names the minute.
-        HestiaReceiptInboxFailureKind.RateLimited -> refusal(R.string.hestia_receipt_evidence_rate_limited)
         HestiaReceiptInboxFailureKind.Rejected, HestiaReceiptInboxFailureKind.UnsupportedContract ->
             refusal(R.string.hestia_receipt_evidence_rejected, withdraws = true)
         else -> refusal(otherwise)

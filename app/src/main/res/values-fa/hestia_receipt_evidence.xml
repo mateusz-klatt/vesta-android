@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">این رسید یا رسید پیشنهادی دیگر در دسترس نیست.</string>
     <string name="hestia_receipt_evidence_changed">پیشنهاد پیوست تغییر کرده یا رسید قبلاً پیوست شده است.</string>
     <string name="hestia_receipt_evidence_rejected">پیوست کردن رسید به‌عنوان مدرک ممکن نشد.</string>
-    <string name="hestia_receipt_evidence_rate_limited">تعداد رسیدها بیش از حد است، یک دقیقه دیگر دوباره تلاش کنید</string>
+    <string name="hestia_receipt_rate_limited">تعداد رسیدها بیش از حد است، یک دقیقه دیگر دوباره تلاش کنید</string>
 </resources>

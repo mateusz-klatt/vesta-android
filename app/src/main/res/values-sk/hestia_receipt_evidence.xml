@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">Tento alebo navrhovaný bloček už nie je k dispozícii.</string>
     <string name="hestia_receipt_evidence_changed">Návrh sa zmenil alebo už bol bloček priložený.</string>
     <string name="hestia_receipt_evidence_rejected">Účtenku sa nepodarilo pripojiť ako doklad.</string>
-    <string name="hestia_receipt_evidence_rate_limited">Priveľa účteniek, skúste to znova o minútu</string>
+    <string name="hestia_receipt_rate_limited">Priveľa účteniek, skúste to znova o minútu</string>
 </resources>

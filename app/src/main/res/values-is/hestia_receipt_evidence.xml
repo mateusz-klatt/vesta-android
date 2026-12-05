@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">Þessi kvittun eða kvittunin sem var stungið upp á er ekki lengur tiltæk.</string>
     <string name="hestia_receipt_evidence_changed">Tillagan hefur breyst eða kvittunin hefur þegar verið hengd við.</string>
     <string name="hestia_receipt_evidence_rejected">Ekki tókst að hengja kvittunina við sem fylgiskjal.</string>
-    <string name="hestia_receipt_evidence_rate_limited">Of margar kvittanir, reyndu aftur eftir mínútu</string>
+    <string name="hestia_receipt_rate_limited">Of margar kvittanir, reyndu aftur eftir mínútu</string>
 </resources>

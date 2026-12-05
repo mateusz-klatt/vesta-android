@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">Tämä kuitti tai ehdotettu kuitti ei ole enää saatavilla.</string>
     <string name="hestia_receipt_evidence_changed">Ehdotus on muuttunut tai kuitti on jo liitetty.</string>
     <string name="hestia_receipt_evidence_rejected">Kuittia ei voitu liittää tositteeksi.</string>
-    <string name="hestia_receipt_evidence_rate_limited">Liikaa kuitteja, yritä uudelleen minuutin kuluttua</string>
+    <string name="hestia_receipt_rate_limited">Liikaa kuitteja, yritä uudelleen minuutin kuluttua</string>
 </resources>

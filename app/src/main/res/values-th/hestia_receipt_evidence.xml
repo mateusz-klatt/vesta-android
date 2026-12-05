@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">ใบเสร็จนี้หรือใบเสร็จที่แนะนำไม่พร้อมใช้งานแล้ว</string>
     <string name="hestia_receipt_evidence_changed">คำแนะนำเปลี่ยนไปหรือได้แนบใบเสร็จนี้แล้ว</string>
     <string name="hestia_receipt_evidence_rejected">ไม่สามารถแนบใบเสร็จเป็นหลักฐานได้</string>
-    <string name="hestia_receipt_evidence_rate_limited">ใบเสร็จมากเกินไป ลองอีกครั้งในอีกหนึ่งนาที</string>
+    <string name="hestia_receipt_rate_limited">ใบเสร็จมากเกินไป ลองอีกครั้งในอีกหนึ่งนาที</string>
 </resources>

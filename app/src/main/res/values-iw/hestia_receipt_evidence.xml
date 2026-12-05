@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">הקבלה הזו או הקבלה המוצעת אינן זמינות עוד.</string>
     <string name="hestia_receipt_evidence_changed">ההצעה השתנתה או שהקבלה כבר צורפה.</string>
     <string name="hestia_receipt_evidence_rejected">לא ניתן היה לצרף את הקבלה כאסמכתה.</string>
-    <string name="hestia_receipt_evidence_rate_limited">יותר מדי קבלות, נסה שוב בעוד דקה</string>
+    <string name="hestia_receipt_rate_limited">יותר מדי קבלות, נסה שוב בעוד דקה</string>
 </resources>

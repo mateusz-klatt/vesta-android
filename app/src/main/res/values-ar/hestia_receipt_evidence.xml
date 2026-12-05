@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">لم يعد هذا الإيصال أو الإيصال المقترح متاحًا.</string>
     <string name="hestia_receipt_evidence_changed">تغيّر اقتراح إرفاق الإثبات أو سبق إرفاق الإيصال.</string>
     <string name="hestia_receipt_evidence_rejected">تعذّر إرفاق الإيصال كمستند إثبات.</string>
-    <string name="hestia_receipt_evidence_rate_limited">إيصالات كثيرة جدًا، حاول مرة أخرى بعد دقيقة</string>
+    <string name="hestia_receipt_rate_limited">إيصالات كثيرة جدًا، حاول مرة أخرى بعد دقيقة</string>
 </resources>

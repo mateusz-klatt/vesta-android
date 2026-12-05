@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">Այս կամ առաջարկվող անդորրագիրն այլևս հասանելի չէ։</string>
     <string name="hestia_receipt_evidence_changed">Առաջարկը փոխվել է, կամ անդորրագիրն արդեն կցվել է։</string>
     <string name="hestia_receipt_evidence_rejected">Չհաջողվեց կտրոնը կցել որպես ապացույց։</string>
-    <string name="hestia_receipt_evidence_rate_limited">Չափազանց շատ անդորրագրեր, կրկին փորձեք մեկ րոպեից</string>
+    <string name="hestia_receipt_rate_limited">Չափազանց շատ անդորրագրեր, կրկին փորձեք մեկ րոպեից</string>
 </resources>

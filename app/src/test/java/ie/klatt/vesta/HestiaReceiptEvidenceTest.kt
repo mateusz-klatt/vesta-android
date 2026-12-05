@@ -18,6 +18,7 @@ import ie.klatt.vesta.ReceiptReviewFixtures.scope
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonArray
@@ -213,7 +214,6 @@ class HestiaReceiptEvidenceTest {
             assertEquals(listOf(R.string.hestia_receipt_evidence_rejected, false, true, false), of(rejected))
         }
         assertEquals(listOf(R.string.hestia_network_unavailable, false, false, false), of(HestiaReceiptInboxFailureKind.Network))
-        assertEquals(listOf(R.string.hestia_receipt_evidence_rate_limited, false, false, false), of(HestiaReceiptInboxFailureKind.RateLimited))
 
         val named = HestiaReceiptEvidenceSuggestion(FirstId, 3, Target)
         assertEquals("Fixture gateway", named.merchant)
@@ -347,18 +347,30 @@ class HestiaReceiptEvidenceTest {
         runCurrent()
         assertEquals(listOf("0.74.0", "0.70.0", "0.70.0"), unsupported.details().map { it.contractVersion })
 
-        for (refusal in listOf(HestiaResponse(403), HestiaResponse(429))) {
-            val routes = EvidenceRoutes(evidence = { refusal })
-            val refused = Harness(this, routes)
-            assertNotNull(refused.openFirst().detail)
-            assertEquals(0, refused.denials)
-            assertEquals(listOf("0.74.0", "0.70.0"), routes.details().map { it.contractVersion })
-            // A refusal or the shared rate limit never downgrades the contract: the next read asks 0.74.0 again.
-            refused.store.backToInbox()
-            refused.store.select(FirstId)
-            runCurrent()
-            assertEquals(listOf("0.74.0", "0.70.0", "0.74.0", "0.70.0"), routes.details().map { it.contractVersion })
-        }
+        // A 403 reads the ordinary detail without candidates: Hestia refuses the evidence read only
+        // without the match grant, and no candidate the evidence contract replaced may come back.
+        val forbiddenRoutes = EvidenceRoutes(evidence = { HestiaResponse(403) }, ordinary = { evidenceReply(target = null, candidates = Candidates) })
+        val refused = Harness(this, forbiddenRoutes)
+        val shown = refused.openFirst()
+        assertNotNull(shown.detail)
+        assertTrue(shown.candidates.isEmpty())
+        assertEquals(0, refused.denials)
+        assertEquals(listOf("0.74.0", "0.70.0"), forbiddenRoutes.details().map { it.contractVersion })
+        refused.store.backToInbox()
+        refused.store.select(FirstId)
+        runCurrent()
+        assertEquals(listOf("0.74.0", "0.70.0", "0.74.0", "0.70.0"), forbiddenRoutes.details().map { it.contractVersion })
+
+        // A 429 never downgrades: it shows the rate limit, and Try again asks 0.74.0 again.
+        val limited = EvidenceRoutes(evidence = { HestiaResponse(429, """{"error":"device_token_rate_limited"}""") })
+        val throttled = Harness(this, limited)
+        assertEquals(HestiaReceiptInboxContent.Failed(R.string.hestia_receipt_rate_limited), throttled.openFirst().failure)
+        assertNull(throttled.selection.detail)
+        limited.evidence = { evidenceReply() }
+        throttled.store.select(FirstId)
+        runCurrent()
+        assertNotNull(throttled.selection.offeredEvidence)
+        assertEquals(listOf("0.74.0", "0.74.0", "0.60.0"), limited.details().map { it.contractVersion })
 
         val unavailable = Harness(this, EvidenceRoutes(evidence = { HestiaResponse(503) }))
         assertNotNull(unavailable.openFirst().failure)
@@ -377,6 +389,7 @@ class HestiaReceiptEvidenceTest {
         val routes = EvidenceRoutes(attach = mutableListOf(HestiaResponse(409, """{"error":"budget_receipt_conflict"}""")))
         val harness = Harness(this, routes)
         harness.openFirst()
+        routes.evidence = { evidenceReply(target = null) }
         harness.attach()
 
         assertEquals(HestiaReceiptEvidenceState.Failed(R.string.hestia_receipt_evidence_changed, retries = true), harness.ui.evidence)
@@ -385,14 +398,15 @@ class HestiaReceiptEvidenceTest {
         assertFalse(refreshed.saving)
         assertFalse(refreshed.reloading)
         assertTrue(refreshed.canSave)
-        assertEquals(listOf("0.74.0", "0.60.0", "0.70.0"), routes.details().map { it.contractVersion })
+        // The refresh reads the contract the receipt was opened with.
+        assertEquals(listOf("0.74.0", "0.60.0", "0.74.0"), routes.details().map { it.contractVersion })
         assertEquals(2, routes.requests.count { it.path == ListPath })
 
         // A failed refresh keeps the stale receipt, and Save waits for Try again.
         val unread = EvidenceRoutes(attach = mutableListOf(HestiaResponse(409, """{"error":"budget_receipt_stale_source"}""")))
         val blocked = Harness(this, unread)
         blocked.openFirst()
-        unread.ordinary = { HestiaResponse(503) }
+        unread.evidence = { HestiaResponse(503) }
         blocked.attach()
         val stale = blocked.selection
         assertEquals(true, stale.issue?.blocksSave)
@@ -403,7 +417,7 @@ class HestiaReceiptEvidenceTest {
         val gone = EvidenceRoutes(attach = mutableListOf(HestiaResponse(409, """{"error":"budget_receipt_conflict"}""")))
         val leaving = Harness(this, gone)
         leaving.openFirst()
-        gone.ordinary = { HestiaResponse(404, """{"error":"budget_receipt_not_found"}""") }
+        gone.evidence = { HestiaResponse(404, """{"error":"budget_receipt_not_found"}""") }
         leaving.attach()
         assertNull(leaving.ui.selection)
         assertEquals(R.string.hestia_receipt_inbox_rejected, leaving.ui.notice)
@@ -412,7 +426,7 @@ class HestiaReceiptEvidenceTest {
         val deniedRefresh = EvidenceRoutes(attach = mutableListOf(HestiaResponse(409)))
         val denied = Harness(this, deniedRefresh)
         denied.openFirst()
-        deniedRefresh.ordinary = { HestiaResponse(401) }
+        deniedRefresh.evidence = { HestiaResponse(401) }
         denied.attach()
         assertEquals(1, denied.denials)
     }
@@ -521,6 +535,79 @@ class HestiaReceiptEvidenceTest {
         assertFalse(leaving.store.isSaving())
     }
 
+    @Test
+    fun aReceiptOpenedBeforeTheFeaturesProbeAnswersIsReadOnTheEvidenceContract() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val routes = EvidenceRoutes(featuresGate = gate)
+        val harness = Harness(this, routes)
+        harness.store.open()
+        runCurrent()
+        harness.store.select(FirstId)
+        runCurrent()
+        assertTrue(routes.details().isEmpty())
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("0.74.0", "0.60.0"), routes.details().map { it.contractVersion })
+        assertNotNull(harness.selection.offeredEvidence)
+    }
+
+    @Test
+    fun theNotFoundRecheckOfAPickedTransactionReadsTheEvidenceContract() = runTest {
+        val routes = EvidenceRoutes(
+            search = mutableListOf(ReceiptTransactionFixtures.page(listOf(ReceiptTransactionFixtures.row(1)), null)),
+            confirm = mutableListOf(HestiaResponse(404, """{"error":"budget_receipt_not_found"}""")),
+        )
+        val harness = Harness(this, routes)
+        harness.openFirst()
+        harness.store.openPicker()
+        harness.store.searchTransactions(HestiaReceiptTransactionQuery("fixture"))
+        advanceTimeBy(1_000)
+        runCurrent()
+        val loaded = requireNotNull(harness.ui.picker).results as HestiaReceiptPickerResults.Loaded
+        harness.store.pickTransaction(loaded.transactions.first())
+        runCurrent()
+        assertEquals(listOf("0.74.0", "0.60.0", "0.74.0", "0.60.0"), routes.details().map { it.contractVersion })
+        assertEquals(HestiaReceiptPickerRefusal.of(HestiaReceiptInboxFailureKind.LinkStale), harness.ui.picker?.refusal)
+
+        // A changed receipt replaces what is shown, keeping the evidence the re-check offered.
+        val changed = EvidenceRoutes(
+            search = mutableListOf(ReceiptTransactionFixtures.page(listOf(ReceiptTransactionFixtures.row(1)), null)),
+            confirm = mutableListOf(HestiaResponse(404, """{"error":"budget_receipt_not_found"}""")),
+        )
+        val replaced = Harness(this, changed)
+        replaced.openFirst()
+        changed.evidence = { evidenceReply(receipt = receiptJson(version = 5)) }
+        replaced.store.openPicker()
+        replaced.store.searchTransactions(HestiaReceiptTransactionQuery("fixture"))
+        advanceTimeBy(1_000)
+        runCurrent()
+        replaced.store.pickTransaction((requireNotNull(replaced.ui.picker).results as HestiaReceiptPickerResults.Loaded).transactions.first())
+        runCurrent()
+        assertNull(replaced.ui.picker)
+        assertEquals(5, replaced.selection.detail?.summary?.version)
+        assertEquals(5, replaced.selection.offeredEvidence?.sourceVersion)
+    }
+
+    @Test
+    fun aLateRefusalAfterBackShowsOverTheQueue() = runTest {
+        for ((reply, message) in listOf(
+            HestiaResponse(403) to R.string.hestia_receipt_evidence_forbidden,
+            HestiaResponse(429, """{"error":"device_token_rate_limited"}""") to R.string.hestia_receipt_rate_limited,
+        )) {
+            val gate = CompletableDeferred<Unit>()
+            val harness = Harness(this, EvidenceRoutes(attach = mutableListOf(reply), attachGate = gate))
+            harness.openFirst()
+            harness.store.requestEvidence()
+            harness.store.attachEvidence()
+            runCurrent()
+            harness.store.backToInbox()
+            gate.complete(Unit)
+            runCurrent()
+            assertEquals(message, harness.ui.notice)
+            assertEquals(0, harness.denials)
+        }
+    }
+
     private suspend fun failureOf(block: suspend () -> Unit): HestiaReceiptInboxFailureKind? = try {
         block()
         fail("Expected a failure")
@@ -542,6 +629,9 @@ class HestiaReceiptEvidenceTest {
         private val attachGate: CompletableDeferred<Unit>? = null,
         private val listed: MutableList<HestiaResponse> = mutableListOf(),
         private val features: HestiaResponse = Advertised,
+        private val featuresGate: CompletableDeferred<Unit>? = null,
+        val search: MutableList<HestiaResponse> = mutableListOf(),
+        val confirm: MutableList<HestiaResponse> = mutableListOf(),
     ) : HestiaTransport {
         val requests = mutableListOf<HestiaRequest>()
         var onEvidence: () -> Unit = {}
@@ -553,7 +643,12 @@ class HestiaReceiptEvidenceTest {
         override suspend fun execute(request: HestiaRequest): HestiaResponse {
             requests += request
             return when (request.path) {
-                FeaturesPath -> features
+                FeaturesPath -> {
+                    featuresGate?.await()
+                    features
+                }
+                HestiaReceiptTransactionSearchPath -> search.removeAt(0)
+                ReceiptReviewFixtures.ConfirmPath -> confirm.removeAt(0)
                 ListPath -> if (listed.isEmpty()) listReply(FirstId) else listed.removeAt(0)
                 AttachPath -> {
                     attachGate?.await()

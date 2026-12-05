@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">Este recibo ou o recibo sugerido não está mais disponível.</string>
     <string name="hestia_receipt_evidence_changed">A sugestão mudou ou o recibo já foi anexado.</string>
     <string name="hestia_receipt_evidence_rejected">Não foi possível anexar o recibo como comprovante.</string>
-    <string name="hestia_receipt_evidence_rate_limited">Recibos demais, tente novamente em um minuto</string>
+    <string name="hestia_receipt_rate_limited">Recibos demais, tente novamente em um minuto</string>
 </resources>

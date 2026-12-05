@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">Ten paragon lub sugerowany paragon nie jest już dostępny.</string>
     <string name="hestia_receipt_evidence_changed">Propozycja dołączenia się zmieniła lub paragon został już dołączony.</string>
     <string name="hestia_receipt_evidence_rejected">Nie udało się dołączyć paragonu jako dowodu.</string>
-    <string name="hestia_receipt_evidence_rate_limited">Za dużo paragonów. Spróbuj ponownie za minutę.</string>
+    <string name="hestia_receipt_rate_limited">Za dużo paragonów. Spróbuj ponownie za minutę.</string>
 </resources>

@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">Этот или предложенный чек больше недоступен.</string>
     <string name="hestia_receipt_evidence_changed">Предложение изменилось или чек уже приложен.</string>
     <string name="hestia_receipt_evidence_rejected">Не удалось прикрепить чек как подтверждение.</string>
-    <string name="hestia_receipt_evidence_rate_limited">Слишком много чеков, повторите попытку через минуту</string>
+    <string name="hestia_receipt_rate_limited">Слишком много чеков, повторите попытку через минуту</string>
 </resources>

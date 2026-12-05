@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">Ovaj račun ili predloženi račun više nije dostupan.</string>
     <string name="hestia_receipt_evidence_changed">Prijedlog se promijenio ili je račun već priložen.</string>
     <string name="hestia_receipt_evidence_rejected">Račun nije bilo moguće priložiti kao dokaz.</string>
-    <string name="hestia_receipt_evidence_rate_limited">Previše računa, pokušaj ponovo za minutu</string>
+    <string name="hestia_receipt_rate_limited">Previše računa, pokušaj ponovo za minutu</string>
 </resources>

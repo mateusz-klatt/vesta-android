@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">이 영수증이나 추천 영수증을 더 이상 사용할 수 없습니다.</string>
     <string name="hestia_receipt_evidence_changed">첨부 대상이 변경되었거나 영수증이 이미 첨부되었습니다.</string>
     <string name="hestia_receipt_evidence_rejected">영수증을 증빙으로 첨부하지 못했습니다.</string>
-    <string name="hestia_receipt_evidence_rate_limited">영수증이 너무 많으니, 1분 후 다시 시도하십시오</string>
+    <string name="hestia_receipt_rate_limited">영수증이 너무 많으니, 1분 후 다시 시도하십시오</string>
 </resources>

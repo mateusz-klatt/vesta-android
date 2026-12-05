@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">This receipt or suggested target is no longer available.</string>
     <string name="hestia_receipt_evidence_changed">This evidence suggestion changed or the receipt was already attached.</string>
     <string name="hestia_receipt_evidence_rejected">This receipt could not be attached as payment evidence.</string>
-    <string name="hestia_receipt_evidence_rate_limited">Too many receipts, try again in a minute</string>
+    <string name="hestia_receipt_rate_limited">Too many receipts, try again in a minute</string>
 </resources>

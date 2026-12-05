@@ -428,7 +428,7 @@ class HestiaReceiptTransactionPickerStoreTest {
         settle()
         val transient = requireNotNull(harness.ui.picker)
         assertFalse(transient.restartsSearch)
-        assertEquals(R.string.hestia_invalid_response, transient.pageFailure)
+        assertEquals(R.string.hestia_receipt_rate_limited, transient.pageFailure)
         harness.store.retrySearch()
         settle()
         val cursors = harness.searches().map { (json(requireNotNull(it.body)) as JsonObject)["cursor"] }

@@ -259,7 +259,7 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
             HestiaRequest(
                 origin = scope.origin,
                 method = "POST",
-                path = AttachEvidencePath,
+                path = HestiaReceiptAttachEvidencePath,
                 bearerToken = scope.deviceBearer,
                 body = body.toString(),
                 contractVersion = EvidenceContract,
@@ -460,7 +460,7 @@ private const val ReceiptListPath = "/api/budget/receipts/list"
 private const val ReceiptDetailPath = "/api/budget/receipts/detail"
 private const val ReceiptConfirmPath = "/api/budget/receipts/confirm"
 private const val FeaturesPath = "/api/auth/features"
-private const val AttachEvidencePath = "/api/budget/receipts/attach-evidence"
+internal const val HestiaReceiptAttachEvidencePath = "/api/budget/receipts/attach-evidence"
 private const val EvidenceContract = "0.74.0"
 private const val ReceiptEdit = "budget.receipts.edit"
 

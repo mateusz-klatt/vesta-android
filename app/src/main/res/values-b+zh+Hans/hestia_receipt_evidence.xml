@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">这张小票或建议关联的小票已不可用。</string>
     <string name="hestia_receipt_evidence_changed">附加建议已变更，或小票已附加。</string>
     <string name="hestia_receipt_evidence_rejected">无法将收据附加为凭证。</string>
-    <string name="hestia_receipt_evidence_rate_limited">收据过多，请在一分钟后重试</string>
+    <string name="hestia_receipt_rate_limited">收据过多，请在一分钟后重试</string>
 </resources>

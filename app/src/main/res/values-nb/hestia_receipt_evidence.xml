@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">Denne kvitteringen eller den foreslåtte kvitteringen er ikke lenger tilgjengelig.</string>
     <string name="hestia_receipt_evidence_changed">Forslaget er endret, eller kvitteringen er allerede lagt ved.</string>
     <string name="hestia_receipt_evidence_rejected">Kvitteringen kunne ikke legges ved som dokumentasjon.</string>
-    <string name="hestia_receipt_evidence_rate_limited">For mange kvitteringer, prøv igjen om et minutt</string>
+    <string name="hestia_receipt_rate_limited">For mange kvitteringer, prøv igjen om et minutt</string>
 </resources>

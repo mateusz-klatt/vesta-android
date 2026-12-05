@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">Kjo faturë ose fatura e sugjeruar nuk është më e disponueshme.</string>
     <string name="hestia_receipt_evidence_changed">Sugjerimi ndryshoi ose fatura është bashkëngjitur tashmë.</string>
     <string name="hestia_receipt_evidence_rejected">Kuponi nuk mund të bashkëngjitej si provë.</string>
-    <string name="hestia_receipt_evidence_rate_limited">Shumë fatura, provo përsëri pas një minute</string>
+    <string name="hestia_receipt_rate_limited">Shumë fatura, provo përsëri pas një minute</string>
 </resources>

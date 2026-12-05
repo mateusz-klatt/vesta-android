@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">Ce reçu ou le reçu suggéré n’est plus disponible.</string>
     <string name="hestia_receipt_evidence_changed">La suggestion a changé ou le reçu a déjà été joint.</string>
     <string name="hestia_receipt_evidence_rejected">Le reçu n’a pas pu être joint comme justificatif.</string>
-    <string name="hestia_receipt_evidence_rate_limited">Trop de tickets, réessayez dans une minute</string>
+    <string name="hestia_receipt_rate_limited">Trop de tickets, réessayez dans une minute</string>
 </resources>

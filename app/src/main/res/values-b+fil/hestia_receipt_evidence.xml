@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">Hindi na available ang resibong ito o ang iminungkahing resibo.</string>
     <string name="hestia_receipt_evidence_changed">Nagbago ang mungkahi o nailakip na ang resibo.</string>
     <string name="hestia_receipt_evidence_rejected">Hindi mailakip ang resibo bilang katibayan.</string>
-    <string name="hestia_receipt_evidence_rate_limited">Masyadong maraming resibo, subukan ulit pagkalipas ng isang minuto</string>
+    <string name="hestia_receipt_rate_limited">Masyadong maraming resibo, subukan ulit pagkalipas ng isang minuto</string>
 </resources>

@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">Šis arba siūlomas kvitas nebepasiekiamas.</string>
     <string name="hestia_receipt_evidence_changed">Pasiūlymas pasikeitė arba kvitas jau pridėtas.</string>
     <string name="hestia_receipt_evidence_rejected">Nepavyko pridėti kvito kaip įrodymo.</string>
-    <string name="hestia_receipt_evidence_rate_limited">Per daug kvitų, bandykite dar kartą po minutės</string>
+    <string name="hestia_receipt_rate_limited">Per daug kvitų, bandykite dar kartą po minutės</string>
 </resources>

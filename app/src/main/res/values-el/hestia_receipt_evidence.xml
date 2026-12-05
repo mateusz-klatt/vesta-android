@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">Αυτή η απόδειξη ή η προτεινόμενη απόδειξη δεν είναι πλέον διαθέσιμη.</string>
     <string name="hestia_receipt_evidence_changed">Η πρόταση άλλαξε ή η απόδειξη έχει ήδη επισυναφθεί.</string>
     <string name="hestia_receipt_evidence_rejected">Δεν ήταν δυνατή η επισύναψη της απόδειξης ως αποδεικτικού.</string>
-    <string name="hestia_receipt_evidence_rate_limited">Πάρα πολλές αποδείξεις, δοκιμάστε ξανά σε ένα λεπτό</string>
+    <string name="hestia_receipt_rate_limited">Πάρα πολλές αποδείξεις, δοκιμάστε ξανά σε ένα λεπτό</string>
 </resources>

@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">Bu fiş veya önerilen fiş artık kullanılamıyor.</string>
     <string name="hestia_receipt_evidence_changed">Öneri değişti veya fiş zaten eklendi.</string>
     <string name="hestia_receipt_evidence_rejected">Fiş kanıt olarak eklenemedi.</string>
-    <string name="hestia_receipt_evidence_rate_limited">Çok fazla fiş var, bir dakika sonra tekrar deneyin</string>
+    <string name="hestia_receipt_rate_limited">Çok fazla fiş var, bir dakika sonra tekrar deneyin</string>
 </resources>

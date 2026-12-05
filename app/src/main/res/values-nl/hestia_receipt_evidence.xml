@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">Deze bon of de voorgestelde bon is niet meer beschikbaar.</string>
     <string name="hestia_receipt_evidence_changed">Het voorstel is gewijzigd of de bon is al toegevoegd.</string>
     <string name="hestia_receipt_evidence_rejected">De bon kon niet als bewijs worden toegevoegd.</string>
-    <string name="hestia_receipt_evidence_rate_limited">Te veel bonnen, probeer het over een minuut opnieuw</string>
+    <string name="hestia_receipt_rate_limited">Te veel bonnen, probeer het over een minuut opnieuw</string>
 </resources>

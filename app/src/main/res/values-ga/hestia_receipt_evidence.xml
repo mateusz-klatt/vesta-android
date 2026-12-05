@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">Níl an admháil seo nó an admháil mholta ar fáil a thuilleadh.</string>
     <string name="hestia_receipt_evidence_changed">Tá an moladh athraithe nó tá an admháil ceangailte cheana féin.</string>
     <string name="hestia_receipt_evidence_rejected">Níorbh fhéidir an admháil a cheangal mar fhianaise.</string>
-    <string name="hestia_receipt_evidence_rate_limited">An iomarca admhálacha, bain triail eile as i gceann nóiméid</string>
+    <string name="hestia_receipt_rate_limited">An iomarca admhálacha, bain triail eile as i gceann nóiméid</string>
 </resources>

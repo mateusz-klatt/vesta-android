@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">Struk ini atau struk yang disarankan sudah tidak tersedia.</string>
     <string name="hestia_receipt_evidence_changed">Saran telah berubah atau struk sudah dilampirkan.</string>
     <string name="hestia_receipt_evidence_rejected">Struk tidak dapat dilampirkan sebagai bukti.</string>
-    <string name="hestia_receipt_evidence_rate_limited">Terlalu banyak struk, coba lagi dalam satu menit</string>
+    <string name="hestia_receipt_rate_limited">Terlalu banyak struk, coba lagi dalam satu menit</string>
 </resources>

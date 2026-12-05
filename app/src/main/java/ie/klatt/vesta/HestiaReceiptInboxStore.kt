@@ -316,11 +316,13 @@ internal class HestiaReceiptInboxStore(
         present: () -> Unit,
         unknown: (HestiaReceiptInboxFailureKind) -> Unit,
     ) {
+        val listed = mutableUi.value?.selection?.summary?.takeIf { it.id == id } ?: return
         try {
-            val fresh = api.detail(opened.scope, id) { isCurrent(opened) && selected(id) }
+            // The re-check reads the contract the receipt was opened with, so no suppressed candidate returns.
+            val fresh = readSelection(opened, listed)
             val shown = mutableUi.value?.selection?.detail?.summary
-            if (shown != null && fresh.summary.version == shown.version &&
-                fresh.summary.isEditableInReview == shown.isEditableInReview
+            if (shown != null && fresh.detail.summary.version == shown.version &&
+                fresh.detail.summary.isEditableInReview == shown.isEditableInReview
             ) {
                 present()
             } else {
@@ -337,13 +339,13 @@ internal class HestiaReceiptInboxStore(
     }
 
     /** Shows a receipt Hestia changed, closing the picker, as a reload after a conflict would. */
-    private fun replaceDetail(opened: Active, id: String, fresh: HestiaReceiptInboxDetail) {
+    private fun replaceDetail(opened: Active, id: String, fresh: SelectionRead) {
         cancelSearch()
         val canMatch = canMatch(opened)
         update(opened) { it.copy(showsMatching = canMatch, picker = null) }
         updateSelection(opened, id) {
-            HestiaReceiptInboxSelection(it.summary).withDetail(fresh, canMatch)
-                .copy(issue = HestiaReceiptInboxIssue(R.string.hestia_submission_changed))
+            HestiaReceiptInboxSelection(it.summary).withDetail(fresh.detail, canMatch)
+                .copy(issue = HestiaReceiptInboxIssue(R.string.hestia_submission_changed), evidenceSuggestion = fresh.suggestion)
         }
     }
 
@@ -505,7 +507,11 @@ internal class HestiaReceiptInboxStore(
             } catch (failure: HestiaReceiptInboxFailure) {
                 if (failure.kind != HestiaReceiptInboxFailureKind.Forbidden && handleDenial(opened, failure)) return@launch
                 val refusal = failure.kind.evidenceRefusal(failure.kind.toUi().message)
-                update(opened) { it.copy(evidence = refusal.state) }
+                // Like a refused Save, a refusal after Back shows over the queue.
+                update(opened) {
+                    if (it.selection?.summary?.id == id) it.copy(evidence = refusal.state)
+                    else it.copy(evidence = refusal.state, notice = refusal.state.message)
+                }
                 updateSelection(opened, id) {
                     val withdrawn = refusal.withdraws || refusal.refreshes
                     it.copy(evidenceSuggestion = it.evidenceSuggestion.takeUnless { withdrawn }, reloading = refusal.refreshes)
@@ -544,13 +550,19 @@ internal class HestiaReceiptInboxStore(
         return true
     }
 
-    /** The receipt Hestia found changed is read again without evidence, so Save waits for its version. */
+    /**
+     * The receipt Hestia found changed is read again on the contract it was opened with, so Save waits
+     * for its version and no candidate the evidence contract suppressed comes back.
+     */
     private suspend fun refreshAfterEvidence(opened: Active, id: String) {
+        val listed = mutableUi.value?.selection?.summary?.takeIf { it.id == id } ?: return
         try {
-            val fresh = api.detail(opened.scope, id) { isCurrent(opened) && selected(id) }
+            val fresh = readSelection(opened, listed)
             val canMatch = canMatch(opened)
             update(opened) { it.copy(showsMatching = canMatch) }
-            updateSelection(opened, id) { HestiaReceiptInboxSelection(it.summary).withDetail(fresh, canMatch) }
+            updateSelection(opened, id) {
+                HestiaReceiptInboxSelection(it.summary).withDetail(fresh.detail, canMatch).copy(evidenceSuggestion = fresh.suggestion)
+            }
         } catch (failure: HestiaReceiptInboxFailure) {
             when {
                 handleDenial(opened, failure) -> Unit
@@ -572,10 +584,14 @@ internal class HestiaReceiptInboxStore(
     }
 
     /**
-     * Reads the selected receipt, on the evidence contract when Hestia offers it, like iOS. A refused
-     * evidence read falls back to the ordinary one; an unsupported contract is not asked again.
+     * Reads the selected receipt, on the evidence contract when Hestia offers it, like iOS. It waits for
+     * the features probe, as iOS knows Hestia's features before a receipt opens. Only a refused contract
+     * falls back to the ordinary read for good. A 403 falls back without candidates, as Hestia refuses
+     * the evidence read only without the match grant. A 429 never falls back: the older read would
+     * bypass the shared device limit and could offer a candidate the evidence contract replaced.
      */
     private suspend fun readSelection(opened: Active, listed: HestiaReceiptInboxSummary): SelectionRead {
+        featuresJob?.join()
         val current = { isCurrent(opened) && selected(listed.id) }
         if (listed.isEditableInReview && canUseEvidence(opened)) {
             try {
@@ -584,7 +600,8 @@ internal class HestiaReceiptInboxStore(
             } catch (failure: HestiaReceiptInboxFailure) {
                 when (failure.kind) {
                     HestiaReceiptInboxFailureKind.UnsupportedContract -> opened.evidenceSupported = false
-                    HestiaReceiptInboxFailureKind.Forbidden, HestiaReceiptInboxFailureKind.RateLimited -> Unit
+                    HestiaReceiptInboxFailureKind.Forbidden ->
+                        return SelectionRead(api.detail(opened.scope, listed.id, current).copy(candidates = emptyList()))
                     else -> throw failure
                 }
             }
@@ -753,6 +770,8 @@ private fun HestiaReceiptInboxFailureKind.toUi(): HestiaReceiptInboxContent.Fail
         HestiaReceiptInboxContent.Failed(R.string.hestia_receipt_inbox_rejected, retryable = false)
     HestiaReceiptInboxFailureKind.Unavailable ->
         HestiaReceiptInboxContent.Failed(R.string.hestia_receipt_inbox_unavailable)
+    // iOS's fixed text: Hestia's device limit is per minute.
+    HestiaReceiptInboxFailureKind.RateLimited -> HestiaReceiptInboxContent.Failed(R.string.hestia_receipt_rate_limited)
     HestiaReceiptInboxFailureKind.Redirect -> HestiaReceiptInboxContent.Failed(R.string.hestia_redirect)
     HestiaReceiptInboxFailureKind.Network -> HestiaReceiptInboxContent.Failed(R.string.hestia_network_unavailable)
     else -> HestiaReceiptInboxContent.Failed(R.string.hestia_invalid_response)

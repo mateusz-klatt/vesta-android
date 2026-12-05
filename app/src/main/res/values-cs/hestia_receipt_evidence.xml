@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">Tato nebo navrhovaná účtenka už není k dispozici.</string>
     <string name="hestia_receipt_evidence_changed">Návrh přiřazení se změnil nebo už byla účtenka připojena.</string>
     <string name="hestia_receipt_evidence_rejected">Účtenku se nepodařilo připojit jako doklad.</string>
-    <string name="hestia_receipt_evidence_rate_limited">Příliš mnoho účtenek, zkuste to znovu za minutu</string>
+    <string name="hestia_receipt_rate_limited">Příliš mnoho účtenek, zkuste to znovu za minutu</string>
 </resources>

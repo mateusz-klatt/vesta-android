@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">এই রসিদ বা প্রস্তাবিত রসিদটি আর পাওয়া যাচ্ছে না।</string>
     <string name="hestia_receipt_evidence_changed">প্রমাণ যোগ করার প্রস্তাবটি বদলেছে অথবা রসিদটি আগেই যোগ করা হয়েছে।</string>
     <string name="hestia_receipt_evidence_rejected">রসিদটি প্রমাণ হিসেবে যোগ করা যায়নি।</string>
-    <string name="hestia_receipt_evidence_rate_limited">অনেক বেশি রসিদ, এক মিনিট পরে আবার চেষ্টা করুন</string>
+    <string name="hestia_receipt_rate_limited">অনেক বেশি রসিদ, এক মিনিট পরে আবার চেষ্টা করুন</string>
 </resources>

@@ -10,5 +10,5 @@
     <string name="hestia_receipt_evidence_gone">Biên lai này hoặc biên lai được đề xuất không còn khả dụng.</string>
     <string name="hestia_receipt_evidence_changed">Đề xuất đã thay đổi hoặc biên lai đã được đính kèm.</string>
     <string name="hestia_receipt_evidence_rejected">Không thể đính kèm biên lai làm chứng từ.</string>
-    <string name="hestia_receipt_evidence_rate_limited">Quá nhiều hóa đơn, hãy thử lại sau một phút</string>
+    <string name="hestia_receipt_rate_limited">Quá nhiều hóa đơn, hãy thử lại sau một phút</string>
 </resources>
