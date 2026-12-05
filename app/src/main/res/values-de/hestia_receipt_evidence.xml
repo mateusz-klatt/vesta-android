@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">Vorgeschlagene Quittung</string>
+    <string name="hestia_receipt_evidence_receipt_from">Beleg vom %1$s</string>
+    <string name="hestia_receipt_evidence_attach">Als Nachweis anhängen</string>
+    <string name="hestia_receipt_evidence_confirm_title">Diese Quittung als Zahlungsnachweis anhängen?</string>
+    <string name="hestia_receipt_evidence_attaching">Nachweis wird angehängt…</string>
+    <string name="hestia_receipt_evidence_attached">Die Quittung wurde als Nachweis angehängt.</string>
+    <string name="hestia_receipt_evidence_forbidden">Du hast keine Berechtigung, einen Zahlungsnachweis anzuhängen.</string>
+    <string name="hestia_receipt_evidence_gone">Diese oder die vorgeschlagene Quittung ist nicht mehr verfügbar.</string>
+    <string name="hestia_receipt_evidence_changed">Der Vorschlag hat sich geändert oder die Quittung wurde bereits angehängt.</string>
+    <string name="hestia_receipt_evidence_rejected">Die Quittung konnte nicht als Nachweis angehängt werden.</string>
+    <string name="hestia_receipt_evidence_rate_limited">Zu viele Belege, versuche es in einer Minute erneut</string>
+</resources>

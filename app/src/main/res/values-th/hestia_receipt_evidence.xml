@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">ใบเสร็จที่แนะนำ</string>
+    <string name="hestia_receipt_evidence_receipt_from">ใบเสร็จลงวันที่ %1$s</string>
+    <string name="hestia_receipt_evidence_attach">แนบเป็นหลักฐาน</string>
+    <string name="hestia_receipt_evidence_confirm_title">แนบใบเสร็จนี้เป็นหลักฐานการชำระเงินหรือไม่</string>
+    <string name="hestia_receipt_evidence_attaching">กำลังแนบหลักฐาน…</string>
+    <string name="hestia_receipt_evidence_attached">แนบใบเสร็จเป็นหลักฐานแล้ว</string>
+    <string name="hestia_receipt_evidence_forbidden">คุณไม่มีสิทธิ์แนบหลักฐานการชำระเงิน</string>
+    <string name="hestia_receipt_evidence_gone">ใบเสร็จนี้หรือใบเสร็จที่แนะนำไม่พร้อมใช้งานแล้ว</string>
+    <string name="hestia_receipt_evidence_changed">คำแนะนำเปลี่ยนไปหรือได้แนบใบเสร็จนี้แล้ว</string>
+    <string name="hestia_receipt_evidence_rejected">ไม่สามารถแนบใบเสร็จเป็นหลักฐานได้</string>
+    <string name="hestia_receipt_evidence_rate_limited">ใบเสร็จมากเกินไป ลองอีกครั้งในอีกหนึ่งนาที</string>
+</resources>

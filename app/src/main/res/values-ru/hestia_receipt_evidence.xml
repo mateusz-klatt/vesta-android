@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">Предлагаемый чек</string>
+    <string name="hestia_receipt_evidence_receipt_from">Чек от %1$s</string>
+    <string name="hestia_receipt_evidence_attach">Приложить как подтверждение</string>
+    <string name="hestia_receipt_evidence_confirm_title">Приложить этот чек как подтверждение оплаты?</string>
+    <string name="hestia_receipt_evidence_attaching">Прикрепляется подтверждение…</string>
+    <string name="hestia_receipt_evidence_attached">Чек прикреплён как подтверждение.</string>
+    <string name="hestia_receipt_evidence_forbidden">У вас нет разрешения прикладывать подтверждение оплаты.</string>
+    <string name="hestia_receipt_evidence_gone">Этот или предложенный чек больше недоступен.</string>
+    <string name="hestia_receipt_evidence_changed">Предложение изменилось или чек уже приложен.</string>
+    <string name="hestia_receipt_evidence_rejected">Не удалось прикрепить чек как подтверждение.</string>
+    <string name="hestia_receipt_evidence_rate_limited">Слишком много чеков, повторите попытку через минуту</string>
+</resources>

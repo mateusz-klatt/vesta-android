@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">Προτεινόμενη απόδειξη</string>
+    <string name="hestia_receipt_evidence_receipt_from">Απόδειξη της %1$s</string>
+    <string name="hestia_receipt_evidence_attach">Επισύναψη ως αποδεικτικού</string>
+    <string name="hestia_receipt_evidence_confirm_title">Να επισυναφθεί αυτή η απόδειξη ως αποδεικτικό πληρωμής;</string>
+    <string name="hestia_receipt_evidence_attaching">Επισύναψη αποδεικτικού…</string>
+    <string name="hestia_receipt_evidence_attached">Η απόδειξη επισυνάφθηκε ως αποδεικτικό.</string>
+    <string name="hestia_receipt_evidence_forbidden">Δεν έχετε άδεια να επισυνάψετε αποδεικτικό πληρωμής.</string>
+    <string name="hestia_receipt_evidence_gone">Αυτή η απόδειξη ή η προτεινόμενη απόδειξη δεν είναι πλέον διαθέσιμη.</string>
+    <string name="hestia_receipt_evidence_changed">Η πρόταση άλλαξε ή η απόδειξη έχει ήδη επισυναφθεί.</string>
+    <string name="hestia_receipt_evidence_rejected">Δεν ήταν δυνατή η επισύναψη της απόδειξης ως αποδεικτικού.</string>
+    <string name="hestia_receipt_evidence_rate_limited">Πάρα πολλές αποδείξεις, δοκιμάστε ξανά σε ένα λεπτό</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">Siūlomas kvitas</string>
+    <string name="hestia_receipt_evidence_receipt_from">Kvitas, kurio data %1$s</string>
+    <string name="hestia_receipt_evidence_attach">Pridėti kaip įrodymą</string>
+    <string name="hestia_receipt_evidence_confirm_title">Pridėti šį kvitą kaip mokėjimo įrodymą?</string>
+    <string name="hestia_receipt_evidence_attaching">Pridedamas įrodymas…</string>
+    <string name="hestia_receipt_evidence_attached">Kvitas pridėtas kaip įrodymas.</string>
+    <string name="hestia_receipt_evidence_forbidden">Neturite leidimo pridėti mokėjimo įrodymo.</string>
+    <string name="hestia_receipt_evidence_gone">Šis arba siūlomas kvitas nebepasiekiamas.</string>
+    <string name="hestia_receipt_evidence_changed">Pasiūlymas pasikeitė arba kvitas jau pridėtas.</string>
+    <string name="hestia_receipt_evidence_rejected">Nepavyko pridėti kvito kaip įrodymo.</string>
+    <string name="hestia_receipt_evidence_rate_limited">Per daug kvitų, bandykite dar kartą po minutės</string>
+</resources>

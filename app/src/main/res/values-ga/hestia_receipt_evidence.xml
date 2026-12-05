@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">Admháil mholta</string>
+    <string name="hestia_receipt_evidence_receipt_from">Admháil ó %1$s</string>
+    <string name="hestia_receipt_evidence_attach">Ceangail mar chruthúnas</string>
+    <string name="hestia_receipt_evidence_confirm_title">An bhfuil fonn ort an admháil seo a cheangal mar chruthúnas íocaíochta?</string>
+    <string name="hestia_receipt_evidence_attaching">Fianaise á ceangal…</string>
+    <string name="hestia_receipt_evidence_attached">Ceanglaíodh an admháil mar fhianaise.</string>
+    <string name="hestia_receipt_evidence_forbidden">Níl cead agat cruthúnas íocaíochta a cheangal.</string>
+    <string name="hestia_receipt_evidence_gone">Níl an admháil seo nó an admháil mholta ar fáil a thuilleadh.</string>
+    <string name="hestia_receipt_evidence_changed">Tá an moladh athraithe nó tá an admháil ceangailte cheana féin.</string>
+    <string name="hestia_receipt_evidence_rejected">Níorbh fhéidir an admháil a cheangal mar fhianaise.</string>
+    <string name="hestia_receipt_evidence_rate_limited">An iomarca admhálacha, bain triail eile as i gceann nóiméid</string>
+</resources>

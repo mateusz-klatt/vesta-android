@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">קבלה מוצעת</string>
+    <string name="hestia_receipt_evidence_receipt_from">קבלה מתאריך %1$s</string>
+    <string name="hestia_receipt_evidence_attach">צירוף כאסמכתה</string>
+    <string name="hestia_receipt_evidence_confirm_title">לצרף את הקבלה הזו כאסמכתה לתשלום?</string>
+    <string name="hestia_receipt_evidence_attaching">מצרף אסמכתה…</string>
+    <string name="hestia_receipt_evidence_attached">הקבלה צורפה כאסמכתה.</string>
+    <string name="hestia_receipt_evidence_forbidden">אין לך הרשאה לצרף אסמכתה לתשלום.</string>
+    <string name="hestia_receipt_evidence_gone">הקבלה הזו או הקבלה המוצעת אינן זמינות עוד.</string>
+    <string name="hestia_receipt_evidence_changed">ההצעה השתנתה או שהקבלה כבר צורפה.</string>
+    <string name="hestia_receipt_evidence_rejected">לא ניתן היה לצרף את הקבלה כאסמכתה.</string>
+    <string name="hestia_receipt_evidence_rate_limited">יותר מדי קבלות, נסה שוב בעוד דקה</string>
+</resources>

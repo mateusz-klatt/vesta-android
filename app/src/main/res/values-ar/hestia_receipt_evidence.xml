@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">الإيصال المقترح</string>
+    <string name="hestia_receipt_evidence_receipt_from">إيصال بتاريخ %1$s</string>
+    <string name="hestia_receipt_evidence_attach">إرفاق كإثبات</string>
+    <string name="hestia_receipt_evidence_confirm_title">هل تريد إرفاق هذا الإيصال كإثبات للدفع؟</string>
+    <string name="hestia_receipt_evidence_attaching">جارٍ إرفاق مستند الإثبات…</string>
+    <string name="hestia_receipt_evidence_attached">أُرفق الإيصال كمستند إثبات.</string>
+    <string name="hestia_receipt_evidence_forbidden">ليس لديك إذن بإرفاق إثبات الدفع.</string>
+    <string name="hestia_receipt_evidence_gone">لم يعد هذا الإيصال أو الإيصال المقترح متاحًا.</string>
+    <string name="hestia_receipt_evidence_changed">تغيّر اقتراح إرفاق الإثبات أو سبق إرفاق الإيصال.</string>
+    <string name="hestia_receipt_evidence_rejected">تعذّر إرفاق الإيصال كمستند إثبات.</string>
+    <string name="hestia_receipt_evidence_rate_limited">إيصالات كثيرة جدًا، حاول مرة أخرى بعد دقيقة</string>
+</resources>

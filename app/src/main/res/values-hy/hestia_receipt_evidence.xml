@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">Առաջարկվող անդորրագիր</string>
+    <string name="hestia_receipt_evidence_receipt_from">%1$s-ի կտրոն</string>
+    <string name="hestia_receipt_evidence_attach">Կցել որպես ապացույց</string>
+    <string name="hestia_receipt_evidence_confirm_title">Կցե՞լ այս անդորրագիրը որպես վճարման ապացույց։</string>
+    <string name="hestia_receipt_evidence_attaching">Ապացույցը կցվում է…</string>
+    <string name="hestia_receipt_evidence_attached">Կտրոնը կցվել է որպես ապացույց։</string>
+    <string name="hestia_receipt_evidence_forbidden">Դուք վճարման ապացույց կցելու թույլտվություն չունեք։</string>
+    <string name="hestia_receipt_evidence_gone">Այս կամ առաջարկվող անդորրագիրն այլևս հասանելի չէ։</string>
+    <string name="hestia_receipt_evidence_changed">Առաջարկը փոխվել է, կամ անդորրագիրն արդեն կցվել է։</string>
+    <string name="hestia_receipt_evidence_rejected">Չհաջողվեց կտրոնը կցել որպես ապացույց։</string>
+    <string name="hestia_receipt_evidence_rate_limited">Չափազանց շատ անդորրագրեր, կրկին փորձեք մեկ րոպեից</string>
+</resources>

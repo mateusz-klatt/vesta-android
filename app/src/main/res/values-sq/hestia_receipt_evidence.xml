@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">Fatura e sugjeruar</string>
+    <string name="hestia_receipt_evidence_receipt_from">Kupon i datës %1$s</string>
+    <string name="hestia_receipt_evidence_attach">Bashkëngjit si dëshmi</string>
+    <string name="hestia_receipt_evidence_confirm_title">Ta bashkëngjitësh këtë faturë si dëshmi pagese?</string>
+    <string name="hestia_receipt_evidence_attaching">Duke bashkëngjitur provën…</string>
+    <string name="hestia_receipt_evidence_attached">Kuponi u bashkëngjit si provë.</string>
+    <string name="hestia_receipt_evidence_forbidden">Nuk ke leje të bashkëngjitësh dëshmi pagese.</string>
+    <string name="hestia_receipt_evidence_gone">Kjo faturë ose fatura e sugjeruar nuk është më e disponueshme.</string>
+    <string name="hestia_receipt_evidence_changed">Sugjerimi ndryshoi ose fatura është bashkëngjitur tashmë.</string>
+    <string name="hestia_receipt_evidence_rejected">Kuponi nuk mund të bashkëngjitej si provë.</string>
+    <string name="hestia_receipt_evidence_rate_limited">Shumë fatura, provo përsëri pas një minute</string>
+</resources>

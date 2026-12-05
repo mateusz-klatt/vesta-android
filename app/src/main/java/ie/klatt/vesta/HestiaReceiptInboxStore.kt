@@ -61,8 +61,8 @@ internal class HestiaReceiptInboxStore(
         val opened = active ?: return
         if (!opened.scope.canMatch) return
         featuresJob = requests.launch {
-            val contract = api.transactionSearch(opened.scope) { isCurrent(opened) }
-            update(opened) { it.copy(transactionSearch = contract) }
+            val features = api.features(opened.scope) { isCurrent(opened) }
+            update(opened) { it.copy(transactionSearch = features.transactionSearch, offersEvidence = features.evidence) }
         }
     }
 
@@ -102,13 +102,17 @@ internal class HestiaReceiptInboxStore(
         val summary = list.receipts.firstOrNull { it.id == id } ?: return
         detailJob?.cancel()
         cancelSearch()
-        mutableUi.value = state.copy(selection = HestiaReceiptInboxSelection(summary), notice = null, picker = null)
+        mutableUi.value = state.copy(
+            selection = HestiaReceiptInboxSelection(summary), notice = null, picker = null, evidence = null,
+        )
         detailJob = requests.launch {
             try {
-                val detail = api.detail(opened.scope, id) { isCurrent(opened) && selected(id) }
+                val read = readSelection(opened, summary)
                 val canMatch = canMatch(opened)
-                update(opened) { it.copy(showsMatching = canMatch) }
-                updateSelection(opened, id) { it.withDetail(detail, canMatch) }
+                update(opened) { it.copy(showsMatching = canMatch, evidence = read.evidence) }
+                updateSelection(opened, id) {
+                    it.withDetail(read.detail, canMatch).copy(evidenceSuggestion = read.suggestion)
+                }
             } catch (failure: HestiaReceiptInboxFailure) {
                 if (!handleDenial(opened, failure)) updateSelection(opened, id) { it.copy(failure = failure.kind.toUi()) }
             }
@@ -404,10 +408,13 @@ internal class HestiaReceiptInboxStore(
         mutableUi.value = state.copy(selection = selected.copy(reloading = true), picker = null)
         detailJob = requests.launch {
             try {
-                val detail = api.detail(opened.scope, id) { isCurrent(opened) && selected(id) }
+                val read = readSelection(opened, selected.summary)
                 val canMatch = canMatch(opened)
-                update(opened) { it.copy(showsMatching = canMatch) }
-                updateSelection(opened, id) { HestiaReceiptInboxSelection(it.summary).withDetail(detail, canMatch) }
+                update(opened) { it.copy(showsMatching = canMatch, evidence = read.evidence) }
+                updateSelection(opened, id) {
+                    HestiaReceiptInboxSelection(it.summary).withDetail(read.detail, canMatch)
+                        .copy(evidenceSuggestion = read.suggestion)
+                }
             } catch (failure: HestiaReceiptInboxFailure) {
                 when {
                     handleDenial(opened, failure) -> Unit
@@ -456,6 +463,186 @@ internal class HestiaReceiptInboxStore(
         }
     }
 
+    /** Asks the owner to confirm Attach as evidence, as iOS's alert does. */
+    fun requestEvidence() {
+        val opened = active?.takeIf(::isCurrent) ?: return
+        val state = mutableUi.value ?: return
+        val selected = state.selection?.takeIf { it.canAttachEvidence } ?: return
+        if (!canUseEvidence(opened)) return revokeEvidence(state, selected)
+        mutableUi.value = state.copy(selection = selected.copy(confirmingEvidence = true))
+    }
+
+    fun dismissEvidence() {
+        val state = mutableUi.value ?: return
+        val selected = state.selection ?: return
+        mutableUi.value = state.copy(selection = selected.copy(confirmingEvidence = false))
+    }
+
+    /**
+     * Attaches the selected receipt as the confirmed payment evidence. Like iOS, nothing else runs until
+     * the queue, and a receipt Hestia found changed, are read again.
+     */
+    fun attachEvidence() {
+        val opened = active?.takeIf(::isCurrent) ?: return
+        val state = mutableUi.value ?: return
+        val selected = state.selection?.takeIf { it.confirmingEvidence && it.canAttachEvidence } ?: return
+        if (isSaving()) return
+        if (!canUseEvidence(opened)) return revokeEvidence(state, selected)
+        val suggestion = requireNotNull(selected.offeredEvidence)
+        val source = requireNotNull(selected.detail).summary
+        val id = selected.summary.id
+        cancelSearch()
+        mutableUi.value = state.copy(
+            selection = selected.copy(saving = true, confirmingEvidence = false),
+            picker = null,
+            evidence = HestiaReceiptEvidenceState.Attaching,
+        )
+        saveJob = requests.launch {
+            val refreshes = try {
+                val attached = api.attachEvidence(opened.scope, source, suggestion.target) { isCurrent(opened) }
+                if (canUseEvidence(opened)) showAttached(opened, id, attached)
+                false
+            } catch (failure: HestiaReceiptInboxFailure) {
+                if (failure.kind != HestiaReceiptInboxFailureKind.Forbidden && handleDenial(opened, failure)) return@launch
+                val refusal = failure.kind.evidenceRefusal(failure.kind.toUi().message)
+                update(opened) { it.copy(evidence = refusal.state) }
+                updateSelection(opened, id) {
+                    val withdrawn = refusal.withdraws || refusal.refreshes
+                    it.copy(evidenceSuggestion = it.evidenceSuggestion.takeUnless { withdrawn }, reloading = refusal.refreshes)
+                }
+                refusal.refreshes
+            }
+            if (!reloadQueue(opened)) return@launch
+            if (refreshes) refreshAfterEvidence(opened, id)
+            // Like iOS, an attachment whose outcome was not shown leaves no status behind.
+            update(opened) { it.copy(evidence = it.evidence.takeUnless { evidence -> evidence == HestiaReceiptEvidenceState.Attaching }) }
+            updateSelection(opened, id) { it.copy(saving = false) }
+        }
+    }
+
+    private fun showAttached(opened: Active, id: String, attached: HestiaReceiptInboxDetail) = update(opened) { state ->
+        val list = state.content as? HestiaReceiptInboxContent.Loaded
+        val selected = state.selection?.takeIf { it.summary.id == id }
+        state.copy(
+            content = list?.copy(receipts = list.receipts.filterNot { it.id == id }) ?: state.content,
+            evidence = HestiaReceiptEvidenceState.Attached,
+            selection = selected?.copy(
+                detail = attached, candidates = emptyList(), chosen = null, hasLinkChoice = false, evidenceSuggestion = null,
+            ) ?: state.selection,
+        )
+    }
+
+    /** Like iOS, the queue is read again after an attachment, whichever way it went. */
+    private suspend fun reloadQueue(opened: Active): Boolean {
+        try {
+            val receipts = loadAll(opened)
+            update(opened) { it.copy(content = HestiaReceiptInboxContent.Loaded(receipts)) }
+        } catch (failure: HestiaReceiptInboxFailure) {
+            if (handleDenial(opened, failure)) return false
+            update(opened) { it.copy(content = failure.kind.toUi()) }
+        }
+        return true
+    }
+
+    /** The receipt Hestia found changed is read again without evidence, so Save waits for its version. */
+    private suspend fun refreshAfterEvidence(opened: Active, id: String) {
+        try {
+            val fresh = api.detail(opened.scope, id) { isCurrent(opened) && selected(id) }
+            val canMatch = canMatch(opened)
+            update(opened) { it.copy(showsMatching = canMatch) }
+            updateSelection(opened, id) { HestiaReceiptInboxSelection(it.summary).withDetail(fresh, canMatch) }
+        } catch (failure: HestiaReceiptInboxFailure) {
+            when {
+                handleDenial(opened, failure) -> Unit
+                failure.kind == HestiaReceiptInboxFailureKind.ReceiptGone ->
+                    leaveQueue(opened, id, notice = failure.kind.toUi().message)
+                else -> updateSelection(opened, id) {
+                    val issue = HestiaReceiptInboxIssue(failure.kind.toUi().message, reopens = true, blocksSave = true)
+                    it.copy(saving = false, reloading = false, issue = issue)
+                }
+            }
+        }
+    }
+
+    private fun revokeEvidence(state: HestiaReceiptInboxUi, selected: HestiaReceiptInboxSelection) {
+        mutableUi.value = state.copy(
+            selection = selected.copy(evidenceSuggestion = null, confirmingEvidence = false),
+            evidence = null,
+        )
+    }
+
+    /**
+     * Reads the selected receipt, on the evidence contract when Hestia offers it, like iOS. A refused
+     * evidence read falls back to the ordinary one; an unsupported contract is not asked again.
+     */
+    private suspend fun readSelection(opened: Active, listed: HestiaReceiptInboxSummary): SelectionRead {
+        val current = { isCurrent(opened) && selected(listed.id) }
+        if (listed.isEditableInReview && canUseEvidence(opened)) {
+            try {
+                val detail = api.evidenceDetail(opened.scope, listed.id, current)
+                if (canUseEvidence(opened)) return offerEvidence(opened, listed, detail)
+            } catch (failure: HestiaReceiptInboxFailure) {
+                when (failure.kind) {
+                    HestiaReceiptInboxFailureKind.UnsupportedContract -> opened.evidenceSupported = false
+                    HestiaReceiptInboxFailureKind.Forbidden, HestiaReceiptInboxFailureKind.RateLimited -> Unit
+                    else -> throw failure
+                }
+            }
+        }
+        return SelectionRead(api.detail(opened.scope, listed.id, current))
+    }
+
+    /**
+     * Like iOS, the suggestion names the target's total from its own read. A target that changed is
+     * not offered; one that cannot be read is offered without its total.
+     */
+    private suspend fun offerEvidence(
+        opened: Active,
+        listed: HestiaReceiptInboxSummary,
+        detail: HestiaReceiptInboxDetail,
+    ): SelectionRead {
+        val source = detail.summary
+        val target = detail.evidenceTarget
+        val sourceVersion = source.version
+        if (target == null || sourceVersion == null || target.receiptId == source.id || detail.candidates.isNotEmpty() ||
+            !listed.isEditableInReview || !source.isEditableInReview
+        ) {
+            return SelectionRead(detail)
+        }
+        val suggestion = HestiaReceiptEvidenceSuggestion(source.id, sourceVersion, target)
+        val summary = try {
+            api.evidenceTargetSummary(opened.scope, target) { isCurrent(opened) && selected(listed.id) }
+        } catch (failure: HestiaReceiptInboxFailure) {
+            if (handleDenial(opened, failure)) throw failure
+            if (!canUseEvidence(opened)) return SelectionRead(detail)
+            return when (failure.kind) {
+                HestiaReceiptInboxFailureKind.NotFound, HestiaReceiptInboxFailureKind.ReceiptGone ->
+                    SelectionRead(detail, evidence = HestiaReceiptEvidenceState.Failed(R.string.hestia_receipt_evidence_gone, retries = true))
+                else -> SelectionRead(detail, suggestion)
+            }
+        }
+        if (!canUseEvidence(opened)) return SelectionRead(detail)
+        if (summary.id != target.receiptId || summary.version != target.version ||
+            summary.status != HestiaReceiptInboxStatus.Confirmed || !(summary.linked || summary.hasLinkedTransaction)
+        ) {
+            return SelectionRead(detail, evidence = HestiaReceiptEvidenceState.Failed(R.string.hestia_receipt_evidence_changed, retries = true))
+        }
+        return SelectionRead(detail, suggestion.copy(receiptAmount = summary.totalAmount, receiptCurrency = summary.currency))
+    }
+
+    /** Like iOS: Hestia's evidence flag, the owner's own ledger with live match and edit grants, and the contract. */
+    private fun canUseEvidence(opened: Active): Boolean {
+        val grants = currentAccess()?.grants.orEmpty()
+        return opened.evidenceSupported && opened.scope.canAttachEvidence && canMatch(opened) && ReceiptEdit in grants &&
+            mutableUi.value?.offersEvidence == true
+    }
+
+    private class SelectionRead(
+        val detail: HestiaReceiptInboxDetail,
+        val suggestion: HestiaReceiptEvidenceSuggestion? = null,
+        val evidence: HestiaReceiptEvidenceState? = null,
+    )
+
     /** Whether a Save is in flight. A refresh then waits, as the Save's outcome updates the queue. */
     fun isSaving(): Boolean = saveJob?.isActive == true
 
@@ -487,6 +674,7 @@ internal class HestiaReceiptInboxStore(
             selection = null,
             picker = null,
             notice = notice,
+            evidence = null,
         )
     }
 
@@ -495,11 +683,13 @@ internal class HestiaReceiptInboxStore(
         state.selection?.let { revokeMatching(state, it) }
     }
 
-    /** Without the live match grant, no transaction is offered or linked. */
+    /** Without the live match grant, no transaction is offered or linked, and no evidence attached. */
     private fun revokeMatching(state: HestiaReceiptInboxUi, selected: HestiaReceiptInboxSelection) {
         cancelSearch()
-        val unlinked = selected.copy(candidates = emptyList(), chosen = null, hasLinkChoice = false)
-        mutableUi.value = state.copy(showsMatching = false, selection = unlinked, picker = null)
+        val unlinked = selected.copy(
+            candidates = emptyList(), chosen = null, hasLinkChoice = false, evidenceSuggestion = null, confirmingEvidence = false,
+        )
+        mutableUi.value = state.copy(showsMatching = false, selection = unlinked, picker = null, evidence = null)
     }
 
     private fun canMatch(opened: Active): Boolean =
@@ -535,6 +725,9 @@ internal class HestiaReceiptInboxStore(
 
     private class Active(val access: HestiaPairedDeviceAccess, val scope: HestiaReceiptInboxScope) {
         var filter = HestiaReceiptInboxFilter.NeedsAction
+
+        /** Like iOS, a server that refused the evidence contract is not asked again in this review. */
+        var evidenceSupported = true
     }
 
     private companion object {
@@ -543,6 +736,7 @@ internal class HestiaReceiptInboxStore(
         val LinkRefusals = setOf(HestiaReceiptInboxFailureKind.LinkTaken, HestiaReceiptInboxFailureKind.LinkStale)
         const val MaxSearchRows = 200
         const val ReceiptMatch = "budget.receipts.match"
+        const val ReceiptEdit = "budget.receipts.edit"
         val AccessDenials = setOf(
             HestiaReceiptInboxFailureKind.Unauthorized,
             HestiaReceiptInboxFailureKind.DeviceExpired,

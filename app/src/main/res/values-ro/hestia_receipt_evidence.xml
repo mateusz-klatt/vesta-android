@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">Bon sugerat</string>
+    <string name="hestia_receipt_evidence_receipt_from">Bon din %1$s</string>
+    <string name="hestia_receipt_evidence_attach">Atașează ca dovadă</string>
+    <string name="hestia_receipt_evidence_confirm_title">Atașezi acest bon ca dovadă a plății?</string>
+    <string name="hestia_receipt_evidence_attaching">Se atașează dovada…</string>
+    <string name="hestia_receipt_evidence_attached">Bonul a fost atașat ca dovadă.</string>
+    <string name="hestia_receipt_evidence_forbidden">Nu ai permisiunea de a atașa dovezi de plată.</string>
+    <string name="hestia_receipt_evidence_gone">Acest bon sau bonul sugerat nu mai este disponibil.</string>
+    <string name="hestia_receipt_evidence_changed">Sugestia s-a schimbat sau bonul a fost deja atașat.</string>
+    <string name="hestia_receipt_evidence_rejected">Bonul nu a putut fi atașat ca dovadă.</string>
+    <string name="hestia_receipt_evidence_rate_limited">Prea multe bonuri, încearcă din nou peste un minut</string>
+</resources>

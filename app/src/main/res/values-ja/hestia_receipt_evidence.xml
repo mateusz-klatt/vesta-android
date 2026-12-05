@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">候補のレシート</string>
+    <string name="hestia_receipt_evidence_receipt_from">%1$sのレシート</string>
+    <string name="hestia_receipt_evidence_attach">証明として添付</string>
+    <string name="hestia_receipt_evidence_confirm_title">このレシートを支払いの証明として添付しますか？</string>
+    <string name="hestia_receipt_evidence_attaching">証拠書類を添付中…</string>
+    <string name="hestia_receipt_evidence_attached">レシートを証拠書類として添付しました。</string>
+    <string name="hestia_receipt_evidence_forbidden">支払いの証明を添付する権限がありません。</string>
+    <string name="hestia_receipt_evidence_gone">このレシートまたは候補のレシートは利用できなくなりました。</string>
+    <string name="hestia_receipt_evidence_changed">添付先の候補が変わったか、レシートはすでに添付されています。</string>
+    <string name="hestia_receipt_evidence_rejected">レシートを証拠書類として添付できませんでした。</string>
+    <string name="hestia_receipt_evidence_rate_limited">レシートが多すぎるため、1分後にもう一度お試しください</string>
+</resources>

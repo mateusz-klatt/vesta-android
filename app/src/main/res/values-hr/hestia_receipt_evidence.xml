@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">Predloženi račun</string>
+    <string name="hestia_receipt_evidence_receipt_from">Račun od %1$s</string>
+    <string name="hestia_receipt_evidence_attach">Priloži kao dokaz</string>
+    <string name="hestia_receipt_evidence_confirm_title">Priložiti ovaj račun kao dokaz o plaćanju?</string>
+    <string name="hestia_receipt_evidence_attaching">Prilaganje dokaza…</string>
+    <string name="hestia_receipt_evidence_attached">Račun je priložen kao dokaz.</string>
+    <string name="hestia_receipt_evidence_forbidden">Nemate dopuštenje za prilaganje dokaza o plaćanju.</string>
+    <string name="hestia_receipt_evidence_gone">Ovaj račun ili predloženi račun više nije dostupan.</string>
+    <string name="hestia_receipt_evidence_changed">Prijedlog se promijenio ili je račun već priložen.</string>
+    <string name="hestia_receipt_evidence_rejected">Račun nije bilo moguće priložiti kao dokaz.</string>
+    <string name="hestia_receipt_evidence_rate_limited">Previše računa, pokušaj ponovno za minutu</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">Biên lai được đề xuất</string>
+    <string name="hestia_receipt_evidence_receipt_from">Biên lai ngày %1$s</string>
+    <string name="hestia_receipt_evidence_attach">Đính kèm làm chứng từ</string>
+    <string name="hestia_receipt_evidence_confirm_title">Đính kèm biên lai này làm chứng từ thanh toán?</string>
+    <string name="hestia_receipt_evidence_attaching">Đang đính kèm chứng từ…</string>
+    <string name="hestia_receipt_evidence_attached">Đã đính kèm biên lai làm chứng từ.</string>
+    <string name="hestia_receipt_evidence_forbidden">Bạn không có quyền đính kèm chứng từ thanh toán.</string>
+    <string name="hestia_receipt_evidence_gone">Biên lai này hoặc biên lai được đề xuất không còn khả dụng.</string>
+    <string name="hestia_receipt_evidence_changed">Đề xuất đã thay đổi hoặc biên lai đã được đính kèm.</string>
+    <string name="hestia_receipt_evidence_rejected">Không thể đính kèm biên lai làm chứng từ.</string>
+    <string name="hestia_receipt_evidence_rate_limited">Quá nhiều hóa đơn, hãy thử lại sau một phút</string>
+</resources>

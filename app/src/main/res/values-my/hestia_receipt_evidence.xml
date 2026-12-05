@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">အကြံပြုထားသော ပြေစာ</string>
+    <string name="hestia_receipt_evidence_receipt_from">%1$s ရက်စွဲပါ ပြေစာ</string>
+    <string name="hestia_receipt_evidence_attach">အထောက်အထားအဖြစ် ပူးတွဲရန်</string>
+    <string name="hestia_receipt_evidence_confirm_title">ဤပြေစာကို ငွေပေးချေမှု အထောက်အထားအဖြစ် ပူးတွဲမလား။</string>
+    <string name="hestia_receipt_evidence_attaching">အထောက်အထား တွဲနေသည်…</string>
+    <string name="hestia_receipt_evidence_attached">ပြေစာကို အထောက်အထားအဖြစ် တွဲပြီးပါပြီ။</string>
+    <string name="hestia_receipt_evidence_forbidden">ငွေပေးချေမှု အထောက်အထား ပူးတွဲရန် ခွင့်ပြုချက်မရှိပါ။</string>
+    <string name="hestia_receipt_evidence_gone">ဤပြေစာ သို့မဟုတ် အကြံပြုထားသော ပြေစာကို မရနိုင်တော့ပါ။</string>
+    <string name="hestia_receipt_evidence_changed">အကြံပြုချက် ပြောင်းလဲသွားပါသည် သို့မဟုတ် ပြေစာကို ပူးတွဲပြီးဖြစ်ပါသည်။</string>
+    <string name="hestia_receipt_evidence_rejected">ပြေစာကို အထောက်အထားအဖြစ် တွဲ၍မရပါ။</string>
+    <string name="hestia_receipt_evidence_rate_limited">ပြေစာများလွန်းသည်၊ တစ်မိနစ်အကြာတွင် ထပ်မံကြိုးစားပါ</string>
+</resources>

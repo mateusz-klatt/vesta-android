@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">सुझाई गई रसीद</string>
+    <string name="hestia_receipt_evidence_receipt_from">%1$s की रसीद</string>
+    <string name="hestia_receipt_evidence_attach">सबूत के तौर पर जोड़ें</string>
+    <string name="hestia_receipt_evidence_confirm_title">क्या इस रसीद को भुगतान के सबूत के तौर पर जोड़ना है?</string>
+    <string name="hestia_receipt_evidence_attaching">प्रमाण जोड़ा जा रहा है…</string>
+    <string name="hestia_receipt_evidence_attached">रसीद प्रमाण के रूप में जोड़ दी गई है।</string>
+    <string name="hestia_receipt_evidence_forbidden">आपको भुगतान का सबूत जोड़ने की अनुमति नहीं है।</string>
+    <string name="hestia_receipt_evidence_gone">यह रसीद या सुझाई गई रसीद अब उपलब्ध नहीं है।</string>
+    <string name="hestia_receipt_evidence_changed">सबूत जोड़ने का सुझाव बदल गया है या रसीद पहले ही जोड़ी जा चुकी है।</string>
+    <string name="hestia_receipt_evidence_rejected">रसीद को प्रमाण के रूप में नहीं जोड़ा जा सका।</string>
+    <string name="hestia_receipt_evidence_rate_limited">बहुत ज़्यादा रसीदें, एक मिनट बाद फिर कोशिश करें</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">建議連結的收據</string>
+    <string name="hestia_receipt_evidence_receipt_from">%1$s的收據</string>
+    <string name="hestia_receipt_evidence_attach">附加為憑證</string>
+    <string name="hestia_receipt_evidence_confirm_title">將這張收據附加為付款憑證？</string>
+    <string name="hestia_receipt_evidence_attaching">正在附加佐證…</string>
+    <string name="hestia_receipt_evidence_attached">已將收據附加為佐證。</string>
+    <string name="hestia_receipt_evidence_forbidden">你沒有權限附加付款憑證。</string>
+    <string name="hestia_receipt_evidence_gone">這張收據或建議連結的收據已無法使用。</string>
+    <string name="hestia_receipt_evidence_changed">附加建議已變更，或收據已附加。</string>
+    <string name="hestia_receipt_evidence_rejected">無法將收據附加為佐證。</string>
+    <string name="hestia_receipt_evidence_rate_limited">收據過多，請在一分鐘後再試一次</string>
+</resources>

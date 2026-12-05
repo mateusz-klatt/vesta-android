@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">建议关联的小票</string>
+    <string name="hestia_receipt_evidence_receipt_from">%1$s的小票</string>
+    <string name="hestia_receipt_evidence_attach">附加为凭证</string>
+    <string name="hestia_receipt_evidence_confirm_title">将这张小票附加为付款凭证？</string>
+    <string name="hestia_receipt_evidence_attaching">正在附加凭证…</string>
+    <string name="hestia_receipt_evidence_attached">已将收据附加为凭证。</string>
+    <string name="hestia_receipt_evidence_forbidden">你没有权限附加付款凭证。</string>
+    <string name="hestia_receipt_evidence_gone">这张小票或建议关联的小票已不可用。</string>
+    <string name="hestia_receipt_evidence_changed">附加建议已变更，或小票已附加。</string>
+    <string name="hestia_receipt_evidence_rejected">无法将收据附加为凭证。</string>
+    <string name="hestia_receipt_evidence_rate_limited">收据过多，请在一分钟后重试</string>
+</resources>

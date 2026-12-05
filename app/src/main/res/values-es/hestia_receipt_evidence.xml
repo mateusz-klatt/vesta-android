@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">Recibo sugerido</string>
+    <string name="hestia_receipt_evidence_receipt_from">Recibo del %1$s</string>
+    <string name="hestia_receipt_evidence_attach">Adjuntar como comprobante</string>
+    <string name="hestia_receipt_evidence_confirm_title">¿Adjuntar este recibo como comprobante de pago?</string>
+    <string name="hestia_receipt_evidence_attaching">Adjuntando justificante…</string>
+    <string name="hestia_receipt_evidence_attached">El recibo se ha adjuntado como justificante.</string>
+    <string name="hestia_receipt_evidence_forbidden">No tienes permiso para adjuntar comprobantes de pago.</string>
+    <string name="hestia_receipt_evidence_gone">Este recibo o el recibo sugerido ya no está disponible.</string>
+    <string name="hestia_receipt_evidence_changed">La sugerencia cambió o el recibo ya se había adjuntado.</string>
+    <string name="hestia_receipt_evidence_rejected">No se ha podido adjuntar el recibo como justificante.</string>
+    <string name="hestia_receipt_evidence_rate_limited">Demasiados tickets, inténtalo de nuevo en un minuto</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">Navrhovaný bloček</string>
+    <string name="hestia_receipt_evidence_receipt_from">Bloček zo dňa %1$s</string>
+    <string name="hestia_receipt_evidence_attach">Priložiť ako doklad</string>
+    <string name="hestia_receipt_evidence_confirm_title">Priložiť tento bloček ako doklad o zaplatení?</string>
+    <string name="hestia_receipt_evidence_attaching">Pripája sa doklad…</string>
+    <string name="hestia_receipt_evidence_attached">Účtenka bola pripojená ako doklad.</string>
+    <string name="hestia_receipt_evidence_forbidden">Nemáte oprávnenie priložiť doklad o zaplatení.</string>
+    <string name="hestia_receipt_evidence_gone">Tento alebo navrhovaný bloček už nie je k dispozícii.</string>
+    <string name="hestia_receipt_evidence_changed">Návrh sa zmenil alebo už bol bloček priložený.</string>
+    <string name="hestia_receipt_evidence_rejected">Účtenku sa nepodarilo pripojiť ako doklad.</string>
+    <string name="hestia_receipt_evidence_rate_limited">Priveľa účteniek, skúste to znova o minútu</string>
+</resources>

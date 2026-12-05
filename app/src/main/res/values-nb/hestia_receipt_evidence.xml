@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">Foreslått kvittering</string>
+    <string name="hestia_receipt_evidence_receipt_from">Kvittering fra %1$s</string>
+    <string name="hestia_receipt_evidence_attach">Legg ved som dokumentasjon</string>
+    <string name="hestia_receipt_evidence_confirm_title">Vil du legge ved denne kvitteringen som betalingsdokumentasjon?</string>
+    <string name="hestia_receipt_evidence_attaching">Legger ved dokumentasjon…</string>
+    <string name="hestia_receipt_evidence_attached">Kvitteringen er lagt ved som dokumentasjon.</string>
+    <string name="hestia_receipt_evidence_forbidden">Du har ikke tillatelse til å legge ved betalingsdokumentasjon.</string>
+    <string name="hestia_receipt_evidence_gone">Denne kvitteringen eller den foreslåtte kvitteringen er ikke lenger tilgjengelig.</string>
+    <string name="hestia_receipt_evidence_changed">Forslaget er endret, eller kvitteringen er allerede lagt ved.</string>
+    <string name="hestia_receipt_evidence_rejected">Kvitteringen kunne ikke legges ved som dokumentasjon.</string>
+    <string name="hestia_receipt_evidence_rate_limited">For mange kvitteringer, prøv igjen om et minutt</string>
+</resources>
