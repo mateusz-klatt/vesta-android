@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_session_storage_error">Přihlášení se na tomto zařízení nepodařilo uložit.</string>
+    <string name="hestia_sign_out_pending">Odhlášení nebylo dokončeno. Zkuste to znovu.</string>
+    <string name="hestia_restore_retry">Zkusit znovu</string>
+</resources>

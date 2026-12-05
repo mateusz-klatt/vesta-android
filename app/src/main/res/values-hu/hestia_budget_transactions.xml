@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_transactions_title">Könyvelt tranzakciók</string>
+    <string name="hestia_budget_transactions_booking_date">Könyvelési dátum szerint</string>
+    <string name="hestia_budget_transactions_empty">Nincsenek tranzakciók</string>
+    <string name="hestia_budget_transactions_next_page">Továbbiak betöltése</string>
+    <string name="hestia_budget_transactions_row">Tranzakció</string>
+</resources>

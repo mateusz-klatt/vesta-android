@@ -76,7 +76,7 @@ internal class HttpsHestiaTransport(
         }
         val timeoutMillis = client.callTimeoutMillis.toLong()
         val factory = callFactory ?: client
-        val responseLimit = if (request.method == "GET" && request.path == "/api/budget/analytics/monthly-budget" &&
+        val responseLimit = if (request.method == "GET" && request.path in BoundedBudgetPaths &&
             request.bearerToken != null
         ) MaxBudgetResponseBytes else MaxResponseBytes
         val captureDenial = request.captureDeviceRevocationDenial && request.method == "POST" &&
@@ -86,10 +86,13 @@ internal class HttpsHestiaTransport(
                 request.method == "GET" && request.path == "/api/budget/receipts/detail")
         val captureReceiptDeleteError = request.method == "POST" && request.path == "/api/budget/receipts/delete" &&
             request.query.isEmpty() && request.bearerToken != null && request.body != null
+        val captureBudgetCursorError = request.method == "GET" && request.path == BudgetTransactionsPath &&
+            request.bearerToken != null && request.contractVersion != null && !request.query["cursor"].isNullOrEmpty()
         val capturedErrors = when {
             captureDenial -> DeviceRevocationErrors
             captureReceiptReadError -> ReceiptReadErrors
             captureReceiptDeleteError -> ReceiptDeleteErrors
+            captureBudgetCursorError -> BudgetCursorErrors
             else -> emptySet()
         }
         return try {
@@ -188,10 +191,17 @@ internal class HttpsHestiaTransport(
         private const val IrTimeoutMillis = 125_000L
         private const val MaxResponseBytes = 2 * 1024 * 1024
         private const val MaxBudgetResponseBytes = 4 * 1024 * 1024
+        private const val BudgetTransactionsPath = "/api/budget/analytics/transactions"
+        private val BoundedBudgetPaths = setOf(
+            "/api/budget/analytics/monthly-budget",
+            "/api/budget/analytics/categories",
+            BudgetTransactionsPath,
+        )
         private const val MaxJsonErrorBytes = HestiaDeviceRevocationDenialMaxBytes
         private val DeviceRevocationErrors = setOf(HttpURLConnection.HTTP_UNAUTHORIZED)
         private val ReceiptReadErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_NOT_FOUND)
         private val ReceiptDeleteErrors = setOf(HttpURLConnection.HTTP_NOT_FOUND)
+        private val BudgetCursorErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_CONFLICT)
         private val JsonMediaType = "application/json".toMediaType()
         private val EmptyRequestBody = OneShotBody(ByteArray(0), null)
         internal val defaultClient = OkHttpClient.Builder()

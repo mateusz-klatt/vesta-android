@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_transactions_title">تراکنش‌های ثبت‌شده</string>
+    <string name="hestia_budget_transactions_booking_date">بر اساس تاریخ ثبت بانکی</string>
+    <string name="hestia_budget_transactions_empty">بدون تراکنش</string>
+    <string name="hestia_budget_transactions_next_page">بارگذاری بیشتر</string>
+    <string name="hestia_budget_transactions_row">تراکنش</string>
+</resources>

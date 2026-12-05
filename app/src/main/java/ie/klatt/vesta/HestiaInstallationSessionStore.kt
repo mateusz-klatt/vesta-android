@@ -1,0 +1,336 @@
+package ie.klatt.vesta
+
+import android.content.Context
+import android.security.KeyStoreException as AndroidKeyStoreException
+import android.security.keystore.KeyExpiredException
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
+import android.security.keystore.KeyProperties
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.nio.charset.CharacterCodingException
+import java.nio.file.Files
+import java.nio.file.NoSuchFileException
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import java.nio.file.StandardOpenOption.CREATE_NEW
+import java.nio.file.StandardOpenOption.SYNC
+import java.nio.file.StandardOpenOption.WRITE
+import java.security.GeneralSecurityException
+import java.security.InvalidKeyException
+import java.security.KeyStore
+import java.security.KeyStoreException
+import java.security.ProviderException
+import java.security.UnrecoverableKeyException
+import javax.crypto.AEADBadTagException
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+internal sealed interface HestiaInstallationSessionRead {
+    data class Found(val session: HestiaSession) : HestiaInstallationSessionRead
+    data class PendingSignOut(val destination: HestiaSignOutDestination) : HestiaInstallationSessionRead
+    data object Missing : HestiaInstallationSessionRead
+    data object Corrupt : HestiaInstallationSessionRead
+    data object Unavailable : HestiaInstallationSessionRead
+}
+
+internal enum class HestiaInstallationSessionRemoval {
+    Cleared, Missing, DifferentSession, Unavailable,
+}
+
+internal enum class HestiaSignOutDestination { SignIn, Address }
+
+/** Stores one verified installation login and restores it as a candidate for server verification. */
+internal class HestiaInstallationSessionStore(
+    noBackupDirectory: File,
+    private val keys: HestiaInstallationSessionKeys,
+    signOutDirectory: File = noBackupDirectory,
+) {
+    constructor(context: Context) : this(
+        context.noBackupFilesDir, AndroidHestiaInstallationSessionKeys(), context.filesDir,
+    )
+
+    private val file = File(noBackupDirectory, "hestia-installation-session.v1")
+    private val staging = File(noBackupDirectory, "hestia-installation-session.v1.tmp")
+    private val signOut = File(signOutDirectory, "hestia-installation-sign-out.v1")
+
+    suspend fun read(): HestiaInstallationSessionRead =
+        storageOperation(HestiaInstallationSessionRead.Unavailable) {
+            signOutDestination()?.let { HestiaInstallationSessionRead.PendingSignOut(it) } ?: readRecord()
+        }
+
+    suspend fun save(session: HestiaSession): Boolean = storageOperation(false) { checkCurrent ->
+        if (!session.canPersist() || signOutDestination() != null) return@storageOperation false
+        val cipher = encryptionCipher(checkCurrent)
+        val iv = cipher.iv
+        val plain = session.encodeRecord().toString().toByteArray(Charsets.UTF_8)
+        val encrypted = try {
+            if (iv.size != IvBytes || plain.size > MaxEnvelopeBytes - HeaderBytes - TagBytes) {
+                return@storageOperation false
+            }
+            cipher.doFinal(plain)
+        } finally {
+            plain.fill(0)
+        }
+        try {
+            FileOutputStream(staging).use { output ->
+                output.write(FormatVersion.toInt())
+                output.write(iv)
+                output.write(encrypted)
+                output.fd.sync()
+            }
+            checkCurrent()
+            Files.move(staging.toPath(), file.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+        } finally {
+            Files.deleteIfExists(staging.toPath())
+        }
+        true
+    }
+
+    suspend fun clearIfCurrent(expected: HestiaSession): HestiaInstallationSessionRemoval =
+        storageOperation(HestiaInstallationSessionRemoval.Unavailable) { checkCurrent ->
+            removeRecord(expected, checkCurrent)
+        }
+
+    // Keep the intent independently of the key and encrypted record so either can recover later.
+    suspend fun beginSignOut(destination: HestiaSignOutDestination): Boolean = storageOperation(false) {
+        if (signOutDestination() == null) {
+            val flag = if (destination == HestiaSignOutDestination.Address) ChangeServerFlag else SignOutFlag
+            Files.write(signOut.toPath(), byteArrayOf(flag.toByte()), CREATE_NEW, WRITE, SYNC)
+        }
+        true
+    }
+
+    suspend fun readForSignOut(): HestiaInstallationSessionRead =
+        storageOperation(HestiaInstallationSessionRead.Unavailable) { readRecord() }
+
+    suspend fun finishSignOut(expected: HestiaSession?): Boolean = storageOperation(false) { checkCurrent ->
+        val removed = removeRecord(expected, checkCurrent, discardCorrupt = true)
+        if (removed == HestiaInstallationSessionRemoval.Unavailable) {
+            return@storageOperation false
+        }
+        checkCurrent()
+        Files.deleteIfExists(signOut.toPath())
+        true
+    }
+
+    private fun signOutDestination(): HestiaSignOutDestination? = try {
+        Files.newInputStream(signOut.toPath()).use {
+            if (it.read() == ChangeServerFlag) HestiaSignOutDestination.Address else HestiaSignOutDestination.SignIn
+        }
+    } catch (_: NoSuchFileException) {
+        null
+    }
+
+    private fun removeRecord(
+        expected: HestiaSession?,
+        checkCurrent: () -> Unit,
+        discardCorrupt: Boolean = false,
+    ): HestiaInstallationSessionRemoval = when (val stored = readRecord()) {
+        HestiaInstallationSessionRead.Missing -> HestiaInstallationSessionRemoval.Missing
+        is HestiaInstallationSessionRead.Found -> when {
+            expected == null -> HestiaInstallationSessionRemoval.Unavailable
+            !stored.session.matches(expected) -> HestiaInstallationSessionRemoval.DifferentSession
+            else -> deleteRecord(checkCurrent)
+        }
+        HestiaInstallationSessionRead.Corrupt -> if (discardCorrupt) {
+            deleteRecord(checkCurrent)
+        } else {
+            HestiaInstallationSessionRemoval.Unavailable
+        }
+        else -> HestiaInstallationSessionRemoval.Unavailable
+    }
+
+    private fun deleteRecord(checkCurrent: () -> Unit): HestiaInstallationSessionRemoval {
+        checkCurrent()
+        Files.deleteIfExists(staging.toPath())
+        Files.deleteIfExists(file.toPath())
+        return HestiaInstallationSessionRemoval.Cleared
+    }
+
+    private fun encryptionCipher(checkCurrent: () -> Unit): Cipher = try {
+        initializeEncryptionCipher()
+    } catch (failure: Exception) {
+        if (!failure.isUnusableInstallationKey()) throw failure
+        checkCurrent()
+        keys.delete()
+        initializeEncryptionCipher()
+    }
+
+    private fun initializeEncryptionCipher(): Cipher = newCipher().apply {
+        init(Cipher.ENCRYPT_MODE, keys.getOrCreate())
+        updateAAD(AssociatedData)
+    }
+
+    private fun readRecord(): HestiaInstallationSessionRead {
+        val envelope = try {
+            Files.newInputStream(file.toPath()).use { it.readNBytes(MaxEnvelopeBytes + 1) }
+        } catch (_: NoSuchFileException) {
+            return HestiaInstallationSessionRead.Missing
+        }
+        if (envelope.size !in (HeaderBytes + TagBytes)..MaxEnvelopeBytes || envelope[0] != FormatVersion) {
+            return HestiaInstallationSessionRead.Corrupt
+        }
+        val plain = try {
+            val key = keys.current() ?: return HestiaInstallationSessionRead.Corrupt
+            val cipher = newCipher().apply {
+                init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TagBytes * 8, envelope, 1, IvBytes))
+                updateAAD(AssociatedData)
+            }
+            cipher.doFinal(envelope, HeaderBytes, envelope.size - HeaderBytes)
+        } catch (_: AEADBadTagException) {
+            return HestiaInstallationSessionRead.Corrupt
+        } catch (failure: Exception) {
+            if (!failure.isUnusableInstallationKey()) throw failure
+            return HestiaInstallationSessionRead.Corrupt
+        }
+        val session = decodeRecord(plain) ?: return HestiaInstallationSessionRead.Corrupt
+        return HestiaInstallationSessionRead.Found(session)
+    }
+
+    private fun decodeRecord(plain: ByteArray): HestiaSession? = try {
+        (Json.parseToJsonElement(plain.decodeToString(throwOnInvalidSequence = true)) as? JsonObject)
+            ?.toInstallationSession()
+    } catch (_: SerializationException) {
+        null
+    } catch (_: CharacterCodingException) {
+        null
+    } finally {
+        plain.fill(0)
+    }
+
+    private suspend fun <T> storageOperation(unavailable: T, operation: (() -> Unit) -> T): T =
+        withContext(Dispatchers.IO) {
+            val context = currentCoroutineContext()
+            try {
+                synchronized(RecordLock) {
+                    context.ensureActive()
+                    operation(context::ensureActive)
+                }
+            } catch (_: IOException) {
+                unavailable
+            } catch (_: GeneralSecurityException) {
+                unavailable
+            } catch (_: AndroidKeyStoreException) {
+                unavailable
+            } catch (_: ProviderException) {
+                unavailable
+            } catch (_: SecurityException) {
+                unavailable
+            }
+        }
+
+    companion object {
+        private const val FormatVersion: Byte = 1
+        private const val SignOutFlag = 1
+        private const val ChangeServerFlag = 2
+        private const val IvBytes = 12
+        private const val TagBytes = 16
+        private const val HeaderBytes = 1 + IvBytes
+        private const val MaxEnvelopeBytes = 16 * 1024
+        private val AssociatedData = "Vesta Hestia installation session v1".toByteArray(Charsets.UTF_8)
+        private val RecordLock = Any()
+
+        private fun newCipher(): Cipher = Cipher.getInstance("AES/GCM/NoPadding")
+    }
+}
+
+internal interface HestiaInstallationSessionKeys {
+    fun current(): SecretKey?
+    fun getOrCreate(): SecretKey
+    fun delete()
+}
+
+internal class AndroidHestiaInstallationSessionKeys(
+    private val alias: String = "vesta.hestia.installation-session.v1",
+) : HestiaInstallationSessionKeys {
+    override fun current(): SecretKey? {
+        val key = openKeyStore().getKey(alias, null) ?: return null
+        if (key !is SecretKey || !key.algorithm.equals(KeyProperties.KEY_ALGORITHM_AES, ignoreCase = true)) {
+            throw InvalidKeyException("Installation session key type is invalid")
+        }
+        return key
+    }
+
+    override fun delete() = openKeyStore().deleteEntry(alias)
+
+    override fun getOrCreate(): SecretKey = current() ?: KeyGenerator
+        .getInstance(KeyProperties.KEY_ALGORITHM_AES, Provider)
+        .apply {
+            init(
+                KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(256)
+                    .setRandomizedEncryptionRequired(true)
+                    .setUnlockedDeviceRequired(true)
+                    .build(),
+            )
+        }
+        .generateKey()
+
+    private fun openKeyStore(): KeyStore = KeyStore.getInstance(Provider).apply { load(null) }
+
+    private companion object {
+        const val Provider = "AndroidKeyStore"
+    }
+}
+
+private fun Throwable.isUnusableInstallationKey(): Boolean = when (this) {
+    is KeyPermanentlyInvalidatedException, is KeyExpiredException -> true
+    is AndroidKeyStoreException -> when (numericErrorCode) {
+        AndroidKeyStoreException.ERROR_KEY_DOES_NOT_EXIST,
+        AndroidKeyStoreException.ERROR_KEY_CORRUPTED,
+        AndroidKeyStoreException.ERROR_INCORRECT_USAGE -> true
+        else -> false
+    }
+    // Android Keystore may report a locked device as an InvalidKeyException subclass,
+    // or wrap the underlying platform error in an InvalidKeyException or a ProviderException.
+    is InvalidKeyException -> javaClass == InvalidKeyException::class.java &&
+        (cause?.isUnusableInstallationKey() ?: true)
+    // AndroidKeyStoreSpi wraps the permanent invalidation without a cause.
+    is UnrecoverableKeyException -> when (val reason = cause) {
+        null, is IllegalArgumentException -> true
+        else -> reason.isUnusableInstallationKey()
+    }
+    is KeyStoreException, is ProviderException -> cause?.isUnusableInstallationKey() == true
+    else -> false
+}
+
+private fun HestiaSession.canPersist(): Boolean =
+    origin.address.length <= 2_048 && user.length <= 1_024 &&
+        user.isNotBlank() && user.none(Char::isISOControl) && bearerToken.isHestiaBearerValue()
+
+private fun HestiaSession.matches(expected: HestiaSession): Boolean =
+    origin == expected.origin && user == expected.user && bearerToken == expected.bearerToken
+
+private fun HestiaSession.encodeRecord(): JsonObject = buildJsonObject {
+    put("origin", origin.address)
+    put("actor", user)
+    put("token", bearerToken)
+}
+
+private fun JsonObject.toInstallationSession(): HestiaSession? {
+    if (keys != setOf("origin", "actor", "token")) return null
+    val address = recordString("origin") ?: return null
+    val origin = HestiaOrigin.parse(address)?.takeIf { it.address == address } ?: return null
+    val actor = recordString("actor") ?: return null
+    val token = recordString("token") ?: return null
+    return HestiaSession(origin, actor, token).takeIf { it.canPersist() }
+}
+
+private fun JsonObject.recordString(field: String): String? =
+    (this[field] as? JsonPrimitive)?.takeIf { it.isString }?.content

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_transactions_title">已入账交易</string>
+    <string name="hestia_budget_transactions_booking_date">按入账日期</string>
+    <string name="hestia_budget_transactions_empty">无交易</string>
+    <string name="hestia_budget_transactions_next_page">加载更多</string>
+    <string name="hestia_budget_transactions_row">交易</string>
+</resources>

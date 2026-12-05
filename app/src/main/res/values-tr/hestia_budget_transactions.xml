@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_transactions_title">Muhasebeleştirilen işlemler</string>
+    <string name="hestia_budget_transactions_booking_date">Kayıt tarihine göre</string>
+    <string name="hestia_budget_transactions_empty">İşlem yok</string>
+    <string name="hestia_budget_transactions_next_page">Daha fazla yükle</string>
+    <string name="hestia_budget_transactions_row">İşlem</string>
+</resources>

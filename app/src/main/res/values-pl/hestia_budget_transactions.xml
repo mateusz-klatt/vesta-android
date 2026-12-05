@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_budget_transactions_title">Zaksięgowane transakcje</string>
+    <string name="hestia_budget_transactions_booking_date">Według daty księgowania</string>
+    <string name="hestia_budget_transactions_empty">Brak transakcji</string>
+    <string name="hestia_budget_transactions_next_page">Wczytaj więcej</string>
+    <string name="hestia_budget_transactions_row">Transakcja</string>
+</resources>

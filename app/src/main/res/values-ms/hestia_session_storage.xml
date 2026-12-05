@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_session_storage_error">Sesi log masuk tidak dapat disimpan pada peranti ini.</string>
+    <string name="hestia_sign_out_pending">Log keluar belum selesai. Cuba lagi.</string>
+    <string name="hestia_restore_retry">Cuba lagi</string>
+</resources>

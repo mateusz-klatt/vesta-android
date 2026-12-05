@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_session_storage_error">Không thể lưu phiên đăng nhập trên thiết bị này.</string>
+    <string name="hestia_sign_out_pending">Quá trình đăng xuất chưa hoàn tất. Hãy thử lại.</string>
+    <string name="hestia_restore_retry">Thử lại</string>
+</resources>
