@@ -589,6 +589,95 @@ class HestiaReceiptEvidenceTest {
     }
 
     @Test
+    fun anUnchangedReceiptTakesTheRecheckedCandidatesAndEvidence() = runTest {
+        fun routes() = EvidenceRoutes(
+            evidence = { evidenceReply(target = null, candidates = Candidates) },
+            search = mutableListOf(ReceiptTransactionFixtures.page(listOf(ReceiptTransactionFixtures.row(1)), null)),
+            confirm = mutableListOf(HestiaResponse(404, """{"error":"budget_receipt_not_found"}""")),
+        )
+        suspend fun TestScope.pickAfter(harness: Harness, change: () -> Unit) {
+            harness.openFirst()
+            harness.store.selectCandidate(harness.selection.candidates.first())
+            change()
+            harness.store.openPicker()
+            harness.store.searchTransactions(HestiaReceiptTransactionQuery("fixture"))
+            advanceTimeBy(1_000)
+            runCurrent()
+            val loaded = requireNotNull(harness.ui.picker).results as HestiaReceiptPickerResults.Loaded
+            harness.store.pickTransaction(loaded.transactions.first())
+            runCurrent()
+        }
+
+        // Another receipt became the evidence target at the same version: the suppressed candidates go.
+        val suppressed = routes()
+        val harness = Harness(this, suppressed)
+        pickAfter(harness) { suppressed.evidence = { evidenceReply() } }
+        assertEquals(HestiaReceiptPickerRefusal.of(HestiaReceiptInboxFailureKind.LinkStale), harness.ui.picker?.refusal)
+        harness.store.closePicker()
+        assertTrue(harness.selection.candidates.isEmpty())
+        assertNull(harness.selection.chosen)
+        assertEquals(HestiaReceiptEvidenceSuggestion(FirstId, 3, Target, "21.00", "PLN"), harness.selection.offeredEvidence)
+
+        // The owner's choice stays while the fresh read still offers it.
+        val same = routes()
+        val kept = Harness(this, same)
+        pickAfter(kept) {}
+        kept.store.closePicker()
+        assertEquals(2, kept.selection.candidates.size)
+        assertEquals(kept.selection.candidates.first(), kept.selection.chosen)
+        assertTrue(kept.selection.hasLinkChoice)
+    }
+
+    @Test
+    fun aRateLimitedRecheckSaysSoInsteadOfRejectingTheReceipt() = runTest {
+        val routes = EvidenceRoutes(search = mutableListOf(HestiaResponse(404, """{"error":"budget_receipt_not_found"}""")))
+        val harness = Harness(this, routes)
+        harness.openFirst()
+        routes.evidence = { HestiaResponse(429, """{"error":"device_token_rate_limited"}""") }
+        harness.store.openPicker()
+        harness.store.searchTransactions(HestiaReceiptTransactionQuery("fixture"))
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals(HestiaReceiptPickerResults.Failed(R.string.hestia_receipt_rate_limited), harness.ui.picker?.results)
+
+        // A rate-limited re-check after a pick keeps the receipt with Try again, which reads 0.74.0 again.
+        val picked = EvidenceRoutes(
+            search = mutableListOf(ReceiptTransactionFixtures.page(listOf(ReceiptTransactionFixtures.row(1)), null)),
+            confirm = mutableListOf(HestiaResponse(404, """{"error":"budget_receipt_not_found"}""")),
+        )
+        val pick = Harness(this, picked)
+        pick.openFirst()
+        picked.evidence = { HestiaResponse(429) }
+        pick.store.openPicker()
+        pick.store.searchTransactions(HestiaReceiptTransactionQuery("fixture"))
+        advanceTimeBy(1_000)
+        runCurrent()
+        pick.store.pickTransaction((requireNotNull(pick.ui.picker).results as HestiaReceiptPickerResults.Loaded).transactions.first())
+        runCurrent()
+        assertEquals(HestiaReceiptInboxIssue(R.string.hestia_receipt_rate_limited, reopens = true), pick.selection.issue)
+        picked.evidence = { evidenceReply() }
+        pick.store.reload()
+        runCurrent()
+        assertEquals("0.74.0", picked.details().takeLast(2).first().contractVersion)
+        assertNull(pick.selection.issue)
+    }
+
+    @Test
+    fun onlyAReceiptEvidenceCouldApplyToWaitsForTheProbe() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val readOnly = HestiaResponse(200, """{"receipts":[${receiptJson(status = "needs_review")}],"next_cursor":null}""")
+        val routes = EvidenceRoutes(featuresGate = gate, listed = mutableListOf(readOnly), ordinary = { evidenceReply(receipt = receiptJson(status = "needs_review"), target = null) })
+        val harness = Harness(this, routes)
+        harness.store.open()
+        runCurrent()
+        harness.store.select(FirstId)
+        runCurrent()
+        assertEquals(listOf("0.70.0"), routes.details().map { it.contractVersion })
+        assertNotNull(harness.selection.detail)
+        gate.complete(Unit)
+    }
+
+    @Test
     fun aLateRefusalAfterBackShowsOverTheQueue() = runTest {
         for ((reply, message) in listOf(
             HestiaResponse(403) to R.string.hestia_receipt_evidence_forbidden,

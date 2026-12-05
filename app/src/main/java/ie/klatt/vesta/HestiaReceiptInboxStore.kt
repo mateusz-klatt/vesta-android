@@ -286,7 +286,14 @@ internal class HestiaReceiptInboxStore(
                 if (!current()) return@launch
                 val shown = { showSearchFailure(failure.kind, paging = cursor != null) }
                 if (failure.kind == HestiaReceiptInboxFailureKind.ReceiptGone) {
-                    recheckReceipt(opened, id, present = shown, unknown = { if (current()) shown() })
+                    recheckReceipt(opened, id, present = shown, unknown = { kind ->
+                        // A rate-limited re-check says so, and the picker's Try again searches again.
+                        when {
+                            !current() -> Unit
+                            kind == HestiaReceiptInboxFailureKind.RateLimited -> showSearchFailure(kind, paging = cursor != null)
+                            else -> shown()
+                        }
+                    })
                 } else {
                     shown()
                 }
@@ -308,7 +315,9 @@ internal class HestiaReceiptInboxStore(
     /**
      * Reads the receipt again after Hestia's not-found code: a receipt that is gone leaves the queue
      * with a notice, as a reload does. One that changed replaces what is shown, as a reload does, so
-     * nothing is confirmed against the old version. One that is unchanged runs [present].
+     * nothing is confirmed against the old version. One that is unchanged still takes the fresh
+     * candidates and evidence, as another receipt can become its evidence target without changing its
+     * version, then runs [present].
      */
     private suspend fun recheckReceipt(
         opened: Active,
@@ -324,6 +333,7 @@ internal class HestiaReceiptInboxStore(
             if (shown != null && fresh.detail.summary.version == shown.version &&
                 fresh.detail.summary.isEditableInReview == shown.isEditableInReview
             ) {
+                refreshChoices(opened, id, fresh)
                 present()
             } else {
                 replaceDetail(opened, id, fresh)
@@ -335,6 +345,27 @@ internal class HestiaReceiptInboxStore(
                     leaveQueue(opened, id, notice = failure.kind.toUi().message)
                 else -> unknown(failure.kind)
             }
+        }
+    }
+
+    /**
+     * Takes the fresh read's candidates and evidence for an unchanged receipt. The owner's choice stays
+     * while the fresh read still offers it.
+     */
+    private fun refreshChoices(opened: Active, id: String, fresh: SelectionRead) {
+        val canMatch = canMatch(opened)
+        update(opened) { it.copy(showsMatching = canMatch, evidence = fresh.evidence ?: it.evidence) }
+        updateSelection(opened, id) { shown ->
+            val renewed = HestiaReceiptInboxSelection(shown.summary).withDetail(fresh.detail, canMatch)
+            val kept = shown.chosen?.let { chosen ->
+                renewed.candidates.firstOrNull { it.accountId == chosen.accountId && it.entryReference == chosen.entryReference }
+            }
+            val choice = when {
+                kept != null -> renewed.copy(chosen = kept, hasLinkChoice = true)
+                shown.hasLinkChoice && shown.chosen == null -> renewed.copy(chosen = null, hasLinkChoice = true)
+                else -> renewed
+            }
+            choice.copy(saving = shown.saving, issue = shown.issue, evidenceSuggestion = fresh.suggestion)
         }
     }
 
@@ -591,7 +622,8 @@ internal class HestiaReceiptInboxStore(
      * bypass the shared device limit and could offer a candidate the evidence contract replaced.
      */
     private suspend fun readSelection(opened: Active, listed: HestiaReceiptInboxSummary): SelectionRead {
-        featuresJob?.join()
+        // Only a receipt evidence could apply to waits for the probe; any other is read at once.
+        if (listed.isEditableInReview && mayUseEvidence(opened)) featuresJob?.join()
         val current = { isCurrent(opened) && selected(listed.id) }
         if (listed.isEditableInReview && canUseEvidence(opened)) {
             try {
@@ -648,10 +680,12 @@ internal class HestiaReceiptInboxStore(
     }
 
     /** Like iOS: Hestia's evidence flag, the owner's own ledger with live match and edit grants, and the contract. */
-    private fun canUseEvidence(opened: Active): Boolean {
+    private fun canUseEvidence(opened: Active): Boolean = mayUseEvidence(opened) && mutableUi.value?.offersEvidence == true
+
+    /** Everything evidence needs but Hestia's advertisement. */
+    private fun mayUseEvidence(opened: Active): Boolean {
         val grants = currentAccess()?.grants.orEmpty()
-        return opened.evidenceSupported && opened.scope.canAttachEvidence && canMatch(opened) && ReceiptEdit in grants &&
-            mutableUi.value?.offersEvidence == true
+        return opened.evidenceSupported && opened.scope.canAttachEvidence && canMatch(opened) && ReceiptEdit in grants
     }
 
     private class SelectionRead(
