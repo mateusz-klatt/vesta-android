@@ -9,7 +9,9 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -51,8 +53,8 @@ class HestiaDevicePairingNavigationTest {
     @Test
     fun delegatedAccountWithoutRoomsPairsFromSettingsAndUsesDistinctBearers() {
         showHome()
-        compose.onNodeWithText("Review receipts").assertDoesNotExist()
-        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithContentDescription("Review receipts").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Settings").performClick()
 
         awaitText("Not paired")
         compose.onNodeWithText("Pair device").performScrollTo().performClick()
@@ -92,8 +94,8 @@ class HestiaDevicePairingNavigationTest {
     fun pairedDelegateReviewsReceiptDetailsWithoutRoomsOrInstallationBearer() {
         grants = """["budget.receipts.add","budget.receipts.view","budget.receipts.edit"]"""
         val viewModel = showHome()
-        compose.onNodeWithText("Review receipts").assertDoesNotExist()
-        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithContentDescription("Review receipts").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Settings").performClick()
         awaitText("Not paired")
         compose.onNodeWithText("Pair device").performScrollTo().performClick()
         confirmation("Pair device").performClick()
@@ -101,8 +103,8 @@ class HestiaDevicePairingNavigationTest {
         compose.runOnIdle { assertTrue(viewModel.devicePairing?.state?.value?.canReviewReceipts == true) }
         compose.onNodeWithText("Done").performScrollTo().performClick()
 
-        awaitText("Review receipts")
-        compose.onNodeWithText("Review receipts").performClick()
+        awaitAction("Review receipts")
+        compose.onNodeWithContentDescription("Review receipts").performClick()
         awaitText("Fixture invoice")
         compose.onNodeWithText("Fixture invoice").performClick()
         awaitText("Fixture detail")
@@ -121,7 +123,7 @@ class HestiaDevicePairingNavigationTest {
         awaitText("You don’t have access to rooms.")
         compose.onNodeWithText("Fixture invoice").assertDoesNotExist()
         compose.onNodeWithText("Fixture detail").assertDoesNotExist()
-        compose.onNodeWithText("Review receipts").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Review receipts").assertDoesNotExist()
         compose.runOnIdle {
             assertEquals(2, requests.count { it.path == DetailReceipt })
             viewModel.signOut()
@@ -136,17 +138,17 @@ class HestiaDevicePairingNavigationTest {
     @Test
     fun delegatedAddReceiptOpensFromHomeAndSavesUsingTheCurrentDeviceOnly() {
         val viewModel = showHome(withSubmission = true)
-        compose.onNodeWithText("Add receipt").assertDoesNotExist()
-        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithContentDescription("Add receipt").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Settings").performClick()
         awaitText("Not paired")
         compose.onNodeWithText("Pair device").performScrollTo().performClick()
         confirmation("Pair device").performClick()
         awaitText("Paired")
         compose.onNodeWithText("Done").performScrollTo().performClick()
 
-        awaitText("Add receipt")
-        compose.onNodeWithText("Review receipts").assertDoesNotExist()
-        compose.onNodeWithText("Add receipt").performClick()
+        awaitAction("Add receipt")
+        compose.onNodeWithContentDescription("Review receipts").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Add receipt").performClick()
         awaitText("Read receipt")
         compose.runOnIdle { assertFalse(requests.any { it.path == ParseReceipt || it.path == ConfirmReceipt }) }
         compose.onNodeWithText("Read receipt").performClick()
@@ -248,6 +250,10 @@ class HestiaDevicePairingNavigationTest {
     """.trimIndent()
 
     private fun confirmation(label: String) = compose.onNode(hasText(label) and hasAnyAncestor(isDialog()))
+
+    private fun awaitAction(label: String) {
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty() }
+    }
 
     private fun awaitText(label: String) {
         compose.waitUntil(5_000) { compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
