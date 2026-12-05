@@ -107,8 +107,8 @@ internal class HestiaConnectionViewModel(
     // Bearers of sign-ins that are being verified or saved and are not the installed session yet.
     private val signingInBearers = mutableListOf<String>()
 
-    // Bearers a revocation pass has sent, or is sending, a logout for in this process. Marked under the
-    // installation lock, so a sign-in that receives one of them knows it may already be dead.
+    // Bearers a revocation pass or a sign-in rollback has sent, or is sending, a logout for in this process.
+    // Marked under the installation lock before sending, so a sign-in that receives one knows it may be dead.
     private val sentLogouts = mutableListOf<String>()
 
     // An address edit that waits for cleanup before it is shown.
@@ -327,9 +327,24 @@ internal class HestiaConnectionViewModel(
         val origin = (state.value.page as? HestiaConnectionPage.SignIn)?.origin ?: return
         if (state.value.isBusy || user.isBlank() || password.isEmpty()) return
         startRequest { revision ->
-            openSignedInInstallation(api.login(origin, user.trim(), password), revision)
+            // The password stays in this request only, for one retry after a bearer collision.
+            try {
+                openSignedInInstallation(api.login(origin, user.trim(), password), revision)
+            } catch (_: BearerCollision) {
+                // Hestia derives a bearer from the expiry second (hestia#408), so a login a second later differs.
+                delay(CollisionRetryMillis)
+                requireCurrent(revision)
+                try {
+                    openSignedInInstallation(api.login(origin, user.trim(), password), revision)
+                } catch (_: BearerCollision) {
+                    throw HestiaFailure(HestiaFailureKind.InvalidResponse)
+                }
+            }
         }
     }
+
+    /** A new bearer equals one this device has queued or sent a logout for, so it may be dead. */
+    private class BearerCollision : Exception("Bearer collides with a revocation")
 
     /** Every new bearer, from a password or a QR code, is verified and persisted the same way. */
     private suspend fun openSignedInInstallation(candidate: HestiaSession, revision: Long): Outcome {
@@ -346,13 +361,15 @@ internal class HestiaConnectionViewModel(
             // the record this attempt wrote, never a newer sign-in that happens to hold the same bearer. If the
             // installed session or the stored record holds this bearer, logging it out would sign that one out too.
             requests.launch {
-                val stored = installationChanges.withLock {
+                val revoke = installationChanges.withLock {
                     val store = installationSessions
                     store?.clearIfWritten(writeId)
-                    store?.holdsBearer(candidate.bearerToken) == true
+                    val stored = store?.holdsBearer(candidate.bearerToken) == true
+                    val installed = session?.let { sameBearer(it.bearerToken, candidate.bearerToken) } == true
+                    // Registered before it is sent, so no sign-in can admit this bearer while the logout is in flight.
+                    (!stored && !installed).also { if (it) markSent(candidate.bearerToken) }
                 }
-                val installed = session?.let { sameBearer(it.bearerToken, candidate.bearerToken) } == true
-                if (!stored && !installed) revokeInstallation(candidate)
+                if (revoke) revokeInstallation(candidate)
                 signingInBearers -= candidate.bearerToken
                 afterRollback()
             }
@@ -361,22 +378,21 @@ internal class HestiaConnectionViewModel(
     }
 
     /**
-     * Admits a new bearer before it is verified, under the lock that revocation passes check and send under, so
-     * any logout in flight for it has settled. A bearer a pass has already sent a logout for may be dead, so the
-     * sign-in fails and can be retried. A bearer that is only queued leaves the queue and is never revoked. From
-     * here on, revocation passes skip it until it is installed or rolled back.
+     * Admits a new bearer before it is verified, under the lock that revocation passes and rollbacks register
+     * their logouts under. A bearer that is queued for revocation, or that a logout was sent for, may be dead: it
+     * is never verified or saved, and the queue is left as it is. From here on, revocation passes skip the bearer
+     * until it is installed or rolled back.
      */
     private suspend fun admitSignIn(candidate: HestiaSession) {
         installationChanges.withLock {
-            if (sentLogouts.any { sameBearer(it, candidate.bearerToken) }) {
-                throw HestiaFailure(HestiaFailureKind.InvalidResponse)
-            }
-            installationSessions?.let { store ->
-                store.pendingRevocations().filter { sameBearer(it.bearerToken, candidate.bearerToken) }
-                    .forEach { store.dropRevocation(it) }
-            }
+            val queued = installationSessions?.pendingRevocations().orEmpty().map { it.bearerToken }
+            if ((sentLogouts + queued).any { sameBearer(it, candidate.bearerToken) }) throw BearerCollision()
             signingInBearers += candidate.bearerToken
         }
+    }
+
+    private fun markSent(bearer: String) {
+        if (sentLogouts.none { sameBearer(it, bearer) }) sentLogouts += bearer
     }
 
     /** Learns whether the sign-in server offers QR sign-in, as iOS does from its features probe. */
@@ -456,7 +472,12 @@ internal class HestiaConnectionViewModel(
         requireCurrent(revision)
         if (!features.qrLogin) throw HestiaQrLoginFailure(HestiaQrLoginError.Unsupported)
         if (features.qrOrigin != target) throw HestiaQrLoginFailure(HestiaQrLoginError.OriginMismatch)
-        val outcome = openSignedInInstallation(api.qrLogin.redeem(target, payload.code), revision)
+        val outcome = try {
+            openSignedInInstallation(api.qrLogin.redeem(target, payload.code), revision)
+        } catch (_: BearerCollision) {
+            // The code is single-use, so a fresh scan is the retry.
+            throw HestiaQrLoginFailure(HestiaQrLoginError.Failed)
+        }
         state.value = state.value.copy(address = target.address)
         return outcome
     }
@@ -1040,8 +1061,6 @@ internal class HestiaConnectionViewModel(
     private suspend fun revokeQueued(store: HestiaInstallationSessionStore) {
         for (queued in store.pendingRevocations()) {
             installationChanges.withLock {
-                // A sign-in that received this bearer may have taken it out of the queue since the pass began.
-                if (store.pendingRevocations().none { sameBearer(it.bearerToken, queued.bearerToken) }) return@withLock
                 val stored = when (val record = store.readForSignOut()) {
                     is HestiaInstallationSessionRead.Found -> record.session.bearerToken
                     HestiaInstallationSessionRead.Missing, HestiaInstallationSessionRead.Corrupt -> null
@@ -1049,7 +1068,7 @@ internal class HestiaConnectionViewModel(
                 }
                 val inUse = listOfNotNull(stored, session?.bearerToken) + signingInBearers
                 if (inUse.any { sameBearer(it, queued.bearerToken) }) return@withLock
-                if (sentLogouts.none { sameBearer(it, queued.bearerToken) }) sentLogouts += queued.bearerToken
+                markSent(queued.bearerToken)
                 if (revokeWithin(queued) == null) {
                     // hestia#408: until the server enforces it, a 200 from /api/logout does not revoke the
                     // bearer. Once it does, a 200 means revoked; a 401 means the bearer was already invalid.
@@ -1091,6 +1110,7 @@ internal class HestiaConnectionViewModel(
     private companion object {
         const val InitialRetryMillis = 1_000L
         const val RevokeTimeoutMillis = 10_000L
+        const val CollisionRetryMillis = 1_100L
         val AmbiguousControlFailures = setOf(HestiaFailureKind.Network, HestiaFailureKind.InvalidResponse)
         val AmbiguousIrFailures = AmbiguousControlFailures + HestiaFailureKind.DeviceUnavailable
     }

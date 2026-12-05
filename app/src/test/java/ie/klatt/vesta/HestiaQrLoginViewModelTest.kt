@@ -588,6 +588,28 @@ class HestiaQrLoginViewModelTest {
     }
 
     @Test
+    fun aQrSignInWhoseBearerIsQueuedForRevocationFailsRetryably() = runTest {
+        val storage = HestiaInstallationSessionStore(folder.newFolder(), SessionKeys())
+        assertTrue(storage.queueRevocation(HestiaSession(Target, "owner", Bearer)))
+        serve(Target)
+        routes["/api/logout"] = { throw HestiaFailure(HestiaFailureKind.Network) }
+        val model = HestiaConnectionViewModel(api(), backgroundScope, installationSessions = storage)
+        model.ui.first { !it.isBusy }
+
+        model.receiveQrScan(scan(Target))
+        model.confirmQrLogin()
+        val failed = model.ui.first { !it.isBusy && it.qrLogin.message != null }
+
+        assertEquals(HestiaQrLoginMessage.Text(R.string.hestia_qr_failed), failed.qrLogin.message)
+        assertEquals(HestiaConnectionPage.Address, failed.page)
+        // The single-use code is not redeemed again, and the bearer is never verified or dequeued.
+        assertEquals(1, requests.count { it.path == "/api/auth/qr-redeem" })
+        assertFalse(requests.any { it.path == "/api/whoami" && it.bearerToken == Bearer })
+        assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
+        assertEquals(listOf(Bearer), storage.pendingRevocations().map { it.bearerToken })
+    }
+
+    @Test
     fun scanningIsOfferedOnlyOnTheAddressAndSignInPages() {
         val ready = HestiaConnectionUi()
         assertTrue(ready.canScanQrLogin)
