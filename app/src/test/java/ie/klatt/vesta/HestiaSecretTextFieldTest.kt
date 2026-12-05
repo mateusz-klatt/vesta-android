@@ -106,10 +106,14 @@ class HestiaSecretTextFieldTest {
                 compose.onNode(hasSetTextAction()).performTextInput("X")
             },
         )
+        val inserted = Secret.substring(0, 2) + "X" + Secret.substring(2)
+        compose.runOnIdle { assertEquals(inserted, state.text.toString()) }
         assertEquals(
             listOf(TextChange(from = 6, added = 0, removed = 1, before = mask(7), after = mask(6))),
             edit(events) { compose.runOnIdle { state.edit { replace(1, 2, "") } } },
         )
+        val deleted = inserted.removeRange(1, 2)
+        compose.runOnIdle { assertEquals(deleted, state.text.toString()) }
         assertEquals(
             emptyList<TextChange>(),
             edit(events) {
@@ -117,6 +121,8 @@ class HestiaSecretTextFieldTest {
                 compose.onNode(hasSetTextAction()).performTextInput("Z")
             },
         )
+        // The replacement must actually have happened, so "no event" is not just a dropped edit.
+        compose.runOnIdle { assertEquals(deleted.replaceRange(3, 4, "Z"), state.text.toString()) }
         assertEquals(
             emptyList<TextChange>(),
             edit(events) {
