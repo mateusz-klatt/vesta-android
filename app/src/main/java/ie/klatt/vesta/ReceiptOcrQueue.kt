@@ -18,8 +18,10 @@ internal class ReceiptOcrQueue {
 
     /** [start] decodes one page and returns its recognition, which completes after the bitmap is released. */
     suspend fun <T> read(start: suspend () -> Deferred<T>): T = mutex.withLock {
-        val recognition = start()
-        withContext(NonCancellable) { recognition.join() }
+        currentCoroutineContext().ensureActive()
+        // Once decoding begins, the lock is held until the bitmap is released, even if the caller
+        // is cancelled after the model accepted the bitmap but before its completion was returned.
+        val recognition = withContext(NonCancellable) { start().also { it.join() } }
         currentCoroutineContext().ensureActive()
         recognition.await()
     }

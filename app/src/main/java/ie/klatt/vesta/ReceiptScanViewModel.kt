@@ -143,7 +143,8 @@ internal class ReceiptScanViewModel(
         val uri = pending.uri
         val scan = pending.scan
         if (saved && uri != null && scan != null && pending.staging) {
-            stage(scan, listOf(uri))
+            // A camera file that is gone stays as an unreadable row, so Done waits until it is removed.
+            stage(scan, listOf(uri), unreadable = setOfNotNull(uri.takeUnless(scanner::hasLocalCapture)))
         } else if (saved && uri != null && scan != null) {
             read(scan, uri, deleteAfterReading = true)
         } else {
@@ -292,9 +293,20 @@ internal class ReceiptScanViewModel(
     fun abandonOfflineStaging() {
         val scan = offline
         val staged = scan.staged ?: return
-        camera?.takeIf { it.scan === scan && it.staging }?.let { camera = it.copy(scan = null) }
-        if (picker?.scan === scan && picker?.staging == true) picker = PendingPicker(null, staging = true)
-        if (multiPicker?.scan === scan) multiPicker = PendingPicker(null, staging = true)
+        // Keep each reservation so a late result is drained, and drop it in a new process too.
+        // While staging, every pending request of this scan belongs to the long receipt.
+        camera?.takeIf { it.scan === scan }?.let {
+            camera = it.copy(scan = null)
+            savedState[DiscardCameraInNewProcess] = true
+        }
+        if (picker?.scan === scan) {
+            picker = PendingPicker(null, staging = true)
+            savedState[DiscardPickerInNewProcess] = true
+        }
+        if (multiPicker?.scan === scan) {
+            multiPicker = PendingPicker(null, staging = true)
+            savedState[DiscardMultiPickerInNewProcess] = true
+        }
         scan.ocr?.cancel()
         scan.ui = scan.ui.copy(isReading = false, message = null)
         updateStaged(scan, null)
@@ -342,7 +354,7 @@ internal class ReceiptScanViewModel(
 
     private fun usesMultiPicker(staged: List<Uri>): Boolean = ReceiptPhotoOrder(staged).remainingSlots > 1
 
-    private fun stage(scan: Scan, uris: List<Uri>) {
+    private fun stage(scan: Scan, uris: List<Uri>, unreadable: Set<Uri> = emptySet()) {
         val staged = scan.staged
         if (staged == null) {
             uris.forEach(::deleteIfCapture)
@@ -350,7 +362,7 @@ internal class ReceiptScanViewModel(
         }
         val added = ReceiptPhotoOrder(staged).adding(uris)
         added.rejected.forEach(::deleteIfCapture)
-        updateStaged(scan, added.order.photos)
+        updateStaged(scan, added.order.photos, scan.unreadable + unreadable)
     }
 
     private fun updateStaged(scan: Scan, photos: List<Uri>?, unreadable: Set<Uri> = scan.unreadable) {
@@ -387,7 +399,8 @@ internal class ReceiptScanViewModel(
 
     private fun localCameraUri(value: Any?): Uri? {
         val raw = value as? String ?: return null
-        return Uri.parse(raw).takeIf(scanner::hasLocalCapture)
+        // Keep a capture whose file is gone, so its result can still be accounted for.
+        return Uri.parse(raw).takeIf(scanner::isCapture)
     }
 
     private fun deleteCapture(uri: Uri) {

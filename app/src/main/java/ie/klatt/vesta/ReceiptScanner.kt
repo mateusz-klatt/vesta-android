@@ -17,10 +17,8 @@ import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.util.concurrent.Executor
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
@@ -97,7 +95,7 @@ internal class ReceiptScanner(context: Context) : Closeable {
 
     private suspend fun readText(uri: Uri): String = ocrQueue.read { withContext(Dispatchers.IO) { startReading(uri) } }
 
-    private fun CoroutineScope.startReading(uri: Uri): Deferred<String> {
+    private fun startReading(uri: Uri): Deferred<String> {
         val source = ImageDecoder.createSource(appContext.contentResolver, uri)
         val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
@@ -109,7 +107,6 @@ internal class ReceiptScanner(context: Context) : Closeable {
         }
 
         val recognition = try {
-            ensureActive()
             recognizer.process(InputImage.fromBitmap(bitmap, 0))
         } catch (failure: RuntimeException) {
             bitmap.recycle()

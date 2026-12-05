@@ -266,6 +266,65 @@ class ReceiptLongScanViewModelTest {
     }
 
     @Test
+    fun launchersAbandonedWithAnOfflineReceiptAreDroppedAfterRestoration() {
+        val requests = listOf<(ReceiptScanViewModel) -> Unit>(
+            { checkNotNull(it.prepareCamera()) },
+            { assertEquals(8, it.prepareStagedPhotoPicker()) },
+            {
+                assertEquals(8, it.prepareStagedPhotoPicker())
+                it.onPhotosPicked(picked.take(7))
+                assertEquals(1, it.prepareStagedPhotoPicker())
+            },
+        )
+        for (request in requests) {
+            val state = SavedStateHandle()
+            val firstProcess = viewModel(state) { error("No result was delivered") }
+            firstProcess.startStaging()
+            request(firstProcess)
+            val pendingCapture = state.get<String>("receiptCameraUri")?.let(Uri::parse)
+            firstProcess.abandonOfflineStaging()
+
+            val replacement = viewModel(copyOf(state)) { error("Not read") }
+            replacement.startStaging()
+            assertFalse(replacement.ui.isBusy)
+            replacement.onCameraResult(saved = true)
+            replacement.onPhotosPicked(listOf(picked[8]))
+            replacement.onPhotoPicked(picked[8])
+            assertEquals(emptyList<Uri>(), replacement.ui.stagedPhotos)
+            pendingCapture?.let { assertFalse(hasCapture(it)) }
+        }
+    }
+
+    @Test
+    fun aCameraResultWhoseFileIsGoneStaysAsAnUnreadableRow() {
+        val state = SavedStateHandle()
+        val firstProcess = viewModel(state) { error("No result was delivered") }
+        firstProcess.startStaging()
+        val restored = checkNotNull(firstProcess.prepareCamera())
+        application.contentResolver.delete(restored, null, null)
+
+        val replacement = viewModel(copyOf(state)) { error("Not read") }
+        assertTrue(replacement.ui.isWaitingForPhoto)
+        replacement.onCameraResult(saved = true)
+        assertEquals(listOf(restored), replacement.ui.stagedPhotos)
+        assertEquals(setOf(restored), replacement.ui.unreadablePhotos)
+        replacement.recognizeStagedPhotos()
+        assertFalse(replacement.ui.isReading)
+
+        val current = checkNotNull(replacement.prepareCamera())
+        application.contentResolver.delete(current, null, null)
+        replacement.onCameraResult(saved = true)
+        assertEquals(setOf(restored, current), replacement.ui.unreadablePhotos)
+        replacement.removeStagedPhoto(restored)
+        assertEquals(setOf(current), replacement.ui.unreadablePhotos)
+        // A saved camera address outside the capture folder is never read or deleted.
+        val foreign = SavedStateHandle(mapOf("receiptCameraUri" to picked[0].toString()))
+        val stranger = viewModel(foreign) { error("Not read") }
+        stranger.onCameraResult(saved = true)
+        assertEquals(R.string.receipt_unreadable, stranger.ui.message)
+    }
+
+    @Test
     fun aReceiptOverTheSubmissionLimitsExplainsHowToFixIt() {
         val longest = List(500) { "ITEM $it 1.00" }.joinToString("\n")
         val tooLong = "$longest\nTOTAL 500.00"
