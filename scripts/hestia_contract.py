@@ -15,6 +15,7 @@ OPERATIONS = {
     "/api/budget/receipts/detail": "get",
     "/api/budget/receipts/parse-text": "post",
     "/api/budget/receipts/confirm": "post",
+    "/api/budget/receipts/attach-evidence": "post",
     "/api/budget/receipts/delete": "post",
     "/api/budget/analytics/monthly-budget": "get",
     "/api/budget/analytics/monthly-budget/charts": "get",

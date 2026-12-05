@@ -82,6 +82,8 @@ internal data class HestiaReceiptInboxDetail(
     val candidates: List<HestiaReceiptCandidate> = emptyList(),
     /** The contract this detail was read with. Confirm uses the same one. */
     val contract: HestiaReceiptInboxContract = HestiaReceiptInboxContract.Legacy,
+    /** The one confirmed receipt Hestia suggests this one is payment evidence for, read on contract 0.74.0. */
+    val evidenceTarget: HestiaReceiptEvidenceTarget? = null,
 ) {
     /** What a plain Save would send, or why it cannot be sent. */
     val confirmPlan: HestiaReceiptInboxConfirmPlan by lazy(::planConfirmation)

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">Risiti iliyopendekezwa</string>
+    <string name="hestia_receipt_evidence_receipt_from">Risiti ya tarehe %1$s</string>
+    <string name="hestia_receipt_evidence_attach">Ambatisha kama uthibitisho</string>
+    <string name="hestia_receipt_evidence_confirm_title">Ambatisha risiti hii kama uthibitisho wa malipo?</string>
+    <string name="hestia_receipt_evidence_attaching">Inaambatisha ushahidi…</string>
+    <string name="hestia_receipt_evidence_attached">Risiti imeambatishwa kama ushahidi.</string>
+    <string name="hestia_receipt_evidence_forbidden">Huna ruhusa ya kuambatisha uthibitisho wa malipo.</string>
+    <string name="hestia_receipt_evidence_gone">Risiti hii au risiti iliyopendekezwa haipatikani tena.</string>
+    <string name="hestia_receipt_evidence_changed">Pendekezo limebadilika au risiti tayari imeambatishwa.</string>
+    <string name="hestia_receipt_evidence_rejected">Risiti haikuweza kuambatishwa kama ushahidi.</string>
+    <string name="hestia_receipt_rate_limited">Risiti ni nyingi mno, jaribu tena baada ya dakika moja</string>
+</resources>

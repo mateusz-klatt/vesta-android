@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">Föreslaget kvitto</string>
+    <string name="hestia_receipt_evidence_receipt_from">Kvitto från %1$s</string>
+    <string name="hestia_receipt_evidence_attach">Bifoga som underlag</string>
+    <string name="hestia_receipt_evidence_confirm_title">Vill du bifoga det här kvittot som betalningsunderlag?</string>
+    <string name="hestia_receipt_evidence_attaching">Bifogar underlag…</string>
+    <string name="hestia_receipt_evidence_attached">Kvittot har bifogats som underlag.</string>
+    <string name="hestia_receipt_evidence_forbidden">Du har inte behörighet att bifoga betalningsunderlag.</string>
+    <string name="hestia_receipt_evidence_gone">Det här kvittot eller det föreslagna kvittot är inte längre tillgängligt.</string>
+    <string name="hestia_receipt_evidence_changed">Förslaget har ändrats eller så har kvittot redan bifogats.</string>
+    <string name="hestia_receipt_evidence_rejected">Kvittot kunde inte bifogas som underlag.</string>
+    <string name="hestia_receipt_rate_limited">För många kvitton, försök igen om en minut</string>
+</resources>

@@ -118,6 +118,15 @@ class HestiaReceiptTransactionPickerScreenTest {
         compose.onNodeWithText("Pick a different transaction or save the receipt without one.").assertIsDisplayed()
         compose.onNodeWithText("budget_receipt_tx_already_linked").assertIsDisplayed()
         compose.onNodeWithText("Available payee", substring = true).assertIsEnabled()
+        // While the receipt's issue blocks Save, Find another transaction… stays shown but disabled.
+        compose.runOnIdle {
+            val blocked = HestiaReceiptInboxIssue(R.string.hestia_receipt_rate_limited, reopens = true, blocksSave = true)
+            state.value = state.value.copy(selection = state.value.selection?.copy(issue = blocked), picker = null)
+        }
+        compose.onNodeWithText("Too many receipts, try again in a minute").assertIsDisplayed()
+        compose.onNodeWithText("Find another transaction…").assertIsNotEnabled()
+        compose.runOnIdle { state.value = state.value.copy(selection = state.value.selection?.copy(issue = null)) }
+        compose.onNodeWithText("Find another transaction…").assertIsEnabled()
     }
 
     @Test

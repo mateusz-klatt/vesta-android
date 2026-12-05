@@ -91,6 +91,9 @@ internal class HttpsHestiaTransport(
             request.body != null
         val captureReceiptDeleteError = receiptWrite && request.path == "/api/budget/receipts/delete"
         val captureReceiptConfirmError = receiptWrite && request.path == "/api/budget/receipts/confirm"
+        // Attach-evidence refusals name a stale target, a stale receipt or a device-token cause.
+        val captureEvidenceError = receiptWrite && request.path == HestiaReceiptAttachEvidencePath &&
+            request.contractVersion != null
         // A device-token denial names its cause, which decides whether pairing again can help.
         val captureReceiptWriteDenial = receiptWrite && request.path in ReceiptWritePaths
         // A QR redeem is unauthenticated, so its error code is the only detail Vesta reads.
@@ -106,6 +109,7 @@ internal class HttpsHestiaTransport(
             captureExchangeError -> DeviceExchangeErrors
             captureReceiptReadError -> ReceiptReadErrors
             captureReceiptDeleteError -> ReceiptDeleteErrors + HttpURLConnection.HTTP_UNAUTHORIZED
+            captureEvidenceError -> AttachEvidenceErrors
             // A searched transaction's confirm also reads a 404: its code tells a deleted receipt from a gone transaction.
             captureReceiptConfirmError && request.contractVersion == ManualLinkContract -> ManualLinkConfirmErrors
             // Only the versioned review confirm reads a 400's code, to fall back on an older contract.
@@ -233,6 +237,7 @@ internal class HttpsHestiaTransport(
         )
         private val VersionedReceiptConfirmErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_CONFLICT)
         private val ManualLinkConfirmErrors = VersionedReceiptConfirmErrors + HttpURLConnection.HTTP_NOT_FOUND
+        private val AttachEvidenceErrors = ManualLinkConfirmErrors + HttpURLConnection.HTTP_UNAUTHORIZED
         private val ManualLinkContract = HestiaReceiptTransactionSearchContract.Search.version
         private val BudgetCursorErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_CONFLICT)
         private val QrRedeemErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_UNAUTHORIZED)

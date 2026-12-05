@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">Sugerowany paragon</string>
+    <string name="hestia_receipt_evidence_receipt_from">Paragon z %1$s</string>
+    <string name="hestia_receipt_evidence_attach">Dołącz jako dowód</string>
+    <string name="hestia_receipt_evidence_confirm_title">Dołączyć ten paragon jako dowód płatności?</string>
+    <string name="hestia_receipt_evidence_attaching">Dołączanie dowodu…</string>
+    <string name="hestia_receipt_evidence_attached">Dołączono paragon jako dowód.</string>
+    <string name="hestia_receipt_evidence_forbidden">Nie masz uprawnień do dołączania dowodów płatności.</string>
+    <string name="hestia_receipt_evidence_gone">Ten paragon lub sugerowany paragon nie jest już dostępny.</string>
+    <string name="hestia_receipt_evidence_changed">Propozycja dołączenia się zmieniła lub paragon został już dołączony.</string>
+    <string name="hestia_receipt_evidence_rejected">Nie udało się dołączyć paragonu jako dowodu.</string>
+    <string name="hestia_receipt_rate_limited">Za dużo paragonów. Spróbuj ponownie za minutę.</string>
+</resources>

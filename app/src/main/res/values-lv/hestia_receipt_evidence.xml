@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">Ieteiktais čeks</string>
+    <string name="hestia_receipt_evidence_receipt_from">Čeks ar datumu %1$s</string>
+    <string name="hestia_receipt_evidence_attach">Pievienot kā apliecinājumu</string>
+    <string name="hestia_receipt_evidence_confirm_title">Pievienot šo čeku kā maksājuma apliecinājumu?</string>
+    <string name="hestia_receipt_evidence_attaching">Pievieno pierādījumu…</string>
+    <string name="hestia_receipt_evidence_attached">Čeks pievienots kā pierādījums.</string>
+    <string name="hestia_receipt_evidence_forbidden">Jums nav atļaujas pievienot maksājuma apliecinājumu.</string>
+    <string name="hestia_receipt_evidence_gone">Šis vai ieteiktais čeks vairs nav pieejams.</string>
+    <string name="hestia_receipt_evidence_changed">Ieteikums ir mainījies vai čeks jau ir pievienots.</string>
+    <string name="hestia_receipt_evidence_rejected">Neizdevās pievienot čeku kā pierādījumu.</string>
+    <string name="hestia_receipt_rate_limited">Pārāk daudz čeku, mēģiniet vēlreiz pēc minūtes</string>
+</resources>

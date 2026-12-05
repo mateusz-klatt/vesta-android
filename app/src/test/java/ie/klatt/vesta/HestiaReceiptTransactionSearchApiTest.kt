@@ -41,29 +41,29 @@ class HestiaReceiptTransactionSearchApiTest {
         val disabled = HestiaResponse(200, """{"auth_contract":2,"features":[],"receipt_device_transaction_search":false}""")
 
         val picker = features("0.76.0" to advertised)
-        assertEquals(HestiaReceiptTransactionSearchContract.Picker, HestiaReceiptInboxApi(picker).transactionSearch(scope()) { true })
+        assertEquals(HestiaReceiptTransactionSearchContract.Picker, HestiaReceiptInboxApi(picker).features(scope()) { true }.transactionSearch)
         val probe = picker.requests.single()
         assertEquals(listOf(FeaturesPath, "GET", "0.76.0"), listOf(probe.path, probe.method, probe.contractVersion))
         assertNull(probe.bearerToken)
 
-        val older = features("0.76.0" to omitted, "0.71.0" to advertised)
-        assertEquals(HestiaReceiptTransactionSearchContract.Search, HestiaReceiptInboxApi(older).transactionSearch(scope()) { true })
-        assertEquals(listOf("0.76.0", "0.71.0"), older.requests.map { it.contractVersion })
+        val older = features("0.76.0" to omitted, "0.74.0" to omitted, "0.71.0" to advertised)
+        assertEquals(HestiaReceiptTransactionSearchContract.Search, HestiaReceiptInboxApi(older).features(scope()) { true }.transactionSearch)
+        assertEquals(listOf("0.76.0", "0.74.0", "0.71.0"), older.requests.map { it.contractVersion })
 
         // A false advertisement is definitive, like a failed probe or a server without the flag.
         val definitive = features("0.76.0" to disabled, "0.71.0" to advertised)
-        assertNull(HestiaReceiptInboxApi(definitive).transactionSearch(scope()) { true })
+        assertNull(HestiaReceiptInboxApi(definitive).features(scope()) { true }.transactionSearch)
         assertEquals(1, definitive.requests.size)
-        assertNull(HestiaReceiptInboxApi(features("0.76.0" to omitted, "0.71.0" to omitted)).transactionSearch(scope()) { true })
-        assertNull(HestiaReceiptInboxApi(features()).transactionSearch(scope()) { true })
+        assertNull(HestiaReceiptInboxApi(features("0.76.0" to omitted, "0.74.0" to omitted, "0.71.0" to omitted)).features(scope()) { true }.transactionSearch)
+        assertNull(HestiaReceiptInboxApi(features()).features(scope()) { true }.transactionSearch)
         val offline = HestiaReceiptInboxApi { throw HestiaFailure(HestiaFailureKind.Network) }
-        assertNull(offline.transactionSearch(scope()) { true })
+        assertNull(offline.features(scope()) { true }.transactionSearch)
 
         val withoutMatch = features("0.76.0" to advertised)
-        assertNull(HestiaReceiptInboxApi(withoutMatch).transactionSearch(scope(canMatch = false)) { true })
+        assertNull(HestiaReceiptInboxApi(withoutMatch).features(scope(canMatch = false)) { true }.transactionSearch)
         assertTrue(withoutMatch.requests.isEmpty())
         assertThrows(CancellationException::class.java) {
-            kotlinx.coroutines.runBlocking { HestiaReceiptInboxApi(features()).transactionSearch(scope()) { false } }
+            kotlinx.coroutines.runBlocking { HestiaReceiptInboxApi(features()).features(scope()) { false } }
         }
     }
 

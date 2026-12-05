@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">Javasolt nyugta</string>
+    <string name="hestia_receipt_evidence_receipt_from">%1$s keltezésű nyugta</string>
+    <string name="hestia_receipt_evidence_attach">Csatolás igazolásként</string>
+    <string name="hestia_receipt_evidence_confirm_title">Csatolja ezt a nyugtát fizetési igazolásként?</string>
+    <string name="hestia_receipt_evidence_attaching">Bizonylat csatolása…</string>
+    <string name="hestia_receipt_evidence_attached">A nyugta bizonylatként csatolva.</string>
+    <string name="hestia_receipt_evidence_forbidden">Nincs jogosultsága fizetési igazolást csatolni.</string>
+    <string name="hestia_receipt_evidence_gone">Ez a nyugta vagy a javasolt nyugta már nem érhető el.</string>
+    <string name="hestia_receipt_evidence_changed">A javaslat megváltozott, vagy a nyugtát már csatolták.</string>
+    <string name="hestia_receipt_evidence_rejected">A nyugtát nem sikerült bizonylatként csatolni.</string>
+    <string name="hestia_receipt_rate_limited">Túl sok nyugta, próbáld újra egy perc múlva</string>
+</resources>

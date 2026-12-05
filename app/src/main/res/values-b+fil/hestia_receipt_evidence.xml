@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">Iminungkahing resibo</string>
+    <string name="hestia_receipt_evidence_receipt_from">Resibo na may petsang %1$s</string>
+    <string name="hestia_receipt_evidence_attach">Ilakip bilang patunay</string>
+    <string name="hestia_receipt_evidence_confirm_title">Ilakip ang resibong ito bilang patunay ng pagbabayad?</string>
+    <string name="hestia_receipt_evidence_attaching">Inilalakip ang katibayan…</string>
+    <string name="hestia_receipt_evidence_attached">Nailakip ang resibo bilang katibayan.</string>
+    <string name="hestia_receipt_evidence_forbidden">Wala kang pahintulot na maglakip ng patunay ng pagbabayad.</string>
+    <string name="hestia_receipt_evidence_gone">Hindi na available ang resibong ito o ang iminungkahing resibo.</string>
+    <string name="hestia_receipt_evidence_changed">Nagbago ang mungkahi o nailakip na ang resibo.</string>
+    <string name="hestia_receipt_evidence_rejected">Hindi mailakip ang resibo bilang katibayan.</string>
+    <string name="hestia_receipt_rate_limited">Masyadong maraming resibo, subukan ulit pagkalipas ng isang minuto</string>
+</resources>

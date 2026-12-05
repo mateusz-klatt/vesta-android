@@ -7,6 +7,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -25,7 +26,18 @@ internal class HestiaReceiptInboxScope(
     private val grants = receiptGrants.intersect(credential.issuedPermissions)
     internal val canReview = grants.containsAll(ReceiptReviewPermissions)
     internal val canMatch = "budget.receipts.match" in grants
+
+    /** Like iOS, payment evidence is attached only on the owner's own ledger, with the match and edit grants. */
+    internal val canAttachEvidence = canMatch && ReceiptEdit in grants && credential.owner == credential.actor
 }
+
+/** What Hestia's `/api/auth/features` advertised for the receipt review. */
+internal data class HestiaReceiptInboxFeatures(
+    /** The device transaction search on offer, or null when it offers none. */
+    val transactionSearch: HestiaReceiptTransactionSearchContract? = null,
+    /** Whether device evidence suggestions and Attach as evidence are on offer, from contract 0.74.0. */
+    val evidence: Boolean = false,
+)
 
 internal enum class HestiaReceiptInboxFilter { NeedsAction, Imported }
 
@@ -65,6 +77,9 @@ internal enum class HestiaReceiptInboxFailureKind {
 
     /** Hestia refused a search cursor, as it does once the cursor expires: the search must start over. */
     CursorExpired,
+
+    /** Hestia refused an evidence attachment with another conflict: the receipt must be read again. */
+    EvidenceConflict,
 }
 
 internal class HestiaReceiptInboxFailure(val kind: HestiaReceiptInboxFailureKind) : Exception(kind.name)
@@ -161,18 +176,19 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
     }
 
     /**
-     * Asks Hestia which device transaction search it offers, newest first, like iOS. A failed or
-     * missing advertisement offers none.
+     * Asks Hestia which device transaction search and evidence it offers, newest contract first, like
+     * iOS. A failed or missing advertisement offers neither.
      */
-    suspend fun transactionSearch(
+    suspend fun features(
         scope: HestiaReceiptInboxScope,
         isCurrent: () -> Boolean,
-    ): HestiaReceiptTransactionSearchContract? {
-        if (!scope.canReview || !scope.canMatch) return null
-        for (contract in TransactionSearchContracts) {
+    ): HestiaReceiptInboxFeatures {
+        val none = HestiaReceiptInboxFeatures()
+        if (!scope.canReview || !scope.canMatch) return none
+        for (probe in FeatureProbes) {
             requireCurrent(isCurrent)
             val response = try {
-                transport.execute(HestiaRequest(scope.origin, "GET", FeaturesPath, contractVersion = contract.version))
+                transport.execute(HestiaRequest(scope.origin, "GET", FeaturesPath, contractVersion = probe.version))
             } catch (_: HestiaFailure) {
                 null
             }
@@ -181,15 +197,85 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
                 response?.json()
             } catch (_: HestiaFailure) {
                 null
-            } ?: return null
-            // Hestia omits the flag for a contract it does not know. False is definitive.
-            when (document["receipt_device_transaction_search"]) {
-                null -> continue
-                JsonPrimitive(true) -> return contract
-                else -> return null
-            }
+            } ?: return none
+            // Hestia omits both flags for a contract it does not know. False is definitive.
+            val search = document["receipt_device_transaction_search"]
+            val evidence = document["receipt_device_evidence"]
+            if (search == null && evidence == null) continue
+            return HestiaReceiptInboxFeatures(
+                transactionSearch = probe.search.takeIf { search == JsonPrimitive(true) },
+                evidence = probe.evidence && evidence == JsonPrimitive(true),
+            )
         }
-        return null
+        return none
+    }
+
+    /**
+     * Reads the receipt on the evidence contract 0.74.0, like iOS, so Hestia can name the one confirmed
+     * receipt this one may be payment evidence for.
+     */
+    suspend fun evidenceDetail(
+        scope: HestiaReceiptInboxScope,
+        receiptId: String,
+        isCurrent: () -> Boolean,
+    ): HestiaReceiptInboxDetail {
+        requireCurrent(isCurrent)
+        if (!ReceiptId.matches(receiptId)) invalidReceiptResponse()
+        if (!scope.canAttachEvidence) throw HestiaReceiptInboxFailure(HestiaReceiptInboxFailureKind.Forbidden)
+        return detail(scope, receiptId, HestiaReceiptInboxContract.Fx, isCurrent, evidence = true)
+    }
+
+    /** The suggested receipt's own summary, read on the legacy contract like iOS, for its total. */
+    suspend fun evidenceTargetSummary(
+        scope: HestiaReceiptInboxScope,
+        target: HestiaReceiptEvidenceTarget,
+        isCurrent: () -> Boolean,
+    ): HestiaReceiptInboxSummary {
+        requireCurrent(isCurrent)
+        return detail(scope, target.receiptId, HestiaReceiptInboxContract.Legacy, isCurrent).summary
+    }
+
+    /**
+     * Attaches the [source] receipt as payment evidence for the [target] Hestia suggested, on the
+     * versions both were read at. Returns the saved source receipt.
+     */
+    suspend fun attachEvidence(
+        scope: HestiaReceiptInboxScope,
+        source: HestiaReceiptInboxSummary,
+        target: HestiaReceiptEvidenceTarget,
+        isCurrent: () -> Boolean,
+    ): HestiaReceiptInboxDetail {
+        requireCurrent(isCurrent)
+        if (!scope.canAttachEvidence) throw HestiaReceiptInboxFailure(HestiaReceiptInboxFailureKind.Forbidden)
+        val version = requireNotNull(source.version) { "Receipt has no stored version" }
+        val body = buildJsonObject {
+            put("receipt_id", source.id)
+            put("expected_version", version)
+            put("target_receipt_id", target.receiptId)
+            put("target_expected_version", target.version)
+        }
+        val document = execute(
+            scope,
+            HestiaRequest(
+                origin = scope.origin,
+                method = "POST",
+                path = HestiaReceiptAttachEvidencePath,
+                bearerToken = scope.deviceBearer,
+                body = body.toString(),
+                contractVersion = EvidenceContract,
+            ),
+            isCurrent,
+        ) { evidenceFailure() }
+        val receipt = document["receipt"] as? JsonObject
+        if (document["ok"] != JsonPrimitive(true) || receipt == null) invalidReceiptResponse()
+        val saved = receipt.receiptSummary()
+        // Like iOS, a reply for another write reads as a changed receipt, which is read again.
+        if (saved.id != source.id || saved.status != HestiaReceiptInboxStatus.Confirmed ||
+            (saved.version ?: 0) <= version || receipt.text("evidence_for_receipt_id") != target.receiptId
+        ) {
+            throw HestiaReceiptInboxFailure(HestiaReceiptInboxFailureKind.Conflict)
+        }
+        return HestiaReceiptInboxDetail(saved, lines = (receipt["lines"] as? JsonArray)?.storedLines())
     }
 
     /** One page of the device transaction search for [receiptId]. */
@@ -314,6 +400,7 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
         receiptId: String,
         contract: HestiaReceiptInboxContract,
         isCurrent: () -> Boolean,
+        evidence: Boolean = false,
     ): HestiaReceiptInboxDetail {
         val document = execute(
             scope,
@@ -323,7 +410,7 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
                 path = ReceiptDetailPath,
                 bearerToken = scope.deviceBearer,
                 query = mapOf("receipt_id" to receiptId),
-                contractVersion = contract.version,
+                contractVersion = if (evidence) EvidenceContract else contract.version,
             ),
             isCurrent,
         )
@@ -337,6 +424,7 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
             lines = (receipt["lines"] as? JsonArray)?.storedLines(),
             candidates = if (scope.canMatch) HestiaReceiptCandidate.decodeAll(document) else emptyList(),
             contract = contract,
+            evidenceTarget = if (evidence) document["evidence_target"]?.evidenceTarget() else null,
         )
     }
 
@@ -372,9 +460,21 @@ private const val ReceiptListPath = "/api/budget/receipts/list"
 private const val ReceiptDetailPath = "/api/budget/receipts/detail"
 private const val ReceiptConfirmPath = "/api/budget/receipts/confirm"
 private const val FeaturesPath = "/api/auth/features"
-private val TransactionSearchContracts = listOf(
-    HestiaReceiptTransactionSearchContract.Picker,
-    HestiaReceiptTransactionSearchContract.Search,
+internal const val HestiaReceiptAttachEvidencePath = "/api/budget/receipts/attach-evidence"
+private const val EvidenceContract = "0.74.0"
+private const val ReceiptEdit = "budget.receipts.edit"
+
+private class FeatureProbe(
+    val version: String,
+    val search: HestiaReceiptTransactionSearchContract,
+    val evidence: Boolean,
+)
+
+/** Like iOS: the picker contract, then evidence, then the first device search. */
+private val FeatureProbes = listOf(
+    FeatureProbe(HestiaReceiptTransactionSearchContract.Picker.version, HestiaReceiptTransactionSearchContract.Picker, true),
+    FeatureProbe(EvidenceContract, HestiaReceiptTransactionSearchContract.Search, true),
+    FeatureProbe(HestiaReceiptTransactionSearchContract.Search.version, HestiaReceiptTransactionSearchContract.Search, false),
 )
 private const val MultiStatusContract = "0.65.0"
 private const val ContractInvalid = "budget_receipt_contract_version_invalid"
@@ -500,6 +600,38 @@ private fun HestiaResponse.searchFailure(paging: Boolean): HestiaReceiptInboxFai
     } else {
         inboxFailure()
     }
+
+/** Hestia's attach-evidence refusals, which iOS tells apart. */
+private fun HestiaResponse.evidenceFailure(): HestiaReceiptInboxFailure {
+    val code = receiptErrorCode(body)
+    val kind = when {
+        status == HttpURLConnection.HTTP_CONFLICT -> when (code) {
+            VersionConflict -> HestiaReceiptInboxFailureKind.Conflict
+            HestiaReceiptWriteCode.LinkStale.wireValue -> HestiaReceiptInboxFailureKind.LinkStale
+            AlreadySubmitted -> HestiaReceiptInboxFailureKind.AlreadySubmitted
+            HestiaReceiptWriteCode.LinkTaken.wireValue -> HestiaReceiptInboxFailureKind.LinkTaken
+            else -> HestiaReceiptInboxFailureKind.EvidenceConflict
+        }
+        status in ConfirmRejections && code != ContractInvalid -> HestiaReceiptInboxFailureKind.Rejected
+        else -> return inboxFailure()
+    }
+    return HestiaReceiptInboxFailure(kind)
+}
+
+/** The evidence target is strict: anything but a well-formed target fails the read, as on iOS. */
+private fun JsonElement.evidenceTarget(): HestiaReceiptEvidenceTarget? {
+    if (this == JsonNull) return null
+    val target = this as? JsonObject ?: invalidReceiptResponse()
+    val id = target.text("receipt_id")?.takeIf(ReceiptId::matches) ?: invalidReceiptResponse()
+    val version = (target["version"] as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull?.takeIf { it > 0 }
+        ?: invalidReceiptResponse()
+    val date = target.text("receipt_date") ?: invalidReceiptResponse()
+    val shop = when (val name = target["raw_shop_name"]) {
+        null, JsonNull -> null
+        else -> (name as? JsonPrimitive)?.takeIf { it.isString }?.content ?: invalidReceiptResponse()
+    }
+    return HestiaReceiptEvidenceTarget(id, version, shop, date)
+}
 
 /** Link refusals count only for a request that carried a link. */
 private fun HestiaResponse.confirmFailure(linking: Boolean): HestiaReceiptInboxFailure {

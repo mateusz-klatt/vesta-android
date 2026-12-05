@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">رسید پیشنهادی</string>
+    <string name="hestia_receipt_evidence_receipt_from">رسید به تاریخ %1$s</string>
+    <string name="hestia_receipt_evidence_attach">پیوست به‌عنوان مدرک</string>
+    <string name="hestia_receipt_evidence_confirm_title">این رسید به‌عنوان مدرک پرداخت پیوست شود؟</string>
+    <string name="hestia_receipt_evidence_attaching">در حال پیوست کردن مدرک…</string>
+    <string name="hestia_receipt_evidence_attached">رسید به‌عنوان مدرک پیوست شد.</string>
+    <string name="hestia_receipt_evidence_forbidden">اجازهٔ پیوست کردن مدرک پرداخت را ندارید.</string>
+    <string name="hestia_receipt_evidence_gone">این رسید یا رسید پیشنهادی دیگر در دسترس نیست.</string>
+    <string name="hestia_receipt_evidence_changed">پیشنهاد پیوست تغییر کرده یا رسید قبلاً پیوست شده است.</string>
+    <string name="hestia_receipt_evidence_rejected">پیوست کردن رسید به‌عنوان مدرک ممکن نشد.</string>
+    <string name="hestia_receipt_rate_limited">تعداد رسیدها بیش از حد است، یک دقیقه دیگر دوباره تلاش کنید</string>
+</resources>

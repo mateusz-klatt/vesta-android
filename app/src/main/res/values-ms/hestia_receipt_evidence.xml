@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">Resit yang dicadangkan</string>
+    <string name="hestia_receipt_evidence_receipt_from">Resit bertarikh %1$s</string>
+    <string name="hestia_receipt_evidence_attach">Lampirkan sebagai bukti</string>
+    <string name="hestia_receipt_evidence_confirm_title">Lampirkan resit ini sebagai bukti pembayaran?</string>
+    <string name="hestia_receipt_evidence_attaching">Sedang melampirkan bukti…</string>
+    <string name="hestia_receipt_evidence_attached">Resit telah dilampirkan sebagai bukti.</string>
+    <string name="hestia_receipt_evidence_forbidden">Anda tiada kebenaran untuk melampirkan bukti pembayaran.</string>
+    <string name="hestia_receipt_evidence_gone">Resit ini atau resit yang dicadangkan tidak lagi tersedia.</string>
+    <string name="hestia_receipt_evidence_changed">Cadangan telah berubah atau resit sudah dilampirkan.</string>
+    <string name="hestia_receipt_evidence_rejected">Resit tidak dapat dilampirkan sebagai bukti.</string>
+    <string name="hestia_receipt_rate_limited">Terlalu banyak resit, cuba lagi dalam seminit</string>
+</resources>

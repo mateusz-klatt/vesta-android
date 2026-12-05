@@ -63,6 +63,10 @@ internal data class HestiaReceiptInboxSelection(
     val issue: HestiaReceiptInboxIssue? = null,
     /** Whether the receipt is being read again after an issue, keeping what is shown until it succeeds. */
     val reloading: Boolean = false,
+    /** The payment evidence Hestia suggested for this receipt, from contract 0.74.0. */
+    val evidenceSuggestion: HestiaReceiptEvidenceSuggestion? = null,
+    /** Whether Attach as evidence waits for the owner to confirm it, as iOS's alert does. */
+    val confirmingEvidence: Boolean = false,
 ) {
     private val currentDetail: HestiaReceiptInboxDetail? get() = detail?.takeIf { it.summary.id == summary.id }
 
@@ -85,11 +89,22 @@ internal data class HestiaReceiptInboxSelection(
      * A stale receipt version waits for a reload, as Save does.
      */
     val canPickTransaction: Boolean
+        get() = offersTransactionSearch && !saving && !reloading && issue?.blocksSave != true
+
+    /** Whether Find another transaction… is shown; it is enabled only while [canPickTransaction]. */
+    val offersTransactionSearch: Boolean
         get() = currentDetail?.takeIf {
-            !saving && !reloading && issue?.blocksSave != true && canEdit && !hasUnknownKind &&
-                it.summary.kind == HestiaReceiptKind.Purchase &&
+            canEdit && !hasUnknownKind && it.summary.kind == HestiaReceiptKind.Purchase &&
                 it.summary.payment.canLink && it.confirmPlan is HestiaReceiptInboxConfirmPlan.Ready
         } != null
+
+    /** Like iOS, the suggestion shows only while no bank transaction is on offer for an editable receipt. */
+    val offeredEvidence: HestiaReceiptEvidenceSuggestion?
+        get() = evidenceSuggestion?.takeIf { canEdit && candidates.isEmpty() && it.sourceId == summary.id }
+
+    /** Nothing else runs while evidence is attached, and a stale receipt version waits for a reload. */
+    val canAttachEvidence: Boolean
+        get() = offeredEvidence != null && !saving && !reloading && issue?.blocksSave != true
 
     fun canSelect(candidate: HestiaReceiptCandidate, canMatch: Boolean): Boolean =
         !saving && !reloading && canEdit && canMatch && candidates.any { it === candidate } && candidate.isLinkable
@@ -112,6 +127,10 @@ internal data class HestiaReceiptInboxUi(
     val showsMatching: Boolean = false,
     /** The device transaction search Hestia advertised, or null when it offers none. */
     val transactionSearch: HestiaReceiptTransactionSearchContract? = null,
+    /** Whether Hestia advertised device evidence, from contract 0.74.0. */
+    val offersEvidence: Boolean = false,
+    /** iOS's evidence status, kept until another receipt opens. */
+    val evidence: HestiaReceiptEvidenceState? = null,
     /** The transaction picker over the selected receipt. */
     val picker: HestiaReceiptPickerUi? = null,
     /** The outcome of a Save that failed after its receipt was closed. */
@@ -193,6 +212,7 @@ private fun ReceiptInboxQueue(
             contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (state.evidence == HestiaReceiptEvidenceState.Attached) item { HestiaReceiptEvidenceAttached() }
             state.notice?.let { notice ->
                 item {
                     Text(
@@ -261,6 +281,7 @@ internal class HestiaReceiptInboxReviewActions(
     val onSave: () -> Unit,
     val onReload: () -> Unit,
     val picker: HestiaReceiptPickerActions = HestiaReceiptPickerActions(),
+    val evidence: HestiaReceiptEvidenceActions = HestiaReceiptEvidenceActions(),
 )
 
 @Composable
@@ -301,6 +322,7 @@ private fun ReceiptInboxDetail(
             val canSearch = showsMatching && state.transactionSearch != null
             receiptTransaction(selection, showsMatching, review.onSelectCandidate)
             if (canSearch) receiptFindTransaction(selection, review.picker.onOpen)
+            receiptEvidenceSuggestion(selection, review.evidence)
             receiptSave(selection, detail.confirmPlan, review.onSave, review.onReload)
         } else {
             // A receipt that became read-only (e.g. linked elsewhere) still explains why.
@@ -311,7 +333,10 @@ private fun ReceiptInboxDetail(
         ) {
             item { ReceiptInboxCaption(stringResource(R.string.hestia_receipt_inbox_finish_on_web)) }
         }
+        val queued = (state.content as? HestiaReceiptInboxContent.Loaded)?.receipts.orEmpty().any { it.id == listed.id }
+        receiptEvidenceStatus(state.evidence, selection, queued, review.evidence)
     }
+    HestiaReceiptEvidenceConfirmation(selection, review.evidence)
 }
 
 private fun LazyListScope.receiptTransaction(
@@ -346,8 +371,12 @@ private fun LazyListScope.receiptTransaction(
 
 /** iOS's way to search any bank transaction when the candidates are wrong. */
 private fun LazyListScope.receiptFindTransaction(selection: HestiaReceiptInboxSelection, onOpen: () -> Unit) {
-    if (selection.canPickTransaction) {
-        item { TextButton(onClick = onOpen) { Text(stringResource(R.string.hestia_receipt_picker_open)) } }
+    if (selection.offersTransactionSearch) {
+        item {
+            TextButton(onClick = onOpen, enabled = selection.canPickTransaction) {
+                Text(stringResource(R.string.hestia_receipt_picker_open))
+            }
+        }
     }
 }
 

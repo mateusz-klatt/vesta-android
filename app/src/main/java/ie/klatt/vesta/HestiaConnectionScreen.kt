@@ -148,6 +148,7 @@ internal fun HestiaConnectionScreen(
                         onSave = viewModel.receiptInbox::save,
                         onReload = viewModel.receiptInbox::reload,
                         picker = HestiaReceiptPickerActions.of(viewModel.receiptInbox),
+                        evidence = HestiaReceiptEvidenceActions.of(viewModel.receiptInbox),
                     ),
                 )
                 return

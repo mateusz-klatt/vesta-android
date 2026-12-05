@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">Ehdotettu kuitti</string>
+    <string name="hestia_receipt_evidence_receipt_from">Kuitti päivältä %1$s</string>
+    <string name="hestia_receipt_evidence_attach">Liitä tositteeksi</string>
+    <string name="hestia_receipt_evidence_confirm_title">Liitetäänkö tämä kuitti maksutositteeksi?</string>
+    <string name="hestia_receipt_evidence_attaching">Liitetään tositetta…</string>
+    <string name="hestia_receipt_evidence_attached">Kuitti liitettiin tositteeksi.</string>
+    <string name="hestia_receipt_evidence_forbidden">Sinulla ei ole oikeutta liittää maksutositetta.</string>
+    <string name="hestia_receipt_evidence_gone">Tämä kuitti tai ehdotettu kuitti ei ole enää saatavilla.</string>
+    <string name="hestia_receipt_evidence_changed">Ehdotus on muuttunut tai kuitti on jo liitetty.</string>
+    <string name="hestia_receipt_evidence_rejected">Kuittia ei voitu liittää tositteeksi.</string>
+    <string name="hestia_receipt_rate_limited">Liikaa kuitteja, yritä uudelleen minuutin kuluttua</string>
+</resources>

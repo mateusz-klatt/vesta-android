@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">Struk yang disarankan</string>
+    <string name="hestia_receipt_evidence_receipt_from">Struk tertanggal %1$s</string>
+    <string name="hestia_receipt_evidence_attach">Lampirkan sebagai bukti</string>
+    <string name="hestia_receipt_evidence_confirm_title">Lampirkan struk ini sebagai bukti pembayaran?</string>
+    <string name="hestia_receipt_evidence_attaching">Melampirkan bukti…</string>
+    <string name="hestia_receipt_evidence_attached">Struk telah dilampirkan sebagai bukti.</string>
+    <string name="hestia_receipt_evidence_forbidden">Anda tidak memiliki izin untuk melampirkan bukti pembayaran.</string>
+    <string name="hestia_receipt_evidence_gone">Struk ini atau struk yang disarankan sudah tidak tersedia.</string>
+    <string name="hestia_receipt_evidence_changed">Saran telah berubah atau struk sudah dilampirkan.</string>
+    <string name="hestia_receipt_evidence_rejected">Struk tidak dapat dilampirkan sebagai bukti.</string>
+    <string name="hestia_receipt_rate_limited">Terlalu banyak struk, coba lagi dalam satu menit</string>
+</resources>

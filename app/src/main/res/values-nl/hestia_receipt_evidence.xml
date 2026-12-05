@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">Voorgestelde bon</string>
+    <string name="hestia_receipt_evidence_receipt_from">Bon van %1$s</string>
+    <string name="hestia_receipt_evidence_attach">Als bewijs toevoegen</string>
+    <string name="hestia_receipt_evidence_confirm_title">Deze bon als betalingsbewijs toevoegen?</string>
+    <string name="hestia_receipt_evidence_attaching">Bewijs wordt toegevoegd…</string>
+    <string name="hestia_receipt_evidence_attached">De bon is toegevoegd als bewijs.</string>
+    <string name="hestia_receipt_evidence_forbidden">Je hebt geen toestemming om een betalingsbewijs toe te voegen.</string>
+    <string name="hestia_receipt_evidence_gone">Deze bon of de voorgestelde bon is niet meer beschikbaar.</string>
+    <string name="hestia_receipt_evidence_changed">Het voorstel is gewijzigd of de bon is al toegevoegd.</string>
+    <string name="hestia_receipt_evidence_rejected">De bon kon niet als bewijs worden toegevoegd.</string>
+    <string name="hestia_receipt_rate_limited">Te veel bonnen, probeer het over een minuut opnieuw</string>
+</resources>

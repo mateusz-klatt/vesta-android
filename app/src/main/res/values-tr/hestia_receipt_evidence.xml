@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">Önerilen fiş</string>
+    <string name="hestia_receipt_evidence_receipt_from">%1$s tarihli fiş</string>
+    <string name="hestia_receipt_evidence_attach">Kanıt olarak ekle</string>
+    <string name="hestia_receipt_evidence_confirm_title">Bu fiş ödeme kanıtı olarak eklensin mi?</string>
+    <string name="hestia_receipt_evidence_attaching">Kanıt ekleniyor…</string>
+    <string name="hestia_receipt_evidence_attached">Fiş kanıt olarak eklendi.</string>
+    <string name="hestia_receipt_evidence_forbidden">Ödeme kanıtı ekleme izniniz yok.</string>
+    <string name="hestia_receipt_evidence_gone">Bu fiş veya önerilen fiş artık kullanılamıyor.</string>
+    <string name="hestia_receipt_evidence_changed">Öneri değişti veya fiş zaten eklendi.</string>
+    <string name="hestia_receipt_evidence_rejected">Fiş kanıt olarak eklenemedi.</string>
+    <string name="hestia_receipt_rate_limited">Çok fazla fiş var, bir dakika sonra tekrar deneyin</string>
+</resources>

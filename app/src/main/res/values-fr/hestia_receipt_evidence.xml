@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">Reçu suggéré</string>
+    <string name="hestia_receipt_evidence_receipt_from">Reçu du %1$s</string>
+    <string name="hestia_receipt_evidence_attach">Joindre comme justificatif</string>
+    <string name="hestia_receipt_evidence_confirm_title">Joindre ce reçu comme justificatif de paiement ?</string>
+    <string name="hestia_receipt_evidence_attaching">Ajout du justificatif…</string>
+    <string name="hestia_receipt_evidence_attached">Le reçu a été joint comme justificatif.</string>
+    <string name="hestia_receipt_evidence_forbidden">Vous n’avez pas l’autorisation de joindre un justificatif de paiement.</string>
+    <string name="hestia_receipt_evidence_gone">Ce reçu ou le reçu suggéré n’est plus disponible.</string>
+    <string name="hestia_receipt_evidence_changed">La suggestion a changé ou le reçu a déjà été joint.</string>
+    <string name="hestia_receipt_evidence_rejected">Le reçu n’a pas pu être joint comme justificatif.</string>
+    <string name="hestia_receipt_rate_limited">Trop de tickets, réessayez dans une minute</string>
+</resources>

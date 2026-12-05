@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">প্রস্তাবিত রসিদ</string>
+    <string name="hestia_receipt_evidence_receipt_from">%1$s তারিখের রসিদ</string>
+    <string name="hestia_receipt_evidence_attach">প্রমাণ হিসেবে যোগ করুন</string>
+    <string name="hestia_receipt_evidence_confirm_title">এই রসিদটি কি পেমেন্টের প্রমাণ হিসেবে যোগ করবেন?</string>
+    <string name="hestia_receipt_evidence_attaching">প্রমাণ যোগ করা হচ্ছে…</string>
+    <string name="hestia_receipt_evidence_attached">রসিদটি প্রমাণ হিসেবে যোগ করা হয়েছে।</string>
+    <string name="hestia_receipt_evidence_forbidden">পেমেন্টের প্রমাণ যোগ করার অনুমতি আপনার নেই।</string>
+    <string name="hestia_receipt_evidence_gone">এই রসিদ বা প্রস্তাবিত রসিদটি আর পাওয়া যাচ্ছে না।</string>
+    <string name="hestia_receipt_evidence_changed">প্রমাণ যোগ করার প্রস্তাবটি বদলেছে অথবা রসিদটি আগেই যোগ করা হয়েছে।</string>
+    <string name="hestia_receipt_evidence_rejected">রসিদটি প্রমাণ হিসেবে যোগ করা যায়নি।</string>
+    <string name="hestia_receipt_rate_limited">অনেক বেশি রসিদ, এক মিনিট পরে আবার চেষ্টা করুন</string>
+</resources>

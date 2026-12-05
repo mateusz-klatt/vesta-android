@@ -826,7 +826,7 @@ class HestiaReceiptInboxReviewTest {
             HestiaResponse(503, "{}") to HestiaReceiptInboxContent.Failed(R.string.hestia_receipt_inbox_unavailable),
             HestiaResponse(302, "") to HestiaReceiptInboxContent.Failed(R.string.hestia_redirect),
             HestiaResponse(404, "{}") to HestiaReceiptInboxContent.Failed(R.string.hestia_receipt_inbox_rejected, retryable = false),
-            HestiaResponse(429, "{}") to HestiaReceiptInboxContent.Failed(R.string.hestia_invalid_response),
+            HestiaResponse(429, "{}") to HestiaReceiptInboxContent.Failed(R.string.hestia_receipt_rate_limited),
         )
         for ((reply, failed) in shown) {
             val queue = Harness(this, Routes(detail = reply, listFailure = reply))

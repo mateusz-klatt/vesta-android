@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">Ricevuta suggerita</string>
+    <string name="hestia_receipt_evidence_receipt_from">Ricevuta del %1$s</string>
+    <string name="hestia_receipt_evidence_attach">Allega come prova</string>
+    <string name="hestia_receipt_evidence_confirm_title">Allegare questa ricevuta come prova di pagamento?</string>
+    <string name="hestia_receipt_evidence_attaching">Allegando il giustificativo…</string>
+    <string name="hestia_receipt_evidence_attached">La ricevuta è stata allegata come giustificativo.</string>
+    <string name="hestia_receipt_evidence_forbidden">Non hai il permesso di allegare una prova di pagamento.</string>
+    <string name="hestia_receipt_evidence_gone">Questa ricevuta o quella suggerita non è più disponibile.</string>
+    <string name="hestia_receipt_evidence_changed">Il suggerimento è cambiato o la ricevuta è già stata allegata.</string>
+    <string name="hestia_receipt_evidence_rejected">Non è stato possibile allegare la ricevuta come giustificativo.</string>
+    <string name="hestia_receipt_rate_limited">Troppi scontrini, riprova tra un minuto</string>
+</resources>

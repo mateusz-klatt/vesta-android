@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">Suggested receipt</string>
+    <string name="hestia_receipt_evidence_receipt_from">Receipt from %1$s</string>
+    <string name="hestia_receipt_evidence_attach">Attach as evidence</string>
+    <string name="hestia_receipt_evidence_confirm_title">Attach this receipt as payment evidence?</string>
+    <string name="hestia_receipt_evidence_attaching">Attaching evidence…</string>
+    <string name="hestia_receipt_evidence_attached">Payment evidence attached</string>
+    <string name="hestia_receipt_evidence_forbidden">You don’t have permission to attach payment evidence.</string>
+    <string name="hestia_receipt_evidence_gone">This receipt or suggested target is no longer available.</string>
+    <string name="hestia_receipt_evidence_changed">This evidence suggestion changed or the receipt was already attached.</string>
+    <string name="hestia_receipt_evidence_rejected">This receipt could not be attached as payment evidence.</string>
+    <string name="hestia_receipt_rate_limited">Too many receipts, try again in a minute</string>
+</resources>

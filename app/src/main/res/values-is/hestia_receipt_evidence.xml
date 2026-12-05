@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">Tillaga að kvittun</string>
+    <string name="hestia_receipt_evidence_receipt_from">Kvittun frá %1$s</string>
+    <string name="hestia_receipt_evidence_attach">Hengja við sem staðfestingu</string>
+    <string name="hestia_receipt_evidence_confirm_title">Hengja þessa kvittun við sem staðfestingu á greiðslu?</string>
+    <string name="hestia_receipt_evidence_attaching">Hengi við fylgiskjal…</string>
+    <string name="hestia_receipt_evidence_attached">Kvittunin var hengd við sem fylgiskjal.</string>
+    <string name="hestia_receipt_evidence_forbidden">Þú hefur ekki heimild til að hengja við staðfestingu á greiðslu.</string>
+    <string name="hestia_receipt_evidence_gone">Þessi kvittun eða kvittunin sem var stungið upp á er ekki lengur tiltæk.</string>
+    <string name="hestia_receipt_evidence_changed">Tillagan hefur breyst eða kvittunin hefur þegar verið hengd við.</string>
+    <string name="hestia_receipt_evidence_rejected">Ekki tókst að hengja kvittunina við sem fylgiskjal.</string>
+    <string name="hestia_receipt_rate_limited">Of margar kvittanir, reyndu aftur eftir mínútu</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_evidence_suggested">Navrhovaná účtenka</string>
+    <string name="hestia_receipt_evidence_receipt_from">Účtenka ze dne %1$s</string>
+    <string name="hestia_receipt_evidence_attach">Připojit jako doklad</string>
+    <string name="hestia_receipt_evidence_confirm_title">Připojit tuto účtenku jako doklad o zaplacení?</string>
+    <string name="hestia_receipt_evidence_attaching">Připojování dokladu…</string>
+    <string name="hestia_receipt_evidence_attached">Účtenka byla připojena jako doklad.</string>
+    <string name="hestia_receipt_evidence_forbidden">Nemáte oprávnění připojit doklad o zaplacení.</string>
+    <string name="hestia_receipt_evidence_gone">Tato nebo navrhovaná účtenka už není k dispozici.</string>
+    <string name="hestia_receipt_evidence_changed">Návrh přiřazení se změnil nebo už byla účtenka připojena.</string>
+    <string name="hestia_receipt_evidence_rejected">Účtenku se nepodařilo připojit jako doklad.</string>
+    <string name="hestia_receipt_rate_limited">Příliš mnoho účtenek, zkuste to znovu za minutu</string>
+</resources>
