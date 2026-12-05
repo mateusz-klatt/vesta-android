@@ -33,4 +33,10 @@
     <string name="hestia_submission_paste">Dán văn bản</string>
     <string name="hestia_submission_draft_uncertain">Bản nháp có thể đã được tạo. Hãy kiểm tra bản nháp trong Hestia trước khi đọc lại hóa đơn.</string>
     <string name="hestia_submission_items_mismatch">Sửa văn bản hóa đơn để tổng các mặt hàng khớp với tổng cộng, rồi đọc lại.</string>
+    <string name="hestia_submission_bank_transaction">Giao dịch ngân hàng</string>
+    <string name="hestia_submission_dont_link">Không liên kết</string>
+    <string name="hestia_submission_matches_stale">Cửa hàng hoặc NIP đã thay đổi nên các kết quả trùng khớp này không còn áp dụng được. Lưu mà không liên kết hoặc quay lại và đọc lại văn bản.</string>
+    <string name="hestia_submission_no_matches">Chưa có giao dịch phù hợp. Bạn có thể lưu hóa đơn mà không cần giao dịch.</string>
+    <string name="hestia_submission_linked">Đã liên kết với giao dịch</string>
+    <string name="hestia_submission_awaiting_link">Đang chờ giao dịch từ ngân hàng</string>
 </resources>

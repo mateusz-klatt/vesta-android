@@ -33,4 +33,10 @@
     <string name="hestia_submission_paste">テキストをペースト</string>
     <string name="hestia_submission_draft_uncertain">下書きがすでに作成されている可能性があります。読み取り直す前に、Hestiaで下書きを確認してください。</string>
     <string name="hestia_submission_items_mismatch">項目の合計がレシートの合計金額と一致するようにテキストを修正してから、もう一度読み取ってください。</string>
+    <string name="hestia_submission_bank_transaction">銀行取引</string>
+    <string name="hestia_submission_dont_link">リンクしない</string>
+    <string name="hestia_submission_matches_stale">店舗またはNIPが変更されたため、これらの一致は無効になりました。リンクせずに保存するか、戻ってテキストをもう一度読み取ってください。</string>
+    <string name="hestia_submission_no_matches">一致する取引がまだありません。取引なしでレシートを保存できます。</string>
+    <string name="hestia_submission_linked">取引に紐づけました</string>
+    <string name="hestia_submission_awaiting_link">銀行取引を待っています</string>
 </resources>

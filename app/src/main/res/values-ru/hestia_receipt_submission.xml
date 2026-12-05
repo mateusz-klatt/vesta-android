@@ -33,4 +33,10 @@
     <string name="hestia_submission_paste">Вставить текст</string>
     <string name="hestia_submission_draft_uncertain">Возможно, черновик уже создан. Проверьте черновики в Hestia, прежде чем считывать чек снова.</string>
     <string name="hestia_submission_items_mismatch">Исправьте текст чека так, чтобы сумма позиций совпадала с итоговой суммой, затем обработайте его ещё раз.</string>
+    <string name="hestia_submission_bank_transaction">Банковская операция</string>
+    <string name="hestia_submission_dont_link">Не связывать</string>
+    <string name="hestia_submission_matches_stale">Из-за изменения магазина или NIP эти совпадения больше не действуют. Сохраните без связи или вернитесь назад и снова считайте текст.</string>
+    <string name="hestia_submission_no_matches">Подходящей операции пока нет. Вы можете сохранить чек без неё.</string>
+    <string name="hestia_submission_linked">Привязан к операции</string>
+    <string name="hestia_submission_awaiting_link">Ожидает операции из банка</string>
 </resources>

@@ -11,8 +11,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 
 internal data class HestiaReceiptReviewFields(
     val shop: String,
@@ -75,12 +77,27 @@ internal sealed interface HestiaReceiptSubmissionPage {
         val draft: HestiaReceiptDraft,
         val fields: HestiaReceiptReviewFields,
         val lines: List<HestiaReceiptReviewLine>,
+        /** The chosen bank transaction. Null saves the receipt unlinked. */
+        val candidate: HestiaReceiptCandidate?,
     ) : HestiaReceiptSubmissionPage {
         private val linesTotal = lines.sumOf { it.net.toBigDecimal() }
+        private val parsed = HestiaReceiptReviewFields.fromDraft(draft)
 
         fun totalMatches(amount: String): Boolean = linesTotal.compareTo(amount.toBigDecimal()) == 0
+
+        /** Hestia rejects a link on a cash or mixed payment. */
+        val canLink: Boolean get() = fields.payment != HestiaReceiptPayment.Cash && fields.payment != HestiaReceiptPayment.Mixed
+
+        val showsBankTransaction: Boolean get() = draft.canMatch && fields.kind != null && canLink
+
+        /** Candidate tokens are bound to the parsed shop and NIP, so editing either makes every match stale. */
+        val matchFieldsEdited: Boolean get() =
+            receiptShopNameForConfirm(fields.shop) != receiptShopNameForConfirm(parsed.shop) ||
+                fields.taxNumber.trim() != parsed.taxNumber
+
+        val link: HestiaReceiptCandidate? get() = candidate.takeIf { canLink && !matchFieldsEdited }
     }
-    data object Saved : HestiaReceiptSubmissionPage
+    data class Saved(val linked: Boolean) : HestiaReceiptSubmissionPage
     data object Stopped : HestiaReceiptSubmissionPage
 }
 
@@ -117,6 +134,13 @@ internal class HestiaReceiptSubmissionStore(
         if (!current.busy) show(review.copy(fields = review.fields.change()))
     }
 
+    fun selectCandidate(candidate: HestiaReceiptCandidate?) {
+        val current = ui.value
+        val review = current.page as? HestiaReceiptSubmissionPage.Review ?: return
+        if (current.busy || candidate != null && review.draft.candidates.none { it === candidate }) return
+        show(review.copy(candidate = candidate))
+    }
+
     fun readText() = performWrite { page ->
         val text = (page as? HestiaReceiptSubmissionPage.Text)?.text ?: return@performWrite
         attempt(page) {
@@ -130,7 +154,8 @@ internal class HestiaReceiptSubmissionStore(
                     ?: throw HestiaFailure(HestiaFailureKind.InvalidResponse)
                 HestiaReceiptReviewLine(name, net)
             }
-            show(HestiaReceiptSubmissionPage.Review(draft, HestiaReceiptReviewFields.fromDraft(draft), lines))
+            val fields = HestiaReceiptReviewFields.fromDraft(draft)
+            show(HestiaReceiptSubmissionPage.Review(draft, fields, lines, preselected(draft, fields)))
         }
     }
 
@@ -139,9 +164,11 @@ internal class HestiaReceiptSubmissionStore(
         val confirmation = review.fields.confirmation() ?: return@performWrite
         if (!review.totalMatches(confirmation.totalAmount)) return@performWrite
         attempt(review, WriteKind.Save) {
-            api.confirm(review.draft, confirmation)
+            val link = review.link
+            val receipt = api.confirm(review.draft, confirmation, link)
             previousText = ""
-            show(HestiaReceiptSubmissionPage.Saved)
+            val linked = (receipt["linked"] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull ?: (link != null)
+            show(HestiaReceiptSubmissionPage.Saved(linked))
         }
     }
 
@@ -235,6 +262,26 @@ internal class HestiaReceiptSubmissionStore(
 
     private companion object {
         val DefiniteRejections = setOf(400, 411, 413, 415, 429)
+        val PreselectPayments = setOf(HestiaReceiptPayment.Card, HestiaReceiptPayment.Blik)
+        val SourceKinds = setOf("live_text", "local_ocr", "cloud_ai", "paste", "photo", "email", "attachment")
+        val DocumentKinds = setOf("receipt", "invoice", "payment_confirmation")
+        val GatewayStatuses = setOf("registered", "paid")
+
+        /** Only an unambiguous match is chosen up front: one known-strength candidate on a card or BLIK payment. */
+        fun preselected(draft: HestiaReceiptDraft, fields: HestiaReceiptReviewFields): HestiaReceiptCandidate? =
+            draft.candidates.singleOrNull()?.takeIf {
+                it.knownStrength && fields.payment in PreselectPayments && draft.detail.hasKnownReviewMetadata()
+            }
+
+        fun JsonObject.hasKnownReviewMetadata(): Boolean =
+            text("source_kind") in SourceKinds && optionalIn("document_kind", DocumentKinds) &&
+                optionalIn("gateway_status", GatewayStatuses) &&
+                (get("payment_evidence") as? JsonArray).orEmpty().all {
+                    (it as? JsonObject)?.optionalIn("gateway_status", GatewayStatuses) == true
+                }
+
+        fun JsonObject.optionalIn(name: String, known: Set<String>): Boolean =
+            get(name).let { it == null || it == JsonNull || text(name) in known }
     }
 }
 

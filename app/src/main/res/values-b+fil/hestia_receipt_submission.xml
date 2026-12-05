@@ -33,4 +33,10 @@
     <string name="hestia_submission_paste">Idikit ang teksto</string>
     <string name="hestia_submission_draft_uncertain">Maaaring may draft na. Tingnan ang mga draft mo sa Hestia bago basahin ulit ang resibo.</string>
     <string name="hestia_submission_items_mismatch">Ayusin ang teksto ng resibo para tumugma ang kabuuan ng mga item sa kabuuang halaga, pagkatapos ay basahin itong muli.</string>
+    <string name="hestia_submission_bank_transaction">Transaksyon sa bangko</string>
+    <string name="hestia_submission_dont_link">Huwag ikonekta</string>
+    <string name="hestia_submission_matches_stale">Nagbago ang tindahan o NIP, kaya hindi na angkop ang mga match na ito. Mag-save nang walang link, o bumalik at basahin ulit ang text.</string>
+    <string name="hestia_submission_no_matches">Wala pang tumutugmang transaksyon. Maaari mong i-save ang resibo nang wala ito.</string>
+    <string name="hestia_submission_linked">Naiugnay sa transaksyon</string>
+    <string name="hestia_submission_awaiting_link">Naghihintay sa transaksyon mula sa bangko</string>
 </resources>

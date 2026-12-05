@@ -33,4 +33,10 @@
     <string name="hestia_submission_paste">Klistra in text</string>
     <string name="hestia_submission_draft_uncertain">Ett utkast kan redan finnas. Kontrollera dina utkast i Hestia innan du läser in kvittot på nytt.</string>
     <string name="hestia_submission_items_mismatch">Korrigera kvittotexten så att summan av posterna stämmer med totalsumman och läs den sedan igen.</string>
+    <string name="hestia_submission_bank_transaction">Banktransaktion</string>
+    <string name="hestia_submission_dont_link">Länka inte</string>
+    <string name="hestia_submission_matches_stale">Butiken eller NIP har ändrats, så dessa matchningar gäller inte längre. Spara utan länk eller gå tillbaka och läs texten igen.</string>
+    <string name="hestia_submission_no_matches">Ingen matchande transaktion ännu. Du kan spara kvittot utan en.</string>
+    <string name="hestia_submission_linked">Kopplat till transaktionen</string>
+    <string name="hestia_submission_awaiting_link">Väntar på banktransaktionen</string>
 </resources>

@@ -33,4 +33,10 @@
     <string name="hestia_submission_paste">Pegar texto</string>
     <string name="hestia_submission_draft_uncertain">Puede que ya exista un borrador. Revisa tus borradores en Hestia antes de volver a leer el ticket.</string>
     <string name="hestia_submission_items_mismatch">Corrige el texto del ticket para que el importe de los artículos coincida con el total y léelo de nuevo.</string>
+    <string name="hestia_submission_bank_transaction">Transacción bancaria</string>
+    <string name="hestia_submission_dont_link">No enlazar</string>
+    <string name="hestia_submission_matches_stale">La tienda o el NIP han cambiado, por lo que estas coincidencias ya no son válidas. Guarda sin vincular o vuelve atrás y lee el texto de nuevo.</string>
+    <string name="hestia_submission_no_matches">Aún no hay ninguna transacción coincidente. Puedes guardar el ticket sin ella.</string>
+    <string name="hestia_submission_linked">Vinculado a la transacción</string>
+    <string name="hestia_submission_awaiting_link">En espera de la transacción bancaria</string>
 </resources>

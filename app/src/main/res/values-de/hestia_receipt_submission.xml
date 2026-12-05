@@ -33,4 +33,10 @@
     <string name="hestia_submission_paste">Text einfügen</string>
     <string name="hestia_submission_draft_uncertain">Ein Entwurf wurde möglicherweise bereits erstellt. Prüfe deine Entwürfe in Hestia, bevor du den Beleg erneut einliest.</string>
     <string name="hestia_submission_items_mismatch">Korrigiere den Belegtext, damit die Summe der Posten dem Gesamtbetrag entspricht, und lies ihn dann erneut ein.</string>
+    <string name="hestia_submission_bank_transaction">Banktransaktion</string>
+    <string name="hestia_submission_dont_link">Nicht verknüpfen</string>
+    <string name="hestia_submission_matches_stale">Geschäft oder NIP wurden geändert, daher gelten diese Übereinstimmungen nicht mehr. Speichere ohne Verknüpfung oder gehe zurück und lies den Text erneut.</string>
+    <string name="hestia_submission_no_matches">Noch keine passende Transaktion. Du kannst den Beleg auch ohne speichern.</string>
+    <string name="hestia_submission_linked">Mit Transaktion verknüpft</string>
+    <string name="hestia_submission_awaiting_link">Wartet auf die Banktransaktion</string>
 </resources>

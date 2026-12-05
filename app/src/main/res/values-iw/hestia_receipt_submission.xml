@@ -33,4 +33,10 @@
     <string name="hestia_submission_paste">הדבק טקסט</string>
     <string name="hestia_submission_draft_uncertain">ייתכן שכבר נוצרה טיוטה. יש לבדוק את הטיוטות ב־Hestia לפני קריאה נוספת.</string>
     <string name="hestia_submission_items_mismatch">תקן את טקסט הקבלה כך שסכום הפריטים יהיה שווה לסכום הכולל, ולאחר מכן קרא אותו שוב.</string>
+    <string name="hestia_submission_bank_transaction">עסקה בנקאית</string>
+    <string name="hestia_submission_dont_link">אל תקשר</string>
+    <string name="hestia_submission_matches_stale">החנות או NIP השתנו, ולכן ההתאמות האלה כבר לא תקפות. שמור בלי קישור, או חזור וקרא שוב את הטקסט.</string>
+    <string name="hestia_submission_no_matches">עדיין אין עסקה תואמת. אפשר לשמור את הקבלה בלעדיה.</string>
+    <string name="hestia_submission_linked">קושרה לעסקה</string>
+    <string name="hestia_submission_awaiting_link">ממתינה לעסקה מהבנק</string>
 </resources>

@@ -33,4 +33,10 @@
     <string name="hestia_submission_paste">Tampal teks</string>
     <string name="hestia_submission_draft_uncertain">Draf mungkin sudah dibuat. Semak draf anda dalam Hestia sebelum membaca semula resit.</string>
     <string name="hestia_submission_items_mismatch">Betulkan teks resit supaya jumlah amaun item sepadan dengan jumlah keseluruhan, kemudian bacanya sekali lagi.</string>
+    <string name="hestia_submission_bank_transaction">Transaksi bank</string>
+    <string name="hestia_submission_dont_link">Jangan pautkan</string>
+    <string name="hestia_submission_matches_stale">Kedai atau NIP telah berubah, jadi padanan ini tidak lagi terpakai. Simpan tanpa pautan, atau kembali dan baca teks semula.</string>
+    <string name="hestia_submission_no_matches">Belum ada transaksi yang sepadan. Anda boleh menyimpan resit tanpanya.</string>
+    <string name="hestia_submission_linked">Dipautkan kepada transaksi</string>
+    <string name="hestia_submission_awaiting_link">Menunggu transaksi daripada bank</string>
 </resources>

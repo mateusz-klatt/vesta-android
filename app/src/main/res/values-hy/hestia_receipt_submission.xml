@@ -33,4 +33,10 @@
     <string name="hestia_submission_paste">Կպցնել տեքստը</string>
     <string name="hestia_submission_draft_uncertain">Հնարավոր է՝ սևագիր արդեն ստեղծվել է։ Կրկին կարդալուց առաջ ստուգեք ձեր սևագրերը Hestia-ում։</string>
     <string name="hestia_submission_items_mismatch">Ուղղեք անդորրագրի տեքստը այնպես, որ ապրանքների գումարների հանրագումարը համապատասխանի ընդհանուրին, ապա կրկին կարդացեք այն:</string>
+    <string name="hestia_submission_bank_transaction">Բանկային գործարք</string>
+    <string name="hestia_submission_dont_link">Չկապակցել</string>
+    <string name="hestia_submission_matches_stale">Խանութը կամ NIP-ը փոփոխվել է, ուստի այս համընկնումներն այլևս չեն գործում։ Պահպանեք առանց կապի կամ վերադարձեք և կրկին կարդացեք տեքստը։</string>
+    <string name="hestia_submission_no_matches">Համապատասխան գործարք դեռ չկա: Դուք կարող եք պահպանել անդորրագիրը առանց դրա:</string>
+    <string name="hestia_submission_linked">Կապվել է գործարքի հետ</string>
+    <string name="hestia_submission_awaiting_link">Սպասում է բանկային գործարքին</string>
 </resources>

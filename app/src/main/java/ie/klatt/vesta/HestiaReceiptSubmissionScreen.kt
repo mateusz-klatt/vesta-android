@@ -7,12 +7,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -25,6 +28,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -121,6 +126,7 @@ internal fun HestiaReceiptSubmissionScreen(store: HestiaReceiptSubmissionStore, 
                             }
                         }
                         if (totalMismatch) item { ReceiptIssue(R.string.hestia_submission_items_mismatch) }
+                        if (page.showsBankTransaction) receiptBankTransaction(page, !ui.busy, store::selectCandidate)
                         ui.issue?.let { issue -> item { ReceiptIssue(issue) } }
                         item {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -134,18 +140,90 @@ internal fun HestiaReceiptSubmissionScreen(store: HestiaReceiptSubmissionStore, 
                             }
                         }
                     }
-                    HestiaReceiptSubmissionPage.Saved -> item {
-                        Text(
-                            stringResource(R.string.hestia_submission_saved),
-                            style = MaterialTheme.typography.headlineSmall,
-                            modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite },
-                        )
+                    is HestiaReceiptSubmissionPage.Saved -> {
+                        item {
+                            Text(
+                                stringResource(R.string.hestia_submission_saved),
+                                style = MaterialTheme.typography.headlineSmall,
+                                modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite },
+                            )
+                        }
+                        item {
+                            val outcome = if (page.linked) {
+                                R.string.hestia_submission_linked
+                            } else {
+                                R.string.hestia_submission_awaiting_link
+                            }
+                            Text(stringResource(outcome), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                     HestiaReceiptSubmissionPage.Stopped -> ui.issue?.let { issue -> item { ReceiptIssue(issue) } }
                 }
             }
         }
     }
+}
+
+private fun LazyListScope.receiptBankTransaction(
+    page: HestiaReceiptSubmissionPage.Review,
+    enabled: Boolean,
+    onSelect: (HestiaReceiptCandidate?) -> Unit,
+) {
+    item {
+        Text(
+            stringResource(R.string.hestia_submission_bank_transaction), style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() },
+        )
+    }
+    item {
+        if (page.matchFieldsEdited) {
+            Text(
+                stringResource(R.string.hestia_submission_matches_stale), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            Column(Modifier.selectableGroup()) {
+                ReceiptCandidateOption(
+                    stringResource(R.string.hestia_submission_dont_link), page.candidate == null, enabled,
+                ) { onSelect(null) }
+                page.draft.candidates.forEach { candidate ->
+                    ReceiptCandidateOption(describeCandidate(candidate), page.candidate === candidate, enabled) {
+                        onSelect(candidate)
+                    }
+                }
+            }
+        }
+    }
+    if (page.draft.candidates.isEmpty()) {
+        item {
+            Text(
+                stringResource(R.string.hestia_submission_no_matches), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ReceiptCandidateOption(label: String, selected: Boolean, enabled: Boolean, onSelect: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        RadioButton(selected = selected, onClick = null, enabled = enabled)
+        Text(label)
+    }
+}
+
+@Composable
+private fun describeCandidate(candidate: HestiaReceiptCandidate): String {
+    val locale = LocalConfiguration.current.locales[0]
+    val date = candidate.date?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)) ?: "—"
+    val amount = formatHestiaTransactionMoney(candidate.amount, candidate.currency, locale)
+    val merchant = if (candidate.merchantTokenHit) " ✓" else ""
+    return "$date · $amount$merchant"
 }
 
 @Composable

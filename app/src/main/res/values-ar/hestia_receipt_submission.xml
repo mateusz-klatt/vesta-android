@@ -33,4 +33,10 @@
     <string name="hestia_submission_paste">لصق النص</string>
     <string name="hestia_submission_draft_uncertain">ربما توجد مسودة بالفعل. تحقّق من مسوداتك في Hestia قبل إعادة القراءة.</string>
     <string name="hestia_submission_items_mismatch">صحّح نص الإيصال بحيث يكون مجموع مبالغ العناصر مساويًا للإجمالي، ثم اقرأه مرة أخرى.</string>
+    <string name="hestia_submission_bank_transaction">معاملة مصرفية</string>
+    <string name="hestia_submission_dont_link">عدم الربط</string>
+    <string name="hestia_submission_matches_stale">تم تغيير المتجر أو NIP، لذا لم تعد هذه المطابقات صالحة. احفظ من دون ربط، أو ارجع واقرأ النص مجددًا.</string>
+    <string name="hestia_submission_no_matches">لا توجد معاملة مطابقة بعد. يمكنك حفظ الإيصال بدونها.</string>
+    <string name="hestia_submission_linked">تم الربط بالمعاملة</string>
+    <string name="hestia_submission_awaiting_link">بانتظار المعاملة المصرفية</string>
 </resources>

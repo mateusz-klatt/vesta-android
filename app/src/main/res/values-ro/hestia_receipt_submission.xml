@@ -33,4 +33,10 @@
     <string name="hestia_submission_paste">Lipește textul</string>
     <string name="hestia_submission_draft_uncertain">Este posibil să existe deja o schiță. Verifică schițele în Hestia înainte de a citi din nou bonul.</string>
     <string name="hestia_submission_items_mismatch">Corectează textul bonului astfel încât suma articolelor să corespundă totalului, apoi citește-l din nou.</string>
+    <string name="hestia_submission_bank_transaction">Tranzacție bancară</string>
+    <string name="hestia_submission_dont_link">Nu asocia</string>
+    <string name="hestia_submission_matches_stale">Magazinul sau NIP s-a schimbat, așa că aceste potriviri nu mai sunt valabile. Salvează fără asociere sau mergi înapoi și citește din nou textul.</string>
+    <string name="hestia_submission_no_matches">Nu există încă o tranzacție potrivită. Poți salva bonul fără una.</string>
+    <string name="hestia_submission_linked">Asociat tranzacției</string>
+    <string name="hestia_submission_awaiting_link">În așteptarea tranzacției bancare</string>
 </resources>

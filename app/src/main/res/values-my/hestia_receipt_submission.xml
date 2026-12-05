@@ -33,4 +33,10 @@
     <string name="hestia_submission_paste">စာသားကူးထည့်ရန်</string>
     <string name="hestia_submission_draft_uncertain">မူကြမ်း ဖန်တီးပြီးသား ဖြစ်နိုင်ပါသည်။ ပြေစာကို ထပ်မဖတ်မီ Hestia ရှိ သင့်မူကြမ်းများကို စစ်ဆေးပါ။</string>
     <string name="hestia_submission_items_mismatch">ပစ္စည်းအလိုက်ငွေပမာဏများ၏စုစုပေါင်းသည် စုစုပေါင်းငွေနှင့်ကိုက်ညီစေရန် ပြေစာစာသားကိုပြင်ဆင်ပြီး ထပ်ဖတ်ပါ။</string>
+    <string name="hestia_submission_bank_transaction">ဘဏ်ငွေပေးငွေယူ</string>
+    <string name="hestia_submission_dont_link">မချိတ်ဆက်ပါ</string>
+    <string name="hestia_submission_matches_stale">ဆိုင် သို့မဟုတ် NIP ပြောင်းလဲသွားသောကြောင့် ဤကိုက်ညီမှုများကို ဆက်လက်အသုံးပြု၍မရတော့ပါ။ လင့်ခ်မပါဘဲ သိမ်းဆည်းပါ သို့မဟုတ် နောက်သို့ပြန်သွား၍ စာသားကို ထပ်ဖတ်ပါ။</string>
+    <string name="hestia_submission_no_matches">ကိုက်ညီသော ငွေပေးငွေယူ မရှိသေးပါ။ ငွေပေးငွေယူမပါဘဲ ပြေစာကိုသိမ်းဆည်းနိုင်သည်။</string>
+    <string name="hestia_submission_linked">ငွေပေးငွေယူနှင့် ချိတ်ဆက်ပြီး</string>
+    <string name="hestia_submission_awaiting_link">ဘဏ်ငွေပေးငွေယူကို စောင့်နေသည်</string>
 </resources>

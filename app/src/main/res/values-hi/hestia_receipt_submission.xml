@@ -33,4 +33,10 @@
     <string name="hestia_submission_paste">टेक्स्ट चिपकाएँ</string>
     <string name="hestia_submission_draft_uncertain">हो सकता है ड्राफ़्ट पहले ही बन गया हो। दोबारा पढ़ने से पहले Hestia में अपने ड्राफ़्ट देखें।</string>
     <string name="hestia_submission_items_mismatch">रसीद का टेक्स्ट ठीक करें ताकि आइटम की रकम का योग कुल योग के बराबर हो, फिर इसे दोबारा पढ़ें।</string>
+    <string name="hestia_submission_bank_transaction">बैंक लेन-देन</string>
+    <string name="hestia_submission_dont_link">लिंक न करें</string>
+    <string name="hestia_submission_matches_stale">दुकान या NIP बदल गया है, इसलिए ये मिलान अब लागू नहीं होते। बिना लिंक किए सहेजें, या वापस जाकर टेक्स्ट को फिर से पढ़ें।</string>
+    <string name="hestia_submission_no_matches">अभी कोई मेल खाता लेन-देन नहीं है। आप उसके बिना रसीद सहेज सकते हैं।</string>
+    <string name="hestia_submission_linked">लेन-देन से जोड़ी गई</string>
+    <string name="hestia_submission_awaiting_link">बैंक लेन-देन की प्रतीक्षा है</string>
 </resources>

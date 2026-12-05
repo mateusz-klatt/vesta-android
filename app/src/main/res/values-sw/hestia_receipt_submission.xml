@@ -33,4 +33,10 @@
     <string name="hestia_submission_paste">Bandika maandishi</string>
     <string name="hestia_submission_draft_uncertain">Huenda rasimu tayari ipo. Angalia rasimu zako katika Hestia kabla ya kusoma risiti tena.</string>
     <string name="hestia_submission_items_mismatch">Sahihisha maandishi ya risiti ili jumla ya vipengee iendane na jumla kuu, kisha yasome tena.</string>
+    <string name="hestia_submission_bank_transaction">Muamala wa benki</string>
+    <string name="hestia_submission_dont_link">Usiunganishe</string>
+    <string name="hestia_submission_matches_stale">Duka au NIP vimebadilika, hivyo miamala hii inayolingana haitumiki tena. Hifadhi bila kiungo, au rudi nyuma na usome maandishi tena.</string>
+    <string name="hestia_submission_no_matches">Bado hakuna muamala unaolingana. Unaweza kuhifadhi risiti bila huo.</string>
+    <string name="hestia_submission_linked">Imeunganishwa na muamala</string>
+    <string name="hestia_submission_awaiting_link">Inasubiri muamala kutoka benki</string>
 </resources>

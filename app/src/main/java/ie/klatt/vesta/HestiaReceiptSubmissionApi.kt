@@ -1,5 +1,6 @@
 package ie.klatt.vesta
 
+import java.math.BigDecimal
 import java.net.HttpURLConnection
 import java.text.Normalizer
 import java.time.LocalDate
@@ -15,6 +16,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
@@ -84,8 +86,7 @@ internal class HestiaReceiptConfirmation(
 ) {
     val shopName: String? = shopName?.let {
         require(!ShopControls.containsMatchIn(it)) { "Invalid receipt shop name" }
-        val normalized = Normalizer.normalize(it, Normalizer.Form.NFC).replace(ShopWhitespace, " ").trim()
-        PANRedactor.redact(normalized).also { name ->
+        receiptShopNameForConfirm(it).also { name ->
             require(name.codePointCount(0, name.length) <= MaxShopNameCodePoints) { "Receipt shop name is too long" }
         }
     }
@@ -99,10 +100,83 @@ internal class HestiaReceiptConfirmation(
 
     private companion object {
         const val MaxShopNameCodePoints = 128
-        val ShopWhitespace = Regex("[\\p{javaWhitespace}\\p{Z}\\u0085]+")
         val ShopControls = Regex("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F\\p{Cf}\\p{Cs}]")
         val Currency = Regex("[A-Z]{3}")
         val TaxNumber = Regex("(?:[0-9]{10})?")
+    }
+}
+
+private val ShopWhitespace = Regex("[\\p{javaWhitespace}\\p{Z}\\u0085]+")
+
+/** The shop name as confirm sends it and as Hestia binds candidate tokens to it: NFC, collapsed whitespace, redacted. */
+internal fun receiptShopNameForConfirm(raw: String): String =
+    PANRedactor.redact(Normalizer.normalize(raw, Normalizer.Form.NFC).replace(ShopWhitespace, " ").trim())
+
+/** A bank transaction Hestia offered for linking. Its token is bound to the parsed shop name and NIP. */
+internal class HestiaReceiptCandidate internal constructor(
+    val accountId: String,
+    val entryReference: String,
+    private val candidateToken: String,
+    val amount: BigDecimal,
+    val currency: String,
+    val date: LocalDate?,
+    val merchantTokenHit: Boolean,
+    val knownStrength: Boolean,
+) {
+    internal fun encode(): JsonObject = buildJsonObject {
+        put("account_id", accountId)
+        put("candidate_token", candidateToken)
+        put("entry_reference", entryReference)
+    }
+
+    internal companion object {
+        // Hestia's own MAX_CANDIDATES for a parse preview.
+        private const val MaxCount = 100
+        private const val MaxAccountId = 128
+        private const val MaxEntryReference = 1024
+        private const val MaxToken = 4096
+        private val Amount = Regex("[+\\-\u2212]?[0-9]{1,15}(?:\\.[0-9]{1,4})?")
+        private val Currency = Regex("[A-Z]{3}")
+        private val Directions = setOf("DBIT", "CRDT")
+        private val Strengths = setOf("id", "nip", "distinctive", "generic", "none", "medium", "strong", "weak", "ambiguous")
+        private val DateFields = listOf("transaction_date", "booking_date", "value_date")
+
+        /** Unknown fields are ignored; a candidate missing or malforming a field Vesta needs is dropped. */
+        fun decodeAll(reply: JsonObject): List<HestiaReceiptCandidate> = (reply["candidates"] as? JsonArray).orEmpty()
+            .mapNotNull { (it as? JsonObject)?.let(::decode) }
+            .distinctBy { it.accountId to it.entryReference }
+            .take(MaxCount)
+
+        private fun decode(item: JsonObject): HestiaReceiptCandidate? {
+            val accountId = item.boundedText("account_id", MaxAccountId) ?: return null
+            val entryReference = item.boundedText("entry_reference", MaxEntryReference) ?: return null
+            val token = item.boundedText("candidate_token", MaxToken) ?: return null
+            val amount = item.stringField("amount")?.takeIf(Amount::matches) ?: return null
+            val currency = item.stringField("currency")?.takeIf(Currency::matches) ?: return null
+            val merchantHit = (item["merchant_token_hit"] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull
+                ?: return null
+            // Each date is optional, but one that is present must be a calendar date.
+            val dates = DateFields.mapNotNull { item[it]?.takeUnless { value -> value == JsonNull } }
+                .map { (it as? JsonPrimitive)?.calendarDate() ?: return null }
+            val signed = amount.replace('\u2212', '-').toBigDecimal()
+            // Without a known direction the sign means nothing, so it is not shown.
+            val shown = if (item.stringField("credit_debit_indicator") in Directions) signed else signed.abs()
+            val strength = item["match_strength"]
+            val knownStrength = strength == null || strength == JsonNull || item.stringField("match_strength") in Strengths
+            return HestiaReceiptCandidate(
+                accountId, entryReference, token, shown, currency, dates.firstOrNull(), merchantHit,
+                knownStrength,
+            )
+        }
+
+        private fun JsonPrimitive.calendarDate(): LocalDate? =
+            takeIf { it.isString }?.let { runCatching { LocalDate.parse(it.content) }.getOrNull() }
+
+        private fun JsonObject.boundedText(name: String, max: Int): String? =
+            stringField(name)?.takeIf { it.isNotEmpty() && it.length <= max }
+
+        private fun JsonObject.stringField(name: String): String? =
+            (get(name) as? JsonPrimitive)?.takeIf { it.isString }?.content
     }
 }
 
@@ -111,6 +185,9 @@ internal class HestiaReceiptDraft internal constructor(
     val version: Int,
     val detail: JsonObject,
     internal val binding: Any,
+    /** Whether the live grants allowed matching when the draft was read. Without it, no candidates are kept. */
+    val canMatch: Boolean,
+    val candidates: List<HestiaReceiptCandidate>,
 )
 
 internal enum class HestiaReceiptWriteCode { ReceiptNotFound }
@@ -150,11 +227,19 @@ internal class HestiaReceiptSubmissionApi(
         if (detail.receiptId() != id || detail.receiptVersion() != version || detail["status"] != JsonPrimitive("draft")) {
             invalidReceiptReply()
         }
-        return HestiaReceiptDraft(id, version, detail, binding)
+        val canMatch = ReceiptMatch in authorization.receiptGrants(credential)
+        val candidates = if (canMatch) HestiaReceiptCandidate.decodeAll(response) else emptyList()
+        return HestiaReceiptDraft(id, version, detail, binding, canMatch, candidates)
     }
 
-    suspend fun confirm(draft: HestiaReceiptDraft, fields: HestiaReceiptConfirmation): JsonObject {
+    /** Confirms the draft, linking [link] when given. It must be one of the draft's own candidates. */
+    suspend fun confirm(
+        draft: HestiaReceiptDraft,
+        fields: HestiaReceiptConfirmation,
+        link: HestiaReceiptCandidate? = null,
+    ): JsonObject {
         require(draft.binding === binding) { "Draft belongs to another submission flow" }
+        require(link == null || draft.candidates.any { it === link }) { "Candidate belongs to another draft" }
         val lines = fields.lines
         require(lines == null || lines.size <= MaxLineItems) { "Too many receipt lines" }
         val body = buildJsonObject {
@@ -166,7 +251,7 @@ internal class HestiaReceiptSubmissionApi(
             put("total_amount", fields.totalAmount)
             put("currency", fields.currency)
             put("payment_method", fields.payment.wireValue)
-            put("link", JsonNull)
+            put("link", link?.encode() ?: JsonNull)
             fields.shopName?.let { put("raw_shop_name", it) }
             fields.taxNumber?.let { put("raw_nip", it) }
             lines?.let { put("lines", JsonArray(it.map(HestiaReceiptLineEdit::encode))) }
@@ -220,6 +305,7 @@ internal class HestiaReceiptSubmissionApi(
 
     companion object {
         private const val ReceiptAdd = "budget.receipts.add"
+        private const val ReceiptMatch = "budget.receipts.match"
         private const val MaxTextBytes = 32 * 1024
         private const val MaxLines = 500
         private const val MaxLineItems = 300

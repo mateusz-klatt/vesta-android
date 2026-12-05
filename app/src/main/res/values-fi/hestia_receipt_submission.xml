@@ -33,4 +33,10 @@
     <string name="hestia_submission_paste">Liitä teksti</string>
     <string name="hestia_submission_draft_uncertain">Luonnos on ehkä jo luotu. Tarkista Hestian luonnokset ennen uutta lukua.</string>
     <string name="hestia_submission_items_mismatch">Korjaa kuitin tekstiä niin, että tuotteiden summat täsmäävät loppusummaan, ja lue se sitten uudelleen.</string>
+    <string name="hestia_submission_bank_transaction">Pankkitapahtuma</string>
+    <string name="hestia_submission_dont_link">Älä linkitä</string>
+    <string name="hestia_submission_matches_stale">Kauppa tai NIP on muuttunut, joten nämä osumat eivät enää kelpaa. Tallenna ilman linkitystä tai palaa takaisin ja lue teksti uudelleen.</string>
+    <string name="hestia_submission_no_matches">Vastaavaa tapahtumaa ei vielä ole. Voit tallentaa kuitin ilman sitä.</string>
+    <string name="hestia_submission_linked">Yhdistetty tapahtumaan</string>
+    <string name="hestia_submission_awaiting_link">Odottaa pankkitapahtumaa</string>
 </resources>

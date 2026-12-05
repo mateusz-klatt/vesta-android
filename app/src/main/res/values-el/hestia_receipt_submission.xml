@@ -33,4 +33,10 @@
     <string name="hestia_submission_paste">Επικόλληση κειμένου</string>
     <string name="hestia_submission_draft_uncertain">Μπορεί να υπάρχει ήδη πρόχειρο. Ελέγξτε τα πρόχειρά σας στο Hestia πριν από νέα ανάγνωση.</string>
     <string name="hestia_submission_items_mismatch">Διορθώστε το κείμενο της απόδειξης ώστε το άθροισμα των ειδών να συμφωνεί με το σύνολο και διαβάστε το ξανά.</string>
+    <string name="hestia_submission_bank_transaction">Τραπεζική συναλλαγή</string>
+    <string name="hestia_submission_dont_link">Χωρίς σύνδεση</string>
+    <string name="hestia_submission_matches_stale">Το κατάστημα ή το NIP άλλαξε, επομένως αυτές οι αντιστοιχίσεις δεν ισχύουν πλέον. Αποθηκεύστε χωρίς σύνδεση ή επιστρέψτε και διαβάστε ξανά το κείμενο.</string>
+    <string name="hestia_submission_no_matches">Δεν υπάρχει ακόμη αντίστοιχη συναλλαγή. Μπορείτε να αποθηκεύσετε την απόδειξη χωρίς αυτήν.</string>
+    <string name="hestia_submission_linked">Συνδέθηκε με συναλλαγή</string>
+    <string name="hestia_submission_awaiting_link">Αναμονή για τη συναλλαγή από την τράπεζα</string>
 </resources>

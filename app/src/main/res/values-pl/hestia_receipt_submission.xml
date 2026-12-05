@@ -33,4 +33,10 @@
     <string name="hestia_submission_paste">Wklej tekst</string>
     <string name="hestia_submission_draft_uncertain">Szkic mógł już powstać. Sprawdź szkice w Hestii przed ponownym odczytem.</string>
     <string name="hestia_submission_items_mismatch">Popraw tekst paragonu tak, żeby kwoty pozycji sumowały się do sumy, i odczytaj go ponownie.</string>
+    <string name="hestia_submission_bank_transaction">Transakcja bankowa</string>
+    <string name="hestia_submission_dont_link">Nie łącz</string>
+    <string name="hestia_submission_matches_stale">Zmieniono sklep lub NIP, więc te dopasowania są nieaktualne. Zapisz bez powiązania albo wróć i odczytaj tekst ponownie.</string>
+    <string name="hestia_submission_no_matches">Brak pasującej transakcji. Możesz zapisać paragon bez niej.</string>
+    <string name="hestia_submission_linked">Powiązano z transakcją</string>
+    <string name="hestia_submission_awaiting_link">Czeka na transakcję z banku</string>
 </resources>

@@ -33,4 +33,10 @@
     <string name="hestia_submission_paste">Vložit text</string>
     <string name="hestia_submission_draft_uncertain">Koncept už možná existuje. Před dalším čtením zkontrolujte své koncepty v Hestii.</string>
     <string name="hestia_submission_items_mismatch">Opravte text účtenky tak, aby součet částek položek odpovídal celkové částce, a poté ji přečtěte znovu.</string>
+    <string name="hestia_submission_bank_transaction">Bankovní transakce</string>
+    <string name="hestia_submission_dont_link">Nepropojovat</string>
+    <string name="hestia_submission_matches_stale">Změnil se obchod nebo NIP, takže nalezené shody už neplatí. Uložte bez propojení, nebo se vraťte a text znovu načtěte.</string>
+    <string name="hestia_submission_no_matches">Zatím neexistuje odpovídající transakce. Účtenku můžete uložit i bez ní.</string>
+    <string name="hestia_submission_linked">Propojeno s transakcí</string>
+    <string name="hestia_submission_awaiting_link">Čeká na transakci z banky</string>
 </resources>
