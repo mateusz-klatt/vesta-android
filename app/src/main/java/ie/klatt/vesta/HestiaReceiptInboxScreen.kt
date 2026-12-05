@@ -3,6 +3,7 @@ package ie.klatt.vesta
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,7 +16,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -27,7 +30,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLocale
@@ -42,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.text.NumberFormat
 import java.util.Currency
+import kotlinx.coroutines.flow.first
 
 internal sealed interface HestiaReceiptInboxContent {
     data object Loading : HestiaReceiptInboxContent
@@ -294,7 +300,14 @@ private fun ReceiptInboxDetail(
     val showsMatching = state.showsMatching
     val listed = selection.summary
     val receipt = detail.summary
+    val list = rememberLazyListState()
+    // A blocking issue can arrive while the picker covers the receipt, whose list then starts at the top.
+    val blocking = selection.issue?.takeIf { it.blocksSave }
+    LaunchedEffect(blocking) {
+        if (blocking != null) list.revealItem(ReceiptIssueKey)
+    }
     LazyColumn(
+        state = list,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -326,7 +339,7 @@ private fun ReceiptInboxDetail(
             receiptSave(selection, detail.confirmPlan, review.onSave, review.onReload)
         } else {
             // A receipt that became read-only (e.g. linked elsewhere) still explains why.
-            selection.issue?.let { issue -> item { Column { ReceiptInboxIssue(issue, selection, review.onReload) } } }
+            selection.issue?.let { issue -> item(key = ReceiptIssueKey) { Column { ReceiptInboxIssue(issue, selection, review.onReload) } } }
         }
         if (!selection.canEdit && (receipt.status.requiresWebReview ||
             (listed.status.requiresWebReview && receipt.status == HestiaReceiptInboxStatus.Imported))
@@ -405,7 +418,7 @@ private fun LazyListScope.receiptSave(
     onSave: () -> Unit,
     onReopen: () -> Unit,
 ) {
-    item {
+    item(key = ReceiptIssueKey) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (selection.hasUnknownKind) {
                 ReceiptInboxValue(R.string.hestia_submission_kind, stringResource(R.string.hestia_receipt_inbox_unknown))
@@ -417,6 +430,25 @@ private fun LazyListScope.receiptSave(
             }
             selection.issue?.let { ReceiptInboxIssue(it, selection, onReopen) }
         }
+    }
+}
+
+/** The receipt list item that shows its issue: Save's, or the read-only receipt's own. */
+private const val ReceiptIssueKey = "receipt-issue"
+
+/** Scrolls until the item with [key] is laid out and, unless it is already whole on screen, brings it to the top. */
+private suspend fun LazyListState.revealItem(key: Any) {
+    snapshotFlow { layoutInfo.totalItemsCount }.first { it > 0 }
+    while (true) {
+        val info = layoutInfo
+        val item = info.visibleItemsInfo.firstOrNull { it.key == key }
+        if (item != null) {
+            val whole = item.offset >= info.viewportStartOffset && item.offset + item.size <= info.viewportEndOffset
+            if (!whole) animateScrollToItem(item.index)
+            return
+        }
+        if (!canScrollForward) return
+        scrollBy(info.viewportSize.height.toFloat())
     }
 }
 

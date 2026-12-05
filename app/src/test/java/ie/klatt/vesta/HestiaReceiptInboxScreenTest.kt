@@ -34,7 +34,10 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.swipeDown
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -44,6 +47,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.Shadows.shadowOf
+import android.os.Looper
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [37], qualifiers = "en-rUS-w480dp-h1000dp")
@@ -211,6 +217,56 @@ class HestiaReceiptInboxScreenTest {
         val confirm = routes.requests.single { it.path == ConfirmPath }
         val link = (Json.parseToJsonElement(requireNotNull(confirm.body)) as JsonObject)["link"] as JsonObject
         assertEquals(EntryB, link["entry_reference"]?.jsonPrimitive?.content)
+        requests.cancel()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w480dp-h560dp")
+    fun aRateLimitedRecheckScrollsTheReceiptToItsIssueWhenThePickerCloses() {
+        // Enough candidates that Save and its issue start below the fold of a short screen.
+        val candidates = (1..10).map { n ->
+            candidate("%064x".format(n), token = "token-$n", booking = "2030-04-%02d".format(n + 5))
+        }
+        val routes = Routes(
+            detailFirst = detailReply(candidates = candidates),
+            detail = HestiaResponse(429, """{"error":"device_token_rate_limited"}"""),
+            features = { HestiaResponse(200, """{"auth_contract":2,"features":[],"receipt_device_transaction_search":true}""") },
+            search = mutableListOf(HestiaResponse(404, """{"error":"budget_receipt_not_found"}""")),
+        )
+        val requests = MainScope()
+        val store = HestiaReceiptInboxStore(requests, HestiaReceiptInboxApi(routes), access { true }, onDenied = {})
+        compose.setContent {
+            MaterialTheme {
+                val state by store.ui.collectAsState()
+                state?.let {
+                    HestiaReceiptInboxScreen(
+                        it, store::select, store::open, store::select, store::backToInbox, store::close,
+                        HestiaReceiptInboxReviewActions(
+                            store::selectCandidate, store::save, store::reload, HestiaReceiptPickerActions.of(store),
+                        ),
+                    )
+                }
+            }
+        }
+        compose.runOnIdle { store.open() }
+        compose.waitUntil { compose.onAllNodesWithText("2030-04-04").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("2030-04-04").performClick()
+        compose.waitUntil { compose.onAllNodesWithText("Transaction").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithText("Too many receipts, try again in a minute").assertCountEquals(0)
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Find another transaction…"))
+        compose.onNodeWithText("Find another transaction…").performClick()
+        compose.onNodeWithText("Search by amount or text").performTextReplacement("fixture")
+        // The search finds the receipt gone, and the re-check that follows is rate limited.
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodesWithText("Too many receipts, try again in a minute").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // The picker closed onto the receipt, which shows the blocking issue and Try again without a manual scroll.
+        compose.onNodeWithText("Search by amount or text").assertDoesNotExist()
+        compose.onNodeWithText("Too many receipts, try again in a minute").assertIsDisplayed()
+        compose.onNodeWithText("Try again").assertIsDisplayed()
+        compose.onNodeWithText("Save receipt").assertIsNotEnabled()
         requests.cancel()
     }
 
