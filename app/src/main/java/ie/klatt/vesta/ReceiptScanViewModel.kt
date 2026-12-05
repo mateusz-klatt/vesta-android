@@ -63,10 +63,6 @@ internal class ReceiptScanViewModel(
     // Only the offline scan's request survives a new process, and only until the visit ends.
     private var cameraPermissionFor: Scan? = null
 
-    /** The system's rationale flag when the outstanding camera permission request was launched. */
-    var cameraRationaleBeforeRequest = false
-        private set
-
     val ui: ReceiptScanUi
         get() {
             val scan = active
@@ -102,7 +98,6 @@ internal class ReceiptScanViewModel(
             )
         }
         if (savedState.get<Any>(CameraPermissionOffline) == true) cameraPermissionFor = offline
-        cameraRationaleBeforeRequest = savedState.get<Any>(CameraRationaleBefore) == true
         // Only the offline scan's photos survive a new process, like its pending camera capture.
         restoreStagedPhotos()
         scanner.removeAbandonedCaptures(camera?.uri, offline.staged.orEmpty())
@@ -144,14 +139,12 @@ internal class ReceiptScanViewModel(
     }
 
     /**
-     * Binds the camera permission request about to be launched to the scan that asked for it, with the system's
-     * rationale flag at launch. A new request replaces an earlier Settings hint while the user answers.
+     * Binds the camera permission request about to be launched to the scan that asked for it. A new request
+     * replaces an earlier Settings hint while the user answers.
      */
-    fun requestCameraPermission(rationaleBefore: Boolean = false) {
+    fun requestCameraPermission() {
         cameraPermissionFor = active
-        cameraRationaleBeforeRequest = rationaleBefore
         savedState[CameraPermissionOffline] = active === offline
-        savedState[CameraRationaleBefore] = rationaleBefore
         clearCameraSettingsHint(active)
     }
 
@@ -165,19 +158,13 @@ internal class ReceiptScanViewModel(
         if (scan.ui.offersCameraSettings) scan.ui = scan.ui.copy(message = null)
     }
 
-    private fun forgetCameraPermissionRequest() {
-        cameraPermissionFor = null
-        cameraRationaleBeforeRequest = false
-        savedState.remove<Boolean>(CameraPermissionOffline)
-        savedState.remove<Boolean>(CameraRationaleBefore)
-    }
-
     /**
      * Ends this capture visit. A permission result that arrives later belongs to no capture, even if the user
      * comes back to the same offline scan before answering.
      */
     fun leaveCapture() {
-        forgetCameraPermissionRequest()
+        cameraPermissionFor = null
+        savedState.remove<Boolean>(CameraPermissionOffline)
     }
 
     /**
@@ -186,17 +173,18 @@ internal class ReceiptScanViewModel(
      */
     fun takeCameraPermissionRequest(): Boolean {
         val requester = cameraPermissionFor
-        forgetCameraPermissionRequest()
+        cameraPermissionFor = null
+        savedState.remove<Boolean>(CameraPermissionOffline)
         return requester != null && requester === active
     }
 
     /**
-     * A denial the system will ask about again keeps the plain failure message, and the next tap asks again.
-     * A denial for good says that only Settings can turn the camera back on.
+     * A denial the system will ask about again keeps the plain failure message. One without a rationale, which may
+     * be permanent or a dismissed prompt, points to Settings. Either way the next tap requests the permission again.
      */
-    fun onCameraPermissionDenied(forGood: Boolean) {
+    fun onCameraPermissionDenied(withoutRationale: Boolean) {
         if (ui.isBusy || camera != null) return
-        val message = if (forGood) R.string.receipt_camera_access_off else R.string.camera_unavailable
+        val message = if (withoutRationale) R.string.receipt_camera_access_off else R.string.camera_unavailable
         active.ui = active.ui.copy(message = message)
     }
 
@@ -521,7 +509,6 @@ internal class ReceiptScanViewModel(
     private companion object {
         const val CameraUri = "receiptCameraUri"
         const val CameraPermissionOffline = "receiptCameraPermissionOffline"
-        const val CameraRationaleBefore = "receiptCameraRationaleBefore"
         const val PhotoPicker = "receiptPhotoPicker"
         const val DiscardCameraInNewProcess = "receiptDiscardCameraInNewProcess"
         const val DiscardPickerInNewProcess = "receiptDiscardPickerInNewProcess"

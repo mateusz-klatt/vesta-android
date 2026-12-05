@@ -13,7 +13,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
-import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -93,10 +92,8 @@ class ReceiptCameraPermissionTest {
     }
 
     @Test
-    fun aDenialForGoodPointsToSettingsAndOpensThisAppsSettingsPage() {
+    fun aDenialWithoutARationalePointsToSettingsAndOpensThisAppsSettingsPage() {
         val scan = openScan()
-        // A second "Don't allow": the system offered a rationale before the request and no longer does after it.
-        compose.runOnIdle { setRationale(true) }
         compose.onNodeWithText("Take a photo").performClick()
         denyCameraRequest()
 
@@ -116,8 +113,7 @@ class ReceiptCameraPermissionTest {
     }
 
     @Test
-    fun aDenialForGoodInTheLongReceiptFlowAlsoPointsToSettings() {
-        rememberAnEarlierRequest()
+    fun aDenialWithoutARationaleInTheLongReceiptFlowAlsoPointsToSettings() {
         openScan()
         compose.onNodeWithText("Scan a long receipt").performClick()
         compose.onNodeWithText("Take a photo").performClick()
@@ -131,33 +127,30 @@ class ReceiptCameraPermissionTest {
     }
 
     @Test
-    fun aFirstEverDismissalIsAOneTimeDenialAndTheNextTapAsksAgain() {
+    fun dismissedPromptsPointToSettingsButEveryTapStillAsksAgain() {
         val scan = openScan()
-        compose.onNodeWithText("Take a photo").performClick()
-        // Back or a tap outside the first prompt: denied, with the rationale flag false before and after.
-        denyCameraRequest()
-
-        compose.onNodeWithText("Could not open the camera.").assertIsDisplayed()
-        compose.onNodeWithText(AccessOff).assertDoesNotExist()
-        compose.onNodeWithText(OpenSettings).assertDoesNotExist()
-        compose.runOnIdle { startedActions() }
-
-        compose.onNodeWithText("Take a photo").performClick()
-        compose.runOnIdle {
-            assertEquals(listOf(RequestPermissions), startedActions())
-            assertFalse(scan.ui.isWaitingForPhoto)
+        repeat(2) {
+            compose.onNodeWithText("Take a photo").performClick()
+            compose.runOnIdle {
+                assertEquals("Each tap asks the system again", listOf(RequestPermissions), startedActions())
+                assertFalse(scan.ui.isWaitingForPhoto)
+            }
+            compose.onNodeWithText(AccessOff).assertDoesNotExist()
+            // Back or a tap outside the prompt: denied, with no rationale before or after, like a permanent denial.
+            denyCameraRequest()
+            compose.onNodeWithText(AccessOff).assertIsDisplayed()
+            compose.onNodeWithText(OpenSettings).assertIsDisplayed()
         }
-        // The app has now asked before, so the same false-to-false result means the system denied it for good.
-        denyCameraRequest()
-        compose.onNodeWithText(AccessOff).assertIsDisplayed()
-        compose.onNodeWithText(OpenSettings).assertIsDisplayed()
+        compose.onNodeWithText("Take a photo").performClick()
+        compose.runOnIdle { assertEquals(listOf(RequestPermissions), startedActions()) }
     }
 
     @Test
-    fun aDenialForGoodAfterAnEarlierRequestPointsToSettings() {
-        rememberAnEarlierRequest()
+    fun aPermissionBlockedBeforeThisVersionPointsToSettingsOnTheFirstTap() {
+        // No history of earlier requests is kept: an install upgraded with CAMERA already blocked is denied at once.
         openScan()
         compose.onNodeWithText("Take a photo").performClick()
+        compose.runOnIdle { assertEquals(listOf(RequestPermissions), startedActions()) }
         denyCameraRequest()
 
         compose.onNodeWithText(AccessOff).assertIsDisplayed()
@@ -166,7 +159,6 @@ class ReceiptCameraPermissionTest {
 
     @Test
     fun withoutAnAppSettingsPageOpenSettingsFallsBackToTheSettingsHome() {
-        rememberAnEarlierRequest()
         openScan()
         compose.onNodeWithText("Take a photo").performClick()
         denyCameraRequest()
@@ -190,7 +182,6 @@ class ReceiptCameraPermissionTest {
 
     @Test
     fun withNoSettingsAtAllOpenSettingsKeepsTheHintAndDoesNotCrash() {
-        rememberAnEarlierRequest()
         openScan()
         compose.onNodeWithText("Take a photo").performClick()
         denyCameraRequest()
@@ -207,7 +198,6 @@ class ReceiptCameraPermissionTest {
 
     @Test
     fun returningWithTheCameraAllowedClearsOnlyTheSettingsHint() {
-        rememberAnEarlierRequest()
         val scan = openScan()
         compose.runOnIdle { scan.onTextRecognized("Fixture line") }
         compose.onNodeWithText("Take a photo").performClick()
@@ -232,7 +222,6 @@ class ReceiptCameraPermissionTest {
 
     @Test
     fun aNewRequestClearsTheSettingsHintWhileTheUserAnswers() {
-        rememberAnEarlierRequest()
         val scan = openScan()
         compose.onNodeWithText("Take a photo").performClick()
         denyCameraRequest()
@@ -358,10 +347,6 @@ class ReceiptCameraPermissionTest {
 
     private fun setRationale(show: Boolean) {
         shadowOf(compose.activity.packageManager).setShouldShowRequestPermissionRationale(Manifest.permission.CAMERA, show)
-    }
-
-    private fun rememberAnEarlierRequest() {
-        CameraPermissionHistory(ApplicationProvider.getApplicationContext()).markRequested()
     }
 
     /** Denies the outstanding request with the rationale flag false after it. */

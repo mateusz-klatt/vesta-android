@@ -9,6 +9,10 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -16,6 +20,7 @@ import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -24,6 +29,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [37], qualifiers = "en-w480dp-h1000dp")
@@ -64,6 +70,27 @@ class HestiaCameraPermissionTest {
         compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         compose.onNodeWithText(Scanner).assertIsDisplayed()
+    }
+
+    @Test
+    fun aDismissedPromptShowsSettingsAndTheNextScannerVisitAsksAgain() {
+        var visit by mutableIntStateOf(0)
+        compose.setContent {
+            MaterialTheme {
+                key(visit) { HestiaQrScannerScreen(onPayload = {}, onCancel = {}, scanner = { Text(Scanner) }) }
+            }
+        }
+        val first = compose.runOnIdle { shadowOf(compose.activity).lastRequestedPermission }
+        compose.runOnIdle {
+            compose.activity.onRequestPermissionsResult(
+                first.requestCode, first.requestedPermissions, intArrayOf(PackageManager.PERMISSION_DENIED),
+            )
+            ReflectionHelpers.setField(compose.activity, "mHasCurrentPermissionsRequest", false)
+        }
+        node(R.string.hestia_qr_camera_denied).assertIsDisplayed()
+
+        compose.runOnIdle { visit++ }
+        compose.runOnIdle { assertTrue(first !== shadowOf(compose.activity).lastRequestedPermission) }
     }
 
     @Test

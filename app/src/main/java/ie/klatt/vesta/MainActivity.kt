@@ -89,22 +89,14 @@ class MainActivity : ComponentActivity() {
 
     // A declared CAMERA permission must be granted before ACTION_IMAGE_CAPTURE may be launched.
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        val history = CameraPermissionHistory(this)
-        val requestedBefore = history.requestedBefore
-        history.markRequested()
-        val rationaleBefore = scan.cameraRationaleBeforeRequest
         // Only the capture that asked may continue; a result for an abandoned scan opens nothing.
         if (!scan.takeCameraPermissionRequest()) return@registerForActivityResult
         if (granted) {
             openCamera()
         } else {
-            val forGood = isDeniedForGood(
-                granted = false,
-                rationaleBefore = rationaleBefore,
-                rationaleAfter = shouldShowRequestPermissionRationale(Manifest.permission.CAMERA),
-                requestedBefore = requestedBefore,
-            )
-            scan.onCameraPermissionDenied(forGood)
+            // Asked only after a denied result: before any request the rationale flag is false as well.
+            val rationale = shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)
+            scan.onCameraPermissionDenied(isDeniedWithoutRationale(granted = false, shouldShowRationale = rationale))
         }
     }
     private val photoPicker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) {
@@ -234,7 +226,7 @@ class MainActivity : ComponentActivity() {
     private fun openCamera() {
         if (scan.submissionGeneration != null && !canCaptureReceiptForSubmission()) return
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            scan.requestCameraPermission(shouldShowRequestPermissionRationale(Manifest.permission.CAMERA))
+            scan.requestCameraPermission()
             cameraPermission.launch(Manifest.permission.CAMERA)
             return
         }

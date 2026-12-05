@@ -9,35 +9,12 @@ import android.net.Uri
 import android.provider.Settings
 
 /**
- * True when a CAMERA request just came back denied and the system will not show its prompt again, so only
- * Settings can grant it. Dismissing a prompt also returns denied, with the rationale flag unchanged, so a
- * false-to-false result counts only when the app has asked before; a first-ever dismissal is a one-time denial.
- *
- * - false before, true after: the first "Don't allow". The system asks again.
- * - true before, false after: a second "Don't allow". The system will not ask again.
- * - false before, false after: a dismissal, or a request the system denied without a prompt.
+ * True when a permission request just came back denied and the system shows no rationale, so it may not show its
+ * prompt again. A dismissed prompt looks the same, so callers still request again on the next attempt: a
+ * permanent denial then comes back at once, and a dismissed one shows the prompt. Either way access is off, so
+ * pointing to Settings is accurate. Call this only with a request's result: the flag is also false before any request.
  */
-internal fun isDeniedForGood(
-    granted: Boolean,
-    rationaleBefore: Boolean,
-    rationaleAfter: Boolean,
-    requestedBefore: Boolean,
-): Boolean = !granted && !rationaleAfter && (rationaleBefore || requestedBefore)
-
-/** Whether this app has had a CAMERA request answered before, on this install. */
-internal class CameraPermissionHistory(context: Context) {
-    private val preferences = context.applicationContext.getSharedPreferences("camera_permission", Context.MODE_PRIVATE)
-
-    val requestedBefore: Boolean get() = preferences.getBoolean(Requested, false)
-
-    fun markRequested() {
-        preferences.edit().putBoolean(Requested, true).apply()
-    }
-
-    private companion object {
-        const val Requested = "requested"
-    }
-}
+internal fun isDeniedWithoutRationale(granted: Boolean, shouldShowRationale: Boolean): Boolean = !granted && !shouldShowRationale
 
 /**
  * Opens this app's page in system Settings, where a permission denied for good can be allowed again, or the
