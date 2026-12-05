@@ -87,7 +87,8 @@ internal class HestiaConnectionViewModel(
     // Keep a bearer in memory and use it only through the session's immutable origin.
     private var session: HestiaSession? = null
     private var signingOutSession: HestiaSession? = null
-    private var generation = 0L
+    // Read under the session store's lock on the IO dispatcher.
+    @Volatile private var generation = 0L
     private var request: Job? = null
     private var qrProbe: Job? = null
     private var pendingQrLogin: HestiaQrLoginPayload? = null
@@ -405,9 +406,12 @@ internal class HestiaConnectionViewModel(
         return installationChanges.withLock {
             requireCurrent(revision)
             val job = currentCoroutineContext()[Job]
+            // Superseding a sign-in, by editing the address or leaving, is checked again right before the
+            // atomic write, so a cancelled sign-in never becomes restorable. Shared by password and QR sign-in.
+            val isCurrent = { revision == generation && job?.isActive != false }
             val saved = withContext(NonCancellable) {
-                val result = store.save(candidate)
-                if (result && (revision != generation || job?.isActive == false)) {
+                val result = store.save(candidate, isCurrent)
+                if (result && !isCurrent()) {
                     store.clearIfCurrent(candidate)
                 }
                 result

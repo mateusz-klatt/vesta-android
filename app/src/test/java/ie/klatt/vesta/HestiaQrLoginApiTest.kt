@@ -64,7 +64,7 @@ class HestiaQrLoginApiTest {
         )
         cases.forEach { (reply, expected) ->
             val requests = mutableListOf<HestiaRequest>()
-            val api = HestiaQrLoginApi(HestiaTransport { requests += it; reply })
+            val api = qrApi(HestiaTransport { requests += it; reply })
             assertEquals(reply.body, expected, api.features(origin))
             val request = requests.single()
             assertEquals("GET", request.method)
@@ -75,7 +75,7 @@ class HestiaQrLoginApiTest {
 
     @Test
     fun featuresProbeNetworkFailuresEscape() = runBlocking {
-        val api = HestiaQrLoginApi(HestiaTransport { throw HestiaFailure(HestiaFailureKind.Network) })
+        val api = qrApi(HestiaTransport { throw HestiaFailure(HestiaFailureKind.Network) })
         val failure = runCatching { api.features(origin) }.exceptionOrNull() as HestiaFailure
         assertEquals(HestiaFailureKind.Network, failure.kind)
     }
@@ -83,7 +83,7 @@ class HestiaQrLoginApiTest {
     @Test
     fun redeemPostsOnlyTheOriginAndCodeWithoutCredentials() = runBlocking {
         val requests = mutableListOf<HestiaRequest>()
-        val api = HestiaQrLoginApi(HestiaTransport { requests += it; success })
+        val api = qrApi(HestiaTransport { requests += it; success })
 
         val session = api.redeem(origin, fakeCode)
 
@@ -137,17 +137,31 @@ class HestiaQrLoginApiTest {
             HestiaResponse(200, """{"ok":true,"user":"owner","token":"fake token"}""") to HestiaQrLoginError.Failed,
         )
         cases.forEach { (reply, expected) ->
-            val api = HestiaQrLoginApi(HestiaTransport { reply })
+            val api = qrApi(HestiaTransport { reply })
             assertRedeemFails(api, origin, expected, "${reply.status} ${reply.body}")
         }
-        val offline = HestiaQrLoginApi(HestiaTransport { throw HestiaFailure(HestiaFailureKind.Network) })
+        val offline = qrApi(HestiaTransport { throw HestiaFailure(HestiaFailureKind.Network) })
         assertRedeemFails(offline, origin, HestiaQrLoginError.Failed)
+    }
+
+    @Test
+    fun redeemRejectsASuccessThatEchoesTheCode() = runBlocking {
+        val wide = fakeCode.map { (it.code - 'A'.code + 'Ａ'.code).toChar() }.joinToString("")
+        val echoes = listOf(
+            """{"ok":true,"user":"$fakeCode","token":"fake-session-token"}""",
+            """{"ok":true,"user":"owner-${fakeCode.lowercase()}","token":"fake-session-token"}""",
+            """{"ok":true,"user":"$wide","token":"fake-session-token"}""",
+            """{"ok":true,"user":"owner","token":"fake.$fakeCode"}""",
+        )
+        echoes.forEach { body ->
+            assertRedeemFails(qrApi(HestiaTransport { HestiaResponse(200, body) }), origin, HestiaQrLoginError.Failed, body)
+        }
     }
 
     @Test
     fun redeemRejectsInsecureOrNonCanonicalOriginsBeforeSendingTheCode() = runBlocking {
         val requests = mutableListOf<HestiaRequest>()
-        val api = HestiaQrLoginApi(HestiaTransport { requests += it; success })
+        val api = qrApi(HestiaTransport { requests += it; success })
         val loopback = requireNotNull(HestiaOrigin.parse("http://localhost:8080", allowLoopbackHttp = true))
         // Hestia cannot bind a code to an origin longer than 45 bytes.
         val nonCanonical = requireNotNull(HestiaOrigin.parse("https://" + "a".repeat(40) + ".example"))
@@ -158,7 +172,7 @@ class HestiaQrLoginApiTest {
     @Test
     fun redeemStopsWhenCancelled() = runBlocking {
         val requests = mutableListOf<HestiaRequest>()
-        val api = HestiaQrLoginApi(HestiaTransport { requests += it; success })
+        val api = qrApi(HestiaTransport { requests += it; success })
         val cancelled = Job().apply { cancel() }
         val failure = runCatching { withContext(cancelled) { api.redeem(origin, fakeCode) } }.exceptionOrNull()
         assertTrue(failure is CancellationException)
@@ -327,6 +341,8 @@ class HestiaQrLoginApiTest {
             assertFalse(failure.message.orEmpty().contains(fakeCode))
         }
     }
+
+    private fun qrApi(transport: HestiaTransport) = HestiaQrLoginApi(transport, monotonicNanos = { 0L })
 
     private class TestClock {
         private var elapsedSeconds = 0L

@@ -1,6 +1,8 @@
 package ie.klatt.vesta
 
+import android.os.SystemClock
 import java.net.HttpURLConnection
+import java.text.Normalizer
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -47,7 +49,8 @@ internal class HestiaQrLoginFailure(val error: HestiaQrLoginError) : Exception("
 internal class HestiaQrLoginApi(
     private val transport: HestiaTransport = HttpsHestiaTransport(),
     private val now: () -> Instant = Instant::now,
-    private val monotonicNanos: () -> Long = System::nanoTime,
+    // Elapsed realtime keeps counting through deep sleep, so a server's cooldown is not stretched.
+    private val monotonicNanos: () -> Long = SystemClock::elapsedRealtimeNanos,
 ) {
     private val retryLock = Mutex()
     private val retryDeadlines = mutableMapOf<HestiaOrigin, Long>()
@@ -101,7 +104,7 @@ internal class HestiaQrLoginApi(
             throw HestiaQrLoginFailure(HestiaQrLoginError.Failed)
         }
         currentCoroutineContext().ensureActive()
-        if (response.status == HttpURLConnection.HTTP_OK) return session(origin, response.body)
+        if (response.status == HttpURLConnection.HTTP_OK) return session(origin, response.body, code)
 
         val error = when (response.status) {
             HttpURLConnection.HTTP_BAD_REQUEST -> when (errorCode(response.body)) {
@@ -131,7 +134,7 @@ internal class HestiaQrLoginApi(
         throw HestiaQrLoginFailure(error)
     }
 
-    private fun session(origin: HestiaOrigin, body: String): HestiaSession {
+    private fun session(origin: HestiaOrigin, body: String, code: String): HestiaSession {
         val reply = try {
             Json.parseToJsonElement(body) as? JsonObject
         } catch (_: SerializationException) {
@@ -143,8 +146,13 @@ internal class HestiaQrLoginApi(
         if (ok == null || user == null || token == null) throw HestiaQrLoginFailure(HestiaQrLoginError.Failed)
         if (!ok || user.isEmpty() || token.isEmpty()) throw HestiaQrLoginFailure(HestiaQrLoginError.InvalidCode)
         if (user.isBlank() || !BearerTokenPattern.matches(token)) throw HestiaQrLoginFailure(HestiaQrLoginError.Failed)
+        // A hostile server could echo the one-time code as the account name, which Vesta shows and stores.
+        if (user.echoes(code) || token.echoes(code)) throw HestiaQrLoginFailure(HestiaQrLoginError.Failed)
         return HestiaSession(origin, user, token)
     }
+
+    private fun String.echoes(code: String): Boolean =
+        Normalizer.normalize(this, Normalizer.Form.NFKC).lowercase(Locale.ROOT).contains(code.lowercase(Locale.ROOT))
 
     private fun errorCode(body: String): String? = try {
         val error = (Json.parseToJsonElement(body) as? JsonObject)?.get("error") as? JsonObject

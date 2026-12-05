@@ -1,6 +1,8 @@
 package ie.klatt.vesta
 
+import android.Manifest
 import android.content.ClipboardManager
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -82,6 +84,11 @@ class MainActivity : ComponentActivity() {
     }
     private val camera = registerForActivityResult(ActivityResultContracts.TakePicture()) {
         scan.onCameraResult(it)
+    }
+
+    // A declared CAMERA permission must be granted before ACTION_IMAGE_CAPTURE may be launched.
+    private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) openCamera() else scan.onCameraPermissionDenied()
     }
     private val photoPicker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) {
         scan.onPhotoPicked(it)
@@ -200,6 +207,10 @@ class MainActivity : ComponentActivity() {
 
     private fun openCamera() {
         if (scan.submissionGeneration != null && !canCaptureReceiptForSubmission()) return
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            cameraPermission.launch(Manifest.permission.CAMERA)
+            return
+        }
         val uri = scan.prepareCamera() ?: return
         try {
             camera.launch(uri)

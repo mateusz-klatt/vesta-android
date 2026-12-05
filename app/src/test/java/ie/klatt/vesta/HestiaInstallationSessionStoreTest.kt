@@ -12,6 +12,7 @@ import javax.crypto.Cipher
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -37,6 +38,24 @@ class HestiaInstallationSessionStoreTest {
     private val keys = FixtureKeys()
     private val file get() = File(folder.root, "hestia-installation-session.v1")
     private val staging get() = File(folder.root, "hestia-installation-session.v1.tmp")
+
+    @Test
+    fun aSaveSupersededBeforeTheAtomicWriteLeavesNothingRestorable() = runTest {
+        val store = store()
+        assertTrue(store.save(session()))
+        // Supersede the save once the staged record is synced, right before it would replace the current one.
+        val failure = runCatching {
+            store.save(session(actor = "superseded-account")) { !staging.exists() }
+        }.exceptionOrNull()
+
+        assertTrue(failure is CancellationException)
+        assertFalse(staging.exists())
+        assertEquals(Actor, store.restored().user)
+
+        store.clearIfCurrent(session())
+        assertTrue(runCatching { store.save(session()) { false } }.exceptionOrNull() is CancellationException)
+        assertEquals(HestiaInstallationSessionRead.Missing, store.read())
+    }
 
     @Test
     fun restoresTheEncryptedBindingAfterStoreRecreation() = runTest {

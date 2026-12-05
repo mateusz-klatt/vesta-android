@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -66,6 +67,44 @@ class HestiaQrScannerScreenTest {
             granted = true
             deliver(cameraAccessAfterRequest(granted = true, shouldShowRationale = false))
         }
+        compose.onNodeWithText(Scanner).performClick()
+        compose.runOnIdle { assertEquals(listOf("fixture-payload"), payloads) }
+    }
+
+    @Test
+    fun aDecodeLandingAfterCancelIsIgnored() {
+        granted = true
+        var late: (HestiaQrScanResult) -> Unit = {}
+        compose.setContent {
+            MaterialTheme {
+                HestiaQrScannerScreen(
+                    onPayload = { payloads += it },
+                    onCancel = { cancelled++ },
+                    cameraPermission = { grantedPermission() },
+                    scanner = { onResult ->
+                        late = onResult
+                        Text(Scanner)
+                    },
+                )
+            }
+        }
+        compose.onNodeWithText(Scanner).assertIsDisplayed()
+
+        // The parent has not removed the scanner yet, so the camera can still report a decode.
+        node(R.string.hestia_pairing_cancel).performClick()
+        compose.runOnIdle { late(HestiaQrScanResult.Payload("late-payload")) }
+
+        compose.runOnIdle {
+            assertEquals(1, cancelled)
+            assertTrue(payloads.isEmpty())
+        }
+    }
+
+    @Test
+    fun onlyTheFirstDecodeIsDelivered() {
+        granted = true
+        show()
+        compose.onNodeWithText(Scanner).performClick()
         compose.onNodeWithText(Scanner).performClick()
         compose.runOnIdle { assertEquals(listOf("fixture-payload"), payloads) }
     }
@@ -152,6 +191,14 @@ class HestiaQrScannerScreenTest {
             }
         }
     }
+
+    private fun grantedPermission() = HestiaCameraPermission(
+        hasCamera = { true },
+        isGranted = { true },
+        shouldShowRationale = { false },
+        request = {},
+        openSettings = {},
+    )
 
     private fun node(@StringRes res: Int) = compose.onNodeWithText(RuntimeEnvironment.getApplication().getString(res))
 

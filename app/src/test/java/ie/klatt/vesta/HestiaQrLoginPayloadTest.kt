@@ -21,7 +21,6 @@ class HestiaQrLoginPayloadTest {
             "https://hestia" to "https://hestia",
             "https://192.0.2.1:8443" to "https://192.0.2.1:8443",
             "https://[2001:DB8::5]:443" to "https://[2001:db8::5]",
-            "https://[::ffff:192.0.2.1]:8443" to "https://[::ffff:192.0.2.1]:8443",
             "https://[1:2:3:4:5:6:7:8]" to "https://[1:2:3:4:5:6:7:8]",
             "https://[::1]" to "https://[::1]",
             "https://[::]" to "https://[::]",
@@ -31,6 +30,11 @@ class HestiaQrLoginPayloadTest {
             val payload = HestiaQrLoginPayload.parse("hestia-login:$raw#$fakeCode")
             assertEquals(raw, canonical, payload?.origin?.address)
             assertEquals(raw, fakeCode, payload?.code)
+            // The request reaches exactly the authority that was validated and shown.
+            val sent = HestiaRequest(requireNotNull(payload).origin, "POST", HestiaQrRedeemPath).url()
+            val host = if (':' in sent.host) "[${sent.host}]" else sent.host
+            val port = if (sent.port == 443) "" else ":${sent.port}"
+            assertEquals(raw, canonical, "${sent.scheme}://$host$port")
         }
     }
 
@@ -76,6 +80,11 @@ class HestiaQrLoginPayloadTest {
             "IPv6 with invalid IPv4 suffix" to "https://[::ffff:192.0.02.1]",
             "IPv6 IPv4 suffix with too many groups" to "https://[1:2:3:4:5:6:7:192.0.2.1]",
             "IPv6 lone colon before IPv4" to "https://[:192.0.2.1]",
+            "IPv4-mapped IPv6, dotted" to "https://[::ffff:192.0.2.1]:8443",
+            "IPv4-mapped IPv6, hex" to "https://[::ffff:c000:201]",
+            "IPv4-compatible IPv6" to "https://[::192.0.2.1]",
+            "IPv6 OkHttp would rewrite" to "https://[2001:0db8::5]",
+            "IPv6 uncompressed zeros" to "https://[1:0:0:0:0:0:0:8]",
             "IPv6 zone identifier" to "https://[fe80::1%25en0]",
             "IPv6 trailing text" to "https://[2001:db8::5]extra",
             "IPv6 missing bracket" to "https://[2001:db8::5",

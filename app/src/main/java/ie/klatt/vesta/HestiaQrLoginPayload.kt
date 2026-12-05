@@ -1,6 +1,8 @@
 package ie.klatt.vesta
 
 import java.util.Base64
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.util.Locale
 
 /**
@@ -64,7 +66,17 @@ internal class HestiaQrLoginPayload private constructor(val origin: HestiaOrigin
                 if (number != DefaultPort) canonical += ":$number"
             }
             // HestiaOrigin must agree byte for byte, so a URI parser can never widen what was validated here.
-            return HestiaOrigin.parse(canonical, allowLoopbackHttp = false)?.takeIf { it.address == canonical }
+            // HestiaOrigin and OkHttp must both agree byte for byte, so the authority that is shown and
+            // confirmed is exactly the one the request reaches (OkHttp rewrites IPv4-mapped IPv6, for one).
+            val origin = HestiaOrigin.parse(canonical, allowLoopbackHttp = false) ?: return null
+            return origin.takeIf { it.address == canonical && origin.okHttpOrigin() == canonical }
+        }
+
+        private fun HestiaOrigin.okHttpOrigin(): String? {
+            val url = url("/").toExternalForm().toHttpUrlOrNull() ?: return null
+            val host = if (':' in url.host) "[${url.host}]" else url.host
+            val port = if (url.port == HttpUrl.defaultPort(url.scheme)) "" else ":${url.port}"
+            return "${url.scheme}://$host$port"
         }
 
         private fun String.isSafeAscii(): Boolean =
@@ -77,26 +89,21 @@ internal class HestiaQrLoginPayload private constructor(val origin: HestiaOrigin
                 Base64.getUrlEncoder().withoutPadding().encodeToString(decoded) == code
         }
 
+        /**
+         * Hex IPv6 literals only. An embedded dotted IPv4 tail (`::ffff:192.0.2.1`) is rejected outright:
+         * OkHttp would send such a mapped address as a bare IPv4 authority, not the origin the user confirmed.
+         */
         private fun isIPv6(host: String): Boolean {
-            var groups = host
-            var maxGroups = 8
-            if ('.' in host) {
-                val tail = host.lastIndexOf(':')
-                if (tail < 0 || !isDottedIPv4(host.substring(tail + 1).split('.'))) return false
-                val head = host.substring(0, tail + 1)
-                groups = if (head.endsWith("::")) head else head.dropLast(1)
-                maxGroups = 6
-            }
-            val compressed = groups.indexOf("::")
+            val compressed = host.indexOf("::")
             if (compressed < 0) {
-                val parts = groups.split(':')
-                return parts.size == maxGroups && parts.all(::isHexGroup)
+                val parts = host.split(':')
+                return parts.size == 8 && parts.all(::isHexGroup)
             }
-            if (groups.indexOf("::", compressed + 1) >= 0) return false
-            val parts = listOf(groups.substring(0, compressed), groups.substring(compressed + 2))
+            if (host.indexOf("::", compressed + 1) >= 0) return false
+            val parts = listOf(host.substring(0, compressed), host.substring(compressed + 2))
                 .filter { it.isNotEmpty() }
                 .flatMap { it.split(':') }
-            return parts.size < maxGroups && parts.all(::isHexGroup)
+            return parts.size < 8 && parts.all(::isHexGroup)
         }
 
         private fun isHexGroup(group: String): Boolean =

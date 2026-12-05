@@ -28,6 +28,7 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -72,33 +73,42 @@ internal class HestiaInstallationSessionStore(
             signOutDestination()?.let { HestiaInstallationSessionRead.PendingSignOut(it) } ?: readRecord()
         }
 
-    suspend fun save(session: HestiaSession): Boolean = storageOperation(false) { checkCurrent ->
-        if (!session.canPersist() || signOutDestination() != null) return@storageOperation false
-        val cipher = encryptionCipher(checkCurrent)
-        val iv = cipher.iv
-        val plain = session.encodeRecord().toString().toByteArray(Charsets.UTF_8)
-        val encrypted = try {
-            if (iv.size != IvBytes || plain.size > MaxEnvelopeBytes - HeaderBytes - TagBytes) {
-                return@storageOperation false
+    /**
+     * [isCurrent] is checked under the record lock right before the atomic replace, so a caller that gave up
+     * first never leaves a restorable record behind.
+     */
+    suspend fun save(session: HestiaSession, isCurrent: () -> Boolean = { true }): Boolean =
+        storageOperation(false) { ensureActive ->
+            val checkCurrent = {
+                ensureActive()
+                if (!isCurrent()) throw CancellationException("Superseded installation save")
             }
-            cipher.doFinal(plain)
-        } finally {
-            plain.fill(0)
-        }
-        try {
-            FileOutputStream(staging).use { output ->
-                output.write(FormatVersion.toInt())
-                output.write(iv)
-                output.write(encrypted)
-                output.fd.sync()
+            if (!session.canPersist() || signOutDestination() != null) return@storageOperation false
+            val cipher = encryptionCipher(checkCurrent)
+            val iv = cipher.iv
+            val plain = session.encodeRecord().toString().toByteArray(Charsets.UTF_8)
+            val encrypted = try {
+                if (iv.size != IvBytes || plain.size > MaxEnvelopeBytes - HeaderBytes - TagBytes) {
+                    return@storageOperation false
+                }
+                cipher.doFinal(plain)
+            } finally {
+                plain.fill(0)
             }
-            checkCurrent()
-            Files.move(staging.toPath(), file.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
-        } finally {
-            Files.deleteIfExists(staging.toPath())
+            try {
+                FileOutputStream(staging).use { output ->
+                    output.write(FormatVersion.toInt())
+                    output.write(iv)
+                    output.write(encrypted)
+                    output.fd.sync()
+                }
+                checkCurrent()
+                Files.move(staging.toPath(), file.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+            } finally {
+                Files.deleteIfExists(staging.toPath())
+            }
+            true
         }
-        true
-    }
 
     suspend fun clearIfCurrent(expected: HestiaSession): HestiaInstallationSessionRemoval =
         storageOperation(HestiaInstallationSessionRemoval.Unavailable) { checkCurrent ->

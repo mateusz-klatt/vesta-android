@@ -132,6 +132,11 @@ internal class ReceiptScanViewModel(
         return uri
     }
 
+    fun onCameraPermissionDenied() {
+        if (ui.isBusy || camera != null) return
+        active.ui = active.ui.copy(message = R.string.camera_unavailable)
+    }
+
     fun onCameraUnavailable() {
         val pending = removeCamera() ?: return
         pending.uri?.let(::deleteCapture)

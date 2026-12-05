@@ -183,8 +183,11 @@ internal fun HestiaConnectionScreen(
     if (scanningQr && state.canScanQrLogin) {
         qrScanner(
             { payload ->
-                scanningQr = false
-                viewModel.receiveQrScan(payload)
+                // Ignore a result that arrives after Cancel or after the scanner was left.
+                if (scanningQr) {
+                    scanningQr = false
+                    viewModel.receiveQrScan(payload)
+                }
             },
             { scanningQr = false },
         )

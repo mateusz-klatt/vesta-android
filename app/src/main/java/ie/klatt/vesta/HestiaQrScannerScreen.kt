@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +45,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+
+/** One scanner visit. It delivers at most one payload, and nothing once cancelled or left. */
+internal class HestiaQrScanSession {
+    private var open = true
+
+    /** Closes the session and reports whether it was still open. */
+    fun close(): Boolean = open.also { open = false }
+}
 
 internal enum class HestiaCameraAccess { Checking, Available, Rationale, Denied, Unavailable }
 
@@ -103,7 +112,14 @@ internal fun HestiaQrScannerScreen(
         { rememberHestiaCameraPermission(it) },
     scanner: @Composable (onResult: (HestiaQrScanResult) -> Unit) -> Unit = { HestiaCameraQrScanner(it) },
 ) {
-    BackHandler(onBack = onCancel)
+    // A decode can land after Cancel but before this screen leaves composition. Close the session first.
+    val session = remember { HestiaQrScanSession() }
+    DisposableEffect(session) { onDispose(session::close) }
+    val cancel = {
+        session.close()
+        onCancel()
+    }
+    BackHandler(onBack = cancel)
     var access by remember { mutableStateOf(HestiaCameraAccess.Checking) }
     var requested by rememberSaveable { mutableStateOf(false) }
     val latestOnPayload by rememberUpdatedState(onPayload)
@@ -136,7 +152,7 @@ internal fun HestiaQrScannerScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.hestia_qr_scan_title)) },
                 actions = {
-                    TextButton(onClick = onCancel) { Text(stringResource(R.string.hestia_pairing_cancel)) }
+                    TextButton(onClick = cancel) { Text(stringResource(R.string.hestia_pairing_cancel)) }
                 },
             )
         },
@@ -146,7 +162,7 @@ internal fun HestiaQrScannerScreen(
                 HestiaCameraAccess.Checking -> CircularProgressIndicator()
                 HestiaCameraAccess.Available -> scanner { result ->
                     when (result) {
-                        is HestiaQrScanResult.Payload -> latestOnPayload(result.value)
+                        is HestiaQrScanResult.Payload -> if (session.close()) latestOnPayload(result.value)
                         HestiaQrScanResult.Unavailable -> access =
                             if (permission.isGranted()) HestiaCameraAccess.Unavailable else HestiaCameraAccess.Denied
                     }

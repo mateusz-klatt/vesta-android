@@ -81,6 +81,31 @@ class HestiaQrLoginScreenTest {
     }
 
     @Test
+    fun aScanDeliveredAfterCancelIsNotSubmitted() {
+        var late: (String) -> Unit = {}
+        val api = HestiaApi(HestiaTransport { requests += it; error("Unexpected request ${it.path}") })
+        val viewModel = HestiaConnectionViewModel(api, requestScope)
+        compose.setContent {
+            MaterialTheme {
+                HestiaConnectionScreen(viewModel, onReceipts = {}, qrScanner = { onPayload, onCancel ->
+                    late = onPayload
+                    Button(onClick = onCancel) { Text(FakeScan) }
+                })
+            }
+        }
+        node(R.string.hestia_qr_scan).performClick()
+        compose.onNodeWithText(FakeScan).performClick()
+        // The camera's last decode arrives after Cancel.
+        compose.runOnIdle { late("hestia-login:$Server#AAAAAAAAAAAAAAAAAAA") }
+
+        node(R.string.hestia_qr_confirm_title).assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(null, viewModel.ui.value.qrLogin.pendingOrigin)
+            assertTrue(requests.isEmpty())
+        }
+    }
+
+    @Test
     fun invalidScanExplainsItselfUnderTheButton() {
         showScreen(scanned = "https://hestia.example/") { error("Unexpected request ${it.path}") }
 
