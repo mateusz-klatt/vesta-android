@@ -2,6 +2,9 @@ package ie.klatt.vesta
 
 import androidx.annotation.StringRes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -20,6 +23,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.AnnotatedString
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -108,6 +112,14 @@ class HestiaConnectionScreenTest {
         field(R.string.hestia_username).performTextInput("viewer")
         node(R.string.hestia_sign_in).assertIsNotEnabled()
         field(R.string.hestia_password).performTextInput("fake-incorrect-password")
+        field(R.string.hestia_password)
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
+            .assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.EditableText,
+                    AnnotatedString(SecretMaskCharacter.toString().repeat("fake-incorrect-password".length)),
+                ),
+            )
         node(R.string.hestia_sign_in).performClick()
         node(R.string.hestia_connecting).assertIsDisplayed()
         node(R.string.hestia_sign_in).assertIsNotEnabled()
