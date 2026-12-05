@@ -380,8 +380,9 @@ private fun LazyListScope.receiptTransaction(
     item {
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (showsMatching) {
-                selection.candidates.forEach { candidate ->
-                    ReceiptInboxCandidate(candidate, selection, onSelect)
+                val labels = describeCandidates(selection.candidates) { it.bookingDate }
+                selection.candidates.forEachIndexed { index, candidate ->
+                    ReceiptInboxCandidate(candidate, labels[index], selection, onSelect)
                 }
             } else {
                 ReceiptInboxCaption(stringResource(R.string.hestia_submission_no_matches))
@@ -409,11 +410,12 @@ private fun LazyListScope.receiptFindTransaction(selection: HestiaReceiptInboxSe
 @Composable
 private fun ReceiptInboxCandidate(
     candidate: HestiaReceiptCandidate,
+    label: String,
     selection: HestiaReceiptInboxSelection,
     onSelect: (HestiaReceiptCandidate?) -> Unit,
 ) {
     ReceiptCandidateOption(
-        describeCandidate(candidate, candidate.bookingDate),
+        label,
         selection.chosen === candidate,
         selection.canSelect(candidate, canMatch = true),
     ) { onSelect(candidate) }

@@ -218,10 +218,12 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
     }
 
     /**
-     * Reads the receipt on the evidence contract 0.74.0, like iOS, so Hestia can name the one confirmed
-     * receipt this one may be payment evidence for. A 429 records Hestia's `Retry-After` in [cooldown] under the
-     * scope's own key as soon as it arrives, even when the read is no longer current or was cancelled: with a
-     * [cooldown], leaving the receipt lets the request finish (within the transport's timeout) before it ends.
+     * Reads the receipt for payment evidence, like iOS, so Hestia can name the one confirmed receipt this one
+     * may be evidence for. Account labels are asked at 0.82.0 first; a Hestia that rejects that contract is
+     * read again at 0.74.0, and only then does the caller's older chain continue. A 429 never downgrades: it
+     * records Hestia's `Retry-After` in [cooldown] under the scope's own key as soon as it arrives, on either
+     * attempt, even when the read is no longer current or was cancelled. With a [cooldown], leaving the receipt
+     * lets the request finish (within the transport's timeout) before it ends.
      */
     suspend fun evidenceDetail(
         scope: HestiaReceiptInboxScope,
@@ -236,6 +238,16 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
             { response: HestiaResponse ->
                 if (response.status == HttpTooManyRequests) gate.record(response.retryAfter, scope.cooldownKey)
             }
+        }
+        // Account labels first. A 429 is recorded above and is not an older contract. Only a rejected 0.82.0
+        // continues at 0.74.0; that retry records a 429 the same way and never goes further from here.
+        try {
+            return detail(
+                scope, receiptId, HestiaReceiptInboxContract.Fx, isCurrent, evidence = true,
+                evidenceVersion = AccountLabelContract, received = received,
+            )
+        } catch (failure: HestiaReceiptInboxFailure) {
+            if (failure.kind != HestiaReceiptInboxFailureKind.UnsupportedContract) throw failure
         }
         return detail(scope, receiptId, HestiaReceiptInboxContract.Fx, isCurrent, evidence = true, received = received)
     }
@@ -416,6 +428,7 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
         contract: HestiaReceiptInboxContract,
         isCurrent: () -> Boolean,
         evidence: Boolean = false,
+        evidenceVersion: String = EvidenceContract,
         received: ((HestiaResponse) -> Unit)? = null,
     ): HestiaReceiptInboxDetail {
         val document = execute(
@@ -426,7 +439,7 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
                 path = ReceiptDetailPath,
                 bearerToken = scope.deviceBearer,
                 query = mapOf("receipt_id" to receiptId),
-                contractVersion = if (evidence) EvidenceContract else contract.version,
+                contractVersion = if (evidence) evidenceVersion else contract.version,
             ),
             isCurrent,
             received = received,
@@ -439,7 +452,13 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
             summary,
             fx,
             lines = (receipt["lines"] as? JsonArray)?.storedLines(),
-            candidates = if (scope.canMatch) HestiaReceiptCandidate.decodeAll(document) else emptyList(),
+            // Hestia adds similar-amount guesses from 0.75.0 only when nothing else matches. Like iOS, review never
+            // offers them, and dropping them here keeps the evidence suggestion that 0.74.0 offered in their place.
+            candidates = if (scope.canMatch) {
+                HestiaReceiptCandidate.decodeAll(document).filterNot { it.isSimilarAmount }
+            } else {
+                emptyList()
+            },
             contract = contract,
             evidenceTarget = if (evidence) document["evidence_target"]?.evidenceTarget() else null,
         )
@@ -487,6 +506,8 @@ private const val FeaturesPath = "/api/auth/features"
 internal const val HestiaReceiptAttachEvidencePath = "/api/budget/receipts/attach-evidence"
 private const val EvidenceContract = "0.74.0"
 private const val HttpTooManyRequests = 429
+// The evidence read also carries each candidate's masked account_label from 0.82.0.
+private const val AccountLabelContract = "0.82.0"
 private const val ReceiptEdit = "budget.receipts.edit"
 
 private class FeatureProbe(
