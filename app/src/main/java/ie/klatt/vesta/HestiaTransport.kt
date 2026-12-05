@@ -213,6 +213,7 @@ internal class HttpsHestiaTransport(
             .followSslRedirects(false)
             .retryOnConnectionFailure(false)
             .cookieJar(CookieJar.NO_COOKIES)
+            .proxySelector(LoopbackDirectProxySelector)
             .callTimeout(TimeoutMillis, TimeUnit.MILLISECONDS)
             .build()
         internal val sceneClient = defaultClient.newBuilder()
