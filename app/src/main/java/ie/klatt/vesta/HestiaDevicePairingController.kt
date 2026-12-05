@@ -109,6 +109,7 @@ internal class HestiaDevicePairingController(
             }
             current.authorization = authorization
             current.needsSignIn = false
+            current.grantsStale = false
             current.message = null
             restore(current)
             publish(current)
@@ -221,9 +222,15 @@ internal class HestiaDevicePairingController(
                     current.deviceLimit = HestiaDeviceLimit(deviceName, null, authorization.pairsOwnSlot)
                     clearAttempt(lease)
                 }
+                // Hestia withdrew the grant after the capability check (budget_forbidden). Nothing is sent
+                // again, even after a confirmed reset, until a fresh check of capabilities succeeds.
+                403 -> {
+                    current.problem = HestiaDevicePairingProblem.RequestRejected
+                    current.grantsStale = true
+                }
                 in 400..499 -> current.problem = HestiaDevicePairingProblem.RequestRejected
             }
-            current.message = failure.redirectMessage()
+            current.message = if (failure.status == 403) R.string.hestia_control_forbidden else failure.redirectMessage()
             return
         } catch (failure: HestiaFailure) {
             current.message = failure.messageResource()
@@ -378,10 +385,11 @@ internal class HestiaDevicePairingController(
                 budgetOnly = !authorization.canAddReceipt && authorization.canReadBudget,
                 includesBudget = deviceAccess?.let { authorization.allowsBudget(it.credential) } == true,
             ),
-            canPair = authorization.canPairDevice && !paired && !busy && !current.needsSignIn && problem == null,
+            canPair = authorization.canPairDevice && !paired && !busy && !current.needsSignIn && problem == null &&
+                !current.grantsStale,
             problem = problem,
             canResetAttempt = authorization.canPairDevice && !paired && !busy && !current.needsSignIn &&
-                canRecover && (current.attempt as? HestiaPairingAttemptRead.Pending)?.inFlight == false,
+                !current.grantsStale && canRecover && (current.attempt as? HestiaPairingAttemptRead.Pending)?.inFlight == false,
             canReviewReceipts = deviceAccess?.grants?.containsAll(ReceiptReviewPermissions) == true,
             canSubmitReceipt = deviceAccess?.grants?.contains(ReceiptAdd) == true,
             canReadNativeBudget = deviceAccess?.let { it.authorization.allowsBudget(it.credential) } == true,
@@ -404,6 +412,8 @@ internal class HestiaDevicePairingController(
         var problem: HestiaDevicePairingProblem? = null
         var needsSignIn = false
         var deviceLimit: HestiaDeviceLimit? = null
+        /** Hestia denied an exchange under these grants; they must be checked again before any retry. */
+        var grantsStale = false
         @StringRes var message: Int? = null
 
         fun owns(candidate: HestiaDeviceCredential): Boolean =

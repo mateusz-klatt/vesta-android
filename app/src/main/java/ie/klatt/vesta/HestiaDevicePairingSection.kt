@@ -66,8 +66,10 @@ internal fun HestiaDevicePairingSection(
     canPair: Boolean = true,
     onResetAttempt: (() -> Unit)? = null,
     requiresUpdate: Boolean = false,
+    denied: Boolean = false,
 ) {
-    if (state == null && !requiresUpdate) return
+    // A server that needs an update, or a denied capability check, still offers the screen that explains it.
+    if (state == null && !requiresUpdate && !denied) return
     val ui = state ?: HestiaDevicePairingUi(HestiaDevicePairingStatus.NotPaired)
 
     val title = if (ui.budgetOnly) R.string.hestia_budget_title else R.string.hestia_pairing_receipts
@@ -111,7 +113,7 @@ internal fun HestiaDevicePairingSection(
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
-        if (requiresUpdate || (canPair && !ui.needsSignIn && (!paired || ui.canPairAgain))) {
+        if (requiresUpdate || denied || (canPair && !ui.needsSignIn && (!paired || ui.canPairAgain))) {
             TextButton(
                 onClick = onPair,
                 modifier = Modifier.padding(horizontal = 16.dp),

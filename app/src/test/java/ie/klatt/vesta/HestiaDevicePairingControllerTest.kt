@@ -235,7 +235,7 @@ class HestiaDevicePairingControllerTest {
 
     @Test
     fun genericClientErrorsKeepTheMarkerBecauseTheirProvenanceIsUnknown() = runTest {
-        for (status in listOf(400, 403, 404, 413)) {
+        for (status in listOf(400, 404, 413)) {
             val fixture = Fixture(backgroundScope, exchange = { HestiaResponse(status) })
             fixture.bindReady()
             fixture.controller.pair()
@@ -247,6 +247,48 @@ class HestiaDevicePairingControllerTest {
             runCurrent()
             assertEquals(listOf(ExchangePath), fixture.posts.map { it.path })
         }
+    }
+
+    @Test
+    fun deniedExchangeSendsNothingAgainUntilAFreshCapabilityCheckSucceeds() = runTest {
+        var forbidden = true
+        val fixture = Fixture(backgroundScope, exchange = {
+            if (forbidden) HestiaResponse(403, """{"error":{"code":"budget_forbidden"}}""") else exchangeReply()
+        })
+        fixture.bindReady()
+        fixture.controller.pair()
+        fixture.await { it.ui?.message == R.string.hestia_control_forbidden && it.ui?.isBusy == false }
+        assertTrue(fixture.attempts.read(Origin, Actor) is HestiaPairingAttemptRead.Pending)
+        assertFalse(fixture.current.canPair)
+        assertFalse(fixture.current.canResetAttempt)
+
+        // A confirmed reset and another tap must not reuse the grants Hestia just refused.
+        fixture.controller.resetUncertainPairingAfterConfirmation()
+        fixture.controller.pair()
+        runCurrent()
+        assertTrue(fixture.attempts.read(Origin, Actor) is HestiaPairingAttemptRead.Pending)
+        assertEquals(listOf(ExchangePath), fixture.posts.map { it.path })
+        assertEquals(1, fixture.requests.count { it.path == CapabilitiesPath })
+
+        // A failed re-check keeps pairing disabled as well.
+        fixture.capabilitiesReply = { HestiaResponse(503) }
+        fixture.controller.refresh()
+        fixture.await { !it.isChecking }
+        fixture.controller.pair()
+        runCurrent()
+        assertEquals(listOf(ExchangePath), fixture.posts.map { it.path })
+
+        fixture.capabilitiesReply = null
+        forbidden = false
+        fixture.controller.refresh()
+        val rechecked = fixture.await { it.canResetAttempt }
+        assertFalse(rechecked.canPair)
+        assertEquals(3, fixture.requests.count { it.path == CapabilitiesPath })
+        fixture.controller.resetUncertainPairingAfterConfirmation()
+        fixture.await { it.canPair }
+        fixture.controller.pair()
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired }
+        assertEquals(listOf(ExchangePath, ExchangePath), fixture.posts.map { it.path })
     }
 
     @Test

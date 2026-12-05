@@ -99,7 +99,10 @@ internal fun HestiaDevicePairingScreen(
                 } else if (ui == null) {
                     CircularProgressIndicator()
                 } else {
-                    state.displayMessage()?.let { PairingNotice(it) }
+                    val notice = state.displayMessage()
+                    notice?.let { PairingNotice(it) }
+                    // Hestia's own answer (such as a denied exchange) also shows beside a local problem.
+                    ui.message?.takeIf { it != notice }?.let { PairingNotice(it) }
                     state.deviceLimit?.let { DeviceLimitDetails(it) }
                     when {
                         ui.needsSignIn -> Button(onClick = onSignInAgain, enabled = !busy) {

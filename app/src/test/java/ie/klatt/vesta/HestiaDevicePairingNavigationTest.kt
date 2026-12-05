@@ -225,10 +225,20 @@ class HestiaDevicePairingNavigationTest {
         compose.runOnIdle { assertTrue(viewModel.devicePairingScreen.value) }
         compose.onNodeWithText("Cancel").performClick()
 
-        compose.runOnIdle {
-            capabilitiesDenial = 401
-            viewModel.openDevicePairingScreen()
-        }
+        // After Cancel, the denial keeps the Home entry point, which reopens the explanation.
+        awaitAction("Pair device")
+        compose.runOnIdle { capabilitiesDenial = 401 }
+        compose.onNodeWithContentDescription("Pair device").performClick()
+        awaitText("Sign-in required")
+        compose.onNodeWithText("Sign in").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+
+        // Settings keeps its entry point for the same denial.
+        awaitAction("Pair device")
+        compose.onNodeWithContentDescription("Settings").performClick()
+        awaitText("Not paired")
+        compose.runOnIdle { assertEquals(HestiaDevicePairingDenial.SignInRequired, viewModel.devicePairing?.state?.value?.denial) }
+        compose.onNodeWithText("Pair device").performScrollTo().performClick()
         awaitText("Sign-in required")
         compose.runOnIdle { assertTrue(viewModel.devicePairingScreen.value) }
         compose.onNodeWithText("Sign in").performClick()

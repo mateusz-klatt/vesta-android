@@ -186,7 +186,8 @@ internal fun HestiaConnectionScreen(
                         canReviewReceipts = pairing?.canReviewReceipts == true,
                         canReadBudget = pairing?.canReadNativeBudget == true,
                         canAddReceipt = pairing?.canSubmitReceipt == true && onAddReceipt != null,
-                        canPairDevice = pairing?.ui?.let { it.status != HestiaDevicePairingStatus.Paired } == true,
+                        canPairDevice = pairing?.denial != null ||
+                            pairing?.ui?.let { it.status != HestiaDevicePairingStatus.Paired } == true,
                         calendarAvailable = calendar.isAvailable,
                         onReviewReceipts = viewModel::openReceiptInbox,
                         onBudget = viewModel::openBudget,

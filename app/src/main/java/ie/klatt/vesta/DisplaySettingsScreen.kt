@@ -114,6 +114,7 @@ internal fun DisplaySettingsScreen(
                             null
                         },
                         requiresUpdate = pairing.requiresUpdate,
+                        denied = pairing.denial != null,
                     )
                 }
                 TextButton(onClick = onSignOut, modifier = Modifier.padding(horizontal = 16.dp)) {
