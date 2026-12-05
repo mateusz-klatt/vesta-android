@@ -125,14 +125,11 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
         require(body.encodeToByteArray().size <= HestiaReceiptSubmissionApi.MaxConfirmBodyBytes) {
             "Receipt request exceeds the byte limit"
         }
+        // Confirm always offers the current contract first, whichever contract the detail was read on.
         val document = try {
-            confirm(scope, body, detail.contract, link != null, isCurrent)
+            confirm(scope, body, HestiaReceiptInboxContract.Fx, link != null, isCurrent)
         } catch (failure: HestiaReceiptInboxFailure) {
-            if (failure.kind != HestiaReceiptInboxFailureKind.UnsupportedContract ||
-                detail.contract != HestiaReceiptInboxContract.Fx
-            ) {
-                throw failure
-            }
+            if (failure.kind != HestiaReceiptInboxFailureKind.UnsupportedContract) throw failure
             // An older contract cannot consume a token issued for FX evidence.
             if (link?.fx != null) throw HestiaReceiptInboxFailure(HestiaReceiptInboxFailureKind.LinkStale)
             confirm(scope, body, HestiaReceiptInboxContract.Legacy, link != null, isCurrent)

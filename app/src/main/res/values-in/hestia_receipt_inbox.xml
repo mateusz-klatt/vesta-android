@@ -25,7 +25,6 @@
     <string name="hestia_receipt_inbox_rejected">Struk ditolak</string>
     <string name="hestia_receipt_inbox_transaction">Transaksi</string>
     <string name="hestia_receipt_inbox_match_changed">Pencocokan ini telah berubah. Buka kembali struk untuk memilih transaksi.</string>
-    <string name="hestia_receipt_inbox_version_conflict">Pindai ulang struk untuk memulai dari versi saat ini.</string>
     <string name="hestia_receipt_inbox_invalid_total">Jumlah total pada struk tidak ada atau tidak valid.</string>
     <string name="hestia_receipt_inbox_totals_mismatch">Jumlah tidak cocok</string>
     <string name="hestia_receipt_inbox_partial_items">Rincian item hanya terbaca sebagian — struk akan dikonfirmasi berdasarkan jumlah totalnya.</string>

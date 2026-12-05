@@ -25,7 +25,6 @@
     <string name="hestia_receipt_inbox_rejected">Recibo rejeitado</string>
     <string name="hestia_receipt_inbox_transaction">Transação</string>
     <string name="hestia_receipt_inbox_match_changed">Esta correspondência mudou. Abra o recibo novamente para escolher uma transação.</string>
-    <string name="hestia_receipt_inbox_version_conflict">Escaneie o recibo novamente para começar a partir da versão atual.</string>
     <string name="hestia_receipt_inbox_invalid_total">O valor total do recibo está ausente ou é inválido.</string>
     <string name="hestia_receipt_inbox_totals_mismatch">Os totais não batem</string>
     <string name="hestia_receipt_inbox_partial_items">Os itens foram lidos parcialmente — o recibo será confirmado pelo valor total.</string>

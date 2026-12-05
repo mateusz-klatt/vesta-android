@@ -229,19 +229,24 @@ internal class HestiaReceiptCandidate internal constructor(
 
 /** A candidate's FX evidence. Hestia refuses to link a candidate whose evidence is [conflicting]. */
 internal data class HestiaReceiptCandidateFx(
-    val breakdown: HestiaReceiptInboxFx?,
+    val breakdown: HestiaReceiptInboxFx,
     val conflicting: Boolean,
     val knownSource: Boolean,
 ) {
     internal companion object {
         private val Sources = setOf("bank_original", "bank_remittance", "receipt_charged", "nbp")
+        private val OptionalParts = listOf("quote", "stated_rate", "explicit_fee")
 
-        /** Null when the evidence is malformed, which drops the candidate. */
+        /** Null when any field Hestia requires is missing or malformed, which drops the candidate. */
         fun decode(value: JsonElement): HestiaReceiptCandidateFx? {
             val fx = value as? JsonObject ?: return null
             val conflicting = fx["conflicting"].jsonBoolean() ?: return null
-            val source = (fx["source"] as? JsonPrimitive)?.takeIf { it.isString }?.content
-            return HestiaReceiptCandidateFx(fx.receiptFx(), conflicting, source in Sources)
+            val source = (fx["source"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return null
+            val rate = (fx["implied_rate"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.toBigDecimalOrNull()
+            // The nullable parts are required keys too: each is an object or null.
+            if (rate == null || OptionalParts.any { fx[it] !is JsonObject && fx[it] != JsonNull }) return null
+            val breakdown = fx.receiptFx() ?: return null
+            return HestiaReceiptCandidateFx(breakdown, conflicting, source in Sources)
         }
     }
 }

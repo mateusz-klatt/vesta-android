@@ -287,7 +287,7 @@ class HestiaReceiptSubmissionApiTest {
     @Test
     fun conflictingFxIsKeptButNeverLinkedAndMalformedFxIsDropped() = runTest {
         val fx = """{"source":"bank_original","receipt_amount":"1.00","receipt_currency":"EUR","booked_amount":"4.50",
-            "booked_currency":"PLN","conflicting":%s}"""
+            "booked_currency":"PLN","implied_rate":"4.51","quote":null,"stated_rate":null,"explicit_fee":null,"conflicting":%s}"""
         fun withFx(index: Int, value: String) = candidate("acct-$index", ref(index)).trimEnd().removeSuffix("}") + ",\"fx\":$value}"
         val candidates = listOf(
             withFx(1, fx.format("true")),
@@ -296,6 +296,7 @@ class HestiaReceiptSubmissionApiTest {
             withFx(4, fx.format("null")),
             withFx(5, "\"malformed\""),
             withFx(6, "null"),
+            withFx(8, fx.format("false").replace("\"implied_rate\":\"4.51\",", "")),
             candidate("acct-7", ref(7)),
         ).joinToString(",", "[", "]")
         val requests = mutableListOf<HestiaRequest>()

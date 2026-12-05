@@ -25,7 +25,6 @@
     <string name="hestia_receipt_inbox_rejected">Hóa đơn bị từ chối</string>
     <string name="hestia_receipt_inbox_transaction">Giao dịch</string>
     <string name="hestia_receipt_inbox_match_changed">Kết quả đối chiếu này đã thay đổi. Hãy mở lại biên lai để chọn giao dịch.</string>
-    <string name="hestia_receipt_inbox_version_conflict">Quét lại hóa đơn để bắt đầu từ phiên bản hiện tại.</string>
     <string name="hestia_receipt_inbox_invalid_total">Tổng số tiền trên biên lai bị thiếu hoặc không hợp lệ.</string>
     <string name="hestia_receipt_inbox_totals_mismatch">Tổng số không khớp</string>
     <string name="hestia_receipt_inbox_partial_items">Chỉ đọc được một phần các mục trên biên lai — biên lai sẽ được xác nhận dựa trên tổng số tiền.</string>

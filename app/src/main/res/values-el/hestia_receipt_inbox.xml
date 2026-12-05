@@ -25,7 +25,6 @@
     <string name="hestia_receipt_inbox_rejected">Η απόδειξη απορρίφθηκε</string>
     <string name="hestia_receipt_inbox_transaction">Συναλλαγή</string>
     <string name="hestia_receipt_inbox_match_changed">Αυτή η αντιστοίχιση άλλαξε. Άνοιξε ξανά την απόδειξη για να επιλέξεις συναλλαγή.</string>
-    <string name="hestia_receipt_inbox_version_conflict">Σαρώστε ξανά την απόδειξη για να ξεκινήσετε από την τρέχουσα έκδοση.</string>
     <string name="hestia_receipt_inbox_invalid_total">Το συνολικό ποσό της απόδειξης λείπει ή δεν είναι έγκυρο.</string>
     <string name="hestia_receipt_inbox_totals_mismatch">Τα σύνολα δεν βγαίνουν</string>
     <string name="hestia_receipt_inbox_partial_items">Τα είδη αναγνώστηκαν μόνο εν μέρει — η απόδειξη θα επιβεβαιωθεί βάσει του συνολικού ποσού.</string>

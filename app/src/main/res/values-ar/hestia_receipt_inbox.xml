@@ -25,7 +25,6 @@
     <string name="hestia_receipt_inbox_rejected">تم رفض الإيصال</string>
     <string name="hestia_receipt_inbox_transaction">معاملة</string>
     <string name="hestia_receipt_inbox_match_changed">تغيّرت هذه المطابقة. افتح الإيصال مرة أخرى لاختيار معاملة.</string>
-    <string name="hestia_receipt_inbox_version_conflict">امسح الإيصال ضوئيًا مجددًا للبدء من الإصدار الحالي.</string>
     <string name="hestia_receipt_inbox_invalid_total">المبلغ الإجمالي للإيصال مفقود أو غير صالح.</string>
     <string name="hestia_receipt_inbox_totals_mismatch">الإجماليات غير متطابقة</string>
     <string name="hestia_receipt_inbox_partial_items">تمت قراءة بعض بنود الإيصال فقط — سيُؤكَّد الإيصال استنادًا إلى مبلغه الإجمالي.</string>

@@ -25,7 +25,6 @@
     <string name="hestia_receipt_inbox_rejected">Bon afgewezen</string>
     <string name="hestia_receipt_inbox_transaction">Transactie</string>
     <string name="hestia_receipt_inbox_match_changed">Deze koppeling is gewijzigd. Open de bon opnieuw om een transactie te kiezen.</string>
-    <string name="hestia_receipt_inbox_version_conflict">Scan de bon opnieuw om met de huidige versie te beginnen.</string>
     <string name="hestia_receipt_inbox_invalid_total">Het totaalbedrag van de bon ontbreekt of is ongeldig.</string>
     <string name="hestia_receipt_inbox_totals_mismatch">De totalen kloppen niet</string>
     <string name="hestia_receipt_inbox_partial_items">De artikelen zijn slechts gedeeltelijk ingelezen — de bon wordt bevestigd op basis van het totaalbedrag.</string>

@@ -72,7 +72,7 @@ internal data class HestiaReceiptInboxSelection(
     /** The detail a Save would confirm, or null while Save is not possible. */
     val saveable: HestiaReceiptInboxDetail?
         get() = currentDetail?.takeIf {
-            !saving && canEdit && !hasUnknownKind && (candidates.isEmpty() || hasLinkChoice) &&
+            !saving && issue?.reopens != true && canEdit && !hasUnknownKind && (candidates.isEmpty() || hasLinkChoice) &&
                 it.confirmPlan is HestiaReceiptInboxConfirmPlan.Ready
         }
 
@@ -82,7 +82,10 @@ internal data class HestiaReceiptInboxSelection(
         !saving && canEdit && canMatch && candidates.any { it === candidate } && candidate.isLinkable
 }
 
-/** A Save that did not go through. [reopens] offers to read the receipt again. */
+/**
+ * A Save that did not go through. With [reopens], what Save would send is stale: Save waits
+ * until the receipt is read again, which the issue offers.
+ */
 internal data class HestiaReceiptInboxIssue(@param:StringRes val message: Int, val reopens: Boolean = false)
 
 internal data class HestiaReceiptInboxUi(
@@ -90,6 +93,8 @@ internal data class HestiaReceiptInboxUi(
     val selection: HestiaReceiptInboxSelection? = null,
     val isRefreshing: Boolean = false,
     val showsMatching: Boolean = false,
+    /** The outcome of a Save that failed after its receipt was closed. */
+    @param:StringRes val notice: Int? = null,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -159,6 +164,15 @@ private fun ReceiptInboxQueue(
             contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            state.notice?.let { notice ->
+                item {
+                    Text(
+                        stringResource(notice),
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+            }
             groups.forEach { group ->
                 item {
                     Text(
@@ -305,7 +319,7 @@ private fun ReceiptInboxCandidate(
     ) { onSelect(candidate) }
     candidate.fx?.let { fx ->
         Column(Modifier.padding(start = 48.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            fx.breakdown?.let { ReceiptInboxFx(it) }
+            ReceiptInboxFx(fx.breakdown)
             if (fx.conflicting) ReceiptFxConflict()
         }
     }

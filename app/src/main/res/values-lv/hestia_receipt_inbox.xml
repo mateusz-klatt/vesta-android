@@ -25,7 +25,6 @@
     <string name="hestia_receipt_inbox_rejected">Čeks noraidīts</string>
     <string name="hestia_receipt_inbox_transaction">Darījums</string>
     <string name="hestia_receipt_inbox_match_changed">Šī atbilstība ir mainījusies. Atveriet kvīti vēlreiz, lai izvēlētos darījumu.</string>
-    <string name="hestia_receipt_inbox_version_conflict">Lai sāktu no pašreizējās versijas, vēlreiz skenējiet čeku.</string>
     <string name="hestia_receipt_inbox_invalid_total">Čeka kopsumma nav norādīta vai nav derīga.</string>
     <string name="hestia_receipt_inbox_totals_mismatch">Kopsummas nesakrīt</string>
     <string name="hestia_receipt_inbox_partial_items">Nolasīta tikai daļa pozīciju — čeks tiks apstiprināts pēc kopsummas.</string>

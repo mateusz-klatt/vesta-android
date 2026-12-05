@@ -25,7 +25,6 @@
     <string name="hestia_receipt_inbox_rejected">レシートが拒否されました</string>
     <string name="hestia_receipt_inbox_transaction">取引</string>
     <string name="hestia_receipt_inbox_match_changed">この照合結果が変わりました。レシートを開き直し、取引を選んでください。</string>
-    <string name="hestia_receipt_inbox_version_conflict">現在のバージョンからやり直すには、レシートをもう一度スキャンしてください。</string>
     <string name="hestia_receipt_inbox_invalid_total">レシートの合計金額がないか、無効です。</string>
     <string name="hestia_receipt_inbox_totals_mismatch">合計が一致しません</string>
     <string name="hestia_receipt_inbox_partial_items">明細の一部だけを読み取れました。レシートは合計金額に基づいて確定されます。</string>

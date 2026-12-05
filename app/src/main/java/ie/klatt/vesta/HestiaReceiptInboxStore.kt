@@ -82,7 +82,7 @@ internal class HestiaReceiptInboxStore(
         if (state.isRefreshing || isSaving()) return
         val summary = list.receipts.firstOrNull { it.id == id } ?: return
         detailJob?.cancel()
-        mutableUi.value = state.copy(selection = HestiaReceiptInboxSelection(summary))
+        mutableUi.value = state.copy(selection = HestiaReceiptInboxSelection(summary), notice = null)
         detailJob = requests.launch {
             try {
                 val detail = api.detail(opened.scope, id) { isCurrent(opened) && selected(id) }
@@ -135,15 +135,31 @@ internal class HestiaReceiptInboxStore(
                 when {
                     failure.kind == HestiaReceiptInboxFailureKind.AlreadySubmitted -> finishSave(opened, id)
                     handleDenial(opened, failure) -> Unit
-                    else -> updateSelection(opened, id) { it.afterRefusal(failure.kind, link) }
+                    else -> refuseSave(opened, id, failure.kind, link)
                 }
             } catch (_: IllegalArgumentException) {
-                updateSelection(opened, id) { it.afterRefusal(HestiaReceiptInboxFailureKind.Rejected, link) }
+                refuseSave(opened, id, HestiaReceiptInboxFailureKind.Rejected, link)
             }
         }
     }
 
-    private fun isSaving(): Boolean = saveJob?.isActive == true
+    /** Whether a Save is in flight. A refresh then waits, as the Save's outcome updates the queue. */
+    fun isSaving(): Boolean = saveJob?.isActive == true
+
+    /** The refusal stays on the receipt, or shows over the queue when the owner already went back. */
+    private fun refuseSave(
+        opened: Active,
+        id: String,
+        kind: HestiaReceiptInboxFailureKind,
+        link: HestiaReceiptCandidate?,
+    ) = update(opened) { state ->
+        val selected = state.selection
+        if (selected?.summary?.id == id) {
+            state.copy(selection = selected.afterRefusal(kind, link))
+        } else {
+            state.copy(notice = refusalIssue(kind).message)
+        }
+    }
 
     /**
      * Like iOS, the saved receipt leaves the queue and its detail closes without another read.
@@ -247,19 +263,22 @@ private fun preselectedCandidate(candidates: List<HestiaReceiptCandidate>): Hest
     return candidate.takeIf { it.strength in PreselectedStrengths || (it.strength == FxOnlyStrength && fx != null) }
 }
 
+/** A stale link or version needs a fresh read of the receipt before Save can send anything. */
+private fun refusalIssue(kind: HestiaReceiptInboxFailureKind): HestiaReceiptInboxIssue = when (kind) {
+    HestiaReceiptInboxFailureKind.LinkTaken -> HestiaReceiptInboxIssue(R.string.hestia_submission_link_rejected)
+    HestiaReceiptInboxFailureKind.LinkStale ->
+        HestiaReceiptInboxIssue(R.string.hestia_receipt_inbox_match_changed, reopens = true)
+    HestiaReceiptInboxFailureKind.Conflict -> HestiaReceiptInboxIssue(R.string.hestia_submission_changed, reopens = true)
+    HestiaReceiptInboxFailureKind.Rejected -> HestiaReceiptInboxIssue(R.string.hestia_submission_rejected)
+    else -> HestiaReceiptInboxIssue(kind.toUi().message)
+}
+
 private fun HestiaReceiptInboxSelection.afterRefusal(
     kind: HestiaReceiptInboxFailureKind,
     link: HestiaReceiptCandidate?,
 ): HestiaReceiptInboxSelection {
     val saved = copy(saving = false)
-    val issue = when (kind) {
-        HestiaReceiptInboxFailureKind.LinkTaken -> HestiaReceiptInboxIssue(R.string.hestia_submission_link_rejected)
-        HestiaReceiptInboxFailureKind.LinkStale ->
-            HestiaReceiptInboxIssue(R.string.hestia_receipt_inbox_match_changed, reopens = true)
-        HestiaReceiptInboxFailureKind.Conflict -> HestiaReceiptInboxIssue(R.string.hestia_receipt_inbox_version_conflict)
-        HestiaReceiptInboxFailureKind.Rejected -> HestiaReceiptInboxIssue(R.string.hestia_submission_rejected)
-        else -> HestiaReceiptInboxIssue(kind.toUi().message)
-    }
+    val issue = refusalIssue(kind)
     // Hestia saved nothing, so the owner can pick another transaction or save without one.
     val refused = link != null && (kind == HestiaReceiptInboxFailureKind.LinkTaken || kind == HestiaReceiptInboxFailureKind.LinkStale)
     if (!refused) return saved.copy(issue = issue)

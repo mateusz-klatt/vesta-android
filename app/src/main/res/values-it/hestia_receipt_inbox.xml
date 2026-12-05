@@ -25,7 +25,6 @@
     <string name="hestia_receipt_inbox_rejected">Scontrino rifiutato</string>
     <string name="hestia_receipt_inbox_transaction">Transazione</string>
     <string name="hestia_receipt_inbox_match_changed">Questa corrispondenza è cambiata. Riapri la ricevuta per scegliere una transazione.</string>
-    <string name="hestia_receipt_inbox_version_conflict">Scansiona di nuovo lo scontrino per ripartire dalla versione attuale.</string>
     <string name="hestia_receipt_inbox_invalid_total">Il totale dello scontrino è mancante o non valido.</string>
     <string name="hestia_receipt_inbox_totals_mismatch">I totali non tornano</string>
     <string name="hestia_receipt_inbox_partial_items">Le voci sono state lette solo in parte — lo scontrino verrà confermato in base all’importo totale.</string>

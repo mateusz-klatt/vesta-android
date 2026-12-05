@@ -248,11 +248,13 @@ class HestiaReceiptInboxReviewTest {
         assertEquals(listOf("0.70.0", "0.70.0", "0.60.0"), plainLink.requests.map { it.contractVersion })
         assertTrue(requireNotNull(plainLink.requests.last().body).contains(EntryA))
 
-        val legacy = HestiaReceiptInboxApi(Routes(detail = detailReply(), confirm = mutableListOf(Unsupported)))
+        val legacyRoutes = Routes(detail = detailReply(), confirm = mutableListOf(Unsupported, Unsupported))
+        val legacy = HestiaReceiptInboxApi(legacyRoutes)
         val old = legacy.detail(scope(canMatch = false), FirstId) { true }
         assertEquals(HestiaReceiptInboxFailureKind.UnsupportedContract, assertThrows(HestiaReceiptInboxFailure::class.java) {
             kotlinx.coroutines.runBlocking { legacy.confirm(scope(canMatch = false), old, requireNotNull(old.confirmation(plan, false)), null) { true } }
         }.kind)
+        assertEquals(listOf("0.60.0", "0.70.0", "0.60.0"), legacyRoutes.requests.map { it.contractVersion })
         assertThrows(CancellationException::class.java) {
             kotlinx.coroutines.runBlocking { legacy.confirm(scope(), old, requireNotNull(old.confirmation(plan, false)), null) { false } }
         }
@@ -326,12 +328,77 @@ class HestiaReceiptInboxReviewTest {
     }
 
     @Test
+    fun aVersionConflictHoldsSaveUntilTheReceiptIsReadAgain() = runTest {
+        val routes = Routes(
+            detailFirst = detailReply(candidates = emptyList()),
+            detail = detailReply(receiptJson(version = 5), candidates = emptyList()),
+            confirm = mutableListOf(
+                HestiaResponse(409, """{"ok":false,"error":"budget_receipt_conflict"}"""),
+                HestiaResponse(200, """{"ok":true,"receipt":${receiptJson(status = "confirmed", version = 6)}}"""),
+            ),
+        )
+        val harness = Harness(this, routes)
+        harness.openFirst()
+        harness.store.save()
+        runCurrent()
+        val conflicted = requireNotNull(harness.store.ui.value?.selection)
+        assertEquals(HestiaReceiptInboxIssue(R.string.hestia_submission_changed, reopens = true), conflicted.issue)
+        assertFalse(conflicted.canSave)
+        harness.store.save()
+        runCurrent()
+        assertEquals(1, routes.requests.count { it.path == ConfirmPath })
+
+        // Try again reads the receipt again, so the next Save sends Hestia's current version.
+        harness.store.select(FirstId)
+        runCurrent()
+        val reloaded = requireNotNull(harness.store.ui.value?.selection)
+        assertNull(reloaded.issue)
+        assertTrue(reloaded.canSave)
+        harness.store.save()
+        runCurrent()
+        val sent = routes.requests.filter { it.path == ConfirmPath }.map { json(requireNotNull(it.body)) as JsonObject }
+        assertEquals(listOf(JsonPrimitive(3), JsonPrimitive(5)), sent.map { it["expected_version"] })
+        assertNull(harness.store.ui.value?.selection)
+    }
+
+    @Test
+    fun twoRapidSavesSendOneConfirm() = runTest {
+        val routes = Routes(detail = detailReply(candidates = emptyList()), confirm = mutableListOf(saved()))
+        val harness = Harness(this, routes)
+        harness.openFirst()
+        harness.store.save()
+        harness.store.save()
+        runCurrent()
+        assertEquals(1, routes.requests.count { it.path == ConfirmPath })
+    }
+
+    @Test
+    fun aRefusalAfterGoingBackShowsOverTheQueue() = runTest {
+        val routes = Routes(
+            detail = detailReply(),
+            confirm = mutableListOf(HestiaResponse(409, """{"ok":false,"error":"budget_receipt_tx_already_linked"}""")),
+        )
+        val harness = Harness(this, routes)
+        val opened = harness.openFirst()
+        harness.store.selectCandidate(opened.candidates.first())
+        harness.store.save()
+        harness.store.backToInbox()
+        runCurrent()
+        val state = requireNotNull(harness.store.ui.value)
+        assertNull(state.selection)
+        assertEquals(R.string.hestia_submission_link_rejected, state.notice)
+        // Opening a receipt again clears the notice.
+        harness.store.select(FirstId)
+        assertNull(harness.store.ui.value?.notice)
+    }
+
+    @Test
     fun refusalsAndUncertainFailuresShowTheIosMessage() = runTest {
         val cases = listOf(
             """{"ok":false,"error":"budget_receipt_stale_source"}""" to
                 HestiaReceiptInboxIssue(R.string.hestia_receipt_inbox_match_changed, reopens = true),
             """{"ok":false,"error":"budget_receipt_conflict"}""" to
-                HestiaReceiptInboxIssue(R.string.hestia_receipt_inbox_version_conflict),
+                HestiaReceiptInboxIssue(R.string.hestia_submission_changed, reopens = true),
             """{"ok":false,"error":"budget_receipt_total_mismatch"}""" to
                 HestiaReceiptInboxIssue(R.string.hestia_submission_rejected),
         )
@@ -393,7 +460,8 @@ class HestiaReceiptInboxReviewTest {
         withoutMatch.store.save()
         runCurrent()
         val request = withoutMatch.routes.requests.last()
-        assertEquals("0.60.0", request.contractVersion)
+        // A review-only device read the detail on 0.60.0 but still confirms on the current contract first.
+        assertEquals("0.70.0", request.contractVersion)
         assertEquals(JsonNull, (json(requireNotNull(request.body)) as JsonObject)["link"])
 
         val revoked = Harness(this, Routes(detail = detailReply()))
@@ -462,12 +530,31 @@ class HestiaReceiptInboxReviewTest {
         val fx = { value: JsonElement -> candidate(EntryA, fx = value) }
         fun decode(item: JsonObject) =
             HestiaReceiptCandidate.decodeAll(buildJsonObject { put("candidates", JsonArray(listOf(item))) }).singleOrNull()
-        // Malformed evidence drops the candidate.
+        // Malformed evidence drops the candidate, conflicting or not: every BudgetReceiptFx field is required.
+        val required = listOf(
+            "source", "receipt_amount", "receipt_currency", "booked_amount", "booked_currency", "implied_rate",
+            "quote", "stated_rate", "explicit_fee", "conflicting",
+        )
+        for (base in listOf(Fx, ConflictingFx)) {
+            required.forEach { assertNull(it, decode(fx(JsonObject(base - it)))) }
+            val invalid = mapOf(
+                "receipt_amount" to JsonPrimitive("ten"),
+                "receipt_currency" to JsonPrimitive("eur"),
+                "booked_amount" to JsonPrimitive(43.12),
+                "booked_currency" to JsonNull,
+                "implied_rate" to JsonPrimitive("rate"),
+                "quote" to JsonPrimitive("none"),
+                "stated_rate" to JsonArray(emptyList()),
+                "explicit_fee" to JsonPrimitive(0),
+            )
+            invalid.forEach { (key, value) -> assertNull(key, decode(fx(JsonObject(base + (key to value))))) }
+        }
         val dropped = listOf(
             fx(JsonPrimitive("malformed")),
             fx(JsonObject(Fx - "conflicting")),
             fx(JsonObject(Fx + ("conflicting" to JsonPrimitive("false")))),
             fx(JsonObject(Fx + ("conflicting" to JsonNull))),
+            fx(JsonObject(Fx + ("source" to JsonPrimitive(1)))),
         )
         dropped.forEach { assertNull(it.toString(), decode(it)) }
 
@@ -476,20 +563,18 @@ class HestiaReceiptInboxReviewTest {
 
         val decoded = listOf(
             fx(Fx),
-            fx(JsonObject(Fx - "source")),
-            fx(JsonObject(Fx + ("source" to JsonPrimitive(1)))),
+            fx(UnknownSourceFx),
             JsonObject(candidate(EntryA) + mapOf("fx" to JsonNull, "match_rule" to JsonNull)),
             candidate(EntryA, rule = "similar_amount", direction = "SIDEWAYS"),
         ).map { requireNotNull(decode(it)) }
         val evidence = decoded.map { it.fx }
         assertEquals(HestiaReceiptCandidateFx(HestiaReceiptInboxFx("10.00", "EUR", "43.12", "PLN"), false, true), evidence[0])
         assertEquals(false, evidence[1]?.knownSource)
-        assertEquals(false, evidence[2]?.knownSource)
-        assertNull(evidence[3])
-        assertFalse(decoded[3].hasMatchRule)
-        assertTrue(decoded[4].hasMatchRule)
-        assertFalse(decoded[4].hasDirection)
-        assertEquals(java.math.BigDecimal("14.50"), decoded[4].amount)
+        assertNull(evidence[2])
+        assertFalse(decoded[2].hasMatchRule)
+        assertTrue(decoded[3].hasMatchRule)
+        assertFalse(decoded[3].hasDirection)
+        assertEquals(java.math.BigDecimal("14.50"), decoded[3].amount)
     }
 
     @Test

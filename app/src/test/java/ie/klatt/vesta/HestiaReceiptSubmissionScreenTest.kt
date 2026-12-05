@@ -673,7 +673,7 @@ private fun fixtureCandidate(index: Int, strength: String = "nip", hit: Boolean 
 """
 
 private const val ConflictingFxJson = """{"source":"bank_original","receipt_amount":"1.00","receipt_currency":"EUR",
-    "booked_amount":"4.51","booked_currency":"PLN","conflicting":true}"""
+    "booked_amount":"4.51","booked_currency":"PLN","implied_rate":"4.51","quote":null,"stated_rate":null,"explicit_fee":null,"conflicting":true}"""
 
 private fun String.withFx(fx: String) = trimEnd().removeSuffix("}") + ",\"fx\":$fx}"
 

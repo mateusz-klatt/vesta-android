@@ -25,7 +25,6 @@
     <string name="hestia_receipt_inbox_rejected">Resit ditolak</string>
     <string name="hestia_receipt_inbox_transaction">Transaksi</string>
     <string name="hestia_receipt_inbox_match_changed">Padanan ini telah berubah. Buka semula resit untuk memilih transaksi.</string>
-    <string name="hestia_receipt_inbox_version_conflict">Imbas resit semula untuk bermula daripada versi semasa.</string>
     <string name="hestia_receipt_inbox_invalid_total">Jumlah keseluruhan pada resit tiada atau tidak sah.</string>
     <string name="hestia_receipt_inbox_totals_mismatch">Jumlah tidak sepadan</string>
     <string name="hestia_receipt_inbox_partial_items">Butiran item hanya dibaca sebahagiannya — resit akan disahkan berdasarkan jumlah keseluruhannya.</string>

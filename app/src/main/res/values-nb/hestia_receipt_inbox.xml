@@ -25,7 +25,6 @@
     <string name="hestia_receipt_inbox_rejected">Kvittering avvist</string>
     <string name="hestia_receipt_inbox_transaction">Transaksjon</string>
     <string name="hestia_receipt_inbox_match_changed">Dette treffet har endret seg. Åpne kvitteringen på nytt for å velge en transaksjon.</string>
-    <string name="hestia_receipt_inbox_version_conflict">Skann kvitteringen på nytt for å starte fra gjeldende versjon.</string>
     <string name="hestia_receipt_inbox_invalid_total">Totalbeløpet på kvitteringen mangler eller er ugyldig.</string>
     <string name="hestia_receipt_inbox_totals_mismatch">Totalene stemmer ikke</string>
     <string name="hestia_receipt_inbox_partial_items">Postene ble bare delvis lest — kvitteringen bekreftes ut fra totalbeløpet.</string>

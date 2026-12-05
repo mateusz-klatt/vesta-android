@@ -25,7 +25,6 @@
     <string name="hestia_receipt_inbox_rejected">Paragon odrzucony</string>
     <string name="hestia_receipt_inbox_transaction">Transakcja</string>
     <string name="hestia_receipt_inbox_match_changed">To dopasowanie się zmieniło. Otwórz paragon ponownie i wybierz transakcję.</string>
-    <string name="hestia_receipt_inbox_version_conflict">Zeskanuj paragon ponownie, żeby zacząć od aktualnej wersji.</string>
     <string name="hestia_receipt_inbox_invalid_total">Brakuje kwoty całkowitej paragonu lub jest ona nieprawidłowa.</string>
     <string name="hestia_receipt_inbox_totals_mismatch">Kwoty się nie sumują</string>
     <string name="hestia_receipt_inbox_partial_items">Pozycje odczytane częściowo — paragon zostanie potwierdzony na podstawie kwoty całkowitej.</string>

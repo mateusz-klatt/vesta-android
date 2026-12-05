@@ -25,7 +25,6 @@
     <string name="hestia_receipt_inbox_rejected">Beleg abgelehnt</string>
     <string name="hestia_receipt_inbox_transaction">Transaktion</string>
     <string name="hestia_receipt_inbox_match_changed">Diese Zuordnung hat sich geändert. Öffne den Beleg erneut, um eine Transaktion auszuwählen.</string>
-    <string name="hestia_receipt_inbox_version_conflict">Scanne den Beleg erneut, um mit der aktuellen Version zu beginnen.</string>
     <string name="hestia_receipt_inbox_invalid_total">Der Gesamtbetrag des Belegs fehlt oder ist ungültig.</string>
     <string name="hestia_receipt_inbox_totals_mismatch">Summen stimmen nicht</string>
     <string name="hestia_receipt_inbox_partial_items">Die Positionen wurden nur teilweise erfasst — der Beleg wird anhand des Gesamtbetrags bestätigt.</string>

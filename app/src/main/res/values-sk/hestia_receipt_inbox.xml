@@ -25,7 +25,6 @@
     <string name="hestia_receipt_inbox_rejected">Účtenka bola zamietnutá</string>
     <string name="hestia_receipt_inbox_transaction">Transakcia</string>
     <string name="hestia_receipt_inbox_match_changed">Toto priradenie sa zmenilo. Znova otvorte bloček a vyberte transakciu.</string>
-    <string name="hestia_receipt_inbox_version_conflict">Ak chcete začať od aktuálnej verzie, znova naskenujte účtenku.</string>
     <string name="hestia_receipt_inbox_invalid_total">Celková suma na účtenke chýba alebo je neplatná.</string>
     <string name="hestia_receipt_inbox_totals_mismatch">Súčty nesedia</string>
     <string name="hestia_receipt_inbox_partial_items">Položky sa podarilo načítať len čiastočne — účtenka sa potvrdí podľa celkovej sumy.</string>
