@@ -11,14 +11,10 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.charset.CharacterCodingException
-import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.NoSuchFileException
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
-import java.nio.file.StandardOpenOption.CREATE_NEW
-import java.nio.file.StandardOpenOption.SYNC
-import java.nio.file.StandardOpenOption.WRITE
 import java.nio.file.attribute.BasicFileAttributes
 import java.security.GeneralSecurityException
 import java.security.InvalidKeyException
@@ -88,6 +84,7 @@ internal class HestiaInstallationSessionStore(
     /** Test hook: removes the committed record file. */
     @VisibleForTesting internal var unlink: (File) -> Unit = { Files.deleteIfExists(it.toPath()) }
     private val signOut = File(signOutDirectory, "hestia-installation-sign-out.v1")
+    private val signOutStaging = File(signOutDirectory, "hestia-installation-sign-out.v1.tmp")
     private val legacySignOut = legacySignOutDirectory?.let { File(it, signOut.name) }
 
     // Bearers of finished sign-outs that the server has not confirmed revoking yet. Sealed like the record.
@@ -225,8 +222,7 @@ internal class HestiaInstallationSessionStore(
     // Keep the intent independently of the key and encrypted record so either can recover later.
     suspend fun beginSignOut(destination: HestiaSignOutDestination): Boolean = storageOperation(false) {
         if (signOutDestination() == null) {
-            val flag = if (destination == HestiaSignOutDestination.Address) ChangeServerFlag else SignOutFlag
-            Files.write(signOut.toPath(), byteArrayOf(flag.toByte()), CREATE_NEW, WRITE, SYNC)
+            publishMarker(if (destination == HestiaSignOutDestination.Address) ChangeServerFlag else SignOutFlag)
         }
         true
     }
@@ -376,29 +372,54 @@ internal class HestiaInstallationSessionStore(
     }
 
     /**
-     * Moves a sign-out intent from its legacy location before any other operation. Fails closed: a legacy marker
-     * that cannot be read, or names no known destination, discards the local session so it is never restored.
+     * Moves a sign-out intent from its legacy location before any other operation. Precedence, failing closed:
+     * - A legacy marker that cannot be read, or is not exactly one known destination byte, discards the local
+     *   session, so it is never restored.
+     * - A valid marker in no-backup storage is newer and wins over a valid legacy one.
+     * - Otherwise a valid legacy marker replaces a missing, empty or invalid marker in no-backup storage, which an
+     *   interrupted write may have left. The replacement is published atomically before the legacy marker goes.
      * Any other I/O error leaves the legacy marker in place and the operation reports the store unavailable.
      */
     private fun migrateLegacySignOut() {
         val legacy = legacySignOut ?: return
         val flag = try {
-            Files.newInputStream(legacy.toPath()).use { it.read() }
+            readMarker(legacy)
         } catch (_: NoSuchFileException) {
             return
         } catch (_: IOException) {
             null
         }
-        if (flag == SignOutFlag || flag == ChangeServerFlag) {
-            try {
-                Files.write(signOut.toPath(), byteArrayOf(flag.toByte()), CREATE_NEW, WRITE, SYNC)
-            } catch (_: FileAlreadyExistsException) {
-                // An intent already in no-backup storage is newer and wins.
-            }
-        } else {
+        if (flag == null) {
             deleteRecord {}
+        } else if (!hasValidMarker()) {
+            publishMarker(flag)
         }
         Files.delete(legacy.toPath())
+    }
+
+    private fun hasValidMarker(): Boolean = try {
+        readMarker(signOut) != null
+    } catch (_: IOException) {
+        false
+    }
+
+    /** The destination flag of a marker that holds exactly one known byte, or null for any other content. */
+    private fun readMarker(marker: File): Int? {
+        val content = Files.newInputStream(marker.toPath()).use { it.readNBytes(2) }
+        return content.singleOrNull()?.toInt()?.takeIf { it == SignOutFlag || it == ChangeServerFlag }
+    }
+
+    /** Writes the complete marker beside its destination, syncs it, and only then moves it into place. */
+    private fun publishMarker(flag: Int) {
+        try {
+            FileOutputStream(signOutStaging).use { output ->
+                output.write(flag)
+                output.fd.sync()
+            }
+            Files.move(signOutStaging.toPath(), signOut.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+        } finally {
+            Files.deleteIfExists(signOutStaging.toPath())
+        }
     }
 
     private fun removeRecord(

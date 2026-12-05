@@ -336,12 +336,66 @@ class HestiaInstallationSessionStoreTest {
     }
 
     @Test
+    fun aValidLegacyIntentSurvivesARestartAfterAnInterruptedMove() = runTest {
+        // An interrupted earlier move may leave an empty or partial marker, and its staging file, in no-backup storage.
+        for ((partial, legacyFlag) in listOf(ByteArray(0) to 2, byteArrayOf(7) to 1, byteArrayOf(2, 0) to 1)) {
+            val noBackup = folder.newFolder()
+            val legacy = folder.newFolder()
+            assertTrue(HestiaInstallationSessionStore(noBackup, keys).save(session()))
+            File(noBackup, SignOutMarker).writeBytes(partial)
+            File(noBackup, "$SignOutMarker.tmp").writeBytes(byteArrayOf(9, 9))
+            File(legacy, SignOutMarker).writeBytes(byteArrayOf(legacyFlag.toByte()))
+
+            val store = HestiaInstallationSessionStore(noBackup, keys, legacySignOutDirectory = legacy)
+            val destination = if (legacyFlag == 2) HestiaSignOutDestination.Address else HestiaSignOutDestination.SignIn
+            assertEquals(HestiaInstallationSessionRead.PendingSignOut(destination), store.read())
+            assertArrayEquals(byteArrayOf(legacyFlag.toByte()), File(noBackup, SignOutMarker).readBytes())
+            assertFalse(File(noBackup, "$SignOutMarker.tmp").exists())
+            assertFalse(File(legacy, SignOutMarker).exists())
+            assertTrue(store.readForSignOut() is HestiaInstallationSessionRead.Found)
+        }
+    }
+
+    @Test
+    fun anInvalidIntentInBothLocationsDiscardsTheSessionAndStaysPending() = runTest {
+        val legacy = folder.newFolder()
+        assertTrue(store().save(session()))
+        File(folder.root, SignOutMarker).writeBytes(ByteArray(0))
+        File(legacy, SignOutMarker).writeBytes(byteArrayOf(1, 1))
+
+        val store = HestiaInstallationSessionStore(folder.root, keys, legacySignOutDirectory = legacy)
+        // The empty marker still fails closed as a pending sign-out, and the record is gone.
+        assertEquals(HestiaInstallationSessionRead.PendingSignOut(HestiaSignOutDestination.SignIn), store.read())
+        assertFalse(file.exists())
+        assertFalse(File(legacy, SignOutMarker).exists())
+        assertTrue(store.finishSignOut(null))
+        assertEquals(HestiaInstallationSessionRead.Missing, store.read())
+    }
+
+    @Test
+    fun beginningASignOutPublishesTheCompleteMarker() = runTest {
+        assertTrue(store().beginSignOut(HestiaSignOutDestination.Address))
+        assertArrayEquals(byteArrayOf(2), File(folder.root, SignOutMarker).readBytes())
+        assertFalse(File(folder.root, "$SignOutMarker.tmp").exists())
+        // An existing intent is kept.
+        assertTrue(store().beginSignOut(HestiaSignOutDestination.SignIn))
+        assertArrayEquals(byteArrayOf(2), File(folder.root, SignOutMarker).readBytes())
+    }
+
+    @Test
     fun aLegacyIntentThatCannotBeReadOrVerifiedDiscardsTheSession() = runTest {
         val unreadable: (File) -> Unit = { assertTrue(it.setReadable(false, false)) }
-        for (damage in listOf<(File) -> Unit>({ it.writeBytes(ByteArray(0)) }, { it.writeBytes(byteArrayOf(7)) }, {
-            it.writeBytes(byteArrayOf(1))
-            unreadable(it)
-        })) {
+        for (damage in listOf<(File) -> Unit>(
+            { it.writeBytes(ByteArray(0)) },
+            { it.writeBytes(byteArrayOf(7)) },
+            // A known destination followed by trailing data is not a marker this app wrote.
+            { it.writeBytes(byteArrayOf(1, 0)) },
+            { it.writeBytes(byteArrayOf(2, 2)) },
+            {
+                it.writeBytes(byteArrayOf(1))
+                unreadable(it)
+            },
+        )) {
             val noBackup = folder.newFolder()
             val legacy = folder.newFolder()
             assertTrue(HestiaInstallationSessionStore(noBackup, keys).save(session()))

@@ -998,7 +998,12 @@ internal class HestiaConnectionViewModel(
                 val outcome = operation(revision)
                 requireCurrent(revision)
                 session = outcome.session
-                restoreRetryAddress = state.value.address.takeIf { outcome.canRetryRestore }
+                // A failed request, such as a QR sign-in that did not go through, keeps the retry. Only a definitive
+                // restore result or a sign-in that replaced the saved installation ends it.
+                when {
+                    outcome.canRetryRestore -> restoreRetryAddress = state.value.address
+                    isRestoring || outcome.session != null -> restoreRetryAddress = null
+                }
                 // The sign-in is now the installation; leaving it later is a sign-out, not a rollback.
                 savingWrite = null
                 state.value = state.value.copy(
