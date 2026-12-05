@@ -314,6 +314,37 @@ class HestiaReceiptInboxScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "en-rUS-w480dp-h480dp")
+    fun aRowAddedWhileRevealingTheIssueRetargetsTheScroll() {
+        val candidates = (1..10).map { n ->
+            candidate("%064x".format(n), token = "token-$n", booking = "2030-04-%02d".format(n + 5))
+        }
+        val selection = reviewSelection(candidates)
+        // Matching is on, but the feature probe has not yet advertised the transaction search.
+        val state = mutableStateOf(HestiaReceiptInboxUi(selection = selection, showsMatching = true))
+        compose.setContent {
+            MaterialTheme {
+                HestiaReceiptInboxScreen(state.value, {}, {}, {}, {}, {}, HestiaReceiptInboxReviewActions({}, {}, {}))
+            }
+        }
+        compose.onNodeWithText("Transaction").assertIsDisplayed()
+
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread {
+            val blocked = HestiaReceiptInboxIssue(R.string.hestia_submission_changed, reopens = true, blocksSave = true)
+            state.value = state.value.copy(selection = selection.copy(issue = blocked))
+        }
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeByFrame()
+        // A late probe adds Find another transaction… before the issue while the reveal runs.
+        compose.runOnUiThread { state.value = state.value.copy(transactionSearch = HestiaReceiptTransactionSearchContract.Search) }
+        compose.mainClock.autoAdvance = true
+
+        compose.onNodeWithText("Receipt changed elsewhere").assertIsDisplayed()
+        compose.onNodeWithText("Try again").assertIsDisplayed()
+    }
+
+    @Test
     fun transactionSectionExplainsWhatSaveWillDo() {
         val editable = reviewSelection(listOf(candidate(EntryA, fx = ConflictingFx), candidate(EntryB, fx = Fx)))
         assertEquals(2, editable.candidates.size)

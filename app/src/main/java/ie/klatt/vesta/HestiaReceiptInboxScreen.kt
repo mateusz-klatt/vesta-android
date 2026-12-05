@@ -30,7 +30,11 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,7 +50,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.text.NumberFormat
 import java.util.Currency
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 
 internal sealed interface HestiaReceiptInboxContent {
@@ -307,8 +310,17 @@ private fun ReceiptInboxDetail(
     val list = rememberLazyListState()
     // A blocking issue can arrive while the picker covers the receipt, whose list then starts at the top.
     val blocking = selection.issue?.takeIf { it.blocksSave }
-    LaunchedEffect(blocking, afterIssue) {
-        if (blocking != null) list.revealIssue(afterIssue)
+    // The issue's index follows the list's current structure: a row added before it, such as Find another
+    // transaction… after a late feature probe, retargets a pending reveal.
+    val total by remember(list) { derivedStateOf { list.layoutInfo.totalItemsCount } }
+    val issueIndex = total - 1 - afterIssue
+    // A reveal that completed for this issue is not repeated when the index changes later.
+    var revealed by remember(blocking) { mutableStateOf(false) }
+    LaunchedEffect(blocking, issueIndex) {
+        if (blocking != null && !revealed && issueIndex >= 0) {
+            list.revealIssue(issueIndex)
+            revealed = true
+        }
     }
     LazyColumn(
         state = list,
@@ -435,17 +447,14 @@ private fun LazyListScope.receiptSave(
 /** The receipt list item that shows its issue and Try again. */
 private const val ReceiptIssueKey = "receipt-issue"
 
-/**
- * Once the list has laid out with a visible height, scrolls once so the issue, [afterIssue] items from the
- * end, starts at the top, unless it is already whole on screen.
- */
-private suspend fun LazyListState.revealIssue(afterIssue: Int) {
-    snapshotFlow { layoutInfo.takeIf { it.viewportSize.height > 0 && it.totalItemsCount > afterIssue } }.filterNotNull().first()
+/** Once the list has a visible height, scrolls once to the issue at [index], unless it is already whole on screen. */
+private suspend fun LazyListState.revealIssue(index: Int) {
+    snapshotFlow { layoutInfo.viewportSize.height > 0 }.first { it }
     val info = layoutInfo
     info.visibleItemsInfo.firstOrNull { it.key == ReceiptIssueKey }?.let { item ->
         if (item.offset >= info.viewportStartOffset && item.offset + item.size <= info.viewportEndOffset) return
     }
-    animateScrollToItem(info.totalItemsCount - 1 - afterIssue)
+    animateScrollToItem(index)
 }
 
 @Composable
