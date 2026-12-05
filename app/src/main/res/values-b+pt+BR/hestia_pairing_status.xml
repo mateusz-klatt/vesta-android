@@ -5,4 +5,7 @@
     <string name="hestia_pairing_uncertain_problem">O emparelhamento pode ter sido concluído. Confira os dispositivos emparelhados na Hestia antes de tentar novamente.</string>
     <string name="hestia_pairing_rejected_problem">A Hestia recusou o emparelhamento deste dispositivo.</string>
     <string name="hestia_pairing_checked_devices">Conferi os dispositivos emparelhados</string>
+    <string name="hestia_pairing_update_required">Atualize a Hestia para emparelhar este dispositivo.</string>
+    <string name="hestia_pairing_device_limit_owner">Já há 5 dispositivos emparelhados na Hestia. Remova um da lista de dispositivos da Hestia.</string>
+    <string name="hestia_pairing_device_limit_delegate">Já há 5 dispositivos emparelhados na Hestia. Peça ao proprietário do livro de contas que remova um deles.</string>
 </resources>

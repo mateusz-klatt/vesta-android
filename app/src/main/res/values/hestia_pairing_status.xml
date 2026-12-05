@@ -5,4 +5,7 @@
     <string name="hestia_pairing_uncertain_problem">Pairing may have completed. Check paired devices in Hestia before trying again.</string>
     <string name="hestia_pairing_rejected_problem">Hestia rejected pairing for this device.</string>
     <string name="hestia_pairing_checked_devices">I checked paired devices</string>
+    <string name="hestia_pairing_update_required">Update Hestia to pair this device.</string>
+    <string name="hestia_pairing_device_limit_owner">Hestia already has 5 paired devices. Remove one in Hestia’s device list.</string>
+    <string name="hestia_pairing_device_limit_delegate">Hestia already has 5 paired devices. Ask the ledger owner to remove one.</string>
 </resources>

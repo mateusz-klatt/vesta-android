@@ -5,4 +5,7 @@
     <string name="hestia_pairing_uncertain_problem">Este posibil ca asocierea să se fi încheiat. Verifică dispozitivele asociate în Hestia înainte de a încerca din nou.</string>
     <string name="hestia_pairing_rejected_problem">Hestia a respins asocierea acestui dispozitiv.</string>
     <string name="hestia_pairing_checked_devices">Am verificat dispozitivele asociate</string>
+    <string name="hestia_pairing_update_required">Actualizează Hestia pentru a asocia acest dispozitiv.</string>
+    <string name="hestia_pairing_device_limit_owner">Hestia are deja 5 dispozitive asociate. Elimină unul din lista de dispozitive din Hestia.</string>
+    <string name="hestia_pairing_device_limit_delegate">Hestia are deja 5 dispozitive asociate. Cere-i proprietarului registrului contabil să elimine unul.</string>
 </resources>

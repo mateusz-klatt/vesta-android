@@ -5,4 +5,7 @@
     <string name="hestia_pairing_uncertain_problem">Seans go bhfuil an phéireáil críochnaithe. Seiceáil na gléasanna péireáilte in Hestia sula ndéanfaidh tú iarracht eile.</string>
     <string name="hestia_pairing_rejected_problem">Dhiúltaigh Hestia do phéireáil an ghléis seo.</string>
     <string name="hestia_pairing_checked_devices">Sheiceáil mé na gléasanna péireáilte</string>
+    <string name="hestia_pairing_update_required">Nuashonraigh Hestia chun an gléas seo a phéireáil.</string>
+    <string name="hestia_pairing_device_limit_owner">Tá 5 ghléas péireáilte le Hestia cheana féin. Bain ceann díobh de liosta gléasanna Hestia.</string>
+    <string name="hestia_pairing_device_limit_delegate">Tá 5 ghléas péireáilte le Hestia cheana féin. Iarr ar úinéir an mhórleabhair ceann díobh a bhaint.</string>
 </resources>

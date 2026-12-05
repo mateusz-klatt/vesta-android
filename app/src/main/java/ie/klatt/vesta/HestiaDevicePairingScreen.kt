@@ -1,0 +1,167 @@
+package ie.klatt.vesta
+
+import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+
+/**
+ * The full-screen "Pair device" flow, following iOS ReceiptPairingView for servers with native device exchange:
+ * Cancel, the pairing notice, the device-limit details, then Pair device (or Pair again) or Sign in.
+ * Opening this screen is the confirmation iOS asks for; nothing is sent until the Pair button is tapped.
+ *
+ * Android cannot rotate a credential in place, so a paired device offers Unpair here before it can pair again.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun HestiaDevicePairingScreen(
+    state: HestiaDevicePairingState,
+    onPair: () -> Unit,
+    onUnpair: () -> Unit,
+    onSignInAgain: () -> Unit,
+    onResetAttempt: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val ui = state.ui
+    val busy = ui?.isBusy == true
+    val status = ui?.status ?: HestiaDevicePairingStatus.NotPaired
+    // Like iOS, close once a pairing this screen started has completed.
+    var requested by rememberSaveable { mutableStateOf(false) }
+    var confirmUnpair by rememberSaveable(ui?.accessGeneration, status) { mutableStateOf(false) }
+    LaunchedEffect(requested, status, busy) {
+        if (requested && !busy && status == HestiaDevicePairingStatus.Paired) onClose()
+    }
+    // Access was withdrawn, or the server could not be checked: there is nothing left to pair here.
+    val gone = ui == null && !state.isChecking && !state.requiresUpdate
+    LaunchedEffect(gone) {
+        if (gone) onClose()
+    }
+    BackHandler { if (!busy) onClose() }
+
+    val title = if (status == HestiaDevicePairingStatus.NotPaired) {
+        R.string.hestia_pairing_pair_device
+    } else {
+        R.string.hestia_pairing_pair_again
+    }
+    Scaffold(topBar = {
+        TopAppBar(
+            title = { Text(stringResource(title)) },
+            navigationIcon = {
+                TextButton(onClick = onClose, enabled = !busy) { Text(stringResource(R.string.hestia_pairing_cancel)) }
+            },
+        )
+    }) { insets ->
+        Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.TopCenter) {
+            Column(
+                modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth()
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                if (state.requiresUpdate) {
+                    PairingNotice(R.string.hestia_pairing_update_required)
+                } else if (ui == null) {
+                    CircularProgressIndicator()
+                } else {
+                    state.displayMessage()?.let { PairingNotice(it) }
+                    state.deviceLimit?.let { DeviceLimitDetails(it) }
+                    when {
+                        ui.needsSignIn -> Button(onClick = onSignInAgain, enabled = !busy) {
+                            Text(stringResource(R.string.hestia_sign_in))
+                        }
+                        status == HestiaDevicePairingStatus.Paired -> {
+                            Text(
+                                stringResource(R.string.hestia_pairing_paired),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            HestiaUnpairButton(enabled = !busy, onClick = { confirmUnpair = true })
+                        }
+                        else -> Button(
+                            onClick = {
+                                requested = true
+                                onPair()
+                            },
+                            enabled = !busy && state.canPair,
+                        ) {
+                            Text(stringResource(title))
+                        }
+                    }
+                    if (state.canResetAttempt) {
+                        TextButton(onClick = onResetAttempt, enabled = !busy) {
+                            Text(stringResource(R.string.hestia_pairing_checked_devices))
+                        }
+                    }
+                    if (busy) CircularProgressIndicator()
+                }
+            }
+        }
+    }
+
+    if (confirmUnpair && ui != null) {
+        HestiaUnpairConfirmation(
+            title = if (ui.budgetOnly) R.string.hestia_budget_title else R.string.hestia_pairing_receipts,
+            state = ui,
+            onDismiss = { confirmUnpair = false },
+            onUnpair = {
+                confirmUnpair = false
+                onUnpair()
+            },
+        )
+    }
+}
+
+@Composable
+private fun PairingNotice(@StringRes message: Int) {
+    Text(
+        stringResource(message),
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyMedium,
+    )
+}
+
+/** iOS ReceiptDeviceLimitDetails: this device's name and, when known, the slot Hestia refused. */
+@Composable
+private fun DeviceLimitDetails(limit: HestiaDeviceLimit) {
+    SelectionContainer {
+        Column {
+            Text(limit.deviceName, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            limit.tokenId?.let {
+                Text(
+                    it,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                )
+            }
+        }
+    }
+}

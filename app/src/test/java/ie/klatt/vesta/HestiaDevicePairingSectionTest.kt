@@ -26,27 +26,32 @@ class HestiaDevicePairingSectionTest {
     private val actions = mutableListOf<String>()
 
     @Test
-    fun hiddenUntilAvailableAndPairingStartsOnlyAfterConfirmation() {
+    fun hiddenUntilAvailableAndPairOpensThePairingScreenWithoutADialog() {
         show()
         compose.onNodeWithText("Receipts").assertDoesNotExist()
         compose.runOnIdle { state.value = HestiaDevicePairingUi(HestiaDevicePairingStatus.NotPaired) }
         compose.onNodeWithText("Not paired").assertIsDisplayed()
         compose.onNodeWithText("Pair device").performClick()
-        compose.runOnIdle { assertEquals(emptyList<String>(), actions) }
-        confirmation("Cancel").performClick()
-        confirmation("Pair device").assertDoesNotExist()
-
-        compose.onNodeWithText("Pair device").performClick()
-        confirmation("Pair device").performClick()
+        compose.onNode(isDialog()).assertDoesNotExist()
         compose.runOnIdle { assertEquals(listOf("pair"), actions) }
     }
 
     @Test
-    fun pairedSettingsOfferRePairingAndConfirmBeforeUnpairing() {
+    fun serverWithoutDeviceExchangeStillOffersTheScreenThatExplainsTheUpdate() {
+        show(requiresUpdate = true)
+        compose.onNodeWithText("Receipts").assertIsDisplayed()
+        compose.onNodeWithText("Not paired").assertIsDisplayed()
+        compose.onNodeWithText("Unpair device").assertDoesNotExist()
+        compose.onNodeWithText("Pair device").performClick()
+        compose.runOnIdle { assertEquals(listOf("pair"), actions) }
+    }
+
+    @Test
+    fun pairedSettingsOfferRePairingDirectlyAndConfirmBeforeUnpairing() {
         show(HestiaDevicePairingUi(HestiaDevicePairingStatus.Paired))
         compose.onNodeWithText("Paired").assertIsDisplayed()
         compose.onNodeWithText("Pair again").performClick()
-        confirmation("Pair again").performClick()
+        compose.onNode(isDialog()).assertDoesNotExist()
 
         compose.onNodeWithText("Unpair device").performClick()
         confirmation("This device will lose access to receipts.").assertIsDisplayed()
@@ -102,7 +107,7 @@ class HestiaDevicePairingSectionTest {
 
     private fun confirmation(label: String) = compose.onNode(hasText(label) and hasAnyAncestor(isDialog()))
 
-    private fun show(initial: HestiaDevicePairingUi? = null) {
+    private fun show(initial: HestiaDevicePairingUi? = null, requiresUpdate: Boolean = false) {
         state.value = initial
         compose.setContent {
             MaterialTheme {
@@ -111,6 +116,7 @@ class HestiaDevicePairingSectionTest {
                     onPair = { actions += "pair" },
                     onUnpair = { actions += "unpair" },
                     onSignInAgain = { actions += "sign in" },
+                    requiresUpdate = requiresUpdate,
                 )
             }
         }

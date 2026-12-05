@@ -25,6 +25,7 @@ import okio.BufferedSink
 
 internal const val HestiaDeviceSelfRevokePath = "/api/budget/receipts/device-token/revoke"
 internal const val HestiaDeviceRevocationDenialMaxBytes = 4 * 1024
+internal const val HestiaDeviceExchangePath = "/api/auth/device-token"
 
 internal class HestiaRequest(
     val origin: HestiaOrigin,
@@ -90,8 +91,12 @@ internal class HttpsHestiaTransport(
         val captureReceiptConfirmError = receiptWrite && request.path == "/api/budget/receipts/confirm"
         val captureBudgetCursorError = request.method == "GET" && request.path == BudgetTransactionsPath &&
             request.bearerToken != null && request.contractVersion != null && !request.query["cursor"].isNullOrEmpty()
+        // Only the device-limit conflict is read from a native exchange error; nothing else in it is used.
+        val captureExchangeError = request.method == "POST" && request.path == HestiaDeviceExchangePath &&
+            request.query.isEmpty() && request.bearerToken != null && request.body != null
         val capturedErrors = when {
             captureDenial -> DeviceRevocationErrors
+            captureExchangeError -> DeviceExchangeErrors
             captureReceiptReadError -> ReceiptReadErrors
             captureReceiptDeleteError -> ReceiptDeleteErrors
             captureReceiptConfirmError -> ReceiptConfirmErrors
@@ -204,6 +209,7 @@ internal class HttpsHestiaTransport(
         )
         private const val MaxJsonErrorBytes = HestiaDeviceRevocationDenialMaxBytes
         private val DeviceRevocationErrors = setOf(HttpURLConnection.HTTP_UNAUTHORIZED)
+        private val DeviceExchangeErrors = setOf(HttpURLConnection.HTTP_CONFLICT)
         private val ReceiptReadErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_NOT_FOUND)
         private val ReceiptDeleteErrors = setOf(HttpURLConnection.HTTP_NOT_FOUND)
         private val ReceiptConfirmErrors = setOf(HttpURLConnection.HTTP_CONFLICT)

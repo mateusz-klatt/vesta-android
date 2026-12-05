@@ -67,7 +67,29 @@ class HestiaHomeTopBarTest {
 
         for (label in iosOrder) compose.onNodeWithContentDescription(label).performClick()
 
-        assertEquals(HomeAction.entries, clicked)
+        assertEquals(HomeAction.entries - HomeAction.PairDevice, clicked)
+    }
+
+    @Test
+    fun pairDeviceTakesTheAddReceiptSlotOnlyWhileAddingIsUnavailable() {
+        assertEquals(
+            listOf(HomeAction.Budget, HomeAction.PairDevice, HomeAction.Calendar, HomeAction.Settings),
+            actions(canReadBudget = true, calendarAvailable = true, canPairDevice = true).map { it.action },
+        )
+        assertEquals(
+            listOf(HomeAction.AddReceipt, HomeAction.Settings),
+            actions(canAddReceipt = true, canPairDevice = true).map { it.action },
+        )
+        assertEquals(listOf(HomeAction.Settings), actions(canPairDevice = false).map { it.action })
+    }
+
+    @Test
+    fun pairDeviceRendersAsALabelledActionThatInvokesItsHandler() {
+        show(width = 480, items = actions(canPairDevice = true))
+
+        assertEquals(listOf("Pair device", "Settings"), actionDescriptions())
+        compose.onNodeWithContentDescription("Pair device").assertIsEnabled().performClick()
+        assertEquals(listOf(HomeAction.PairDevice), clicked)
     }
 
     @Test
@@ -217,6 +239,7 @@ class HestiaHomeTopBarTest {
         canReadBudget: Boolean = false,
         canAddReceipt: Boolean = false,
         calendarAvailable: Boolean = false,
+        canPairDevice: Boolean = false,
     ) = homeToolbarItems(
         canReviewReceipts, canReadBudget, canAddReceipt, calendarAvailable,
         onReviewReceipts = { clicked += HomeAction.ReviewReceipts },
@@ -224,6 +247,8 @@ class HestiaHomeTopBarTest {
         onAddReceipt = { clicked += HomeAction.AddReceipt },
         onCalendar = { clicked += HomeAction.Calendar },
         onSettings = { clicked += HomeAction.Settings },
+        canPairDevice = canPairDevice,
+        onPairDevice = { clicked += HomeAction.PairDevice },
     )
 
     private fun allActions() = actions(true, true, true, true)

@@ -61,7 +61,11 @@ import java.time.format.FormatStyle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun HestiaReceiptSubmissionScreen(store: HestiaReceiptSubmissionStore, onClose: () -> Unit) {
+internal fun HestiaReceiptSubmissionScreen(
+    store: HestiaReceiptSubmissionStore,
+    onClose: () -> Unit,
+    onPairAgain: (() -> Unit)? = null,
+) {
     val ui by store.ui.collectAsState()
     LaunchedEffect(store, ui.closed) {
         if (store.ui.value.closed) onClose()
@@ -73,6 +77,11 @@ internal fun HestiaReceiptSubmissionScreen(store: HestiaReceiptSubmissionStore, 
         TopAppBar(
             title = { Text(stringResource(R.string.hestia_submission_title)) },
             actions = {
+                if (ui.requiresPairing && onPairAgain != null) {
+                    TextButton(enabled = !ui.busy, onClick = onPairAgain) {
+                        Text(stringResource(R.string.hestia_pairing_pair_again))
+                    }
+                }
                 val label = if (finished) R.string.display_settings_done else R.string.hestia_pairing_cancel
                 TextButton(enabled = !ui.busy, onClick = { store.close() }) { Text(stringResource(label)) }
             },

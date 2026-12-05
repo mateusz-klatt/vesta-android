@@ -5,4 +5,7 @@
     <string name="hestia_pairing_uncertain_problem">Susiejimas galėjo būti baigtas. Prieš bandydami dar kartą, patikrinkite susietus įrenginius programoje „Hestia“.</string>
     <string name="hestia_pairing_rejected_problem">„Hestia“ atmetė šio įrenginio susiejimą.</string>
     <string name="hestia_pairing_checked_devices">Susietus įrenginius patikrinau</string>
+    <string name="hestia_pairing_update_required">Atnaujinkite „Hestia“, kad susietumėte šį įrenginį.</string>
+    <string name="hestia_pairing_device_limit_owner">Su „Hestia“ jau susieti 5 įrenginiai. Pašalinkite vieną iš „Hestia“ įrenginių sąrašo.</string>
+    <string name="hestia_pairing_device_limit_delegate">Su „Hestia“ jau susieti 5 įrenginiai. Paprašykite apskaitos žurnalo savininko pašalinti vieną iš jų.</string>
 </resources>

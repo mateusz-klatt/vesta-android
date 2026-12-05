@@ -5,4 +5,7 @@
     <string name="hestia_pairing_uncertain_problem">การจับคู่อาจเสร็จแล้ว โปรดตรวจสอบอุปกรณ์ที่จับคู่ใน Hestia ก่อนลองอีกครั้ง</string>
     <string name="hestia_pairing_rejected_problem">Hestia ปฏิเสธการจับคู่อุปกรณ์นี้</string>
     <string name="hestia_pairing_checked_devices">ตรวจสอบอุปกรณ์ที่จับคู่แล้ว</string>
+    <string name="hestia_pairing_update_required">อัปเดต Hestia เพื่อจับคู่อุปกรณ์นี้</string>
+    <string name="hestia_pairing_device_limit_owner">Hestia มีอุปกรณ์ที่จับคู่แล้ว 5 เครื่อง ให้นำออกหนึ่งเครื่องจากรายการอุปกรณ์ใน Hestia</string>
+    <string name="hestia_pairing_device_limit_delegate">Hestia มีอุปกรณ์ที่จับคู่แล้ว 5 เครื่อง ขอให้เจ้าของสมุดบัญชีนำออกหนึ่งเครื่อง</string>
 </resources>

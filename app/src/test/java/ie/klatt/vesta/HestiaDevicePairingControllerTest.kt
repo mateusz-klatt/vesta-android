@@ -52,6 +52,79 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
+    fun onlyAnAnsweringServerWithoutDeviceExchangeAsksForAnUpdate() = runTest {
+        val legacy = Fixture(backgroundScope, features = {
+            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities"]}""")
+        })
+        legacy.controller.bind(Session)
+        assertTrue(legacy.current.isChecking)
+        legacy.await { it.requiresUpdate }
+        assertNull(legacy.current.ui)
+        assertFalse(legacy.current.isChecking)
+        assertFalse(legacy.current.canPair)
+        assertEquals(listOf(FeaturesPath), legacy.requests.map { it.path })
+
+        val unreachable = Fixture(backgroundScope, features = { throw HestiaFailure(HestiaFailureKind.Network) })
+        unreachable.controller.bind(Session)
+        unreachable.await { !it.isChecking }
+        assertFalse(unreachable.current.requiresUpdate)
+        assertNull(unreachable.current.ui)
+
+        val modern = Fixture(backgroundScope)
+        modern.bindReady()
+        assertFalse(modern.current.requiresUpdate)
+        assertFalse(modern.current.isChecking)
+    }
+
+    @Test
+    fun deviceLimitConflictShowsTheRefusedDeviceAndAllowsARetryThatClearsIt() = runTest {
+        var limited = true
+        val fixture = Fixture(backgroundScope, exchange = {
+            if (limited) HestiaResponse(409, """{"error":{"code":"device_token_limit_reached"}}""") else exchangeReply()
+        })
+        fixture.bindReady()
+        fixture.controller.pair()
+        fixture.await { it.deviceLimit != null && it.ui?.isBusy == false }
+        assertEquals(HestiaDeviceLimit("Vesta Android", null, isOwner = true), fixture.current.deviceLimit)
+        assertNull(fixture.current.problem)
+        assertTrue(fixture.current.canPair)
+        assertEquals(HestiaPairingAttemptRead.Missing, fixture.attempts.read(Origin, Actor))
+        assertEquals(HestiaDeviceCredentialRead.Missing, fixture.store.read(Origin, Actor))
+        assertEquals(R.string.hestia_pairing_device_limit_owner, fixture.current.displayMessage())
+
+        limited = false
+        fixture.controller.pair()
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired }
+        assertNull(fixture.current.deviceLimit)
+        assertNull(fixture.current.displayMessage())
+        assertEquals(listOf(ExchangePath, ExchangePath), fixture.posts.map { it.path })
+    }
+
+    @Test
+    fun delegatedDeviceLimitAsksTheLedgerOwnerAndOtherConflictsStayUncertain() = runTest {
+        val delegated = Fixture(
+            backgroundScope,
+            permitsReceipts = false,
+            delegatedReceipts = listOf(ReceiptAdd),
+            exchange = { HestiaResponse(409, """{"error":{"code":"device_token_limit_reached"}}""") },
+        )
+        delegated.bindReady()
+        delegated.controller.pair()
+        delegated.await { it.deviceLimit != null && it.ui?.isBusy == false }
+        assertFalse(delegated.current.deviceLimit!!.isOwner)
+        assertEquals(R.string.hestia_pairing_device_limit_delegate, delegated.current.displayMessage())
+
+        for (body in listOf("""{"error":{"code":"device_token_prior_invalid"}}""", """{"ok":false,"error":"device_token_limit_reached"}""")) {
+            val conflict = Fixture(backgroundScope, exchange = { HestiaResponse(409, body) })
+            conflict.bindReady()
+            conflict.controller.pair()
+            conflict.await { it.problem == HestiaDevicePairingProblem.ExchangeUncertain }
+            assertNull(conflict.current.deviceLimit)
+            assertFalse(conflict.current.canPair)
+        }
+    }
+
+    @Test
     fun refreshedNarrowedOrRemovedReceiptGrantsStillAllowExplicitUnpair() = runTest {
         val issued = listOf(ReceiptAdd, ReceiptView)
         for (remaining in listOf(listOf(ReceiptAdd), emptyList())) {
@@ -607,6 +680,7 @@ class HestiaDevicePairingControllerTest {
         var permitsReceipts: Boolean = true,
         var receiptPermissions: List<String> = listOf(ReceiptAdd),
         var permitsBudget: Boolean = false,
+        var delegatedReceipts: List<String> = emptyList(),
         features: suspend (HestiaRequest) -> HestiaResponse = { Modern },
         exchange: suspend (HestiaRequest) -> HestiaResponse = { exchangeReply() },
         revoke: suspend (HestiaRequest) -> HestiaResponse = { Revoked },
@@ -622,7 +696,7 @@ class HestiaDevicePairingControllerTest {
                 requests += request
                 when (request.path) {
                     FeaturesPath -> features(request)
-                    CapabilitiesPath -> capabilities(permitsReceipts, receiptPermissions, permitsBudget)
+                    CapabilitiesPath -> capabilities(permitsReceipts, receiptPermissions, permitsBudget, delegatedReceipts)
                     ExchangePath -> exchange(request)
                     RevokePath -> revoke(request).also { revoked.complete(Unit) }
                     else -> error("Unexpected request")
@@ -674,10 +748,19 @@ class HestiaDevicePairingControllerTest {
         val Modern = HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange"]}""")
         val Revoked = HestiaResponse(200, """{"ok":true}""")
 
-        fun capabilities(receipts: Boolean, permissions: List<String>, budget: Boolean = false) = HestiaResponse(200, """
-            {"user":"$Actor","own_budget":{"permissions":${(if (budget) permissions + BudgetView else permissions).toJsonArray()},
-              "can_use_receipts":$receipts,"can_view":$budget},"delegated_receipts":null}
-        """.trimIndent())
+        fun capabilities(
+            receipts: Boolean,
+            permissions: List<String>,
+            budget: Boolean = false,
+            delegated: List<String> = emptyList(),
+        ): HestiaResponse {
+            val delegatedReceipts = if (delegated.isEmpty()) "null" else
+                "{\"can_use\":true,\"permissions\":${delegated.toJsonArray()}}"
+            return HestiaResponse(200, """
+                {"user":"$Actor","own_budget":{"permissions":${(if (budget) permissions + BudgetView else permissions).toJsonArray()},
+                  "can_use_receipts":$receipts,"can_view":$budget},"delegated_receipts":$delegatedReceipts}
+            """.trimIndent())
+        }
 
         fun exchangeReply(
             token: String = OneDevice,

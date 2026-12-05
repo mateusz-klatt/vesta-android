@@ -15,6 +15,9 @@ import kotlinx.coroutines.withContext
 
 internal enum class HestiaDevicePairingProblem { Storage, Occupied, ExchangeUncertain, RequestRejected }
 
+/** The device slot Hestia refused at its active-device limit, shown like iOS ReceiptDeviceLimitDetails. */
+internal data class HestiaDeviceLimit(val deviceName: String, val tokenId: String?, val isOwner: Boolean)
+
 internal data class HestiaDevicePairingState(
     val ui: HestiaDevicePairingUi? = null,
     val canPair: Boolean = false,
@@ -23,6 +26,11 @@ internal data class HestiaDevicePairingState(
     val canReviewReceipts: Boolean = false,
     val canSubmitReceipt: Boolean = false,
     val canReadNativeBudget: Boolean = false,
+    /** A server probe for this binding is in flight. */
+    val isChecking: Boolean = false,
+    /** The server answered but has no native device exchange, so this app cannot pair with it. */
+    val requiresUpdate: Boolean = false,
+    val deviceLimit: HestiaDeviceLimit? = null,
 )
 
 internal class HestiaPairedDeviceAccess(
@@ -67,10 +75,11 @@ internal class HestiaDevicePairingController(
         probe?.cancel()
         current.authorization = null
         current.generation = ++generation
-        mutableState.value = HestiaDevicePairingState()
+        mutableState.value = HestiaDevicePairingState(isChecking = true)
         probe = scope.launch {
+            var legacy = false
             val authorization = try {
-                api.probe(current.session) { binding === current }
+                api.probe(current.session) { binding === current }.also { legacy = it == null }
             } catch (_: HestiaFailure) {
                 null
             } catch (_: HestiaDeviceRequestFailure) {
@@ -78,6 +87,7 @@ internal class HestiaDevicePairingController(
             }
             if (binding !== current) return@launch
             if (authorization == null) {
+                mutableState.value = HestiaDevicePairingState(requiresUpdate = legacy)
                 onUnavailable?.invoke()
                 return@launch
             }
@@ -191,7 +201,12 @@ internal class HestiaDevicePairingController(
                     current.needsSignIn = true
                     clearAttempt(lease)
                 }
-                408, 409 -> Unit
+                408 -> Unit
+                409 -> if (failure.code == HestiaDeviceExchangeApi.DeviceLimitReached) {
+                    // Hestia counts active slots before it issues anything, so no credential exists to recover.
+                    current.deviceLimit = HestiaDeviceLimit(deviceName, null, authorization.pairsOwnSlot)
+                    clearAttempt(lease)
+                }
                 in 400..499 -> {
                     current.problem = HestiaDevicePairingProblem.RequestRejected
                     clearAttempt(lease)
@@ -234,13 +249,17 @@ internal class HestiaDevicePairingController(
             HestiaDeviceCredentialSave.Saved -> {
                 if (binding === current) {
                     current.ownedCredential = credential
+                    current.deviceLimit = null
                     lease.clear()
                 } else {
                     settleUnused(credential, lease, clearStored = true)
                 }
             }
             HestiaDeviceCredentialSave.AlreadyInstalled -> {
-                if (binding === current) current.ownedCredential = credential
+                if (binding === current) {
+                    current.ownedCredential = credential
+                    current.deviceLimit = null
+                }
                 lease.clear()
             }
             HestiaDeviceCredentialSave.DifferentCredential -> {
@@ -355,6 +374,7 @@ internal class HestiaDevicePairingController(
             canReviewReceipts = deviceAccess?.grants?.containsAll(ReceiptReviewPermissions) == true,
             canSubmitReceipt = deviceAccess?.grants?.contains(ReceiptAdd) == true,
             canReadNativeBudget = deviceAccess?.let { it.authorization.allowsBudget(it.credential) } == true,
+            deviceLimit = current.deviceLimit.takeUnless { paired },
         )
     }
 
@@ -372,6 +392,7 @@ internal class HestiaDevicePairingController(
         var attempt: HestiaPairingAttemptRead = HestiaPairingAttemptRead.Unavailable
         var problem: HestiaDevicePairingProblem? = null
         var needsSignIn = false
+        var deviceLimit: HestiaDeviceLimit? = null
         @StringRes var message: Int? = null
 
         fun owns(candidate: HestiaDeviceCredential): Boolean =

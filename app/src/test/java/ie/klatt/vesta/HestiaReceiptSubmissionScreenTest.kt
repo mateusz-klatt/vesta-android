@@ -94,6 +94,31 @@ class HestiaReceiptSubmissionScreenTest {
     }
 
     @Test
+    fun rejectedDeviceCredentialOffersPairAgainOnlyWhenTheHostCanPair() {
+        val fixture = ReceiptSubmissionFixture(requestScope) { action -> if (action == "parse-text") HestiaResponse(401) else null }
+        var pairAgain = 0
+        val host = mutableStateOf(true)
+        compose.setContent {
+            MaterialTheme {
+                HestiaReceiptSubmissionScreen(
+                    fixture.store,
+                    onClose = {},
+                    onPairAgain = if (host.value) ({ pairAgain += 1 }) else null,
+                )
+            }
+        }
+        compose.onNodeWithText("Pair again").assertDoesNotExist()
+        compose.onNodeWithText("Read receipt").performClick()
+        compose.onNodeWithText("You don’t have permission to use this feature.").assertIsDisplayed()
+        compose.onNodeWithText("Pair again").performClick()
+        compose.runOnIdle {
+            assertEquals(1, pairAgain)
+            host.value = false
+        }
+        compose.onNodeWithText("Pair again").assertDoesNotExist()
+    }
+
+    @Test
     fun inFlightConfirmationSurvivesDisposalAndRedeliveryToRecreatedScreen() {
         val entered = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
@@ -198,6 +223,16 @@ class HestiaReceiptSubmissionScreenTest {
         compose.runOnIdle { assertEquals(listOf("parse-text"), fixture.actions) }
     }
 }
+
+class HestiaReceiptSubmissionStoreTest {
+    @Test
+    fun onlyAnUnauthorizedDeviceRequiresPairingAgain() = runTest {
+        for ((status, pairing) in listOf(401 to true, 403 to false, 400 to false)) {
+            val fixture = ReceiptSubmissionFixture(this) { action -> if (action == "parse-text") HestiaResponse(status) else null }
+            fixture.store.readText().join()
+            assertEquals(pairing, fixture.store.ui.value.requiresPairing)
+        }
+    }
 
 class HestiaReceiptSubmissionStoreTest {
     @Test

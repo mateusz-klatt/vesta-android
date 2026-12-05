@@ -5,4 +5,7 @@
     <string name="hestia_pairing_uncertain_problem">Можливо, сполучення вже завершено. Перш ніж повторити спробу, перевірте список сполучених пристроїв у Hestia.</string>
     <string name="hestia_pairing_rejected_problem">Hestia відхилила сполучення цього пристрою.</string>
     <string name="hestia_pairing_checked_devices">Список сполучених пристроїв перевірено</string>
+    <string name="hestia_pairing_update_required">Оновіть Hestia, щоб створити пару з цим пристроєм.</string>
+    <string name="hestia_pairing_device_limit_owner">У Hestia вже сполучено 5 пристроїв. Видаліть один зі списку пристроїв у Hestia.</string>
+    <string name="hestia_pairing_device_limit_delegate">У Hestia вже сполучено 5 пристроїв. Попросіть власника книги обліку видалити один із них.</string>
 </resources>

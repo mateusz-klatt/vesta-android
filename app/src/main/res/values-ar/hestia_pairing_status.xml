@@ -5,4 +5,7 @@
     <string name="hestia_pairing_uncertain_problem">ربما اكتمل الإقران. تحقّق من الأجهزة المقترنة في Hestia قبل المحاولة مرة أخرى.</string>
     <string name="hestia_pairing_rejected_problem">رفضت Hestia إقران هذا الجهاز.</string>
     <string name="hestia_pairing_checked_devices">تحقّقت من الأجهزة المقترنة</string>
+    <string name="hestia_pairing_update_required">حدّث Hestia لإقران هذا الجهاز.</string>
+    <string name="hestia_pairing_device_limit_owner">لدى Hestia بالفعل 5 أجهزة مقترنة. أزل أحدها من قائمة الأجهزة في Hestia.</string>
+    <string name="hestia_pairing_device_limit_delegate">لدى Hestia بالفعل 5 أجهزة مقترنة. اطلب من مالك دفتر الحسابات إزالة أحدها.</string>
 </resources>

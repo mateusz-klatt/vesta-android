@@ -5,4 +5,7 @@
     <string name="hestia_pairing_uncertain_problem">Lehet, hogy a párosítás befejeződött. Mielőtt újra próbálkozol, ellenőrizd a párosított eszközöket a Hestiában.</string>
     <string name="hestia_pairing_rejected_problem">A Hestia elutasította ennek az eszköznek a párosítását.</string>
     <string name="hestia_pairing_checked_devices">Ellenőriztem a párosított eszközöket</string>
+    <string name="hestia_pairing_update_required">Az eszköz párosításához frissítse a Hestiát.</string>
+    <string name="hestia_pairing_device_limit_owner">A Hestiához már 5 eszköz van párosítva. Távolíts el egyet a Hestia eszközlistájáról.</string>
+    <string name="hestia_pairing_device_limit_delegate">A Hestiához már 5 eszköz van párosítva. Kérd meg a főkönyv tulajdonosát, hogy távolítson el egyet.</string>
 </resources>

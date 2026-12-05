@@ -5,4 +5,7 @@
     <string name="hestia_pairing_uncertain_problem">Η σύζευξη ενδέχεται να έχει ολοκληρωθεί. Ελέγξτε τις συζευγμένες συσκευές στο Hestia πριν δοκιμάσετε ξανά.</string>
     <string name="hestia_pairing_rejected_problem">Το Hestia απέρριψε τη σύζευξη αυτής της συσκευής.</string>
     <string name="hestia_pairing_checked_devices">Έλεγξα τις συζευγμένες συσκευές</string>
+    <string name="hestia_pairing_update_required">Ενημερώστε το Hestia για να κάνετε σύζευξη αυτής της συσκευής.</string>
+    <string name="hestia_pairing_device_limit_owner">Το Hestia έχει ήδη 5 συζευγμένες συσκευές. Αφαιρέστε μία από τη λίστα συσκευών του Hestia.</string>
+    <string name="hestia_pairing_device_limit_delegate">Το Hestia έχει ήδη 5 συζευγμένες συσκευές. Ζητήστε από τον κάτοχο του λογιστικού βιβλίου να αφαιρέσει μία.</string>
 </resources>

@@ -71,6 +71,9 @@ internal class HestiaConnectionViewModel(
     val receiptSubmission = submission.asStateFlow()
     private val submissionOpening = MutableStateFlow(HestiaReceiptSubmissionOpening.Idle)
     val receiptSubmissionOpening = submissionOpening.asStateFlow()
+    private val pairingScreen = MutableStateFlow(false)
+    /** Whether the full-screen "Pair device" flow is open for the current Home session. */
+    val devicePairingScreen = pairingScreen.asStateFlow()
     val calendar = HestiaCalendarStore(requests, api.calendar, onUnauthorized = ::expireCalendarSession)
     val devicePairing = pairingFactory?.invoke(requests, api.deviceExchange)
     val receiptInbox = HestiaReceiptInboxStore(
@@ -182,6 +185,16 @@ internal class HestiaConnectionViewModel(
         receiptSubmissionRequest++
         submission.value = null
         submissionOpening.value = HestiaReceiptSubmissionOpening.Idle
+    }
+
+    fun openDevicePairingScreen() {
+        if (state.value.page !is HestiaConnectionPage.Home || devicePairing == null || session == null) return
+        pairingScreen.value = true
+        openDevicePairing()
+    }
+
+    fun closeDevicePairingScreen() {
+        pairingScreen.value = false
     }
 
     fun openDevicePairing() {
@@ -664,6 +677,7 @@ internal class HestiaConnectionViewModel(
         receiptInbox.close()
         budget.close()
         closeReceiptSubmission()
+        pairingScreen.value = false
         devicePairing?.bind(null)
     }
 

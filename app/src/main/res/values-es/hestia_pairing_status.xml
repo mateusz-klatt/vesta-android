@@ -5,4 +5,7 @@
     <string name="hestia_pairing_uncertain_problem">Es posible que el enlace se haya completado. Revisa los dispositivos enlazados en Hestia antes de volver a intentarlo.</string>
     <string name="hestia_pairing_rejected_problem">Hestia rechazó el enlace de este dispositivo.</string>
     <string name="hestia_pairing_checked_devices">Ya revisé los dispositivos enlazados</string>
+    <string name="hestia_pairing_update_required">Actualiza Hestia para enlazar este dispositivo.</string>
+    <string name="hestia_pairing_device_limit_owner">Hestia ya tiene 5 dispositivos vinculados. Elimina uno de la lista de dispositivos de Hestia.</string>
+    <string name="hestia_pairing_device_limit_delegate">Hestia ya tiene 5 dispositivos vinculados. Pide al propietario del libro de cuentas que elimine uno.</string>
 </resources>

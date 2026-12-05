@@ -129,7 +129,14 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 when {
-                    capture != null && current != null -> HestiaReceiptSubmissionScreen(current.store, returnToHestia)
+                    capture != null && current != null -> HestiaReceiptSubmissionScreen(
+                        current.store,
+                        returnToHestia,
+                        onPairAgain = {
+                            returnToHestia()
+                            hestia.openDevicePairingScreen()
+                        },
+                    )
                     capture != null && (checking || !canCapture) -> {
                         BackHandler(onBack = returnToHestia)
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }

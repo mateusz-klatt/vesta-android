@@ -5,4 +5,7 @@
     <string name="hestia_pairing_uncertain_problem">Հնարավոր է՝ զուգակցումն ավարտվել է։ Նորից փորձելուց առաջ ստուգեք զուգակցված սարքերը Hestia-ում։</string>
     <string name="hestia_pairing_rejected_problem">Hestia-ն մերժեց այս սարքի զուգակցումը։</string>
     <string name="hestia_pairing_checked_devices">Ստուգեցի զուգակցված սարքերը</string>
+    <string name="hestia_pairing_update_required">Թարմացրեք Hestia-ն՝ այս սարքը զուգակցելու համար։</string>
+    <string name="hestia_pairing_device_limit_owner">Hestia-ում արդեն զուգակցված է 5 սարք։ Մեկը հեռացրեք Hestia-ի սարքերի ցանկից։</string>
+    <string name="hestia_pairing_device_limit_delegate">Hestia-ում արդեն զուգակցված է 5 սարք։ Խնդրեք հաշվեմատյանի սեփականատիրոջը հեռացնել դրանցից մեկը։</string>
 </resources>

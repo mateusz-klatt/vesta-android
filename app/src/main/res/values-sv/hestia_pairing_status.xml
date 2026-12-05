@@ -5,4 +5,7 @@
     <string name="hestia_pairing_uncertain_problem">Parkopplingen kan ha slutförts. Kontrollera de parkopplade enheterna i Hestia innan du försöker igen.</string>
     <string name="hestia_pairing_rejected_problem">Hestia avvisade parkopplingen av den här enheten.</string>
     <string name="hestia_pairing_checked_devices">Jag har kontrollerat parkopplade enheter</string>
+    <string name="hestia_pairing_update_required">Uppdatera Hestia för att parkoppla den här enheten.</string>
+    <string name="hestia_pairing_device_limit_owner">Hestia har redan 5 parkopplade enheter. Ta bort en från enhetslistan i Hestia.</string>
+    <string name="hestia_pairing_device_limit_delegate">Hestia har redan 5 parkopplade enheter. Be bokföringens ägare att ta bort en.</string>
 </resources>

@@ -27,6 +27,9 @@ internal class HestiaDeviceAuthorization private constructor(
     val canReadBudget: Boolean get() = budgetReadAdvertised && ownBudgetView
     val canPairDevice: Boolean get() = canAddReceipt || canReadBudget
 
+    /** Whether a new device slot counts against this user's own budget, as iOS decides for the limit notice. */
+    val pairsOwnSlot: Boolean get() = ReceiptAdd in ownReceiptGrants || (canReadBudget && !canAddReceipt)
+
     fun receiptGrants(credential: HestiaDeviceCredential): Set<String> =
         if (matches(credential)) receiptGrantsFor(credential).intersect(credential.issuedPermissions) else emptySet()
 
@@ -99,7 +102,11 @@ internal sealed interface HestiaDeviceExchangeResult {
     data class RejectedIssuance(val credential: HestiaDeviceCredential) : HestiaDeviceExchangeResult
 }
 
-internal class HestiaDeviceRequestFailure(val status: Int) : Exception("Hestia device request failed (HTTP $status)")
+internal class HestiaDeviceRequestFailure(
+    val status: Int,
+    /** Hestia's error code, read only where the transport captures that error body. */
+    val code: String? = null,
+) : Exception("Hestia device request failed (HTTP $status)")
 
 internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = HttpsHestiaTransport()) {
     suspend fun probe(
@@ -148,9 +155,12 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
             prior?.let { put("prior_token", it.token) }
         }.toString()
         val response = transport.execute(
-            HestiaRequest(session.origin, "POST", "/api/auth/device-token", session.installationBearer(), body),
+            HestiaRequest(session.origin, "POST", HestiaDeviceExchangePath, session.installationBearer(), body),
         )
         currentCoroutineContext().ensureActive()
+        if (response.status != HttpURLConnection.HTTP_OK) {
+            throw HestiaDeviceRequestFailure(response.status, response.authErrorCode())
+        }
         val credential = HestiaDeviceCredential.fromExchange(session, response.readObject())
             ?: invalidReply()
         if (prior != null && (credential.tokenId != prior.tokenId || credential.owner != prior.owner ||
@@ -205,6 +215,7 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
 
     companion object {
         private const val MaxResponseBytes = 32 * 1024
+        internal const val DeviceLimitReached = "device_token_limit_reached"
         private val ModernFeatures = setOf("capabilities", "device_exchange")
         private val MissingFeaturesStatuses = setOf(401, 403, 404, 405, 501)
         private val TerminalRevocationCodes = setOf("device_token_expired", "device_token_revoked", "device_token_invalid")
@@ -229,6 +240,17 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
             } catch (_: SerializationException) {
                 invalidReply()
             }
+        }
+
+        /** The `error.code` of an AuthError body, or null for an empty, oversized, or differently shaped body. */
+        private fun HestiaResponse.authErrorCode(): String? {
+            if (body.isEmpty() || body.length > HestiaDeviceRevocationDenialMaxBytes) return null
+            val reply = try {
+                Json.parseToJsonElement(body) as? JsonObject ?: return null
+            } catch (_: SerializationException) {
+                return null
+            }
+            return ((reply["error"] as? JsonObject)?.get("code")).stringValue()
         }
 
         private fun HestiaResponse.isTerminalRevocationDenial(): Boolean {

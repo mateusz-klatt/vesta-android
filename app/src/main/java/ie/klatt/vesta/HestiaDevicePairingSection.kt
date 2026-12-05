@@ -40,6 +40,22 @@ internal data class HestiaDevicePairingUi(
     val includesBudget: Boolean = false,
 )
 
+/** The text shown for a pairing state: a local problem first, then Hestia's answer, then the device limit. */
+@StringRes
+internal fun HestiaDevicePairingState.displayMessage(): Int? = when (problem) {
+    HestiaDevicePairingProblem.Storage -> R.string.hestia_pairing_storage_problem
+    HestiaDevicePairingProblem.Occupied -> R.string.hestia_pairing_occupied_problem
+    HestiaDevicePairingProblem.ExchangeUncertain -> R.string.hestia_pairing_uncertain_problem
+    HestiaDevicePairingProblem.RequestRejected -> R.string.hestia_pairing_rejected_problem
+    null -> ui?.message ?: deviceLimit?.let {
+        if (it.isOwner) R.string.hestia_pairing_device_limit_owner else R.string.hestia_pairing_device_limit_delegate
+    }
+}
+
+/**
+ * The Settings summary of device pairing. Pairing itself happens on [HestiaDevicePairingScreen];
+ * [onPair] opens it. [requiresUpdate] keeps the entry visible for a server without device exchange.
+ */
 @Composable
 internal fun HestiaDevicePairingSection(
     state: HestiaDevicePairingUi?,
@@ -49,21 +65,20 @@ internal fun HestiaDevicePairingSection(
     modifier: Modifier = Modifier,
     canPair: Boolean = true,
     onResetAttempt: (() -> Unit)? = null,
+    requiresUpdate: Boolean = false,
 ) {
-    if (state == null) return
+    if (state == null && !requiresUpdate) return
+    val ui = state ?: HestiaDevicePairingUi(HestiaDevicePairingStatus.NotPaired)
 
-    val title = if (state.budgetOnly) R.string.hestia_budget_title else R.string.hestia_pairing_receipts
-    val paired = state.status == HestiaDevicePairingStatus.Paired
-    val pairLabel = if (state.status == HestiaDevicePairingStatus.NotPaired) {
+    val title = if (ui.budgetOnly) R.string.hestia_budget_title else R.string.hestia_pairing_receipts
+    val paired = ui.status == HestiaDevicePairingStatus.Paired
+    val pairLabel = if (ui.status == HestiaDevicePairingStatus.NotPaired) {
         R.string.hestia_pairing_pair_device
     } else {
         R.string.hestia_pairing_pair_again
     }
-    val unpairColors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
     // Discard confirmation from any previous account, permission set, or status.
-    var dialog by remember(state.accessGeneration, state.status, state.needsSignIn, state.canPairAgain, canPair) {
-        mutableStateOf<PairingDialog?>(null)
-    }
+    var confirmUnpair by remember(ui.accessGeneration, ui.status, ui.needsSignIn) { mutableStateOf(false) }
 
     Column(modifier.fillMaxWidth()) {
         Text(
@@ -71,22 +86,22 @@ internal fun HestiaDevicePairingSection(
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(horizontal = 24.dp).semantics { heading() },
         )
-        if (paired || !state.needsSignIn || state.isBusy) {
+        if (paired || !ui.needsSignIn || ui.isBusy) {
             Row(
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (paired || !state.needsSignIn) {
+                if (paired || !ui.needsSignIn) {
                     val status = if (paired) R.string.hestia_pairing_paired else R.string.hestia_pairing_not_paired
                     Text(stringResource(status), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (state.isBusy) {
+                if (ui.isBusy) {
                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 }
             }
         }
-        state.message?.let { message ->
+        ui.message?.let { message ->
             Text(
                 stringResource(message),
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
@@ -95,11 +110,11 @@ internal fun HestiaDevicePairingSection(
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
-        if (canPair && !state.needsSignIn && (!paired || state.canPairAgain)) {
+        if (requiresUpdate || (canPair && !ui.needsSignIn && (!paired || ui.canPairAgain))) {
             TextButton(
-                onClick = { dialog = PairingDialog.Pair },
+                onClick = onPair,
                 modifier = Modifier.padding(horizontal = 16.dp),
-                enabled = !state.isBusy,
+                enabled = !ui.isBusy,
             ) {
                 Text(stringResource(pairLabel))
             }
@@ -108,59 +123,77 @@ internal fun HestiaDevicePairingSection(
             TextButton(
                 onClick = onResetAttempt,
                 modifier = Modifier.padding(horizontal = 16.dp),
-                enabled = !state.isBusy,
+                enabled = !ui.isBusy,
             ) {
                 Text(stringResource(R.string.hestia_pairing_checked_devices))
             }
         }
         if (paired) {
-            TextButton(
-                onClick = { dialog = PairingDialog.Unpair },
-                modifier = Modifier.padding(horizontal = 16.dp),
-                enabled = !state.isBusy,
-                colors = unpairColors,
-            ) {
-                Text(stringResource(R.string.hestia_pairing_unpair_device))
-            }
+            HestiaUnpairButton(enabled = !ui.isBusy, onClick = { confirmUnpair = true })
         }
-        if (state.needsSignIn) {
+        if (ui.needsSignIn) {
             TextButton(
                 onClick = onSignInAgain,
                 modifier = Modifier.padding(horizontal = 16.dp),
-                enabled = !state.isBusy,
+                enabled = !ui.isBusy,
             ) {
                 Text(stringResource(R.string.hestia_sign_in))
             }
         }
     }
 
-    dialog?.let { action ->
-        val unpair = action == PairingDialog.Unpair
-        AlertDialog(
-            onDismissRequest = { dialog = null },
-            title = { Text(stringResource(title)) },
-            text = if (unpair && !state.includesBudget) {
-                { Text(stringResource(R.string.hestia_pairing_unpair_consequence)) }
-            } else {
-                null
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        dialog = null
-                        if (unpair) onUnpair() else onPair()
-                    },
-                    enabled = !state.isBusy,
-                    colors = if (unpair) unpairColors else ButtonDefaults.textButtonColors(),
-                ) {
-                    Text(stringResource(if (unpair) R.string.hestia_pairing_unpair_device else pairLabel))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.hestia_pairing_cancel)) }
+    if (confirmUnpair) {
+        HestiaUnpairConfirmation(
+            title = title,
+            state = ui,
+            onDismiss = { confirmUnpair = false },
+            onUnpair = {
+                confirmUnpair = false
+                onUnpair()
             },
         )
     }
 }
 
-private enum class PairingDialog { Pair, Unpair }
+@Composable
+internal fun HestiaUnpairButton(enabled: Boolean, onClick: () -> Unit) {
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier.padding(horizontal = 16.dp),
+        enabled = enabled,
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+    ) {
+        Text(stringResource(R.string.hestia_pairing_unpair_device))
+    }
+}
+
+/** Unpairing revokes this device's credential on Hestia, so it is always confirmed first. */
+@Composable
+internal fun HestiaUnpairConfirmation(
+    @StringRes title: Int,
+    state: HestiaDevicePairingUi,
+    onDismiss: () -> Unit,
+    onUnpair: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(title)) },
+        text = if (!state.includesBudget) {
+            { Text(stringResource(R.string.hestia_pairing_unpair_consequence)) }
+        } else {
+            null
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onUnpair,
+                enabled = !state.isBusy,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) {
+                Text(stringResource(R.string.hestia_pairing_unpair_device))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.hestia_pairing_cancel)) }
+        },
+    )
+}

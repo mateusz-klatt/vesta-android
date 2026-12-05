@@ -5,4 +5,7 @@
     <string name="hestia_pairing_uncertain_problem">Sammenkoblingen kan være fullført. Sjekk de sammenkoblede enhetene i Hestia før du prøver igjen.</string>
     <string name="hestia_pairing_rejected_problem">Hestia avviste sammenkoblingen for denne enheten.</string>
     <string name="hestia_pairing_checked_devices">Jeg har sjekket sammenkoblede enheter</string>
+    <string name="hestia_pairing_update_required">Oppdater Hestia for å koble til denne enheten.</string>
+    <string name="hestia_pairing_device_limit_owner">Hestia har allerede 5 sammenkoblede enheter. Fjern én fra enhetslisten i Hestia.</string>
+    <string name="hestia_pairing_device_limit_delegate">Hestia har allerede 5 sammenkoblede enheter. Be eieren av regnskapet om å fjerne én.</string>
 </resources>

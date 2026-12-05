@@ -5,4 +5,7 @@
     <string name="hestia_pairing_uncertain_problem">Pöruninni gæti verið lokið. Athugaðu pöruð tæki í Hestia áður en þú reynir aftur.</string>
     <string name="hestia_pairing_rejected_problem">Hestia hafnaði pörun þessa tækis.</string>
     <string name="hestia_pairing_checked_devices">Ég skoðaði pöruð tæki</string>
+    <string name="hestia_pairing_update_required">Uppfærðu Hestia til að para þetta tæki.</string>
+    <string name="hestia_pairing_device_limit_owner">Fimm tæki eru þegar pöruð við Hestia. Fjarlægðu eitt af tækjalistanum í Hestia.</string>
+    <string name="hestia_pairing_device_limit_delegate">Fimm tæki eru þegar pöruð við Hestia. Biddu eiganda bókhaldsins að fjarlægja eitt þeirra.</string>
 </resources>

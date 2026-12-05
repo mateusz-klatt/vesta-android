@@ -5,4 +5,7 @@
     <string name="hestia_pairing_uncertain_problem">Uparivanje je možda završeno. Pre novog pokušaja proveri uparene uređaje u Hestiji.</string>
     <string name="hestia_pairing_rejected_problem">Hestia je odbila uparivanje ovog uređaja.</string>
     <string name="hestia_pairing_checked_devices">Upareni uređaji su provereni</string>
+    <string name="hestia_pairing_update_required">Ažurirajte Hestiju da biste uparili ovaj uređaj.</string>
+    <string name="hestia_pairing_device_limit_owner">Hestia već ima 5 uparenih uređaja. Uklonite jedan sa liste uređaja u Hestiji.</string>
+    <string name="hestia_pairing_device_limit_delegate">Hestia već ima 5 uparenih uređaja. Zamolite vlasnika glavne knjige da ukloni jedan.</string>
 </resources>

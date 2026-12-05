@@ -5,4 +5,7 @@
     <string name="hestia_pairing_uncertain_problem">တွဲချိတ်မှု ပြီးစီးသွားနိုင်ပါသည်။ ထပ်မံမကြိုးစားမီ Hestia ရှိ တွဲချိတ်ထားသော စက်များကို စစ်ဆေးပါ။</string>
     <string name="hestia_pairing_rejected_problem">Hestia က ဤစက်ကို တွဲချိတ်ရန် ငြင်းပယ်ခဲ့ပါသည်။</string>
     <string name="hestia_pairing_checked_devices">တွဲချိတ်ထားသော စက်များကို စစ်ဆေးပြီးပါပြီ</string>
+    <string name="hestia_pairing_update_required">ဤစက်ကို တွဲချိတ်ရန် Hestia ကို အပ်ဒိတ်လုပ်ပါ။</string>
+    <string name="hestia_pairing_device_limit_owner">Hestia တွင် ချိတ်ဆက်ထားသော စက် ၅ လုံး ရှိပြီးသားဖြစ်သည်။ Hestia ၏ စက်စာရင်းမှ တစ်လုံးကို ဖယ်ရှားပါ။</string>
+    <string name="hestia_pairing_device_limit_delegate">Hestia တွင် ချိတ်ဆက်ထားသော စက် ၅ လုံး ရှိပြီးသားဖြစ်သည်။ စာရင်းစာအုပ်ပိုင်ရှင်ကို တစ်လုံး ဖယ်ရှားပေးရန် တောင်းဆိုပါ။</string>
 </resources>

@@ -5,4 +5,7 @@
     <string name="hestia_pairing_uncertain_problem">Eşleme tamamlanmış olabilir. Tekrar denemeden önce Hestia’daki eşlenmiş cihazları kontrol edin.</string>
     <string name="hestia_pairing_rejected_problem">Hestia bu cihazın eşlenmesini reddetti.</string>
     <string name="hestia_pairing_checked_devices">Eşlenmiş cihazları kontrol ettim</string>
+    <string name="hestia_pairing_update_required">Bu cihazı eşleştirmek için Hestia’yı güncelleyin.</string>
+    <string name="hestia_pairing_device_limit_owner">Hestia’da zaten 5 eşlenmiş aygıt var. Hestia’nın aygıt listesinden birini kaldırın.</string>
+    <string name="hestia_pairing_device_limit_delegate">Hestia’da zaten 5 eşlenmiş aygıt var. Hesap defterinin sahibinden bir aygıtı kaldırmasını isteyin.</string>
 </resources>

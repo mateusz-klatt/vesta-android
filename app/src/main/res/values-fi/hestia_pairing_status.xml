@@ -5,4 +5,7 @@
     <string name="hestia_pairing_uncertain_problem">Laitepari on ehkä jo muodostettu. Tarkista Hestian laiteparit ennen kuin yrität uudelleen.</string>
     <string name="hestia_pairing_rejected_problem">Hestia hylkäsi pyynnön muodostaa laitepari tämän laitteen kanssa.</string>
     <string name="hestia_pairing_checked_devices">Tarkistin laiteparit</string>
+    <string name="hestia_pairing_update_required">Päivitä Hestia muodostaaksesi laiteparin tämän laitteen kanssa.</string>
+    <string name="hestia_pairing_device_limit_owner">Hestiassa on jo 5 liitettyä laitetta. Poista yksi Hestian laiteluettelosta.</string>
+    <string name="hestia_pairing_device_limit_delegate">Hestiassa on jo 5 liitettyä laitetta. Pyydä tilikirjan omistajaa poistamaan yksi.</string>
 </resources>
