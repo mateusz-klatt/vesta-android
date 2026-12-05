@@ -178,11 +178,13 @@ internal fun HestiaConnectionScreen(
                     TextButton(onClick = onReceipts) { Text(stringResource(R.string.hestia_submission_scan)) }
                 }
                 Text(stringResource(R.string.hestia_title), style = MaterialTheme.typography.headlineLarge)
+                if (state.sessionWillNotPersist) HestiaError(R.string.hestia_session_storage_error)
                 when (val page = state.page) {
                     HestiaConnectionPage.Address -> {
                         OutlinedTextField(
                             value = state.address,
                             onValueChange = viewModel::editAddress,
+                            enabled = !state.isRestoring,
                             label = { Text(stringResource(R.string.hestia_server_address)) },
                             placeholder = { Text(stringResource(R.string.hestia_server_example)) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
@@ -191,10 +193,11 @@ internal fun HestiaConnectionScreen(
                         )
                         Button(
                             onClick = viewModel::connect,
-                            enabled = !state.isBusy && state.address.isNotBlank(),
+                            enabled = !state.isBusy && (state.canRetryRestore || state.address.isNotBlank()),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text(stringResource(R.string.hestia_connect))
+                            val label = if (state.canRetryRestore) R.string.hestia_restore_retry else R.string.hestia_connect
+                            Text(stringResource(label))
                         }
                         LocalNetworkAccess(enabled = !state.isBusy)
                     }
@@ -203,6 +206,15 @@ internal fun HestiaConnectionScreen(
                         SignInForm(page.origin, state.isBusy, viewModel::signIn)
                         TextButton(onClick = viewModel::changeServer) {
                             Text(stringResource(R.string.hestia_change_server))
+                        }
+                    }
+
+                    is HestiaConnectionPage.SigningOut -> {
+                        Button(onClick = viewModel::retrySignOut, enabled = !state.isBusy) {
+                            Text(stringResource(when (page.destination) {
+                                HestiaSignOutDestination.SignIn -> R.string.hestia_sign_out
+                                HestiaSignOutDestination.Address -> R.string.hestia_change_server
+                            }))
                         }
                     }
 

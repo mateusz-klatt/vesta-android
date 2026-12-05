@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_session_storage_error">Sesi masuk tidak dapat disimpan di perangkat ini.</string>
+    <string name="hestia_sign_out_pending">Proses keluar belum selesai. Coba lagi.</string>
+    <string name="hestia_restore_retry">Coba lagi</string>
+</resources>

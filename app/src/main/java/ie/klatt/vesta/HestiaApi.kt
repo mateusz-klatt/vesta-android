@@ -76,8 +76,16 @@ internal class HestiaApi(
         if (identity["user"] == JsonNull && identity["role"] == JsonNull) {
             return HestiaIdentity.AuthenticationOff
         }
-        val user = identity.string("user")?.takeIf { it.isNotBlank() } ?: return HestiaIdentity.SignInRequired
-        val role = when (identity.string("role")) {
+        val user = identity.string("user")?.takeIf { it.isNotBlank() }
+        if (user == null) {
+            if (session == null) return HestiaIdentity.SignInRequired
+            throw HestiaFailure(HestiaFailureKind.InvalidResponse)
+        }
+        val roleName = identity.string("role")
+        if (session != null && roleName == null && identity["role"] != JsonNull) {
+            throw HestiaFailure(HestiaFailureKind.InvalidResponse)
+        }
+        val role = when (roleName) {
             "viewer" -> HestiaRole.Viewer
             "operator" -> HestiaRole.Operator
             "admin" -> HestiaRole.Admin

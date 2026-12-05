@@ -69,14 +69,14 @@ class MainActivity : ComponentActivity() {
         viewModelFactory {
             initializer {
                 val context = checkNotNull(this[APPLICATION_KEY])
-                HestiaConnectionViewModel(pairingFactory = { scope, api ->
+                HestiaConnectionViewModel(installationSessions = HestiaInstallationSessionStore(context)) { scope, api ->
                     HestiaDevicePairingController(
                         scope,
                         HestiaDeviceCredentialStore(context),
                         FileHestiaDevicePairingAttemptStore(context),
                         api,
                     )
-                })
+                }
             }
         }
     }
