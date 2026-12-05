@@ -3,7 +3,6 @@ package ie.klatt.vesta
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.text.NumberFormat
 import java.util.Currency
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 
 internal sealed interface HestiaReceiptInboxContent {
@@ -300,11 +300,15 @@ private fun ReceiptInboxDetail(
     val showsMatching = state.showsMatching
     val listed = selection.summary
     val receipt = detail.summary
+    val finishOnWeb = !selection.canEdit && (receipt.status.requiresWebReview ||
+        (listed.status.requiresWebReview && receipt.status == HestiaReceiptInboxStatus.Imported))
+    // The items after the issue: Finish on the web and the evidence status, which is one item when shown.
+    val afterIssue = (if (finishOnWeb) 1 else 0) + (if (state.evidence != null) 1 else 0)
     val list = rememberLazyListState()
     // A blocking issue can arrive while the picker covers the receipt, whose list then starts at the top.
     val blocking = selection.issue?.takeIf { it.blocksSave }
-    LaunchedEffect(blocking) {
-        if (blocking != null) list.revealItem(ReceiptIssueKey)
+    LaunchedEffect(blocking, afterIssue) {
+        if (blocking != null) list.revealIssue(afterIssue)
     }
     LazyColumn(
         state = list,
@@ -336,14 +340,11 @@ private fun ReceiptInboxDetail(
             receiptTransaction(selection, showsMatching, review.onSelectCandidate)
             if (canSearch) receiptFindTransaction(selection, review.picker.onOpen)
             receiptEvidenceSuggestion(selection, review.evidence)
-            receiptSave(selection, detail.confirmPlan, review.onSave, review.onReload)
-        } else {
-            // A receipt that became read-only (e.g. linked elsewhere) still explains why.
-            selection.issue?.let { issue -> item(key = ReceiptIssueKey) { Column { ReceiptInboxIssue(issue, selection, review.onReload) } } }
+            receiptSave(selection, detail.confirmPlan, review.onSave)
         }
-        if (!selection.canEdit && (receipt.status.requiresWebReview ||
-            (listed.status.requiresWebReview && receipt.status == HestiaReceiptInboxStatus.Imported))
-        ) {
+        // Its own item after Save, so scrolling to it shows the message first; a read-only receipt still explains why.
+        selection.issue?.let { issue -> item(key = ReceiptIssueKey) { Column { ReceiptInboxIssue(issue, selection, review.onReload) } } }
+        if (finishOnWeb) {
             item { ReceiptInboxCaption(stringResource(R.string.hestia_receipt_inbox_finish_on_web)) }
         }
         val queued = (state.content as? HestiaReceiptInboxContent.Loaded)?.receipts.orEmpty().any { it.id == listed.id }
@@ -416,9 +417,8 @@ private fun LazyListScope.receiptSave(
     selection: HestiaReceiptInboxSelection,
     plan: HestiaReceiptInboxConfirmPlan,
     onSave: () -> Unit,
-    onReopen: () -> Unit,
 ) {
-    item(key = ReceiptIssueKey) {
+    item {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (selection.hasUnknownKind) {
                 ReceiptInboxValue(R.string.hestia_submission_kind, stringResource(R.string.hestia_receipt_inbox_unknown))
@@ -428,28 +428,24 @@ private fun LazyListScope.receiptSave(
             Button(onClick = onSave, enabled = selection.canSave, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.hestia_submission_save))
             }
-            selection.issue?.let { ReceiptInboxIssue(it, selection, onReopen) }
         }
     }
 }
 
-/** The receipt list item that shows its issue: Save's, or the read-only receipt's own. */
+/** The receipt list item that shows its issue and Try again. */
 private const val ReceiptIssueKey = "receipt-issue"
 
-/** Scrolls until the item with [key] is laid out and, unless it is already whole on screen, brings it to the top. */
-private suspend fun LazyListState.revealItem(key: Any) {
-    snapshotFlow { layoutInfo.totalItemsCount }.first { it > 0 }
-    while (true) {
-        val info = layoutInfo
-        val item = info.visibleItemsInfo.firstOrNull { it.key == key }
-        if (item != null) {
-            val whole = item.offset >= info.viewportStartOffset && item.offset + item.size <= info.viewportEndOffset
-            if (!whole) animateScrollToItem(item.index)
-            return
-        }
-        if (!canScrollForward) return
-        scrollBy(info.viewportSize.height.toFloat())
+/**
+ * Once the list has laid out with a visible height, scrolls once so the issue, [afterIssue] items from the
+ * end, starts at the top, unless it is already whole on screen.
+ */
+private suspend fun LazyListState.revealIssue(afterIssue: Int) {
+    snapshotFlow { layoutInfo.takeIf { it.viewportSize.height > 0 && it.totalItemsCount > afterIssue } }.filterNotNull().first()
+    val info = layoutInfo
+    info.visibleItemsInfo.firstOrNull { it.key == ReceiptIssueKey }?.let { item ->
+        if (item.offset >= info.viewportStartOffset && item.offset + item.size <= info.viewportEndOffset) return
     }
+    animateScrollToItem(info.totalItemsCount - 1 - afterIssue)
 }
 
 @Composable
