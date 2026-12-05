@@ -2,6 +2,8 @@ package ie.klatt.vesta
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HestiaOriginTest {
@@ -36,5 +38,34 @@ class HestiaOriginTest {
             assertEquals("https://hestia.example/api/events", origin.url("/api/events").toExternalForm())
             assertEquals("https://localhost:8443", HestiaOrigin.parse("https://localhost:8443", allowLoopbackHttp = allowed)?.address)
         }
+    }
+
+    @Test
+    fun loopbackLookalikesStayRejectedOverHttp() {
+        listOf(
+            "http://localhost.:8927",
+            "http://127.0.0.1.:8927",
+            "http://[::ffff:127.0.0.1]:8927",
+            "http://user@127.0.0.1:8927",
+            "http://localhost.hestia.example",
+            "http://127.0.0.2:8927",
+        ).forEach { assertNull(it, HestiaOrigin.parse(it, allowLoopbackHttp = true)) }
+    }
+
+    @Test
+    fun loopbackRequestsBypassAnyProxy() {
+        listOf("http://127.0.0.1:8927/api/login", "http://localhost:8927/", "http://[::1]:8927/").forEach {
+            assertEquals(it, listOf(java.net.Proxy.NO_PROXY), LoopbackDirectProxySelector.select(java.net.URI(it)))
+        }
+    }
+
+    @Test
+    fun releaseNetworkSecurityConfigDeniesLoopbackCleartext() {
+        val xml = java.io.File("src/main/res/xml/network_security_config.xml").readText()
+        assertFalse(xml.contains("cleartextTrafficPermitted=\"true\""))
+        listOf("localhost", "127.0.0.1", "::1").forEach { assertTrue(it, xml.contains(">$it<")) }
+        val manifest = java.io.File("src/main/AndroidManifest.xml").readText()
+        assertTrue(manifest.contains("android:networkSecurityConfig=\"@xml/network_security_config\""))
+        assertTrue(manifest.contains("android:usesCleartextTraffic=\"false\""))
     }
 }

@@ -31,7 +31,8 @@ internal class HestiaOrigin private constructor(private val uri: URI) {
             val host = candidate.host?.lowercase(Locale.ROOT) ?: return null
             val scheme = candidate.scheme?.lowercase(Locale.ROOT)
             val secure = scheme == "https"
-            val loopbackHttp = allowLoopbackHttp && scheme == "http" && host in LOOPBACK_HOSTS
+            // BuildConfig.DEBUG is required even if a caller passes true, so release can never accept http.
+            val loopbackHttp = BuildConfig.DEBUG && allowLoopbackHttp && scheme == "http" && host in LOOPBACK_HOSTS
             val path = candidate.rawPath
             if (!(secure || loopbackHttp) ||
                 candidate.rawUserInfo != null ||
