@@ -196,6 +196,8 @@ internal class HttpsHestiaTransport(
         private const val MaxBudgetResponseBytes = 4 * 1024 * 1024
         private const val BudgetTransactionsPath = "/api/budget/analytics/transactions"
         private val BoundedBudgetPaths = setOf(
+            "/api/budget/analytics/overview",
+            "/api/budget/analytics/monthly-budget/charts",
             "/api/budget/analytics/monthly-budget",
             "/api/budget/analytics/categories",
             BudgetTransactionsPath,

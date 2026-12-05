@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hestia_budget_title">Budżet</string>
+    <string name="hestia_budget_total">Suma</string>
     <string name="hestia_budget_previous_month">Poprzedni miesiąc</string>
     <string name="hestia_budget_next_month">Następny miesiąc</string>
     <string name="hestia_budget_currency">Waluta</string>

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hestia_budget_title">預算</string>
+    <string name="hestia_budget_total">總計</string>
     <string name="hestia_budget_previous_month">上個月</string>
     <string name="hestia_budget_next_month">下個月</string>
     <string name="hestia_budget_currency">貨幣</string>

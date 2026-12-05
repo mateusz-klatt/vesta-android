@@ -201,6 +201,97 @@ class HestiaBudgetStoreTest {
         assertEquals("current-entry", store.transactions.ui.value?.transactions?.single()?.entryReference)
     }
 
+    @Test
+    fun analyticsFollowTheResolvedMonthAndCurrencyAndFailWithoutHidingTheBudget() = runTest {
+        val access = access(1)
+        var analyticsStatus = 200
+        var denials = 0
+        val requests = mutableListOf<HestiaRequest>()
+        val store = HestiaBudgetStore(
+            backgroundScope,
+            HestiaBudgetApi(HestiaTransport { request ->
+                requests += request
+                val period = request.query["period"] ?: "2030-07"
+                val currency = request.query["currency"] ?: "EUR"
+                when (request.path) {
+                    "/api/budget/analytics/categories" -> HestiaResponse(200, """
+                        {"categories":[{"id":"fixture-category","name":"Fixture category","color_hue":30},
+                                       {"id":"fixture-idle","name":"Fixture idle","archived":true}]}
+                    """.trimIndent())
+                    "/api/budget/analytics/overview" -> HestiaResponse(analyticsStatus, """
+                        {"period":"$period","currencies":[{"currency":"$currency","net_spending":"25.00"}],
+                         "categories":[{"category_id":"fixture-category","name":"Fixture category","archived":false,
+                                        "currency":"$currency","expenses":"25.00","refunds":"0","net_spending":"25.00"}]}
+                    """.trimIndent())
+                    "/api/budget/analytics/monthly-budget/charts" -> HestiaResponse(analyticsStatus, """
+                        {"budget":{},"series":{"daily":[],"category_labels":[],"months":[
+                          {"period":"$period","start_budget":"100.00","spent":"25.00"}]}}
+                    """.trimIndent())
+                    Monthly -> HestiaResponse(200, """
+                        {"period":"$period","current_month":"2030-07","currency":"$currency",
+                         "available_currencies":["EUR","PLN"],"summary":null,"pace":null,
+                         "category_spend":[{"category_id":"fixture-category","net_spending":"25.00"}]}
+                    """.trimIndent())
+                    else -> error("Unexpected route")
+                }
+            }),
+            HestiaBudgetTransactionsApi(HestiaTransport { request ->
+                HestiaResponse(200, """
+                    {"period":"${request.query.getValue("period")}","transactions":[],"filtered_total":0,"next_cursor":null}
+                """.trimIndent())
+            }),
+            { access },
+            { denials++ },
+        )
+        store.open()
+        assertEquals(null, store.ui.value?.analytics)
+        runCurrent()
+        val opened = requireNotNull(store.ui.value)
+        val loaded = opened.analytics as HestiaBudgetAnalyticsContent.Loaded
+        assertEquals("2030-07", loaded.analytics.overview.period)
+        assertEquals(listOf(YearMonth.of(2030, 7)), loaded.analytics.months.map { it.period })
+        assertEquals(listOf("fixture-category", "fixture-idle"), opened.catalog.map { it.id })
+        assertEquals(30, (opened.content as HestiaBudgetContent.Loaded).monthly.categories.single().colorHue)
+        assertEquals(mapOf("period" to "2030-07", "currency" to "EUR"), requests.last { it.path.endsWith("/overview") }.query)
+        assertEquals(
+            mapOf("period" to "2030-07", "currency" to "EUR", "history" to "6"),
+            requests.last { it.path.endsWith("/charts") }.query,
+        )
+
+        store.selectCurrency("PLN")
+        assertEquals(null, store.ui.value?.analytics)
+        runCurrent()
+        val pln = store.ui.value?.analytics as HestiaBudgetAnalyticsContent.Loaded
+        assertEquals("PLN", pln.analytics.overview.currencies.single().currency)
+        assertEquals(mapOf("period" to "2030-07", "currency" to "PLN"), requests.last { it.path.endsWith("/overview") }.query)
+
+        analyticsStatus = 503
+        store.previousMonth()
+        runCurrent()
+        val failed = requireNotNull(store.ui.value)
+        assertTrue(failed.content is HestiaBudgetContent.Loaded)
+        assertEquals(
+            HestiaBudgetAnalyticsContent.Failed(
+                HestiaBudgetContent.Failed(R.string.hestia_budget_unavailable, R.string.hestia_budget_unavailable_message),
+            ),
+            failed.analytics,
+        )
+
+        analyticsStatus = 200
+        store.refresh()
+        runCurrent()
+        val retried = store.ui.value?.analytics as HestiaBudgetAnalyticsContent.Loaded
+        assertEquals("2030-06", retried.analytics.overview.period)
+        assertEquals(0, denials)
+
+        analyticsStatus = 401
+        store.refresh()
+        runCurrent()
+        assertNull(store.ui.value)
+        assertEquals(1, denials)
+        assertFalse(store.hasCurrentScope())
+    }
+
     private companion object {
         val Origin = requireNotNull(HestiaOrigin.parse("https://budget.example.test"))
         val Session = HestiaSession(Origin, "fixture-owner", "fixture-installation")

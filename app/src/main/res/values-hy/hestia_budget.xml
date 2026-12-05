@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hestia_budget_title">Բյուջե</string>
+    <string name="hestia_budget_total">Ընդամենը</string>
     <string name="hestia_budget_previous_month">Նախորդ ամիս</string>
     <string name="hestia_budget_next_month">Հաջորդ ամիս</string>
     <string name="hestia_budget_currency">Արժույթ</string>

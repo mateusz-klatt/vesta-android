@@ -6,6 +6,8 @@ import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -24,6 +26,7 @@ internal class HestiaBudgetStore(
     private var active: Active? = null
     private var request: Job? = null
     private var catalogRequest: Job? = null
+    private var analyticsRequest: Job? = null
     val transactions = transactionStore(transactionApi)
     val categoryTransactions = transactionStore(transactionApi)
 
@@ -34,7 +37,7 @@ internal class HestiaBudgetStore(
         val opened = Active(access, apiAccess)
         active = opened
         load(opened, period = null, currency = null)
-        loadCategoryHues(opened)
+        loadCategoryCatalog(opened)
     }
 
     fun bind() {
@@ -47,6 +50,7 @@ internal class HestiaBudgetStore(
         active = null
         request?.cancel()
         catalogRequest?.cancel()
+        analyticsRequest?.cancel()
         transactions.close()
         categoryTransactions.close()
         mutableUi.value = null
@@ -92,7 +96,7 @@ internal class HestiaBudgetStore(
         val opened = active?.takeIf(::isCurrent) ?: return
         if (request?.isActive == true) return
         load(opened, opened.period, opened.currency, keepPrevious = true)
-        loadCategoryHues(opened)
+        loadCategoryCatalog(opened)
     }
 
     private fun load(opened: Active, period: YearMonth?, currency: String?, keepPrevious: Boolean = false) {
@@ -103,7 +107,9 @@ internal class HestiaBudgetStore(
             categoryTransactions.close()
         }
         val previous = mutableUi.value?.takeIf { keepPrevious && it.content is HestiaBudgetContent.Loaded }
-        mutableUi.value = previous?.copy(isRefreshing = true) ?: HestiaBudgetUi()
+        val previousMonth = (previous?.content as? HestiaBudgetContent.Loaded)?.monthly
+        analyticsRequest?.cancel()
+        mutableUi.value = previous?.copy(isRefreshing = true) ?: HestiaBudgetUi(catalog = opened.catalog)
         request = requests.launch {
             try {
                 val result = api.monthlyBudget(opened.apiAccess, period, currency) { isCurrent(opened) }
@@ -112,10 +118,18 @@ internal class HestiaBudgetStore(
                 opened.currency = result.currency
                 opened.latestMonth = result
                 val currentMonth = result.currentMonth ?: YearMonth.now(BudgetZone)
+                val keptAnalytics = previous?.analytics?.takeIf {
+                    it is HestiaBudgetAnalyticsContent.Loaded &&
+                        previousMonth != null && previousMonth.period == result.period &&
+                        previousMonth.currency == result.currency
+                }
                 mutableUi.value = HestiaBudgetUi(
-                    content = HestiaBudgetContent.Loaded(result.withCatalogHues(opened.hues)),
+                    content = HestiaBudgetContent.Loaded(result.withCatalogHues(opened.catalog.colorHues())),
                     canGoNext = result.period < currentMonth,
+                    analytics = keptAnalytics ?: HestiaBudgetAnalyticsContent.Loading,
+                    catalog = opened.catalog,
                 )
+                loadAnalytics(opened, result.period, result.currency)
                 val query = HestiaBudgetTransactionQuery(result.period, result.currency)
                 if (transactions.ui.value?.query != query) transactions.open(query)
             } catch (failure: HestiaBudgetFailure) {
@@ -127,21 +141,51 @@ internal class HestiaBudgetStore(
         }
     }
 
-    private fun loadCategoryHues(opened: Active) {
+    private fun loadCategoryCatalog(opened: Active) {
         catalogRequest?.cancel()
         catalogRequest = requests.launch {
             try {
-                val hues = api.categoryHues(opened.apiAccess) { isCurrent(opened) }
+                val catalog = api.categoryCatalog(opened.apiAccess) { isCurrent(opened) }
                 if (!isCurrent(opened)) return@launch
-                opened.hues = hues
+                opened.catalog = catalog
                 val latest = opened.latestMonth ?: return@launch
                 val screen = mutableUi.value ?: return@launch
                 if (screen.content is HestiaBudgetContent.Loaded) {
-                    mutableUi.value = screen.copy(content = HestiaBudgetContent.Loaded(latest.withCatalogHues(hues)))
+                    mutableUi.value = screen.copy(
+                        content = HestiaBudgetContent.Loaded(latest.withCatalogHues(catalog.colorHues())),
+                        catalog = catalog,
+                    )
                 }
             } catch (failure: HestiaBudgetFailure) {
                 if (isCurrent(opened)) handleDenial(failure)
             }
+        }
+    }
+
+    /** Loads the overview totals and monthly chart history for the month and currency on screen. */
+    private fun loadAnalytics(opened: Active, period: YearMonth, currency: String) {
+        analyticsRequest?.cancel()
+        analyticsRequest = requests.launch {
+            try {
+                val analytics = coroutineScope {
+                    val overview = async { api.overview(opened.apiAccess, period, currency) { isCurrent(opened) } }
+                    val months = async { api.monthlyCharts(opened.apiAccess, period, currency) { isCurrent(opened) } }
+                    HestiaBudgetAnalytics(overview.await(), months.await())
+                }
+                showAnalytics(opened, period, currency, HestiaBudgetAnalyticsContent.Loaded(analytics))
+            } catch (failure: HestiaBudgetFailure) {
+                if (!isCurrent(opened) || handleDenial(failure)) return@launch
+                showAnalytics(opened, period, currency, HestiaBudgetAnalyticsContent.Failed(failure.budgetUi()))
+            }
+        }
+    }
+
+    private fun showAnalytics(opened: Active, period: YearMonth, currency: String, analytics: HestiaBudgetAnalyticsContent) {
+        if (!isCurrent(opened)) return
+        val screen = mutableUi.value ?: return
+        val monthly = (screen.content as? HestiaBudgetContent.Loaded)?.monthly ?: return
+        if (monthly.period == period && monthly.currency == currency) {
+            mutableUi.value = screen.copy(analytics = analytics)
         }
     }
 
@@ -188,7 +232,7 @@ internal class HestiaBudgetStore(
     private class Active(val access: HestiaPairedDeviceAccess, val apiAccess: HestiaBudgetAccess) {
         var period: YearMonth? = null
         var currency: String? = null
-        var hues = emptyMap<String, Int>()
+        var catalog = emptyList<HestiaBudgetCategoryDefinition>()
         var latestMonth: HestiaBudgetMonthly? = null
     }
 

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hestia_budget_title">Belanjawan</string>
+    <string name="hestia_budget_total">Jumlah</string>
     <string name="hestia_budget_previous_month">Bulan sebelumnya</string>
     <string name="hestia_budget_next_month">Bulan seterusnya</string>
     <string name="hestia_budget_currency">Mata wang</string>

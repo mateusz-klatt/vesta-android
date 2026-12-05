@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hestia_budget_title">Ngân sách</string>
+    <string name="hestia_budget_total">Tổng</string>
     <string name="hestia_budget_previous_month">Tháng trước</string>
     <string name="hestia_budget_next_month">Tháng sau</string>
     <string name="hestia_budget_currency">Tiền tệ</string>
