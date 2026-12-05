@@ -54,8 +54,22 @@ class HestiaOriginTest {
 
     @Test
     fun loopbackRequestsBypassAnyProxy() {
-        listOf("http://127.0.0.1:8927/api/login", "http://localhost:8927/", "http://[::1]:8927/").forEach {
-            assertEquals(it, listOf(java.net.Proxy.NO_PROXY), LoopbackDirectProxySelector.select(java.net.URI(it)))
+        val previous = java.net.ProxySelector.getDefault()
+        val proxy = java.net.Proxy(java.net.Proxy.Type.HTTP, java.net.InetSocketAddress.createUnresolved("proxy.hestia.example", 3128))
+        java.net.ProxySelector.setDefault(object : java.net.ProxySelector() {
+            override fun select(uri: java.net.URI?) = listOf(proxy)
+            override fun connectFailed(uri: java.net.URI?, sa: java.net.SocketAddress?, ioe: java.io.IOException?) = Unit
+        })
+        try {
+            listOf("http://127.0.0.1:8927/api/login", "http://localhost:8927/", "http://[::1]:8927/").forEach {
+                assertEquals(it, listOf(java.net.Proxy.NO_PROXY), LoopbackDirectProxySelector.select(java.net.URI(it), debug = true))
+                assertEquals(it, listOf(proxy), LoopbackDirectProxySelector.select(java.net.URI(it), debug = false))
+            }
+            listOf("https://127.0.0.1:8443/", "https://localhost:8443/", "https://[::1]:8443/", "https://hestia.example/").forEach {
+                assertEquals(it, listOf(proxy), LoopbackDirectProxySelector.select(java.net.URI(it), debug = true))
+            }
+        } finally {
+            java.net.ProxySelector.setDefault(previous)
         }
     }
 
