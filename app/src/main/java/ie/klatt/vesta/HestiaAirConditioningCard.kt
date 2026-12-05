@@ -80,8 +80,9 @@ internal fun HestiaAirConditioningCard(
                     SegmentedButton(
                         selected = option == mode,
                         onClick = {
+                            val advertised = programs.getValue(option)
                             selectedMode = option
-                            selectedTemperature = temperature
+                            selectedTemperature = temperature.takeIf { it in advertised } ?: advertised.first()
                         },
                         shape = SegmentedButtonDefaults.itemShape(index, modes.size),
                         enabled = enabled,
@@ -103,7 +104,7 @@ internal fun HestiaAirConditioningCard(
                 val tint = airConditioningTint(index, temperatures.lastIndex)
                 Slider(
                     value = index.toFloat(),
-                    onValueChange = { selectedTemperature = temperatures[it.roundToInt().coerceIn(temperatures.indices)] },
+                    onValueChange = { selectedTemperature = temperatures[airConditioningSliderIndex(it, index, temperatures.size)] },
                     valueRange = 0f..temperatures.lastIndex.toFloat(),
                     steps = temperatures.size - 2,
                     enabled = enabled,
@@ -127,6 +128,17 @@ internal fun HestiaAirConditioningCard(
             }
         }
     }
+}
+
+/**
+ * Maps a slider value to an advertised setpoint index. Two setpoints leave the slider continuous, where an
+ * accessibility or keyboard step moves only a fraction, so any move snaps to the other setpoint.
+ */
+internal fun airConditioningSliderIndex(value: Float, current: Int, count: Int): Int = when {
+    count != 2 -> value.roundToInt().coerceIn(0, count - 1)
+    value > current -> 1
+    value < current -> 0
+    else -> current
 }
 
 /** Blue at the coldest advertised setpoint through red at the warmest, as on iOS. */

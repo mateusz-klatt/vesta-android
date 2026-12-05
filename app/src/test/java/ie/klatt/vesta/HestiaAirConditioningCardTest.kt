@@ -1,6 +1,9 @@
 package ie.klatt.vesta
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -99,6 +102,49 @@ class HestiaAirConditioningCardTest {
         compose.onNodeWithText("Set").assertIsNotEnabled()
         compose.onNodeWithText("Turn off").assertIsNotEnabled()
         assertTrue(commands.isEmpty())
+    }
+
+    @Test
+    fun liveUpdatesDoNotChangeTheSetpointChosenByAModeSwitch() {
+        var current by mutableStateOf(
+            airConditioning(state = HestiaAirConditioningState(power = true, mode = "cool", celsius = 18)),
+        )
+        compose.setContent {
+            MaterialTheme { HestiaAirConditioningCard(current, TemperatureScale.Celsius, true) { commands += it } }
+        }
+
+        compose.onNodeWithText("Heat").performClick()
+        compose.onNodeWithText("20°").assertIsDisplayed()
+        compose.runOnIdle {
+            current = current.copy(state = HestiaAirConditioningState(power = true, mode = "cool", celsius = 22))
+        }
+        compose.onNodeWithText("Heat").assertIsSelected()
+        compose.onNodeWithText("20°").assertIsDisplayed()
+        compose.onNodeWithText("Set").performClick()
+
+        assertEquals(listOf(HestiaIrCommand(File, "on_heat_20")), commands)
+    }
+
+    @Test
+    fun twoSetpointSliderMovesAFullStepForFractionalInput() {
+        show(airConditioning(programs = mapOf("cool" to listOf(18, 26)), state = null))
+        val slider = compose.onNodeWithContentDescription("Air conditioning, Temperature")
+
+        slider.performSemanticsAction(SemanticsActions.SetProgress) { it(0.01f) }
+        compose.onNodeWithText("26°").assertIsDisplayed()
+        slider.performSemanticsAction(SemanticsActions.SetProgress) { it(0.99f) }
+        compose.onNodeWithText("18°").assertIsDisplayed()
+        slider.performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
+        compose.onNodeWithText("18°").assertIsDisplayed()
+    }
+
+    @Test
+    fun sliderIndexRoundsForManySetpointsAndSnapsForTwo() {
+        assertEquals(2, airConditioningSliderIndex(1.6f, 0, 4))
+        assertEquals(3, airConditioningSliderIndex(9f, 0, 4))
+        assertEquals(1, airConditioningSliderIndex(0.01f, 0, 2))
+        assertEquals(0, airConditioningSliderIndex(0.99f, 1, 2))
+        assertEquals(1, airConditioningSliderIndex(1f, 1, 2))
     }
 
     @Test
