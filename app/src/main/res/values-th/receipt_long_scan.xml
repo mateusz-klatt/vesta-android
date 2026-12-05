@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">สแกนใบเสร็จแบบยาว</string>
+    <string name="receipt_photos_hint" formatted="false">ถ่ายรูปใบเสร็จจากด้านบนลงด้านล่าง ถ่ายให้แต่ละรูปซ้อนทับกับรูปก่อนหน้าประมาณ 20–30%</string>
+    <string name="receipt_photos_add">เพิ่มรูปภาพอีกหนึ่งรูป</string>
+    <string name="receipt_photos_choose">เลือกรูปภาพ</string>
+    <string name="receipt_photo_number">รูปภาพ %1$d</string>
+    <string name="receipt_photo_move_up">ย้ายรูปภาพขึ้น</string>
+    <string name="receipt_photo_move_down">ย้ายรูปภาพลง</string>
+    <string name="receipt_photo_remove">นำรูปภาพออก</string>
+    <string name="receipt_photos_done">เสร็จสิ้น</string>
+    <string name="receipt_photos_start_over">เริ่มใหม่</string>
+    <string name="receipt_photos_limit">คุณสามารถเพิ่มรูปภาพใบเสร็จได้สูงสุด 8 รูป</string>
+    <string name="receipt_photos_overlap_estimated">ส่วนที่ซ้อนทับกันของภาพถ่ายเป็นค่าประมาณ ตรวจสอบแต่ละบรรทัดของใบเสร็จก่อนยืนยัน</string>
+    <string name="receipt_photos_overlap_uncertain">รูปภาพบางรูปอาจมีส่วนที่ซ้ำกัน ตรวจสอบแต่ละบรรทัดของใบเสร็จก่อนยืนยัน</string>
+    <string name="receipt_photo_unreadable">ไม่สามารถอ่านข้อความจากรูปได้</string>
+    <string name="receipt_text_too_long">ใบเสร็จมีขนาดใหญ่เกินไปสำหรับเซิร์ฟเวอร์ โปรดย่อข้อความแล้วอ่านอีกครั้ง</string>
+    <string name="receipt_photos_seam_trimmed">ลบบรรทัดที่ซ้ำกันในส่วนที่รูปภาพ %1$d และ %2$d ซ้อนทับกันแล้ว</string>
+</resources>

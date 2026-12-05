@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">Scanează un bon lung</string>
+    <string name="receipt_photos_hint" formatted="false">Fotografiază bonul de sus în jos. Suprapune fiecare fotografie peste cea anterioară cu aproximativ 20–30 la sută.</string>
+    <string name="receipt_photos_add">Adaugă încă o fotografie</string>
+    <string name="receipt_photos_choose">Alege fotografii</string>
+    <string name="receipt_photo_number">Fotografia %1$d</string>
+    <string name="receipt_photo_move_up">Mută fotografia mai sus</string>
+    <string name="receipt_photo_move_down">Mută fotografia mai jos</string>
+    <string name="receipt_photo_remove">Elimină fotografia</string>
+    <string name="receipt_photos_done">Gata</string>
+    <string name="receipt_photos_start_over">Începe din nou</string>
+    <string name="receipt_photos_limit">Poți adăuga până la 8 fotografii ale bonului.</string>
+    <string name="receipt_photos_overlap_estimated">Suprapunerea fotografiilor a fost estimată. Verifică rândurile bonului înainte de a confirma.</string>
+    <string name="receipt_photos_overlap_uncertain">Este posibil ca unele fotografii să se suprapună. Verifică rândurile bonului înainte de a confirma.</string>
+    <string name="receipt_photo_unreadable">Fotografia nu a putut fi citită</string>
+    <string name="receipt_text_too_long">Bonul este prea mare pentru server. Scurtează textul și citește-l din nou.</string>
+    <string name="receipt_photos_seam_trimmed">Rândurile repetate au fost eliminate acolo unde fotografiile %1$d și %2$d se suprapun.</string>
+</resources>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">ရှည်လျားသော ပြေစာကို စကင်ဖတ်ပါ</string>
+    <string name="receipt_photos_hint" formatted="false">ပြေစာကို အပေါ်မှ အောက်သို့ အစဉ်လိုက် ဓာတ်ပုံရိုက်ပါ။ ဓာတ်ပုံတစ်ပုံစီကို ရှေ့ဓာတ်ပုံနှင့် ၂၀ မှ ၃၀ ရာခိုင်နှုန်းခန့် ထပ်နေအောင် ရိုက်ပါ။</string>
+    <string name="receipt_photos_add">နောက်ထပ် ဓာတ်ပုံ ထည့်ပါ</string>
+    <string name="receipt_photos_choose">ဓာတ်ပုံများ ရွေးပါ</string>
+    <string name="receipt_photo_number">ဓာတ်ပုံ %1$d</string>
+    <string name="receipt_photo_move_up">ဓာတ်ပုံကို အပေါ်သို့ ရွှေ့ပါ</string>
+    <string name="receipt_photo_move_down">ဓာတ်ပုံကို အောက်သို့ ရွှေ့ပါ</string>
+    <string name="receipt_photo_remove">ဓာတ်ပုံကို ဖယ်ရှားပါ</string>
+    <string name="receipt_photos_done">ပြီးပြီ</string>
+    <string name="receipt_photos_start_over">အစမှပြန်စပါ</string>
+    <string name="receipt_photos_limit">ပြေစာဓာတ်ပုံ ၈ ပုံအထိ ထည့်နိုင်ပါသည်။</string>
+    <string name="receipt_photos_overlap_estimated">ဓာတ်ပုံများ ထပ်နေသည့် အပိုင်းကို ခန့်မှန်းထားပါသည်။ အတည်မပြုမီ ပြေစာရှိ စာကြောင်းများကို စစ်ဆေးပါ။</string>
+    <string name="receipt_photos_overlap_uncertain">ဓာတ်ပုံအချို့တွင် ထပ်နေသော အပိုင်းများ ရှိနိုင်ပါသည်။ အတည်မပြုမီ ပြေစာရှိ စာကြောင်းများကို စစ်ဆေးပါ။</string>
+    <string name="receipt_photo_unreadable">ဓာတ်ပုံကို ဖတ်၍မရပါ</string>
+    <string name="receipt_text_too_long">ပြေစာသည် ဆာဗာအတွက် ကြီးလွန်းသည်။ စာသားကိုအတိုချုံ့၍ ထပ်ဖတ်ပါ။</string>
+    <string name="receipt_photos_seam_trimmed">ဓာတ်ပုံ %1$d နှင့် %2$d ထပ်နေသည့်နေရာရှိ ထပ်နေသောစာကြောင်းများကို ဖယ်ရှားထားသည်။</string>
+</resources>

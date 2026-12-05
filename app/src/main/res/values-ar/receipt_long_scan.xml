@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">امسح إيصالًا طويلًا</string>
+    <string name="receipt_photos_hint" formatted="false">صوّر الإيصال من الأعلى إلى الأسفل. احرص على أن تتداخل كل صورة مع سابقتها بنسبة تتراوح بين ٢٠ و٣٠ بالمئة تقريبًا.</string>
+    <string name="receipt_photos_add">أضف صورة أخرى</string>
+    <string name="receipt_photos_choose">اختر صورًا</string>
+    <string name="receipt_photo_number">الصورة %1$d</string>
+    <string name="receipt_photo_move_up">انقل الصورة لأعلى</string>
+    <string name="receipt_photo_move_down">انقل الصورة لأسفل</string>
+    <string name="receipt_photo_remove">أزل الصورة</string>
+    <string name="receipt_photos_done">تم</string>
+    <string name="receipt_photos_start_over">البدء من جديد</string>
+    <string name="receipt_photos_limit">يمكنك إضافة ما يصل إلى 8 صور للإيصال.</string>
+    <string name="receipt_photos_overlap_estimated">جرى تقدير التداخل بين الصور. راجع سطور الإيصال قبل التأكيد.</string>
+    <string name="receipt_photos_overlap_uncertain">قد تتداخل بعض الصور. راجع سطور الإيصال قبل التأكيد.</string>
+    <string name="receipt_photo_unreadable">تعذّر قراءة الصورة</string>
+    <string name="receipt_text_too_long">الإيصال كبير جدًا بالنسبة إلى الخادم. اختصر النص واقرأه مجددًا.</string>
+    <string name="receipt_photos_seam_trimmed">تمت إزالة الأسطر المكررة حيث تتداخل الصورتان %1$d و%2$d.</string>
+</resources>

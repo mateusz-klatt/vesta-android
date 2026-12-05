@@ -20,8 +20,8 @@ internal class ReceiptCaptureStore {
     }
 
     @Synchronized
-    fun removeAbandonedCaptures(directory: File, pendingName: String?) {
-        pendingName?.takeIf(::isCaptureName)?.let(adopted::add)
+    fun removeAbandonedCaptures(directory: File, pendingName: String?, stagedNames: Collection<String> = emptyList()) {
+        (stagedNames + listOfNotNull(pendingName)).filter(::isCaptureName).forEach(adopted::add)
 
         val files = try {
             if (!Files.isDirectory(directory.toPath(), NOFOLLOW_LINKS)) return

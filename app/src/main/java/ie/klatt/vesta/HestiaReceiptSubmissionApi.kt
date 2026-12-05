@@ -226,13 +226,7 @@ internal class HestiaReceiptSubmissionApi(
     private val binding = Any()
 
     suspend fun parseText(text: String, source: HestiaReceiptTextSource): HestiaReceiptDraft {
-        require(text.length <= MaxTextBytes && text.encodeToByteArray().size <= MaxTextBytes) {
-            "Receipt text exceeds the byte limit"
-        }
-        val normalized = text.lineSequence().joinToString("\n") { it.trim() }.trim()
-        val prepared = PANRedactor.redact(normalized)
-        require(prepared.isNotEmpty() && prepared.count { it == '\n' } < MaxLines &&
-            prepared.encodeToByteArray().size <= MaxTextBytes) { "Invalid receipt text" }
+        val prepared = requireNotNull(preparedText(text)) { "Invalid receipt text" }
         val body = buildJsonObject {
             put("text", prepared)
             put("source_kind", source.wireValue)
@@ -328,6 +322,16 @@ internal class HestiaReceiptSubmissionApi(
     }
 
     companion object {
+        /** The redacted text Hestia accepts, or null when it is empty or over the line or byte limit. */
+        internal fun preparedText(text: String): String? {
+            if (text.length > MaxTextBytes || text.encodeToByteArray().size > MaxTextBytes) return null
+            val normalized = text.lineSequence().joinToString("\n") { it.trim() }.trim()
+            val prepared = PANRedactor.redact(normalized)
+            return prepared.takeIf {
+                it.isNotEmpty() && it.count { char -> char == '\n' } < MaxLines && it.encodeToByteArray().size <= MaxTextBytes
+            }
+        }
+
         private const val ReceiptAdd = "budget.receipts.add"
         private const val ReceiptMatch = "budget.receipts.match"
         private const val MaxTextBytes = 32 * 1024

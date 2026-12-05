@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">Skann en lang kvittering</string>
+    <string name="receipt_photos_hint" formatted="false">Ta bilder av kvitteringen ovenfra og ned. La hvert bilde overlappe det forrige med omtrent 20–30 %.</string>
+    <string name="receipt_photos_add">Legg til et bilde til</string>
+    <string name="receipt_photos_choose">Velg bilder</string>
+    <string name="receipt_photo_number">Bilde %1$d</string>
+    <string name="receipt_photo_move_up">Flytt bildet opp</string>
+    <string name="receipt_photo_move_down">Flytt bildet ned</string>
+    <string name="receipt_photo_remove">Fjern bilde</string>
+    <string name="receipt_photos_done">Ferdig</string>
+    <string name="receipt_photos_start_over">Start på nytt</string>
+    <string name="receipt_photos_limit">Du kan legge til opptil 8 bilder av kvitteringen.</string>
+    <string name="receipt_photos_overlap_estimated">Overlappen mellom bildene ble anslått. Sjekk linjene på kvitteringen før du bekrefter.</string>
+    <string name="receipt_photos_overlap_uncertain">Noen bilder kan overlappe. Sjekk linjene på kvitteringen før du bekrefter.</string>
+    <string name="receipt_photo_unreadable">Kunne ikke lese bildet</string>
+    <string name="receipt_text_too_long">Kvitteringen er for stor for serveren. Forkort teksten og les den på nytt.</string>
+    <string name="receipt_photos_seam_trimmed">Gjentatte linjer ble fjernet der bilde %1$d og %2$d overlapper.</string>
+</resources>

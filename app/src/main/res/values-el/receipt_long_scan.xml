@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">Σάρωση μεγάλης απόδειξης</string>
+    <string name="receipt_photos_hint" formatted="false">Φωτογραφίστε την απόδειξη από πάνω προς τα κάτω. Φροντίστε κάθε φωτογραφία να καλύπτει περίπου το 20–30% της προηγούμενης.</string>
+    <string name="receipt_photos_add">Προσθήκη άλλης φωτογραφίας</string>
+    <string name="receipt_photos_choose">Επιλογή φωτογραφιών</string>
+    <string name="receipt_photo_number">Φωτογραφία %1$d</string>
+    <string name="receipt_photo_move_up">Μετακίνηση φωτογραφίας προς τα πάνω</string>
+    <string name="receipt_photo_move_down">Μετακίνηση φωτογραφίας προς τα κάτω</string>
+    <string name="receipt_photo_remove">Αφαίρεση φωτογραφίας</string>
+    <string name="receipt_photos_done">Τέλος</string>
+    <string name="receipt_photos_start_over">Έναρξη από την αρχή</string>
+    <string name="receipt_photos_limit">Μπορείτε να προσθέσετε έως 8 φωτογραφίες της απόδειξης.</string>
+    <string name="receipt_photos_overlap_estimated">Η επικάλυψη των φωτογραφιών υπολογίστηκε κατά προσέγγιση. Ελέγξτε τις γραμμές της απόδειξης πριν από την επιβεβαίωση.</string>
+    <string name="receipt_photos_overlap_uncertain">Ορισμένες φωτογραφίες μπορεί να επικαλύπτονται. Ελέγξτε τις γραμμές της απόδειξης πριν από την επιβεβαίωση.</string>
+    <string name="receipt_photo_unreadable">Δεν ήταν δυνατή η ανάγνωση της φωτογραφίας</string>
+    <string name="receipt_text_too_long">Η απόδειξη είναι πολύ μεγάλη για τον διακομιστή. Συντομεύστε το κείμενο και διαβάστε το ξανά.</string>
+    <string name="receipt_photos_seam_trimmed">Οι επαναλαμβανόμενες γραμμές αφαιρέθηκαν στο σημείο όπου επικαλύπτονται οι φωτογραφίες %1$d και %2$d.</string>
+</resources>

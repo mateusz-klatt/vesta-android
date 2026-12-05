@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">Een lange bon scannen</string>
+    <string name="receipt_photos_hint" formatted="false">Fotografeer de bon van boven naar beneden. Laat elke foto de vorige ongeveer 20–30 procent overlappen.</string>
+    <string name="receipt_photos_add">Nog een foto toevoegen</string>
+    <string name="receipt_photos_choose">Foto’s kiezen</string>
+    <string name="receipt_photo_number">Foto %1$d</string>
+    <string name="receipt_photo_move_up">Foto omhoog verplaatsen</string>
+    <string name="receipt_photo_move_down">Foto omlaag verplaatsen</string>
+    <string name="receipt_photo_remove">Foto verwijderen</string>
+    <string name="receipt_photos_done">Gereed</string>
+    <string name="receipt_photos_start_over">Opnieuw beginnen</string>
+    <string name="receipt_photos_limit">Je kunt maximaal 8 foto’s van de bon toevoegen.</string>
+    <string name="receipt_photos_overlap_estimated">De overlap tussen de foto’s is geschat. Controleer de regels op de bon voordat je bevestigt.</string>
+    <string name="receipt_photos_overlap_uncertain">Sommige foto’s kunnen elkaar overlappen. Controleer de regels op de bon voordat je bevestigt.</string>
+    <string name="receipt_photo_unreadable">Foto kon niet worden gelezen</string>
+    <string name="receipt_text_too_long">De bon is te groot voor de server. Kort de tekst in en lees deze opnieuw.</string>
+    <string name="receipt_photos_seam_trimmed">Herhaalde regels zijn verwijderd waar foto %1$d en %2$d elkaar overlappen.</string>
+</resources>

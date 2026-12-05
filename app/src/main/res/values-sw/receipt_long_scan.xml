@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">Changanua risiti ndefu</string>
+    <string name="receipt_photos_hint" formatted="false">Piga picha za risiti kuanzia juu kwenda chini. Hakikisha kila picha inaingiliana na iliyotangulia kwa takriban asilimia 20–30.</string>
+    <string name="receipt_photos_add">Ongeza picha nyingine</string>
+    <string name="receipt_photos_choose">Chagua picha</string>
+    <string name="receipt_photo_number">Picha %1$d</string>
+    <string name="receipt_photo_move_up">Sogeza picha juu</string>
+    <string name="receipt_photo_move_down">Sogeza picha chini</string>
+    <string name="receipt_photo_remove">Ondoa picha</string>
+    <string name="receipt_photos_done">Imekamilika</string>
+    <string name="receipt_photos_start_over">Anza upya</string>
+    <string name="receipt_photos_limit">Unaweza kuongeza hadi picha 8 za risiti.</string>
+    <string name="receipt_photos_overlap_estimated">Sehemu zinazopishana kwenye picha zimekadiriwa. Kagua mistari ya risiti kabla ya kuthibitisha.</string>
+    <string name="receipt_photos_overlap_uncertain">Huenda baadhi ya picha zina sehemu zinazofanana. Kagua mistari ya risiti kabla ya kuthibitisha.</string>
+    <string name="receipt_photo_unreadable">Picha haikuweza kusomwa</string>
+    <string name="receipt_text_too_long">Risiti ni kubwa mno kwa seva. Fupisha maandishi kisha uyasome tena.</string>
+    <string name="receipt_photos_seam_trimmed">Mistari iliyorudiwa iliondolewa mahali picha %1$d na %2$d zinapopishana.</string>
+</resources>

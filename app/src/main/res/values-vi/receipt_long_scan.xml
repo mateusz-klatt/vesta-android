@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">Quét biên lai dài</string>
+    <string name="receipt_photos_hint" formatted="false">Chụp biên lai từ trên xuống dưới. Chụp sao cho mỗi ảnh chồng lên ảnh trước khoảng 20–30%.</string>
+    <string name="receipt_photos_add">Thêm ảnh khác</string>
+    <string name="receipt_photos_choose">Chọn ảnh</string>
+    <string name="receipt_photo_number">Ảnh %1$d</string>
+    <string name="receipt_photo_move_up">Di chuyển ảnh lên</string>
+    <string name="receipt_photo_move_down">Di chuyển ảnh xuống</string>
+    <string name="receipt_photo_remove">Xóa ảnh</string>
+    <string name="receipt_photos_done">Xong</string>
+    <string name="receipt_photos_start_over">Bắt đầu lại</string>
+    <string name="receipt_photos_limit">Bạn có thể thêm tối đa 8 ảnh biên lai.</string>
+    <string name="receipt_photos_overlap_estimated">Phần chồng lên nhau giữa các ảnh được ước tính. Hãy kiểm tra các dòng trên biên lai trước khi xác nhận.</string>
+    <string name="receipt_photos_overlap_uncertain">Một số ảnh có thể bị chồng lặp. Hãy kiểm tra các dòng trên biên lai trước khi xác nhận.</string>
+    <string name="receipt_photo_unreadable">Không thể đọc ảnh</string>
+    <string name="receipt_text_too_long">Hóa đơn quá lớn đối với máy chủ. Rút ngắn văn bản rồi đọc lại.</string>
+    <string name="receipt_photos_seam_trimmed">Đã xóa các dòng lặp lại ở chỗ ảnh %1$d và %2$d chồng lên nhau.</string>
+</resources>

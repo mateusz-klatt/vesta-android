@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">Skannaa pitkä kuitti</string>
+    <string name="receipt_photos_hint" formatted="false">Kuvaa kuitti ylhäältä alas. Aseta kuvat niin, että peräkkäiset kuvat menevät päällekkäin noin 20–30 %.</string>
+    <string name="receipt_photos_add">Lisää toinen kuva</string>
+    <string name="receipt_photos_choose">Valitse kuvia</string>
+    <string name="receipt_photo_number">Kuva %1$d</string>
+    <string name="receipt_photo_move_up">Siirrä kuvaa ylöspäin</string>
+    <string name="receipt_photo_move_down">Siirrä kuvaa alaspäin</string>
+    <string name="receipt_photo_remove">Poista kuva</string>
+    <string name="receipt_photos_done">Valmis</string>
+    <string name="receipt_photos_start_over">Aloita alusta</string>
+    <string name="receipt_photos_limit">Voit lisätä enintään 8 kuvaa kuitista.</string>
+    <string name="receipt_photos_overlap_estimated">Kuvien päällekkäisyys on arvioitu. Tarkista kuitin rivit ennen vahvistamista.</string>
+    <string name="receipt_photos_overlap_uncertain">Jotkin kuvat saattavat olla päällekkäisiä. Tarkista kuitin rivit ennen vahvistamista.</string>
+    <string name="receipt_photo_unreadable">Kuvaa ei voitu lukea</string>
+    <string name="receipt_text_too_long">Kuitti on liian suuri palvelimelle. Lyhennä tekstiä ja lue se uudelleen.</string>
+    <string name="receipt_photos_seam_trimmed">Toistuvat rivit poistettiin kohdasta, jossa kuvat %1$d ja %2$d menevät päällekkäin.</string>
+</resources>

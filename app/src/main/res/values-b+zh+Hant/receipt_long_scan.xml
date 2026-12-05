@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">掃描長收據</string>
+    <string name="receipt_photos_hint" formatted="false">請從上到下拍攝收據。拍攝時，讓每張照片與上一張重疊約 20% 至 30%。</string>
+    <string name="receipt_photos_add">新增下一張照片</string>
+    <string name="receipt_photos_choose">選擇照片</string>
+    <string name="receipt_photo_number">照片 %1$d</string>
+    <string name="receipt_photo_move_up">向上移動照片</string>
+    <string name="receipt_photo_move_down">向下移動照片</string>
+    <string name="receipt_photo_remove">移除照片</string>
+    <string name="receipt_photos_done">完成</string>
+    <string name="receipt_photos_start_over">重新開始</string>
+    <string name="receipt_photos_limit">你最多可以加入 8 張收據照片。</string>
+    <string name="receipt_photos_overlap_estimated">照片的重疊部分是估算得出的。確認前請檢查收據上的各行。</string>
+    <string name="receipt_photos_overlap_uncertain">部分照片可能有重疊。確認前請檢查收據上的各行。</string>
+    <string name="receipt_photo_unreadable">無法讀取照片</string>
+    <string name="receipt_text_too_long">收據過大，伺服器無法處理。請縮短文字後重新辨識。</string>
+    <string name="receipt_photos_seam_trimmed">已移除照片 %1$d 與 %2$d 重疊處的重複行。</string>
+</resources>

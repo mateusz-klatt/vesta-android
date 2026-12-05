@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">סריקת קבלה ארוכה</string>
+    <string name="receipt_photos_hint" formatted="false">צלמו את הקבלה מלמעלה למטה. צלמו כך שכל תמונה תחפוף לתמונה הקודמת בכ־20–30 אחוזים.</string>
+    <string name="receipt_photos_add">הוספת תמונה נוספת</string>
+    <string name="receipt_photos_choose">בחירת תמונות</string>
+    <string name="receipt_photo_number">תמונה %1$d</string>
+    <string name="receipt_photo_move_up">העברת התמונה למעלה</string>
+    <string name="receipt_photo_move_down">העברת התמונה למטה</string>
+    <string name="receipt_photo_remove">הסרת תמונה</string>
+    <string name="receipt_photos_done">סיום</string>
+    <string name="receipt_photos_start_over">התחלה מחדש</string>
+    <string name="receipt_photos_limit">אפשר להוסיף עד 8 תמונות של הקבלה.</string>
+    <string name="receipt_photos_overlap_estimated">מידת החפיפה בין התמונות הוערכה. בדקו את שורות הקבלה לפני האישור.</string>
+    <string name="receipt_photos_overlap_uncertain">ייתכן שיש חפיפה בין חלק מהתמונות. בדקו את שורות הקבלה לפני האישור.</string>
+    <string name="receipt_photo_unreadable">לא ניתן לקרוא את התמונה</string>
+    <string name="receipt_text_too_long">הקבלה גדולה מדי עבור השרת. קצר את הטקסט וקרא אותו שוב.</string>
+    <string name="receipt_photos_seam_trimmed">שורות חוזרות הוסרו במקום שבו תמונות %1$d ו־%2$d חופפות.</string>
+</resources>

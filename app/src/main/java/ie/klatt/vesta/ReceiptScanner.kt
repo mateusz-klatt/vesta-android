@@ -2,6 +2,7 @@ package ie.klatt.vesta
 
 import android.content.ContentResolver
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.ColorSpace
 import android.graphics.ImageDecoder
 import android.net.Uri
@@ -11,12 +12,13 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.Closeable
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.util.concurrent.Executor
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
@@ -38,14 +40,20 @@ internal class ReceiptScanner(context: Context) : Closeable {
         }
     }
 
-    fun removeAbandonedCaptures(pendingCapture: Uri?) {
-        captureStore.removeAbandonedCaptures(captureDirectory, pendingCapture?.let(::localCaptureName))
+    fun removeAbandonedCaptures(pendingCapture: Uri?, stagedCaptures: Collection<Uri> = emptyList()) {
+        captureStore.removeAbandonedCaptures(
+            captureDirectory,
+            pendingCapture?.let(::localCaptureName),
+            stagedCaptures.mapNotNull(::localCaptureName),
+        )
     }
 
     fun deleteCapture(uri: Uri) {
         require(localCaptureName(uri) != null)
         appContext.contentResolver.delete(uri, null, null)
     }
+
+    fun isCapture(uri: Uri): Boolean = localCaptureName(uri) != null
 
     fun hasLocalCapture(uri: Uri): Boolean {
         val name = localCaptureName(uri) ?: return false
@@ -68,7 +76,26 @@ internal class ReceiptScanner(context: Context) : Closeable {
         return name.takeIf { uri == expected }
     }
 
-    suspend fun recognize(uri: Uri): String = withContext(Dispatchers.IO) {
+    suspend fun recognize(uri: Uri): String = withContext(Dispatchers.IO) { PANRedactor.redact(readText(uri)) }
+
+    /** OCR the photos one at a time, in order, then merge and redact the receipt text. */
+    suspend fun recognizePages(uris: List<Uri>): ReceiptPagesText = withContext(Dispatchers.IO) {
+        recognizeReceiptPages(uris, ::readText)
+    }
+
+    suspend fun loadThumbnail(uri: Uri): Bitmap = withContext(Dispatchers.IO) {
+        val source = ImageDecoder.createSource(appContext.contentResolver, uri)
+        ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            receiptThumbnailSize(info.size.width, info.size.height)?.let { (width, height) ->
+                decoder.setTargetSize(width, height)
+            }
+        }
+    }
+
+    private suspend fun readText(uri: Uri): String = ocrQueue.read { withContext(Dispatchers.IO) { startReading(uri) } }
+
+    private fun startReading(uri: Uri): Deferred<String> {
         val source = ImageDecoder.createSource(appContext.contentResolver, uri)
         val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
@@ -80,15 +107,22 @@ internal class ReceiptScanner(context: Context) : Closeable {
         }
 
         val recognition = try {
-            ensureActive()
             recognizer.process(InputImage.fromBitmap(bitmap, 0))
         } catch (failure: RuntimeException) {
             bitmap.recycle()
             throw failure
         }
         // Cancelling the coroutine stops waiting, but the model can still read this bitmap.
-        recognition.addOnCompleteListener(DIRECT_EXECUTOR) { bitmap.recycle() }
-        PANRedactor.redact(recognition.await().text)
+        val text = CompletableDeferred<String>()
+        recognition.addOnCompleteListener(DIRECT_EXECUTOR) { task ->
+            bitmap.recycle()
+            if (task.isSuccessful) {
+                text.complete(task.result.text)
+            } else {
+                text.completeExceptionally(task.exception ?: IOException("Text recognition failed"))
+            }
+        }
+        return text
     }
 
     override fun close() {
@@ -97,17 +131,25 @@ internal class ReceiptScanner(context: Context) : Closeable {
 
     private companion object {
         val captureStore = ReceiptCaptureStore()
+        val ocrQueue = ReceiptOcrQueue()
         val DIRECT_EXECUTOR = Executor { command -> command.run() }
     }
 }
 
 private const val MAX_DECODED_EDGE = 4096
+private const val MAX_THUMBNAIL_EDGE = 144
 
-internal fun receiptDownsampleSize(width: Int, height: Int): Pair<Int, Int>? {
+internal fun receiptDownsampleSize(width: Int, height: Int): Pair<Int, Int>? =
+    downsampleSize(width, height, MAX_DECODED_EDGE)
+
+internal fun receiptThumbnailSize(width: Int, height: Int): Pair<Int, Int>? =
+    downsampleSize(width, height, MAX_THUMBNAIL_EDGE)
+
+private fun downsampleSize(width: Int, height: Int, maxEdge: Int): Pair<Int, Int>? {
     val longerEdge = maxOf(width, height)
-    if (longerEdge <= MAX_DECODED_EDGE) return null
+    if (longerEdge <= maxEdge) return null
 
-    val scale = MAX_DECODED_EDGE.toDouble() / longerEdge
+    val scale = maxEdge.toDouble() / longerEdge
     return Pair(
         (width * scale).roundToInt().coerceAtLeast(1),
         (height * scale).roundToInt().coerceAtLeast(1),

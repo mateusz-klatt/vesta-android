@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">Scansiona uno scontrino lungo</string>
+    <string name="receipt_photos_hint" formatted="false">Fotografa lo scontrino dall’alto verso il basso. Fai in modo che ogni foto si sovrapponga alla precedente di circa il 20–30%.</string>
+    <string name="receipt_photos_add">Aggiungi un’altra foto</string>
+    <string name="receipt_photos_choose">Scegli le foto</string>
+    <string name="receipt_photo_number">Foto %1$d</string>
+    <string name="receipt_photo_move_up">Sposta la foto in alto</string>
+    <string name="receipt_photo_move_down">Sposta la foto in basso</string>
+    <string name="receipt_photo_remove">Rimuovi foto</string>
+    <string name="receipt_photos_done">Fine</string>
+    <string name="receipt_photos_start_over">Ricomincia</string>
+    <string name="receipt_photos_limit">Puoi aggiungere fino a 8 foto dello scontrino.</string>
+    <string name="receipt_photos_overlap_estimated">La sovrapposizione delle foto è stata stimata. Controlla le righe dello scontrino prima di confermare.</string>
+    <string name="receipt_photos_overlap_uncertain">Alcune foto potrebbero sovrapporsi. Controlla le righe dello scontrino prima di confermare.</string>
+    <string name="receipt_photo_unreadable">Impossibile leggere la foto</string>
+    <string name="receipt_text_too_long">Lo scontrino è troppo grande per il server. Accorcia il testo e leggilo di nuovo.</string>
+    <string name="receipt_photos_seam_trimmed">Le righe ripetute sono state rimosse dove le foto %1$d e %2$d si sovrappongono.</string>
+</resources>

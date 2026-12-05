@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_long_scan">Nuskaityti ilgą kvitą</string>
+    <string name="receipt_photos_hint" formatted="false">Fotografuokite kvitą nuo viršaus į apačią. Tegul kiekviena nuotrauka persidengia su ankstesne maždaug 20–30 %.</string>
+    <string name="receipt_photos_add">Pridėti dar vieną nuotrauką</string>
+    <string name="receipt_photos_choose">Pasirinkti nuotraukas</string>
+    <string name="receipt_photo_number">Nuotrauka %1$d</string>
+    <string name="receipt_photo_move_up">Perkelti nuotrauką aukštyn</string>
+    <string name="receipt_photo_move_down">Perkelti nuotrauką žemyn</string>
+    <string name="receipt_photo_remove">Pašalinti nuotrauką</string>
+    <string name="receipt_photos_done">Atlikta</string>
+    <string name="receipt_photos_start_over">Pradėti iš naujo</string>
+    <string name="receipt_photos_limit">Galite pridėti iki 8 kvito nuotraukų.</string>
+    <string name="receipt_photos_overlap_estimated">Nuotraukų persidengimas nustatytas apytiksliai. Prieš patvirtindami patikrinkite kvito eilutes.</string>
+    <string name="receipt_photos_overlap_uncertain">Kai kurios nuotraukos gali persidengti. Prieš patvirtindami patikrinkite kvito eilutes.</string>
+    <string name="receipt_photo_unreadable">Nepavyko perskaityti nuotraukos</string>
+    <string name="receipt_text_too_long">Kvitas per didelis serveriui. Sutrumpinkite tekstą ir dar kartą jį perskaitykite.</string>
+    <string name="receipt_photos_seam_trimmed">Pasikartojančios eilutės pašalintos ten, kur persidengia %1$d ir %2$d nuotraukos.</string>
+</resources>
