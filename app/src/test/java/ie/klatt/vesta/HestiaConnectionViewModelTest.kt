@@ -45,6 +45,35 @@ class HestiaConnectionViewModelTest {
     }
 
     @Test
+    fun anUnexpectedRequestErrorFailsTheRequestInsteadOfTheApp() = runTest {
+        val model = HestiaConnectionViewModel(
+            HestiaApi(HestiaTransport { error("Fixture platform failure") }),
+            requestScope = backgroundScope,
+        )
+        model.editAddress(first.address)
+        model.connect()
+        runCurrent()
+
+        assertEquals(
+            HestiaConnectionUi(address = first.address, message = R.string.hestia_invalid_response),
+            model.ui.value,
+        )
+    }
+
+    @Test
+    fun aCancelledRequestIsNotReportedAsAFailure() = runTest {
+        val model = HestiaConnectionViewModel(
+            HestiaApi(HestiaTransport { throw kotlinx.coroutines.CancellationException("Fixture cancellation") }),
+            requestScope = backgroundScope,
+        )
+        model.editAddress(first.address)
+        model.connect()
+        runCurrent()
+
+        assertEquals(HestiaConnectionUi(address = first.address), model.ui.value)
+    }
+
+    @Test
     fun authenticationOffDisconnectsLocallyWithoutLogout() = runTest {
         val requests = mutableListOf<HestiaRequest>()
         val api = HestiaApi(HestiaTransport { request ->

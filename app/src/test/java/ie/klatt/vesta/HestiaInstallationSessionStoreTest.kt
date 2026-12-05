@@ -41,6 +41,7 @@ class HestiaInstallationSessionStoreTest {
     private val keys = FixtureKeys()
     private val file get() = File(folder.root, "hestia-installation-session.v1")
     private val staging get() = File(folder.root, "hestia-installation-session.v1.tmp")
+    private val revocations get() = File(folder.root, "hestia-installation-revocations.v1")
 
     @Test
     fun aSaveSupersededBeforeTheAtomicWriteLeavesNothingRestorable() = runTest {
@@ -324,6 +325,29 @@ class HestiaInstallationSessionStoreTest {
     }
 
     @Test
+    fun anExplicitSignOutCanDiscardARecordBehindAnUnclassifiedKeystoreError() = runTest {
+        val store = store()
+        assertTrue(store.save(session()))
+        val key = keys.key
+        val failing = object : HestiaInstallationSessionKeys by keys {
+            override fun current(): SecretKey? = throw KeyStoreException("Synthetic unclassified failure")
+        }
+        val stuck = HestiaInstallationSessionStore(folder.root, failing)
+        assertTrue(stuck.beginSignOut(HestiaSignOutDestination.SignIn))
+        assertEquals(HestiaInstallationSessionRead.Unavailable, stuck.readForSignOut())
+        assertFalse(stuck.finishSignOut(session()))
+
+        assertTrue(stuck.discardForSignOut())
+        assertFalse(file.exists())
+        assertEquals(HestiaInstallationSessionRead.Missing, stuck.read())
+        assertEquals(HestiaInstallationSessionRead.Missing, store().read())
+        // The key stays, so a later sign-in saves normally.
+        assertEquals(key, keys.key)
+        assertEquals(0, keys.deletions)
+        assertTrue(store.save(session()))
+    }
+
+    @Test
     fun signOutDoesNotDiscardADifferentReadableSession() = runTest {
         val store = store()
         val newer = session(bearer = ReplacementBearer)
@@ -545,6 +569,89 @@ class HestiaInstallationSessionStoreTest {
         assertEquals(device.token, (deviceStore.read(Origin, Actor) as HestiaDeviceCredentialRead.Found).credential.token)
     }
 
+    @Test
+    fun queuedRevocationsAreSealedPersistedAndDroppedOneByOne() = runTest {
+        val store = store()
+        val other = session(origin = OtherOrigin, bearer = ReplacementBearer)
+        assertTrue(store.queueRevocation(session()))
+        assertTrue(store.queueRevocation(other))
+        // Queuing the same bearer again keeps one entry, now the newest.
+        assertTrue(store.queueRevocation(session()))
+
+        val sealed = revocations.readBytes().decodeToString(throwOnInvalidSequence = false)
+        assertFalse(sealed.contains(Bearer))
+        assertFalse(sealed.contains(ReplacementBearer))
+        val pending = store().pendingRevocations()
+        assertEquals(2, pending.size)
+        assertSession(other, pending[0])
+        assertSession(session(), pending[1])
+
+        assertTrue(store.dropRevocation(other))
+        assertSession(session(), store().pendingRevocations().single())
+        assertTrue(store.dropRevocation(session()))
+        assertFalse(revocations.exists())
+        assertTrue(store.pendingRevocations().isEmpty())
+        // Revocations never touch the session record.
+        assertEquals(HestiaInstallationSessionRead.Missing, store.read())
+    }
+
+    @Test
+    fun theRevocationQueueKeepsOnlyTheNewestBearers() = runTest {
+        val store = store()
+        val sessions = (0..HestiaInstallationSessionStore.MaxRevocations).map { session(bearer = "synthetic-bearer-$it") }
+        for (queued in sessions) assertTrue(store.queueRevocation(queued))
+
+        val pending = store.pendingRevocations()
+        assertEquals(HestiaInstallationSessionStore.MaxRevocations, pending.size)
+        assertEquals(sessions.drop(1).map { it.bearerToken }, pending.map { it.bearerToken })
+        assertFalse(store.queueRevocation(session(bearer = "invalid synthetic bearer")))
+    }
+
+    @Test
+    fun aFullQueueEvictsTheOldestBearerThatIsNotLive() = runTest {
+        val store = store()
+        val stored = session(bearer = "synthetic-bearer-0")
+        assertTrue(store.save(stored))
+        val sessions = (0 until HestiaInstallationSessionStore.MaxRevocations).map { session(bearer = "synthetic-bearer-$it") }
+        for (queued in sessions) assertTrue(store.queueRevocation(queued))
+
+        // The stored record holds bearer 0 and the caller names bearer 1 live, so bearer 2 goes first.
+        assertTrue(store.queueRevocation(session(bearer = "synthetic-bearer-new"), live = listOf("synthetic-bearer-1")))
+        val pending = store.pendingRevocations().map { it.bearerToken }
+        assertEquals(HestiaInstallationSessionStore.MaxRevocations, pending.size)
+        assertFalse(pending.contains("synthetic-bearer-2"))
+        assertTrue(pending.containsAll(listOf("synthetic-bearer-0", "synthetic-bearer-1", "synthetic-bearer-new")))
+    }
+
+    @Test
+    fun aRevocationQueueThatCannotBeDecryptedIsDiscardedButAnUnavailableKeyKeepsIt() = runTest {
+        val store = store()
+        assertTrue(store.save(session()))
+        val record = file.readBytes()
+        assertTrue(store.queueRevocation(session()))
+        val sealed = revocations.readBytes()
+
+        keys.locked = true
+        assertTrue(store.pendingRevocations().isEmpty())
+        assertFalse(store.queueRevocation(session(bearer = ReplacementBearer)))
+        assertFalse(store.dropRevocation(session()))
+        assertArrayEquals(sealed, revocations.readBytes())
+        keys.locked = false
+
+        for (damaged in listOf(sealed.copyOf(10), sealed.copyOf().apply { this[lastIndex] = (this[lastIndex].toInt() xor 1).toByte() })) {
+            revocations.writeBytes(damaged)
+            assertTrue(store.pendingRevocations().isEmpty())
+            assertFalse(revocations.exists())
+        }
+        revocations.writeBytes(sealRecord(record(), "Vesta Hestia installation revocations v1"))
+        assertTrue(store.pendingRevocations().isEmpty())
+        // A queue sealed for revocations is not a session record, and the record stays intact.
+        file.writeBytes(sealed)
+        assertEquals(HestiaInstallationSessionRead.Corrupt, store.read())
+        file.writeBytes(record)
+        assertSession(session(), store.restored())
+    }
+
     private fun store() = HestiaInstallationSessionStore(folder.root, keys)
 
     private fun record(
@@ -561,10 +668,10 @@ class HestiaInstallationSessionStoreTest {
         if (extra != null) put(extra, JsonPrimitive("synthetic"))
     }.toString().encodeToByteArray()
 
-    private fun sealRecord(plain: ByteArray): ByteArray {
+    private fun sealRecord(plain: ByteArray, data: String = "Vesta Hestia installation session v1"): ByteArray {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
             init(Cipher.ENCRYPT_MODE, checkNotNull(keys.key))
-            updateAAD("Vesta Hestia installation session v1".encodeToByteArray())
+            updateAAD(data.encodeToByteArray())
         }
         return byteArrayOf(1) + cipher.iv + cipher.doFinal(plain)
     }

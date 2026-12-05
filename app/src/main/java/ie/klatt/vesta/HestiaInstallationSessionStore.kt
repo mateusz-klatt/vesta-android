@@ -44,6 +44,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -81,6 +82,10 @@ internal class HestiaInstallationSessionStore(
     /** Test hook: removes the committed record file. */
     @VisibleForTesting internal var unlink: (File) -> Unit = { Files.deleteIfExists(it.toPath()) }
     private val signOut = File(signOutDirectory, "hestia-installation-sign-out.v1")
+
+    // Bearers of finished sign-outs that the server has not confirmed revoking yet. Sealed like the record.
+    private val revocations = File(noBackupDirectory, "hestia-installation-revocations.v1")
+    private val revocationStaging = File(noBackupDirectory, "hestia-installation-revocations.v1.tmp")
 
     suspend fun read(): HestiaInstallationSessionRead =
         storageOperation(HestiaInstallationSessionRead.Unavailable) {
@@ -232,6 +237,129 @@ internal class HestiaInstallationSessionStore(
         true
     }
 
+    /**
+     * Keeps [session]'s bearer, sealed with the installation key, until the server confirms its logout. Never
+     * repairs the key, so a queued revocation cannot make the stored record unreadable.
+     *
+     * At most [MaxRevocations] bearers are kept. Past the bound, the oldest bearer that is not live is evicted
+     * first: live means the stored record or [live] holds it, and a live bearer is revoked later through its own
+     * sign-out. Residual: with more than [MaxRevocations] bearers that are not live, the oldest one is dropped
+     * without a logout and stays valid on the server until it expires.
+     */
+    suspend fun queueRevocation(session: HestiaSession, live: Collection<String> = emptyList()): Boolean =
+        storageOperation(false) {
+            if (!session.canPersist()) return@storageOperation false
+            val queued = (readRevocations().filterNot { it.matches(session) } + session).toMutableList()
+            if (queued.size > MaxRevocations) {
+                // An unreadable record protects nothing; the bound still holds.
+                val stored = try {
+                    (readRecord() as? HestiaInstallationSessionRead.Found)?.session?.bearerToken
+                } catch (_: Exception) {
+                    null
+                }
+                val keep = live + listOfNotNull(stored)
+                while (queued.size > MaxRevocations) {
+                    val victim = queued.indexOfFirst { entry -> keep.none { sameBearer(it, entry.bearerToken) } }
+                    queued.removeAt(victim.coerceAtLeast(0))
+                }
+            }
+            writeRevocations(queued)
+            true
+        }
+
+    /** Bearers still to revoke. A queue that can no longer be decrypted is discarded, as its bearers are lost. */
+    suspend fun pendingRevocations(): List<HestiaSession> = storageOperation(emptyList()) { readRevocations() }
+
+    /** Forgets a bearer that the server revoked or already rejected. */
+    suspend fun dropRevocation(session: HestiaSession): Boolean = storageOperation(false) {
+        val remaining = readRevocations().filterNot { it.matches(session) }
+        if (remaining.isEmpty()) Files.deleteIfExists(revocations.toPath()) else writeRevocations(remaining)
+        true
+    }
+
+    private fun readRevocations(): List<HestiaSession> {
+        val envelope = try {
+            Files.newInputStream(revocations.toPath()).use { it.readNBytes(MaxRevocationEnvelopeBytes + 1) }
+        } catch (_: NoSuchFileException) {
+            return emptyList()
+        }
+        val sessions = openRevocations(envelope)
+        if (sessions == null) Files.deleteIfExists(revocations.toPath())
+        return sessions.orEmpty()
+    }
+
+    private fun openRevocations(envelope: ByteArray): List<HestiaSession>? {
+        if (envelope.size !in (HeaderBytes + TagBytes)..MaxRevocationEnvelopeBytes || envelope[0] != FormatVersion) {
+            return null
+        }
+        val plain = try {
+            val key = keys.current() ?: return null
+            newCipher().apply {
+                init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TagBytes * 8, envelope, 1, IvBytes))
+                updateAAD(RevocationData)
+            }.doFinal(envelope, HeaderBytes, envelope.size - HeaderBytes)
+        } catch (_: AEADBadTagException) {
+            return null
+        } catch (failure: Exception) {
+            if (!failure.isUnusableInstallationKey()) throw failure
+            return null
+        }
+        return try {
+            val entries = (Json.parseToJsonElement(plain.decodeToString(throwOnInvalidSequence = true)) as? JsonObject)
+                ?.takeIf { it.keys == setOf("revoke") }?.get("revoke") as? JsonArray ?: return null
+            entries.map { entry ->
+                val record = entry as? JsonObject ?: return null
+                if (record.keys != setOf("origin", "actor", "token")) return null
+                record.toInstallationSession()?.first ?: return null
+            }
+        } catch (_: SerializationException) {
+            null
+        } catch (_: CharacterCodingException) {
+            null
+        } finally {
+            plain.fill(0)
+        }
+    }
+
+    private fun writeRevocations(sessions: List<HestiaSession>) {
+        val cipher = newCipher().apply {
+            init(Cipher.ENCRYPT_MODE, keys.getOrCreate())
+            updateAAD(RevocationData)
+        }
+        val plain = buildJsonObject {
+            put("revoke", JsonArray(sessions.map { it.encodeRevocation() }))
+        }.toString().toByteArray(Charsets.UTF_8)
+        val encrypted = try {
+            cipher.doFinal(plain)
+        } finally {
+            plain.fill(0)
+        }
+        if (cipher.iv.size != IvBytes || HeaderBytes + encrypted.size > MaxRevocationEnvelopeBytes) {
+            throw IOException("Revocation queue does not fit its envelope")
+        }
+        try {
+            FileOutputStream(revocationStaging).use { output ->
+                output.write(FormatVersion.toInt())
+                output.write(cipher.iv)
+                output.write(encrypted)
+                output.fd.sync()
+            }
+            Files.move(revocationStaging.toPath(), revocations.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+        } finally {
+            Files.deleteIfExists(revocationStaging.toPath())
+        }
+    }
+
+    /**
+     * Last resort for an explicit sign-out whose record stays unreadable: removes the record without the key, and
+     * then the pending intent. The key itself is kept.
+     */
+    suspend fun discardForSignOut(): Boolean = storageOperation(false) { checkCurrent ->
+        deleteRecord(checkCurrent)
+        Files.deleteIfExists(signOut.toPath())
+        true
+    }
+
     private fun signOutDestination(): HestiaSignOutDestination? = try {
         Files.newInputStream(signOut.toPath()).use {
             if (it.read() == ChangeServerFlag) HestiaSignOutDestination.Address else HestiaSignOutDestination.SignIn
@@ -366,6 +494,9 @@ internal class HestiaInstallationSessionStore(
         private const val HeaderBytes = 1 + IvBytes
         private const val MaxEnvelopeBytes = 16 * 1024
         private val AssociatedData = "Vesta Hestia installation session v1".toByteArray(Charsets.UTF_8)
+        private val RevocationData = "Vesta Hestia installation revocations v1".toByteArray(Charsets.UTF_8)
+        const val MaxRevocations = 8
+        private const val MaxRevocationEnvelopeBytes = 64 * 1024
         private val RecordLock = Any()
 
         // Guards only the commit point (check plus rename) and unlinks, never cryptography or fsync.
@@ -452,6 +583,12 @@ internal fun sameBearer(first: String, second: String): Boolean =
 
 private fun HestiaSession.matches(expected: HestiaSession): Boolean =
     origin == expected.origin && user == expected.user && bearerToken == expected.bearerToken
+
+private fun HestiaSession.encodeRevocation(): JsonObject = buildJsonObject {
+    put("origin", origin.address)
+    put("actor", user)
+    put("token", bearerToken)
+}
 
 private fun HestiaSession.encodeRecord(writeId: String): JsonObject = buildJsonObject {
     put("origin", origin.address)
