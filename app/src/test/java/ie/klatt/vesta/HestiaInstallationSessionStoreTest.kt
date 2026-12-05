@@ -516,14 +516,79 @@ class HestiaInstallationSessionStoreTest {
     }
 
     @Test
-    fun signOutDoesNotDiscardADifferentReadableSession() = runTest {
+    fun aSignOutLeavesNoRecordBehindEvenOfADifferentSessionAndQueuesItsBearer() = runTest {
         val store = store()
-        val newer = session(bearer = ReplacementBearer)
-        assertTrue(store.save(newer))
+        val left = session(bearer = ReplacementBearer)
+        assertTrue(store.save(left))
         assertTrue(store.beginSignOut(HestiaSignOutDestination.SignIn))
 
         assertTrue(store.finishSignOut(session()))
-        assertSession(newer, store.restored())
+        assertFalse(file.exists())
+        assertEquals(HestiaInstallationSessionRead.Missing, store.read())
+        assertEquals(listOf(ReplacementBearer), store.pendingRevocations().map { it.bearerToken })
+    }
+
+    @Test
+    fun aMarkerIsKeptWhileARecordOfAnySessionCannotBeDeleted() = runTest {
+        val records = folder.newFolder()
+        val markers = folder.newFolder()
+        assertTrue(HestiaInstallationSessionStore(records, keys, markers).save(session()))
+        val store = HestiaInstallationSessionStore(records, keys, markers)
+        assertTrue(store.beginSignOut(HestiaSignOutDestination.SignIn))
+        assertTrue(records.setWritable(false, false))
+        try {
+            // A sign-out of another session, as of one held only in memory, cannot delete the record.
+            assertFalse(store.finishSignOut(session(bearer = ReplacementBearer)))
+            assertFalse(store.discardForSignOut())
+            assertTrue(File(markers, SignOutMarker).exists())
+            assertEquals(HestiaInstallationSessionRead.PendingSignOut(HestiaSignOutDestination.SignIn), store.read())
+        } finally {
+            records.setWritable(true, false)
+        }
+        assertTrue(store.finishSignOut(session(bearer = ReplacementBearer)))
+        assertFalse(File(records, "hestia-installation-session.v1").exists())
+        assertFalse(File(markers, SignOutMarker).exists())
+        assertEquals(HestiaInstallationSessionRead.Missing, store.read())
+    }
+
+    @Test
+    fun aFailedRepairAndAFailedDeletionKeepTheIntentUntilStorageRecovers() = runTest {
+        val records = folder.newFolder()
+        val markers = folder.newFolder()
+        val legacy = folder.newFolder()
+        assertTrue(HestiaInstallationSessionStore(records, keys, markers).save(session()))
+        File(legacy, SignOutMarker).writeBytes(byteArrayOf(1))
+        // The repair cannot stage the marker, and the record cannot be deleted.
+        val blocked = File(markers, "$SignOutMarker.tmp").apply { assertTrue(mkdir()) }
+        File(blocked, "synthetic").writeBytes(ByteArray(0))
+        assertTrue(records.setWritable(false, false))
+        try {
+            val store = HestiaInstallationSessionStore(records, keys, markers, legacy)
+            assertEquals(HestiaInstallationSessionRead.Unavailable, store.read())
+            // A sign-out of a different session cannot clear either marker while the record survives.
+            assertFalse(store.beginSignOut(HestiaSignOutDestination.SignIn))
+            assertFalse(store.finishSignOut(session(bearer = ReplacementBearer)))
+            assertFalse(store.discardForSignOut())
+            assertTrue(File(legacy, SignOutMarker).exists())
+            assertTrue(File(records, "hestia-installation-session.v1").exists())
+            // A restart cannot restore it either.
+            assertEquals(
+                HestiaInstallationSessionRead.Unavailable,
+                HestiaInstallationSessionStore(records, keys, markers, legacy).read(),
+            )
+            assertFalse(HestiaInstallationSessionStore(records, keys, markers, legacy).holdsBearer(Bearer))
+        } finally {
+            records.setWritable(true, false)
+        }
+
+        assertTrue(blocked.deleteRecursively())
+        val recovered = HestiaInstallationSessionStore(records, keys, markers, legacy)
+        assertEquals(HestiaInstallationSessionRead.PendingSignOut(HestiaSignOutDestination.SignIn), recovered.read())
+        assertTrue(recovered.finishSignOut(session(bearer = ReplacementBearer)))
+        assertFalse(File(records, "hestia-installation-session.v1").exists())
+        assertFalse(File(legacy, SignOutMarker).exists())
+        assertFalse(File(markers, SignOutMarker).exists())
+        assertEquals(HestiaInstallationSessionRead.Missing, recovered.read())
     }
 
     @Test
