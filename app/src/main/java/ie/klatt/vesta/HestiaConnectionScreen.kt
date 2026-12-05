@@ -23,7 +23,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -34,7 +33,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -366,10 +364,9 @@ private fun SignInForm(origin: HestiaOrigin, busy: Boolean, onSignIn: (String, S
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )
-    OutlinedSecureTextField(
+    HestiaSecretTextField(
         state = password,
         label = { Text(stringResource(R.string.hestia_password)) },
-        textObfuscationMode = TextObfuscationMode.Hidden,
         enabled = !busy,
         modifier = Modifier.fillMaxWidth(),
     )
