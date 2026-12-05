@@ -33,4 +33,11 @@
     <string name="hestia_submission_paste">Incolla testo</string>
     <string name="hestia_submission_draft_uncertain">Potrebbe già esserci una bozza. Controlla le bozze in Hestia prima di rileggere lo scontrino.</string>
     <string name="hestia_submission_items_mismatch">Correggi il testo dello scontrino in modo che la somma degli articoli corrisponda al totale, poi leggilo di nuovo.</string>
+    <string name="hestia_submission_bank_transaction">Transazione bancaria</string>
+    <string name="hestia_submission_dont_link">Non collegare</string>
+    <string name="hestia_submission_matches_stale">Negozio o NIP sono cambiati, quindi queste corrispondenze non sono più valide. Salva senza collegamento oppure torna indietro e leggi di nuovo il testo.</string>
+    <string name="hestia_submission_no_matches">Nessuna transazione corrispondente per ora. Puoi salvare lo scontrino senza.</string>
+    <string name="hestia_submission_linked">Collegato alla transazione</string>
+    <string name="hestia_submission_awaiting_link">In attesa della transazione bancaria</string>
+    <string name="hestia_submission_link_rejected">Scegli un’altra transazione o salva lo scontrino senza.</string>
 </resources>

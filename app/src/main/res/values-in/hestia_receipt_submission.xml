@@ -33,4 +33,11 @@
     <string name="hestia_submission_paste">Tempel teks</string>
     <string name="hestia_submission_draft_uncertain">Draf mungkin sudah dibuat. Periksa draf Anda di Hestia sebelum membaca ulang struk.</string>
     <string name="hestia_submission_items_mismatch">Perbaiki teks struk agar jumlah nominal item sesuai dengan total, lalu baca lagi.</string>
+    <string name="hestia_submission_bank_transaction">Transaksi bank</string>
+    <string name="hestia_submission_dont_link">Jangan tautkan</string>
+    <string name="hestia_submission_matches_stale">Toko atau NIP berubah, sehingga kecocokan ini tidak lagi berlaku. Simpan tanpa tautan, atau kembali dan baca teks lagi.</string>
+    <string name="hestia_submission_no_matches">Belum ada transaksi yang cocok. Anda dapat menyimpan struk tanpanya.</string>
+    <string name="hestia_submission_linked">Ditautkan ke transaksi</string>
+    <string name="hestia_submission_awaiting_link">Menunggu transaksi dari bank</string>
+    <string name="hestia_submission_link_rejected">Pilih transaksi lain atau simpan struk tanpanya.</string>
 </resources>

@@ -33,4 +33,11 @@
     <string name="hestia_submission_paste">Ngjit tekstin</string>
     <string name="hestia_submission_draft_uncertain">Mund të jetë krijuar tashmë një draft. Kontrollo draftet në Hestia para se ta lexosh faturën përsëri.</string>
     <string name="hestia_submission_items_mismatch">Korrigjo tekstin e faturës në mënyrë që shuma e artikujve të përputhet me totalin, pastaj lexoje sërish.</string>
+    <string name="hestia_submission_bank_transaction">Transaksion bankar</string>
+    <string name="hestia_submission_dont_link">Mos e lidh</string>
+    <string name="hestia_submission_matches_stale">Dyqani ose NIP ka ndryshuar, ndaj këto përputhje nuk vlejnë më. Ruaj pa lidhje ose kthehu prapa dhe lexo përsëri tekstin.</string>
+    <string name="hestia_submission_no_matches">Ende nuk ka transaksion që përputhet. Mund ta ruash faturën pa të.</string>
+    <string name="hestia_submission_linked">U lidh me transaksionin</string>
+    <string name="hestia_submission_awaiting_link">Në pritje të transaksionit bankar</string>
+    <string name="hestia_submission_link_rejected">Zgjidh një transaksion tjetër ose ruaje faturën pa të.</string>
 </resources>

@@ -33,4 +33,11 @@
     <string name="hestia_submission_paste">Greamaigh an téacs</string>
     <string name="hestia_submission_draft_uncertain">Seans go bhfuil dréacht cruthaithe cheana. Seiceáil do chuid dréachtaí in Hestia sula léifidh tú arís é.</string>
     <string name="hestia_submission_items_mismatch">Ceartaigh téacs na hadmhála chun go mbeidh suim na n-earraí cothrom leis an iomlán, ansin léigh arís é.</string>
+    <string name="hestia_submission_bank_transaction">Idirbheart bainc</string>
+    <string name="hestia_submission_dont_link">Ná nasc</string>
+    <string name="hestia_submission_matches_stale">Athraíodh an siopa nó NIP, mar sin ní bhaineann na meaitseálacha seo a thuilleadh. Sábháil gan nasc, nó téigh ar ais agus léigh an téacs arís.</string>
+    <string name="hestia_submission_no_matches">Níl aon idirbheart meaitseála ann go fóil. Is féidir leat an admháil a shábháil gan é.</string>
+    <string name="hestia_submission_linked">Nasctha le hidirbheart</string>
+    <string name="hestia_submission_awaiting_link">Ag fanacht leis an idirbheart bainc</string>
+    <string name="hestia_submission_link_rejected">Roghnaigh idirbheart eile nó sábháil an admháil gan é.</string>
 </resources>

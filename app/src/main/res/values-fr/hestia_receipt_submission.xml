@@ -33,4 +33,11 @@
     <string name="hestia_submission_paste">Coller le texte</string>
     <string name="hestia_submission_draft_uncertain">Un brouillon existe peut-être déjà. Vérifiez vos brouillons dans Hestia avant de relire le ticket.</string>
     <string name="hestia_submission_items_mismatch">Corrigez le texte du ticket pour que la somme des articles corresponde au total, puis relisez-le.</string>
+    <string name="hestia_submission_bank_transaction">Transaction bancaire</string>
+    <string name="hestia_submission_dont_link">Ne pas associer</string>
+    <string name="hestia_submission_matches_stale">Le magasin ou le NIP a changé : ces correspondances ne sont donc plus valables. Enregistrez sans lien ou revenez en arrière pour relire le texte.</string>
+    <string name="hestia_submission_no_matches">Aucune transaction correspondante pour le moment. Vous pouvez enregistrer le ticket sans elle.</string>
+    <string name="hestia_submission_linked">Lié à la transaction</string>
+    <string name="hestia_submission_awaiting_link">En attente de la transaction bancaire</string>
+    <string name="hestia_submission_link_rejected">Choisissez une autre transaction ou enregistrez le ticket sans elle.</string>
 </resources>

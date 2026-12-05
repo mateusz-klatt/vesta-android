@@ -33,4 +33,11 @@
     <string name="hestia_submission_paste">Límdu texta</string>
     <string name="hestia_submission_draft_uncertain">Drög gætu þegar verið til. Athugaðu drögin þín í Hestia áður en þú lest kvittunina aftur.</string>
     <string name="hestia_submission_items_mismatch">Lagaðu texta kvittunarinnar þannig að summur vöruliða samrýmist heildarupphæðinni og lestu hann síðan aftur.</string>
+    <string name="hestia_submission_bank_transaction">Bankafærsla</string>
+    <string name="hestia_submission_dont_link">Ekki tengja</string>
+    <string name="hestia_submission_matches_stale">Verslun eða NIP hefur breyst, svo þessar samsvaranir gilda ekki lengur. Vistaðu án tengils eða farðu til baka og lestu textann aftur.</string>
+    <string name="hestia_submission_no_matches">Engin samsvarandi færsla er enn til. Þú getur vistað kvittunina án hennar.</string>
+    <string name="hestia_submission_linked">Tengd við færslu</string>
+    <string name="hestia_submission_awaiting_link">Beðið eftir bankafærslu</string>
+    <string name="hestia_submission_link_rejected">Veldu aðra færslu eða vistaðu kvittunina án hennar.</string>
 </resources>

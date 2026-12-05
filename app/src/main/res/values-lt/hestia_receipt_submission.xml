@@ -33,4 +33,11 @@
     <string name="hestia_submission_paste">Įklijuoti tekstą</string>
     <string name="hestia_submission_draft_uncertain">Juodraštis galbūt jau sukurtas. Prieš nuskaitydami kvitą iš naujo, patikrinkite juodraščius programoje „Hestia“.</string>
     <string name="hestia_submission_items_mismatch">Pataisykite kvito tekstą taip, kad prekių sumų bendra suma sutaptų su galutine suma, ir perskaitykite jį dar kartą.</string>
+    <string name="hestia_submission_bank_transaction">Banko operacija</string>
+    <string name="hestia_submission_dont_link">Nesusieti</string>
+    <string name="hestia_submission_matches_stale">Parduotuvė arba NIP pasikeitė, todėl šie atitikmenys nebegalioja. Išsaugokite be susiejimo arba grįžkite ir dar kartą perskaitykite tekstą.</string>
+    <string name="hestia_submission_no_matches">Atitinkančios operacijos dar nėra. Kvitą galite išsaugoti ir be jos.</string>
+    <string name="hestia_submission_linked">Susieta su operacija</string>
+    <string name="hestia_submission_awaiting_link">Laukiama banko operacijos</string>
+    <string name="hestia_submission_link_rejected">Pasirinkite kitą operaciją arba išsaugokite kvitą be jos.</string>
 </resources>

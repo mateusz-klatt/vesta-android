@@ -33,4 +33,11 @@
     <string name="hestia_submission_paste">Vložiť text</string>
     <string name="hestia_submission_draft_uncertain">Koncept už možno existuje. Pred ďalším čítaním skontrolujte koncepty v Hestii.</string>
     <string name="hestia_submission_items_mismatch">Opravte text účtenky tak, aby súčet čiastok položiek zodpovedal celkovej sume, a potom ju prečítajte znova.</string>
+    <string name="hestia_submission_bank_transaction">Banková transakcia</string>
+    <string name="hestia_submission_dont_link">Neprepájať</string>
+    <string name="hestia_submission_matches_stale">Obchod alebo NIP sa zmenil, takže tieto zhody už neplatia. Uložte bez prepojenia alebo sa vráťte a znovu načítajte text.</string>
+    <string name="hestia_submission_no_matches">Zatiaľ neexistuje zodpovedajúca transakcia. Účtenku môžete uložiť aj bez nej.</string>
+    <string name="hestia_submission_linked">Prepojené s transakciou</string>
+    <string name="hestia_submission_awaiting_link">Čaká na transakciu z banky</string>
+    <string name="hestia_submission_link_rejected">Vyberte inú transakciu alebo uložte účtenku bez nej.</string>
 </resources>

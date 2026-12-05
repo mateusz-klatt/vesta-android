@@ -33,4 +33,11 @@
     <string name="hestia_submission_paste">วางข้อความ</string>
     <string name="hestia_submission_draft_uncertain">อาจสร้างฉบับร่างไว้แล้ว โปรดตรวจสอบฉบับร่างใน Hestia ก่อนอ่านใบเสร็จอีกครั้ง</string>
     <string name="hestia_submission_items_mismatch">แก้ไขข้อความใบเสร็จให้ยอดรวมของรายการตรงกับยอดรวมทั้งหมด แล้วอ่านอีกครั้ง</string>
+    <string name="hestia_submission_bank_transaction">ธุรกรรมธนาคาร</string>
+    <string name="hestia_submission_dont_link">ไม่เชื่อมโยง</string>
+    <string name="hestia_submission_matches_stale">ร้านค้าหรือ NIP เปลี่ยนไปแล้ว รายการที่ตรงกันเหล่านี้จึงใช้ไม่ได้อีกต่อไป บันทึกโดยไม่เชื่อมโยง หรือกลับไปอ่านข้อความอีกครั้ง</string>
+    <string name="hestia_submission_no_matches">ยังไม่มีธุรกรรมที่ตรงกัน คุณสามารถบันทึกใบเสร็จโดยไม่มีธุรกรรมได้</string>
+    <string name="hestia_submission_linked">เชื่อมโยงกับธุรกรรมแล้ว</string>
+    <string name="hestia_submission_awaiting_link">กำลังรอธุรกรรมจากธนาคาร</string>
+    <string name="hestia_submission_link_rejected">เลือกธุรกรรมอื่นหรือบันทึกใบเสร็จโดยไม่มีธุรกรรม</string>
 </resources>

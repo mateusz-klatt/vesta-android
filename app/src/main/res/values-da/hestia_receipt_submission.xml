@@ -33,4 +33,11 @@
     <string name="hestia_submission_paste">Indsæt tekst</string>
     <string name="hestia_submission_draft_uncertain">Der findes muligvis allerede en kladde. Tjek dine kladder i Hestia, før du læser igen.</string>
     <string name="hestia_submission_items_mismatch">Ret kvitteringsteksten, så summen af varerne svarer til totalen, og læs den derefter igen.</string>
+    <string name="hestia_submission_bank_transaction">Banktransaktion</string>
+    <string name="hestia_submission_dont_link">Forbind ikke</string>
+    <string name="hestia_submission_matches_stale">Butikken eller NIP er ændret, så disse match gælder ikke længere. Gem uden link, eller gå tilbage og læs teksten igen.</string>
+    <string name="hestia_submission_no_matches">Der er endnu ingen matchende transaktion. Du kan gemme kvitteringen uden en.</string>
+    <string name="hestia_submission_linked">Knyttet til transaktion</string>
+    <string name="hestia_submission_awaiting_link">Venter på transaktionen fra banken</string>
+    <string name="hestia_submission_link_rejected">Vælg en anden transaktion, eller gem kvitteringen uden en.</string>
 </resources>

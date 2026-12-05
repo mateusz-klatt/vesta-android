@@ -33,4 +33,11 @@
     <string name="hestia_submission_paste">چسباندن متن</string>
     <string name="hestia_submission_draft_uncertain">ممکن است پیش‌نویس از قبل ایجاد شده باشد. پیش از خواندن دوباره، پیش‌نویس‌ها را در Hestia بررسی کنید.</string>
     <string name="hestia_submission_items_mismatch">متن رسید را طوری اصلاح کنید که مجموع مبالغ اقلام با مبلغ کل برابر شود، سپس آن را دوباره بخوانید.</string>
+    <string name="hestia_submission_bank_transaction">تراکنش بانکی</string>
+    <string name="hestia_submission_dont_link">پیوند ندهید</string>
+    <string name="hestia_submission_matches_stale">فروشگاه یا NIP تغییر کرده است، بنابراین این تطبیق‌ها دیگر معتبر نیستند. بدون پیوند ذخیره کنید یا برگردید و متن را دوباره بخوانید.</string>
+    <string name="hestia_submission_no_matches">هنوز تراکنش منطبقی وجود ندارد. می‌توانید رسید را بدون آن ذخیره کنید.</string>
+    <string name="hestia_submission_linked">به تراکنش پیوند داده شد</string>
+    <string name="hestia_submission_awaiting_link">در انتظار تراکنش بانکی</string>
+    <string name="hestia_submission_link_rejected">تراکنش دیگری انتخاب کنید یا رسید را بدون آن ذخیره کنید.</string>
 </resources>

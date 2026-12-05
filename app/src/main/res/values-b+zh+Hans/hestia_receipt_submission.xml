@@ -33,4 +33,11 @@
     <string name="hestia_submission_paste">粘贴文本</string>
     <string name="hestia_submission_draft_uncertain">草稿可能已创建。请先在 Hestia 中查看草稿，再重新读取收据。</string>
     <string name="hestia_submission_items_mismatch">请修正收据文本，使各项目金额之和等于总金额，然后重新读取。</string>
+    <string name="hestia_submission_bank_transaction">银行交易</string>
+    <string name="hestia_submission_dont_link">不关联</string>
+    <string name="hestia_submission_matches_stale">商店或 NIP 已更改，这些匹配结果不再适用。请保存为不关联，或返回并重新识别文本。</string>
+    <string name="hestia_submission_no_matches">暂时没有匹配的交易。你可以不关联交易而保存收据。</string>
+    <string name="hestia_submission_linked">已关联交易</string>
+    <string name="hestia_submission_awaiting_link">正在等待银行交易</string>
+    <string name="hestia_submission_link_rejected">选择其他交易，或不关联交易而保存收据。</string>
 </resources>

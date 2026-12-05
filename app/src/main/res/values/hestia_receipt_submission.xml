@@ -33,4 +33,11 @@
     <string name="hestia_submission_paste">Paste text</string>
     <string name="hestia_submission_draft_uncertain">A draft may already exist. Check your drafts in Hestia before reading again.</string>
     <string name="hestia_submission_items_mismatch">Fix the receipt text so the item totals add up to the total, then read it again.</string>
+    <string name="hestia_submission_bank_transaction">Bank transaction</string>
+    <string name="hestia_submission_dont_link">Don’t link</string>
+    <string name="hestia_submission_matches_stale">Shop or NIP changed, so these matches no longer apply. Save without a link, or go back and read the text again.</string>
+    <string name="hestia_submission_no_matches">No matching transaction yet. You can save the receipt without one.</string>
+    <string name="hestia_submission_linked">Linked to transaction</string>
+    <string name="hestia_submission_awaiting_link">Waiting for the bank transaction</string>
+    <string name="hestia_submission_link_rejected">Pick a different transaction or save the receipt without one.</string>
 </resources>

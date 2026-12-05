@@ -33,4 +33,11 @@
     <string name="hestia_submission_paste">Ielīmēt tekstu</string>
     <string name="hestia_submission_draft_uncertain">Melnraksts, iespējams, jau ir izveidots. Pirms čeka atkārtotas nolasīšanas pārbaudiet melnrakstus lietotnē Hestia.</string>
     <string name="hestia_submission_items_mismatch">Izlabojiet čeka tekstu tā, lai preču summu kopsumma atbilstu kopējai summai, un nolasiet to vēlreiz.</string>
+    <string name="hestia_submission_bank_transaction">Bankas darījums</string>
+    <string name="hestia_submission_dont_link">Nesaistīt</string>
+    <string name="hestia_submission_matches_stale">Veikals vai NIP ir mainīts, tāpēc šīs atbilstības vairs nav derīgas. Saglabājiet bez saites vai dodieties atpakaļ un vēlreiz nolasiet tekstu.</string>
+    <string name="hestia_submission_no_matches">Atbilstoša darījuma vēl nav. Čeku varat saglabāt bez tā.</string>
+    <string name="hestia_submission_linked">Saistīts ar darījumu</string>
+    <string name="hestia_submission_awaiting_link">Gaida bankas darījumu</string>
+    <string name="hestia_submission_link_rejected">Izvēlieties citu darījumu vai saglabājiet čeku bez tā.</string>
 </resources>

@@ -33,4 +33,11 @@
     <string name="hestia_submission_paste">Plak tekst</string>
     <string name="hestia_submission_draft_uncertain">Er bestaat mogelijk al een concept. Controleer je concepten in Hestia voordat je de bon opnieuw leest.</string>
     <string name="hestia_submission_items_mismatch">Corrigeer de bontekst zodat de bedragen van de artikelen overeenkomen met het totaal en lees de bon opnieuw.</string>
+    <string name="hestia_submission_bank_transaction">Banktransactie</string>
+    <string name="hestia_submission_dont_link">Niet koppelen</string>
+    <string name="hestia_submission_matches_stale">De winkel of het NIP is gewijzigd, dus deze overeenkomsten zijn niet meer geldig. Bewaar zonder koppeling of ga terug en lees de tekst opnieuw.</string>
+    <string name="hestia_submission_no_matches">Nog geen overeenkomende transactie. Je kunt de bon zonder transactie bewaren.</string>
+    <string name="hestia_submission_linked">Gekoppeld aan transactie</string>
+    <string name="hestia_submission_awaiting_link">Wacht op de banktransactie</string>
+    <string name="hestia_submission_link_rejected">Kies een andere transactie of bewaar de bon zonder transactie.</string>
 </resources>
