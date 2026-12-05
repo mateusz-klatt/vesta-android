@@ -169,7 +169,7 @@ class HestiaReceiptSubmissionScreenTest {
             draftExtras = KnownSource + "\"document_kind\":null,\"payment_evidence\":[{\"gateway_status\":\"paid\"}],",
         )
         compose.setContent {
-            MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store) {} }
+            MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = {}) }
         }
         compose.onNodeWithText("Read receipt").performClick()
         val list = compose.onNode(hasScrollToIndexAction())
