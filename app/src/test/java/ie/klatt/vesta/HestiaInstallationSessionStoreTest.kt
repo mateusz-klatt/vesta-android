@@ -119,6 +119,19 @@ class HestiaInstallationSessionStoreTest {
     }
 
     @Test
+    fun theStoredRecordReportsWhetherItHoldsABearer() = runTest {
+        val store = store()
+        assertFalse(store.holdsBearer(Bearer))
+        assertTrue(store.save(session()))
+
+        assertTrue(store.holdsBearer(Bearer))
+        assertFalse(store.holdsBearer(Bearer.dropLast(1) + "x"))
+        assertFalse(store.holdsBearer(Bearer + "x"))
+        file.writeBytes(sealRecord("[]".encodeToByteArray()))
+        assertFalse(store.holdsBearer(Bearer))
+    }
+
+    @Test
     fun restoresTheEncryptedBindingAfterStoreRecreation() = runTest {
         val store = store()
         assertEquals(HestiaInstallationSessionRead.Missing, store.read())

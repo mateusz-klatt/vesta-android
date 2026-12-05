@@ -2,6 +2,7 @@ package ie.klatt.vesta
 
 import androidx.annotation.MainThread
 import androidx.annotation.StringRes
+import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -89,6 +90,9 @@ internal class HestiaConnectionViewModel(
     private var signingOutSession: HestiaSession? = null
     // Read under the session store's lock on the IO dispatcher.
     @Volatile private var generation = 0L
+
+    /** Test hook: runs once a failed or superseded sign-in has rolled back and, if needed, logged out. */
+    @VisibleForTesting internal var afterRollback: () -> Unit = {}
 
     // The write of a sign-in that has saved, or is saving, but is not applied yet.
     @Volatile private var savingWrite: String? = null
@@ -289,10 +293,17 @@ internal class HestiaConnectionViewModel(
             outcome.copy(sessionWillNotPersist = !saveInstallation(candidate, revision, writeId))
         } catch (failure: Exception) {
             // A superseded login may return a token. Send logout only to its original server, and roll back only
-            // the record this attempt wrote, never a newer sign-in that happens to hold the same bearer.
+            // the record this attempt wrote, never a newer sign-in that happens to hold the same bearer. If the
+            // installed session or the stored record holds this bearer, logging it out would sign that one out too.
             requests.launch {
-                installationChanges.withLock { installationSessions?.clearIfWritten(writeId) }
-                revokeInstallation(candidate)
+                val stored = installationChanges.withLock {
+                    val store = installationSessions
+                    store?.clearIfWritten(writeId)
+                    store?.holdsBearer(candidate.bearerToken) == true
+                }
+                val installed = session?.let { sameBearer(it.bearerToken, candidate.bearerToken) } == true
+                if (!stored && !installed) revokeInstallation(candidate)
+                afterRollback()
             }
             throw failure
         }

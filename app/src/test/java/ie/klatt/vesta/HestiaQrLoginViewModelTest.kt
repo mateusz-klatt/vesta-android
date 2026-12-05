@@ -317,9 +317,50 @@ class HestiaQrLoginViewModelTest {
     }
 
     @Test
-    fun aCancelledSignInDoesNotRollBackANewerSignInWithTheSameBearer() = runTest {
+    fun aCancelledSignInNeitherRollsBackNorLogsOutANewerSignInWithTheSameBearer() = runTest {
         val storage = HestiaInstallationSessionStore(folder.newFolder(), SessionKeys())
+        val model = racingSignIns(newerBearer = Bearer, storage)
+
+        // Same account and bearer: the newer sign-in wrote the record and holds the bearer, so the older
+        // attempt leaves the record and sends no logout that would sign the newer session out on the server.
+        assertTrue(requests.none { it.path == "/api/logout" })
+        val saved = storage.read() as HestiaInstallationSessionRead.Found
+        assertEquals(Bearer, saved.session.bearerToken)
+        assertEquals(HestiaConnectionPage.Home(Target, Owner, HestiaHomeSummary(2, 1, 1, "home")), model.ui.value.page)
+    }
+
+    @Test
+    fun aCancelledSignInKeepsTheBearerOfTheInstalledSessionWithoutAStore() = runTest {
+        val model = racingSignIns(newerBearer = Bearer, storage = null)
+
+        assertTrue(requests.none { it.path == "/api/logout" })
+        assertEquals(HestiaConnectionPage.Home(Target, Owner, HestiaHomeSummary(2, 1, 1, "home")), model.ui.value.page)
+    }
+
+    @Test
+    fun aCancelledSignInWithADifferentBearerIsStillLoggedOut() = runTest {
+        val storage = HestiaInstallationSessionStore(folder.newFolder(), SessionKeys())
+        val model = racingSignIns(newerBearer = NewerBearer, storage)
+
+        val logout = requests.single { it.path == "/api/logout" }
+        assertEquals(Target, logout.origin)
+        assertEquals(Bearer, logout.bearerToken)
+        val saved = storage.read() as HestiaInstallationSessionRead.Found
+        assertEquals(NewerBearer, saved.session.bearerToken)
+        assertEquals(HestiaConnectionPage.Home(Target, Owner, HestiaHomeSummary(2, 1, 1, "home")), model.ui.value.page)
+    }
+
+    /** Signs in twice; the first attempt is superseded, the second wins, and then the first attempt fails. */
+    private suspend fun TestScope.racingSignIns(
+        newerBearer: String,
+        storage: HestiaInstallationSessionStore?,
+    ): HestiaConnectionViewModel {
         serve(Target)
+        var redeems = 0
+        routes["/api/auth/qr-redeem"] = {
+            val token = if (++redeems == 1) Bearer else newerBearer
+            HestiaResponse(200, """{"ok":true,"user":"owner","token":"$token"}""")
+        }
         val firstVerification = CompletableDeferred<Unit>()
         var verifications = 0
         // The first attempt is stuck in a verification that ignores cancellation, like a blocking socket read.
@@ -327,12 +368,10 @@ class HestiaQrLoginViewModelTest {
             if (++verifications == 1) withContext(NonCancellable) { firstVerification.await() }
             identity()
         }
-        val loggedOut = CompletableDeferred<Unit>()
-        routes["/api/logout"] = {
-            loggedOut.complete(Unit)
-            HestiaResponse(200, """{"ok":true}""")
-        }
+        routes["/api/logout"] = { HestiaResponse(200, """{"ok":true}""") }
         val model = HestiaConnectionViewModel(api(), backgroundScope, installationSessions = storage)
+        val rolledBack = CompletableDeferred<Unit>()
+        model.afterRollback = { rolledBack.complete(Unit) }
         model.ui.first { !it.isBusy }
         model.receiveQrScan(scan(Target))
         model.confirmQrLogin()
@@ -344,13 +383,9 @@ class HestiaQrLoginViewModelTest {
         model.confirmQrLogin()
         model.ui.first { it.page is HestiaConnectionPage.Home }
         firstVerification.complete(Unit)
-        loggedOut.await()
+        rolledBack.await()
         runCurrent()
-
-        // Same account and bearer, but the newer sign-in wrote the record, so the rollback leaves it alone.
-        val saved = storage.read() as HestiaInstallationSessionRead.Found
-        assertEquals(Bearer, saved.session.bearerToken)
-        assertEquals(HestiaConnectionPage.Home(Target, Owner, HestiaHomeSummary(2, 1, 1, "home")), model.ui.value.page)
+        return model
     }
 
     @Test
@@ -486,6 +521,7 @@ class HestiaQrLoginViewModelTest {
 
     private companion object {
         const val Bearer = "fake-qr-session-token"
+        const val NewerBearer = "fake-qr-session-token-newer"
         const val FakeCode = "AAAAAAAAAAAAAAAAAAA"
         val Target = requireNotNull(HestiaOrigin.parse("https://hestia.example"))
         val Saved = requireNotNull(HestiaOrigin.parse("https://hestia.example:8443"))

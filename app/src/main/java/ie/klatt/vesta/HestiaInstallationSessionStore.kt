@@ -6,6 +6,7 @@ import android.security.keystore.KeyExpiredException
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
+import androidx.annotation.VisibleForTesting
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -21,6 +22,7 @@ import java.security.GeneralSecurityException
 import java.security.InvalidKeyException
 import java.security.KeyStore
 import java.security.KeyStoreException
+import java.security.MessageDigest
 import java.security.ProviderException
 import java.security.UnrecoverableKeyException
 import java.util.UUID
@@ -75,8 +77,9 @@ internal class HestiaInstallationSessionStore(
         }
 
     /** Test hooks around the commit point of [save]: before its final check, and just after the atomic replace. */
-    internal var beforeCommit: () -> Unit = {}
-    internal var afterCommit: () -> Unit = {}
+    @VisibleForTesting internal var beforeCommit: () -> Unit = {}
+
+    @VisibleForTesting internal var afterCommit: () -> Unit = {}
 
     /**
      * [isCurrent] is checked under the commit lock together with the atomic replace. A caller that supersedes the
@@ -138,6 +141,11 @@ internal class HestiaInstallationSessionStore(
                 committedWrites.remove(file.path)
             }
         }
+    }
+
+    /** Whether the stored record holds [bearer], compared in constant time. An unreadable record holds none. */
+    suspend fun holdsBearer(bearer: String): Boolean = storageOperation(false) {
+        (readRecord() as? HestiaInstallationSessionRead.Found)?.session?.bearerToken?.let { sameBearer(it, bearer) } == true
     }
 
     /** Removes the record only if the save named [writeId] produced it. */
@@ -389,6 +397,10 @@ private fun Throwable.isUnusableInstallationKey(): Boolean = when (this) {
 private fun HestiaSession.canPersist(): Boolean =
     origin.address.length <= 2_048 && user.length <= 1_024 &&
         user.isNotBlank() && user.none(Char::isISOControl) && bearerToken.isHestiaBearerValue()
+
+/** Compares bearers in constant time for equal lengths, without logging or keeping either. */
+internal fun sameBearer(first: String, second: String): Boolean =
+    MessageDigest.isEqual(first.toByteArray(Charsets.UTF_8), second.toByteArray(Charsets.UTF_8))
 
 private fun HestiaSession.matches(expected: HestiaSession): Boolean =
     origin == expected.origin && user == expected.user && bearerToken == expected.bearerToken
