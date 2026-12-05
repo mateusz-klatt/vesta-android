@@ -6,6 +6,7 @@
     <string name="reading_receipt">正在读取收据…</string>
     <string name="recognized_text">识别出的文字</string>
     <string name="camera_unavailable">无法打开相机。</string>
+    <string name="receipt_camera_access_off">相机权限已关闭。请在“设置”中允许访问相机，以拍摄收据照片。</string>
     <string name="photo_picker_unavailable">无法打开照片选择器。</string>
     <string name="receipt_no_text">未找到可辨认的文字。请靠近一些，拍一张更清晰的照片。</string>
     <string name="receipt_unreadable">无法读取这张照片。请试试其他照片。</string>

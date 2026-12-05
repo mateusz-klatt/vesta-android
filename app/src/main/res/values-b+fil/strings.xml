@@ -6,6 +6,7 @@
     <string name="reading_receipt">Binabasa ang resibo…</string>
     <string name="recognized_text">Nabasang teksto</string>
     <string name="camera_unavailable">Hindi mabuksan ang camera.</string>
+    <string name="receipt_camera_access_off">Naka-off ang access sa camera. Payagan ito sa Mga Setting para kumuha ng litrato ng resibo.</string>
     <string name="photo_picker_unavailable">Hindi mabuksan ang tagapili ng litrato.</string>
     <string name="receipt_no_text">Walang mahanap na nababasang teksto. Subukan ang mas malinaw na litratong kuha nang mas malapitan.</string>
     <string name="receipt_unreadable">Hindi mabasa ang litratong ito. Subukan ang ibang litrato.</string>

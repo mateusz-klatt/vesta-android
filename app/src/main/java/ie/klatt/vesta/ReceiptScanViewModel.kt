@@ -34,6 +34,7 @@ internal data class ReceiptScanUi(
     val trimmedSeams: List<Int> = emptyList(),
 ) {
     val isBusy: Boolean get() = isWaitingForPhoto || isReading
+    val offersCameraSettings: Boolean get() = message == R.string.receipt_camera_access_off
     val isStagingFull: Boolean get() = stagedPhotos?.let { ReceiptPhotoOrder(it).isFull } == true
 }
 
@@ -137,10 +138,24 @@ internal class ReceiptScanViewModel(
         return uri
     }
 
-    /** Binds the camera permission request about to be launched to the scan that asked for it. */
+    /**
+     * Binds the camera permission request about to be launched to the scan that asked for it. A new request
+     * replaces an earlier Settings hint while the user answers.
+     */
     fun requestCameraPermission() {
         cameraPermissionFor = active
         savedState[CameraPermissionOffline] = active === offline
+        clearCameraSettingsHint(active)
+    }
+
+    /** Camera access came back, for example from Settings: no scan still needs to point there. */
+    fun onCameraAccessRestored() {
+        clearCameraSettingsHint(offline)
+        submission?.let(::clearCameraSettingsHint)
+    }
+
+    private fun clearCameraSettingsHint(scan: Scan) {
+        if (scan.ui.offersCameraSettings) scan.ui = scan.ui.copy(message = null)
     }
 
     /**
@@ -163,9 +178,14 @@ internal class ReceiptScanViewModel(
         return requester != null && requester === active
     }
 
-    fun onCameraPermissionDenied() {
+    /**
+     * A denial the system will ask about again keeps the plain failure message. One without a rationale, which may
+     * be permanent or a dismissed prompt, points to Settings. Either way the next tap requests the permission again.
+     */
+    fun onCameraPermissionDenied(withoutRationale: Boolean) {
         if (ui.isBusy || camera != null) return
-        active.ui = active.ui.copy(message = R.string.camera_unavailable)
+        val message = if (withoutRationale) R.string.receipt_camera_access_off else R.string.camera_unavailable
+        active.ui = active.ui.copy(message = message)
     }
 
     fun onCameraUnavailable() {

@@ -10,6 +10,7 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -31,6 +32,52 @@ class ReceiptScanViewModelTest {
     fun prepareCaptureProvider() {
         // Refresh FileProvider's cached path when Robolectric supplies a new app cache directory.
         Robolectric.setupContentProvider(ReceiptCaptureProvider::class.java)
+    }
+
+    @Test
+    fun onlyADenialWithoutARationaleOffersSettingsAndACameraFailureKeepsThePlainMessage() {
+        val scan = ReceiptScanViewModel(application, SavedStateHandle()) { "Unused fixture" }
+
+        scan.onCameraPermissionDenied(withoutRationale = false)
+        assertEquals(R.string.camera_unavailable, scan.ui.message)
+        assertFalse(scan.ui.offersCameraSettings)
+
+        scan.onCameraPermissionDenied(withoutRationale = true)
+        assertEquals(R.string.receipt_camera_access_off, scan.ui.message)
+        assertTrue(scan.ui.offersCameraSettings)
+
+        // A camera that fails after the permission was granted is not a Settings problem.
+        assertNotNull(scan.prepareCamera())
+        assertNull(scan.ui.message)
+        scan.onCameraUnavailable()
+        assertEquals(R.string.camera_unavailable, scan.ui.message)
+        assertFalse(scan.ui.offersCameraSettings)
+    }
+
+    @Test
+    fun aRequestResultPointsToSettingsOnlyWhenDeniedWithoutARationale() {
+        assertFalse(isDeniedWithoutRationale(granted = true, shouldShowRationale = false))
+        assertFalse(isDeniedWithoutRationale(granted = false, shouldShowRationale = true))
+        assertTrue(isDeniedWithoutRationale(granted = false, shouldShowRationale = false))
+    }
+
+    @Test
+    fun restoredCameraAccessAndANewRequestClearOnlyTheSettingsHint() {
+        val scan = ReceiptScanViewModel(application, SavedStateHandle()) { "Unused fixture" }
+        scan.onTextRecognized("Fixture line")
+        scan.onCameraPermissionDenied(withoutRationale = true)
+        scan.onCameraAccessRestored()
+        assertNull(scan.ui.message)
+        assertEquals("Fixture line", scan.ui.text)
+
+        scan.onCameraPermissionDenied(withoutRationale = false)
+        scan.onCameraAccessRestored()
+        assertEquals("Only the Settings hint is cleared", R.string.camera_unavailable, scan.ui.message)
+
+        scan.onCameraPermissionDenied(withoutRationale = true)
+        scan.requestCameraPermission()
+        assertNull(scan.ui.message)
+        assertEquals("Fixture line", scan.ui.text)
     }
 
     @Test

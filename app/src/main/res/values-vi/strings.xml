@@ -6,6 +6,7 @@
     <string name="reading_receipt">Đang đọc hóa đơn…</string>
     <string name="recognized_text">Văn bản nhận dạng được</string>
     <string name="camera_unavailable">Không mở được máy ảnh.</string>
+    <string name="receipt_camera_access_off">Quyền truy cập camera đang tắt. Hãy bật quyền trong Cài đặt để chụp ảnh hóa đơn.</string>
     <string name="photo_picker_unavailable">Không mở được trình chọn ảnh.</string>
     <string name="receipt_no_text">Không tìm thấy văn bản đọc được. Hãy thử chụp gần hơn và rõ nét hơn.</string>
     <string name="receipt_unreadable">Không đọc được ảnh này. Hãy thử ảnh khác.</string>

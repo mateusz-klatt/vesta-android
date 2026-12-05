@@ -6,6 +6,7 @@
     <string name="reading_receipt">Odczytuję paragon…</string>
     <string name="recognized_text">Odczytany tekst</string>
     <string name="camera_unavailable">Nie udało się otworzyć aparatu.</string>
+    <string name="receipt_camera_access_off">Dostęp do aparatu jest wyłączony. Włącz go w Ustawieniach, aby zrobić zdjęcie paragonu.</string>
     <string name="photo_picker_unavailable">Nie udało się otworzyć wyboru zdjęć.</string>
     <string name="receipt_no_text">Nie udało się znaleźć czytelnego tekstu. Zrób ostrzejsze zdjęcie z bliższej odległości.</string>
     <string name="receipt_unreadable">Nie udało się odczytać tego zdjęcia. Spróbuj z innym.</string>

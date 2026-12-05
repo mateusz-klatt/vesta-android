@@ -6,6 +6,7 @@
     <string name="reading_receipt">קורא את הקבלה…</string>
     <string name="recognized_text">טקסט שזוהה</string>
     <string name="camera_unavailable">לא ניתן היה לפתוח את המצלמה.</string>
+    <string name="receipt_camera_access_off">הגישה למצלמה כבויה. יש לאפשר אותה בהגדרות כדי לצלם קבלה.</string>
     <string name="photo_picker_unavailable">לא ניתן היה לפתוח את בורר התמונות.</string>
     <string name="receipt_no_text">לא נמצא טקסט קריא. נסה צילום חד יותר ומקרוב.</string>
     <string name="receipt_unreadable">לא ניתן היה לקרוא את התמונה הזאת. נסה תמונה אחרת.</string>

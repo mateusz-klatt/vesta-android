@@ -6,6 +6,7 @@
     <string name="reading_receipt">영수증 읽는 중…</string>
     <string name="recognized_text">인식된 텍스트</string>
     <string name="camera_unavailable">카메라를 열 수 없습니다.</string>
+    <string name="receipt_camera_access_off">카메라 접근이 꺼져 있습니다. 영수증 사진을 찍으려면 설정에서 접근을 허용하세요.</string>
     <string name="photo_picker_unavailable">사진 선택기를 열 수 없습니다.</string>
     <string name="receipt_no_text">읽을 수 있는 글자가 없습니다. 더 가까이에서 선명하게 찍어 보세요.</string>
     <string name="receipt_unreadable">이 사진을 읽을 수 없습니다. 다른 사진을 사용해 보세요.</string>

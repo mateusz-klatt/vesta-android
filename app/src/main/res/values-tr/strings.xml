@@ -6,6 +6,7 @@
     <string name="reading_receipt">Fiş okunuyor…</string>
     <string name="recognized_text">Tanınan metin</string>
     <string name="camera_unavailable">Kamera açılamadı.</string>
+    <string name="receipt_camera_access_off">Kamera erişimi kapalı. Fiş fotoğrafı çekmek için Ayarlar’dan erişime izin verin.</string>
     <string name="photo_picker_unavailable">Fotoğraf seçici açılamadı.</string>
     <string name="receipt_no_text">Okunabilir metin bulunamadı. Daha yakından ve daha net bir fotoğraf çekmeyi deneyin.</string>
     <string name="receipt_unreadable">Bu fotoğraf okunamadı. Başka bir fotoğraf deneyin.</string>

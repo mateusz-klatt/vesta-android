@@ -6,6 +6,7 @@
     <string name="reading_receipt">กำลังอ่านใบเสร็จ…</string>
     <string name="recognized_text">ข้อความที่อ่านได้</string>
     <string name="camera_unavailable">เปิดกล้องไม่ได้</string>
+    <string name="receipt_camera_access_off">ยังไม่ได้อนุญาตให้ใช้กล้อง เปิดสิทธิ์ในการตั้งค่าเพื่อถ่ายรูปใบเสร็จ</string>
     <string name="photo_picker_unavailable">เปิดตัวเลือกรูปภาพไม่ได้</string>
     <string name="receipt_no_text">ไม่พบข้อความที่อ่านได้ ลองถ่ายรูปให้ชัดขึ้นและเข้าใกล้ใบเสร็จมากขึ้น</string>
     <string name="receipt_unreadable">อ่านรูปนี้ไม่ได้ ลองใช้รูปอื่น</string>

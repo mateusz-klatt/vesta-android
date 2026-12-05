@@ -6,6 +6,7 @@
     <string name="reading_receipt">An admháil á léamh…</string>
     <string name="recognized_text">Téacs a aithníodh</string>
     <string name="camera_unavailable">Níorbh fhéidir an ceamara a oscailt.</string>
+    <string name="receipt_camera_access_off">Tá rochtain ar an gceamara múchta. Ceadaigh rochtain sna Socruithe chun grianghraf den admháil a ghlacadh.</string>
     <string name="photo_picker_unavailable">Níorbh fhéidir an roghnóir grianghraf a oscailt.</string>
     <string name="receipt_no_text">Níor aimsíodh téacs soléite. Bain triail as grianghraf níos géire a tógadh níos gaire.</string>
     <string name="receipt_unreadable">Níorbh fhéidir an grianghraf seo a léamh. Bain triail as ceann eile.</string>

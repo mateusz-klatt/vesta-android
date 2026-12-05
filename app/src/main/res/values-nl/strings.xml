@@ -6,6 +6,7 @@
     <string name="reading_receipt">Bon wordt gelezen…</string>
     <string name="recognized_text">Herkende tekst</string>
     <string name="camera_unavailable">De camera kon niet worden geopend.</string>
+    <string name="receipt_camera_access_off">Cameratoegang is uitgeschakeld. Geef toegang in Instellingen om een foto van een bon te maken.</string>
     <string name="photo_picker_unavailable">De fotokiezer kon niet worden geopend.</string>
     <string name="receipt_no_text">Geen leesbare tekst. Probeer van dichterbij een scherpere foto te maken.</string>
     <string name="receipt_unreadable">Deze foto kon niet worden gelezen. Probeer een andere.</string>

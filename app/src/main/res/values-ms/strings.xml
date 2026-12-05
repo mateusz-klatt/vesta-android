@@ -6,6 +6,7 @@
     <string name="reading_receipt">Sedang membaca resit…</string>
     <string name="recognized_text">Teks yang dikenal pasti</string>
     <string name="camera_unavailable">Kamera tidak dapat dibuka.</string>
+    <string name="receipt_camera_access_off">Akses kamera dimatikan. Benarkan akses dalam Tetapan untuk mengambil foto resit.</string>
     <string name="photo_picker_unavailable">Pemilih foto tidak dapat dibuka.</string>
     <string name="receipt_no_text">Tiada teks yang boleh dibaca. Cuba ambil foto yang lebih jelas dari jarak yang lebih dekat.</string>
     <string name="receipt_unreadable">Foto ini tidak dapat dibaca. Cuba foto lain.</string>
