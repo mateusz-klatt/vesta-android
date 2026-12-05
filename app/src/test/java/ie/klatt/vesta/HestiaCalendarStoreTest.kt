@@ -245,6 +245,36 @@ class HestiaCalendarStoreTest {
         assertTrue(fixture.store.ui.value.isAvailable)
     }
 
+    @Test
+    fun transientProbeFailuresKeepTheLastKnownAvailabilityButForbiddenHidesCalendar() = runTest {
+        var failure: HestiaFailureKind? = null
+        val fixture = Fixture(backgroundScope, capabilities = {
+            failure?.let { throw HestiaFailure(it) } ?: Allowed
+        })
+        fixture.bind()
+        runCurrent()
+        assertTrue(fixture.store.ui.value.isAvailable)
+
+        for (kind in listOf(HestiaFailureKind.Network, HestiaFailureKind.InvalidResponse)) {
+            failure = kind
+            fixture.store.refreshAvailability()
+            runCurrent()
+            assertTrue(fixture.store.ui.value.isAvailable)
+        }
+        assertTrue(fixture.denials.isEmpty())
+
+        failure = HestiaFailureKind.Forbidden
+        fixture.store.refreshAvailability()
+        runCurrent()
+        assertEquals(HestiaCalendarState(), fixture.store.ui.value)
+
+        failure = HestiaFailureKind.Network
+        fixture.store.refreshAvailability()
+        runCurrent()
+        assertFalse(fixture.store.ui.value.isAvailable)
+        assertEquals(5, fixture.requests.count { it.path == CapabilitiesPath })
+    }
+
     private class Fixture(
         scope: CoroutineScope,
         features: suspend (HestiaRequest) -> HestiaResponse = { Features },

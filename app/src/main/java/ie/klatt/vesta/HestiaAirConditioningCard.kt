@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
@@ -24,6 +26,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -69,11 +73,24 @@ internal fun HestiaAirConditioningCard(
                     modifier = Modifier.weight(1f).semantics { heading() },
                     style = MaterialTheme.typography.titleMedium,
                 )
-                Text(
-                    airConditioningPictogram(reported, scale, locale),
-                    modifier = Modifier.semantics { contentDescription = status },
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                val pictogram = airConditioningPictogram(reported, scale, locale)
+                if (pictogram == null) {
+                    // A vector icon: U+23FB has no glyph in some device fonts and renders as tofu.
+                    // Sized like the body text the other pictograms are drawn in.
+                    val iconSize = with(LocalDensity.current) { MaterialTheme.typography.bodyLarge.fontSize.toDp() }
+                    Icon(
+                        painterResource(R.drawable.ic_air_conditioning_power_off),
+                        contentDescription = status,
+                        modifier = Modifier.size(iconSize),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Text(
+                        pictogram,
+                        modifier = Modifier.semantics { contentDescription = status },
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 modes.forEachIndexed { index, option ->
@@ -151,9 +168,10 @@ internal fun airConditioningTint(index: Int, lastIndex: Int): Color {
     return Color.hsv(hue = (1 - fraction) * MaxTintHue, saturation = 0.8f, value = 0.9f)
 }
 
+/** The status pictogram, or null when the A/C is off and the power-off icon is shown instead. */
 @Composable
-private fun airConditioningPictogram(state: HestiaAirConditioningState?, scale: TemperatureScale, locale: java.util.Locale): String {
-    if (state == null || !state.power) return PowerOffPictogram
+private fun airConditioningPictogram(state: HestiaAirConditioningState?, scale: TemperatureScale, locale: java.util.Locale): String? {
+    if (state == null || !state.power) return null
     val icon = ModePictograms[state.mode] ?: ModePictograms.getValue("cool")
     return state.celsius?.let { "$icon ${formatTemperature(it.toDouble(), scale, locale)}" } ?: icon
 }
@@ -181,5 +199,4 @@ private fun airConditioningModeLabel(mode: String): String = when (mode) {
 }
 
 private const val MaxTintHue = 216f
-private const val PowerOffPictogram = "⏻"
 private val ModePictograms = mapOf("cool" to "❄️", "heat" to "🔥", "auto" to "🔄", "dry" to "💧", "fan" to "🌀")

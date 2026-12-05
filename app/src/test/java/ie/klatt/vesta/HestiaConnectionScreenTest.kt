@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -277,6 +278,54 @@ class HestiaConnectionScreenTest {
         node(R.string.hestia_refresh_home).performClick()
         compose.onNodeWithText("Desk light").assertDoesNotExist()
         compose.onNodeWithText("Window light").assertIsDisplayed()
+    }
+
+    @Test
+    fun failedRefreshShowsAnErrorCardAboveTheKeptContentAndKeepsCalendar() {
+        var serverDown = false
+        var failedProbes = 0
+        showScreen(
+            features = HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","calendar_instances"]}"""),
+        ) { request ->
+            if (serverDown) {
+                if (request.path == "/api/me/capabilities") failedProbes++
+                throw HestiaFailure(HestiaFailureKind.Network)
+            }
+            when (request.path) {
+                "/api/whoami" -> HestiaResponse(200, """{"user":null,"role":null}""")
+                "/api/discovery" -> HestiaResponse(200, """
+                    {"summary":{"total":1,"confirmed":1,"unknown":0},
+                     "devices":{"7":{"room":"Study","name":"Desk light"}}}
+                """.trimIndent())
+                "/api/me/capabilities" -> HestiaResponse(200, """{"user":null,"installation_permissions":[]}""")
+                else -> error("Unexpected route ${request.path}")
+            }
+        }
+
+        enterServer()
+        node(R.string.hestia_connect).performClick()
+        compose.onNodeWithText("Desk light").assertIsDisplayed()
+        action(R.string.hestia_calendar_open).assertIsDisplayed()
+        node(R.string.hestia_network_unavailable).assertDoesNotExist()
+
+        compose.runOnIdle { serverDown = true }
+        node(R.string.hestia_refresh_home).performClick()
+
+        val error = node(R.string.hestia_network_unavailable).assertIsDisplayed()
+        val address = compose.onNodeWithText(Server).assertIsDisplayed()
+        assertTrue(error.getBoundsInRoot().bottom <= address.getBoundsInRoot().top)
+        compose.onNodeWithText("Desk light").assertIsDisplayed()
+        node(R.string.hestia_device_total, 1).assertIsDisplayed()
+        action(R.string.hestia_calendar_open).assertIsDisplayed()
+        compose.runOnIdle {
+            assertTrue(failedProbes > 0)
+            assertEquals(2, requests.count { it.path == "/api/discovery" })
+        }
+
+        compose.runOnIdle { serverDown = false }
+        node(R.string.hestia_refresh_home).performClick()
+        node(R.string.hestia_network_unavailable).assertDoesNotExist()
+        action(R.string.hestia_calendar_open).assertIsDisplayed()
     }
 
     @Test

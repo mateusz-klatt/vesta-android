@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -54,8 +56,7 @@ class HestiaAirConditioningCardTest {
     fun changingModeKeepsAnAdvertisedSetpointOrFallsBackToTheFirst() {
         show(airConditioning(state = HestiaAirConditioningState(power = false, mode = "cool", celsius = null)))
 
-        compose.onNodeWithText("⏻").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Off").assertIsDisplayed()
+        assertPowerOffIcon()
         compose.onNodeWithText("Cool").assertIsSelected()
         compose.onNodeWithText("18°").assertIsDisplayed()
 
@@ -99,7 +100,7 @@ class HestiaAirConditioningCardTest {
     fun readOnlyCardShowsStateButDisablesEveryControl() {
         show(airConditioning(state = null), enabled = false)
 
-        compose.onNodeWithText("⏻").assertIsDisplayed()
+        assertPowerOffIcon()
         compose.onNodeWithText("Auto").assertIsSelected().assertIsNotEnabled()
         compose.onNodeWithText("Cool").assertIsNotEnabled()
         compose.onNodeWithText("Set").assertIsNotEnabled()
@@ -149,6 +150,13 @@ class HestiaAirConditioningCardTest {
         assertTrue(warm.red > warm.blue)
         assertEquals(cold, airConditioningTint(0, 0))
         assertEquals(warm, airConditioningTint(9, 4))
+    }
+
+    private fun assertPowerOffIcon() {
+        // The power-off state is a vector icon described as "Off", not the U+23FB glyph some fonts lack.
+        compose.onNode(hasContentDescription("Off") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Image))
+            .assertIsDisplayed()
+        compose.onNodeWithText("\u23FB").assertDoesNotExist()
     }
 
     private fun show(

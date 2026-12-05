@@ -55,11 +55,15 @@ internal class HestiaCalendarStore(
                 api.isAvailable(current.origin, current.identity, current.session)
             } catch (failure: HestiaFailure) {
                 currentCoroutineContext().ensureActive()
-                if (failure.kind == HestiaFailureKind.Unauthorized) {
-                    expire(current)
-                    return@launch
+                when (failure.kind) {
+                    HestiaFailureKind.Unauthorized -> {
+                        expire(current)
+                        return@launch
+                    }
+                    HestiaFailureKind.Forbidden -> false
+                    // A transient probe failure keeps the last known availability instead of hiding Calendar.
+                    else -> return@launch
                 }
-                false
             }
             currentCoroutineContext().ensureActive()
             if (available) {
