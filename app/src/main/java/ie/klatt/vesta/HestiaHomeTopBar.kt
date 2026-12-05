@@ -27,6 +27,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -60,14 +61,17 @@ internal fun homeToolbarItems(
 }
 
 private val ActionSize = 48.dp
-// TopAppBar start padding plus the title inset without a navigation icon; the end value is the
-// smallest trailing allowance at which an unwrapped title was observed not to ellipsize.
-private val TitleStartPadding = 16.dp
-private val ActionsEndPadding = 8.dp
+// Material3 TopAppBar chrome without a navigation icon: a 12dp title inset plus three 4dp paddings.
+// Each is rounded to pixels separately, exactly as the layout does, so fractional densities can't overfill.
+private val TitleInset = 12.dp
+private val BarPadding = 4.dp
+private const val BarPaddingCount = 3
+
+internal fun Density.homeBarChromePx(): Int = TitleInset.roundToPx() + BarPaddingCount * BarPadding.roundToPx()
 
 // Largest prefix of actions that fits; one slot is given to the overflow button only when something overflows.
-internal fun inlineActionCount(availableForActions: Dp, total: Int): Int {
-    val slots = (availableForActions.value / ActionSize.value).toInt().coerceAtLeast(0)
+internal fun inlineActionCount(availablePx: Int, actionPx: Int, total: Int): Int {
+    val slots = if (actionPx <= 0) 0 else (availablePx / actionPx).coerceAtLeast(0)
     return if (total <= slots) total else (slots - 1).coerceAtLeast(0)
 }
 
@@ -79,13 +83,16 @@ internal fun HestiaHomeTopBar(items: List<HomeToolbarItem>, modifier: Modifier =
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
     val insets = TopAppBarDefaults.windowInsets.asPaddingValues()
-    val titleWidth = remember(title, titleStyle, density, layoutDirection) {
-        with(density) { measurer.measure(title, titleStyle, maxLines = 1, softWrap = false).size.width.toDp() }
+    val titlePx = remember(title, titleStyle, density, layoutDirection) {
+        measurer.measure(title, titleStyle, maxLines = 1, softWrap = false).size.width
     }
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val horizontalInsets = insets.calculateStartPadding(layoutDirection) + insets.calculateEndPadding(layoutDirection)
-        val available = maxWidth - horizontalInsets - TitleStartPadding - titleWidth - ActionsEndPadding
-        val inline = inlineActionCount(available, items.size)
+        val inline = with(density) {
+            val insetsPx = insets.calculateStartPadding(layoutDirection).roundToPx() +
+                insets.calculateEndPadding(layoutDirection).roundToPx()
+            val available = constraints.maxWidth - insetsPx - homeBarChromePx() - titlePx
+            inlineActionCount(available, ActionSize.roundToPx(), items.size)
+        }
         TopAppBar(
             title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             actions = {

@@ -154,13 +154,25 @@ class HestiaHomeTopBarTest {
 
     @Test
     fun inlineActionCountKeepsTheLargestPrefixAndReservesTheOverflowSlot() {
-        assertEquals(5, inlineActionCount(240.dp, total = 5))
-        assertEquals(3, inlineActionCount(240.dp, total = 3))
-        assertEquals(3, inlineActionCount(192.dp, total = 5))
-        assertEquals(2, inlineActionCount(191.dp, total = 5))
-        assertEquals(0, inlineActionCount(40.dp, total = 5))
-        assertEquals(0, inlineActionCount((-10).dp, total = 5))
-        assertEquals(1, inlineActionCount(48.dp, total = 1))
+        assertEquals(5, inlineActionCount(240, actionPx = 48, total = 5))
+        assertEquals(3, inlineActionCount(240, actionPx = 48, total = 3))
+        assertEquals(3, inlineActionCount(192, actionPx = 48, total = 5))
+        assertEquals(2, inlineActionCount(191, actionPx = 48, total = 5))
+        assertEquals(0, inlineActionCount(40, actionPx = 48, total = 5))
+        assertEquals(0, inlineActionCount(-10, actionPx = 48, total = 5))
+        assertEquals(1, inlineActionCount(48, actionPx = 48, total = 1))
+        assertEquals(0, inlineActionCount(100, actionPx = 0, total = 5))
+    }
+
+    @Test
+    fun chromeIsRoundedPerElementAtFractionalDensity() {
+        // 420 dpi: 12dp -> 31.5 -> 32px, each 4dp -> 10.5 -> 11px; 32 + 3 * 11 = 65px (not round(28 * 2.625) = 74 or 63).
+        val density = Density(2.625f)
+        assertEquals(65, density.homeBarChromePx())
+        val actionPx = with(density) { 48.dp.roundToPx() } // 126
+        // Exactly five actions fit with zero slack; one pixel less must overflow (4 inline + overflow button).
+        assertEquals(5, inlineActionCount(5 * actionPx, actionPx, total = 5))
+        assertEquals(3, inlineActionCount(5 * actionPx - 1, actionPx, total = 5))
     }
 
     private data class Case(val tag: String, val fontScale: Float, val width: Int, val expectOverflow: Boolean = false)
