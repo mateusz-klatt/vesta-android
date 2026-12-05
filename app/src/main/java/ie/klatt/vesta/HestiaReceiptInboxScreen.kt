@@ -61,6 +61,8 @@ internal data class HestiaReceiptInboxSelection(
     val hasLinkChoice: Boolean = false,
     val saving: Boolean = false,
     val issue: HestiaReceiptInboxIssue? = null,
+    /** Whether the receipt is being read again after an issue, keeping what is shown until it succeeds. */
+    val reloading: Boolean = false,
 ) {
     private val currentDetail: HestiaReceiptInboxDetail? get() = detail?.takeIf { it.summary.id == summary.id }
 
@@ -72,7 +74,7 @@ internal data class HestiaReceiptInboxSelection(
     /** The detail a Save would confirm, or null while Save is not possible. */
     val saveable: HestiaReceiptInboxDetail?
         get() = currentDetail?.takeIf {
-            !saving && issue?.reopens != true && canEdit && !hasUnknownKind && (candidates.isEmpty() || hasLinkChoice) &&
+            !saving && !reloading && issue?.blocksSave != true && canEdit && !hasUnknownKind && (candidates.isEmpty() || hasLinkChoice) &&
                 it.confirmPlan is HestiaReceiptInboxConfirmPlan.Ready
         }
 
@@ -83,10 +85,14 @@ internal data class HestiaReceiptInboxSelection(
 }
 
 /**
- * A Save that did not go through. With [reopens], what Save would send is stale: Save waits
- * until the receipt is read again, which the issue offers.
+ * A Save that did not go through. [reopens] offers to read the receipt again. With [blocksSave],
+ * the receipt's version is stale, so Save waits until that read succeeds.
  */
-internal data class HestiaReceiptInboxIssue(@param:StringRes val message: Int, val reopens: Boolean = false)
+internal data class HestiaReceiptInboxIssue(
+    @param:StringRes val message: Int,
+    val reopens: Boolean = false,
+    val blocksSave: Boolean = false,
+)
 
 internal data class HestiaReceiptInboxUi(
     val content: HestiaReceiptInboxContent = HestiaReceiptInboxContent.Loading,
@@ -137,9 +143,7 @@ internal fun HestiaReceiptInboxScreen(
         } else {
             Box(contentModifier, contentAlignment = Alignment.Center) {
                 when {
-                    detail != null -> ReceiptInboxDetail(selected, detail, state.showsMatching, review) {
-                        onRetryDetail(selected.summary.id)
-                    }
+                    detail != null -> ReceiptInboxDetail(selected, detail, state.showsMatching, review)
                     selected.failure != null -> ReceiptInboxFailure(selected.failure) { onRetryDetail(selected.summary.id) }
                     else -> CircularProgressIndicator()
                 }
@@ -230,6 +234,7 @@ private fun ReceiptInboxRow(receipt: HestiaReceiptInboxSummary, enabled: Boolean
 internal class HestiaReceiptInboxReviewActions(
     val onSelectCandidate: (HestiaReceiptCandidate?) -> Unit,
     val onSave: () -> Unit,
+    val onReload: () -> Unit,
 )
 
 @Composable
@@ -238,7 +243,6 @@ private fun ReceiptInboxDetail(
     detail: HestiaReceiptInboxDetail,
     showsMatching: Boolean,
     review: HestiaReceiptInboxReviewActions,
-    onReopen: () -> Unit,
 ) {
     val listed = selection.summary
     val receipt = detail.summary
@@ -268,7 +272,7 @@ private fun ReceiptInboxDetail(
         }
         if (selection.canEdit) {
             receiptTransaction(selection, showsMatching, review.onSelectCandidate)
-            receiptSave(selection, detail.confirmPlan, review.onSave, onReopen)
+            receiptSave(selection, detail.confirmPlan, review.onSave, review.onReload)
         } else if (receipt.status.requiresWebReview ||
             (listed.status.requiresWebReview && receipt.status == HestiaReceiptInboxStatus.Imported)
         ) {
@@ -348,7 +352,7 @@ private fun LazyListScope.receiptSave(
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
                 if (issue.reopens) {
-                    TextButton(onClick = onReopen, enabled = !selection.saving) {
+                    TextButton(onClick = onReopen, enabled = !selection.saving && !selection.reloading) {
                         Text(stringResource(R.string.hestia_receipt_inbox_retry))
                     }
                 }

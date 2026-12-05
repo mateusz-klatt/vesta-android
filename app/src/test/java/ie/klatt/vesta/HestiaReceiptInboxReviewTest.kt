@@ -3,6 +3,7 @@ package ie.klatt.vesta
 import ie.klatt.vesta.ReceiptReviewFixtures.Candidates
 import ie.klatt.vesta.ReceiptReviewFixtures.ConfirmPath
 import ie.klatt.vesta.ReceiptReviewFixtures.ConflictingFx
+import ie.klatt.vesta.ReceiptReviewFixtures.DetailPath
 import ie.klatt.vesta.ReceiptReviewFixtures.DeviceBearer
 import ie.klatt.vesta.ReceiptReviewFixtures.EntryA
 import ie.klatt.vesta.ReceiptReviewFixtures.EntryB
@@ -314,7 +315,7 @@ class HestiaReceiptInboxReviewTest {
         harness.store.save()
         runCurrent()
         val refused = requireNotNull(harness.store.ui.value?.selection)
-        assertEquals(HestiaReceiptInboxIssue(R.string.hestia_submission_link_rejected), refused.issue)
+        assertEquals(HestiaReceiptInboxIssue(R.string.hestia_submission_link_rejected, reopens = true), refused.issue)
         assertTrue(refused.candidates.isEmpty())
         assertNull(refused.chosen)
         assertFalse(refused.saving)
@@ -342,14 +343,14 @@ class HestiaReceiptInboxReviewTest {
         harness.store.save()
         runCurrent()
         val conflicted = requireNotNull(harness.store.ui.value?.selection)
-        assertEquals(HestiaReceiptInboxIssue(R.string.hestia_submission_changed, reopens = true), conflicted.issue)
+        assertEquals(HestiaReceiptInboxIssue(R.string.hestia_submission_changed, true, blocksSave = true), conflicted.issue)
         assertFalse(conflicted.canSave)
         harness.store.save()
         runCurrent()
         assertEquals(1, routes.requests.count { it.path == ConfirmPath })
 
         // Try again reads the receipt again, so the next Save sends Hestia's current version.
-        harness.store.select(FirstId)
+        harness.store.reload()
         runCurrent()
         val reloaded = requireNotNull(harness.store.ui.value?.selection)
         assertNull(reloaded.issue)
@@ -359,6 +360,85 @@ class HestiaReceiptInboxReviewTest {
         val sent = routes.requests.filter { it.path == ConfirmPath }.map { json(requireNotNull(it.body)) as JsonObject }
         assertEquals(listOf(JsonPrimitive(3), JsonPrimitive(5)), sent.map { it["expected_version"] })
         assertNull(harness.store.ui.value?.selection)
+    }
+
+    @Test
+    fun aStaleLinkStillSavesAnotherChoiceWithTheSameVersion() = runTest {
+        val stale = HestiaResponse(409, """{"ok":false,"error":"budget_receipt_stale_source"}""")
+        for (pickOther in listOf(true, false)) {
+            val routes = Routes(detail = detailReply(), confirm = mutableListOf(stale, saved()))
+            val harness = Harness(this, routes)
+            val opened = harness.openFirst()
+            harness.store.selectCandidate(opened.candidates.first())
+            harness.store.save()
+            runCurrent()
+            val refused = requireNotNull(harness.store.ui.value?.selection)
+            assertTrue(requireNotNull(refused.issue).reopens)
+            assertFalse(refused.canSave)
+            harness.store.selectCandidate(if (pickOther) refused.candidates.single() else null)
+            assertTrue(requireNotNull(harness.store.ui.value?.selection).canSave)
+            harness.store.save()
+            runCurrent()
+            assertNull(harness.store.ui.value?.selection)
+            val sent = routes.requests.filter { it.path == ConfirmPath }.map { json(requireNotNull(it.body)) as JsonObject }
+            assertEquals(listOf(JsonPrimitive(3), JsonPrimitive(3)), sent.map { it["expected_version"] })
+            val link = sent.last()["link"]
+            if (pickOther) {
+                assertEquals(JsonPrimitive(EntryB), (link as JsonObject)["entry_reference"])
+            } else {
+                assertEquals(JsonNull, link)
+            }
+        }
+    }
+
+    @Test
+    fun aFailedReloadAfterAStaleLinkKeepsAnUnlinkedSave() = runTest {
+        val routes = Routes(
+            detailFirst = detailReply(),
+            detail = HestiaResponse(503, "{}"),
+            confirm = mutableListOf(HestiaResponse(409, """{"ok":false,"error":"budget_receipt_stale_source"}"""), saved()),
+        )
+        val harness = Harness(this, routes)
+        val opened = harness.openFirst()
+        harness.store.selectCandidate(opened.candidates.first())
+        harness.store.save()
+        runCurrent()
+        harness.store.reload()
+        assertTrue(harness.store.ui.value?.selection?.reloading == true)
+        harness.store.reload()
+        runCurrent()
+        val failed = requireNotNull(harness.store.ui.value?.selection)
+        assertFalse(failed.reloading)
+        assertEquals(HestiaReceiptInboxIssue(R.string.hestia_receipt_inbox_unavailable, reopens = true), failed.issue)
+        assertEquals(opened.candidates.drop(1), failed.candidates)
+        assertEquals(2, routes.requests.count { it.path == DetailPath })
+
+        harness.store.selectCandidate(null)
+        harness.store.save()
+        runCurrent()
+        assertNull(harness.store.ui.value?.selection)
+        val unlinked = json(requireNotNull(routes.requests.last().body)) as JsonObject
+        assertEquals(JsonNull, unlinked["link"])
+        assertEquals(JsonPrimitive(3), unlinked["expected_version"])
+
+        // Without a refusal there is nothing to reload, and a denied reload ends the session.
+        val idle = Harness(this, Routes(detail = detailReply()))
+        idle.openFirst()
+        idle.store.reload()
+        assertFalse(idle.store.ui.value?.selection?.reloading == true)
+        val denied = Harness(this, Routes(
+            detailFirst = detailReply(),
+            detail = HestiaResponse(401, "{}"),
+            confirm = mutableListOf(HestiaResponse(409, """{"ok":false,"error":"budget_receipt_conflict"}""")),
+        ))
+        denied.openFirst()
+        denied.store.selectCandidate(null)
+        denied.store.save()
+        runCurrent()
+        denied.store.reload()
+        runCurrent()
+        assertNull(denied.store.ui.value)
+        assertEquals(1, denied.denials)
     }
 
     @Test
@@ -398,7 +478,7 @@ class HestiaReceiptInboxReviewTest {
             """{"ok":false,"error":"budget_receipt_stale_source"}""" to
                 HestiaReceiptInboxIssue(R.string.hestia_receipt_inbox_match_changed, reopens = true),
             """{"ok":false,"error":"budget_receipt_conflict"}""" to
-                HestiaReceiptInboxIssue(R.string.hestia_submission_changed, reopens = true),
+                HestiaReceiptInboxIssue(R.string.hestia_submission_changed, reopens = true, blocksSave = true),
             """{"ok":false,"error":"budget_receipt_total_mismatch"}""" to
                 HestiaReceiptInboxIssue(R.string.hestia_submission_rejected),
         )
@@ -526,7 +606,7 @@ class HestiaReceiptInboxReviewTest {
     }
 
     @Test
-    fun candidateFxEvidenceIsReadConservatively() {
+    fun candidateFxEvidenceIsReadConservatively() = runTest {
         val fx = { value: JsonElement -> candidate(EntryA, fx = value) }
         fun decode(item: JsonObject) =
             HestiaReceiptCandidate.decodeAll(buildJsonObject { put("candidates", JsonArray(listOf(item))) }).singleOrNull()
@@ -549,6 +629,40 @@ class HestiaReceiptInboxReviewTest {
             )
             invalid.forEach { (key, value) -> assertNull(key, decode(fx(JsonObject(base + (key to value))))) }
         }
+        // A present nested part must be complete too.
+        val quote = buildJsonObject {
+            put("rate", "4.3120"); put("unit_currency", "EUR"); put("publication_date", "2030-04-03")
+            put("table_number", "065/A/NBP/2030"); put("estimated_amount", "43.12"); put("difference", "0.00")
+        }
+        val stated = buildJsonObject {
+            put("source", "bank_original"); put("rate", "4.31"); put("unit_currency", "EUR"); put("counter_currency", "PLN")
+        }
+        val fee = buildJsonObject { put("amount", "0.50"); put("currency", "PLN") }
+        val complete = Fx + mapOf("quote" to quote, "stated_rate" to stated, "explicit_fee" to fee)
+        assertNotNull(decode(fx(JsonObject(complete))))
+        val brokenParts = mapOf(
+            "quote" to listOf(JsonObject(emptyMap()), JsonObject(quote + ("publication_date" to JsonPrimitive("03.04.2030")))),
+            "stated_rate" to listOf(JsonObject(emptyMap()), JsonObject(stated + ("source" to JsonPrimitive("nbp")))),
+            "explicit_fee" to listOf(JsonObject(emptyMap()), JsonObject(fee + ("amount" to JsonPrimitive(0.5)))),
+        )
+        for ((key, broken) in brokenParts) {
+            broken.forEach { assertNull("$key $it", decode(fx(JsonObject(complete + (key to it))))) }
+        }
+        // Each inner field must be present and of its contract type.
+        for ((key, part) in listOf("quote" to quote, "stated_rate" to stated, "explicit_fee" to fee)) {
+            for (field in part.keys) {
+                val variants = listOf(JsonObject(part - field), JsonObject(part + (field to JsonPrimitive(1)))) +
+                    if (field == "table_number") emptyList() else listOf(JsonObject(part + (field to JsonPrimitive("x"))))
+                variants.forEach { assertNull("$key.$field", decode(fx(JsonObject(complete + (key to it))))) }
+            }
+        }
+        val partial = Harness(this, Routes(detail = detailReply(
+            candidates = listOf(candidate(EntryA, strength = "id", fx = JsonObject(complete + ("quote" to JsonObject(emptyMap()))))),
+        )))
+        val offered = partial.openFirst()
+        assertTrue(offered.candidates.isEmpty())
+        assertNull(offered.chosen)
+
         val dropped = listOf(
             fx(JsonPrimitive("malformed")),
             fx(JsonObject(Fx - "conflicting")),

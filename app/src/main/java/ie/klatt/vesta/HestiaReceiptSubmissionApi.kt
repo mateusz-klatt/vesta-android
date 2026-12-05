@@ -235,19 +235,45 @@ internal data class HestiaReceiptCandidateFx(
 ) {
     internal companion object {
         private val Sources = setOf("bank_original", "bank_remittance", "receipt_charged", "nbp")
-        private val OptionalParts = listOf("quote", "stated_rate", "explicit_fee")
+        private val StatedSources = setOf("bank_original", "bank_remittance", "receipt_charged")
+        private val CurrencyCode = Regex("[A-Z]{3}")
+
+        // The nullable parts are required keys too: each is null or a complete object.
+        private val Parts: Map<String, (JsonObject) -> Boolean> = mapOf(
+            "quote" to ::validQuote,
+            "stated_rate" to ::validStatedRate,
+            "explicit_fee" to ::validFee,
+        )
 
         /** Null when any field Hestia requires is missing or malformed, which drops the candidate. */
         fun decode(value: JsonElement): HestiaReceiptCandidateFx? {
             val fx = value as? JsonObject ?: return null
             val conflicting = fx["conflicting"].jsonBoolean() ?: return null
-            val source = (fx["source"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return null
-            val rate = (fx["implied_rate"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.toBigDecimalOrNull()
-            // The nullable parts are required keys too: each is an object or null.
-            if (rate == null || OptionalParts.any { fx[it] !is JsonObject && fx[it] != JsonNull }) return null
+            val source = fx.text("source") ?: return null
+            val partsValid = Parts.all { (key, valid) -> fx[key] == JsonNull || (fx[key] as? JsonObject)?.let(valid) == true }
+            if (!fx.isDecimal("implied_rate") || !partsValid) return null
             val breakdown = fx.receiptFx() ?: return null
             return HestiaReceiptCandidateFx(breakdown, conflicting, source in Sources)
         }
+
+        private fun validQuote(quote: JsonObject): Boolean =
+            quote.isDecimal("rate") && quote.isCurrency("unit_currency") && quote.isDate("publication_date") &&
+                quote.text("table_number") != null && quote.isDecimal("estimated_amount") && quote.isDecimal("difference")
+
+        private fun validStatedRate(rate: JsonObject): Boolean =
+            rate.text("source") in StatedSources && rate.isDecimal("rate") &&
+                rate.isCurrency("unit_currency") && rate.isCurrency("counter_currency")
+
+        private fun validFee(fee: JsonObject): Boolean = fee.isDecimal("amount") && fee.isCurrency("currency")
+
+        private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+        private fun JsonObject.isDecimal(key: String): Boolean = text(key)?.toBigDecimalOrNull() != null
+
+        private fun JsonObject.isCurrency(key: String): Boolean = text(key)?.let(CurrencyCode::matches) == true
+
+        private fun JsonObject.isDate(key: String): Boolean =
+            text(key)?.let { runCatching { LocalDate.parse(it) }.isSuccess } == true
     }
 }
 

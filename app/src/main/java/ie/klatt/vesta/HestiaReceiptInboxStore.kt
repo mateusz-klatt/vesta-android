@@ -110,6 +110,33 @@ internal class HestiaReceiptInboxStore(
         mutableUi.value = state.copy(selection = selected.copy(chosen = candidate, hasLinkChoice = true))
     }
 
+    /**
+     * Reads the receipt again after a refused Save. What is shown stays until the read succeeds, so a
+     * failed read never blocks a Save that was still possible.
+     */
+    fun reload() {
+        val opened = active?.takeIf(::isCurrent) ?: return
+        val state = mutableUi.value ?: return
+        val selected = state.selection?.takeIf { it.issue?.reopens == true && !it.saving && !it.reloading } ?: return
+        val id = selected.summary.id
+        detailJob?.cancel()
+        mutableUi.value = state.copy(selection = selected.copy(reloading = true))
+        detailJob = requests.launch {
+            try {
+                val detail = api.detail(opened.scope, id) { isCurrent(opened) && selected(id) }
+                val canMatch = canMatch(opened)
+                update(opened) { it.copy(showsMatching = canMatch) }
+                updateSelection(opened, id) { HestiaReceiptInboxSelection(it.summary).withDetail(detail, canMatch) }
+            } catch (failure: HestiaReceiptInboxFailure) {
+                if (!handleDenial(opened, failure)) {
+                    updateSelection(opened, id) {
+                        it.copy(reloading = false, issue = it.issue?.copy(message = failure.kind.toUi().message))
+                    }
+                }
+            }
+        }
+    }
+
     /** Saves the selected imported receipt as stored, with the chosen link or none. */
     fun save() {
         val opened = active?.takeIf(::isCurrent) ?: return
@@ -263,12 +290,15 @@ private fun preselectedCandidate(candidates: List<HestiaReceiptCandidate>): Hest
     return candidate.takeIf { it.strength in PreselectedStrengths || (it.strength == FxOnlyStrength && fx != null) }
 }
 
-/** A stale link or version needs a fresh read of the receipt before Save can send anything. */
+/** A stale version needs a fresh read of the receipt before Save can send anything. */
 private fun refusalIssue(kind: HestiaReceiptInboxFailureKind): HestiaReceiptInboxIssue = when (kind) {
-    HestiaReceiptInboxFailureKind.LinkTaken -> HestiaReceiptInboxIssue(R.string.hestia_submission_link_rejected)
+    // The bank evidence changed, not the receipt: another transaction or no link can still be saved.
+    HestiaReceiptInboxFailureKind.LinkTaken ->
+        HestiaReceiptInboxIssue(R.string.hestia_submission_link_rejected, reopens = true)
     HestiaReceiptInboxFailureKind.LinkStale ->
         HestiaReceiptInboxIssue(R.string.hestia_receipt_inbox_match_changed, reopens = true)
-    HestiaReceiptInboxFailureKind.Conflict -> HestiaReceiptInboxIssue(R.string.hestia_submission_changed, reopens = true)
+    HestiaReceiptInboxFailureKind.Conflict ->
+        HestiaReceiptInboxIssue(R.string.hestia_submission_changed, reopens = true, blocksSave = true)
     HestiaReceiptInboxFailureKind.Rejected -> HestiaReceiptInboxIssue(R.string.hestia_submission_rejected)
     else -> HestiaReceiptInboxIssue(kind.toUi().message)
 }

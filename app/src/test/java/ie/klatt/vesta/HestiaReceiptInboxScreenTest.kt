@@ -190,7 +190,7 @@ class HestiaReceiptInboxScreenTest {
                 state?.let {
                     HestiaReceiptInboxScreen(
                         it, store::select, store::open, store::select, store::backToInbox, store::close,
-                        HestiaReceiptInboxReviewActions(store::selectCandidate, store::save),
+                        HestiaReceiptInboxReviewActions(store::selectCandidate, store::save, store::reload),
                     )
                 }
             }
@@ -219,10 +219,11 @@ class HestiaReceiptInboxScreenTest {
         val editable = reviewSelection(listOf(candidate(EntryA, fx = ConflictingFx), candidate(EntryB, fx = Fx)))
         assertEquals(2, editable.candidates.size)
         val state = mutableStateOf(HestiaReceiptInboxUi(selection = editable, showsMatching = true))
-        var reopened: String? = null
+        var reloads = 0
+        val review = HestiaReceiptInboxReviewActions({}, {}) { reloads++ }
         compose.setContent {
             MaterialTheme {
-                HestiaReceiptInboxScreen(state.value, {}, {}, { reopened = it }, {}, {}, NoReview)
+                HestiaReceiptInboxScreen(state.value, {}, {}, {}, {}, {}, review)
             }
         }
 
@@ -265,11 +266,11 @@ class HestiaReceiptInboxScreenTest {
         show(reviewSelection().copy(issue = HestiaReceiptInboxIssue(R.string.hestia_submission_link_rejected)))
         compose.onNodeWithText("Pick a different transaction or save the receipt without one.").assertIsDisplayed()
         compose.onNodeWithText("Try again").assertDoesNotExist()
-        show(reviewSelection().copy(issue = HestiaReceiptInboxIssue(R.string.hestia_submission_changed, reopens = true)))
+        show(reviewSelection().copy(issue = HestiaReceiptInboxIssue(R.string.hestia_submission_changed, true, blocksSave = true)))
         compose.onNodeWithText("Receipt changed elsewhere").assertIsDisplayed()
         compose.onNodeWithText("Save receipt").assertIsNotEnabled()
         compose.onNodeWithText("Try again").performClick()
-        compose.runOnIdle { assertEquals(FirstId, reopened) }
+        compose.runOnIdle { assertEquals(1, reloads) }
         val imported = reviewSelection()
         val webOnly = HestiaReceiptInboxSelection(
             imported.summary.copy(status = HestiaReceiptInboxStatus.NeedsReview),
@@ -290,10 +291,16 @@ class HestiaReceiptInboxScreenTest {
             ),
         )
         compose.onNodeWithText("Try again").assertIsNotEnabled()
-        show(reviewSelection().copy(issue = HestiaReceiptInboxIssue(R.string.hestia_receipt_inbox_match_changed, true)))
+        val stale = reviewSelection().copy(issue = HestiaReceiptInboxIssue(R.string.hestia_receipt_inbox_match_changed, true))
+        show(stale.copy(reloading = true))
+        compose.onNodeWithText("Try again").assertIsNotEnabled()
+        compose.onNodeWithText("Save receipt").assertIsNotEnabled()
+        // A changed match still lets the owner save without a link.
+        show(stale)
         compose.onNodeWithText("This match changed. Open the receipt again to choose a transaction.").assertIsDisplayed()
+        compose.onNodeWithText("Save receipt").assertIsEnabled()
         compose.onNodeWithText("Try again").performClick()
-        compose.runOnIdle { assertEquals(FirstId, reopened) }
+        compose.runOnIdle { assertEquals(2, reloads) }
     }
 
     private fun reviewSelection(
@@ -324,7 +331,7 @@ class HestiaReceiptInboxScreenTest {
     private fun storedLine(kind: String = "item") =
         HestiaReceiptStoredLine(kind, "Fixture item", "1", "14.50", "0", "14.50", "A", null, null)
 
-    private val NoReview = HestiaReceiptInboxReviewActions({}, {})
+    private val NoReview = HestiaReceiptInboxReviewActions({}, {}, {})
 
     private val receipt = HestiaReceiptInboxSummary(
         id = "fixture-17",

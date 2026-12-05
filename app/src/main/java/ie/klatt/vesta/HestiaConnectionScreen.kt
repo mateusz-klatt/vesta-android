@@ -133,6 +133,7 @@ internal fun HestiaConnectionScreen(
                     review = HestiaReceiptInboxReviewActions(
                         onSelectCandidate = viewModel.receiptInbox::selectCandidate,
                         onSave = viewModel.receiptInbox::save,
+                        onReload = viewModel.receiptInbox::reload,
                     ),
                 )
                 return
