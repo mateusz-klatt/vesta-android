@@ -15,6 +15,8 @@ class NetworkSecurityConfigTest {
         assertTrue(certificateSources(root).all { it.second == "system" })
         assertEquals(0, root.getElementsByTagName("debug-overrides").length)
         assertTrue(cleartextValues(root).all { it == "false" })
+        // Android 17 permits loopback http by default, so release must deny it explicitly.
+        assertEquals(LOOPBACK, loopbackDomains(root, cleartext = "false"))
         val manifest = File("src/main/AndroidManifest.xml").readText()
         assertTrue(manifest.contains("android:networkSecurityConfig=\"@xml/network_security_config\""))
         assertTrue(manifest.contains("android:usesCleartextTraffic=\"false\""))
@@ -34,12 +36,21 @@ class NetworkSecurityConfigTest {
     fun debugConfigPermitsCleartextOnlyForLoopback() {
         val root = parse("src/debug/res/xml/network_security_config.xml")
         assertEquals("false", (root.getElementsByTagName("base-config").item(0) as Element).getAttribute("cleartextTrafficPermitted"))
-        val domainConfigs = root.getElementsByTagName("domain-config").elements()
-        domainConfigs.filter { it.getAttribute("cleartextTrafficPermitted") == "true" }.forEach { config ->
-            val domains = config.getElementsByTagName("domain").elements().map { it.textContent.trim() }
-            assertEquals(listOf("localhost", "127.0.0.1", "::1"), domains)
-            config.getElementsByTagName("domain").elements().forEach { assertEquals("false", it.getAttribute("includeSubdomains")) }
-        }
+        assertEquals(LOOPBACK, loopbackDomains(root, cleartext = "true"))
+    }
+
+    /** Domains of the single `<domain-config>` with the given cleartext setting; subdomains must be off. */
+    private fun loopbackDomains(root: Element, cleartext: String): List<String> {
+        val configs = root.getElementsByTagName("domain-config").elements()
+            .filter { it.getAttribute("cleartextTrafficPermitted") == cleartext }
+        assertEquals(1, configs.size)
+        val domains = configs.single().getElementsByTagName("domain").elements()
+        domains.forEach { assertEquals("false", it.getAttribute("includeSubdomains")) }
+        return domains.map { it.textContent.trim() }
+    }
+
+    private companion object {
+        val LOOPBACK = listOf("localhost", "127.0.0.1", "::1")
     }
 
     private fun parse(path: String): Element =
