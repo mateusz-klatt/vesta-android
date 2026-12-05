@@ -9,10 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.editableText
 import androidx.compose.ui.semantics.password
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.setSelection
-import androidx.compose.ui.semantics.textSelectionRange
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextRange
 
 /** The bullet that the platform password transformation shows for each hidden character. */
 internal const val SecretMaskCharacter = '•'
@@ -24,17 +21,20 @@ internal const val SecretMaskCharacter = '•'
  * text only on screen. It still reports the plaintext as its editable text, and
  * `AndroidComposeView` copies that value into `AccessibilityNodeInfo.text`, text-change
  * accessibility events and content capture, so any accessibility service or UI dump could read
- * the password as it was typed. [secretSemantics] replaces the editable text with one bullet per
- * code point, as drawn on screen, and keeps the platform `textPassword` behaviour: the node is a
- * password, and accessibility clients see only bullets. Autofill still receives the real value
- * through the field's own input text and fillable data.
+ * the password as it was typed. [secretSemantics] keeps the platform `textPassword` behaviour:
+ * the node is a password, and accessibility clients see only bullets. Autofill still receives the
+ * real value through the field's own input text and fillable data.
  *
- * Known limitation (accepted residual of #38): Compose builds `TYPE_VIEW_TEXT_CHANGED` by
- * comparing the old and new editable text one character at a time. With a uniform mask, an
- * insert or delete in the middle of the field is reported at the end of the field (the added and
- * removed counts are right), and a same-length replacement, such as replacing one character or
- * selecting all and retyping, sends no text-change event. `HestiaSecretTextFieldTest` pins this
- * behaviour, so a fix in Compose shows up as a test change.
+ * Known limitations:
+ * - Compose builds `TYPE_VIEW_TEXT_CHANGED` by comparing the old and new editable text one
+ *   character at a time. With a uniform mask, an insert or delete in the middle of the field is
+ *   reported at the end of the field (the added and removed counts are right), and a same-length
+ *   replacement, such as replacing one character or selecting all and retyping, sends no
+ *   text-change event. This is an accepted residual of #38. `HestiaSecretTextFieldTest` pins
+ *   it, so a fix in Compose shows up as a test change.
+ * - The mask has one bullet per UTF-16 unit, so that Compose's own selection, traversal and
+ *   editing offsets stay valid. A supplementary character, such as an emoji, therefore shows as
+ *   two mask positions to accessibility, and traversal may step inside it (#54).
  */
 @Composable
 internal fun HestiaSecretTextField(
@@ -48,59 +48,18 @@ internal fun HestiaSecretTextField(
         label = label,
         textObfuscationMode = TextObfuscationMode.Hidden,
         enabled = enabled,
-        modifier = modifier.secretSemantics(state, enabled),
+        modifier = modifier.secretSemantics(state.text.length),
     )
 }
 
 /**
- * Marks a secret field as a password and exposes only its mask to accessibility clients.
+ * Marks a secret field as a password and replaces its editable text with one bullet per UTF-16
+ * unit.
  *
- * The editable text, the selection range and the set-selection action all use mask offsets, one
- * per code point, so a surrogate pair is never split. Put it on the text field's own modifier:
- * these semantics then override the values the field reports. The field's label, text-entry,
- * paste and IME actions are unchanged.
+ * Put it on the text field's own modifier. Its semantics then override the editable text that the
+ * field reports. The field keeps its label, selection, actions and autofill data.
  */
-private fun Modifier.secretSemantics(state: TextFieldState, enabled: Boolean): Modifier {
-    val text = state.text.toString()
-    val selection = state.selection
-    return semantics {
-        password()
-        editableText = AnnotatedString(SecretMask.of(text))
-        textSelectionRange = TextRange(
-            SecretMask.maskOffset(text, selection.start),
-            SecretMask.maskOffset(text, selection.end),
-        )
-        setSelection { start, end, _ ->
-            // Accessibility traversal and ACTION_SET_SELECTION both use offsets into the mask.
-            val length = SecretMask.length(text)
-            if (!enabled || start !in 0..length || end !in 0..length) return@setSelection false
-            state.edit {
-                this.selection = TextRange(
-                    SecretMask.textOffset(text, start),
-                    SecretMask.textOffset(text, end),
-                )
-            }
-            true
-        }
-    }
-}
-
-/** Converts between offsets in a secret and offsets in its mask of one bullet per code point. */
-internal object SecretMask {
-    fun of(text: String): String = SecretMaskCharacter.toString().repeat(length(text))
-
-    fun length(text: String): Int = text.codePointCount(0, text.length)
-
-    /** The mask offset of a text offset. An offset inside a surrogate pair moves to its start. */
-    fun maskOffset(text: String, offset: Int): Int {
-        val bounded = offset.coerceIn(0, text.length)
-        val count = text.codePointCount(0, bounded)
-        val splitsPair = bounded in 1 until text.length &&
-            Character.isHighSurrogate(text[bounded - 1]) && Character.isLowSurrogate(text[bounded])
-        return if (splitsPair) count - 1 else count
-    }
-
-    /** The text offset of a mask offset. It always falls on a code point boundary. */
-    fun textOffset(text: String, offset: Int): Int =
-        text.offsetByCodePoints(0, offset.coerceIn(0, length(text)))
+private fun Modifier.secretSemantics(length: Int): Modifier = semantics {
+    password()
+    editableText = AnnotatedString(SecretMaskCharacter.toString().repeat(length))
 }

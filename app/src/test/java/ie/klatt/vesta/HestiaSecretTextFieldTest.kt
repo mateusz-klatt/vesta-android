@@ -2,16 +2,13 @@ package ie.klatt.vesta
 
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
-import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityRecord
-import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.placeCursorAtEnd
 import androidx.compose.material3.Text
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
@@ -23,8 +20,8 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.TextRange
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -75,72 +72,6 @@ class HestiaSecretTextFieldTest {
     }
 
     @Test
-    fun maskOffsetsKeepSurrogatePairsWhole() {
-        show()
-        val field = compose.onNode(hasSetTextAction())
-        // A synthetic secret with one emoji: 7 UTF-16 units, 6 code points.
-        field.performTextInput(EmojiSecret)
-        val node = field.fetchSemanticsNode()
-        assertEquals(mask(6), node.config[SemanticsProperties.EditableText].text)
-        assertEquals(TextRange(6), node.config[SemanticsProperties.TextSelectionRange])
-        listOf(SemanticsActions.SetText, SemanticsActions.InsertTextAtCursor, SemanticsActions.PasteText,
-            SemanticsActions.OnImeAction).forEach { field.assert(SemanticsMatcher.keyIsDefined(it)) }
-
-        compose.runOnIdle {
-            val provider = requireNotNull(view.accessibilityNodeProvider)
-            val info = requireNotNull(provider.createAccessibilityNodeInfo(node.id))
-            assertEquals(mask(6), info.text?.toString())
-            assertEquals(6, info.textSelectionEnd)
-
-            // Mask offset 3 is after the emoji, which is text offset 4.
-            assertTrue(provider.performAction(node.id, AccessibilityNodeInfo.ACTION_SET_SELECTION, selection(3, 3)))
-            assertEquals(TextRange(4), state.selection)
-            // Selecting the emoji's bullet selects the whole pair.
-            assertTrue(provider.performAction(node.id, AccessibilityNodeInfo.ACTION_SET_SELECTION, selection(2, 3)))
-            assertEquals(TextRange(2, 4), state.selection)
-            // Out-of-range mask offsets are refused.
-            assertFalse(provider.performAction(node.id, AccessibilityNodeInfo.ACTION_SET_SELECTION, selection(0, 7)))
-            assertEquals(TextRange(2, 4), state.selection)
-
-            assertTrue(provider.performAction(node.id, AccessibilityNodeInfo.ACTION_SET_SELECTION, selection(2, 2)))
-        }
-        // Character traversal steps over the emoji as one character.
-        compose.runOnIdle {
-            val provider = requireNotNull(view.accessibilityNodeProvider)
-            assertTrue(provider.performAction(node.id, AccessibilityNodeInfo.ACTION_NEXT_AT_MOVEMENT_GRANULARITY, characters()))
-            assertEquals(TextRange(4), state.selection)
-        }
-        compose.runOnIdle {
-            val provider = requireNotNull(view.accessibilityNodeProvider)
-            assertTrue(provider.performAction(node.id, AccessibilityNodeInfo.ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY, characters()))
-            assertEquals(TextRange(2), state.selection)
-        }
-        compose.onNode(hasSetTextAction()).assert(
-            SemanticsMatcher.expectValue(SemanticsProperties.TextSelectionRange, TextRange(2)),
-        )
-
-        // Typing at the accessibility cursor still inserts at a code point boundary.
-        compose.runOnIdle {
-            val provider = requireNotNull(view.accessibilityNodeProvider)
-            assertTrue(provider.performAction(node.id, AccessibilityNodeInfo.ACTION_SET_SELECTION, selection(3, 3)))
-        }
-        field.performTextInput("Z")
-        compose.runOnIdle { assertEquals("ab😀Zcd9", state.text.toString()) }
-        field.performTextReplacement("p4")
-        compose.runOnIdle { assertEquals("p4", state.text.toString()) }
-    }
-
-    @Test
-    fun maskOffsetsMapBetweenTextAndMask() {
-        assertEquals(mask(6), SecretMask.of(EmojiSecret))
-        assertEquals(listOf(0, 1, 2, 2, 3, 4, 5, 6), (0..7).map { SecretMask.maskOffset(EmojiSecret, it) })
-        assertEquals(listOf(0, 1, 2, 4, 5, 6, 7), (0..6).map { SecretMask.textOffset(EmojiSecret, it) })
-        assertEquals(0, SecretMask.maskOffset(EmojiSecret, -1))
-        assertEquals(6, SecretMask.maskOffset(EmojiSecret, 99))
-        assertEquals(7, SecretMask.textOffset(EmojiSecret, 99))
-    }
-
-    @Test
     fun textChangeEventsCarryOnlyTheMask() {
         val manager = RuntimeEnvironment.getApplication()
             .getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
@@ -168,16 +99,44 @@ class HestiaSecretTextFieldTest {
         // Residual of vesta-android#38: Compose diffs the uniform mask, so a mid-field edit is
         // reported at the end of the field and a same-length replacement sends no text change.
         // If Compose reports the real positions, these expectations change.
-        assertEquals(listOf(TextChange(from = 6, added = 1, removed = 0)), edit(events) { replace(2, 2, "X") })
-        assertEquals(listOf(TextChange(from = 6, added = 0, removed = 1)), edit(events) { replace(1, 2, "") })
-        assertEquals(emptyList<TextChange>(), edit(events) { replace(3, 4, "Z") })
-        assertEquals(emptyList<TextChange>(), edit(events) { replace(0, length, Retyped); placeCursorAtEnd() })
+        assertEquals(
+            listOf(TextChange(from = 6, added = 1, removed = 0, before = mask(6), after = mask(7))),
+            edit(events) {
+                select(2, 2)
+                compose.onNode(hasSetTextAction()).performTextInput("X")
+            },
+        )
+        assertEquals(
+            listOf(TextChange(from = 6, added = 0, removed = 1, before = mask(7), after = mask(6))),
+            edit(events) { compose.runOnIdle { state.edit { replace(1, 2, "") } } },
+        )
+        assertEquals(
+            emptyList<TextChange>(),
+            edit(events) {
+                select(3, 4)
+                compose.onNode(hasSetTextAction()).performTextInput("Z")
+            },
+        )
+        assertEquals(
+            emptyList<TextChange>(),
+            edit(events) {
+                select(0, Secret.length)
+                compose.onNode(hasSetTextAction()).performTextInput(Retyped)
+            },
+        )
         compose.runOnIdle { assertEquals(Retyped, state.text.toString()) }
     }
 
-    private fun edit(events: MutableList<AccessibilityEvent>, change: TextFieldBuffer.() -> Unit): List<TextChange> {
+    private fun select(start: Int, end: Int) {
+        compose.onNode(hasSetTextAction()).performSemanticsAction(SemanticsActions.SetSelection) {
+            it(start, end, true)
+        }
+        compose.runOnIdle { assertEquals(TextRange(start, end), state.selection) }
+    }
+
+    private fun edit(events: MutableList<AccessibilityEvent>, change: () -> Unit): List<TextChange> {
         val before = state.text.toString()
-        compose.runOnIdle { state.edit(change) }
+        change()
         settle()
         val after = state.text.toString()
         val sent = events.toList()
@@ -190,8 +149,9 @@ class HestiaSecretTextFieldTest {
                 assertTrue(event.isPassword)
             }
         }
-        return sent.filter { it.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED }
-            .map { TextChange(it.fromIndex, it.addedCount, it.removedCount) }
+        return sent.filter { it.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED }.map {
+            TextChange(it.fromIndex, it.addedCount, it.removedCount, it.beforeText?.toString(), it.text.joinToString())
+        }
     }
 
     private fun assertNoEventSecret(event: AccessibilityEvent, secret: String) {
@@ -236,26 +196,18 @@ class HestiaSecretTextFieldTest {
         text, contentDescription, hintText, stateDescription, tooltipText, paneTitle, error,
     ).joinToString("|")
 
-    private fun selection(start: Int, end: Int) = Bundle().apply {
-        putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, start)
-        putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, end)
-    }
-
-    private fun characters() = Bundle().apply {
-        putInt(
-            AccessibilityNodeInfo.ACTION_ARGUMENT_MOVEMENT_GRANULARITY_INT,
-            AccessibilityNodeInfo.MOVEMENT_GRANULARITY_CHARACTER,
-        )
-        putBoolean(AccessibilityNodeInfo.ACTION_ARGUMENT_EXTEND_SELECTION_BOOLEAN, false)
-    }
-
-    private data class TextChange(val from: Int, val added: Int, val removed: Int)
+    private data class TextChange(
+        val from: Int,
+        val added: Int,
+        val removed: Int,
+        val before: String?,
+        val after: String,
+    )
 
     private companion object {
         const val Label = "Synthetic password"
         const val Secret = "k7Q2m9"
         const val Retyped = "p4W8n1"
-        const val EmojiSecret = "ab😀cd9"
 
         fun mask(length: Int) = SecretMaskCharacter.toString().repeat(length)
     }
