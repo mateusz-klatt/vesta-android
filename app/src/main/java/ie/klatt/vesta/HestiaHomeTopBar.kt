@@ -3,21 +3,30 @@ package ie.klatt.vesta
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -51,20 +60,34 @@ internal fun homeToolbarItems(
 }
 
 private val ActionSize = 48.dp
-private val TitleReserve = 120.dp
+// TopAppBar start padding plus the title inset without a navigation icon; the end value is the
+// smallest trailing allowance at which an unwrapped title was observed not to ellipsize.
+private val TitleStartPadding = 16.dp
+private val ActionsEndPadding = 8.dp
 
-// Leaves room for the title; when not everything fits, one slot is given to the overflow button.
-internal fun inlineActionCount(width: Dp, total: Int): Int {
-    val slots = ((width - TitleReserve) / ActionSize).toInt()
+// Largest prefix of actions that fits; one slot is given to the overflow button only when something overflows.
+internal fun inlineActionCount(availableForActions: Dp, total: Int): Int {
+    val slots = (availableForActions.value / ActionSize.value).toInt().coerceAtLeast(0)
     return if (total <= slots) total else (slots - 1).coerceAtLeast(0)
 }
 
 @Composable
 internal fun HestiaHomeTopBar(items: List<HomeToolbarItem>, modifier: Modifier = Modifier) {
+    val title = stringResource(R.string.hestia_rooms)
+    val titleStyle = MaterialTheme.typography.titleLarge
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val insets = TopAppBarDefaults.windowInsets.asPaddingValues()
+    val titleWidth = remember(title, titleStyle, density, layoutDirection) {
+        with(density) { measurer.measure(title, titleStyle, maxLines = 1, softWrap = false).size.width.toDp() }
+    }
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val inline = inlineActionCount(maxWidth, items.size)
+        val horizontalInsets = insets.calculateStartPadding(layoutDirection) + insets.calculateEndPadding(layoutDirection)
+        val available = maxWidth - horizontalInsets - TitleStartPadding - titleWidth - ActionsEndPadding
+        val inline = inlineActionCount(available, items.size)
         TopAppBar(
-            title = { Text(stringResource(R.string.hestia_rooms)) },
+            title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             actions = {
                 items.take(inline).forEach { item ->
                     IconButton(onClick = item.onClick) {

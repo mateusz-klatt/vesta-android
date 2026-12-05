@@ -1,25 +1,43 @@
 package ie.klatt.vesta
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -82,26 +100,100 @@ class HestiaHomeTopBarTest {
 
     @Test
     fun narrowWidthMovesTheLastActionsIntoAnOrderedOverflowMenu() {
-        show(width = 280)
+        show(width = 240)
 
         assertEquals(listOf("Review receipts", "Budget", "More actions"), actionDescriptions())
         compose.onNodeWithContentDescription("Add receipt").assertDoesNotExist()
 
         compose.onNodeWithContentDescription("More actions").performClick()
-        for (label in listOf("Add receipt", "Calendar", "Settings")) compose.onNodeWithText(label).assertIsDisplayed()
-        compose.onNodeWithText("Calendar").performClick()
+        assertEquals(listOf("Add receipt", "Calendar", "Settings"), menuRows())
+        compose.onAllNodes(hasText("Calendar") and hasAnyAncestor(isPopup())).onFirst().performClick()
 
         assertEquals(listOf(HomeAction.Calendar), clicked)
-        compose.onNodeWithText("Calendar").assertDoesNotExist()
+        assertEquals(emptyList<String>(), menuRows())
     }
 
     @Test
-    fun overflowOnlyAppearsWhenFiveActionsDoNotFit() {
-        assertEquals(5, inlineActionCount(360.dp, total = 5))
-        assertEquals(3, inlineActionCount(280.dp, total = 3))
-        assertEquals(3, inlineActionCount(320.dp, total = 5))
-        assertEquals(2, inlineActionCount(280.dp, total = 5))
-        assertEquals(0, inlineActionCount(100.dp, total = 5))
+    fun overflowFollowsTheMeasuredTitleAndFontScale() {
+        val case = mutableStateOf(Case("en", 1f, 344))
+        compose.setContent { Localized(case.value) { Box(Modifier.width(case.value.width.dp)) { HestiaHomeTopBar(allActions()) } } }
+
+        val cases = listOf(
+            Case("en", 1f, 344, expectOverflow = false),
+            Case("es", 1f, 360, expectOverflow = true),
+            Case("en", 2f, 360, expectOverflow = true),
+            Case("es", 1f, 420, expectOverflow = false),
+            Case("en", 1f, 200, expectOverflow = true),
+        )
+        for (c in cases) {
+            compose.runOnIdle { case.value = c }
+            compose.waitForIdle()
+            val descriptions = actionDescriptions()
+            val more = localizedMore(c)
+            assertEquals("$c", c.expectOverflow, more in descriptions)
+            if (!c.expectOverflow) assertEquals("$c", 5, descriptions.size)
+            val title = compose.onAllNodes(hasText(localizedRooms(c))).onFirst()
+            val layout = mutableListOf<TextLayoutResult>()
+            title.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
+            assertEquals("$c", 1, layout.single().lineCount)
+            assertFalse("$c", layout.single().isLineEllipsized(0))
+        }
+    }
+
+    @Test
+    fun titleEllipsizesInsteadOfWrappingWhenNoActionFits() {
+        val case = Case("es", 2f, 120, expectOverflow = true)
+        compose.setContent { Localized(case) { Box(Modifier.width(120.dp)) { HestiaHomeTopBar(allActions()) } } }
+
+        assertEquals(listOf(localizedMore(case)), actionDescriptions())
+        val layout = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText("Habitaciones", substring = true).fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
+        assertEquals(1, layout.single().lineCount)
+    }
+
+    @Test
+    fun inlineActionCountKeepsTheLargestPrefixAndReservesTheOverflowSlot() {
+        assertEquals(5, inlineActionCount(240.dp, total = 5))
+        assertEquals(3, inlineActionCount(240.dp, total = 3))
+        assertEquals(3, inlineActionCount(192.dp, total = 5))
+        assertEquals(2, inlineActionCount(191.dp, total = 5))
+        assertEquals(0, inlineActionCount(40.dp, total = 5))
+        assertEquals(0, inlineActionCount((-10).dp, total = 5))
+        assertEquals(1, inlineActionCount(48.dp, total = 1))
+    }
+
+    private data class Case(val tag: String, val fontScale: Float, val width: Int, val expectOverflow: Boolean = false)
+
+    @Composable
+    private fun Localized(case: Case, content: @Composable () -> Unit) {
+        val base = LocalContext.current
+        val config = Configuration(LocalConfiguration.current).apply {
+            setLocale(Locale.forLanguageTag(case.tag))
+            fontScale = case.fontScale
+        }
+        val context = base.createConfigurationContext(config)
+        val density = Density(context.resources.displayMetrics.density, case.fontScale)
+        CompositionLocalProvider(
+            LocalContext provides context,
+            LocalResources provides context.resources,
+            LocalConfiguration provides config,
+            LocalDensity provides density,
+        ) { MaterialTheme(content = content) }
+    }
+
+    private fun localized(case: Case, res: Int): String {
+        val config = Configuration(RuntimeEnvironment.getApplication().resources.configuration)
+            .apply { setLocale(Locale.forLanguageTag(case.tag)) }
+        return RuntimeEnvironment.getApplication().createConfigurationContext(config).getString(res)
+    }
+
+    private fun localizedMore(case: Case) = localized(case, R.string.hestia_home_more_actions)
+
+    private fun localizedRooms(case: Case) = localized(case, R.string.hestia_rooms)
+
+    private fun menuRows() = compose.onAllNodes(hasClickAction() and hasAnyAncestor(isPopup())).fetchSemanticsNodes().map {
+        it.config[SemanticsProperties.Text].single().text
     }
 
     private fun actionDescriptions() = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().map {
@@ -122,9 +214,11 @@ class HestiaHomeTopBarTest {
         onSettings = { clicked += HomeAction.Settings },
     )
 
+    private fun allActions() = actions(true, true, true, true)
+
     private fun show(
         width: Int,
-        items: List<HomeToolbarItem> = actions(true, true, true, true),
+        items: List<HomeToolbarItem> = allActions(),
     ) = compose.setContent {
         MaterialTheme { Box(Modifier.width(width.dp)) { HestiaHomeTopBar(items) } }
     }
