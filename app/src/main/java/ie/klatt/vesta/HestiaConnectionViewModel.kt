@@ -101,6 +101,12 @@ internal class HestiaConnectionViewModel(
     @VisibleForTesting internal var afterRevocations: () -> Unit = {}
     private val revocationPass = Mutex()
 
+    // The latest restore of the saved installation. A revocation pass starts only once it has settled.
+    private var restoring: Job? = null
+
+    // Bearers of sign-ins that are being verified or saved and are not the installed session yet.
+    private val signingInBearers = mutableListOf<String>()
+
     // An address edit that waits for cleanup before it is shown.
     @Volatile private var requestedAddress: String? = null
 
@@ -150,7 +156,7 @@ internal class HestiaConnectionViewModel(
 
     private fun restoreInstallation() {
         val store = installationSessions ?: return
-        startRequest(isRestoring = true) { revision ->
+        restoring = startRequest(isRestoring = true) { revision ->
             try {
                 val stored = store.read()
                 requireCurrent(revision)
@@ -289,11 +295,12 @@ internal class HestiaConnectionViewModel(
     fun connect() {
         val current = state.value
         if (current.isBusy || current.page != HestiaConnectionPage.Address) return
-        retryRevocations()
         if (current.canRetryRestore) {
             restoreInstallation()
+            retryRevocations()
             return
         }
+        retryRevocations()
         val origin = HestiaOrigin.parse(current.address)
         if (origin == null) {
             state.value = current.copy(message = R.string.hestia_invalid_address)
@@ -323,9 +330,14 @@ internal class HestiaConnectionViewModel(
     /** Every new bearer, from a password or a QR code, is verified and persisted the same way. */
     private suspend fun openSignedInInstallation(candidate: HestiaSession, revision: Long): Outcome {
         val writeId = HestiaInstallationSessionStore.newWriteId()
+        // Keeps a queued revocation from logging out this bearer before it is installed or rolled back.
+        signingInBearers += candidate.bearerToken
         return try {
             val outcome = verifiedInstallation(candidate, revision)
-            outcome.copy(sessionWillNotPersist = !saveInstallation(candidate, revision, writeId))
+            outcome.copy(sessionWillNotPersist = !saveInstallation(candidate, revision, writeId)).also {
+                // From here the bearer is in the stored record and, without suspending, the installed session.
+                signingInBearers -= candidate.bearerToken
+            }
         } catch (failure: Exception) {
             // A superseded login may return a token. Send logout only to its original server, and roll back only
             // the record this attempt wrote, never a newer sign-in that happens to hold the same bearer. If the
@@ -338,6 +350,7 @@ internal class HestiaConnectionViewModel(
                 }
                 val installed = session?.let { sameBearer(it.bearerToken, candidate.bearerToken) } == true
                 if (!stored && !installed) revokeInstallation(candidate)
+                signingInBearers -= candidate.bearerToken
                 afterRollback()
             }
             throw failure
@@ -547,18 +560,29 @@ internal class HestiaConnectionViewModel(
         }
         requireCurrent(revision)
         if (previous != null) state.value = state.value.copy(address = previous.origin.address)
-        val (queued, finished) = installationChanges.withLock {
-            // Queue the bearer before its record goes, so a failed logout is retried on a later launch.
-            (previous != null && store.queueRevocation(previous)) to store.finishSignOut(previous)
+        // Queue the bearer before its record goes, so a failed logout is retried on a later launch. A bearer that
+        // cannot be queued keeps its record and the pending sign-out until the server confirms the logout.
+        val queued = previous != null && installationChanges.withLock { store.queueRevocation(previous) }
+        requireCurrent(revision)
+        var failure: HestiaFailure? = null
+        if (previous != null && !queued) {
+            failure = revokeWithin(previous)
+            requireCurrent(revision)
+            if (failure != null) {
+                val stuck = pending.copy(message = failure.messageResource())
+                return abandonSignOut(store, destination, previous, false, revision, stuck)
+            }
         }
+        val finished = installationChanges.withLock { store.finishSignOut(previous) }
         requireCurrent(revision)
         if (finished) {
-            if (previous != null && !queued) requests.launch { revokeWithin(previous) }
             retryRevocations()
         } else {
             // If the marker could not be written, revocation can still prevent restoring the bearer.
-            val failure = previous?.let { revokeWithin(it) }
-            if (previous != null && queued && failure == null) store.dropRevocation(previous)
+            if (previous != null && queued) {
+                failure = revokeWithin(previous)
+                if (failure == null) store.dropRevocation(previous)
+            }
             if (recorded || previous == null || failure != null) {
                 val stuck = pending.copy(message = failure?.messageResource() ?: pending.message)
                 return abandonSignOut(store, destination, previous, queued, revision, stuck)
@@ -884,7 +908,7 @@ internal class HestiaConnectionViewModel(
         return revision
     }
 
-    private fun startRequest(isRestoring: Boolean = false, operation: suspend (Long) -> Outcome) {
+    private fun startRequest(isRestoring: Boolean = false, operation: suspend (Long) -> Outcome): Job {
         val revision = advanceGeneration()
         state.value = state.value.copy(
             isBusy = true,
@@ -892,7 +916,7 @@ internal class HestiaConnectionViewModel(
             message = null,
             qrLogin = state.value.qrLogin.copy(message = null),
         )
-        request = requests.launch {
+        return requests.launch {
             try {
                 val outcome = operation(revision)
                 requireCurrent(revision)
@@ -926,7 +950,7 @@ internal class HestiaConnectionViewModel(
                     state.value = state.value.copy(isBusy = false, isRestoring = false)
                 }
             }
-        }
+        }.also { request = it }
     }
 
     private suspend fun requireCurrent(revision: Long) {
@@ -965,14 +989,40 @@ internal class HestiaConnectionViewModel(
     private fun retryRevocations() {
         val store = installationSessions ?: return
         requests.launch {
-            // Passes run one at a time, so a later pass sees what an earlier one dropped.
-            revocationPass.withLock {
-                for (queued in store.pendingRevocations()) {
-                    val active = session?.let { sameBearer(it.bearerToken, queued.bearerToken) } == true
-                    if (active || revokeWithin(queued) == null) store.dropRevocation(queued)
-                }
+            // A restore may be about to install a bearer from disk, so the pass waits until it has settled.
+            restoring?.join()
+            try {
+                // Passes run one at a time, so a later pass sees what an earlier one dropped.
+                revocationPass.withLock { revokeQueued(store) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // An unexpected storage error ends the pass and leaves the queue as it is for the next one.
             }
             afterRevocations()
+        }
+    }
+
+    /**
+     * Each bearer is checked and logged out under the installation lock, so no sign-in can save or roll back in
+     * between. A bearer is skipped, and stays queued, while the stored record, a sign-in in flight or the current
+     * session holds it. A record that cannot be read ends the pass, as it might hold any of them.
+     */
+    private suspend fun revokeQueued(store: HestiaInstallationSessionStore) {
+        for (queued in store.pendingRevocations()) {
+            installationChanges.withLock {
+                val stored = when (val record = store.readForSignOut()) {
+                    is HestiaInstallationSessionRead.Found -> record.session.bearerToken
+                    HestiaInstallationSessionRead.Missing, HestiaInstallationSessionRead.Corrupt -> null
+                    else -> return
+                }
+                val inUse = listOfNotNull(stored, session?.bearerToken) + signingInBearers
+                if (inUse.none { sameBearer(it, queued.bearerToken) } && revokeWithin(queued) == null) {
+                    // hestia#408: until the server enforces it, a 200 from /api/logout does not revoke the
+                    // bearer. Once it does, a 200 means revoked; a 401 means the bearer was already invalid.
+                    store.dropRevocation(queued)
+                }
+            }
         }
     }
 
