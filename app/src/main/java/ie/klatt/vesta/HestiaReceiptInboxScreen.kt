@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -27,7 +29,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLocale
@@ -42,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.text.NumberFormat
 import java.util.Currency
+import kotlinx.coroutines.flow.first
 
 internal sealed interface HestiaReceiptInboxContent {
     data object Loading : HestiaReceiptInboxContent
@@ -294,7 +303,27 @@ private fun ReceiptInboxDetail(
     val showsMatching = state.showsMatching
     val listed = selection.summary
     val receipt = detail.summary
+    val finishOnWeb = !selection.canEdit && (receipt.status.requiresWebReview ||
+        (listed.status.requiresWebReview && receipt.status == HestiaReceiptInboxStatus.Imported))
+    // The items after the issue: Finish on the web and the evidence status, which is one item when shown.
+    val afterIssue = (if (finishOnWeb) 1 else 0) + (if (state.evidence != null) 1 else 0)
+    val list = rememberLazyListState()
+    // A blocking issue can arrive while the picker covers the receipt, whose list then starts at the top.
+    val blocking = selection.issue?.takeIf { it.blocksSave }
+    // The issue's index follows the list's current structure: a row added before it, such as Find another
+    // transaction… after a late feature probe, retargets a pending reveal.
+    val total by remember(list) { derivedStateOf { list.layoutInfo.totalItemsCount } }
+    val issueIndex = total - 1 - afterIssue
+    // A reveal that completed for this issue is not repeated when the index changes later.
+    var revealed by remember(blocking) { mutableStateOf(false) }
+    LaunchedEffect(blocking, issueIndex) {
+        if (blocking != null && !revealed && issueIndex >= 0) {
+            list.revealIssue(issueIndex)
+            revealed = true
+        }
+    }
     LazyColumn(
+        state = list,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -323,14 +352,11 @@ private fun ReceiptInboxDetail(
             receiptTransaction(selection, showsMatching, review.onSelectCandidate)
             if (canSearch) receiptFindTransaction(selection, review.picker.onOpen)
             receiptEvidenceSuggestion(selection, review.evidence)
-            receiptSave(selection, detail.confirmPlan, review.onSave, review.onReload)
-        } else {
-            // A receipt that became read-only (e.g. linked elsewhere) still explains why.
-            selection.issue?.let { issue -> item { Column { ReceiptInboxIssue(issue, selection, review.onReload) } } }
+            receiptSave(selection, detail.confirmPlan, review.onSave)
         }
-        if (!selection.canEdit && (receipt.status.requiresWebReview ||
-            (listed.status.requiresWebReview && receipt.status == HestiaReceiptInboxStatus.Imported))
-        ) {
+        // Its own item after Save, so scrolling to it shows the message first; a read-only receipt still explains why.
+        selection.issue?.let { issue -> item(key = ReceiptIssueKey) { Column { ReceiptInboxIssue(issue, selection, review.onReload) } } }
+        if (finishOnWeb) {
             item { ReceiptInboxCaption(stringResource(R.string.hestia_receipt_inbox_finish_on_web)) }
         }
         val queued = (state.content as? HestiaReceiptInboxContent.Loaded)?.receipts.orEmpty().any { it.id == listed.id }
@@ -403,7 +429,6 @@ private fun LazyListScope.receiptSave(
     selection: HestiaReceiptInboxSelection,
     plan: HestiaReceiptInboxConfirmPlan,
     onSave: () -> Unit,
-    onReopen: () -> Unit,
 ) {
     item {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -415,9 +440,21 @@ private fun LazyListScope.receiptSave(
             Button(onClick = onSave, enabled = selection.canSave, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.hestia_submission_save))
             }
-            selection.issue?.let { ReceiptInboxIssue(it, selection, onReopen) }
         }
     }
+}
+
+/** The receipt list item that shows its issue and Try again. */
+private const val ReceiptIssueKey = "receipt-issue"
+
+/** Once the list has a visible height, scrolls once to the issue at [index], unless it is already whole on screen. */
+private suspend fun LazyListState.revealIssue(index: Int) {
+    snapshotFlow { layoutInfo.viewportSize.height > 0 }.first { it }
+    val info = layoutInfo
+    info.visibleItemsInfo.firstOrNull { it.key == ReceiptIssueKey }?.let { item ->
+        if (item.offset >= info.viewportStartOffset && item.offset + item.size <= info.viewportEndOffset) return
+    }
+    animateScrollToItem(index)
 }
 
 @Composable

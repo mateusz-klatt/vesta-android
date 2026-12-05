@@ -1,9 +1,11 @@
 package ie.klatt.vesta
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -22,6 +24,7 @@ import ie.klatt.vesta.ReceiptReviewFixtures.access
 import ie.klatt.vesta.ReceiptReviewFixtures.candidate
 import ie.klatt.vesta.ReceiptReviewFixtures.detailReply
 import ie.klatt.vesta.ReceiptReviewFixtures.saved
+import androidx.compose.ui.unit.Density
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.serialization.json.Json
@@ -34,16 +37,24 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.swipeDown
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.Shadows.shadowOf
+import android.os.Looper
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [37], qualifiers = "en-rUS-w480dp-h1000dp")
@@ -212,6 +223,125 @@ class HestiaReceiptInboxScreenTest {
         val link = (Json.parseToJsonElement(requireNotNull(confirm.body)) as JsonObject)["link"] as JsonObject
         assertEquals(EntryB, link["entry_reference"]?.jsonPrimitive?.content)
         requests.cancel()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w480dp-h480dp")
+    fun aRateLimitedRecheckScrollsTheReceiptToItsIssueWhenThePickerCloses() {
+        // One unambiguous candidate is preselected, so Save is enabled until the rate limit blocks it.
+        val routes = Routes(
+            detailFirst = detailReply(candidates = listOf(candidate(EntryA, strength = "id"))),
+            detail = HestiaResponse(429, """{"error":"device_token_rate_limited"}"""),
+            features = { HestiaResponse(200, """{"auth_contract":2,"features":[],"receipt_device_transaction_search":true}""") },
+            search = mutableListOf(HestiaResponse(404, """{"error":"budget_receipt_not_found"}""")),
+        )
+        val requests = MainScope()
+        val store = HestiaReceiptInboxStore(requests, HestiaReceiptInboxApi(routes), access { true }, onDenied = {})
+        compose.setContent {
+            // A large font on a short screen pushes Save and the issue below the fold.
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f)) {
+                MaterialTheme {
+                    val state by store.ui.collectAsState()
+                    state?.let {
+                        HestiaReceiptInboxScreen(
+                            it, store::select, store::open, store::select, store::backToInbox, store::close,
+                            HestiaReceiptInboxReviewActions(
+                                store::selectCandidate, store::save, store::reload, HestiaReceiptPickerActions.of(store),
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+        compose.runOnIdle { store.open() }
+        compose.waitUntil { compose.onAllNodesWithText("2030-04-04").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("2030-04-04").performClick()
+        compose.waitUntil { compose.onAllNodesWithText("Transaction").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Save receipt"))
+        compose.onNodeWithText("Save receipt").assertIsEnabled()
+        compose.runOnIdle { assertTrue(requireNotNull(store.ui.value?.selection).canSave) }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Find another transaction…"))
+        compose.onNodeWithText("Find another transaction…").performClick()
+        compose.onNodeWithText("Search by amount or text").performTextReplacement("fixture")
+        // The search finds the receipt gone, and the re-check that follows is rate limited.
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodesWithText("Too many receipts, try again in a minute").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // The picker closed onto the receipt, which shows the blocking issue and Try again without a manual scroll.
+        compose.onNodeWithText("Search by amount or text").assertDoesNotExist()
+        compose.onNodeWithText("Too many receipts, try again in a minute").assertIsDisplayed()
+        compose.onNodeWithText("Try again").assertIsDisplayed()
+        // The issue, not a missing link choice, is what holds Save back now.
+        compose.runOnIdle {
+            val blocked = requireNotNull(store.ui.value?.selection)
+            assertTrue(blocked.hasLinkChoice)
+            assertFalse(blocked.canSave)
+        }
+        requests.cancel()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w480dp-h560dp")
+    fun aBlockingIssueIsReachedInOneScrollPastTheItemsAfterIt() {
+        // Ten candidates start the issue below the fold; the evidence status follows it.
+        val candidates = (1..10).map { n ->
+            candidate("%064x".format(n), token = "token-$n", booking = "2030-04-%02d".format(n + 5))
+        }
+        val selection = reviewSelection(candidates)
+        val state = mutableStateOf(HestiaReceiptInboxUi(
+            selection = selection,
+            showsMatching = true,
+            transactionSearch = HestiaReceiptTransactionSearchContract.Search,
+            evidence = HestiaReceiptEvidenceState.Failed(R.string.hestia_receipt_evidence_gone),
+            picker = HestiaReceiptPickerUi(),
+        ))
+        compose.setContent {
+            MaterialTheme {
+                HestiaReceiptInboxScreen(state.value, {}, {}, {}, {}, {}, HestiaReceiptInboxReviewActions({}, {}, {}))
+            }
+        }
+        compose.onNodeWithText("Search by amount or text").assertIsDisplayed()
+
+        compose.runOnIdle {
+            val blocked = HestiaReceiptInboxIssue(R.string.hestia_receipt_rate_limited, reopens = true, blocksSave = true)
+            state.value = state.value.copy(selection = selection.copy(issue = blocked), picker = null)
+        }
+        compose.onNodeWithText("Too many receipts, try again in a minute").assertIsDisplayed()
+        compose.onNodeWithText("Try again").assertIsDisplayed()
+        compose.onNodeWithText("This receipt or suggested target is no longer available.").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w480dp-h480dp")
+    fun aRowAddedWhileRevealingTheIssueRetargetsTheScroll() {
+        val candidates = (1..10).map { n ->
+            candidate("%064x".format(n), token = "token-$n", booking = "2030-04-%02d".format(n + 5))
+        }
+        val selection = reviewSelection(candidates)
+        // Matching is on, but the feature probe has not yet advertised the transaction search.
+        val state = mutableStateOf(HestiaReceiptInboxUi(selection = selection, showsMatching = true))
+        compose.setContent {
+            MaterialTheme {
+                HestiaReceiptInboxScreen(state.value, {}, {}, {}, {}, {}, HestiaReceiptInboxReviewActions({}, {}, {}))
+            }
+        }
+        compose.onNodeWithText("Transaction").assertIsDisplayed()
+
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread {
+            val blocked = HestiaReceiptInboxIssue(R.string.hestia_submission_changed, reopens = true, blocksSave = true)
+            state.value = state.value.copy(selection = selection.copy(issue = blocked))
+        }
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeByFrame()
+        // A late probe adds Find another transaction… before the issue while the reveal runs.
+        compose.runOnUiThread { state.value = state.value.copy(transactionSearch = HestiaReceiptTransactionSearchContract.Search) }
+        compose.mainClock.autoAdvance = true
+
+        compose.onNodeWithText("Receipt changed elsewhere").assertIsDisplayed()
+        compose.onNodeWithText("Try again").assertIsDisplayed()
     }
 
     @Test
