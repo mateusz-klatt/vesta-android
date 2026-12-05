@@ -521,34 +521,50 @@ internal class HestiaConnectionViewModel(
         if (current.isBusy) return
         startRequest { revision ->
             val pending = Outcome(page, message = R.string.hestia_sign_out_pending)
-            val recorded = store.beginSignOut(page.destination)
-            requireCurrent(revision)
-            val previous = signingOutSession ?: when (val stored = store.readForSignOut()) {
-                is HestiaInstallationSessionRead.Found -> stored.session
-                HestiaInstallationSessionRead.Missing, HestiaInstallationSessionRead.Corrupt -> null
-                else -> return@startRequest abandonSignOut(store, page.destination, null, false, revision, pending)
+            try {
+                attemptSignOut(store, page.destination, revision, pending)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // An unexpected storage error is a failed attempt like any other, never a crash.
+                abandonSignOut(store, page.destination, signingOutSession, false, revision, pending)
             }
-            requireCurrent(revision)
-            if (previous != null) state.value = state.value.copy(address = previous.origin.address)
-            val (queued, finished) = installationChanges.withLock {
-                // Queue the bearer before its record goes, so a failed logout is retried on a later launch.
-                (previous != null && store.queueRevocation(previous)) to store.finishSignOut(previous)
-            }
-            requireCurrent(revision)
-            if (finished) {
-                if (previous != null && !queued) requests.launch { revokeWithin(previous) }
-                retryRevocations()
-            } else {
-                // If the marker could not be written, revocation can still prevent restoring the bearer.
-                val failure = previous?.let { revokeWithin(it) }
-                if (previous != null && queued && failure == null) store.dropRevocation(previous)
-                if (recorded || previous == null || failure != null) {
-                    val stuck = pending.copy(message = failure?.messageResource() ?: pending.message)
-                    return@startRequest abandonSignOut(store, page.destination, previous, queued, revision, stuck)
-                }
-            }
-            signedOut(page.destination, previous)
         }
+    }
+
+    private suspend fun attemptSignOut(
+        store: HestiaInstallationSessionStore,
+        destination: HestiaSignOutDestination,
+        revision: Long,
+        pending: Outcome,
+    ): Outcome {
+        val recorded = store.beginSignOut(destination)
+        requireCurrent(revision)
+        val previous = signingOutSession ?: when (val stored = store.readForSignOut()) {
+            is HestiaInstallationSessionRead.Found -> stored.session
+            HestiaInstallationSessionRead.Missing, HestiaInstallationSessionRead.Corrupt -> null
+            else -> return abandonSignOut(store, destination, null, false, revision, pending)
+        }
+        requireCurrent(revision)
+        if (previous != null) state.value = state.value.copy(address = previous.origin.address)
+        val (queued, finished) = installationChanges.withLock {
+            // Queue the bearer before its record goes, so a failed logout is retried on a later launch.
+            (previous != null && store.queueRevocation(previous)) to store.finishSignOut(previous)
+        }
+        requireCurrent(revision)
+        if (finished) {
+            if (previous != null && !queued) requests.launch { revokeWithin(previous) }
+            retryRevocations()
+        } else {
+            // If the marker could not be written, revocation can still prevent restoring the bearer.
+            val failure = previous?.let { revokeWithin(it) }
+            if (previous != null && queued && failure == null) store.dropRevocation(previous)
+            if (recorded || previous == null || failure != null) {
+                val stuck = pending.copy(message = failure?.messageResource() ?: pending.message)
+                return abandonSignOut(store, destination, previous, queued, revision, stuck)
+            }
+        }
+        return signedOut(destination, previous)
     }
 
     /**
@@ -564,7 +580,13 @@ internal class HestiaConnectionViewModel(
         pending: Outcome,
     ): Outcome {
         if (failedSignOuts++ == 0) return pending
-        val discarded = installationChanges.withLock { store.discardForSignOut() }
+        val discarded = try {
+            installationChanges.withLock { store.discardForSignOut() }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
         requireCurrent(revision)
         if (!discarded) return pending
         // An unreadable record's bearer is lost; one still held in memory is revoked if the server is reachable.
@@ -889,6 +911,15 @@ internal class HestiaConnectionViewModel(
             } catch (failure: HestiaFailure) {
                 if (revision == generation) {
                     state.value = state.value.copy(isBusy = false, isRestoring = false, message = failure.messageResource())
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // An unexpected error, say from storage or a platform API, fails the request instead of the app.
+                if (revision == generation) {
+                    state.value = state.value.copy(
+                        isBusy = false, isRestoring = false, message = R.string.hestia_invalid_response,
+                    )
                 }
             } finally {
                 if (revision == generation && state.value.isBusy) {

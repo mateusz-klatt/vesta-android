@@ -660,6 +660,35 @@ class HestiaInstallationSessionNavigationTest {
         assertEquals(HestiaConnectionPage.Address, restarted.ui.first { !it.isBusy }.page)
     }
 
+    @Test
+    fun anUnexpectedStorageErrorDuringSignOutStaysPendingAndThenDiscardsLocally() = runTest {
+        val keys = SessionKeys()
+        val directory = folder.newFolder()
+        val storage = HestiaInstallationSessionStore(directory, keys)
+        assertTrue(storage.save(Session))
+        assertTrue(storage.beginSignOut(HestiaSignOutDestination.Address))
+        // A runtime error outside the store's classified failures escapes the store.
+        val throwing = object : HestiaInstallationSessionKeys by keys {
+            override fun current(): SecretKey? = throw IllegalStateException("Fixture provider failure")
+        }
+        val model = HestiaConnectionViewModel(
+            HestiaApi(HestiaTransport { error("An unreadable record has no bearer to send") }),
+            backgroundScope,
+            installationSessions = HestiaInstallationSessionStore(directory, throwing),
+        )
+        val startup = model.ui.first { !it.isBusy }
+        assertEquals(HestiaConnectionPage.SigningOut(HestiaSignOutDestination.Address), startup.page)
+
+        model.retrySignOut()
+        val pending = model.ui.first { !it.isBusy }
+        assertEquals(HestiaConnectionPage.SigningOut(HestiaSignOutDestination.Address), pending.page)
+        assertEquals(R.string.hestia_sign_out_pending, pending.message)
+
+        model.retrySignOut()
+        assertEquals(HestiaConnectionPage.Address, model.ui.first { !it.isBusy }.page)
+        assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
+    }
+
     private fun revocationApi(paths: MutableList<String>, logout: () -> HestiaResponse) = HestiaApi(HestiaTransport { request ->
         paths += request.path
         assertEquals(Origin, request.origin)
