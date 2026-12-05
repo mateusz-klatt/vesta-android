@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.ceil
 
 internal sealed interface HestiaConnectionPage {
@@ -94,6 +95,10 @@ internal class HestiaConnectionViewModel(
     /** Test hook: runs once a failed or superseded sign-in has rolled back and, if needed, logged out. */
     @VisibleForTesting internal var afterRollback: () -> Unit = {}
 
+    /** Test hook: runs after each pass over the queued revocations. */
+    @VisibleForTesting internal var afterRevocations: () -> Unit = {}
+    private val revocationPass = Mutex()
+
     // An address edit that waits for cleanup before it is shown.
     @Volatile private var requestedAddress: String? = null
 
@@ -138,6 +143,7 @@ internal class HestiaConnectionViewModel(
 
     init {
         restoreInstallation()
+        retryRevocations()
     }
 
     private fun restoreInstallation() {
@@ -281,6 +287,7 @@ internal class HestiaConnectionViewModel(
     fun connect() {
         val current = state.value
         if (current.isBusy || current.page != HestiaConnectionPage.Address) return
+        retryRevocations()
         if (current.canRetryRestore) {
             restoreInstallation()
             return
@@ -520,13 +527,18 @@ internal class HestiaConnectionViewModel(
             }
             requireCurrent(revision)
             if (previous != null) state.value = state.value.copy(address = previous.origin.address)
-            val finished = installationChanges.withLock { store.finishSignOut(previous) }
+            val (queued, finished) = installationChanges.withLock {
+                // Queue the bearer before its record goes, so a failed logout is retried on a later launch.
+                (previous != null && store.queueRevocation(previous)) to store.finishSignOut(previous)
+            }
             requireCurrent(revision)
             if (finished) {
-                if (previous != null) requests.launch { revokeInstallation(previous) }
+                if (previous != null && !queued) requests.launch { revokeWithin(previous) }
+                retryRevocations()
             } else {
                 // If the marker could not be written, revocation can still prevent restoring the bearer.
-                val failure = previous?.let { revokeInstallation(it) }
+                val failure = previous?.let { revokeWithin(it) }
+                if (previous != null && queued && failure == null) store.dropRevocation(previous)
                 if (recorded || previous == null || failure != null) {
                     return@startRequest pending.copy(message = failure?.messageResource() ?: pending.message)
                 }
@@ -884,6 +896,38 @@ internal class HestiaConnectionViewModel(
         }
     }
 
+    /**
+     * Logs out each queued bearer in the background, never waiting longer than [RevokeTimeoutMillis] per bearer.
+     * A bearer leaves the queue once the server revokes or rejects it; an unreachable server keeps it for the
+     * next launch or connection. A bearer the current session uses is dropped without a logout.
+     */
+    private fun retryRevocations() {
+        val store = installationSessions ?: return
+        requests.launch {
+            // Passes run one at a time, so a later pass sees what an earlier one dropped.
+            revocationPass.withLock {
+                for (queued in store.pendingRevocations()) {
+                    val active = session?.let { sameBearer(it.bearerToken, queued.bearerToken) } == true
+                    if (active || revokeWithin(queued) == null) store.dropRevocation(queued)
+                }
+            }
+            afterRevocations()
+        }
+    }
+
+    /** Like [revokeInstallation], but bounded, and an unexpected error counts as a network failure. */
+    private suspend fun revokeWithin(previous: HestiaSession): HestiaFailure? = try {
+        when (val result = withTimeoutOrNull(RevokeTimeoutMillis) { revokeInstallation(previous) ?: Unit }) {
+            null -> HestiaFailure(HestiaFailureKind.Network)
+            is HestiaFailure -> result
+            else -> null
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        HestiaFailure(HestiaFailureKind.Network)
+    }
+
     private suspend fun revokeInstallation(previous: HestiaSession): HestiaFailure? = try {
         api.logout(previous)
         null
@@ -902,6 +946,7 @@ internal class HestiaConnectionViewModel(
 
     private companion object {
         const val InitialRetryMillis = 1_000L
+        const val RevokeTimeoutMillis = 10_000L
         val AmbiguousControlFailures = setOf(HestiaFailureKind.Network, HestiaFailureKind.InvalidResponse)
         val AmbiguousIrFailures = AmbiguousControlFailures + HestiaFailureKind.DeviceUnavailable
     }

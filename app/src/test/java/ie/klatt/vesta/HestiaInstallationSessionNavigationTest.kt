@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -539,6 +540,109 @@ class HestiaInstallationSessionNavigationTest {
         assertTrue(refreshed.sessionWillNotPersist)
         assertEquals(listOf("/api/whoami", "/api/login", "/api/whoami", "/api/discovery", "/api/discovery"), paths)
     }
+
+    @Test
+    fun signOutRevokesTheBearerOnceAndLeavesNothingQueued() = runTest {
+        val storage = storage()
+        assertTrue(storage.save(Session))
+        val paths = mutableListOf<String>()
+        val model = HestiaConnectionViewModel(revocationApi(paths) { HestiaResponse(200, """{"ok":true}""") }, backgroundScope, installationSessions = storage)
+        val passes = model.revocationPasses()
+        assertEquals(HomeWithoutRooms, model.ui.first { !it.isBusy }.page)
+        passes.first { it >= 1 }
+
+        model.signOut()
+        assertEquals(HestiaConnectionPage.SignIn(Origin), model.ui.first { !it.isBusy }.page)
+        passes.first { it >= 2 }
+        assertEquals(listOf("/api/whoami", "/api/discovery", "/api/logout"), paths)
+        assertTrue(storage.pendingRevocations().isEmpty())
+        assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
+    }
+
+    @Test
+    fun anOfflineSignOutFinishesLocallyAndTheNextLaunchRevokesTheQueuedBearer() = runTest {
+        val storage = storage()
+        assertTrue(storage.save(Session))
+        val paths = mutableListOf<String>()
+        var online = false
+        val api = revocationApi(paths) {
+            if (!online) throw HestiaFailure(HestiaFailureKind.Network)
+            HestiaResponse(200, """{"ok":true}""")
+        }
+        val scope = CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext[Job]))
+        val model = HestiaConnectionViewModel(api, scope, installationSessions = storage)
+        val passes = model.revocationPasses()
+        assertEquals(HomeWithoutRooms, model.ui.first { !it.isBusy }.page)
+        passes.first { it >= 1 }
+
+        model.signOut()
+        val signedOut = model.ui.first { !it.isBusy }
+        assertEquals(HestiaConnectionPage.SignIn(Origin), signedOut.page)
+        assertNull(signedOut.message)
+        passes.first { it >= 2 }
+        assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
+        assertEquals(Bearer, storage.pendingRevocations().single().bearerToken)
+        // Still offline: a new connection attempt keeps the bearer queued.
+        model.changeServer()
+        model.editAddress(Origin.address)
+        model.connect()
+        passes.first { it >= 3 }
+        assertEquals(Bearer, storage.pendingRevocations().single().bearerToken)
+        scope.cancel()
+
+        online = true
+        val restarted = HestiaConnectionViewModel(api, backgroundScope, installationSessions = storage)
+        val restartedPasses = restarted.revocationPasses()
+        restartedPasses.first { it >= 1 }
+        assertTrue(storage.pendingRevocations().isEmpty())
+        // Sign-out, the connection attempt and the next launch each tried the logout once.
+        assertEquals(3, paths.count { it == "/api/logout" })
+        assertEquals("/api/logout", paths.last())
+    }
+
+    @Test
+    fun aQueuedBearerTheServerAlreadyRejectsIsDropped() = runTest {
+        val storage = storage()
+        assertTrue(storage.queueRevocation(Session))
+        val paths = mutableListOf<String>()
+        val model = HestiaConnectionViewModel(revocationApi(paths) { HestiaResponse(401) }, backgroundScope, installationSessions = storage)
+        val passes = model.revocationPasses()
+
+        passes.first { it >= 1 }
+        assertEquals(listOf("/api/logout"), paths)
+        assertTrue(storage.pendingRevocations().isEmpty())
+        assertEquals(HestiaConnectionPage.Address, model.ui.first { !it.isBusy }.page)
+    }
+
+    @Test
+    fun aQueuedBearerThatFailsUnexpectedlyStaysQueued() = runTest {
+        val storage = storage()
+        assertTrue(storage.queueRevocation(Session))
+        val paths = mutableListOf<String>()
+        val model = HestiaConnectionViewModel(revocationApi(paths) { error("Fixture transport failure") }, backgroundScope, installationSessions = storage)
+        val passes = model.revocationPasses()
+
+        passes.first { it >= 1 }
+        assertEquals(listOf("/api/logout"), paths)
+        assertEquals(Bearer, storage.pendingRevocations().single().bearerToken)
+    }
+
+    private fun revocationApi(paths: MutableList<String>, logout: () -> HestiaResponse) = HestiaApi(HestiaTransport { request ->
+        paths += request.path
+        assertEquals(Origin, request.origin)
+        // A new connection asks who is signed in without a bearer.
+        if (request.path == "/api/whoami" && request.bearerToken == null) return@HestiaTransport HestiaResponse(401)
+        assertTrue(request.bearerToken == Bearer)
+        when (request.path) {
+            "/api/whoami" -> HestiaResponse(200, Identity)
+            "/api/discovery" -> HestiaResponse(403)
+            "/api/logout" -> logout()
+            else -> error("Unexpected route")
+        }
+    })
+
+    private fun HestiaConnectionViewModel.revocationPasses(): MutableStateFlow<Int> =
+        MutableStateFlow(0).also { passes -> afterRevocations = { passes.value++ } }
 
     private suspend fun assertSavedSession(storage: HestiaInstallationSessionStore) {
         val saved = (storage.read() as HestiaInstallationSessionRead.Found).session
