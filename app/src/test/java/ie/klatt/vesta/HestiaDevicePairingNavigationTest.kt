@@ -185,6 +185,7 @@ class HestiaDevicePairingNavigationTest {
     @Test
     fun rejectedDeviceCredentialOffersPairAgainFromAddReceipt() {
         val viewModel = showHome(withSubmission = true)
+        awaitAction("Pair device")
         compose.onNodeWithContentDescription("Pair device").performClick()
         pairOnScreen()
         awaitAction("Add receipt")
