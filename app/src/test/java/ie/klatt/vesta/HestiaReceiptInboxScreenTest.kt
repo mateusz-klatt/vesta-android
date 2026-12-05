@@ -291,9 +291,14 @@ class HestiaReceiptInboxScreenTest {
             ),
         )
         compose.onNodeWithText("Try again").assertIsNotEnabled()
-        val stale = reviewSelection().copy(issue = HestiaReceiptInboxIssue(R.string.hestia_receipt_inbox_match_changed, true))
+        val stale = reviewSelection(listOf(candidate(EntryB))).copy(
+            issue = HestiaReceiptInboxIssue(R.string.hestia_receipt_inbox_match_changed, true),
+            hasLinkChoice = true,
+        )
         show(stale.copy(reloading = true))
         compose.onNodeWithText("Try again").assertIsNotEnabled()
+        compose.onNodeWithText("Don’t link").assertIsNotEnabled()
+        compose.onNodeWithText("Apr 5, 2030", substring = true).assertIsNotEnabled()
         compose.onNodeWithText("Save receipt").assertIsNotEnabled()
         // A changed match still lets the owner save without a link.
         show(stale)

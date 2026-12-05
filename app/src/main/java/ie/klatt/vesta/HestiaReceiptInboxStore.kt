@@ -1,6 +1,7 @@
 package ie.klatt.vesta
 
 import androidx.annotation.MainThread
+import androidx.annotation.StringRes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -104,7 +105,8 @@ internal class HestiaReceiptInboxStore(
     fun selectCandidate(candidate: HestiaReceiptCandidate?) {
         val opened = active?.takeIf(::isCurrent) ?: return
         val state = mutableUi.value ?: return
-        val selected = state.selection?.takeIf { !it.saving && it.canEdit } ?: return
+        // A reload replaces the choices, so none is taken until its outcome is shown.
+        val selected = state.selection?.takeIf { !it.saving && !it.reloading && it.canEdit } ?: return
         if (!canMatch(opened)) return revokeMatching(state, selected)
         if (candidate != null && !selected.canSelect(candidate, canMatch = true)) return
         mutableUi.value = state.copy(selection = selected.copy(chosen = candidate, hasLinkChoice = true))
@@ -128,8 +130,12 @@ internal class HestiaReceiptInboxStore(
                 update(opened) { it.copy(showsMatching = canMatch) }
                 updateSelection(opened, id) { HestiaReceiptInboxSelection(it.summary).withDetail(detail, canMatch) }
             } catch (failure: HestiaReceiptInboxFailure) {
-                if (!handleDenial(opened, failure)) {
-                    updateSelection(opened, id) {
+                when {
+                    handleDenial(opened, failure) -> Unit
+                    // The receipt is gone from Hestia, so it leaves the queue with the reason.
+                    failure.kind == HestiaReceiptInboxFailureKind.NotFound ->
+                        leaveQueue(opened, id, notice = failure.kind.toUi().message)
+                    else -> updateSelection(opened, id) {
                         it.copy(reloading = false, issue = it.issue?.copy(message = failure.kind.toUi().message))
                     }
                 }
@@ -157,10 +163,10 @@ internal class HestiaReceiptInboxStore(
         saveJob = requests.launch {
             try {
                 api.confirm(opened.scope, detail, fields, link) { isCurrent(opened) }
-                finishSave(opened, id)
+                leaveQueue(opened, id, notice = null)
             } catch (failure: HestiaReceiptInboxFailure) {
                 when {
-                    failure.kind == HestiaReceiptInboxFailureKind.AlreadySubmitted -> finishSave(opened, id)
+                    failure.kind == HestiaReceiptInboxFailureKind.AlreadySubmitted -> leaveQueue(opened, id, notice = null)
                     handleDenial(opened, failure) -> Unit
                     else -> refuseSave(opened, id, failure.kind, link)
                 }
@@ -189,12 +195,17 @@ internal class HestiaReceiptInboxStore(
     }
 
     /**
-     * Like iOS, the saved receipt leaves the queue and its detail closes without another read.
-     * While saving, no other receipt can be opened, so the only selection is the saved one.
+     * Like iOS, a saved receipt leaves the queue and its detail closes without another read; so does
+     * one Hestia no longer has, with [notice]. No other receipt opens while saving, and opening one
+     * cancels a reload, so the only selection is this one.
      */
-    private fun finishSave(opened: Active, id: String) = update(opened) { state ->
+    private fun leaveQueue(opened: Active, id: String, @StringRes notice: Int?) = update(opened) { state ->
         val list = state.content as? HestiaReceiptInboxContent.Loaded
-        state.copy(content = list?.copy(receipts = list.receipts.filterNot { it.id == id }) ?: state.content, selection = null)
+        state.copy(
+            content = list?.copy(receipts = list.receipts.filterNot { it.id == id }) ?: state.content,
+            selection = null,
+            notice = notice,
+        )
     }
 
     /** Without the live match grant, no transaction is offered or linked. */

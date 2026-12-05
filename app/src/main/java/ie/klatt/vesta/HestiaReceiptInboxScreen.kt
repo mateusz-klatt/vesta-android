@@ -81,7 +81,7 @@ internal data class HestiaReceiptInboxSelection(
     val canSave: Boolean get() = saveable != null
 
     fun canSelect(candidate: HestiaReceiptCandidate, canMatch: Boolean): Boolean =
-        !saving && canEdit && canMatch && candidates.any { it === candidate } && candidate.isLinkable
+        !saving && !reloading && canEdit && canMatch && candidates.any { it === candidate } && candidate.isLinkable
 }
 
 /**
@@ -304,7 +304,8 @@ private fun LazyListScope.receiptTransaction(
             }
             val unlinked = selection.chosen == null && (selection.hasLinkChoice || selection.candidates.isEmpty())
             ReceiptCandidateOption(
-                stringResource(R.string.hestia_submission_dont_link), unlinked, !selection.saving && showsMatching,
+                stringResource(R.string.hestia_submission_dont_link), unlinked,
+                !selection.saving && !selection.reloading && showsMatching,
             ) { onSelect(null) }
         }
     }

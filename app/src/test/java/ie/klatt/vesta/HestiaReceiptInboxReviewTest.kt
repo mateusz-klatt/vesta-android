@@ -442,6 +442,54 @@ class HestiaReceiptInboxReviewTest {
     }
 
     @Test
+    fun choicesWaitForAPendingReload() = runTest {
+        val routes = Routes(
+            detailFirst = detailReply(),
+            detail = detailReply(candidates = listOf(candidate(EntryB, strength = "id"))),
+            confirm = mutableListOf(HestiaResponse(409, """{"ok":false,"error":"budget_receipt_stale_source"}""")),
+        )
+        val harness = Harness(this, routes)
+        val opened = harness.openFirst()
+        harness.store.selectCandidate(opened.candidates.first())
+        harness.store.save()
+        runCurrent()
+        harness.store.reload()
+        val pending = requireNotNull(harness.store.ui.value?.selection)
+        assertFalse(pending.canSelect(pending.candidates.single(), canMatch = true))
+        harness.store.selectCandidate(null)
+        harness.store.selectCandidate(pending.candidates.single())
+        assertSame(pending, harness.store.ui.value?.selection)
+
+        // The reloaded receipt then shows its own unambiguous match, as any fresh read does.
+        runCurrent()
+        val reloaded = requireNotNull(harness.store.ui.value?.selection)
+        assertFalse(reloaded.reloading)
+        assertEquals(EntryB, reloaded.chosen?.entryReference)
+        assertTrue(reloaded.hasLinkChoice)
+    }
+
+    @Test
+    fun aReceiptGoneOnReloadLeavesTheQueue() = runTest {
+        val routes = Routes(
+            detailFirst = detailReply(),
+            detail = HestiaResponse(404, """{"ok":false,"error":"budget_receipt_not_found"}"""),
+            confirm = mutableListOf(HestiaResponse(409, """{"ok":false,"error":"budget_receipt_stale_source"}""")),
+        )
+        val harness = Harness(this, routes)
+        val opened = harness.openFirst()
+        harness.store.selectCandidate(opened.candidates.first())
+        harness.store.save()
+        runCurrent()
+        harness.store.reload()
+        runCurrent()
+        val state = requireNotNull(harness.store.ui.value)
+        assertNull(state.selection)
+        assertEquals(emptyList<HestiaReceiptInboxSummary>(), (state.content as HestiaReceiptInboxContent.Loaded).receipts)
+        assertEquals(R.string.hestia_receipt_inbox_rejected, state.notice)
+        assertEquals(1, routes.requests.count { it.path == ConfirmPath })
+    }
+
+    @Test
     fun twoRapidSavesSendOneConfirm() = runTest {
         val routes = Routes(detail = detailReply(candidates = emptyList()), confirm = mutableListOf(saved()))
         val harness = Harness(this, routes)
