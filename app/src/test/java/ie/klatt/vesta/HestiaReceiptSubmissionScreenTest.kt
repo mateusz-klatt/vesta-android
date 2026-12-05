@@ -50,7 +50,7 @@ class HestiaReceiptSubmissionScreenTest {
         val fixture = ReceiptSubmissionFixture(requestScope)
         var closed = false
         compose.setContent {
-            MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store) { closed = true } }
+            MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = { closed = true }) }
         }
         compose.onNodeWithText("Read receipt").performClick()
         compose.onNodeWithText("Fixture shop").assertIsDisplayed()
@@ -144,7 +144,7 @@ class HestiaReceiptSubmissionScreenTest {
         }
         val visible = mutableStateOf(true)
         compose.setContent {
-            MaterialTheme { if (visible.value) HestiaReceiptSubmissionScreen(fixture.store) {} }
+            MaterialTheme { if (visible.value) HestiaReceiptSubmissionScreen(fixture.store, onClose = {}) }
         }
         compose.onNodeWithText("Read receipt").performClick()
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Save receipt"))
@@ -171,7 +171,7 @@ class HestiaReceiptSubmissionScreenTest {
             confirmExtras = "\"linked\":true,",
         )
         compose.setContent {
-            MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store) {} }
+            MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = {}) }
         }
         compose.onNodeWithText("Read receipt").performClick()
         val list = compose.onNode(hasScrollToIndexAction())
@@ -205,7 +205,7 @@ class HestiaReceiptSubmissionScreenTest {
     fun editedShopReplacesMatchesWithStaleNoticeAndEmptyListExplainsSavingUnlinked() {
         val fixture = ReceiptSubmissionFixture(requestScope, MatchGrants, payment = "card")
         compose.setContent {
-            MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store) {} }
+            MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = {}) }
         }
         compose.onNodeWithText("Read receipt").performClick()
         val list = compose.onNode(hasScrollToIndexAction())
@@ -224,7 +224,7 @@ class HestiaReceiptSubmissionScreenTest {
     fun editingTheAmountShowsHowToFixANonMatchingItemSum() {
         val fixture = ReceiptSubmissionFixture(requestScope)
         compose.setContent {
-            MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store) {} }
+            MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = {}) }
         }
         compose.onNodeWithText("Read receipt").performClick()
         compose.onNode(hasSetTextAction() and hasText("4.50")).performTextReplacement("5.50")
