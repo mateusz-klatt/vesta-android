@@ -354,7 +354,7 @@ internal class HestiaReceiptInboxStore(
      */
     private fun refreshChoices(opened: Active, id: String, fresh: SelectionRead) {
         val canMatch = canMatch(opened)
-        update(opened) { it.copy(showsMatching = canMatch, evidence = fresh.evidence ?: it.evidence) }
+        update(opened) { it.copy(showsMatching = canMatch, evidence = fresh.freshEvidence(it.evidence)) }
         updateSelection(opened, id) { shown ->
             val renewed = HestiaReceiptInboxSelection(shown.summary).withDetail(fresh.detail, canMatch)
             val kept = shown.chosen?.let { chosen ->
@@ -373,7 +373,7 @@ internal class HestiaReceiptInboxStore(
     private fun replaceDetail(opened: Active, id: String, fresh: SelectionRead) {
         cancelSearch()
         val canMatch = canMatch(opened)
-        update(opened) { it.copy(showsMatching = canMatch, picker = null) }
+        update(opened) { it.copy(showsMatching = canMatch, picker = null, evidence = fresh.freshEvidence(it.evidence)) }
         updateSelection(opened, id) {
             HestiaReceiptInboxSelection(it.summary).withDetail(fresh.detail, canMatch)
                 .copy(issue = HestiaReceiptInboxIssue(R.string.hestia_submission_changed), evidenceSuggestion = fresh.suggestion)
@@ -664,6 +664,8 @@ internal class HestiaReceiptInboxStore(
         } catch (failure: HestiaReceiptInboxFailure) {
             if (handleDenial(opened, failure)) throw failure
             if (!canUseEvidence(opened)) return SelectionRead(detail)
+            // A rate-limited target is not offered without its total: the read fails with Try again.
+            if (failure.kind == HestiaReceiptInboxFailureKind.RateLimited) throw failure
             return when (failure.kind) {
                 HestiaReceiptInboxFailureKind.NotFound, HestiaReceiptInboxFailureKind.ReceiptGone ->
                     SelectionRead(detail, evidence = HestiaReceiptEvidenceState.Failed(R.string.hestia_receipt_evidence_gone, retries = true))
@@ -692,7 +694,11 @@ internal class HestiaReceiptInboxStore(
         val detail: HestiaReceiptInboxDetail,
         val suggestion: HestiaReceiptEvidenceSuggestion? = null,
         val evidence: HestiaReceiptEvidenceState? = null,
-    )
+    ) {
+        /** A fresh read replaces an older evidence error; any other status stays. */
+        fun freshEvidence(shown: HestiaReceiptEvidenceState?): HestiaReceiptEvidenceState? =
+            evidence ?: shown.takeUnless { it is HestiaReceiptEvidenceState.Failed }
+    }
 
     /** Whether a Save is in flight. A refresh then waits, as the Save's outcome updates the queue. */
     fun isSaving(): Boolean = saveJob?.isActive == true

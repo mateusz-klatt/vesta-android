@@ -678,6 +678,78 @@ class HestiaReceiptEvidenceTest {
     }
 
     @Test
+    fun aRateLimitedTargetIsNeverOfferedWithoutItsTotal() = runTest {
+        // Opening: the read fails with the rate limit, and Try again reads 0.74.0 and the target again.
+        val opening = EvidenceRoutes(target = { HestiaResponse(429) })
+        val opened = Harness(this, opening)
+        assertEquals(HestiaReceiptInboxContent.Failed(R.string.hestia_receipt_rate_limited), opened.openFirst().failure)
+        assertNull(opened.selection.offeredEvidence)
+        opening.target = { targetReply() }
+        opened.store.select(FirstId)
+        runCurrent()
+        assertEquals("21.00", opened.selection.offeredEvidence?.receiptAmount)
+        assertEquals(listOf("0.74.0", "0.60.0", "0.74.0", "0.60.0"), opening.details().map { it.contractVersion })
+
+        // Re-check after a picked transaction: the receipt keeps Try again with the rate limit.
+        val routes = EvidenceRoutes(
+            evidence = { evidenceReply(target = null) },
+            search = mutableListOf(ReceiptTransactionFixtures.page(listOf(ReceiptTransactionFixtures.row(1)), null)),
+            confirm = mutableListOf(HestiaResponse(404, """{"error":"budget_receipt_not_found"}""")),
+        )
+        val harness = Harness(this, routes)
+        harness.openFirst()
+        routes.evidence = { evidenceReply() }
+        routes.target = { HestiaResponse(429) }
+        harness.store.openPicker()
+        harness.store.searchTransactions(HestiaReceiptTransactionQuery("fixture"))
+        advanceTimeBy(1_000)
+        runCurrent()
+        harness.store.pickTransaction((requireNotNull(harness.ui.picker).results as HestiaReceiptPickerResults.Loaded).transactions.first())
+        runCurrent()
+        assertEquals(HestiaReceiptInboxIssue(R.string.hestia_receipt_rate_limited, reopens = true), harness.selection.issue)
+        assertNull(harness.selection.offeredEvidence)
+    }
+
+    @Test
+    fun aFreshRecheckClearsAnOlderEvidenceError() = runTest {
+        val routes = EvidenceRoutes(
+            target = { targetReply(version = 8) },
+            search = mutableListOf(ReceiptTransactionFixtures.page(listOf(ReceiptTransactionFixtures.row(1)), null)),
+            confirm = mutableListOf(HestiaResponse(404, """{"error":"budget_receipt_not_found"}""")),
+        )
+        val harness = Harness(this, routes)
+        harness.openFirst()
+        assertEquals(HestiaReceiptEvidenceState.Failed(R.string.hestia_receipt_evidence_changed, retries = true), harness.ui.evidence)
+        routes.target = { targetReply() }
+        harness.store.openPicker()
+        harness.store.searchTransactions(HestiaReceiptTransactionQuery("fixture"))
+        advanceTimeBy(1_000)
+        runCurrent()
+        harness.store.pickTransaction((requireNotNull(harness.ui.picker).results as HestiaReceiptPickerResults.Loaded).transactions.first())
+        runCurrent()
+        assertNull(harness.ui.evidence)
+        assertEquals("21.00", harness.selection.offeredEvidence?.receiptAmount)
+
+        // A changed receipt replaces an older error the same way.
+        val changed = EvidenceRoutes(
+            target = { targetReply(version = 8) },
+            search = mutableListOf(ReceiptTransactionFixtures.page(listOf(ReceiptTransactionFixtures.row(1)), null)),
+            confirm = mutableListOf(HestiaResponse(404, """{"error":"budget_receipt_not_found"}""")),
+        )
+        val replaced = Harness(this, changed)
+        replaced.openFirst()
+        changed.target = { targetReply() }
+        changed.evidence = { evidenceReply(receipt = receiptJson(version = 5)) }
+        replaced.store.openPicker()
+        replaced.store.searchTransactions(HestiaReceiptTransactionQuery("fixture"))
+        advanceTimeBy(1_000)
+        runCurrent()
+        replaced.store.pickTransaction((requireNotNull(replaced.ui.picker).results as HestiaReceiptPickerResults.Loaded).transactions.first())
+        runCurrent()
+        assertNull(replaced.ui.evidence)
+    }
+
+    @Test
     fun aLateRefusalAfterBackShowsOverTheQueue() = runTest {
         for ((reply, message) in listOf(
             HestiaResponse(403) to R.string.hestia_receipt_evidence_forbidden,
