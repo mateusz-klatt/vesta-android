@@ -45,6 +45,9 @@ internal enum class HestiaReceiptInboxFailureKind {
     Unauthorized, DeviceExpired, DeviceRevoked, DeviceInvalid, Forbidden, NotFound, Disabled,
     RateLimited, Unavailable, UnsupportedContract, Redirect, Network, InvalidResponse,
 
+    /** Hestia says the receipt no longer exists: `budget_receipt_not_found`. */
+    ReceiptGone,
+
     /** The receipt changed since it was read: `budget_receipt_conflict`. */
     Conflict,
 
@@ -371,8 +374,11 @@ private fun HestiaResponse.inboxFailure(): HestiaReceiptInboxFailure {
             else -> HestiaReceiptInboxFailureKind.Unauthorized
         }
         403 -> HestiaReceiptInboxFailureKind.Forbidden
-        404 -> if (code == "budget_receipts_disabled" || code == "budget_disabled") HestiaReceiptInboxFailureKind.Disabled
-            else HestiaReceiptInboxFailureKind.NotFound
+        404 -> when (code) {
+            "budget_receipts_disabled", "budget_disabled" -> HestiaReceiptInboxFailureKind.Disabled
+            "budget_receipt_not_found" -> HestiaReceiptInboxFailureKind.ReceiptGone
+            else -> HestiaReceiptInboxFailureKind.NotFound
+        }
         429 -> HestiaReceiptInboxFailureKind.RateLimited
         in 300..399 -> HestiaReceiptInboxFailureKind.Redirect
         in 500..599 -> HestiaReceiptInboxFailureKind.Unavailable

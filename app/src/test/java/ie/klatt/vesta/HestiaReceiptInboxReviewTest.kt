@@ -490,6 +490,28 @@ class HestiaReceiptInboxReviewTest {
     }
 
     @Test
+    fun aBare404OnReloadKeepsTheReceipt() = runTest {
+        val routes = Routes(
+            detailFirst = detailReply(),
+            detail = HestiaResponse(404, "<html>Not Found</html>"),
+            confirm = mutableListOf(HestiaResponse(409, """{"ok":false,"error":"budget_receipt_stale_source"}""")),
+        )
+        val harness = Harness(this, routes)
+        val opened = harness.openFirst()
+        harness.store.selectCandidate(opened.candidates.first())
+        harness.store.save()
+        runCurrent()
+        harness.store.reload()
+        runCurrent()
+        val state = requireNotNull(harness.store.ui.value)
+        val selection = requireNotNull(state.selection)
+        assertFalse(selection.reloading)
+        assertEquals(R.string.hestia_receipt_inbox_rejected, selection.issue?.message)
+        assertEquals(1, (state.content as HestiaReceiptInboxContent.Loaded).receipts.size)
+        assertNull(state.notice)
+    }
+
+    @Test
     fun twoRapidSavesSendOneConfirm() = runTest {
         val routes = Routes(detail = detailReply(candidates = emptyList()), confirm = mutableListOf(saved()))
         val harness = Harness(this, routes)

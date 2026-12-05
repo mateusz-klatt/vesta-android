@@ -132,8 +132,8 @@ internal class HestiaReceiptInboxStore(
             } catch (failure: HestiaReceiptInboxFailure) {
                 when {
                     handleDenial(opened, failure) -> Unit
-                    // The receipt is gone from Hestia, so it leaves the queue with the reason.
-                    failure.kind == HestiaReceiptInboxFailureKind.NotFound ->
+                    // Only Hestia's own not-found code removes it; a bare proxy 404 keeps it for a retry.
+                    failure.kind == HestiaReceiptInboxFailureKind.ReceiptGone ->
                         leaveQueue(opened, id, notice = failure.kind.toUi().message)
                     else -> updateSelection(opened, id) {
                         it.copy(reloading = false, issue = it.issue?.copy(message = failure.kind.toUi().message))
@@ -264,7 +264,7 @@ internal class HestiaReceiptInboxStore(
 }
 
 private fun HestiaReceiptInboxFailureKind.toUi(): HestiaReceiptInboxContent.Failed = when (this) {
-    HestiaReceiptInboxFailureKind.NotFound ->
+    HestiaReceiptInboxFailureKind.NotFound, HestiaReceiptInboxFailureKind.ReceiptGone ->
         HestiaReceiptInboxContent.Failed(R.string.hestia_receipt_inbox_rejected, retryable = false)
     HestiaReceiptInboxFailureKind.Unavailable ->
         HestiaReceiptInboxContent.Failed(R.string.hestia_receipt_inbox_unavailable)
