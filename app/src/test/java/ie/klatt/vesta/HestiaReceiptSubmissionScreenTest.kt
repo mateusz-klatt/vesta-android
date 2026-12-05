@@ -234,7 +234,6 @@ class HestiaReceiptSubmissionStoreTest {
         }
     }
 
-class HestiaReceiptSubmissionStoreTest {
     @Test
     fun readEditsAndSavesOneVersionWhileSecondTapIsIgnored() = runTest {
         val started = CompletableDeferred<Unit>()
