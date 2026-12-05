@@ -2,6 +2,7 @@ package ie.klatt.vesta
 
 import androidx.annotation.StringRes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -11,6 +12,8 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -120,7 +123,7 @@ class HestiaConnectionScreenTest {
         node(R.string.hestia_unknown, 1).assertIsDisplayed()
         node(R.string.hestia_mode, "home").assertIsDisplayed()
         node(R.string.hestia_unauthorized).assertDoesNotExist()
-        node(R.string.display_settings_title).performScrollTo().performClick()
+        action(R.string.display_settings_title).performClick()
         node(R.string.hestia_sign_out).performScrollTo().performClick()
 
         field(R.string.hestia_username).assertIsDisplayed()
@@ -151,7 +154,7 @@ class HestiaConnectionScreenTest {
         node(R.string.hestia_auth_off).assertIsDisplayed()
         node(R.string.hestia_device_total, 1).assertIsDisplayed()
         node(R.string.hestia_mode, "home").assertIsDisplayed()
-        node(R.string.display_settings_title).performScrollTo().performClick()
+        action(R.string.display_settings_title).performClick()
         node(R.string.hestia_disconnect).performScrollTo().performClick()
 
         field(R.string.hestia_server_address).assertIsDisplayed()
@@ -210,10 +213,10 @@ class HestiaConnectionScreenTest {
         node(R.string.hestia_summary).assertDoesNotExist()
         compose.runOnIdle { assertEquals(0, streamsOpened) }
 
-        node(R.string.hestia_calendar_open).performClick()
+        action(R.string.hestia_calendar_open).performClick()
         node(R.string.hestia_calendar_empty).assertIsDisplayed()
         node(R.string.display_settings_done).performClick()
-        node(R.string.display_settings_title).performClick()
+        action(R.string.display_settings_title).performClick()
         node(R.string.hestia_sign_out).performScrollTo().assertIsDisplayed()
         node(R.string.display_settings_done).performClick()
 
@@ -235,7 +238,7 @@ class HestiaConnectionScreenTest {
         node(R.string.hestia_no_room_access).assertIsDisplayed()
         node(R.string.hestia_device_total, 1).assertDoesNotExist()
         node(R.string.hestia_scene_all_lights).assertDoesNotExist()
-        node(R.string.hestia_calendar_open).assertIsDisplayed()
+        action(R.string.hestia_calendar_open).assertIsDisplayed()
         compose.runOnIdle {
             assertEquals(1, streamsClosed)
             assertTrue(requests.none { it.path in setOf("/api/logout", "/api/control", "/api/scene") })
@@ -265,7 +268,7 @@ class HestiaConnectionScreenTest {
         enterServer()
         node(R.string.hestia_connect).performClick()
         node(R.string.hestia_scene_whole_home).assertDoesNotExist()
-        node(R.string.hestia_rooms).assertIsDisplayed()
+        compose.onAllNodesWithText(string(R.string.hestia_rooms)).assertCountEquals(2)
         node(R.string.hestia_no_room).assertIsDisplayed()
         node(R.string.hestia_node, "7").assertIsDisplayed()
         compose.onNodeWithText("Study").assertIsDisplayed()
@@ -373,6 +376,8 @@ class HestiaConnectionScreenTest {
     }
 
     private fun enterServer() = field(R.string.hestia_server_address).performTextReplacement(Server)
+
+    private fun action(@StringRes res: Int) = compose.onNodeWithContentDescription(string(res))
 
     private fun node(@StringRes res: Int, vararg args: Any) = compose.onNodeWithText(string(res, *args))
 

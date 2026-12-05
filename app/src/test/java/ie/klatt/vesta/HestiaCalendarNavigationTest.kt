@@ -3,6 +3,7 @@ package ie.klatt.vesta
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import java.time.LocalDate
@@ -38,8 +39,8 @@ class HestiaCalendarNavigationTest {
         val viewModel = connectedWith(features = HestiaResponse(401)) { error("Legacy server was queried for Agenda") }
         showScreen(viewModel)
 
-        compose.onNodeWithText("Settings").assertIsDisplayed()
-        compose.onNodeWithText("Calendar").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Settings").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Calendar").assertDoesNotExist()
         compose.runOnIdle {
             assertEquals(
                 listOf("/api/whoami", "/api/login", "/api/whoami", "/api/discovery", "/api/auth/features"),
@@ -64,13 +65,13 @@ class HestiaCalendarNavigationTest {
         }
         showScreen(viewModel)
 
-        compose.onNodeWithText("Calendar").performClick()
+        compose.onNodeWithContentDescription("Calendar").performClick()
         compose.onNodeWithText("Agenda").assertIsDisplayed()
         compose.onNodeWithText("Synthetic appointment").assertIsDisplayed()
         compose.onNodeWithText("Done").performClick()
-        compose.onNodeWithText("Calendar").performClick()
+        compose.onNodeWithContentDescription("Calendar").performClick()
         compose.onNodeWithText("Username").assertIsDisplayed()
-        compose.onNodeWithText("Calendar").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Calendar").assertDoesNotExist()
         compose.onNodeWithText("Synthetic appointment").assertDoesNotExist()
         compose.runOnIdle {
             assertNull(requests.single { it.path == "/api/auth/features" }.bearerToken)

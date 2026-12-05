@@ -7,7 +7,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -161,7 +160,28 @@ internal fun HestiaConnectionScreen(
         )
         return
     }
-    Scaffold { insets ->
+    Scaffold(
+        topBar = {
+            if (home != null) {
+                HestiaHomeTopBar(
+                    homeToolbarItems(
+                        canReviewReceipts = pairing?.canReviewReceipts == true,
+                        canReadBudget = pairing?.canReadNativeBudget == true,
+                        canAddReceipt = pairing?.canSubmitReceipt == true && onAddReceipt != null,
+                        calendarAvailable = calendar.isAvailable,
+                        onReviewReceipts = viewModel::openReceiptInbox,
+                        onBudget = viewModel::openBudget,
+                        onAddReceipt = { onAddReceipt?.invoke() },
+                        onCalendar = viewModel.calendar::open,
+                        onSettings = {
+                            viewModel.openDevicePairing()
+                            showSettings = true
+                        },
+                    ),
+                )
+            }
+        },
+    ) { insets ->
         Box(
             modifier = Modifier.fillMaxSize().padding(insets).imePadding(),
             contentAlignment = Alignment.TopCenter,
@@ -176,8 +196,8 @@ internal fun HestiaConnectionScreen(
             ) {
                 if (home == null) {
                     TextButton(onClick = onReceipts) { Text(stringResource(R.string.hestia_submission_scan)) }
+                    Text(stringResource(R.string.hestia_title), style = MaterialTheme.typography.headlineLarge)
                 }
-                Text(stringResource(R.string.hestia_title), style = MaterialTheme.typography.headlineLarge)
                 if (state.sessionWillNotPersist) HestiaError(R.string.hestia_session_storage_error)
                 when (val page = state.page) {
                     HestiaConnectionPage.Address -> {
@@ -219,37 +239,6 @@ internal fun HestiaConnectionScreen(
                     }
 
                     is HestiaConnectionPage.Home -> {
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End,
-                        ) {
-                            if (pairing?.canSubmitReceipt == true && onAddReceipt != null) {
-                                TextButton(onClick = onAddReceipt) {
-                                    Text(stringResource(R.string.hestia_submission_title))
-                                }
-                            }
-                            if (pairing?.canReadNativeBudget == true) {
-                                TextButton(onClick = viewModel::openBudget) {
-                                    Text(stringResource(R.string.hestia_budget_title))
-                                }
-                            }
-                            if (pairing?.canReviewReceipts == true) {
-                                TextButton(onClick = viewModel::openReceiptInbox) {
-                                    Text(stringResource(R.string.hestia_receipt_inbox_open))
-                                }
-                            }
-                            if (calendar.isAvailable) {
-                                TextButton(onClick = viewModel.calendar::open) {
-                                    Text(stringResource(R.string.hestia_calendar_open))
-                                }
-                            }
-                            TextButton(onClick = {
-                                viewModel.openDevicePairing()
-                                showSettings = true
-                            }) {
-                                Text(stringResource(R.string.display_settings_title))
-                            }
-                        }
                         HomeSummary(page)
                         TextButton(onClick = viewModel::refreshHome, enabled = !state.isBusy) {
                             Text(stringResource(R.string.hestia_refresh_home))
