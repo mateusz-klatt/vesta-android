@@ -23,4 +23,12 @@
     <string name="hestia_receipt_inbox_linked_transaction">Susieta operacija</string>
     <string name="hestia_receipt_inbox_unavailable">Biudžetas nepasiekiamas</string>
     <string name="hestia_receipt_inbox_rejected">Kvitas atmestas</string>
+    <string name="hestia_receipt_inbox_transaction">Operacija</string>
+    <string name="hestia_receipt_inbox_match_changed">Šis susiejimas pasikeitė. Dar kartą atidarykite kvitą ir pasirinkite operaciją.</string>
+    <string name="hestia_receipt_inbox_version_conflict">Norėdami pradėti nuo dabartinės versijos, dar kartą nuskaitykite kvitą.</string>
+    <string name="hestia_receipt_inbox_invalid_total">Bendra kvito suma nenurodyta arba netinkama.</string>
+    <string name="hestia_receipt_inbox_totals_mismatch">Sumos nesutampa</string>
+    <string name="hestia_receipt_inbox_partial_items">Nuskaityta tik dalis eilučių — kvitas bus patvirtintas pagal bendrą sumą.</string>
+    <string name="hestia_receipt_inbox_unusable_items">Eilučių nepavyko panaudoti — kvitas bus patvirtintas pagal bendrą sumą.</string>
+    <string name="hestia_receipt_inbox_conflicting_fx">Prieštaringi konvertavimo duomenys</string>
 </resources>

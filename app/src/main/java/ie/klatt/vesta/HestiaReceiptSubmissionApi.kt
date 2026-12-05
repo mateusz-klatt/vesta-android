@@ -101,6 +101,23 @@ internal class HestiaReceiptConfirmation(
         require(taxNumber == null || TaxNumber.matches(taxNumber)) { "Invalid receipt tax number" }
     }
 
+    /** The confirm body for one stored receipt version. A null [link] saves the receipt without one. */
+    internal fun encode(receiptId: String, expectedVersion: Int, link: HestiaReceiptCandidate?): JsonObject =
+        buildJsonObject {
+            put("receipt_id", receiptId)
+            put("expected_version", expectedVersion)
+            put("receipt_kind", kind.wireValue)
+            put("receipt_date", date.toString())
+            put("receipt_time", time?.format(ReceiptTime))
+            put("total_amount", totalAmount)
+            put("currency", currency)
+            put("payment_method", payment.wireValue)
+            put("link", link?.encode() ?: JsonNull)
+            shopName?.let { put("raw_shop_name", it) }
+            taxNumber?.let { put("raw_nip", it) }
+            lines?.let { put("lines", JsonArray(it.map(HestiaReceiptLineEdit::encode))) }
+        }
+
     private companion object {
         const val MaxShopNameCodePoints = 128
         val ShopControls = Regex("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F\\p{Cf}\\p{Cs}]")
@@ -109,6 +126,7 @@ internal class HestiaReceiptConfirmation(
     }
 }
 
+private val ReceiptTime: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
 private val ShopWhitespace = Regex("[\\p{javaWhitespace}\\p{Z}\\u0085]+")
 
 /** The shop name as confirm sends it and as Hestia binds candidate tokens to it: NFC, collapsed whitespace, redacted. */
@@ -125,7 +143,20 @@ internal class HestiaReceiptCandidate internal constructor(
     val date: LocalDate?,
     val merchantTokenHit: Boolean,
     val knownStrength: Boolean,
+    /** The booking date, falling back to the transaction date, as receipt review shows it. */
+    val bookingDate: LocalDate?,
+    /** Whether Hestia said the transaction is a debit or a credit. */
+    val hasDirection: Boolean,
+    /** Hestia's match strength, or null when absent or unknown. */
+    val strength: String?,
+    /** Hestia's FX evidence for a cross-currency transaction, from contract 0.70.0. */
+    val fx: HestiaReceiptCandidateFx?,
+    /** Whether Hestia offered this as a round-up or a similar amount rather than an exact match. */
+    val hasMatchRule: Boolean,
 ) {
+    /** Hestia refuses to link a transaction whose FX evidence conflicts, as its web review does. */
+    val isLinkable: Boolean get() = fx?.conflicting != true
+
     internal fun encode(): JsonObject = buildJsonObject {
         put("account_id", accountId)
         put("candidate_token", candidateToken)
@@ -146,7 +177,9 @@ internal class HestiaReceiptCandidate internal constructor(
         private val Currency = Regex("[A-Z]{3}")
         private val Directions = setOf("DBIT", "CRDT")
         private val Strengths = setOf("id", "nip", "distinctive", "generic", "none", "medium", "strong", "weak", "ambiguous")
-        private val DateFields = listOf("transaction_date", "booking_date", "value_date")
+        private const val TransactionDate = "transaction_date"
+        private const val BookingDate = "booking_date"
+        private val DateFields = listOf(TransactionDate, BookingDate, "value_date")
 
         /** Unknown fields are ignored; a candidate missing or malforming a field Vesta needs is dropped. */
         fun decodeAll(reply: JsonObject): List<HestiaReceiptCandidate> = (reply["candidates"] as? JsonArray).orEmpty()
@@ -162,16 +195,24 @@ internal class HestiaReceiptCandidate internal constructor(
             val currency = item.stringField("currency")?.takeIf(Currency::matches) ?: return null
             val merchantHit = item["merchant_token_hit"].jsonBoolean() ?: return null
             // Each date is optional, but one that is present must be a calendar date.
-            val dates = DateFields.mapNotNull { item[it]?.takeUnless { value -> value == JsonNull } }
-                .map { (it as? JsonPrimitive)?.calendarDate() ?: return null }
+            val dates = DateFields.associateWith { item[it]?.takeUnless { value -> value == JsonNull } }
+                .mapValues { (_, value) -> value?.let { (it as? JsonPrimitive)?.calendarDate() ?: return null } }
             val signed = amount.replace('\u2212', '-').toBigDecimal()
             // Without a known direction the sign means nothing, so it is not shown.
-            val shown = if (item.stringField("credit_debit_indicator") in Directions) signed else signed.abs()
+            val hasDirection = item.stringField("credit_debit_indicator") in Directions
+            val shown = if (hasDirection) signed else signed.abs()
+            // Malformed FX evidence drops the candidate. Conflicting evidence is shown but never linked.
+            val fx = item["fx"]?.takeUnless { it == JsonNull }?.let { HestiaReceiptCandidateFx.decode(it) ?: return null }
             val strength = item["match_strength"]
             val knownStrength = strength == null || strength == JsonNull || item.stringField("match_strength") in Strengths
             return HestiaReceiptCandidate(
-                accountId, entryReference, token, shown, currency, dates.firstOrNull(), merchantHit,
-                knownStrength,
+                accountId, entryReference, token, shown, currency, dates.values.firstNotNullOfOrNull { it },
+                merchantHit, knownStrength,
+                bookingDate = dates[BookingDate] ?: dates[TransactionDate],
+                hasDirection = hasDirection,
+                strength = item.stringField("match_strength")?.takeIf { it in Strengths },
+                fx = fx,
+                hasMatchRule = item["match_rule"].let { it != null && it != JsonNull },
             )
         }
 
@@ -183,6 +224,25 @@ internal class HestiaReceiptCandidate internal constructor(
 
         private fun JsonObject.stringField(name: String): String? =
             (get(name) as? JsonPrimitive)?.takeIf { it.isString }?.content
+    }
+}
+
+/** A candidate's FX evidence. Hestia refuses to link a candidate whose evidence is [conflicting]. */
+internal data class HestiaReceiptCandidateFx(
+    val breakdown: HestiaReceiptInboxFx?,
+    val conflicting: Boolean,
+    val knownSource: Boolean,
+) {
+    internal companion object {
+        private val Sources = setOf("bank_original", "bank_remittance", "receipt_charged", "nbp")
+
+        /** Null when the evidence is malformed, which drops the candidate. */
+        fun decode(value: JsonElement): HestiaReceiptCandidateFx? {
+            val fx = value as? JsonObject ?: return null
+            val conflicting = fx["conflicting"].jsonBoolean() ?: return null
+            val source = (fx["source"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+            return HestiaReceiptCandidateFx(fx.receiptFx(), conflicting, source in Sources)
+        }
     }
 }
 
@@ -251,26 +311,13 @@ internal class HestiaReceiptSubmissionApi(
     ): JsonObject {
         require(draft.binding === binding) { "Draft belongs to another submission flow" }
         require(link == null || draft.candidates.any { it === link }) { "Candidate belongs to another draft" }
+        require(link?.isLinkable != false) { "Conflicting FX evidence cannot be linked" }
         require(link == null || fields.payment.canLink) { "This payment method cannot be linked" }
         val lines = fields.lines
         require(lines == null || lines.size <= MaxLineItems) { "Too many receipt lines" }
-        val body = buildJsonObject {
-            put("receipt_id", draft.id)
-            put("expected_version", draft.version)
-            put("receipt_kind", fields.kind.wireValue)
-            put("receipt_date", fields.date.toString())
-            put("receipt_time", fields.time?.format(ReceiptTime))
-            put("total_amount", fields.totalAmount)
-            put("currency", fields.currency)
-            put("payment_method", fields.payment.wireValue)
-            put("link", link?.encode() ?: JsonNull)
-            fields.shopName?.let { put("raw_shop_name", it) }
-            fields.taxNumber?.let { put("raw_nip", it) }
-            lines?.let { put("lines", JsonArray(it.map(HestiaReceiptLineEdit::encode))) }
-        }
         // Only a request that carried a link can be refused for it.
         val codes = if (link == null) emptySet() else LinkCodes
-        val response = write("confirm", body, MaxConfirmBodyBytes, codes)
+        val response = write("confirm", fields.encode(draft.id, draft.version, link), MaxConfirmBodyBytes, codes)
         val receipt = response["receipt"] as? JsonObject ?: invalidReceiptReply()
         if (response["ok"] != JsonPrimitive(true) || receipt.receiptId() != draft.id ||
             receipt.receiptVersion() <= draft.version || receipt["status"] != JsonPrimitive("confirmed")) {
@@ -336,14 +383,13 @@ internal class HestiaReceiptSubmissionApi(
         private const val ReceiptMatch = "budget.receipts.match"
         private const val MaxTextBytes = 32 * 1024
         private const val MaxLines = 500
-        private const val MaxLineItems = 300
+        internal const val MaxLineItems = 300
         private const val MaxParseBodyBytes = 48 * 1024
-        private const val MaxConfirmBodyBytes = 128 * 1024
+        internal const val MaxConfirmBodyBytes = 128 * 1024
         private const val MaxDeleteBodyBytes = 16 * 1024
         private const val MaxErrorBytes = 4 * 1024
         private val DeleteCodes = setOf(HestiaReceiptWriteCode.ReceiptNotFound)
         private val LinkCodes = setOf(HestiaReceiptWriteCode.LinkTaken, HestiaReceiptWriteCode.LinkStale)
-        private val ReceiptTime = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
         private val ReceiptId = Regex("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
         private fun JsonObject.receiptId(): String = (get("receipt_id") as? JsonPrimitive)

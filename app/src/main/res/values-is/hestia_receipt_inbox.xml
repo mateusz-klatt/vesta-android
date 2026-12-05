@@ -23,4 +23,12 @@
     <string name="hestia_receipt_inbox_linked_transaction">Tengd færsla</string>
     <string name="hestia_receipt_inbox_unavailable">Fjárhagsáætlun ekki tiltæk</string>
     <string name="hestia_receipt_inbox_rejected">Kvittun hafnað</string>
+    <string name="hestia_receipt_inbox_transaction">Færsla</string>
+    <string name="hestia_receipt_inbox_match_changed">Þessi samsvörun hefur breyst. Opnaðu kvittunina aftur til að velja færslu.</string>
+    <string name="hestia_receipt_inbox_version_conflict">Skannaðu kvittunina aftur til að byrja á núverandi útgáfu.</string>
+    <string name="hestia_receipt_inbox_invalid_total">Heildarupphæð kvittunarinnar er ekki gefin upp eða er ógild.</string>
+    <string name="hestia_receipt_inbox_totals_mismatch">Heildarupphæðir stemma ekki</string>
+    <string name="hestia_receipt_inbox_partial_items">Aðeins tókst að lesa hluta af línunum — kvittunin verður staðfest út frá heildarupphæðinni.</string>
+    <string name="hestia_receipt_inbox_unusable_items">Ekki var hægt að nota línurnar — kvittunin verður staðfest út frá heildarupphæðinni.</string>
+    <string name="hestia_receipt_inbox_conflicting_fx">Misvísandi upplýsingar um umreikning</string>
 </resources>

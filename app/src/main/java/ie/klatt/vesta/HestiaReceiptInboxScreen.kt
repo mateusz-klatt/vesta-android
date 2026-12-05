@@ -3,6 +3,7 @@ package ie.klatt.vesta
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,8 +12,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -49,7 +53,37 @@ internal data class HestiaReceiptInboxSelection(
     val summary: HestiaReceiptInboxSummary,
     val detail: HestiaReceiptInboxDetail? = null,
     val failure: HestiaReceiptInboxContent.Failed? = null,
-)
+    /** The detail's candidates still on offer: one Hestia refused to link is removed. */
+    val candidates: List<HestiaReceiptCandidate> = emptyList(),
+    /** The chosen bank transaction. Null saves the receipt without one. */
+    val chosen: HestiaReceiptCandidate? = null,
+    /** Whether a link or Don't link was chosen, by the owner or by an unambiguous match. */
+    val hasLinkChoice: Boolean = false,
+    val saving: Boolean = false,
+    val issue: HestiaReceiptInboxIssue? = null,
+) {
+    private val currentDetail: HestiaReceiptInboxDetail? get() = detail?.takeIf { it.summary.id == summary.id }
+
+    /** Only an imported receipt without a bank link, listed and read as such, is saved here. */
+    val canEdit: Boolean get() = summary.isEditableInReview && currentDetail?.summary?.isEditableInReview == true
+
+    val hasUnknownKind: Boolean get() = summary.kind == null || currentDetail?.summary?.kind == null
+
+    /** The detail a Save would confirm, or null while Save is not possible. */
+    val saveable: HestiaReceiptInboxDetail?
+        get() = currentDetail?.takeIf {
+            !saving && canEdit && !hasUnknownKind && (candidates.isEmpty() || hasLinkChoice) &&
+                it.confirmPlan is HestiaReceiptInboxConfirmPlan.Ready
+        }
+
+    val canSave: Boolean get() = saveable != null
+
+    fun canSelect(candidate: HestiaReceiptCandidate, canMatch: Boolean): Boolean =
+        !saving && canEdit && canMatch && candidates.any { it === candidate } && candidate.isLinkable
+}
+
+/** A Save that did not go through. [reopens] offers to read the receipt again. */
+internal data class HestiaReceiptInboxIssue(@param:StringRes val message: Int, val reopens: Boolean = false)
 
 internal data class HestiaReceiptInboxUi(
     val content: HestiaReceiptInboxContent = HestiaReceiptInboxContent.Loading,
@@ -67,6 +101,7 @@ internal fun HestiaReceiptInboxScreen(
     onRetryDetail: (String) -> Unit,
     onBackToInbox: () -> Unit,
     onClose: () -> Unit,
+    review: HestiaReceiptInboxReviewActions,
 ) {
     val selected = state.selection
     val detail = selected?.detail?.takeIf { it.summary.id == selected.summary.id }
@@ -85,6 +120,7 @@ internal fun HestiaReceiptInboxScreen(
                     Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 },
                 actions = {
+                    if (selected?.saving == true) CircularProgressIndicator(Modifier.size(24.dp))
                     TextButton(onClick = onDismiss) { Text(stringResource(R.string.display_settings_done)) }
                 },
             )
@@ -96,7 +132,9 @@ internal fun HestiaReceiptInboxScreen(
         } else {
             Box(contentModifier, contentAlignment = Alignment.Center) {
                 when {
-                    detail != null -> ReceiptInboxDetail(selected.summary, detail, state.showsMatching)
+                    detail != null -> ReceiptInboxDetail(selected, detail, state.showsMatching, review) {
+                        onRetryDetail(selected.summary.id)
+                    }
                     selected.failure != null -> ReceiptInboxFailure(selected.failure) { onRetryDetail(selected.summary.id) }
                     else -> CircularProgressIndicator()
                 }
@@ -174,12 +212,21 @@ private fun ReceiptInboxRow(receipt: HestiaReceiptInboxSummary, enabled: Boolean
     }
 }
 
+/** The receipt review's Transaction choices and Save. */
+internal class HestiaReceiptInboxReviewActions(
+    val onSelectCandidate: (HestiaReceiptCandidate?) -> Unit,
+    val onSave: () -> Unit,
+)
+
 @Composable
 private fun ReceiptInboxDetail(
-    listed: HestiaReceiptInboxSummary,
+    selection: HestiaReceiptInboxSelection,
     detail: HestiaReceiptInboxDetail,
     showsMatching: Boolean,
+    review: HestiaReceiptInboxReviewActions,
+    onReopen: () -> Unit,
 ) {
+    val listed = selection.summary
     val receipt = detail.summary
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -203,29 +250,136 @@ private fun ReceiptInboxDetail(
         if (receipt.gatewayStatus != null || receipt.payeeHost != null) item { ReceiptInboxHints(receipt) }
         if (receipt.linked) item { ReceiptInboxLinked() }
         if (showsMatching) {
-            detail.fx?.let { fx ->
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        ReceiptInboxValue(
-                            R.string.hestia_receipt_inbox_receipt_amount,
-                            amountWithCurrency(fx.receiptAmount, fx.receiptCurrency),
-                        )
-                        ReceiptInboxValue(
-                            R.string.hestia_receipt_inbox_booked_amount,
-                            amountWithCurrency(fx.bookedAmount, fx.bookedCurrency),
-                        )
-                        fx.quote?.let {
-                            ReceiptInboxValue(
-                                R.string.hestia_receipt_inbox_nbp_rate,
-                                "${it.rate} PLN / ${it.unitCurrency} · ${it.publicationDate}",
-                            )
-                        }
+            detail.fx?.let { fx -> item { ReceiptInboxFx(fx) } }
+        }
+        if (selection.canEdit) {
+            receiptTransaction(selection, showsMatching, review.onSelectCandidate)
+            receiptSave(selection, detail.confirmPlan, review.onSave, onReopen)
+        } else if (receipt.status.requiresWebReview ||
+            (listed.status.requiresWebReview && receipt.status == HestiaReceiptInboxStatus.Imported)
+        ) {
+            item { ReceiptInboxCaption(stringResource(R.string.hestia_receipt_inbox_finish_on_web)) }
+        }
+    }
+}
+
+private fun LazyListScope.receiptTransaction(
+    selection: HestiaReceiptInboxSelection,
+    showsMatching: Boolean,
+    onSelect: (HestiaReceiptCandidate?) -> Unit,
+) {
+    item {
+        Text(
+            stringResource(R.string.hestia_receipt_inbox_transaction),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() },
+        )
+    }
+    item {
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (showsMatching) {
+                selection.candidates.forEach { candidate ->
+                    ReceiptInboxCandidate(candidate, selection, onSelect)
+                }
+            } else {
+                ReceiptInboxCaption(stringResource(R.string.hestia_submission_no_matches))
+            }
+            val unlinked = selection.chosen == null && (selection.hasLinkChoice || selection.candidates.isEmpty())
+            ReceiptCandidateOption(
+                stringResource(R.string.hestia_submission_dont_link), unlinked, !selection.saving && showsMatching,
+            ) { onSelect(null) }
+        }
+    }
+}
+
+@Composable
+private fun ReceiptInboxCandidate(
+    candidate: HestiaReceiptCandidate,
+    selection: HestiaReceiptInboxSelection,
+    onSelect: (HestiaReceiptCandidate?) -> Unit,
+) {
+    ReceiptCandidateOption(
+        describeCandidate(candidate, candidate.bookingDate),
+        selection.chosen === candidate,
+        selection.canSelect(candidate, canMatch = true),
+    ) { onSelect(candidate) }
+    candidate.fx?.let { fx ->
+        Column(Modifier.padding(start = 48.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            fx.breakdown?.let { ReceiptInboxFx(it) }
+            if (fx.conflicting) ReceiptFxConflict()
+        }
+    }
+}
+
+private fun LazyListScope.receiptSave(
+    selection: HestiaReceiptInboxSelection,
+    plan: HestiaReceiptInboxConfirmPlan,
+    onSave: () -> Unit,
+    onReopen: () -> Unit,
+) {
+    item {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (selection.hasUnknownKind) {
+                ReceiptInboxValue(R.string.hestia_submission_kind, stringResource(R.string.hestia_receipt_inbox_unknown))
+            } else {
+                ReceiptInboxPlanNote(plan)
+            }
+            Button(onClick = onSave, enabled = selection.canSave, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.hestia_submission_save))
+            }
+            selection.issue?.let { issue ->
+                Text(
+                    stringResource(issue.message),
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+                if (issue.reopens) {
+                    TextButton(onClick = onReopen, enabled = !selection.saving) {
+                        Text(stringResource(R.string.hestia_receipt_inbox_retry))
                     }
                 }
             }
         }
-        if (receipt.status.requiresWebReview || (listed.status.requiresWebReview && receipt.status == HestiaReceiptInboxStatus.Imported)) {
-            item { ReceiptInboxCaption(stringResource(R.string.hestia_receipt_inbox_finish_on_web)) }
+    }
+}
+
+@Composable
+private fun ReceiptInboxPlanNote(plan: HestiaReceiptInboxConfirmPlan) {
+    val (title, message) = when (plan) {
+        is HestiaReceiptInboxConfirmPlan.Blocked -> when (plan.error) {
+            HestiaReceiptConfirmLineError.InvalidForm ->
+                R.string.hestia_receipt_inbox_rejected to R.string.hestia_submission_rejected
+            HestiaReceiptConfirmLineError.InvalidTotal ->
+                R.string.hestia_receipt_inbox_total to R.string.hestia_receipt_inbox_invalid_total
+            HestiaReceiptConfirmLineError.TotalMismatch ->
+                R.string.hestia_receipt_inbox_totals_mismatch to R.string.hestia_submission_items_mismatch
+        }
+        is HestiaReceiptInboxConfirmPlan.Ready -> when (plan.adjustment) {
+            HestiaReceiptTotalAdjustment.Remainder -> null to R.string.hestia_receipt_inbox_partial_items
+            HestiaReceiptTotalAdjustment.Summary -> null to R.string.hestia_receipt_inbox_unusable_items
+            null -> return
+        }
+    }
+    title?.let { Text(stringResource(it)) }
+    ReceiptInboxCaption(stringResource(message))
+}
+
+@Composable
+private fun ReceiptInboxFx(fx: HestiaReceiptInboxFx) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        ReceiptInboxValue(
+            R.string.hestia_receipt_inbox_receipt_amount,
+            amountWithCurrency(fx.receiptAmount, fx.receiptCurrency),
+        )
+        ReceiptInboxValue(
+            R.string.hestia_receipt_inbox_booked_amount,
+            amountWithCurrency(fx.bookedAmount, fx.bookedCurrency),
+        )
+        fx.quote?.let {
+            ReceiptInboxValue(
+                R.string.hestia_receipt_inbox_nbp_rate,
+                "${it.rate} PLN / ${it.unitCurrency} · ${it.publicationDate}",
+            )
         }
     }
 }

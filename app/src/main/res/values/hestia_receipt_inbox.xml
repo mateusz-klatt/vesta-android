@@ -23,4 +23,12 @@
     <string name="hestia_receipt_inbox_linked_transaction">Linked transaction</string>
     <string name="hestia_receipt_inbox_unavailable">Budget unavailable</string>
     <string name="hestia_receipt_inbox_rejected">Receipt rejected</string>
+    <string name="hestia_receipt_inbox_transaction">Transaction</string>
+    <string name="hestia_receipt_inbox_match_changed">This match changed. Open the receipt again to choose a transaction.</string>
+    <string name="hestia_receipt_inbox_version_conflict">Scan the receipt again to start from the current version.</string>
+    <string name="hestia_receipt_inbox_invalid_total">The receipt total is missing or invalid.</string>
+    <string name="hestia_receipt_inbox_totals_mismatch">Totals don’t add up</string>
+    <string name="hestia_receipt_inbox_partial_items">Items were read partially — the receipt is confirmed using its total.</string>
+    <string name="hestia_receipt_inbox_unusable_items">The items could not be used — the receipt is confirmed using its total.</string>
+    <string name="hestia_receipt_inbox_conflicting_fx">Conflicting conversion evidence</string>
 </resources>

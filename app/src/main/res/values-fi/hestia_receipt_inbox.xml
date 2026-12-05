@@ -23,4 +23,12 @@
     <string name="hestia_receipt_inbox_linked_transaction">Linkitetty tapahtuma</string>
     <string name="hestia_receipt_inbox_unavailable">Budjetti ei ole käytettävissä</string>
     <string name="hestia_receipt_inbox_rejected">Kuitti hylätty</string>
+    <string name="hestia_receipt_inbox_transaction">Tapahtuma</string>
+    <string name="hestia_receipt_inbox_match_changed">Tämä vastaavuus on muuttunut. Avaa kuitti uudelleen ja valitse tapahtuma.</string>
+    <string name="hestia_receipt_inbox_version_conflict">Skannaa kuitti uudelleen aloittaaksesi nykyisestä versiosta.</string>
+    <string name="hestia_receipt_inbox_invalid_total">Kuitin loppusumma puuttuu tai on virheellinen.</string>
+    <string name="hestia_receipt_inbox_totals_mismatch">Summat eivät täsmää</string>
+    <string name="hestia_receipt_inbox_partial_items">Kuitin rivit luettiin vain osittain — kuitti vahvistetaan loppusumman perusteella.</string>
+    <string name="hestia_receipt_inbox_unusable_items">Kuitin rivejä ei voitu käyttää — kuitti vahvistetaan loppusumman perusteella.</string>
+    <string name="hestia_receipt_inbox_conflicting_fx">Ristiriitaiset muuntotiedot</string>
 </resources>

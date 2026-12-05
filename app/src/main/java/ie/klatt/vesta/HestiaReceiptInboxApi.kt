@@ -1,5 +1,6 @@
 package ie.klatt.vesta
 
+import java.net.HttpURLConnection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -11,6 +12,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
 /** The owner-scoped intersection of verified live permissions and the device's issued permissions. */
@@ -42,6 +44,21 @@ internal data class HestiaReceiptInboxPage(
 internal enum class HestiaReceiptInboxFailureKind {
     Unauthorized, DeviceExpired, DeviceRevoked, DeviceInvalid, Forbidden, NotFound, Disabled,
     RateLimited, Unavailable, UnsupportedContract, Redirect, Network, InvalidResponse,
+
+    /** The receipt changed since it was read: `budget_receipt_conflict`. */
+    Conflict,
+
+    /** An earlier confirm already saved the receipt: `already_submitted`. */
+    AlreadySubmitted,
+
+    /** Another receipt holds the chosen transaction. Hestia saved nothing. */
+    LinkTaken,
+
+    /** The chosen transaction or its evidence changed since the read. Hestia saved nothing. */
+    LinkStale,
+
+    /** Hestia refused the confirm request itself. */
+    Rejected,
 }
 
 internal class HestiaReceiptInboxFailure(val kind: HestiaReceiptInboxFailureKind) : Exception(kind.name)
@@ -77,13 +94,76 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
         if (!ReceiptId.matches(receiptId)) invalidReceiptResponse()
         if (scope.canMatch) {
             try {
-                return detail(scope, receiptId, FxContract, isCurrent)
+                return detail(scope, receiptId, HestiaReceiptInboxContract.Fx, isCurrent)
             } catch (failure: HestiaReceiptInboxFailure) {
                 if (failure.kind != HestiaReceiptInboxFailureKind.UnsupportedContract) throw failure
             }
         }
-        return detail(scope, receiptId, LegacyContract, isCurrent)
+        return detail(scope, receiptId, HestiaReceiptInboxContract.Legacy, isCurrent)
     }
+
+    /**
+     * Confirms an imported receipt as its [detail] stored it, linking [link] when given.
+     * The link must be one of the detail's own candidates and needs the live match grant.
+     * Returns the saved receipt's summary.
+     */
+    suspend fun confirm(
+        scope: HestiaReceiptInboxScope,
+        detail: HestiaReceiptInboxDetail,
+        fields: HestiaReceiptConfirmation,
+        link: HestiaReceiptCandidate?,
+        isCurrent: () -> Boolean,
+    ): HestiaReceiptInboxSummary {
+        requireCurrent(isCurrent)
+        require(link == null || (scope.canMatch && detail.candidates.any { it === link })) {
+            "Candidate belongs to another receipt"
+        }
+        require(link?.isLinkable != false) { "Conflicting FX evidence cannot be linked" }
+        val receipt = detail.summary
+        val version = requireNotNull(receipt.version) { "Receipt has no stored version" }
+        val body = fields.encode(receipt.id, version, link).toString()
+        require(body.encodeToByteArray().size <= HestiaReceiptSubmissionApi.MaxConfirmBodyBytes) {
+            "Receipt request exceeds the byte limit"
+        }
+        val document = try {
+            confirm(scope, body, detail.contract, link != null, isCurrent)
+        } catch (failure: HestiaReceiptInboxFailure) {
+            if (failure.kind != HestiaReceiptInboxFailureKind.UnsupportedContract ||
+                detail.contract != HestiaReceiptInboxContract.Fx
+            ) {
+                throw failure
+            }
+            // An older contract cannot consume a token issued for FX evidence.
+            if (link?.fx != null) throw HestiaReceiptInboxFailure(HestiaReceiptInboxFailureKind.LinkStale)
+            confirm(scope, body, HestiaReceiptInboxContract.Legacy, link != null, isCurrent)
+        }
+        val saved = (document["receipt"] as? JsonObject)?.receiptSummary()
+        if (document["ok"] != JsonPrimitive(true) || saved == null || saved.id != receipt.id ||
+            (saved.version ?: 0) <= version
+        ) {
+            throw HestiaReceiptInboxFailure(HestiaReceiptInboxFailureKind.InvalidResponse)
+        }
+        return saved
+    }
+
+    private suspend fun confirm(
+        scope: HestiaReceiptInboxScope,
+        body: String,
+        contract: HestiaReceiptInboxContract,
+        linking: Boolean,
+        isCurrent: () -> Boolean,
+    ): JsonObject = execute(
+        scope,
+        HestiaRequest(
+            origin = scope.origin,
+            method = "POST",
+            path = ReceiptConfirmPath,
+            bearerToken = scope.deviceBearer,
+            body = body,
+            contractVersion = contract.version,
+        ),
+        isCurrent,
+    ) { confirmFailure(linking) }
 
     private suspend fun listPage(
         scope: HestiaReceiptInboxScope,
@@ -106,7 +186,11 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
                 path = ReceiptListPath,
                 bearerToken = scope.deviceBearer,
                 body = body.toString(),
-                contractVersion = if (filter == HestiaReceiptInboxFilter.NeedsAction) MultiStatusContract else LegacyContract,
+                contractVersion = if (filter == HestiaReceiptInboxFilter.NeedsAction) {
+                    MultiStatusContract
+                } else {
+                    HestiaReceiptInboxContract.Legacy.version
+                },
             ),
             isCurrent,
         )
@@ -128,7 +212,7 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
     private suspend fun detail(
         scope: HestiaReceiptInboxScope,
         receiptId: String,
-        version: String,
+        contract: HestiaReceiptInboxContract,
         isCurrent: () -> Boolean,
     ): HestiaReceiptInboxDetail {
         val document = execute(
@@ -139,28 +223,35 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
                 path = ReceiptDetailPath,
                 bearerToken = scope.deviceBearer,
                 query = mapOf("receipt_id" to receiptId),
-                contractVersion = version,
+                contractVersion = contract.version,
             ),
             isCurrent,
         )
         val receipt = document["receipt"] as? JsonObject ?: invalidReceiptResponse()
         val summary = receipt.receiptSummary()
         if (summary.id != receiptId) invalidReceiptResponse()
-        val fx = if (version == FxContract) (receipt["fx_link"] as? JsonObject)?.receiptFx() else null
-        return HestiaReceiptInboxDetail(summary, fx)
+        val fx = if (contract == HestiaReceiptInboxContract.Fx) (receipt["fx_link"] as? JsonObject)?.receiptFx() else null
+        return HestiaReceiptInboxDetail(
+            summary,
+            fx,
+            lines = (receipt["lines"] as? JsonArray)?.storedLines(),
+            candidates = if (scope.canMatch) HestiaReceiptCandidate.decodeAll(document) else emptyList(),
+            contract = contract,
+        )
     }
 
     private suspend fun execute(
         scope: HestiaReceiptInboxScope,
         request: HestiaRequest,
         isCurrent: () -> Boolean,
+        failure: HestiaResponse.() -> HestiaReceiptInboxFailure = { inboxFailure() },
     ): JsonObject {
         requireCurrent(isCurrent)
         if (!scope.canReview) throw HestiaReceiptInboxFailure(HestiaReceiptInboxFailureKind.Forbidden)
         return try {
             val response = transport.execute(request)
             requireCurrent(isCurrent)
-            if (response.status != 200) throw response.inboxFailure()
+            if (response.status != 200) throw response.failure()
             response.json()
         } catch (failure: HestiaFailure) {
             requireCurrent(isCurrent)
@@ -179,9 +270,12 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
 
 private const val ReceiptListPath = "/api/budget/receipts/list"
 private const val ReceiptDetailPath = "/api/budget/receipts/detail"
-private const val LegacyContract = "0.60.0"
+private const val ReceiptConfirmPath = "/api/budget/receipts/confirm"
 private const val MultiStatusContract = "0.65.0"
-private const val FxContract = "0.70.0"
+private const val ContractInvalid = "budget_receipt_contract_version_invalid"
+private const val VersionConflict = "budget_receipt_conflict"
+private const val AlreadySubmitted = "already_submitted"
+private val ConfirmRejections = setOf(400, 411, 413, 415)
 private const val MaxCursorLength = 8_192
 private val NeedsActionStatuses = listOf("imported", "needs_review", "draft")
 private val ReceiptId = Regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
@@ -219,10 +313,33 @@ private fun JsonObject.receiptSummary(): HestiaReceiptInboxSummary {
         hasDocument = (this["has_document"] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull,
         payeeHost = text("payee_host"),
         linked = this["linked"] == JsonPrimitive(true),
+        version = (this["version"] as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull?.takeIf { it > 0 },
+        receiptKind = text("receipt_kind"),
+        paymentMethod = text("payment_method"),
+        receiptTime = text("receipt_time"),
+        documentKind = text("document_kind"),
+        hasLinkedTransaction = this["linked_transaction"] is JsonObject,
+        knownReviewMetadata = status != HestiaReceiptInboxStatus.Unknown && hasKnownReviewMetadata(),
     )
 }
 
-private fun JsonObject.receiptFx(): HestiaReceiptInboxFx? {
+/** A list with anything but line objects cannot be confirmed, so it reads as no list. */
+private fun JsonArray.storedLines(): List<HestiaReceiptStoredLine>? =
+    map { (it as? JsonObject)?.storedLine() ?: return null }
+
+private fun JsonObject.storedLine() = HestiaReceiptStoredLine(
+    kind = text("line_kind"),
+    name = text("raw_name"),
+    quantity = text("quantity"),
+    gross = text("gross_line_total"),
+    discount = text("discount_amount"),
+    net = text("net_line_total"),
+    ptu = text("ptu_code"),
+    unit = text("raw_unit"),
+    unitPrice = text("unit_price_raw"),
+)
+
+internal fun JsonObject.receiptFx(): HestiaReceiptInboxFx? {
     val receiptAmount = decimal("receipt_amount") ?: return null
     val receiptCurrency = currency("receipt_currency") ?: return null
     val bookedAmount = decimal("booked_amount") ?: return null
@@ -248,7 +365,7 @@ private fun JsonObject.currency(key: String): String? = text(key)?.takeIf(Curren
 private fun HestiaResponse.inboxFailure(): HestiaReceiptInboxFailure {
     val code = receiptErrorCode(body)
     val kind = when (status) {
-        400 -> if (code == "budget_receipt_contract_version_invalid") HestiaReceiptInboxFailureKind.UnsupportedContract
+        400 -> if (code == ContractInvalid) HestiaReceiptInboxFailureKind.UnsupportedContract
             else HestiaReceiptInboxFailureKind.InvalidResponse
         401 -> when (code) {
             "device_token_expired" -> HestiaReceiptInboxFailureKind.DeviceExpired
@@ -265,6 +382,25 @@ private fun HestiaResponse.inboxFailure(): HestiaReceiptInboxFailure {
         else -> HestiaReceiptInboxFailureKind.InvalidResponse
     }
     return HestiaReceiptInboxFailure(kind)
+}
+
+/** Link refusals count only for a request that carried a link. */
+private fun HestiaResponse.confirmFailure(linking: Boolean): HestiaReceiptInboxFailure {
+    val code = receiptErrorCode(body)
+    val kind = when {
+        status == HttpURLConnection.HTTP_CONFLICT -> conflictKind(code, linking)
+        status in ConfirmRejections && code != ContractInvalid -> HestiaReceiptInboxFailureKind.Rejected
+        else -> return inboxFailure()
+    }
+    return HestiaReceiptInboxFailure(kind)
+}
+
+private fun conflictKind(code: String?, linking: Boolean): HestiaReceiptInboxFailureKind = when {
+    code == VersionConflict -> HestiaReceiptInboxFailureKind.Conflict
+    code == AlreadySubmitted -> HestiaReceiptInboxFailureKind.AlreadySubmitted
+    linking && code == HestiaReceiptWriteCode.LinkTaken.wireValue -> HestiaReceiptInboxFailureKind.LinkTaken
+    linking && code == HestiaReceiptWriteCode.LinkStale.wireValue -> HestiaReceiptInboxFailureKind.LinkStale
+    else -> HestiaReceiptInboxFailureKind.Rejected
 }
 
 private fun receiptErrorCode(body: String): String? {

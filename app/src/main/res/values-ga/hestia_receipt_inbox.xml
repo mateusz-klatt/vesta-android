@@ -23,4 +23,12 @@
     <string name="hestia_receipt_inbox_linked_transaction">Idirbheart nasctha</string>
     <string name="hestia_receipt_inbox_unavailable">Níl an buiséad ar fáil</string>
     <string name="hestia_receipt_inbox_rejected">Diúltaíodh an admháil</string>
+    <string name="hestia_receipt_inbox_transaction">Idirbheart</string>
+    <string name="hestia_receipt_inbox_match_changed">Tá an mheaitseáil seo athraithe. Oscail an admháil arís chun idirbheart a roghnú.</string>
+    <string name="hestia_receipt_inbox_version_conflict">Scan an admháil arís chun tosú ón leagan reatha.</string>
+    <string name="hestia_receipt_inbox_invalid_total">Tá méid iomlán na hadmhála in easnamh nó tá sé neamhbhailí.</string>
+    <string name="hestia_receipt_inbox_totals_mismatch">Níl na hiomláin ag teacht le chéile</string>
+    <string name="hestia_receipt_inbox_partial_items">Níor léadh ach cuid de na míreanna — deimhneofar an admháil de réir an mhéid iomláin atá uirthi.</string>
+    <string name="hestia_receipt_inbox_unusable_items">Níorbh fhéidir na míreanna a úsáid — deimhneofar an admháil de réir an mhéid iomláin atá uirthi.</string>
+    <string name="hestia_receipt_inbox_conflicting_fx">Fianaise chontrártha faoin gcomhshó</string>
 </resources>

@@ -23,4 +23,12 @@
     <string name="hestia_receipt_inbox_linked_transaction">लिंक किया गया लेन-देन</string>
     <string name="hestia_receipt_inbox_unavailable">बजट उपलब्ध नहीं है</string>
     <string name="hestia_receipt_inbox_rejected">रसीद अस्वीकृत</string>
+    <string name="hestia_receipt_inbox_transaction">लेन-देन</string>
+    <string name="hestia_receipt_inbox_match_changed">यह मिलान बदल गया है। लेन-देन चुनने के लिए रसीद फिर से खोलें।</string>
+    <string name="hestia_receipt_inbox_version_conflict">वर्तमान संस्करण से शुरू करने के लिए रसीद को फिर से स्कैन करें।</string>
+    <string name="hestia_receipt_inbox_invalid_total">रसीद की कुल राशि मौजूद नहीं है या अमान्य है।</string>
+    <string name="hestia_receipt_inbox_totals_mismatch">कुल राशियों का हिसाब नहीं मिल रहा है</string>
+    <string name="hestia_receipt_inbox_partial_items">रसीद के आइटम आंशिक रूप से पढ़े गए हैं — रसीद की पुष्टि उसकी कुल राशि के आधार पर की जाएगी।</string>
+    <string name="hestia_receipt_inbox_unusable_items">आइटम का इस्तेमाल नहीं हो सका — रसीद की पुष्टि उसकी कुल राशि के आधार पर की जाएगी।</string>
+    <string name="hestia_receipt_inbox_conflicting_fx">मुद्रा परिवर्तन के विरोधाभासी प्रमाण</string>
 </resources>

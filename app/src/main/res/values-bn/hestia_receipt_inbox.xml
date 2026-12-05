@@ -23,4 +23,12 @@
     <string name="hestia_receipt_inbox_linked_transaction">লিঙ্ক করা লেনদেন</string>
     <string name="hestia_receipt_inbox_unavailable">বাজেট অনুপলব্ধ</string>
     <string name="hestia_receipt_inbox_rejected">রসিদ প্রত্যাখ্যাত</string>
+    <string name="hestia_receipt_inbox_transaction">লেনদেন</string>
+    <string name="hestia_receipt_inbox_match_changed">এই মিলটি বদলে গেছে। লেনদেন বেছে নিতে রসিদটি আবার খুলুন।</string>
+    <string name="hestia_receipt_inbox_version_conflict">বর্তমান সংস্করণ থেকে শুরু করতে রসিদটি আবার স্ক্যান করুন।</string>
+    <string name="hestia_receipt_inbox_invalid_total">রসিদের মোট টাকার অঙ্ক দেওয়া নেই অথবা তা বৈধ নয়।</string>
+    <string name="hestia_receipt_inbox_totals_mismatch">মোট হিসাব মিলছে না</string>
+    <string name="hestia_receipt_inbox_partial_items">রসিদের কিছু আইটেম পড়া গেছে — মোট টাকার অঙ্কের ভিত্তিতে রসিদটি নিশ্চিত করা হবে।</string>
+    <string name="hestia_receipt_inbox_unusable_items">আইটেমগুলো ব্যবহার করা যায়নি — মোট টাকার অঙ্কের ভিত্তিতে রসিদটি নিশ্চিত করা হবে।</string>
+    <string name="hestia_receipt_inbox_conflicting_fx">মুদ্রা রূপান্তরের পরস্পরবিরোধী তথ্য</string>
 </resources>

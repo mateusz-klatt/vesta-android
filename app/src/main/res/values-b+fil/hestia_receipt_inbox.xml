@@ -23,4 +23,12 @@
     <string name="hestia_receipt_inbox_linked_transaction">Naka-link na transaksyon</string>
     <string name="hestia_receipt_inbox_unavailable">Hindi magagamit ang badyet</string>
     <string name="hestia_receipt_inbox_rejected">Tinanggihan ang resibo</string>
+    <string name="hestia_receipt_inbox_transaction">Transaksyon</string>
+    <string name="hestia_receipt_inbox_match_changed">Nagbago ang pagtutugmang ito. Buksan muli ang resibo para pumili ng transaksyon.</string>
+    <string name="hestia_receipt_inbox_version_conflict">I-scan ulit ang resibo para magsimula sa kasalukuyang bersyon.</string>
+    <string name="hestia_receipt_inbox_invalid_total">Wala o hindi wasto ang kabuuang halaga ng resibo.</string>
+    <string name="hestia_receipt_inbox_totals_mismatch">Hindi tumutugma ang mga kabuuan</string>
+    <string name="hestia_receipt_inbox_partial_items">Bahagya lang nabasa ang mga item — kukumpirmahin ang resibo batay sa kabuuang halaga nito.</string>
+    <string name="hestia_receipt_inbox_unusable_items">Hindi magamit ang mga item — kukumpirmahin ang resibo batay sa kabuuang halaga nito.</string>
+    <string name="hestia_receipt_inbox_conflicting_fx">Magkasalungat na datos sa palitan</string>
 </resources>

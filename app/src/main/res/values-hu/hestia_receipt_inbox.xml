@@ -23,4 +23,12 @@
     <string name="hestia_receipt_inbox_linked_transaction">Kapcsolt tranzakció</string>
     <string name="hestia_receipt_inbox_unavailable">A költségvetés nem érhető el</string>
     <string name="hestia_receipt_inbox_rejected">Nyugta elutasítva</string>
+    <string name="hestia_receipt_inbox_transaction">Tranzakció</string>
+    <string name="hestia_receipt_inbox_match_changed">Ez az egyezés megváltozott. Nyisd meg újra a nyugtát, és válassz tranzakciót.</string>
+    <string name="hestia_receipt_inbox_version_conflict">Az aktuális verzióról való induláshoz olvasd be újra a nyugtát.</string>
+    <string name="hestia_receipt_inbox_invalid_total">A nyugta végösszege hiányzik vagy érvénytelen.</string>
+    <string name="hestia_receipt_inbox_totals_mismatch">Az összegek nem stimmelnek</string>
+    <string name="hestia_receipt_inbox_partial_items">A tételeket csak részben sikerült beolvasni — a nyugtát a végösszeg alapján erősítjük meg.</string>
+    <string name="hestia_receipt_inbox_unusable_items">A tételeket nem lehetett felhasználni — a nyugtát a végösszeg alapján erősítjük meg.</string>
+    <string name="hestia_receipt_inbox_conflicting_fx">Ellentmondó átváltási adatok</string>
 </resources>

@@ -23,4 +23,12 @@
     <string name="hestia_receipt_inbox_linked_transaction">עסקה מקושרת</string>
     <string name="hestia_receipt_inbox_unavailable">התקציב אינו זמין</string>
     <string name="hestia_receipt_inbox_rejected">הקבלה נדחתה</string>
+    <string name="hestia_receipt_inbox_transaction">עסקה</string>
+    <string name="hestia_receipt_inbox_match_changed">ההתאמה הזו השתנתה. יש לפתוח שוב את הקבלה כדי לבחור עסקה.</string>
+    <string name="hestia_receipt_inbox_version_conflict">סרוק שוב את הקבלה כדי להתחיל מהגרסה הנוכחית.</string>
+    <string name="hestia_receipt_inbox_invalid_total">הסכום הכולל של הקבלה חסר או לא תקין.</string>
+    <string name="hestia_receipt_inbox_totals_mismatch">הסכומים הכוללים לא מסתדרים</string>
+    <string name="hestia_receipt_inbox_partial_items">הפריטים נקראו רק בחלקם — הקבלה תאושר לפי הסכום הכולל שלה.</string>
+    <string name="hestia_receipt_inbox_unusable_items">לא ניתן היה להשתמש בפריטים — הקבלה תאושר לפי הסכום הכולל שלה.</string>
+    <string name="hestia_receipt_inbox_conflicting_fx">נתוני המרה סותרים</string>
 </resources>

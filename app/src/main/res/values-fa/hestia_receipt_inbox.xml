@@ -23,4 +23,12 @@
     <string name="hestia_receipt_inbox_linked_transaction">تراکنش پیوندخورده</string>
     <string name="hestia_receipt_inbox_unavailable">بودجه در دسترس نیست</string>
     <string name="hestia_receipt_inbox_rejected">رسید رد شد</string>
+    <string name="hestia_receipt_inbox_transaction">تراکنش</string>
+    <string name="hestia_receipt_inbox_match_changed">این تطبیق تغییر کرده است. برای انتخاب تراکنش، رسید را دوباره باز کنید.</string>
+    <string name="hestia_receipt_inbox_version_conflict">برای شروع از نسخهٔ فعلی، رسید را دوباره اسکن کنید.</string>
+    <string name="hestia_receipt_inbox_invalid_total">مبلغ کل رسید ثبت نشده یا نامعتبر است.</string>
+    <string name="hestia_receipt_inbox_totals_mismatch">جمع مبالغ درست نیست</string>
+    <string name="hestia_receipt_inbox_partial_items">اقلام فقط تا حدی خوانده شدند — رسید براساس مبلغ کل آن تأیید می‌شود.</string>
+    <string name="hestia_receipt_inbox_unusable_items">اقلام قابل استفاده نبودند — رسید براساس مبلغ کل آن تأیید می‌شود.</string>
+    <string name="hestia_receipt_inbox_conflicting_fx">داده‌های متناقض تبدیل ارز</string>
 </resources>

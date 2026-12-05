@@ -23,4 +23,12 @@
     <string name="hestia_receipt_inbox_linked_transaction">รายการที่เชื่อมโยงแล้ว</string>
     <string name="hestia_receipt_inbox_unavailable">งบประมาณไม่พร้อมใช้งาน</string>
     <string name="hestia_receipt_inbox_rejected">ใบเสร็จถูกปฏิเสธ</string>
+    <string name="hestia_receipt_inbox_transaction">ธุรกรรม</string>
+    <string name="hestia_receipt_inbox_match_changed">การจับคู่นี้มีการเปลี่ยนแปลง เปิดใบเสร็จอีกครั้งเพื่อเลือกธุรกรรม</string>
+    <string name="hestia_receipt_inbox_version_conflict">สแกนใบเสร็จอีกครั้งเพื่อเริ่มจากเวอร์ชันปัจจุบัน</string>
+    <string name="hestia_receipt_inbox_invalid_total">ไม่มียอดรวมในใบเสร็จหรือยอดรวมไม่ถูกต้อง</string>
+    <string name="hestia_receipt_inbox_totals_mismatch">ยอดรวมไม่ตรงกัน</string>
+    <string name="hestia_receipt_inbox_partial_items">อ่านรายการได้เพียงบางส่วน ระบบจะยืนยันใบเสร็จตามยอดรวม</string>
+    <string name="hestia_receipt_inbox_unusable_items">ไม่สามารถใช้รายการได้ ระบบจะยืนยันใบเสร็จตามยอดรวม</string>
+    <string name="hestia_receipt_inbox_conflicting_fx">ข้อมูลการแปลงสกุลเงินขัดแย้งกัน</string>
 </resources>

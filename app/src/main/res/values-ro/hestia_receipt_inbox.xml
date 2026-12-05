@@ -23,4 +23,12 @@
     <string name="hestia_receipt_inbox_linked_transaction">Tranzacție asociată</string>
     <string name="hestia_receipt_inbox_unavailable">Buget indisponibil</string>
     <string name="hestia_receipt_inbox_rejected">Bon respins</string>
+    <string name="hestia_receipt_inbox_transaction">Tranzacție</string>
+    <string name="hestia_receipt_inbox_match_changed">Această potrivire s-a schimbat. Redeschide bonul pentru a alege o tranzacție.</string>
+    <string name="hestia_receipt_inbox_version_conflict">Scanează din nou bonul pentru a porni de la versiunea curentă.</string>
+    <string name="hestia_receipt_inbox_invalid_total">Suma totală de pe bon lipsește sau nu este validă.</string>
+    <string name="hestia_receipt_inbox_totals_mismatch">Totalurile nu se potrivesc</string>
+    <string name="hestia_receipt_inbox_partial_items">Pozițiile au fost citite doar parțial — bonul va fi confirmat pe baza sumei totale.</string>
+    <string name="hestia_receipt_inbox_unusable_items">Pozițiile nu au putut fi folosite — bonul va fi confirmat pe baza sumei totale.</string>
+    <string name="hestia_receipt_inbox_conflicting_fx">Date de conversie contradictorii</string>
 </resources>

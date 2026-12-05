@@ -23,4 +23,12 @@
     <string name="hestia_receipt_inbox_linked_transaction">Propojená transakce</string>
     <string name="hestia_receipt_inbox_unavailable">Rozpočet není k dispozici</string>
     <string name="hestia_receipt_inbox_rejected">Účtenka byla zamítnuta</string>
+    <string name="hestia_receipt_inbox_transaction">Transakce</string>
+    <string name="hestia_receipt_inbox_match_changed">Toto přiřazení se změnilo. Znovu otevřete účtenku a vyberte transakci.</string>
+    <string name="hestia_receipt_inbox_version_conflict">Chcete-li začít od aktuální verze, naskenujte účtenku znovu.</string>
+    <string name="hestia_receipt_inbox_invalid_total">Celková částka na účtence chybí nebo je neplatná.</string>
+    <string name="hestia_receipt_inbox_totals_mismatch">Součty nesedí</string>
+    <string name="hestia_receipt_inbox_partial_items">Položky se podařilo načíst jen částečně — účtenka se potvrdí podle celkové částky.</string>
+    <string name="hestia_receipt_inbox_unusable_items">Položky nelze použít — účtenka se potvrdí podle celkové částky.</string>
+    <string name="hestia_receipt_inbox_conflicting_fx">Rozporné údaje o převodu</string>
 </resources>

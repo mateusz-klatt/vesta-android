@@ -23,4 +23,12 @@
     <string name="hestia_receipt_inbox_linked_transaction">Transacción vinculada</string>
     <string name="hestia_receipt_inbox_unavailable">Presupuesto no disponible</string>
     <string name="hestia_receipt_inbox_rejected">Ticket rechazado</string>
+    <string name="hestia_receipt_inbox_transaction">Transacción</string>
+    <string name="hestia_receipt_inbox_match_changed">Esta coincidencia ha cambiado. Abre el recibo de nuevo para elegir una transacción.</string>
+    <string name="hestia_receipt_inbox_version_conflict">Escanea el ticket otra vez para empezar desde la versión actual.</string>
+    <string name="hestia_receipt_inbox_invalid_total">Falta el importe total del recibo o no es válido.</string>
+    <string name="hestia_receipt_inbox_totals_mismatch">Los totales no cuadran</string>
+    <string name="hestia_receipt_inbox_partial_items">Las partidas solo se leyeron en parte — el recibo se confirmará usando el importe total.</string>
+    <string name="hestia_receipt_inbox_unusable_items">No se pudieron usar las partidas — el recibo se confirmará usando el importe total.</string>
+    <string name="hestia_receipt_inbox_conflicting_fx">Datos de conversión contradictorios</string>
 </resources>
