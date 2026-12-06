@@ -6,6 +6,7 @@ import java.nio.file.Files
 import java.security.KeyStoreException
 import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +21,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Request
@@ -746,6 +748,59 @@ class HestiaInstallationSessionNavigationTest {
         assertEquals(listOf("/api/logout"), paths)
         assertTrue(storage.pendingRevocations().isEmpty())
         assertEquals(HestiaConnectionPage.Address, model.ui.first { !it.isBusy }.page)
+    }
+
+    @Test
+    fun aQueuedBearerLeavesTheQueueOnlyForAFinalLogoutStatus() = runTest {
+        val kept = listOf(408, 429, 502, 503, 504)
+        val dequeued = listOf(200, 204, 301, 400, 403, 404, 500)
+        for (status in kept + dequeued) {
+            val storage = storage()
+            assertTrue(storage.queueRevocation(Session))
+            val paths = mutableListOf<String>()
+            // A 200 without ok counts as done, like any other 2xx.
+            val reply = if (status == 200) HestiaResponse(200, "{}") else HestiaResponse(status)
+            val model = HestiaConnectionViewModel(revocationApi(paths) { reply }, backgroundScope, installationSessions = storage)
+            model.revocationPasses().first { it >= 1 }
+            assertEquals("HTTP $status", listOf("/api/logout"), paths)
+            val pending = storage.pendingRevocations().map { it.bearerToken }
+            assertEquals("HTTP $status", if (status in kept) listOf(Bearer) else emptyList<String>(), pending)
+        }
+    }
+
+    @Test
+    fun aQueuedBearerTheServerCannotReachStaysQueued() = runTest {
+        val storage = storage()
+        assertTrue(storage.queueRevocation(Session))
+        val paths = mutableListOf<String>()
+        val offline = revocationApi(paths) { throw HestiaFailure(HestiaFailureKind.Network) }
+        val model = HestiaConnectionViewModel(offline, backgroundScope, installationSessions = storage)
+
+        model.revocationPasses().first { it >= 1 }
+        assertEquals(listOf("/api/logout"), paths)
+        assertEquals(Bearer, storage.pendingRevocations().single().bearerToken)
+    }
+
+    @Test
+    fun aCancelledLogoutEndsThePassInsteadOfCountingAsARetry() = runTest {
+        val storage = storage()
+        assertTrue(storage.queueRevocation(Session))
+        val paths = mutableListOf<String>()
+        val sent = CompletableDeferred<Unit>()
+        val cancelling = revocationApi(paths) {
+            sent.complete(Unit)
+            throw CancellationException("fixture cancellation")
+        }
+        val model = HestiaConnectionViewModel(cancelling, backgroundScope, installationSessions = storage)
+        val passes = model.revocationPasses()
+
+        // Storage runs on Dispatchers.IO, so the logout is awaited in real time; the rest of the pass then settles.
+        withContext(Dispatchers.Default) { withTimeout(5_000) { sent.await() } }
+        runCurrent()
+        assertEquals(listOf("/api/logout"), paths)
+        // Rethrown, the cancellation ends the pass before it reports; a Retry would have finished it.
+        assertEquals(0, passes.value)
+        assertEquals(Bearer, storage.pendingRevocations().single().bearerToken)
     }
 
     @Test

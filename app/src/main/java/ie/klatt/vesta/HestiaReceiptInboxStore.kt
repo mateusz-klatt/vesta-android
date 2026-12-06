@@ -669,11 +669,13 @@ internal class HestiaReceiptInboxStore(
         } catch (failure: HestiaReceiptInboxFailure) {
             if (handleDenial(opened, failure)) throw failure
             if (!canUseEvidence(opened)) return SelectionRead(detail)
-            // A rate-limited target is not offered without its total: the read fails with Try again.
-            if (failure.kind == HestiaReceiptInboxFailureKind.RateLimited) throw failure
             return when (failure.kind) {
                 HestiaReceiptInboxFailureKind.NotFound, HestiaReceiptInboxFailureKind.ReceiptGone ->
                     SelectionRead(detail, evidence = HestiaReceiptEvidenceState.Failed(R.string.hestia_receipt_evidence_gone, retries = true))
+                // Like iOS, a rate-limited target keeps the receipt shown and only the evidence fails with Try
+                // again; it is never offered without its total.
+                HestiaReceiptInboxFailureKind.RateLimited ->
+                    SelectionRead(detail, evidence = HestiaReceiptEvidenceState.Failed(R.string.hestia_receipt_rate_limited, retries = true))
                 else -> SelectionRead(detail, suggestion)
             }
         }

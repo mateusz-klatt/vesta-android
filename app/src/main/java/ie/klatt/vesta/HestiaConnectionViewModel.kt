@@ -738,7 +738,12 @@ internal class HestiaConnectionViewModel(
         }
         if (queued) return null
         installationChanges.withLock { markSent(signedOut.bearerToken) }
-        return revokeWithin(signedOut).also { if (it == null) revokedSignOuts += signedOut }
+        // A bearer the sign-out cannot queue is accounted for only once the server confirms the logout.
+        return when (val outcome = revokeWithin(signedOut)) {
+            HestiaLogoutOutcome.Done -> null.also { revokedSignOuts += signedOut }
+            is HestiaLogoutOutcome.Retry -> HestiaFailure(outcome.kind)
+            is HestiaLogoutOutcome.Drop -> HestiaFailure(outcome.kind)
+        }
     }
 
     /** Whether this sign-out logged out the bearer at [signedOut]'s origin directly. */
@@ -1173,8 +1178,9 @@ internal class HestiaConnectionViewModel(
 
     /**
      * Logs out each queued bearer in the background, never waiting longer than [RevokeTimeoutMillis] per bearer.
-     * A bearer leaves the queue once the server revokes or rejects it; an unreachable server keeps it for the
-     * next launch or connection. A bearer the current session uses is dropped without a logout.
+     * A bearer leaves the queue once the server revokes or rejects it, or answers with a status that sending it
+     * again cannot change; an unreachable server or a transient status keeps it for the next launch or connection.
+     * A bearer the current session uses is dropped without a logout.
      */
     private fun retryRevocations() {
         val store = installationSessions ?: return
@@ -1209,34 +1215,25 @@ internal class HestiaConnectionViewModel(
                 val inUse = listOfNotNull(stored, session?.bearerToken) + signingInBearers
                 if (inUse.any { sameBearer(it, queued.bearerToken) }) return@withLock
                 markSent(queued.bearerToken)
-                if (revokeWithin(queued) == null) {
-                    // hestia#408: until the server enforces it, a 200 from /api/logout does not revoke the
-                    // bearer. Once it does, a 200 means revoked; a 401 means the bearer was already invalid.
-                    store.dropRevocation(queued)
-                }
+                // hestia#408: until the server enforces it, a 200 from /api/logout does not revoke the
+                // bearer. Once it does, a 2xx means revoked; a 401 means the bearer was already invalid. Any other
+                // non-transient status is dropped too, so the queue never re-sends a bearer forever.
+                if (revokeWithin(queued) !is HestiaLogoutOutcome.Retry) store.dropRevocation(queued)
             }
         }
     }
 
-    /** Like [revokeInstallation], but bounded, and an unexpected error counts as a network failure. */
-    private suspend fun revokeWithin(previous: HestiaSession): HestiaFailure? = try {
-        when (val result = withTimeoutOrNull(RevokeTimeoutMillis) { revokeInstallation(previous) ?: Unit }) {
-            null -> HestiaFailure(HestiaFailureKind.Network)
-            is HestiaFailure -> result
-            else -> null
-        }
+    /** Like [revokeInstallation], but bounded, and a timeout or an unexpected error is retried later. */
+    private suspend fun revokeWithin(previous: HestiaSession): HestiaLogoutOutcome = try {
+        withTimeoutOrNull(RevokeTimeoutMillis) { revokeInstallation(previous) }
+            ?: HestiaLogoutOutcome.Retry(HestiaFailureKind.Network)
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {
-        HestiaFailure(HestiaFailureKind.Network)
+        HestiaLogoutOutcome.Retry(HestiaFailureKind.Network)
     }
 
-    private suspend fun revokeInstallation(previous: HestiaSession): HestiaFailure? = try {
-        api.logout(previous)
-        null
-    } catch (failure: HestiaFailure) {
-        failure.takeUnless { it.kind == HestiaFailureKind.Unauthorized }
-    }
+    private suspend fun revokeInstallation(previous: HestiaSession): HestiaLogoutOutcome = api.logout(previous)
 
     private data class Outcome(
         val page: HestiaConnectionPage,
