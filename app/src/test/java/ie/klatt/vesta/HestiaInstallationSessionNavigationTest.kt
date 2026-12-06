@@ -749,6 +749,37 @@ class HestiaInstallationSessionNavigationTest {
     }
 
     @Test
+    fun aQueuedBearerLeavesTheQueueOnlyForAFinalLogoutStatus() = runTest {
+        val kept = listOf(408, 429, 502, 503, 504)
+        val dequeued = listOf(200, 204, 301, 400, 403, 404, 500)
+        for (status in kept + dequeued) {
+            val storage = storage()
+            assertTrue(storage.queueRevocation(Session))
+            val paths = mutableListOf<String>()
+            // A 200 without ok counts as done, like any other 2xx.
+            val reply = if (status == 200) HestiaResponse(200, "{}") else HestiaResponse(status)
+            val model = HestiaConnectionViewModel(revocationApi(paths) { reply }, backgroundScope, installationSessions = storage)
+            model.revocationPasses().first { it >= 1 }
+            assertEquals("HTTP $status", listOf("/api/logout"), paths)
+            val pending = storage.pendingRevocations().map { it.bearerToken }
+            assertEquals("HTTP $status", if (status in kept) listOf(Bearer) else emptyList<String>(), pending)
+        }
+    }
+
+    @Test
+    fun aQueuedBearerTheServerCannotReachStaysQueued() = runTest {
+        val storage = storage()
+        assertTrue(storage.queueRevocation(Session))
+        val paths = mutableListOf<String>()
+        val offline = revocationApi(paths) { throw HestiaFailure(HestiaFailureKind.Network) }
+        val model = HestiaConnectionViewModel(offline, backgroundScope, installationSessions = storage)
+
+        model.revocationPasses().first { it >= 1 }
+        assertEquals(listOf("/api/logout"), paths)
+        assertEquals(Bearer, storage.pendingRevocations().single().bearerToken)
+    }
+
+    @Test
     fun aQueuedBearerThatFailsUnexpectedlyStaysQueued() = runTest {
         val storage = storage()
         assertTrue(storage.queueRevocation(Session))

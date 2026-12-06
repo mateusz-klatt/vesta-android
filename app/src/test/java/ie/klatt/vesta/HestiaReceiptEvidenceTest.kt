@@ -704,18 +704,24 @@ class HestiaReceiptEvidenceTest {
 
     @Test
     fun aRateLimitedTargetIsNeverOfferedWithoutItsTotal() = runTest {
-        // Opening: the read fails with the rate limit, and Try again reads 0.74.0 and the target again.
+        // Opening: like iOS, the receipt stays shown and only the evidence fails with the rate limit; its Try
+        // again reads 0.74.0 and the target again.
         val opening = EvidenceRoutes(target = { HestiaResponse(429) })
         val opened = Harness(this, opening)
-        assertEquals(HestiaReceiptInboxContent.Failed(R.string.hestia_receipt_rate_limited), opened.openFirst().failure)
+        val shown = opened.openFirst()
+        assertNull(shown.failure)
+        assertEquals(FirstId, shown.detail?.summary?.id)
+        assertEquals(HestiaReceiptEvidenceState.Failed(R.string.hestia_receipt_rate_limited, retries = true), opened.ui.evidence)
         assertNull(opened.selection.offeredEvidence)
         opening.target = { targetReply() }
         opened.store.select(FirstId)
         runCurrent()
+        assertNull(opened.ui.evidence)
+        assertNotNull(opened.selection.detail)
         assertEquals("21.00", opened.selection.offeredEvidence?.receiptAmount)
         assertEquals(listOf("0.74.0", "0.60.0", "0.74.0", "0.60.0"), opening.details().map { it.contractVersion })
 
-        // Re-check after a picked transaction: the receipt keeps Try again with the rate limit.
+        // Re-check after a picked transaction: the receipt stays, and only its evidence fails with the rate limit.
         val routes = EvidenceRoutes(
             evidence = { evidenceReply(target = null) },
             search = mutableListOf(ReceiptTransactionFixtures.page(listOf(ReceiptTransactionFixtures.row(1)), null)),
@@ -731,7 +737,8 @@ class HestiaReceiptEvidenceTest {
         runCurrent()
         harness.store.pickTransaction((requireNotNull(harness.ui.picker).results as HestiaReceiptPickerResults.Loaded).transactions.first())
         runCurrent()
-        assertEquals(HestiaReceiptInboxIssue(R.string.hestia_receipt_rate_limited, reopens = true, blocksSave = true), harness.selection.issue)
+        assertEquals(FirstId, harness.selection.detail?.summary?.id)
+        assertEquals(HestiaReceiptEvidenceState.Failed(R.string.hestia_receipt_rate_limited, retries = true), harness.ui.evidence)
         assertNull(harness.selection.offeredEvidence)
     }
 
