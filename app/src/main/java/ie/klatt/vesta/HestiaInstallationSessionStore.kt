@@ -35,12 +35,12 @@ import javax.crypto.spec.GCMParameterSpec
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -104,6 +104,9 @@ internal class HestiaInstallationSessionStore(
             signOutDestination()?.let { HestiaInstallationSessionRead.PendingSignOut(it) } ?: readRecord()
         }
 
+    /** Test hook: runs at the start of every storage operation, under the record lock. */
+    @VisibleForTesting internal var beforeOperation: () -> Unit = {}
+
     /** Test hooks around the commit point of [save]: before its final check, and just after the atomic replace. */
     @VisibleForTesting internal var beforeCommit: () -> Unit = {}
 
@@ -162,18 +165,21 @@ internal class HestiaInstallationSessionStore(
      * stale. Returns at once: the commit lock and unlink run in order on a background thread, after any commit in
      * progress. A record that cannot be unlinked is marked superseded, so it is never restored.
      *
-     * The job completes only once that holds on disk. While neither the unlink nor the marker succeeds, only the
-     * in-memory mark protects the record, which a new process would not have, so the job keeps retrying and a
-     * caller that waits for it is never acknowledged before then.
+     * The result tells whether that holds on disk. While neither the unlink nor the marker succeeds, only the
+     * in-memory mark protects the record, which a new process would not have. A few attempts are made over a short
+     * window; after that the result is false and the caller must not acknowledge the action that superseded the
+     * save, but may call this again to retry.
      */
-    fun supersede(writeId: String?): Job? {
+    fun supersede(writeId: String?): Deferred<Boolean>? {
         if (writeId == null) return null
-        return Supersession.launch {
+        return Supersession.async {
             var retryDelay = SupersessionRetryMillis
-            while (!removeSuperseded(writeId)) {
+            repeat(SupersessionAttempts - 1) {
+                if (removeSuperseded(writeId)) return@async true
                 delay(retryDelay)
-                retryDelay = (retryDelay * 2).coerceAtMost(MaxSupersessionRetryMillis)
+                retryDelay *= 2
             }
+            removeSuperseded(writeId)
         }
     }
 
@@ -306,7 +312,10 @@ internal class HestiaInstallationSessionStore(
         }
 
     private fun enqueueRevocation(session: HestiaSession, live: Collection<String> = emptyList()) {
-        val queued = (readRevocations().filterNot { it.matches(session) } + session).toMutableList()
+        val existing = readRevocations()
+        // Already queued: a queue that can be read but not written still holds the bearer.
+        if (existing.any { it.matches(session) }) return
+        val queued = (existing + session).toMutableList()
         if (queued.size > MaxRevocations) {
             // An unreadable record protects nothing; the bound still holds.
             val stored = try {
@@ -633,6 +642,7 @@ internal class HestiaInstallationSessionStore(
             try {
                 synchronized(RecordLock) {
                     context.ensureActive()
+                    beforeOperation()
                     migrateLegacySignOut()
                     operation(context::ensureActive)
                 }
@@ -668,8 +678,9 @@ internal class HestiaInstallationSessionStore(
         private val committedWrites = mutableMapOf<String, String>()
         private val supersededWrites: MutableSet<String> = ConcurrentHashMap.newKeySet()
         private val Supersession = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+        // Five attempts, 1.5 seconds apart in total.
+        private const val SupersessionAttempts = 5
         private const val SupersessionRetryMillis = 100L
-        private const val MaxSupersessionRetryMillis = 5_000L
 
         fun newWriteId(): String = UUID.randomUUID().toString()
 
@@ -747,8 +758,9 @@ private fun HestiaSession.canPersist(): Boolean =
 internal fun sameBearer(first: String, second: String): Boolean =
     MessageDigest.isEqual(first.toByteArray(Charsets.UTF_8), second.toByteArray(Charsets.UTF_8))
 
-private fun HestiaSession.matches(expected: HestiaSession): Boolean =
-    origin == expected.origin && user == expected.user && bearerToken == expected.bearerToken
+/** The same session: origin, actor and, compared in constant time, bearer. */
+internal fun HestiaSession.matches(expected: HestiaSession): Boolean =
+    origin == expected.origin && user == expected.user && sameBearer(bearerToken, expected.bearerToken)
 
 private fun HestiaSession.encodeRevocation(): JsonObject = buildJsonObject {
     put("origin", origin.address)

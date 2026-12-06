@@ -3,4 +3,5 @@
     <string name="hestia_session_storage_error">ذخیرهٔ نشست ورود در این دستگاه ممکن نبود.</string>
     <string name="hestia_sign_out_pending">خروج از حساب کامل نشده است. دوباره تلاش کنید.</string>
     <string name="hestia_restore_retry">دوباره تلاش کنید</string>
+    <string name="hestia_session_cleanup_error">حذف نشست ورود لغوشده از این دستگاه ممکن نبود.</string>
 </resources>

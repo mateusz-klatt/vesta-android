@@ -3,4 +3,5 @@
     <string name="hestia_session_storage_error">Impossibile salvare l’accesso su questo dispositivo.</string>
     <string name="hestia_sign_out_pending">La disconnessione non è stata completata. Riprova.</string>
     <string name="hestia_restore_retry">Riprova</string>
+    <string name="hestia_session_cleanup_error">Impossibile rimuovere l’accesso annullato da questo dispositivo.</string>
 </resources>

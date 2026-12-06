@@ -3,4 +3,5 @@
     <string name="hestia_session_storage_error">บันทึกการลงชื่อเข้าใช้บนอุปกรณ์นี้ไม่ได้</string>
     <string name="hestia_sign_out_pending">การออกจากระบบยังไม่เสร็จสิ้น โปรดลองอีกครั้ง</string>
     <string name="hestia_restore_retry">ลองอีกครั้ง</string>
+    <string name="hestia_session_cleanup_error">นำการลงชื่อเข้าใช้ที่ยกเลิกแล้วออกจากอุปกรณ์นี้ไม่ได้</string>
 </resources>

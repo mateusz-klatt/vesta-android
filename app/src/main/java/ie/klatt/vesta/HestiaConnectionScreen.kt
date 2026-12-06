@@ -335,6 +335,11 @@ internal fun HestiaConnectionScreen(
                         }
                     }
                 }
+                if (state.canRetryCleanup) {
+                    Button(onClick = viewModel::retryCleanup, enabled = !state.isBusy) {
+                        Text(stringResource(R.string.hestia_restore_retry))
+                    }
+                }
                 if (state.isBusy && state.page !is HestiaConnectionPage.Home) {
                     Row(
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },

@@ -3,4 +3,5 @@
     <string name="hestia_session_storage_error">Impossible d’enregistrer la session sur cet appareil.</string>
     <string name="hestia_sign_out_pending">La déconnexion n’a pas abouti. Réessayez.</string>
     <string name="hestia_restore_retry">Réessayer</string>
+    <string name="hestia_session_cleanup_error">Impossible de supprimer la session annulée de cet appareil.</string>
 </resources>

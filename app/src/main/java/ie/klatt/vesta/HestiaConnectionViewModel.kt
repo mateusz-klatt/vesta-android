@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -49,6 +50,8 @@ internal data class HestiaConnectionUi(
     val sessionWillNotPersist: Boolean = false,
     val switchControlDenied: Boolean = false,
     val canRetryRestore: Boolean = false,
+    /** A superseded sign-in's record could not be removed or marked, so the action waits for an explicit retry. */
+    val canRetryCleanup: Boolean = false,
     val qrLogin: HestiaQrLoginUi = HestiaQrLoginUi(),
 ) {
     /** As on iOS: before a server is chosen, or on sign-in when the server advertises `qr_login`. */
@@ -91,8 +94,8 @@ internal class HestiaConnectionViewModel(
     private var signingOutSession: HestiaSession? = null
     // Attempts of the current sign-out that left it pending.
     private var failedSignOuts = 0
-    // Bearers the current sign-out has logged out directly, so a retry never sends them again.
-    private val revokedSignOuts = mutableListOf<String>()
+    // Sessions whose bearer the current sign-out has logged out directly, so a retry never sends them again.
+    private val revokedSignOuts = mutableListOf<HestiaSession>()
     // Read under the session store's lock on the IO dispatcher.
     @Volatile private var generation = 0L
 
@@ -119,8 +122,15 @@ internal class HestiaConnectionViewModel(
     // The address shown when a saved installation could not be restored yet. Editing back to it offers the retry.
     private var restoreRetryAddress: String? = null
 
-    // The latest background supersession of a sign-in's record.
-    @Volatile private var cleanup: Job? = null
+    // Supersessions of sign-in records, by write id, not yet confirmed durable.
+    private val cleanups = mutableMapOf<String, Deferred<Boolean>>()
+
+    /** The one coroutine that waits for [cleanups] before an action completes; replaced by each newer action. */
+    @VisibleForTesting internal var cleanupWaiter: Job? = null
+        private set
+
+    // Completes the action that waits for a failed cleanup, once an explicit retry succeeds.
+    private var cleanupRetry: (() -> Unit)? = null
 
     // The write of a sign-in that has saved, or is saving, but is not applied yet.
     @Volatile private var savingWrite: String? = null
@@ -294,15 +304,53 @@ internal class HestiaConnectionViewModel(
     /**
      * A superseded sign-in may have committed its record. Leaving it completes only once that record is removed
      * or marked, so a process death in between never restores the cancelled sign-in. Main never waits.
+     *
+     * A supersession that could not make this durable is run again here, so each waiting action retries it. If it
+     * still fails, the action is not completed: the page shows the failure and offers [retryCleanup]. Until then
+     * only the store's in-memory mark keeps the record from being restored in this process.
      */
     private fun afterCleanup(current: HestiaConnectionUi, complete: () -> Unit) {
-        val pending = cleanup?.takeUnless { it.isCompleted } ?: return complete()
-        val revision = generation
-        state.value = current.copy(isBusy = true)
-        requests.launch {
-            pending.join()
-            if (revision == generation) complete()
+        cleanupWaiter?.cancel()
+        cleanupWaiter = null
+        cleanupRetry = null
+        val store = installationSessions
+        for ((writeId, job) in cleanups.toList()) {
+            if (job.isCompleted) store?.supersede(writeId)?.let { cleanups[writeId] = it }
         }
+        if (cleanups.isEmpty()) return complete()
+        val revision = generation
+        state.value = current.copy(
+            isBusy = true,
+            canRetryCleanup = false,
+            message = current.message.takeUnless { current.canRetryCleanup },
+        )
+        cleanupWaiter = requests.launch {
+            for ((writeId, job) in cleanups.toList()) {
+                if (job.await()) cleanups.remove(writeId, job)
+            }
+            if (revision != generation) return@launch
+            if (cleanups.isEmpty()) {
+                complete()
+            } else {
+                cleanupRetry = { afterCleanup(current, complete) }
+                state.value = current.copy(
+                    isBusy = false,
+                    message = R.string.hestia_session_cleanup_error,
+                    canRetryCleanup = true,
+                )
+            }
+        }
+    }
+
+    /** Retries the cleanup that keeps the last action from completing. */
+    fun retryCleanup() {
+        if (state.value.isBusy) return
+        cleanupRetry?.invoke()
+    }
+
+    override fun onCleared() {
+        cleanupWaiter?.cancel()
+        super.onCleared()
     }
 
     fun connect() {
@@ -629,7 +677,7 @@ internal class HestiaConnectionViewModel(
         pending: Outcome,
     ): Outcome {
         // A marker that cannot be written leaves the sign-out to this attempt; finishSignOut still decides.
-        store.beginSignOut(destination)
+        withStorage(false) { store.beginSignOut(destination) }
         requireCurrent(revision)
         val previous = signingOutSession ?: when (val stored = store.readForSignOut()) {
             is HestiaInstallationSessionRead.Found -> stored.session
@@ -654,9 +702,7 @@ internal class HestiaConnectionViewModel(
             // The store cannot queue the bearer of a record of another session: one the server confirms revoking
             // directly is accounted for, so its record may go.
             val other = withStorage(null) { store.readForSignOut() as? HestiaInstallationSessionRead.Found }?.session
-            if (other != null && previous?.let { sameBearer(it.bearerToken, other.bearerToken) } != true &&
-                accountForSignOut(store, other) == null
-            ) {
+            if (other != null && previous?.let(other::matches) != true && accountForSignOut(store, other) == null) {
                 finished = finishSignOut(store, other)
             }
         }
@@ -671,14 +717,19 @@ internal class HestiaConnectionViewModel(
      * accounted for. A bearer this sign-out already logged out is not sent again.
      */
     private suspend fun accountForSignOut(store: HestiaInstallationSessionStore, signedOut: HestiaSession): HestiaFailure? {
-        if (revokedSignOuts.any { sameBearer(it, signedOut.bearerToken) }) return null
+        if (revokedInSignOut(signedOut)) return null
         // An unexpected storage error leaves the bearer in hand, so it falls back to the immediate logout.
         val queued = withStorage(false) {
             installationChanges.withLock { store.queueRevocation(signedOut, live = liveBearers()) }
         }
         if (queued) return null
         installationChanges.withLock { markSent(signedOut.bearerToken) }
-        return revokeWithin(signedOut).also { if (it == null) revokedSignOuts += signedOut.bearerToken }
+        return revokeWithin(signedOut).also { if (it == null) revokedSignOuts += signedOut }
+    }
+
+    /** Whether this sign-out logged out the bearer at [signedOut]'s origin directly. */
+    private fun revokedInSignOut(signedOut: HestiaSession): Boolean = revokedSignOuts.any {
+        it.origin == signedOut.origin && sameBearer(it.bearerToken, signedOut.bearerToken)
     }
 
     /** [accounted] is already queued or revoked; an unexpected storage error leaves the sign-out pending. */
@@ -709,26 +760,21 @@ internal class HestiaConnectionViewModel(
     ): Outcome {
         if (failedSignOuts++ == 0) return pending
         // The last resort cannot recover the bearer of a record it cannot read, so the one in memory is queued first.
-        val unaccounted = previous?.takeUnless { held ->
-            accounted || revokedSignOuts.any { sameBearer(it, held.bearerToken) }
+        val unaccounted = previous?.takeUnless { accounted || revokedInSignOut(it) }
+        // One critical section: no revocation pass can drain the queue between queuing, discarding and deciding.
+        // A bearer the queue does not hold is logged out at once if the server is reachable. It is marked sent
+        // first, under the lock admission checks, so a sign-in that receives it meanwhile is refused.
+        val (discarded, unqueued) = installationChanges.withLock {
+            val queued = unaccounted != null &&
+                withStorage(false) { store.queueRevocation(unaccounted, live = liveBearers()) }
+            val discarded = withStorage(false) { store.discardForSignOut() }
+            val unqueued = unaccounted?.takeIf { discarded && !queued }
+            unqueued?.let { markSent(it.bearerToken) }
+            discarded to unqueued
         }
-        val discarded = installationChanges.withLock {
-            if (unaccounted != null) withStorage(false) { store.queueRevocation(unaccounted, live = liveBearers()) }
-            withStorage(false) { store.discardForSignOut() }
-        }
+        unqueued?.let { requests.launch { revokeWithin(it) } }
         requireCurrent(revision)
         if (!discarded) return pending
-        if (unaccounted != null) {
-            // A bearer the queue does not hold is logged out at once if the server is reachable. It is marked sent
-            // first, under the lock admission checks, so a sign-in that receives it meanwhile is refused.
-            val unqueued = installationChanges.withLock {
-                val queued = withStorage(emptyList()) { store.pendingRevocations() }
-                queued.none { sameBearer(it.bearerToken, unaccounted.bearerToken) }.also { unqueued ->
-                    if (unqueued) markSent(unaccounted.bearerToken)
-                }
-            }
-            if (unqueued) requests.launch { revokeWithin(unaccounted) }
-        }
         retryRevocations()
         return signedOut(destination, previous)
     }
@@ -1019,8 +1065,10 @@ internal class HestiaConnectionViewModel(
         requestedAddress = null
         val superseded = savingWrite
         savingWrite = null
-        // Supersessions run in order, so the latest one finishing means every earlier one has too.
-        installationSessions?.supersede(superseded)?.let { cleanup = it }
+        if (superseded != null) installationSessions?.supersede(superseded)?.let { cleanups[superseded] = it }
+        // A newer action replaces one that waits for a failed cleanup; that action waits for the cleanup in turn.
+        cleanupRetry = null
+        if (state.value.canRetryCleanup) state.value = state.value.copy(canRetryCleanup = false, message = null)
         return revision
     }
 

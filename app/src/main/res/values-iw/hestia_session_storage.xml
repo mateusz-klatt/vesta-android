@@ -3,4 +3,5 @@
     <string name="hestia_session_storage_error">לא ניתן לשמור את ההתחברות במכשיר הזה.</string>
     <string name="hestia_sign_out_pending">תהליך היציאה לא הושלם. נסה שוב.</string>
     <string name="hestia_restore_retry">לנסות שוב</string>
+    <string name="hestia_session_cleanup_error">לא ניתן להסיר את ההתחברות שבוטלה מהמכשיר הזה.</string>
 </resources>

@@ -3,4 +3,5 @@
     <string name="hestia_session_storage_error">Не вдалося зберегти сеанс входу на цьому пристрої.</string>
     <string name="hestia_sign_out_pending">Вихід з облікового запису не завершено. Спробуйте ще раз.</string>
     <string name="hestia_restore_retry">Спробувати ще раз</string>
+    <string name="hestia_session_cleanup_error">Не вдалося видалити скасований сеанс входу з цього пристрою.</string>
 </resources>

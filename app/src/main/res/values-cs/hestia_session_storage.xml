@@ -3,4 +3,5 @@
     <string name="hestia_session_storage_error">Přihlášení se na tomto zařízení nepodařilo uložit.</string>
     <string name="hestia_sign_out_pending">Odhlášení nebylo dokončeno. Zkuste to znovu.</string>
     <string name="hestia_restore_retry">Zkusit znovu</string>
+    <string name="hestia_session_cleanup_error">Zrušené přihlášení se z tohoto zařízení nepodařilo odstranit.</string>
 </resources>
