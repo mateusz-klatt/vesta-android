@@ -42,6 +42,8 @@ internal class HestiaPairedDeviceAccess(
     val credential: HestiaDeviceCredential,
     val authorization: HestiaDeviceAuthorization,
     val generation: Long,
+    /** The login this access belongs to: a new sign-in, even with the same credential, gets a new one. */
+    val sessionId: Long = 0,
 ) {
     val grants: Set<String> get() = authorization.receiptGrants(credential)
 }
@@ -53,6 +55,8 @@ internal class HestiaDevicePairingController(
     private val attemptStore: HestiaDevicePairingAttemptStore,
     private val api: HestiaDeviceExchangeApi = HestiaDeviceExchangeApi(),
     private val deviceName: String = "Vesta Android",
+    /** The 0.74 receipt evidence detail cooldowns, which outlive the Receipts screen but not the binding. */
+    val evidenceDetailCooldown: HestiaReceiptEvidenceDetailCooldown = HestiaReceiptEvidenceDetailCooldown(),
 ) {
     private val mutableState = MutableStateFlow(HestiaDevicePairingState())
     val state = mutableState.asStateFlow()
@@ -65,6 +69,8 @@ internal class HestiaDevicePairingController(
     fun bind(session: HestiaSession?): Boolean {
         if (binding?.session === session) return false
         probe?.cancel()
+        // Sign-out and a new login start without the old session's cooldowns.
+        evidenceDetailCooldown.clear()
         binding = session?.let { Binding(it, ++generation) }
         mutableState.value = HestiaDevicePairingState()
         refresh()
@@ -196,8 +202,10 @@ internal class HestiaDevicePairingController(
                 val outcome = store.clearIfCurrent(credential)
                 if (binding === current) {
                     if (outcome == HestiaDeviceCredentialRemoval.Unavailable) {
+                        // The credential may still be installed, so its cooldown stays too.
                         current.problem = HestiaDevicePairingProblem.Storage
                     } else {
+                        evidenceDetailCooldown.clear()
                         restore(current)
                     }
                 }
@@ -401,10 +409,12 @@ internal class HestiaDevicePairingController(
         if (key in mutations || needsSignIn || attempt != HestiaPairingAttemptRead.Missing) return null
         val credential = ownedCredential ?: return null
         val verifiedAuthorization = authorization ?: return null
-        return HestiaPairedDeviceAccess(credential, verifiedAuthorization, generation)
+        return HestiaPairedDeviceAccess(credential, verifiedAuthorization, generation, sessionId)
     }
 
     private class Binding(val session: HestiaSession, var generation: Long) {
+        /** Fixed for the binding's life, unlike [generation], which each refresh advances. */
+        val sessionId = generation
         val key = CredentialScope(session.origin, session.user)
         var authorization: HestiaDeviceAuthorization? = null
         var ownedCredential: HestiaDeviceCredential? = null

@@ -155,6 +155,7 @@ internal class HestiaConnectionViewModel(
         api.receiptInbox,
         currentAccess = { devicePairing?.receiptInboxAccess() },
         onDenied = { devicePairing?.refresh() },
+        evidenceCooldown = { devicePairing?.evidenceDetailCooldown },
     )
     val budget = HestiaBudgetStore(
         requests,

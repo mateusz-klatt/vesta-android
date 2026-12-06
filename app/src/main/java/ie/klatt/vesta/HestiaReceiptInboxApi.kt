@@ -2,8 +2,10 @@ package ie.klatt.vesta
 
 import java.net.HttpURLConnection
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -20,8 +22,13 @@ import kotlinx.serialization.json.put
 internal class HestiaReceiptInboxScope(
     credential: HestiaDeviceCredential,
     receiptGrants: Set<String>,
+    /** The login this access was granted under, so a cooldown it records is never another login's. */
+    sessionId: Long = 0,
 ) {
     internal val origin = credential.origin
+    internal val cooldownKey = HestiaReceiptEvidenceDetailCooldown.Key(
+        credential.origin, credential.actor, credential.ownerKey, credential.tokenId, sessionId,
+    )
     internal val deviceBearer = credential.token
     private val grants = receiptGrants.intersect(credential.issuedPermissions)
     internal val canReview = grants.containsAll(ReceiptReviewPermissions)
@@ -212,17 +219,25 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
 
     /**
      * Reads the receipt on the evidence contract 0.74.0, like iOS, so Hestia can name the one confirmed
-     * receipt this one may be payment evidence for.
+     * receipt this one may be payment evidence for. A 429 records Hestia's `Retry-After` in [cooldown] under the
+     * scope's own key as soon as it arrives, even when the read is no longer current or was cancelled: with a
+     * [cooldown], leaving the receipt lets the request finish (within the transport's timeout) before it ends.
      */
     suspend fun evidenceDetail(
         scope: HestiaReceiptInboxScope,
         receiptId: String,
+        cooldown: HestiaReceiptEvidenceDetailCooldown? = null,
         isCurrent: () -> Boolean,
     ): HestiaReceiptInboxDetail {
         requireCurrent(isCurrent)
         if (!ReceiptId.matches(receiptId)) invalidReceiptResponse()
         if (!scope.canAttachEvidence) throw HestiaReceiptInboxFailure(HestiaReceiptInboxFailureKind.Forbidden)
-        return detail(scope, receiptId, HestiaReceiptInboxContract.Fx, isCurrent, evidence = true)
+        val received = cooldown?.let { gate ->
+            { response: HestiaResponse ->
+                if (response.status == HttpTooManyRequests) gate.record(response.retryAfter, scope.cooldownKey)
+            }
+        }
+        return detail(scope, receiptId, HestiaReceiptInboxContract.Fx, isCurrent, evidence = true, received = received)
     }
 
     /** The suggested receipt's own summary, read on the legacy contract like iOS, for its total. */
@@ -401,6 +416,7 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
         contract: HestiaReceiptInboxContract,
         isCurrent: () -> Boolean,
         evidence: Boolean = false,
+        received: ((HestiaResponse) -> Unit)? = null,
     ): HestiaReceiptInboxDetail {
         val document = execute(
             scope,
@@ -413,6 +429,7 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
                 contractVersion = if (evidence) EvidenceContract else contract.version,
             ),
             isCurrent,
+            received = received,
         )
         val receipt = document["receipt"] as? JsonObject ?: invalidReceiptResponse()
         val summary = receipt.receiptSummary()
@@ -432,12 +449,19 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
         scope: HestiaReceiptInboxScope,
         request: HestiaRequest,
         isCurrent: () -> Boolean,
+        received: ((HestiaResponse) -> Unit)? = null,
         failure: HestiaResponse.() -> HestiaReceiptInboxFailure = { inboxFailure() },
     ): JsonObject {
         requireCurrent(isCurrent)
         if (!scope.canReview) throw HestiaReceiptInboxFailure(HestiaReceiptInboxFailureKind.Forbidden)
         return try {
-            val response = transport.execute(request)
+            val response = if (received == null) {
+                transport.execute(request)
+            } else {
+                // Leaving the receipt cancels the read, but its reply is still received and observed, so a late
+                // Retry-After counts. The cancellation then surfaces below and the stale reply is never applied.
+                withContext(NonCancellable) { transport.execute(request).also(received) }
+            }
             requireCurrent(isCurrent)
             if (response.status != 200) throw response.failure()
             response.json()
@@ -462,6 +486,7 @@ private const val ReceiptConfirmPath = "/api/budget/receipts/confirm"
 private const val FeaturesPath = "/api/auth/features"
 internal const val HestiaReceiptAttachEvidencePath = "/api/budget/receipts/attach-evidence"
 private const val EvidenceContract = "0.74.0"
+private const val HttpTooManyRequests = 429
 private const val ReceiptEdit = "budget.receipts.edit"
 
 private class FeatureProbe(

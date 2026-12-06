@@ -717,6 +717,49 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
+    fun evidenceCooldownsFollowTheLoginAndTheDetachedCredential() = runTest {
+        val required = listOf(ReceiptAdd, ReceiptView, "budget.receipts.edit")
+        var revoked = false
+        val fixture = Fixture(backgroundScope, receiptPermissions = required, revoke = {
+            if (revoked) Revoked else HestiaResponse(403)
+        })
+        assertTrue(fixture.store.save(credential(Session, permissions = required)))
+        fixture.bindReady()
+        fixture.await { it.canReviewReceipts }
+        val cooldown = fixture.controller.evidenceDetailCooldown
+        val first = requireNotNull(fixture.controller.receiptInboxAccess())
+        fixture.controller.refresh()
+        fixture.await { it.canReviewReceipts }
+        // A refresh keeps the login's session id; only a new binding changes it.
+        assertEquals(first.sessionId, requireNotNull(fixture.controller.receiptInboxAccess()).sessionId)
+        val key = HestiaReceiptInboxScope(first.credential, first.grants, first.sessionId).cooldownKey
+
+        // An unpair the server refuses leaves the credential installed, and its cooldown with it.
+        cooldown.record(null, key)
+        fixture.controller.unpair()
+        fixture.await { it.problem == HestiaDevicePairingProblem.RequestRejected }
+        assertEquals(1, cooldown.entries())
+        revoked = true
+        fixture.controller.unpair()
+        fixture.await { it.canPair }
+        assertEquals(0, cooldown.entries())
+
+        // Signing out and a new login each start without the old cooldowns.
+        cooldown.record(null, key)
+        fixture.controller.bind(null)
+        assertEquals(0, cooldown.entries())
+        assertTrue(fixture.store.save(credential(Session, permissions = required)))
+        fixture.controller.bind(Session)
+        fixture.await { it.canReviewReceipts }
+        val firstLogin = requireNotNull(fixture.controller.receiptInboxAccess())
+        cooldown.record(null, key)
+        fixture.controller.bind(HestiaSession(Origin, Actor, "installer-relogin"))
+        assertEquals(0, cooldown.entries())
+        fixture.await { it.canReviewReceipts }
+        assertTrue(firstLogin.sessionId != requireNotNull(fixture.controller.receiptInboxAccess()).sessionId)
+    }
+
+    @Test
     fun receiptReviewRequiresTheSameLiveAndIssuedGrants() = runTest {
         val required = listOf(ReceiptAdd, ReceiptView, "budget.receipts.edit")
         val fixture = Fixture(backgroundScope, receiptPermissions = required)

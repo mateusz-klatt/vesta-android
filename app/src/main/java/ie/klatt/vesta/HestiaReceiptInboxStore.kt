@@ -15,6 +15,8 @@ internal class HestiaReceiptInboxStore(
     private val api: HestiaReceiptInboxApi,
     private val currentAccess: () -> HestiaPairedDeviceAccess?,
     private val onDenied: () -> Unit,
+    /** The pairing's 0.74 evidence detail cooldowns, which outlive this screen; none gates nothing. */
+    private val evidenceCooldown: () -> HestiaReceiptEvidenceDetailCooldown? = { null },
 ) {
     private val mutableUi = MutableStateFlow<HestiaReceiptInboxUi?>(null)
     val ui = mutableUi.asStateFlow()
@@ -40,7 +42,7 @@ internal class HestiaReceiptInboxStore(
         // A refresh waits for the Save in flight, as its outcome updates the queue.
         if (isSaving() && hasCurrentScope()) return
         close()
-        val scope = HestiaReceiptInboxScope(access.credential, access.grants)
+        val scope = HestiaReceiptInboxScope(access.credential, access.grants, access.sessionId)
         active = Active(access, scope)
         mutableUi.value = HestiaReceiptInboxUi(showsMatching = scope.canMatch)
         loadQueue()
@@ -632,7 +634,12 @@ internal class HestiaReceiptInboxStore(
         val current = { isCurrent(opened) && selected(listed.id) }
         if (listed.isEditableInReview && canUseEvidence(opened)) {
             try {
-                val detail = api.evidenceDetail(opened.scope, listed.id, current)
+                // Before Hestia's Retry-After deadline nothing is sent, and nothing falls back to an older contract.
+                val cooldown = evidenceCooldown()
+                if (cooldown?.remainingSeconds(opened.scope.cooldownKey) != null) {
+                    throw HestiaReceiptInboxFailure(HestiaReceiptInboxFailureKind.RateLimited)
+                }
+                val detail = api.evidenceDetail(opened.scope, listed.id, cooldown, current)
                 if (canUseEvidence(opened)) return offerEvidence(opened, listed, detail)
             } catch (failure: HestiaReceiptInboxFailure) {
                 when (failure.kind) {
