@@ -1,16 +1,20 @@
 package ie.klatt.vesta
 
 import ie.klatt.vesta.HestiaReceiptEvidenceTest.Companion.evidenceReply
+import ie.klatt.vesta.HestiaReceiptEvidenceTest.Companion.listReply
 import ie.klatt.vesta.HestiaReceiptEvidenceTest.EvidenceRoutes
 import ie.klatt.vesta.ReceiptReviewFixtures.FirstId
 import ie.klatt.vesta.ReceiptReviewFixtures.ReviewPermissions
+import ie.klatt.vesta.ReceiptReviewFixtures.SecondId
 import ie.klatt.vesta.ReceiptReviewFixtures.Session
 import ie.klatt.vesta.ReceiptReviewFixtures.access
 import ie.klatt.vesta.ReceiptReviewFixtures.exchange
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -53,6 +57,95 @@ class HestiaReceiptEvidenceCooldownTest {
         assertNull(harness.selection.failure)
         assertNotNull(harness.selection.offeredEvidence)
         assertEquals(listOf("0.74.0", "0.74.0", "0.60.0"), routes.details().map { it.contractVersion })
+    }
+
+    @Test
+    fun a429ThatArrivesAfterLeavingTheReceiptStillArmsTheGate() = runTest {
+        val leaves = listOf<(Harness) -> Unit>(
+            { it.store.backToInbox() },
+            { it.store.close() },
+            { it.store.select(SecondId) },
+        )
+        for (leave in leaves) {
+            cooldown.clear()
+            // Both receipts are listed, so selecting the other one cancels the first read too.
+            val routes = EvidenceRoutes(evidence = { Limited }, listed = mutableListOf(listReply(FirstId, SecondId)))
+            var held: CompletableDeferred<Unit>? = CompletableDeferred()
+            val holding = HestiaTransport { request ->
+                if (request.contractVersion == "0.74.0" && request.query["receipt_id"] == FirstId) held?.await()
+                routes.execute(request)
+            }
+            val harness = Harness(this, routes, holding)
+            harness.store.open()
+            runCurrent()
+            harness.store.select(FirstId)
+            runCurrent()
+            leave(harness)
+            runCurrent()
+            requireNotNull(held).complete(Unit)
+            held = null
+            runCurrent()
+            assertEquals(30.0, requireNotNull(cooldown.remainingSeconds(evidenceScope(1).cooldownKey)), 0.001)
+
+            routes.evidence = { evidenceReply() }
+            val before = routes.details().count { it.contractVersion == "0.74.0" && it.query["receipt_id"] == FirstId }
+            assertEquals(RateLimitedUi, harness.openFirst().failure)
+            assertEquals(before, routes.details().count { it.contractVersion == "0.74.0" && it.query["receipt_id"] == FirstId })
+        }
+    }
+
+    @Test
+    fun aRefreshAfterEvidenceAndItsReloadSendNothingWhileTheGateHolds() = runTest {
+        val routes = EvidenceRoutes(attach = mutableListOf(HestiaResponse(409, """{"error":"budget_receipt_conflict"}""")))
+        val harness = Harness(this, routes)
+        assertNotNull(harness.openFirst().offeredEvidence)
+        cooldown.record("30", evidenceScope(1).cooldownKey)
+        val sent = routes.details().size
+
+        harness.store.requestEvidence()
+        harness.store.attachEvidence()
+        runCurrent()
+        assertEquals(1, routes.attaches().size)
+        val issue = requireNotNull(harness.selection.issue)
+        assertEquals(R.string.hestia_receipt_rate_limited, issue.message)
+        assertTrue(issue.reopens)
+        assertEquals(sent, routes.details().size)
+
+        harness.store.reload()
+        runCurrent()
+        assertEquals(R.string.hestia_receipt_rate_limited, harness.selection.issue?.message)
+        assertEquals(sent, routes.details().size)
+
+        advance(30.0)
+        harness.store.reload()
+        runCurrent()
+        assertEquals("0.74.0", routes.details()[sent].contractVersion)
+        assertNull(harness.selection.issue)
+    }
+
+    @Test
+    fun aRecheckAfterAPickedTransactionSendsNothingWhileTheGateHolds() = runTest {
+        val routes = EvidenceRoutes(
+            evidence = { evidenceReply(target = null) },
+            search = mutableListOf(ReceiptTransactionFixtures.page(listOf(ReceiptTransactionFixtures.row(1)), null)),
+            confirm = mutableListOf(HestiaResponse(404, """{"error":"budget_receipt_not_found"}""")),
+        )
+        val harness = Harness(this, routes)
+        assertNotNull(harness.openFirst().detail)
+        cooldown.record("30", evidenceScope(1).cooldownKey)
+        val sent = routes.details().size
+
+        harness.store.openPicker()
+        harness.store.searchTransactions(HestiaReceiptTransactionQuery("fixture"))
+        advanceTimeBy(1_000)
+        runCurrent()
+        val picker = requireNotNull(requireNotNull(harness.store.ui.value).picker)
+        harness.store.pickTransaction((picker.results as HestiaReceiptPickerResults.Loaded).transactions.first())
+        runCurrent()
+        assertEquals(1, routes.requests.count { it.path == ReceiptReviewFixtures.ConfirmPath })
+        // The re-check is refused by the gate, so the receipt keeps Try again and nothing reaches 0.74.
+        assertEquals(R.string.hestia_receipt_rate_limited, harness.selection.issue?.message)
+        assertEquals(sent, routes.details().size)
     }
 
     @Test
@@ -159,12 +252,12 @@ class HestiaReceiptEvidenceCooldownTest {
         sessionId,
     )
 
-    private inner class Harness(private val test: TestScope, routes: EvidenceRoutes) {
+    private inner class Harness(private val test: TestScope, routes: EvidenceRoutes, transport: HestiaTransport = routes) {
         var sessionId = 1L
         private val paired = access { true }
         val store = HestiaReceiptInboxStore(
             test.backgroundScope,
-            HestiaReceiptInboxApi(routes),
+            HestiaReceiptInboxApi(transport),
             currentAccess = {
                 paired()?.let { HestiaPairedDeviceAccess(it.credential, it.authorization, it.generation, sessionId) }
             },
