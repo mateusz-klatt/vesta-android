@@ -235,7 +235,7 @@ internal class HestiaApi(
     /** Logs the bearer out; the outcome tells a queued revocation whether to leave the queue. */
     suspend fun logout(session: HestiaSession): HestiaLogoutOutcome {
         val response = try {
-            transport.execute(HestiaRequest(session.origin, "POST", "/api/logout", session.bearerToken))
+            transport.execute(HestiaRequest(session.origin, "POST", HestiaLogoutPath, session.bearerToken))
         } catch (failure: HestiaFailure) {
             return if (failure.kind == HestiaFailureKind.Network) {
                 HestiaLogoutOutcome.Retry(failure.kind)

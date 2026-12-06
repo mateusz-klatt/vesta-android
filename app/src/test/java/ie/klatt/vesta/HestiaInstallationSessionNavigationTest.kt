@@ -6,6 +6,7 @@ import java.nio.file.Files
 import java.security.KeyStoreException
 import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +21,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Request
@@ -776,6 +778,28 @@ class HestiaInstallationSessionNavigationTest {
 
         model.revocationPasses().first { it >= 1 }
         assertEquals(listOf("/api/logout"), paths)
+        assertEquals(Bearer, storage.pendingRevocations().single().bearerToken)
+    }
+
+    @Test
+    fun aCancelledLogoutEndsThePassInsteadOfCountingAsARetry() = runTest {
+        val storage = storage()
+        assertTrue(storage.queueRevocation(Session))
+        val paths = mutableListOf<String>()
+        val sent = CompletableDeferred<Unit>()
+        val cancelling = revocationApi(paths) {
+            sent.complete(Unit)
+            throw CancellationException("fixture cancellation")
+        }
+        val model = HestiaConnectionViewModel(cancelling, backgroundScope, installationSessions = storage)
+        val passes = model.revocationPasses()
+
+        // Storage runs on Dispatchers.IO, so the logout is awaited in real time; the rest of the pass then settles.
+        withContext(Dispatchers.Default) { withTimeout(5_000) { sent.await() } }
+        runCurrent()
+        assertEquals(listOf("/api/logout"), paths)
+        // Rethrown, the cancellation ends the pass before it reports; a Retry would have finished it.
+        assertEquals(0, passes.value)
         assertEquals(Bearer, storage.pendingRevocations().single().bearerToken)
     }
 

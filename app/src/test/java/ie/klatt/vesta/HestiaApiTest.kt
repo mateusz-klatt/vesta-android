@@ -255,6 +255,18 @@ class HestiaApiTest {
     }
 
     @Test
+    fun aCompletedLogoutIsDoneEvenWhenItsBodyCannotBeDecoded(): Unit = runBlocking {
+        val session = HestiaSession(origin, "demo", "fake-session-token")
+        val oversized = TestBody(ByteArray(2 * 1024 * 1024 + 1) { 'x'.code.toByte() })
+        val invalidUtf8 = TestBody(byteArrayOf(0xC3.toByte(), 0x28, 0xFF.toByte()))
+        for (body in listOf(oversized, invalidUtf8)) {
+            val api = HestiaApi(HttpsHestiaTransport(TestCallFactory(200, body)))
+            assertEquals(HestiaLogoutOutcome.Done, api.logout(session))
+            assertTrue(body.closed)
+        }
+    }
+
+    @Test
     fun logoutUsesAnEmptyPostWithTheBoundBearer(): Unit = runBlocking {
         val factory = TestCallFactory(200, TestBody("""{"ok":true}""".encodeToByteArray()))
         val api = HestiaApi(HttpsHestiaTransport(factory))
