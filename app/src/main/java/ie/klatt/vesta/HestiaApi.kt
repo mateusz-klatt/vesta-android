@@ -55,6 +55,27 @@ internal enum class HestiaFailureKind { Unauthorized, Forbidden, Redirect, Netwo
 
 internal class HestiaFailure(val kind: HestiaFailureKind) : Exception(kind.name)
 
+/**
+ * What a logout's reply means for a queued bearer. Any 2xx (with or without `ok`) or a 401 is done; a timeout,
+ * a network error or a transient status (408, 429, 502, 503, 504) is retried later; any other status is dropped,
+ * as sending it again cannot help. [Retry] and [Drop] name the failure a sign-out shows.
+ */
+internal sealed interface HestiaLogoutOutcome {
+    data object Done : HestiaLogoutOutcome
+    data class Retry(val kind: HestiaFailureKind) : HestiaLogoutOutcome
+    data class Drop(val kind: HestiaFailureKind) : HestiaLogoutOutcome
+}
+
+internal fun hestiaLogoutOutcome(status: Int): HestiaLogoutOutcome = when (status) {
+    in 200..299, HttpURLConnection.HTTP_UNAUTHORIZED -> HestiaLogoutOutcome.Done
+    HttpURLConnection.HTTP_CLIENT_TIMEOUT, 429, HttpURLConnection.HTTP_BAD_GATEWAY,
+    HttpURLConnection.HTTP_UNAVAILABLE, HttpURLConnection.HTTP_GATEWAY_TIMEOUT ->
+        HestiaLogoutOutcome.Retry(HestiaFailureKind.InvalidResponse)
+    HttpURLConnection.HTTP_FORBIDDEN -> HestiaLogoutOutcome.Drop(HestiaFailureKind.Forbidden)
+    in 300..399 -> HestiaLogoutOutcome.Drop(HestiaFailureKind.Redirect)
+    else -> HestiaLogoutOutcome.Drop(HestiaFailureKind.InvalidResponse)
+}
+
 internal class HestiaApi(
     private val transport: HestiaTransport = HttpsHestiaTransport(),
     private val eventSource: HestiaEventSource = HttpsHestiaEventSource(),
@@ -211,11 +232,18 @@ internal class HestiaApi(
         if (!response.json().isOk()) throw HestiaFailure(HestiaFailureKind.InvalidResponse)
     }
 
-    suspend fun logout(session: HestiaSession) {
-        val reply = transport.execute(
-            HestiaRequest(session.origin, "POST", "/api/logout", session.bearerToken),
-        ).json()
-        if (!reply.isOk()) throw HestiaFailure(HestiaFailureKind.InvalidResponse)
+    /** Logs the bearer out; the outcome tells a queued revocation whether to leave the queue. */
+    suspend fun logout(session: HestiaSession): HestiaLogoutOutcome {
+        val response = try {
+            transport.execute(HestiaRequest(session.origin, "POST", HestiaLogoutPath, session.bearerToken))
+        } catch (failure: HestiaFailure) {
+            return if (failure.kind == HestiaFailureKind.Network) {
+                HestiaLogoutOutcome.Retry(failure.kind)
+            } else {
+                HestiaLogoutOutcome.Drop(failure.kind)
+            }
+        }
+        return hestiaLogoutOutcome(response.status)
     }
 
     fun updates(origin: HestiaOrigin, session: HestiaSession?): Flow<Unit> =

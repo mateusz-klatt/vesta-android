@@ -27,6 +27,7 @@ internal const val HestiaDeviceSelfRevokePath = "/api/budget/receipts/device-tok
 internal const val HestiaDeviceRevocationDenialMaxBytes = 4 * 1024
 internal const val HestiaDeviceExchangePath = "/api/auth/device-token"
 internal const val HestiaQrRedeemPath = "/api/auth/qr-redeem"
+internal const val HestiaLogoutPath = "/api/logout"
 
 internal class HestiaRequest(
     val origin: HestiaOrigin,
@@ -104,6 +105,8 @@ internal class HttpsHestiaTransport(
         // Only the device-limit conflict is read from a native exchange error; nothing else in it is used.
         val captureExchangeError = request.method == "POST" && request.path == HestiaDeviceExchangePath &&
             request.query.isEmpty() && request.bearerToken != null && request.body != null
+        // A logout's outcome is its status alone: its body is never read, so a 2xx that cannot be decoded is still done.
+        val discardBody = request.method == "POST" && request.path == HestiaLogoutPath
         val capturedErrors = when {
             captureDenial -> DeviceRevocationErrors
             captureExchangeError -> DeviceExchangeErrors
@@ -122,7 +125,7 @@ internal class HttpsHestiaTransport(
         }
         return try {
             // Include time queued by the HTTP dispatcher in the deadline.
-            withTimeoutOrNull(timeoutMillis) { awaitResponse(factory, request.toHttpRequest(), capturedErrors, responseLimit) }
+            withTimeoutOrNull(timeoutMillis) { awaitResponse(factory, request.toHttpRequest(), capturedErrors, responseLimit, discardBody) }
                 ?: throw HestiaFailure(HestiaFailureKind.Network)
         } catch (_: CharacterCodingException) {
             throw HestiaFailure(HestiaFailureKind.InvalidResponse)
@@ -152,6 +155,7 @@ internal class HttpsHestiaTransport(
         request: Request,
         capturedErrors: Set<Int>,
         responseLimit: Int,
+        discardBody: Boolean,
     ): HestiaResponse =
         suspendCancellableCoroutine { continuation ->
             val call = factory.newCall(request)
@@ -169,7 +173,11 @@ internal class HttpsHestiaTransport(
                             val sameRequest = it.request.url == request.url && it.request.method == request.method &&
                                 it.priorResponse == null
                             val limit = if (sameRequest) responseLimit else MaxResponseBytes
-                            it.readBounded(sameRequest && it.code in capturedErrors, limit)
+                            if (discardBody) {
+                                HestiaResponse(it.code)
+                            } else {
+                                it.readBounded(sameRequest && it.code in capturedErrors, limit)
+                            }
                         }
                     }
                     continuation.resumeWith(result)

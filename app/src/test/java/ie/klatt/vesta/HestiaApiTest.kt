@@ -207,6 +207,66 @@ class HestiaApiTest {
     }
 
     @Test
+    fun logoutReportsWhetherAQueuedBearerIsDoneRetriedOrDropped(): Unit = runBlocking {
+        val session = HestiaSession(origin, "demo", "fake-session-token")
+        val done = HestiaLogoutOutcome.Done
+        val expected = listOf(
+            HestiaResponse(200, """{"ok":true}""") to done,
+            HestiaResponse(200, """{"ok":false}""") to done,
+            HestiaResponse(200, "{}") to done,
+            HestiaResponse(200, "not json") to done,
+            HestiaResponse(201) to done,
+            HestiaResponse(204) to done,
+            HestiaResponse(401) to done,
+            HestiaResponse(408) to HestiaLogoutOutcome.Retry(HestiaFailureKind.InvalidResponse),
+            HestiaResponse(429) to HestiaLogoutOutcome.Retry(HestiaFailureKind.InvalidResponse),
+            HestiaResponse(502) to HestiaLogoutOutcome.Retry(HestiaFailureKind.InvalidResponse),
+            HestiaResponse(503) to HestiaLogoutOutcome.Retry(HestiaFailureKind.InvalidResponse),
+            HestiaResponse(504) to HestiaLogoutOutcome.Retry(HestiaFailureKind.InvalidResponse),
+            HestiaResponse(301) to HestiaLogoutOutcome.Drop(HestiaFailureKind.Redirect),
+            HestiaResponse(307) to HestiaLogoutOutcome.Drop(HestiaFailureKind.Redirect),
+            HestiaResponse(400) to HestiaLogoutOutcome.Drop(HestiaFailureKind.InvalidResponse),
+            HestiaResponse(403) to HestiaLogoutOutcome.Drop(HestiaFailureKind.Forbidden),
+            HestiaResponse(404) to HestiaLogoutOutcome.Drop(HestiaFailureKind.InvalidResponse),
+            HestiaResponse(409) to HestiaLogoutOutcome.Drop(HestiaFailureKind.InvalidResponse),
+            HestiaResponse(500) to HestiaLogoutOutcome.Drop(HestiaFailureKind.InvalidResponse),
+            HestiaResponse(501) to HestiaLogoutOutcome.Drop(HestiaFailureKind.InvalidResponse),
+            HestiaResponse(505) to HestiaLogoutOutcome.Drop(HestiaFailureKind.InvalidResponse),
+        )
+        for ((response, outcome) in expected) {
+            val api = HestiaApi(HestiaTransport { response })
+            assertEquals("HTTP ${response.status}: ${response.body}", outcome, api.logout(session))
+        }
+        val offline = HestiaApi(HestiaTransport { throw HestiaFailure(HestiaFailureKind.Network) })
+        assertEquals(HestiaLogoutOutcome.Retry(HestiaFailureKind.Network), offline.logout(session))
+    }
+
+    @Test
+    fun logoutOverHttpsRetriesANetworkErrorAndMapsStatuses(): Unit = runBlocking {
+        val session = HestiaSession(origin, "demo", "fake-session-token")
+        val failing = HestiaApi(HttpsHestiaTransport(TestCallFactory(0, failure = IOException("fixture network failure"))))
+        assertEquals(HestiaLogoutOutcome.Retry(HestiaFailureKind.Network), failing.logout(session))
+        val withoutOk = HestiaApi(HttpsHestiaTransport(TestCallFactory(200, TestBody("{}".encodeToByteArray()))))
+        assertEquals(HestiaLogoutOutcome.Done, withoutOk.logout(session))
+        val serverError = HestiaApi(HttpsHestiaTransport(TestCallFactory(500, TestBody())))
+        assertEquals(HestiaLogoutOutcome.Drop(HestiaFailureKind.InvalidResponse), serverError.logout(session))
+        val limited = HestiaApi(HttpsHestiaTransport(TestCallFactory(429, TestBody())))
+        assertEquals(HestiaLogoutOutcome.Retry(HestiaFailureKind.InvalidResponse), limited.logout(session))
+    }
+
+    @Test
+    fun aCompletedLogoutIsDoneEvenWhenItsBodyCannotBeDecoded(): Unit = runBlocking {
+        val session = HestiaSession(origin, "demo", "fake-session-token")
+        val oversized = TestBody(ByteArray(2 * 1024 * 1024 + 1) { 'x'.code.toByte() })
+        val invalidUtf8 = TestBody(byteArrayOf(0xC3.toByte(), 0x28, 0xFF.toByte()))
+        for (body in listOf(oversized, invalidUtf8)) {
+            val api = HestiaApi(HttpsHestiaTransport(TestCallFactory(200, body)))
+            assertEquals(HestiaLogoutOutcome.Done, api.logout(session))
+            assertTrue(body.closed)
+        }
+    }
+
+    @Test
     fun logoutUsesAnEmptyPostWithTheBoundBearer(): Unit = runBlocking {
         val factory = TestCallFactory(200, TestBody("""{"ok":true}""".encodeToByteArray()))
         val api = HestiaApi(HttpsHestiaTransport(factory))
