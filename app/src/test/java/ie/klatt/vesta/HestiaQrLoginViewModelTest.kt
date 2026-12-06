@@ -690,6 +690,40 @@ class HestiaQrLoginViewModelTest {
     }
 
     @Test
+    fun aFailedQrSignInAfterEditingTheAddressKeepsTheSavedLoginRetry() = runTest {
+        var available = true
+        val base = SessionKeys()
+        val keys = object : HestiaInstallationSessionKeys by base {
+            override fun current(): SecretKey? {
+                if (!available) throw KeyStoreException("Synthetic locked key")
+                return base.current()
+            }
+        }
+        val storage = HestiaInstallationSessionStore(folder.newFolder(), keys)
+        assertTrue(storage.save(HestiaSession(Saved, "owner", Bearer)))
+        available = false
+        routes["/api/auth/features"] = { throw HestiaFailure(HestiaFailureKind.Network) }
+        val model = HestiaConnectionViewModel(api(), backgroundScope, installationSessions = storage)
+        assertTrue(model.ui.first { !it.isBusy }.canRetryRestore)
+
+        model.editAddress(Target.address)
+        assertFalse(model.ui.value.canRetryRestore)
+        model.receiveQrScan(scan(Target))
+        model.confirmQrLogin()
+        val failed = model.ui.first { !it.isBusy && it.qrLogin.message != null }
+        assertEquals(HestiaQrLoginMessage.Text(R.string.hestia_qr_failed), failed.qrLogin.message)
+        assertEquals(HestiaConnectionPage.Address, failed.page)
+
+        model.editAddress("")
+        assertTrue(model.ui.value.canRetryRestore)
+        available = true
+        routes["/api/whoami"] = { if (it.bearerToken == Bearer) identity() else HestiaResponse(401) }
+        routes["/api/discovery"] = { HestiaResponse(403) }
+        model.connect()
+        assertEquals(HestiaConnectionPage.Home(Saved, Owner, null), model.ui.first { !it.isBusy }.page)
+    }
+
+    @Test
     fun scanningIsOfferedOnlyOnTheAddressAndSignInPages() {
         val ready = HestiaConnectionUi()
         assertTrue(ready.canScanQrLogin)
