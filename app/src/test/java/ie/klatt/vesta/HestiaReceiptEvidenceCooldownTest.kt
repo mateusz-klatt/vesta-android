@@ -34,11 +34,13 @@ class HestiaReceiptEvidenceCooldownTest {
     }
 
     @Test
-    fun beforeTheDeadlineNothingIsSentAndTheFirstReadAfterItAsks074Again() = runTest {
+    fun beforeTheDeadlineNothingIsSentAndTheFirstReadAfterItAsks082Again() = runTest {
         val routes = EvidenceRoutes(evidence = { Limited })
         val harness = Harness(this, routes)
         assertEquals(RateLimitedUi, harness.openFirst().failure)
-        assertEquals(listOf("0.74.0"), routes.details().map { it.contractVersion })
+        // A 429 on 0.82.0 does not fall back to 0.74.0, and it arms the cooldown.
+        assertEquals(listOf("0.82.0"), routes.details().map { it.contractVersion })
+        assertEquals(30.0, requireNotNull(cooldown.remainingSeconds(evidenceScope(1).cooldownKey)), 0.001)
 
         routes.evidence = { evidenceReply() }
         harness.store.select(FirstId)
@@ -49,14 +51,30 @@ class HestiaReceiptEvidenceCooldownTest {
         runCurrent()
         assertEquals(RateLimitedUi, harness.selection.failure)
         // Neither the evidence contract nor an older one was asked while the deadline held.
-        assertEquals(listOf("0.74.0"), routes.details().map { it.contractVersion })
+        assertEquals(listOf("0.82.0"), routes.details().map { it.contractVersion })
 
         advance(0.2)
         harness.store.select(FirstId)
         runCurrent()
         assertNull(harness.selection.failure)
         assertNotNull(harness.selection.offeredEvidence)
-        assertEquals(listOf("0.74.0", "0.74.0", "0.60.0"), routes.details().map { it.contractVersion })
+        assertEquals(listOf("0.82.0", "0.82.0", "0.60.0"), routes.details().map { it.contractVersion })
+    }
+
+    @Test
+    fun a429OnThe074RetryAfterAnUnsupported082ArmsTheCooldownAndStopsThere() = runTest {
+        val replies = ArrayDeque(listOf(ReceiptReviewFixtures.Unsupported, Limited))
+        val routes = EvidenceRoutes(evidence = { replies.removeFirst() })
+        val harness = Harness(this, routes)
+        assertEquals(RateLimitedUi, harness.openFirst().failure)
+        assertEquals(listOf("0.82.0", "0.74.0"), routes.details().map { it.contractVersion })
+        assertEquals(30.0, requireNotNull(cooldown.remainingSeconds(evidenceScope(1).cooldownKey)), 0.001)
+
+        routes.evidence = { evidenceReply() }
+        harness.store.select(FirstId)
+        runCurrent()
+        assertEquals(RateLimitedUi, harness.selection.failure)
+        assertEquals(listOf("0.82.0", "0.74.0"), routes.details().map { it.contractVersion })
     }
 
     @Test
@@ -72,7 +90,7 @@ class HestiaReceiptEvidenceCooldownTest {
             val routes = EvidenceRoutes(evidence = { Limited }, listed = mutableListOf(listReply(FirstId, SecondId)))
             var held: CompletableDeferred<Unit>? = CompletableDeferred()
             val holding = HestiaTransport { request ->
-                if (request.contractVersion == "0.74.0" && request.query["receipt_id"] == FirstId) held?.await()
+                if (request.contractVersion == "0.82.0" && request.query["receipt_id"] == FirstId) held?.await()
                 routes.execute(request)
             }
             val harness = Harness(this, routes, holding)
@@ -88,9 +106,11 @@ class HestiaReceiptEvidenceCooldownTest {
             assertEquals(30.0, requireNotNull(cooldown.remainingSeconds(evidenceScope(1).cooldownKey)), 0.001)
 
             routes.evidence = { evidenceReply() }
-            val before = routes.details().count { it.contractVersion == "0.74.0" && it.query["receipt_id"] == FirstId }
+            val before = routes.details().count { it.contractVersion == "0.82.0" && it.query["receipt_id"] == FirstId }
+            assertEquals(1, before)
+            assertTrue(routes.details().none { it.contractVersion == "0.74.0" })
             assertEquals(RateLimitedUi, harness.openFirst().failure)
-            assertEquals(before, routes.details().count { it.contractVersion == "0.74.0" && it.query["receipt_id"] == FirstId })
+            assertEquals(before, routes.details().count { it.contractVersion == "0.82.0" && it.query["receipt_id"] == FirstId })
         }
     }
 
@@ -119,7 +139,7 @@ class HestiaReceiptEvidenceCooldownTest {
         advance(30.0)
         harness.store.reload()
         runCurrent()
-        assertEquals("0.74.0", routes.details()[sent].contractVersion)
+        assertEquals("0.82.0", routes.details()[sent].contractVersion)
         assertNull(harness.selection.issue)
     }
 
@@ -143,7 +163,7 @@ class HestiaReceiptEvidenceCooldownTest {
         harness.store.pickTransaction((picker.results as HestiaReceiptPickerResults.Loaded).transactions.first())
         runCurrent()
         assertEquals(1, routes.requests.count { it.path == ReceiptReviewFixtures.ConfirmPath })
-        // The re-check is refused by the gate, so the receipt keeps Try again and nothing reaches 0.74.
+        // The re-check is refused by the gate, so the receipt keeps Try again and nothing reaches 0.82.0.
         assertEquals(R.string.hestia_receipt_rate_limited, harness.selection.issue?.message)
         assertEquals(sent, routes.details().size)
     }
@@ -160,7 +180,7 @@ class HestiaReceiptEvidenceCooldownTest {
         // A new Receipts screen over the same pairing shares its cooldown too.
         val another = Harness(this, routes)
         assertEquals(RateLimitedUi, another.openFirst().failure)
-        assertEquals(listOf("0.74.0"), routes.details().map { it.contractVersion })
+        assertEquals(listOf("0.82.0"), routes.details().map { it.contractVersion })
     }
 
     @Test
@@ -174,7 +194,7 @@ class HestiaReceiptEvidenceCooldownTest {
         harness.store.close()
         assertNull(harness.openFirst().failure)
         assertNotNull(harness.selection.offeredEvidence)
-        assertEquals(listOf("0.74.0", "0.74.0", "0.60.0"), routes.details().map { it.contractVersion })
+        assertEquals(listOf("0.82.0", "0.82.0", "0.60.0"), routes.details().map { it.contractVersion })
     }
 
     @Test
@@ -182,7 +202,9 @@ class HestiaReceiptEvidenceCooldownTest {
         val superseded = evidenceScope(sessionId = 1)
         val current = evidenceScope(sessionId = 2)
         var stillCurrent = true
-        val api = HestiaReceiptInboxApi { _ ->
+        val versions = mutableListOf<String?>()
+        val api = HestiaReceiptInboxApi { request ->
+            versions.add(request.contractVersion)
             // The login is replaced while its read is in flight.
             stillCurrent = false
             HestiaResponse(429, LimitedBody, retryAfter = "45")
@@ -192,6 +214,8 @@ class HestiaReceiptEvidenceCooldownTest {
             fail("A stale read must not complete")
         } catch (_: CancellationException) {
         }
+        // The stale 429 is the 0.82.0 read, recorded under NonCancellable, and it does not fall back.
+        assertEquals(listOf("0.82.0"), versions)
         assertEquals(45.0, requireNotNull(cooldown.remainingSeconds(superseded.cooldownKey)), 0.001)
         assertNull(cooldown.remainingSeconds(current.cooldownKey))
 
@@ -202,6 +226,7 @@ class HestiaReceiptEvidenceCooldownTest {
             api.evidenceDetail(superseded, FirstId, cooldown) { stillCurrent }
         } catch (_: CancellationException) {
         }
+        assertEquals(listOf("0.82.0", "0.82.0"), versions)
         assertEquals(10.0, requireNotNull(cooldown.remainingSeconds(current.cooldownKey)), 0.001)
     }
 

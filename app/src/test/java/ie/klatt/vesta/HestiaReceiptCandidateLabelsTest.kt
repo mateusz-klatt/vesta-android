@@ -16,6 +16,7 @@ import ie.klatt.vesta.ReceiptReviewFixtures.candidate
 import ie.klatt.vesta.ReceiptReviewFixtures.detailReply
 import ie.klatt.vesta.ReceiptReviewFixtures.receiptJson
 import ie.klatt.vesta.ReceiptReviewFixtures.scope
+import java.time.Instant
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -101,13 +102,24 @@ class HestiaReceiptCandidateLabelsTest {
         assertNull(fallback.candidates.single().accountLabel)
         assertEquals(HestiaReceiptEvidenceTest.Target, fallback.evidenceTarget)
 
-        // A 429 is never read as an older Hestia.
-        val limited = Routes(detail = labelled, detailFirst = HestiaResponse(429, """{"error":"device_token_rate_limited"}"""))
+        // A 429 on 0.82.0 is never read as an older Hestia, and it arms the evidence-detail cooldown.
+        val review = scope()
+        val cooldown = HestiaReceiptEvidenceDetailCooldown(
+            monotonicNanos = { 1_000_000_000L },
+            wallClock = { Instant.parse("2032-01-01T00:00:00Z") },
+        )
+        val limited = Routes(
+            detail = labelled,
+            detailFirst = HestiaResponse(429, """{"error":"device_token_rate_limited"}""", retryAfter = "30"),
+        )
         val failure = assertThrows(HestiaReceiptInboxFailure::class.java) {
-            kotlinx.coroutines.runBlocking { HestiaReceiptInboxApi(limited).evidenceDetail(scope(), FirstId) { true } }
+            kotlinx.coroutines.runBlocking {
+                HestiaReceiptInboxApi(limited).evidenceDetail(review, FirstId, cooldown) { true }
+            }
         }
         assertEquals(HestiaReceiptInboxFailureKind.RateLimited, failure.kind)
         assertEquals(listOf("0.82.0"), limited.requests.map { it.contractVersion })
+        assertEquals(30.0, requireNotNull(cooldown.remainingSeconds(review.cooldownKey)), 0.001)
 
         // The ordinary read is unchanged.
         val ordinary = Routes(detail = labelled)

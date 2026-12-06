@@ -3,13 +3,14 @@ package ie.klatt.vesta
 import java.time.Instant
 
 /**
- * The 0.74 evidence detail cooldowns after a 429, one per device session, like iOS's
- * `ReceiptEvidenceDetailCooldown`. The pairing controller owns them, so closing and reopening Receipts cannot retry
- * before Hestia's deadline. A 429 is recorded where the response is first mapped, before any stale-screen filtering.
- * Entries are keyed by origin, the device credential and the login's session id and read and written by exact key, so a
- * late 429 from a superseded login or credential lands under its own dead key and never moves the current deadline.
- * Expired entries are evicted on access, the map holds at most [MaximumEntries], and sign-out, a rebind and an unpair
- * that detached the credential clear it.
+ * Cooldowns for the evidence detail after a 429, one per device session, like iOS's
+ * `ReceiptEvidenceDetailCooldown`. The read asks 0.82.0 and, only when that contract is rejected, 0.74.0; a 429 on
+ * either attempt is recorded here and never downgrades further. The pairing controller owns them, so closing and
+ * reopening Receipts cannot retry before Hestia's deadline. A 429 is recorded where the response is first mapped,
+ * before any stale-screen filtering. Entries are keyed by origin, the device credential and the login's session id
+ * and read and written by exact key, so a late 429 from a superseded login or credential lands under its own dead
+ * key and never moves the current deadline. Expired entries are evicted on access, the map holds at most
+ * [MaximumEntries], and sign-out, a rebind and an unpair that detached the credential clear it.
  */
 internal class HestiaReceiptEvidenceDetailCooldown(
     private val monotonicNanos: () -> Long = System::nanoTime,
@@ -26,7 +27,7 @@ internal class HestiaReceiptEvidenceDetailCooldown(
     // Insertion order: the oldest entry goes first once the map is full.
     private val deadlines = LinkedHashMap<Key, Long>()
 
-    /** The seconds left before [key] may read the 0.74 detail again, or null when it may read it now. */
+    /** The seconds left before [key] may read the evidence detail again, or null when it may read it now. */
     @Synchronized
     fun remainingSeconds(key: Key): Double? {
         val now = monotonicNanos()
