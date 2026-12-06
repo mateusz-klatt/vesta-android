@@ -380,7 +380,9 @@ private fun LazyListScope.receiptTransaction(
     item {
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (showsMatching) {
-                val labels = describeCandidates(selection.candidates) { it.bookingDate }
+                val labels = describeCandidates(selection.candidates, day = { it.bookingDate }) { candidate ->
+                    candidate.fx?.breakdown to candidate.fx?.conflicting
+                }
                 selection.candidates.forEachIndexed { index, candidate ->
                     ReceiptInboxCandidate(candidate, labels[index], selection, onSelect)
                 }

@@ -6,6 +6,8 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import ie.klatt.vesta.ReceiptReviewFixtures.ConflictingFx
 import ie.klatt.vesta.ReceiptReviewFixtures.EntryA
 import ie.klatt.vesta.ReceiptReviewFixtures.EntryB
 import ie.klatt.vesta.ReceiptReviewFixtures.FirstId
@@ -17,6 +19,9 @@ import ie.klatt.vesta.ReceiptReviewFixtures.detailReply
 import ie.klatt.vesta.ReceiptReviewFixtures.receiptJson
 import ie.klatt.vesta.ReceiptReviewFixtures.scope
 import java.time.Instant
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -29,6 +34,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,6 +52,7 @@ class HestiaReceiptCandidateLabelsTest {
     @Test
     fun decoderKeepsOnlyAMaskedFourDigitLabelAndNeverDropsTheCandidateForIt() {
         assertEquals(LabelA, decodeOne(JsonPrimitive(LabelA))?.accountLabel)
+        assertEquals("•• 0000", decodeOne(JsonPrimitive("•• 0000"))?.accountLabel)
         assertNull(requireNotNull(decodeOne(null)).accountLabel)
         val malformed: List<JsonElement> = listOf(
             JsonNull,
@@ -54,6 +62,11 @@ class HestiaReceiptCandidateLabelsTest {
             JsonPrimitive("1234"),
             JsonPrimitive("** 1234"),
             JsonPrimitive("•• 12a4"),
+            JsonPrimitive(LabelA.dropLast(1)),
+            JsonPrimitive(" $LabelA"),
+            JsonPrimitive("$LabelA "),
+            JsonPrimitive("${LabelA.dropLast(1)}\u0664"),
+            JsonPrimitive(LabelA.replace(' ', '\u00A0')),
             JsonPrimitive(1234),
             JsonPrimitive(true),
             JsonArray(listOf(JsonPrimitive(LabelA))),
@@ -81,6 +94,19 @@ class HestiaReceiptCandidateLabelsTest {
             receiptCandidateRowTexts(listOf("d · 1", "d · 1"), listOf(LabelA, null)),
         )
         assertEquals(emptyList<String>(), receiptCandidateRowTexts(emptyList(), emptyList()))
+        // The same headline with a different FX body is not a collision; an identical body is.
+        assertEquals(
+            listOf("d · 1", "d · 1"),
+            receiptCandidateRowTexts(
+                listOf("d · 1", "d · 1"), listOf(LabelA, LabelB), listOf("d · 1" to false, "d · 1" to true),
+            ),
+        )
+        assertEquals(
+            listOf("d · 1 · $LabelA", "d · 1 · $LabelB"),
+            receiptCandidateRowTexts(
+                listOf("d · 1", "d · 1"), listOf(LabelA, LabelB), listOf("d · 1" to false, "d · 1" to false),
+            ),
+        )
     }
 
     @Test
@@ -189,10 +215,131 @@ class HestiaReceiptCandidateLabelsTest {
         compose.onNode(hasText("Apr 6, 2030 · ", substring = true)).assertExists()
     }
 
+    @Test
+    fun reviewRowsThatDifferByFxStayUnlabelled() {
+        val otherFx = JsonObject(Fx + ("booked_amount" to JsonPrimitive("99.99")))
+        showReview(listOf(
+            withLabel(candidate(EntryA), LabelA),
+            withLabel(candidate(EntryB, fx = Fx), LabelB),
+            withLabel(candidate(EntryC, fx = ConflictingFx), LabelC),
+            withLabel(candidate(EntryD, fx = otherFx), LabelD),
+        ))
+        compose.onAllNodesWithText("Apr 5, 2030 · ", substring = true).assertCountEquals(4)
+        compose.onAllNodesWithText("••", substring = true).assertCountEquals(0)
+        compose.onNodeWithText("Conflicting conversion evidence").assertExists()
+        compose.onAllNodesWithText("Receipt amount", substring = true).assertCountEquals(3)
+    }
+
+    @Test
+    fun reviewIdenticalFxTwinsShowTheAccountLabel() {
+        showReview(listOf(
+            withLabel(candidate(EntryA, fx = Fx), LabelA),
+            withLabel(candidate(EntryB, fx = Fx), LabelB),
+        ))
+        compose.onAllNodesWithText(" · $LabelA", substring = true).assertCountEquals(1)
+        compose.onAllNodesWithText(" · $LabelB", substring = true).assertCountEquals(1)
+        compose.onAllNodesWithText("Receipt amount", substring = true).assertCountEquals(2)
+    }
+
+    @Test
+    fun sameDayWithADifferentAmountOrCurrencyStaysUnlabelled() {
+        showReview(listOf(
+            withLabel(candidate(EntryA), LabelA),
+            withLabel(candidate(EntryB).withFields("amount" to JsonPrimitive("-15.00")), LabelB),
+            withLabel(candidate(EntryC).withFields("currency" to JsonPrimitive("EUR")), LabelC),
+        ))
+        compose.onAllNodesWithText("Apr 5, 2030 · ", substring = true).assertCountEquals(3)
+        compose.onAllNodesWithText("••", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun aNullBookingDateFallsBackToTheTransactionDateWhenRowsCollide() {
+        val fallenBack = candidate(EntryA).withFields(
+            "booking_date" to JsonNull,
+            "transaction_date" to JsonPrimitive("2030-04-05"),
+        )
+        val otherDay = candidate(EntryC).withFields(
+            "booking_date" to JsonNull,
+            "transaction_date" to JsonPrimitive("2030-04-06"),
+        )
+        showReview(listOf(
+            withLabel(fallenBack, LabelA),
+            withLabel(candidate(EntryB, booking = "2030-04-05"), LabelB),
+            withLabel(otherDay, LabelC),
+        ))
+        compose.onAllNodesWithText(" · $LabelA", substring = true).assertCountEquals(1)
+        compose.onAllNodesWithText(" · $LabelB", substring = true).assertCountEquals(1)
+        compose.onAllNodesWithText("Apr 6, 2030 · ", substring = true).assertCountEquals(1)
+        compose.onAllNodesWithText(LabelC, substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun aCancelledOrStaleUnsupportedContractDoesNotSend074() = runTest {
+        val ready = detailReply()
+        var checks = 0
+        val stale = Routes(detail = ready, detailFirst = Unsupported)
+        try {
+            HestiaReceiptInboxApi(stale).evidenceDetail(scope(), FirstId) { ++checks < 4 }
+            fail("A stale unsupported read must not fall through")
+        } catch (failure: CancellationException) {
+            assertEquals("Receipt review scope changed", failure.message)
+        }
+        assertEquals(4, checks)
+        assertEquals(listOf("0.82.0"), stale.requests.map { it.contractVersion })
+
+        val cancelled = Routes(detail = ready, detailFirst = Unsupported)
+        lateinit var job: Job
+        val api = HestiaReceiptInboxApi { request ->
+            val response = cancelled.execute(request)
+            job.cancel()
+            response
+        }
+        job = launch { api.evidenceDetail(scope(), FirstId) { true } }
+        job.join()
+        assertTrue(job.isCancelled)
+        assertEquals(listOf("0.82.0"), cancelled.requests.map { it.contractVersion })
+    }
+
+    @Test
+    fun aFailed082ReadNeverRetries074() = runTest {
+        val ready = detailReply()
+        val refusals = listOf(
+            HestiaResponse(503) to HestiaReceiptInboxFailureKind.Unavailable,
+            HestiaResponse(400, """{"error":"budget_receipt_invalid_request"}""") to
+                HestiaReceiptInboxFailureKind.InvalidResponse,
+        )
+        for ((response, kind) in refusals) {
+            val routes = Routes(detail = ready, detailFirst = response)
+            val failure = assertThrows(HestiaReceiptInboxFailure::class.java) {
+                kotlinx.coroutines.runBlocking {
+                    HestiaReceiptInboxApi(routes).evidenceDetail(scope(), FirstId) { true }
+                }
+            }
+            assertEquals(kind, failure.kind)
+            assertEquals(listOf("0.82.0"), routes.requests.map { it.contractVersion })
+        }
+        val versions = mutableListOf<String?>()
+        val offline = HestiaReceiptInboxApi { request ->
+            versions.add(request.contractVersion)
+            throw HestiaFailure(HestiaFailureKind.Network)
+        }
+        val failure = assertThrows(HestiaReceiptInboxFailure::class.java) {
+            kotlinx.coroutines.runBlocking { offline.evidenceDetail(scope(), FirstId) { true } }
+        }
+        assertEquals(HestiaReceiptInboxFailureKind.Network, failure.kind)
+        assertEquals(listOf("0.82.0"), versions)
+    }
+
     private fun decodeOne(label: JsonElement?, rule: String? = null): HestiaReceiptCandidate? {
         val item = candidate(EntryA, rule = rule).let { if (label == null) it else JsonObject(it + ("account_label" to label)) }
         return HestiaReceiptCandidate.decodeAll(buildJsonObject { put("candidates", JsonArray(listOf(item))) })
             .singleOrNull()
+    }
+
+    private fun showReview(candidates: List<JsonObject>) {
+        compose.setContent {
+            MaterialTheme { HestiaReceiptInboxScreen(ui(candidates), {}, {}, {}, {}, {}, NoReview) }
+        }
     }
 
     private fun ui(candidates: List<JsonObject>): HestiaReceiptInboxUi {
@@ -221,11 +368,15 @@ class HestiaReceiptCandidateLabelsTest {
 
     private fun withLabel(item: JsonObject, label: String) = JsonObject(item + ("account_label" to JsonPrimitive(label)))
 
+    private fun JsonObject.withFields(vararg fields: Pair<String, JsonElement>) = JsonObject(this + mapOf(*fields))
+
     private companion object {
         const val LabelA = "•• 1234"
         const val LabelB = "•• 5678"
         const val LabelC = "•• 9012"
+        const val LabelD = "•• 3456"
         val EntryC = "c".repeat(64)
+        val EntryD = "d".repeat(64)
         val NoReview = HestiaReceiptInboxReviewActions({}, {}, {})
     }
 }
