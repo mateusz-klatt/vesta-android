@@ -3,4 +3,5 @@
     <string name="hestia_session_storage_error">Ekki tókst að vista innskráninguna á þessu tæki.</string>
     <string name="hestia_sign_out_pending">Útskráningu er ekki lokið. Reyndu aftur.</string>
     <string name="hestia_restore_retry">Reyna aftur</string>
+    <string name="hestia_session_cleanup_error">Ekki tókst að fjarlægja hættu innskráninguna af þessu tæki.</string>
 </resources>

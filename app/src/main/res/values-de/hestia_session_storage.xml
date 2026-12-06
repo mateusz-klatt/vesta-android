@@ -3,4 +3,5 @@
     <string name="hestia_session_storage_error">Die Anmeldung konnte auf diesem Gerät nicht gespeichert werden.</string>
     <string name="hestia_sign_out_pending">Die Abmeldung ist noch nicht abgeschlossen. Versuche es erneut.</string>
     <string name="hestia_restore_retry">Erneut versuchen</string>
+    <string name="hestia_session_cleanup_error">Die abgebrochene Anmeldung konnte nicht von diesem Gerät entfernt werden.</string>
 </resources>

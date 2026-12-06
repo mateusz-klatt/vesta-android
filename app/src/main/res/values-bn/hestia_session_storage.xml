@@ -3,4 +3,5 @@
     <string name="hestia_session_storage_error">এই ডিভাইসে সাইন-ইন সংরক্ষণ করা যায়নি।</string>
     <string name="hestia_sign_out_pending">সাইন আউট সম্পন্ন হয়নি। আবার চেষ্টা করুন।</string>
     <string name="hestia_restore_retry">আবার চেষ্টা করুন</string>
+    <string name="hestia_session_cleanup_error">এই ডিভাইস থেকে বাতিল করা সাইন-ইন সরানো যায়নি।</string>
 </resources>

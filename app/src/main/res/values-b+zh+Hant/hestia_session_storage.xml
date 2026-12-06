@@ -3,4 +3,5 @@
     <string name="hestia_session_storage_error">無法在此裝置上儲存登入狀態。</string>
     <string name="hestia_sign_out_pending">登出尚未完成。請再試一次。</string>
     <string name="hestia_restore_retry">再試一次</string>
+    <string name="hestia_session_cleanup_error">無法從此裝置移除已取消的登入狀態。</string>
 </resources>

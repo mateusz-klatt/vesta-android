@@ -1,5 +1,7 @@
 package ie.klatt.vesta
 
+import java.io.File
+import java.io.IOException
 import java.security.KeyStoreException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -15,6 +17,10 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -506,6 +512,139 @@ class HestiaQrLoginViewModelTest {
         model.ui.first { it.address == "synthetic" }
         assertEquals(HestiaConnectionUi(address = "synthetic"), model.ui.value)
         assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
+    }
+
+    @Test
+    fun aCleanupThatKeepsFailingShowsAnErrorAndARetryThatCompletesTheLatestEdit() = runTest {
+        val directory = folder.newFolder()
+        val storage = HestiaInstallationSessionStore(directory, SessionKeys())
+        val model = HestiaConnectionViewModel(api(), backgroundScope, installationSessions = storage)
+        val shown = model.ui.first { !it.isBusy }.address
+        val blocker = supersedeUnremovably(model, storage, directory)
+
+        model.editAddress("synthetic")
+        val firstWaiter = checkNotNull(model.cleanupWaiter)
+        // A newer edit replaces the waiter rather than adding another.
+        model.editAddress("synthetic-newer")
+        assertTrue(firstWaiter.isCancelled)
+        assertTrue(model.ui.value.isBusy)
+
+        // The bounded cleanup gives up: the edit is not acknowledged, and the page offers a retry.
+        val failed = model.ui.first { it.canRetryCleanup }
+        assertFalse(failed.isBusy)
+        assertEquals(shown, failed.address)
+        assertEquals(R.string.hestia_session_cleanup_error, failed.message)
+        assertFalse(failed.canScanQrLogin)
+        assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
+
+        // No request can move on past the unresolved cleanup.
+        val sent = requests.size
+        model.connect()
+        model.receiveQrScan(scan(Target))
+        runCurrent()
+        assertEquals(sent, requests.size)
+        assertEquals(failed, model.ui.value)
+
+        // Retyping the edit that failed runs the cleanup again rather than being ignored.
+        model.editAddress("synthetic-newer")
+        assertTrue(model.ui.value.isBusy)
+        assertEquals(R.string.hestia_session_cleanup_error, model.ui.first { it.canRetryCleanup }.message)
+
+        // Storage recovers, and the explicit retry completes the latest edit before anything else.
+        assertTrue(blocker.delete())
+        model.retryCleanup()
+        model.ui.first { it.address == "synthetic-newer" }
+        assertEquals(HestiaConnectionUi(address = "synthetic-newer"), model.ui.value)
+        // The marker survives a restart, so the cancelled sign-in is never restored.
+        storage.forgetProcessState()
+        assertEquals(HestiaInstallationSessionRead.Missing, HestiaInstallationSessionStore(directory, SessionKeys()).read())
+    }
+
+    @Test
+    fun noSignInStartsWhileTheCleanupOfALeftSignInIsUnresolved() = runTest {
+        val directory = folder.newFolder()
+        val storage = HestiaInstallationSessionStore(directory, SessionKeys())
+        serve(Target)
+        routes["/api/whoami"] = { if (it.bearerToken == null) HestiaResponse(401) else identity() }
+        routes["/api/logout"] = { HestiaResponse(200, """{"ok":true}""") }
+        routes["/api/login"] = { error("No password sign-in may start") }
+        val model = HestiaConnectionViewModel(api(), backgroundScope, installationSessions = storage)
+        model.ui.first { !it.isBusy }
+        model.editAddress(Target.address)
+        model.connect()
+        model.ui.first { it.page == HestiaConnectionPage.SignIn(Target) }
+        model.refreshQrLoginAvailability()
+        runCurrent()
+        storage.unlink = { throw IOException("Synthetic unlink failure") }
+        val blocker = File(directory, "hestia-installation-session.v1.superseded").apply { writeBytes(ByteArray(0)) }
+        val release = holdCommit(storage)
+        model.receiveQrScan(scan(Target))
+        awaitCommit(release)
+        // Leaving the sign-in supersedes its committed record, which can be neither removed nor marked.
+        model.changeServer()
+        release.second.countDown()
+
+        val failed = model.ui.first { it.canRetryCleanup }
+        assertEquals(HestiaConnectionPage.SignIn(Target), failed.page)
+        assertFalse(failed.canScanQrLogin)
+        val sent = requests.size
+        model.signIn("owner", "fixture-password")
+        model.receiveQrScan(scan(Target))
+        runCurrent()
+        assertEquals(sent, requests.size)
+        assertEquals(failed, model.ui.value)
+
+        // After recovery, the retry completes the cleanup and only then leaves the sign-in.
+        assertTrue(blocker.delete())
+        model.retryCleanup()
+        assertEquals(HestiaConnectionPage.Address, model.ui.first { !it.isBusy && !it.canRetryCleanup }.page)
+        storage.forgetProcessState()
+        assertEquals(HestiaInstallationSessionRead.Missing, HestiaInstallationSessionStore(directory, SessionKeys()).read())
+        // Requests start again.
+        model.connect()
+        runCurrent()
+        assertTrue(requests.size > sent)
+    }
+
+    @Test
+    fun clearingTheViewModelStopsWaitingForACleanup() = runTest {
+        val directory = folder.newFolder()
+        val storage = HestiaInstallationSessionStore(directory, SessionKeys())
+        val owner = ViewModelStore()
+        val model = ViewModelProvider.create(owner, viewModelFactory {
+            initializer { HestiaConnectionViewModel(api(), backgroundScope, installationSessions = storage) }
+        })[HestiaConnectionViewModel::class]
+        model.ui.first { !it.isBusy }
+        supersedeUnremovably(model, storage, directory)
+        model.editAddress("synthetic")
+        val waiter = checkNotNull(model.cleanupWaiter)
+
+        owner.clear()
+        assertTrue(waiter.isCancelled)
+    }
+
+    /**
+     * Supersedes a QR sign-in whose record has just committed, while the record can be neither unlinked nor marked.
+     * Returns the file that blocks the marker folder.
+     */
+    private suspend fun TestScope.supersedeUnremovably(
+        model: HestiaConnectionViewModel,
+        storage: HestiaInstallationSessionStore,
+        directory: File,
+    ): File {
+        serve(Target)
+        routes["/api/logout"] = { HestiaResponse(200, """{"ok":true}""") }
+        storage.unlink = { throw IOException("Synthetic unlink failure") }
+        val blocker = File(directory, "hestia-installation-session.v1.superseded").apply { writeBytes(ByteArray(0)) }
+        val release = holdCommit(storage)
+        model.receiveQrScan(scan(Target))
+        model.confirmQrLogin()
+        awaitCommit(release)
+        // Supersede the committed sign-in by changing the address, then let the commit finish.
+        model.editAddress("superseding")
+        release.second.countDown()
+        runCurrent()
+        return blocker
     }
 
     @Test

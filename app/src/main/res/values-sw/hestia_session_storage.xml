@@ -3,4 +3,5 @@
     <string name="hestia_session_storage_error">Haikuwezekana kuhifadhi kipindi cha kuingia kwenye kifaa hiki.</string>
     <string name="hestia_sign_out_pending">Kuondoka kwenye akaunti hakujakamilika. Jaribu tena.</string>
     <string name="hestia_restore_retry">Jaribu tena</string>
+    <string name="hestia_session_cleanup_error">Haikuwezekana kuondoa kipindi cha kuingia kilichoghairiwa kwenye kifaa hiki.</string>
 </resources>

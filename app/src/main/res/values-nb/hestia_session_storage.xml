@@ -3,4 +3,5 @@
     <string name="hestia_session_storage_error">Kunne ikke lagre påloggingen på denne enheten.</string>
     <string name="hestia_sign_out_pending">Utloggingen er ikke fullført. Prøv igjen.</string>
     <string name="hestia_restore_retry">Prøv igjen</string>
+    <string name="hestia_session_cleanup_error">Kunne ikke fjerne den avbrutte påloggingen fra denne enheten.</string>
 </resources>

@@ -3,4 +3,5 @@
     <string name="hestia_session_storage_error">Δεν ήταν δυνατή η αποθήκευση της συνεδρίας σύνδεσης σε αυτή τη συσκευή.</string>
     <string name="hestia_sign_out_pending">Η αποσύνδεση δεν ολοκληρώθηκε. Δοκιμάστε ξανά.</string>
     <string name="hestia_restore_retry">Δοκιμάστε ξανά</string>
+    <string name="hestia_session_cleanup_error">Δεν ήταν δυνατή η κατάργηση της ακυρωμένης συνεδρίας σύνδεσης από αυτή τη συσκευή.</string>
 </resources>

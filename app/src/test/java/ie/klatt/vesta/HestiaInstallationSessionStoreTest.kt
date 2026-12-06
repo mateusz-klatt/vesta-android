@@ -20,6 +20,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -124,6 +125,141 @@ class HestiaInstallationSessionStoreTest {
         // A later sign-in replaces the record and restores normally.
         assertTrue(store.save(session(), writeId = "newer-write"))
         assertSession(session(), store().restored())
+    }
+
+    @Test
+    fun aSupersessionThatCanNeitherUnlinkNorMarkFailsAfterAFewAttemptsAndCanBeRetried() = runTest {
+        val store = store()
+        assertTrue(store.save(session(), writeId = "synthetic-write"))
+        var attempts = 0
+        store.unlink = {
+            attempts++
+            throw IOException("Synthetic unlink failure")
+        }
+        // The marker folder cannot be created while a file stands in its place.
+        val blocker = File(folder.root, "hestia-installation-session.v1.superseded").apply { writeBytes(ByteArray(0)) }
+
+        val supersession = checkNotNull(store.supersede("synthetic-write"))
+        assertFalse(withContext(Dispatchers.IO) { withTimeout(10_000) { supersession.await() } })
+        // Five attempts of an unlink and its retry, then the result is reported instead of retrying forever.
+        assertEquals(10, attempts)
+
+        assertTrue(blocker.delete())
+        assertTrue(checkNotNull(store.supersede("synthetic-write")).await())
+        assertTrue(file.exists())
+        // A new process only has the marker on disk, and it never restores the cancelled sign-in.
+        store.forgetProcessState()
+        assertEquals(HestiaInstallationSessionRead.Missing, store().read())
+    }
+
+    @Test
+    fun theLastResortReportsWhetherTheHeldBearerEndedUpQueued() = runTest {
+        val store = store()
+        assertTrue(store.save(session()))
+        // The readable record's bearer is the held one, so it is queued once, by whichever step succeeds.
+        assertEquals(HestiaSignOutDiscard.DiscardedQueued, store.discardForSignOut(session()))
+        assertEquals(listOf(Bearer), store.pendingRevocations().map { it.bearerToken })
+        assertTrue(store.dropRevocation(session()))
+
+        // An unreadable record and a queue that cannot be written leave the held bearer unqueued.
+        file.writeBytes(byteArrayOf(0))
+        val queue = File(folder.root, RevocationQueue).apply { assertTrue(mkdir()) }
+        assertEquals(HestiaSignOutDiscard.Discarded, store.discardForSignOut(session()))
+        assertEquals(HestiaInstallationSessionRead.Missing, store.read())
+        assertTrue(queue.delete())
+    }
+
+    @Test
+    fun queuingABearerThatIsAlreadyQueuedSucceedsWithoutRewritingTheQueue() = runTest {
+        val sealing = object : HestiaInstallationSessionKeys by keys {
+            var writable = true
+            override fun getOrCreate(): SecretKey =
+                if (writable) keys.getOrCreate() else throw KeyStoreException("Synthetic sealing failure")
+        }
+        val store = HestiaInstallationSessionStore(folder.root, sealing)
+        assertTrue(store.queueRevocation(session()))
+        val queue = revocations.readBytes()
+        sealing.writable = false
+
+        assertTrue(store.queueRevocation(session()))
+        assertArrayEquals(queue, revocations.readBytes())
+        // Another origin with the same bearer is another session, and it still needs a write.
+        assertFalse(store.queueRevocation(session(origin = OtherOrigin)))
+    }
+
+    @Test
+    fun eachUnlinkAndPublishSyncsItsFolderAndAFailedSyncIsTolerated() = runTest {
+        val store = store()
+        // The real flush works on a folder of this platform.
+        store.forceDirectory(folder.root)
+        val synced = mutableListOf<File>()
+        store.forceDirectory = {
+            synced += it
+            throw IOException("Synthetic directory sync failure")
+        }
+        suspend fun syncs(operation: suspend () -> Boolean): List<File> {
+            synced.clear()
+            assertTrue(operation())
+            return synced.toList()
+        }
+
+        assertEquals(listOf(folder.root), syncs { store.save(session(), writeId = "synthetic-write") })
+        assertEquals(listOf(folder.root), syncs { store.queueRevocation(session(bearer = ReplacementBearer)) })
+        assertEquals(listOf(folder.root), syncs { store.dropRevocation(session(bearer = ReplacementBearer)) })
+        assertEquals(listOf(folder.root), syncs { store.beginSignOut(HestiaSignOutDestination.SignIn) })
+        // The record goes, then the marker.
+        assertEquals(listOf(folder.root, folder.root), syncs { store.finishSignOut(session()) })
+        assertEquals(HestiaInstallationSessionRead.Missing, store.read())
+
+        assertTrue(store.save(session(), writeId = "superseded-write"))
+        synced.clear()
+        checkNotNull(store.supersede("superseded-write")).join()
+        assertEquals(folder.root, synced.first())
+        assertEquals(HestiaInstallationSessionRead.Missing, store.read())
+
+        // A record that cannot be unlinked is marked instead: the marker folder and its parent are synced.
+        assertTrue(store.save(session(), writeId = "marked-write"))
+        store.unlink = { throw IOException("Synthetic unlink failure") }
+        synced.clear()
+        assertTrue(checkNotNull(store.supersede("marked-write")).await())
+        val markers = File(folder.root, "hestia-installation-session.v1.superseded")
+        assertEquals(listOf(folder.root, markers), synced)
+    }
+
+    @Test
+    fun movingAndClearingALegacySignOutIntentSyncsTheLegacyFolder() = runTest {
+        val legacy = folder.newFolder("legacy")
+        File(legacy, SignOutMarker).writeBytes(byteArrayOf(1))
+        val store = HestiaInstallationSessionStore(folder.root, keys, legacySignOutDirectory = legacy)
+        val synced = mutableListOf<File>()
+        store.forceDirectory = {
+            synced += it
+            throw IOException("Synthetic directory sync failure")
+        }
+
+        // The intent is published in no-backup storage before the legacy marker goes.
+        assertEquals(HestiaInstallationSessionRead.PendingSignOut(HestiaSignOutDestination.SignIn), store.read())
+        assertEquals(listOf(folder.root, legacy), synced)
+        synced.clear()
+        assertTrue(store.finishSignOut(null))
+        // The record folder, the no-backup marker and the legacy marker.
+        assertEquals(listOf(folder.root, folder.root, legacy), synced)
+    }
+
+    @Test
+    fun clearingARecordWhoseBearerIsStillValidQueuesItFirstOrKeepsTheRecord() = runTest {
+        val store = store()
+        assertTrue(store.save(session()))
+        val queue = File(folder.root, RevocationQueue).apply { assertTrue(mkdir()) }
+
+        assertEquals(HestiaInstallationSessionRemoval.Unavailable, store.clearIfCurrent(session(), revoke = true))
+        assertSession(session(), store.restored())
+
+        assertTrue(queue.delete())
+        store.queuedBeforeUnlink()
+        assertEquals(HestiaInstallationSessionRemoval.Cleared, store.clearIfCurrent(session(), revoke = true))
+        assertEquals(HestiaInstallationSessionRead.Missing, store.read())
+        assertEquals(listOf(Bearer), store.pendingRevocations().map { it.bearerToken })
     }
 
     @Test
@@ -527,7 +663,7 @@ class HestiaInstallationSessionStoreTest {
         assertEquals(HestiaInstallationSessionRead.Unavailable, stuck.readForSignOut())
         assertFalse(stuck.finishSignOut(session()))
 
-        assertTrue(stuck.discardForSignOut())
+        assertEquals(HestiaSignOutDiscard.Discarded, stuck.discardForSignOut())
         assertFalse(file.exists())
         assertEquals(HestiaInstallationSessionRead.Missing, stuck.read())
         assertEquals(HestiaInstallationSessionRead.Missing, store().read())
@@ -561,7 +697,7 @@ class HestiaInstallationSessionStoreTest {
         try {
             // A sign-out of another session, as of one held only in memory, cannot delete the record.
             assertFalse(store.finishSignOut(session(bearer = ReplacementBearer)))
-            assertFalse(store.discardForSignOut())
+            assertEquals(HestiaSignOutDiscard.Kept, store.discardForSignOut())
             assertTrue(File(markers, SignOutMarker).exists())
             assertEquals(HestiaInstallationSessionRead.PendingSignOut(HestiaSignOutDestination.SignIn), store.read())
         } finally {
@@ -585,7 +721,7 @@ class HestiaInstallationSessionStoreTest {
         File(blocked, "synthetic").writeBytes(ByteArray(0))
 
         assertFalse(store.finishSignOut(session(bearer = ReplacementBearer)))
-        assertFalse(store.discardForSignOut())
+        assertEquals(HestiaSignOutDiscard.Kept, store.discardForSignOut())
         assertArrayEquals(record, file.readBytes())
         assertTrue(File(folder.root, SignOutMarker).exists())
         assertEquals(HestiaInstallationSessionRead.PendingSignOut(HestiaSignOutDestination.SignIn), store.read())
@@ -619,7 +755,7 @@ class HestiaInstallationSessionStoreTest {
             assertTrue(store.beginSignOut(HestiaSignOutDestination.SignIn))
             // A sign-out of a different session can neither queue its bearer nor clear either marker.
             assertFalse(store.finishSignOut(session(bearer = ReplacementBearer)))
-            assertFalse(store.discardForSignOut())
+            assertEquals(HestiaSignOutDiscard.Kept, store.discardForSignOut())
             assertTrue(File(legacy, SignOutMarker).exists())
             assertTrue(File(records, "hestia-installation-session.v1").exists())
             // A restart cannot restore it either, and the drain still sees its bearer as live.
@@ -858,16 +994,18 @@ class HestiaInstallationSessionStoreTest {
         val other = session(origin = OtherOrigin, bearer = ReplacementBearer)
         assertTrue(store.queueRevocation(session()))
         assertTrue(store.queueRevocation(other))
-        // Queuing the same bearer again keeps one entry, now the newest.
+        // Queuing the same session again keeps its one entry where it is, without rewriting the queue.
+        val queue = revocations.readBytes()
         assertTrue(store.queueRevocation(session()))
+        assertArrayEquals(queue, revocations.readBytes())
 
         val sealed = revocations.readBytes().decodeToString(throwOnInvalidSequence = false)
         assertFalse(sealed.contains(Bearer))
         assertFalse(sealed.contains(ReplacementBearer))
         val pending = store().pendingRevocations()
         assertEquals(2, pending.size)
-        assertSession(other, pending[0])
-        assertSession(session(), pending[1])
+        assertSession(session(), pending[0])
+        assertSession(other, pending[1])
 
         assertTrue(store.dropRevocation(other))
         assertSession(session(), store().pendingRevocations().single())

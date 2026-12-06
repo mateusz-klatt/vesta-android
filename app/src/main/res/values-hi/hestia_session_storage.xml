@@ -3,4 +3,5 @@
     <string name="hestia_session_storage_error">इस डिवाइस पर साइन-इन सहेजा नहीं जा सका।</string>
     <string name="hestia_sign_out_pending">साइन आउट पूरा नहीं हुआ। फिर से कोशिश करें।</string>
     <string name="hestia_restore_retry">फिर कोशिश करें</string>
+    <string name="hestia_session_cleanup_error">इस डिवाइस से रद्द किया गया साइन-इन हटाया नहीं जा सका।</string>
 </resources>

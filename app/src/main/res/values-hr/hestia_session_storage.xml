@@ -3,4 +3,5 @@
     <string name="hestia_session_storage_error">Prijava se nije mogla spremiti na ovom uređaju.</string>
     <string name="hestia_sign_out_pending">Odjava nije dovršena. Pokušaj ponovno.</string>
     <string name="hestia_restore_retry">Pokušaj ponovno</string>
+    <string name="hestia_session_cleanup_error">Otkazana prijava nije se mogla ukloniti s ovog uređaja.</string>
 </resources>
