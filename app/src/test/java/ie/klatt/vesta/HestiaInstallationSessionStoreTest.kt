@@ -20,6 +20,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -124,6 +125,78 @@ class HestiaInstallationSessionStoreTest {
         // A later sign-in replaces the record and restores normally.
         assertTrue(store.save(session(), writeId = "newer-write"))
         assertSession(session(), store().restored())
+    }
+
+    @Test
+    fun aSupersessionThatCanNeitherUnlinkNorMarkRetriesUntilTheMarkerIsDurable() = runTest {
+        val store = store()
+        assertTrue(store.save(session(), writeId = "synthetic-write"))
+        val attempts = CountDownLatch(4)
+        store.unlink = {
+            attempts.countDown()
+            throw IOException("Synthetic unlink failure")
+        }
+        // The marker folder cannot be created while a file stands in its place.
+        val blocker = File(folder.root, "hestia-installation-session.v1.superseded").apply { writeBytes(ByteArray(0)) }
+
+        val supersession = checkNotNull(store.supersede("synthetic-write"))
+        // Two rounds of unlink attempts have failed, and only the in-memory mark protects the record.
+        assertTrue(withContext(Dispatchers.IO) { attempts.await(5, TimeUnit.SECONDS) })
+        assertFalse("The supersession must not complete before it is durable", supersession.isCompleted)
+
+        assertTrue(blocker.delete())
+        withContext(Dispatchers.IO) { withTimeout(10_000) { supersession.join() } }
+        assertTrue(file.exists())
+        // A new process only has the marker on disk, and it never restores the cancelled sign-in.
+        store.forgetProcessState()
+        assertEquals(HestiaInstallationSessionRead.Missing, store().read())
+    }
+
+    @Test
+    fun eachUnlinkAndPublishSyncsItsFolderAndAFailedSyncIsTolerated() = runTest {
+        val store = store()
+        // The real flush works on a folder of this platform.
+        store.forceDirectory(folder.root)
+        val synced = mutableListOf<File>()
+        store.forceDirectory = {
+            synced += it
+            throw IOException("Synthetic directory sync failure")
+        }
+        suspend fun syncs(operation: suspend () -> Boolean): List<File> {
+            synced.clear()
+            assertTrue(operation())
+            return synced.toList()
+        }
+
+        assertEquals(listOf(folder.root), syncs { store.save(session(), writeId = "synthetic-write") })
+        assertEquals(listOf(folder.root), syncs { store.queueRevocation(session(bearer = ReplacementBearer)) })
+        assertEquals(listOf(folder.root), syncs { store.dropRevocation(session(bearer = ReplacementBearer)) })
+        assertEquals(listOf(folder.root), syncs { store.beginSignOut(HestiaSignOutDestination.SignIn) })
+        // The record goes, then the marker.
+        assertEquals(listOf(folder.root, folder.root), syncs { store.finishSignOut(session()) })
+        assertEquals(HestiaInstallationSessionRead.Missing, store.read())
+
+        assertTrue(store.save(session(), writeId = "superseded-write"))
+        synced.clear()
+        checkNotNull(store.supersede("superseded-write")).join()
+        assertEquals(folder.root, synced.first())
+        assertEquals(HestiaInstallationSessionRead.Missing, store.read())
+    }
+
+    @Test
+    fun clearingARecordWhoseBearerIsStillValidQueuesItFirstOrKeepsTheRecord() = runTest {
+        val store = store()
+        assertTrue(store.save(session()))
+        val queue = File(folder.root, RevocationQueue).apply { assertTrue(mkdir()) }
+
+        assertEquals(HestiaInstallationSessionRemoval.Unavailable, store.clearIfCurrent(session(), revoke = true))
+        assertSession(session(), store.restored())
+
+        assertTrue(queue.delete())
+        store.queuedBeforeUnlink()
+        assertEquals(HestiaInstallationSessionRemoval.Cleared, store.clearIfCurrent(session(), revoke = true))
+        assertEquals(HestiaInstallationSessionRead.Missing, store.read())
+        assertEquals(listOf(Bearer), store.pendingRevocations().map { it.bearerToken })
     }
 
     @Test

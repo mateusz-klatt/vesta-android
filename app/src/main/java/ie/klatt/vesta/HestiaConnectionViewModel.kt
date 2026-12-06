@@ -91,6 +91,8 @@ internal class HestiaConnectionViewModel(
     private var signingOutSession: HestiaSession? = null
     // Attempts of the current sign-out that left it pending.
     private var failedSignOuts = 0
+    // Bearers the current sign-out has logged out directly, so a retry never sends them again.
+    private val revokedSignOuts = mutableListOf<String>()
     // Read under the session store's lock on the IO dispatcher.
     @Volatile private var generation = 0L
 
@@ -188,14 +190,18 @@ internal class HestiaConnectionViewModel(
 
     private suspend fun restoreSavedInstallation(saved: HestiaSession, revision: Long): Outcome {
         state.value = state.value.copy(address = saved.origin.address)
-        try {
+        // A server that reports authentication off or another account has not rejected the bearer, so it is
+        // revoked before its record goes. A bearer the server rejects needs no logout.
+        val rejected = try {
             val identity = installationIdentity(saved, revision)
             if (identity != null) return openVerifiedInstallation(saved, identity, revision)
+            false
         } catch (failure: HestiaFailure) {
             if (failure.kind != HestiaFailureKind.Unauthorized) throw failure
+            true
         }
         requireCurrent(revision)
-        forgetInstallation(saved)
+        forgetInstallation(saved, revoke = !rejected)
         requireCurrent(revision)
         return Outcome(HestiaConnectionPage.SignIn(saved.origin))
     }
@@ -563,9 +569,9 @@ internal class HestiaConnectionViewModel(
         }
     }
 
-    private suspend fun forgetInstallation(previous: HestiaSession) {
+    private suspend fun forgetInstallation(previous: HestiaSession, revoke: Boolean = false) {
         installationChanges.withLock {
-            installationSessions?.clearIfCurrent(previous)
+            installationSessions?.clearIfCurrent(previous, revoke)
         }
     }
 
@@ -593,6 +599,7 @@ internal class HestiaConnectionViewModel(
         }
         signingOutSession = previous
         failedSignOuts = 0
+        revokedSignOuts.clear()
         state.value = HestiaConnectionUi(address = current.address, page = HestiaConnectionPage.SigningOut(destination))
         retrySignOut()
     }
@@ -633,31 +640,58 @@ internal class HestiaConnectionViewModel(
         if (previous != null) state.value = state.value.copy(address = previous.origin.address)
         // Queue the bearer before its record goes, so a failed logout is retried on a later launch. A bearer that
         // cannot be queued keeps its record and the pending sign-out until the server confirms the logout.
-        val queued = previous != null && try {
-            installationChanges.withLock { store.queueRevocation(previous, live = liveBearers()) }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            // The bearer is still in hand, so an unexpected storage error falls back to the immediate logout.
-            false
-        }
+        val failure = previous?.let { accountForSignOut(store, it) }
         requireCurrent(revision)
-        if (previous != null && !queued) {
-            val failure = revokeWithin(previous)
-            requireCurrent(revision)
-            if (failure != null) {
-                val stuck = pending.copy(message = failure.messageResource())
-                return abandonSignOut(store, destination, previous, false, revision, stuck)
-            }
+        if (failure != null) {
+            val stuck = pending.copy(message = failure.messageResource())
+            return abandonSignOut(store, destination, previous, false, revision, stuck)
         }
         // From here the bearer in hand is queued or already revoked.
         // Only the store confirming that no record is left completes the sign-out. A revoked bearer does not: a
         // record of another session, which the store could not remove, would otherwise restore later.
-        val finished = installationChanges.withLock { store.finishSignOut(previous) }
+        var finished = finishSignOut(store, previous)
+        if (!finished) {
+            // The store cannot queue the bearer of a record of another session: one the server confirms revoking
+            // directly is accounted for, so its record may go.
+            val other = withStorage(null) { store.readForSignOut() as? HestiaInstallationSessionRead.Found }?.session
+            if (other != null && previous?.let { sameBearer(it.bearerToken, other.bearerToken) } != true &&
+                accountForSignOut(store, other) == null
+            ) {
+                finished = finishSignOut(store, other)
+            }
+        }
         requireCurrent(revision)
         if (!finished) return abandonSignOut(store, destination, previous, true, revision, pending)
         retryRevocations()
         return signedOut(destination, previous)
+    }
+
+    /**
+     * Queues [signedOut]'s bearer or, if it cannot be queued, logs it out at once. Returns null once the bearer is
+     * accounted for. A bearer this sign-out already logged out is not sent again.
+     */
+    private suspend fun accountForSignOut(store: HestiaInstallationSessionStore, signedOut: HestiaSession): HestiaFailure? {
+        if (revokedSignOuts.any { sameBearer(it, signedOut.bearerToken) }) return null
+        // An unexpected storage error leaves the bearer in hand, so it falls back to the immediate logout.
+        val queued = withStorage(false) {
+            installationChanges.withLock { store.queueRevocation(signedOut, live = liveBearers()) }
+        }
+        if (queued) return null
+        installationChanges.withLock { markSent(signedOut.bearerToken) }
+        return revokeWithin(signedOut).also { if (it == null) revokedSignOuts += signedOut.bearerToken }
+    }
+
+    /** [accounted] is already queued or revoked; an unexpected storage error leaves the sign-out pending. */
+    private suspend fun finishSignOut(store: HestiaInstallationSessionStore, accounted: HestiaSession?): Boolean =
+        withStorage(false) { installationChanges.withLock { store.finishSignOut(accounted) } }
+
+    /** Runs a storage call; an unexpected error, which the store does not classify, yields [fallback]. */
+    private suspend fun <T> withStorage(fallback: T, call: suspend () -> T): T = try {
+        call()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        fallback
     }
 
     /**
@@ -674,23 +708,35 @@ internal class HestiaConnectionViewModel(
         pending: Outcome,
     ): Outcome {
         if (failedSignOuts++ == 0) return pending
-        val discarded = try {
-            installationChanges.withLock { store.discardForSignOut() }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            false
+        // The last resort cannot recover the bearer of a record it cannot read, so the one in memory is queued first.
+        val unaccounted = previous?.takeUnless { held ->
+            accounted || revokedSignOuts.any { sameBearer(it, held.bearerToken) }
+        }
+        val discarded = installationChanges.withLock {
+            if (unaccounted != null) withStorage(false) { store.queueRevocation(unaccounted, live = liveBearers()) }
+            withStorage(false) { store.discardForSignOut() }
         }
         requireCurrent(revision)
         if (!discarded) return pending
-        // An unreadable record's bearer is lost; one still held in memory is revoked if the server is reachable.
-        if (accounted) retryRevocations() else if (previous != null) requests.launch { revokeWithin(previous) }
+        if (unaccounted != null) {
+            // A bearer the queue does not hold is logged out at once if the server is reachable. It is marked sent
+            // first, under the lock admission checks, so a sign-in that receives it meanwhile is refused.
+            val unqueued = installationChanges.withLock {
+                val queued = withStorage(emptyList()) { store.pendingRevocations() }
+                queued.none { sameBearer(it.bearerToken, unaccounted.bearerToken) }.also { unqueued ->
+                    if (unqueued) markSent(unaccounted.bearerToken)
+                }
+            }
+            if (unqueued) requests.launch { revokeWithin(unaccounted) }
+        }
+        retryRevocations()
         return signedOut(destination, previous)
     }
 
     private fun signedOut(destination: HestiaSignOutDestination, previous: HestiaSession?): Outcome {
         signingOutSession = null
         failedSignOuts = 0
+        revokedSignOuts.clear()
         return Outcome(signedOutPage(destination, previous))
     }
 

@@ -1,5 +1,7 @@
 package ie.klatt.vesta
 
+import java.io.File
+import java.io.IOException
 import java.security.KeyStoreException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -506,6 +508,43 @@ class HestiaQrLoginViewModelTest {
         model.ui.first { it.address == "synthetic" }
         assertEquals(HestiaConnectionUi(address = "synthetic"), model.ui.value)
         assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
+    }
+
+    @Test
+    fun anAddressEditWaitsWhileTheSupersededRecordCanNeitherBeRemovedNorMarked() = runTest {
+        val directory = folder.newFolder()
+        val storage = HestiaInstallationSessionStore(directory, SessionKeys())
+        serve(Target)
+        routes["/api/logout"] = { HestiaResponse(200, """{"ok":true}""") }
+        val model = HestiaConnectionViewModel(api(), backgroundScope, installationSessions = storage)
+        model.ui.first { !it.isBusy }
+        val release = holdCommit(storage)
+        val unlinks = CountDownLatch(4)
+        storage.unlink = {
+            unlinks.countDown()
+            throw IOException("Synthetic unlink failure")
+        }
+        // The marker folder cannot be created while a file stands in its place.
+        val blocker = File(directory, "hestia-installation-session.v1.superseded").apply { writeBytes(ByteArray(0)) }
+
+        model.receiveQrScan(scan(Target))
+        model.confirmQrLogin()
+        awaitCommit(release)
+        model.editAddress("synthetic")
+        release.second.countDown()
+        assertTrue(withContext(Dispatchers.IO) { unlinks.await(5, TimeUnit.SECONDS) })
+        runCurrent()
+
+        // Only the in-memory mark protects the record, so the edit is not acknowledged.
+        assertTrue(model.ui.value.isBusy)
+        assertFalse(model.ui.value.address == "synthetic")
+
+        assertTrue(blocker.delete())
+        model.ui.first { it.address == "synthetic" }
+        assertEquals(HestiaConnectionUi(address = "synthetic"), model.ui.value)
+        // The marker survives a restart, so the cancelled sign-in is never restored.
+        storage.forgetProcessState()
+        assertEquals(HestiaInstallationSessionRead.Missing, HestiaInstallationSessionStore(directory, SessionKeys()).read())
     }
 
     @Test

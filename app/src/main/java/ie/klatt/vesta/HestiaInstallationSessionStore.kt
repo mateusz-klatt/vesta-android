@@ -10,11 +10,13 @@ import androidx.annotation.VisibleForTesting
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.nio.channels.FileChannel
 import java.nio.charset.CharacterCodingException
 import java.nio.file.Files
 import java.nio.file.NoSuchFileException
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import java.nio.file.StandardOpenOption
 import java.nio.file.attribute.BasicFileAttributes
 import java.security.GeneralSecurityException
 import java.security.InvalidKeyException
@@ -36,6 +38,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -83,6 +86,11 @@ internal class HestiaInstallationSessionStore(
 
     /** Test hook: removes the committed record file, for a supersession and for [discardRecord]. */
     @VisibleForTesting internal var unlink: (File) -> Unit = { Files.deleteIfExists(it.toPath()) }
+
+    /** Test hook: flushes a directory's entries, so an unlink or a rename in it survives a power loss. */
+    @VisibleForTesting internal var forceDirectory: (File) -> Unit = { directory ->
+        FileChannel.open(directory.toPath(), StandardOpenOption.READ).use { it.force(true) }
+    }
     private val signOut = File(signOutDirectory, "hestia-installation-sign-out.v1")
     private val signOutStaging = File(signOutDirectory, "hestia-installation-sign-out.v1.tmp")
     private val legacySignOut = legacySignOutDirectory?.let { File(it, signOut.name) }
@@ -142,6 +150,7 @@ internal class HestiaInstallationSessionStore(
                     committedWrites[file.path] = writeId
                     afterCommit()
                 }
+                syncDirectory(file)
             } finally {
                 Files.deleteIfExists(staging.toPath())
             }
@@ -152,25 +161,45 @@ internal class HestiaInstallationSessionStore(
      * Removes the record of the save named [writeId] if it already committed, after the caller made that save
      * stale. Returns at once: the commit lock and unlink run in order on a background thread, after any commit in
      * progress. A record that cannot be unlinked is marked superseded, so it is never restored.
+     *
+     * The job completes only once that holds on disk. While neither the unlink nor the marker succeeds, only the
+     * in-memory mark protects the record, which a new process would not have, so the job keeps retrying and a
+     * caller that waits for it is never acknowledged before then.
      */
     fun supersede(writeId: String?): Job? {
         if (writeId == null) return null
         return Supersession.launch {
-            synchronized(CommitLock) {
-                if (committedWrites[file.path] != writeId) return@synchronized
-                supersededWrites += writeId
-                val removed = runCatching { unlink(file) }.recoverCatching { unlink(file) }.isSuccess
-                if (removed) {
-                    committedWrites.remove(file.path)
-                    supersededWrites -= writeId
-                } else {
-                    runCatching {
-                        Files.createDirectories(superseded.toPath())
-                        Files.write(supersededMarker(writeId), ByteArray(0))
-                    }
-                }
+            var retryDelay = SupersessionRetryMillis
+            while (!removeSuperseded(writeId)) {
+                delay(retryDelay)
+                retryDelay = (retryDelay * 2).coerceAtMost(MaxSupersessionRetryMillis)
             }
         }
+    }
+
+    /** Whether the record of [writeId] is gone, durably marked, or no longer the committed one. */
+    private fun removeSuperseded(writeId: String): Boolean {
+        val removed = synchronized(CommitLock) {
+            if (committedWrites[file.path] != writeId) return true
+            supersededWrites += writeId
+            val removed = runCatching { unlink(file) }.recoverCatching { unlink(file) }.isSuccess
+            if (removed) {
+                committedWrites.remove(file.path)
+                supersededWrites -= writeId
+                true
+            } else {
+                runCatching {
+                    Files.createDirectories(superseded.toPath())
+                    Files.write(supersededMarker(writeId), ByteArray(0))
+                }.isSuccess
+            }
+        }
+        if (removed) {
+            // The record's folder also holds the marker folder; the marker folder holds the marker.
+            syncDirectory(file)
+            syncDirectory(supersededMarker(writeId).toFile())
+        }
+        return removed
     }
 
     /** Test hook: forgets what this process knows about committed and superseded writes, as a new process would. */
@@ -214,9 +243,13 @@ internal class HestiaInstallationSessionStore(
             }
         }
 
-    suspend fun clearIfCurrent(expected: HestiaSession): HestiaInstallationSessionRemoval =
+    /**
+     * Removes the record only if it holds [expected]. With [revoke], its bearer is still valid as far as the caller
+     * knows, so it is queued for revocation first, and a bearer that cannot be queued keeps its record.
+     */
+    suspend fun clearIfCurrent(expected: HestiaSession, revoke: Boolean = false): HestiaInstallationSessionRemoval =
         storageOperation(HestiaInstallationSessionRemoval.Unavailable) { checkCurrent ->
-            removeRecord(expected, checkCurrent)
+            removeRecord(expected, checkCurrent, revoke)
         }
 
     // Keep the intent independently of the key and encrypted record so either can recover later.
@@ -249,7 +282,11 @@ internal class HestiaInstallationSessionStore(
         // Fails closed: a record whose absence cannot be confirmed keeps the markers.
         if (!Files.notExists(file.toPath())) throw IOException("Session record still present")
         Files.deleteIfExists(signOut.toPath())
-        legacySignOut?.let { Files.deleteIfExists(it.toPath()) }
+        syncDirectory(signOut)
+        legacySignOut?.let {
+            Files.deleteIfExists(it.toPath())
+            syncDirectory(it)
+        }
     }
 
     /**
@@ -292,7 +329,12 @@ internal class HestiaInstallationSessionStore(
     /** Forgets a bearer that the server revoked or already rejected. */
     suspend fun dropRevocation(session: HestiaSession): Boolean = storageOperation(false) {
         val remaining = readRevocations().filterNot { it.matches(session) }
-        if (remaining.isEmpty()) Files.deleteIfExists(revocations.toPath()) else writeRevocations(remaining)
+        if (remaining.isEmpty()) {
+            Files.deleteIfExists(revocations.toPath())
+            syncDirectory(revocations)
+        } else {
+            writeRevocations(remaining)
+        }
         true
     }
 
@@ -364,6 +406,7 @@ internal class HestiaInstallationSessionStore(
                 output.fd.sync()
             }
             Files.move(revocationStaging.toPath(), revocations.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+            syncDirectory(revocations)
         } finally {
             Files.deleteIfExists(revocationStaging.toPath())
         }
@@ -432,6 +475,7 @@ internal class HestiaInstallationSessionStore(
             }
         }
         Files.delete(legacy.toPath())
+        syncDirectory(legacy)
     }
 
     private fun hasValidMarker(): Boolean = try {
@@ -454,20 +498,21 @@ internal class HestiaInstallationSessionStore(
                 output.fd.sync()
             }
             Files.move(signOutStaging.toPath(), signOut.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+            syncDirectory(signOut)
         } finally {
             Files.deleteIfExists(signOutStaging.toPath())
         }
     }
 
     private fun removeRecord(
-        expected: HestiaSession?,
+        expected: HestiaSession,
         checkCurrent: () -> Unit,
+        revoke: Boolean,
     ): HestiaInstallationSessionRemoval = when (val stored = readRecord()) {
         HestiaInstallationSessionRead.Missing -> HestiaInstallationSessionRemoval.Missing
         is HestiaInstallationSessionRead.Found -> when {
-            expected == null -> HestiaInstallationSessionRemoval.Unavailable
             !stored.session.matches(expected) -> HestiaInstallationSessionRemoval.DifferentSession
-            else -> discardRecord(expected, checkCurrent)
+            else -> discardRecord(expected.takeUnless { revoke }, checkCurrent)
         }
         else -> HestiaInstallationSessionRemoval.Unavailable
     }
@@ -498,7 +543,21 @@ internal class HestiaInstallationSessionStore(
             unlink(file)
             committedWrites.remove(file.path)
         }
+        syncDirectory(file)
         return HestiaInstallationSessionRemoval.Cleared
+    }
+
+    /**
+     * Makes the removal or publication of [entry] durable by flushing the directory that holds it. Best effort:
+     * the change itself has happened, so a failure is neither reported nor logged.
+     */
+    private fun syncDirectory(entry: File) {
+        val directory = entry.parentFile ?: return
+        try {
+            forceDirectory(directory)
+        } catch (_: Exception) {
+            // Some file systems cannot open or flush a directory; the entry is still changed.
+        }
     }
 
     private fun encryptionCipher(checkCurrent: () -> Unit): Cipher = try {
@@ -609,6 +668,8 @@ internal class HestiaInstallationSessionStore(
         private val committedWrites = mutableMapOf<String, String>()
         private val supersededWrites: MutableSet<String> = ConcurrentHashMap.newKeySet()
         private val Supersession = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+        private const val SupersessionRetryMillis = 100L
+        private const val MaxSupersessionRetryMillis = 5_000L
 
         fun newWriteId(): String = UUID.randomUUID().toString()
 
