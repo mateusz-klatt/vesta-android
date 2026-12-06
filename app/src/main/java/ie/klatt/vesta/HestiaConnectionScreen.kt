@@ -271,7 +271,8 @@ internal fun HestiaConnectionScreen(
                         )
                         Button(
                             onClick = viewModel::connect,
-                            enabled = !state.isBusy && (state.canRetryRestore || state.address.isNotBlank()),
+                            enabled = !state.isBusy && !state.canRetryCleanup &&
+                                (state.canRetryRestore || state.address.isNotBlank()),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             val label = if (state.canRetryRestore) R.string.hestia_restore_retry else R.string.hestia_connect
@@ -283,7 +284,7 @@ internal fun HestiaConnectionScreen(
 
                     is HestiaConnectionPage.SignIn -> {
                         LaunchedEffect(page.origin) { viewModel.refreshQrLoginAvailability() }
-                        SignInForm(page.origin, state.isBusy, viewModel::signIn)
+                        SignInForm(page.origin, state.isBusy || state.canRetryCleanup, viewModel::signIn)
                         QrLoginSection(state) { scanningQr = true }
                         TextButton(onClick = viewModel::changeServer) {
                             Text(stringResource(R.string.hestia_change_server))

@@ -153,6 +153,23 @@ class HestiaInstallationSessionStoreTest {
     }
 
     @Test
+    fun theLastResortReportsWhetherTheHeldBearerEndedUpQueued() = runTest {
+        val store = store()
+        assertTrue(store.save(session()))
+        // The readable record's bearer is the held one, so it is queued once, by whichever step succeeds.
+        assertEquals(HestiaSignOutDiscard.DiscardedQueued, store.discardForSignOut(session()))
+        assertEquals(listOf(Bearer), store.pendingRevocations().map { it.bearerToken })
+        assertTrue(store.dropRevocation(session()))
+
+        // An unreadable record and a queue that cannot be written leave the held bearer unqueued.
+        file.writeBytes(byteArrayOf(0))
+        val queue = File(folder.root, RevocationQueue).apply { assertTrue(mkdir()) }
+        assertEquals(HestiaSignOutDiscard.Discarded, store.discardForSignOut(session()))
+        assertEquals(HestiaInstallationSessionRead.Missing, store.read())
+        assertTrue(queue.delete())
+    }
+
+    @Test
     fun queuingABearerThatIsAlreadyQueuedSucceedsWithoutRewritingTheQueue() = runTest {
         val sealing = object : HestiaInstallationSessionKeys by keys {
             var writable = true
@@ -646,7 +663,7 @@ class HestiaInstallationSessionStoreTest {
         assertEquals(HestiaInstallationSessionRead.Unavailable, stuck.readForSignOut())
         assertFalse(stuck.finishSignOut(session()))
 
-        assertTrue(stuck.discardForSignOut())
+        assertEquals(HestiaSignOutDiscard.Discarded, stuck.discardForSignOut())
         assertFalse(file.exists())
         assertEquals(HestiaInstallationSessionRead.Missing, stuck.read())
         assertEquals(HestiaInstallationSessionRead.Missing, store().read())
@@ -680,7 +697,7 @@ class HestiaInstallationSessionStoreTest {
         try {
             // A sign-out of another session, as of one held only in memory, cannot delete the record.
             assertFalse(store.finishSignOut(session(bearer = ReplacementBearer)))
-            assertFalse(store.discardForSignOut())
+            assertEquals(HestiaSignOutDiscard.Kept, store.discardForSignOut())
             assertTrue(File(markers, SignOutMarker).exists())
             assertEquals(HestiaInstallationSessionRead.PendingSignOut(HestiaSignOutDestination.SignIn), store.read())
         } finally {
@@ -704,7 +721,7 @@ class HestiaInstallationSessionStoreTest {
         File(blocked, "synthetic").writeBytes(ByteArray(0))
 
         assertFalse(store.finishSignOut(session(bearer = ReplacementBearer)))
-        assertFalse(store.discardForSignOut())
+        assertEquals(HestiaSignOutDiscard.Kept, store.discardForSignOut())
         assertArrayEquals(record, file.readBytes())
         assertTrue(File(folder.root, SignOutMarker).exists())
         assertEquals(HestiaInstallationSessionRead.PendingSignOut(HestiaSignOutDestination.SignIn), store.read())
@@ -738,7 +755,7 @@ class HestiaInstallationSessionStoreTest {
             assertTrue(store.beginSignOut(HestiaSignOutDestination.SignIn))
             // A sign-out of a different session can neither queue its bearer nor clear either marker.
             assertFalse(store.finishSignOut(session(bearer = ReplacementBearer)))
-            assertFalse(store.discardForSignOut())
+            assertEquals(HestiaSignOutDiscard.Kept, store.discardForSignOut())
             assertTrue(File(legacy, SignOutMarker).exists())
             assertTrue(File(records, "hestia-installation-session.v1").exists())
             // A restart cannot restore it either, and the drain still sees its bearer as live.

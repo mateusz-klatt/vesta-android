@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -57,8 +58,8 @@ internal data class HestiaConnectionUi(
     /** As on iOS: before a server is chosen, or on sign-in when the server advertises `qr_login`. */
     val canScanQrLogin: Boolean
         get() = when (page) {
-            HestiaConnectionPage.Address -> !isRestoring && !canRetryRestore
-            is HestiaConnectionPage.SignIn -> qrLogin.availableOrigin == page.origin
+            HestiaConnectionPage.Address -> !isRestoring && !canRetryRestore && !canRetryCleanup
+            is HestiaConnectionPage.SignIn -> qrLogin.availableOrigin == page.origin && !canRetryCleanup
             else -> false
         }
 }
@@ -309,15 +310,23 @@ internal class HestiaConnectionViewModel(
      * still fails, the action is not completed: the page shows the failure and offers [retryCleanup]. Until then
      * only the store's in-memory mark keeps the record from being restored in this process.
      */
+    @OptIn(ExperimentalCoroutinesApi::class)
     private fun afterCleanup(current: HestiaConnectionUi, complete: () -> Unit) {
         cleanupWaiter?.cancel()
         cleanupWaiter = null
         cleanupRetry = null
         val store = installationSessions
         for ((writeId, job) in cleanups.toList()) {
-            if (job.isCompleted) store?.supersede(writeId)?.let { cleanups[writeId] = it }
+            if (!job.isCompleted) continue
+            if (job.getCompleted()) {
+                cleanups.remove(writeId)
+            } else {
+                store?.supersede(writeId)?.let { cleanups[writeId] = it }
+            }
         }
         if (cleanups.isEmpty()) return complete()
+        // An address edit that waits keeps its address; a failure releases it, so the same address can be retyped.
+        val address = requestedAddress
         val revision = generation
         state.value = current.copy(
             isBusy = true,
@@ -332,7 +341,11 @@ internal class HestiaConnectionViewModel(
             if (cleanups.isEmpty()) {
                 complete()
             } else {
-                cleanupRetry = { afterCleanup(current, complete) }
+                requestedAddress = null
+                cleanupRetry = {
+                    requestedAddress = address
+                    afterCleanup(current, complete)
+                }
                 state.value = current.copy(
                     isBusy = false,
                     message = R.string.hestia_session_cleanup_error,
@@ -355,7 +368,8 @@ internal class HestiaConnectionViewModel(
 
     fun connect() {
         val current = state.value
-        if (current.isBusy || current.page != HestiaConnectionPage.Address) return
+        // While a cleanup failed, only its retry may proceed; startRequest refuses the rest.
+        if (current.isBusy || current.canRetryCleanup || current.page != HestiaConnectionPage.Address) return
         if (current.canRetryRestore) {
             restoreInstallation()
             retryRevocations()
@@ -759,18 +773,19 @@ internal class HestiaConnectionViewModel(
         pending: Outcome,
     ): Outcome {
         if (failedSignOuts++ == 0) return pending
-        // The last resort cannot recover the bearer of a record it cannot read, so the one in memory is queued first.
+        // The last resort cannot recover the bearer of a record it cannot read, so the store queues the one in
+        // memory in the same operation and reports whether it ended up queued.
         val unaccounted = previous?.takeUnless { accounted || revokedInSignOut(it) }
-        // One critical section: no revocation pass can drain the queue between queuing, discarding and deciding.
-        // A bearer the queue does not hold is logged out at once if the server is reachable. It is marked sent
-        // first, under the lock admission checks, so a sign-in that receives it meanwhile is refused.
+        // One critical section: no revocation pass can drain the queue between discarding and deciding. A bearer
+        // the queue does not hold is logged out at once if the server is reachable. It is marked sent first, under
+        // the lock admission checks, so a sign-in that receives it meanwhile is refused.
         val (discarded, unqueued) = installationChanges.withLock {
-            val queued = unaccounted != null &&
-                withStorage(false) { store.queueRevocation(unaccounted, live = liveBearers()) }
-            val discarded = withStorage(false) { store.discardForSignOut() }
-            val unqueued = unaccounted?.takeIf { discarded && !queued }
+            val result = withStorage(HestiaSignOutDiscard.Kept) {
+                store.discardForSignOut(unaccounted, live = liveBearers())
+            }
+            val unqueued = unaccounted?.takeIf { result == HestiaSignOutDiscard.Discarded }
             unqueued?.let { markSent(it.bearerToken) }
-            discarded to unqueued
+            (result != HestiaSignOutDiscard.Kept) to unqueued
         }
         unqueued?.let { requests.launch { revokeWithin(it) } }
         requireCurrent(revision)
@@ -1066,13 +1081,18 @@ internal class HestiaConnectionViewModel(
         val superseded = savingWrite
         savingWrite = null
         if (superseded != null) installationSessions?.supersede(superseded)?.let { cleanups[superseded] = it }
-        // A newer action replaces one that waits for a failed cleanup; that action waits for the cleanup in turn.
-        cleanupRetry = null
-        if (state.value.canRetryCleanup) state.value = state.value.copy(canRetryCleanup = false, message = null)
+        // A newer action replaces the one that waited; an edit or a sign-out waits for the cleanup in turn.
+        cleanupWaiter?.cancel()
         return revision
     }
 
-    private fun startRequest(isRestoring: Boolean = false, operation: suspend (Long) -> Outcome): Job {
+    /**
+     * The one way a request starts. None starts while a superseded sign-in's cleanup is unresolved: waiting for it,
+     * or failed and waiting for [retryCleanup]. A request would otherwise move on and leave that record restorable.
+     * Only an edit or a sign-out, which wait for the cleanup themselves, or the retry can resolve it.
+     */
+    private fun startRequest(isRestoring: Boolean = false, operation: suspend (Long) -> Outcome): Job? {
+        if (cleanupRetry != null || cleanupWaiter?.isActive == true) return null
         val revision = advanceGeneration()
         state.value = state.value.copy(
             isBusy = true,

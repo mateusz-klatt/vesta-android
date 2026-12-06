@@ -64,6 +64,9 @@ internal enum class HestiaInstallationSessionRemoval {
 
 internal enum class HestiaSignOutDestination { SignIn, Address }
 
+/** The last-resort sign-out discard: [Kept] leaves the record and intent; otherwise whether the held bearer is queued. */
+internal enum class HestiaSignOutDiscard { Kept, Discarded, DiscardedQueued }
+
 /**
  * Stores one verified installation login and restores it as a candidate for server verification. The record and
  * the sign-out intent live in no-backup storage, so neither a backup nor a device transfer carries them.
@@ -424,10 +427,29 @@ internal class HestiaInstallationSessionStore(
     /**
      * Last resort for an explicit sign-out that cannot finish: removes the record, queuing its bearer first if it
      * is readable, and then the pending intent. The key itself is kept.
+     *
+     * [held], the session the caller still holds in memory, is queued first if possible, since an unreadable
+     * record cannot give its bearer up. The result tells whether [held] ended up queued, by either step, so the
+     * caller logs it out directly only if it did not.
      */
-    suspend fun discardForSignOut(): Boolean = storageOperation(false) { checkCurrent ->
+    suspend fun discardForSignOut(
+        held: HestiaSession? = null,
+        live: Collection<String> = emptyList(),
+    ): HestiaSignOutDiscard = storageOperation(HestiaSignOutDiscard.Kept) { checkCurrent ->
+        if (held != null && held.canPersist()) {
+            try {
+                enqueueRevocation(held, live)
+            } catch (_: Exception) {
+                // Best effort: the record still goes, and the result tells the caller the bearer is not queued.
+            }
+        }
         clearSignOutIntent(null, checkCurrent, lastResort = true)
-        true
+        val queued = held != null && try {
+            readRevocations().any { it.matches(held) }
+        } catch (_: Exception) {
+            false
+        }
+        if (queued) HestiaSignOutDiscard.DiscardedQueued else HestiaSignOutDiscard.Discarded
     }
 
     /**
