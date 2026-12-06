@@ -1,6 +1,8 @@
 package ie.klatt.vesta
 
 import java.io.File
+import java.io.IOException
+import java.nio.file.Files
 import java.security.KeyStoreException
 import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
@@ -497,7 +499,7 @@ class HestiaInstallationSessionNavigationTest {
     }
 
     @Test
-    fun journalWriteFailureStillRevokesTheBearerWhenLocalClearIsUnavailable() = runTest {
+    fun aJournalWriteFailureNeverCompletesTheSignOutUntilTheStoreDiscardsTheRecord() = runTest {
         val directory = folder.newFolder()
         val missingJournalDirectory = File(folder.newFolder(), "unavailable")
         val keys = SessionKeys()
@@ -538,17 +540,62 @@ class HestiaInstallationSessionNavigationTest {
         model.changeServer()
         assertEquals(pending, model.ui.value)
 
+        // Revoking the bearer in memory does not complete the sign-out: only the store's last resort, which
+        // discards the record that it cannot read, does.
         online = true
         model.retrySignOut()
         assertEquals(HestiaConnectionPage.SignIn(Origin), model.ui.first { !it.isBusy }.page)
         assertTrue(revoked)
         keys.available = true
-        assertSavedSession(storage)
+        assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
 
         val restarted = HestiaConnectionViewModel(api, backgroundScope, installationSessions = storage)
-        assertEquals(HestiaConnectionPage.SignIn(Origin), restarted.ui.first { !it.isBusy }.page)
+        assertEquals(HestiaConnectionPage.Address, restarted.ui.first { !it.isBusy }.page)
+        assertEquals(listOf("/api/whoami", "/api/discovery", "/api/logout", "/api/logout"), paths)
+    }
+
+    @Test
+    fun aSignOutWithoutAMarkerOrADeletableRecordStaysPendingUntilTheStoreRemovesTheRecord() = runTest {
+        val directory = folder.newFolder()
+        // The marker cannot be written while its folder is missing.
+        val storage = HestiaInstallationSessionStore(directory, SessionKeys(), File(folder.newFolder(), "unavailable"))
+        assertTrue(storage.save(Session))
+        val paths = mutableListOf<String>()
+        val model = HestiaConnectionViewModel(
+            revocationApi(paths) { HestiaResponse(200, """{"ok":true}""") },
+            backgroundScope,
+            installationSessions = storage,
+        )
+        val passes = model.revocationPasses()
+        assertEquals(HomeWithoutRooms, model.ui.first { !it.isBusy }.page)
+        passes.first { it >= 1 }
+        val record = File(directory, "hestia-installation-session.v1")
+        storage.unlink = { throw IOException("Synthetic unlink failure") }
+
+        model.signOut()
+        assertEquals(HestiaConnectionPage.SigningOut(HestiaSignOutDestination.SignIn), model.ui.first { !it.isBusy }.page)
+        // The explicit retry, the last resort, cannot remove the record either.
+        model.retrySignOut()
+        val pending = model.ui.first { !it.isBusy }
+        assertEquals(HestiaConnectionPage.SigningOut(HestiaSignOutDestination.SignIn), pending.page)
+        assertEquals(R.string.hestia_sign_out_pending, pending.message)
+        assertTrue(record.exists())
+        assertEquals(listOf(Bearer), storage.pendingRevocations().map { it.bearerToken })
+        // Nothing restored the record, and the queued bearer stays live while its record is on disk.
+        assertEquals(listOf("/api/whoami", "/api/discovery"), paths)
+
+        storage.unlink = {
+            // The bearer is queued before its record goes.
+            assertTrue(File(directory, "hestia-installation-revocations.v1").length() > 0)
+            Files.deleteIfExists(it.toPath())
+        }
+        model.retrySignOut()
+        assertEquals(HestiaConnectionPage.SignIn(Origin), model.ui.first { !it.isBusy }.page)
+        assertFalse(record.exists())
+        passes.first { it >= 2 }
+        assertEquals(listOf("/api/whoami", "/api/discovery", "/api/logout"), paths)
+        assertTrue(storage.pendingRevocations().isEmpty())
         assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
-        assertEquals(listOf("/api/whoami", "/api/discovery", "/api/logout", "/api/logout", "/api/whoami"), paths)
     }
 
     @Test

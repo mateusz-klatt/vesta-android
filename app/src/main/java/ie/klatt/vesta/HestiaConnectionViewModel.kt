@@ -621,7 +621,8 @@ internal class HestiaConnectionViewModel(
         revision: Long,
         pending: Outcome,
     ): Outcome {
-        val recorded = store.beginSignOut(destination)
+        // A marker that cannot be written leaves the sign-out to this attempt; finishSignOut still decides.
+        store.beginSignOut(destination)
         requireCurrent(revision)
         val previous = signingOutSession ?: when (val stored = store.readForSignOut()) {
             is HestiaInstallationSessionRead.Found -> stored.session
@@ -641,42 +642,34 @@ internal class HestiaConnectionViewModel(
             false
         }
         requireCurrent(revision)
-        var failure: HestiaFailure? = null
         if (previous != null && !queued) {
-            failure = revokeWithin(previous)
+            val failure = revokeWithin(previous)
             requireCurrent(revision)
             if (failure != null) {
                 val stuck = pending.copy(message = failure.messageResource())
                 return abandonSignOut(store, destination, previous, false, revision, stuck)
             }
         }
+        // From here the bearer in hand is queued or already revoked.
+        // Only the store confirming that no record is left completes the sign-out. A revoked bearer does not: a
+        // record of another session, which the store could not remove, would otherwise restore later.
         val finished = installationChanges.withLock { store.finishSignOut(previous) }
         requireCurrent(revision)
-        if (finished) {
-            retryRevocations()
-        } else {
-            // If the marker could not be written, revocation can still prevent restoring the bearer.
-            if (previous != null && queued) {
-                failure = revokeWithin(previous)
-                if (failure == null) store.dropRevocation(previous)
-            }
-            if (recorded || previous == null || failure != null) {
-                val stuck = pending.copy(message = failure?.messageResource() ?: pending.message)
-                return abandonSignOut(store, destination, previous, queued, revision, stuck)
-            }
-        }
+        if (!finished) return abandonSignOut(store, destination, previous, true, revision, pending)
+        retryRevocations()
         return signedOut(destination, previous)
     }
 
     /**
      * The first attempt that cannot finish keeps the record and the intent, so a key that recovers can still clear
      * it. A later, explicit retry discards the local session rather than leaving the sign-out pending for good.
+     * [accounted] tells whether the bearer in hand, if any, is already queued or revoked.
      */
     private suspend fun abandonSignOut(
         store: HestiaInstallationSessionStore,
         destination: HestiaSignOutDestination,
         previous: HestiaSession?,
-        queued: Boolean,
+        accounted: Boolean,
         revision: Long,
         pending: Outcome,
     ): Outcome {
@@ -691,7 +684,7 @@ internal class HestiaConnectionViewModel(
         requireCurrent(revision)
         if (!discarded) return pending
         // An unreadable record's bearer is lost; one still held in memory is revoked if the server is reachable.
-        if (queued) retryRevocations() else if (previous != null) requests.launch { revokeWithin(previous) }
+        if (accounted) retryRevocations() else if (previous != null) requests.launch { revokeWithin(previous) }
         return signedOut(destination, previous)
     }
 
