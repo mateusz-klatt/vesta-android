@@ -20,8 +20,13 @@ import kotlinx.serialization.json.put
 internal class HestiaReceiptInboxScope(
     credential: HestiaDeviceCredential,
     receiptGrants: Set<String>,
+    /** The login this access was granted under, so a cooldown it records is never another login's. */
+    sessionId: Long = 0,
 ) {
     internal val origin = credential.origin
+    internal val cooldownKey = HestiaReceiptEvidenceDetailCooldown.Key(
+        credential.origin, credential.actor, credential.ownerKey, credential.tokenId, sessionId,
+    )
     internal val deviceBearer = credential.token
     private val grants = receiptGrants.intersect(credential.issuedPermissions)
     internal val canReview = grants.containsAll(ReceiptReviewPermissions)
@@ -212,17 +217,21 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
 
     /**
      * Reads the receipt on the evidence contract 0.74.0, like iOS, so Hestia can name the one confirmed
-     * receipt this one may be payment evidence for.
+     * receipt this one may be payment evidence for. A 429 records Hestia's `Retry-After` in [cooldown] under the
+     * scope's own key as soon as it arrives, even when the read is no longer current.
      */
     suspend fun evidenceDetail(
         scope: HestiaReceiptInboxScope,
         receiptId: String,
+        cooldown: HestiaReceiptEvidenceDetailCooldown? = null,
         isCurrent: () -> Boolean,
     ): HestiaReceiptInboxDetail {
         requireCurrent(isCurrent)
         if (!ReceiptId.matches(receiptId)) invalidReceiptResponse()
         if (!scope.canAttachEvidence) throw HestiaReceiptInboxFailure(HestiaReceiptInboxFailureKind.Forbidden)
-        return detail(scope, receiptId, HestiaReceiptInboxContract.Fx, isCurrent, evidence = true)
+        return detail(scope, receiptId, HestiaReceiptInboxContract.Fx, isCurrent, evidence = true) { response ->
+            if (response.status == HttpTooManyRequests) cooldown?.record(response.retryAfter, scope.cooldownKey)
+        }
     }
 
     /** The suggested receipt's own summary, read on the legacy contract like iOS, for its total. */
@@ -401,6 +410,7 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
         contract: HestiaReceiptInboxContract,
         isCurrent: () -> Boolean,
         evidence: Boolean = false,
+        received: (HestiaResponse) -> Unit = {},
     ): HestiaReceiptInboxDetail {
         val document = execute(
             scope,
@@ -413,6 +423,7 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
                 contractVersion = if (evidence) EvidenceContract else contract.version,
             ),
             isCurrent,
+            received = received,
         )
         val receipt = document["receipt"] as? JsonObject ?: invalidReceiptResponse()
         val summary = receipt.receiptSummary()
@@ -432,12 +443,15 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
         scope: HestiaReceiptInboxScope,
         request: HestiaRequest,
         isCurrent: () -> Boolean,
+        received: (HestiaResponse) -> Unit = {},
         failure: HestiaResponse.() -> HestiaReceiptInboxFailure = { inboxFailure() },
     ): JsonObject {
         requireCurrent(isCurrent)
         if (!scope.canReview) throw HestiaReceiptInboxFailure(HestiaReceiptInboxFailureKind.Forbidden)
         return try {
             val response = transport.execute(request)
+            // Before the staleness check, so a reply to a closed screen still counts.
+            received(response)
             requireCurrent(isCurrent)
             if (response.status != 200) throw response.failure()
             response.json()
@@ -462,6 +476,7 @@ private const val ReceiptConfirmPath = "/api/budget/receipts/confirm"
 private const val FeaturesPath = "/api/auth/features"
 internal const val HestiaReceiptAttachEvidencePath = "/api/budget/receipts/attach-evidence"
 private const val EvidenceContract = "0.74.0"
+private const val HttpTooManyRequests = 429
 private const val ReceiptEdit = "budget.receipts.edit"
 
 private class FeatureProbe(
