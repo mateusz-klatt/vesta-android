@@ -55,7 +55,7 @@ internal class HestiaDevicePairingController(
     private val attemptStore: HestiaDevicePairingAttemptStore,
     private val api: HestiaDeviceExchangeApi = HestiaDeviceExchangeApi(),
     private val deviceName: String = "Vesta Android",
-    /** The 0.74 receipt evidence detail cooldowns, which outlive the Receipts screen but not the binding. */
+    /** Evidence-detail cooldowns for the 0.82.0 read and its 0.74.0 fallback; they outlive the Receipts screen but not the binding. */
     val evidenceDetailCooldown: HestiaReceiptEvidenceDetailCooldown = HestiaReceiptEvidenceDetailCooldown(),
 ) {
     private val mutableState = MutableStateFlow(HestiaDevicePairingState())
