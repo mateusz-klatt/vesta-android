@@ -1,14 +1,21 @@
 package ie.klatt.vesta
 
+import java.io.File
 import java.time.YearMonth
 import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
+import kotlin.coroutines.resume
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -306,47 +313,45 @@ class HestiaDelegatedBudgetTest {
     }
 
     @Test
-    fun cancelAfterDelegatedExchangeRevokesTheNewToken() = runTest {
+    fun cancelDuringParkedWidenRevokesTheMintedToken() = runTest {
         val requests = mutableListOf<HestiaRequest>()
         val narrow = credential(narrowReceipts("hdt1.${"n".repeat(40)}", "narrow-slot"))
         val vault = credentialStore()
         assertTrue(vault.save(narrow))
         val attempts = FileHestiaDevicePairingAttemptStore(folder.newFolder())
-        val controllerJob = Job(backgroundScope.coroutineContext[Job])
-        val entered = CompletableDeferred<Unit>()
-        val release = CompletableDeferred<HestiaResponse>()
+        val exchange = ParkedCall(HestiaResponse(500))
         val orphan = deviceToken(token = "hdt1.${"w".repeat(40)}", tokenId = "orphaned-slot", permissions = Receipts + BudgetView)
-        val pairing = pairing(
-            CoroutineScope(backgroundScope.coroutineContext + controllerJob),
-            requests,
-            vault,
-            attempts,
-        ) { request ->
+        val pairing = pairing(backgroundScope, requests, vault, attempts) { request ->
             when (request.path) {
                 FeaturesPath -> features(request.contractVersion == HestiaDelegatedBudgetContract)
                 CapabilitiesPath -> HestiaResponse(200, delegatedWithReceipts())
-                ExchangePath -> {
-                    entered.complete(Unit)
-                    val response = release.await()
-                    controllerJob.cancel()
-                    response
-                }
+                ExchangePath -> exchange.await()
                 HestiaDeviceSelfRevokePath -> HestiaResponse(200, """{"ok":true}""")
                 else -> error("Unexpected ${request.path}")
             }
         }
         pairing.bind(DelegateSession)
-        entered.await()
-        assertTrue(attempts.read(Origin, Delegate) is HestiaPairingAttemptRead.Pending)
-        release.complete(HestiaResponse(200, orphan))
-        controllerJob.children.toList().joinAll()
+        val continuation = exchange.parked.await()
+        assertFalse(exchange.cancelled)
+        pairing.refresh()
+        pumpUntil { !pairing.state.value.isChecking }
+        assertFalse(exchange.cancelled)
+        assertEquals(1, requests.count { it.path == ExchangePath })
+        continuation.resume(HestiaResponse(200, orphan))
+        pumpUntil("orphaned revoke") { requests.count { it.path == HestiaDeviceSelfRevokePath } == 1 }
+        runCurrent()
 
+        val revokedBodies = requests.filter { it.path == HestiaDeviceSelfRevokePath }.map { it.body }
+        assertEquals(listOf("""{"token_id":"orphaned-slot"}"""), revokedBodies)
         val revoked = requests.single { it.path == HestiaDeviceSelfRevokePath }
         assertTrue(requireNotNull(revoked.body).contains("orphaned-slot"))
         assertEquals("hdt1.${"w".repeat(40)}", revoked.bearerToken)
+        assertFalse(exchange.cancelled)
         assertEquals("narrow-slot", (vault.read(Origin, Delegate) as HestiaDeviceCredentialRead.Found).credential.tokenId)
         assertTrue(vault.pendingRevocations().isEmpty())
         assertEquals(HestiaPairingAttemptRead.Missing, attempts.read(Origin, Delegate))
+        assertTrue(pairing.state.value.canReviewReceipts)
+        assertNull(pairing.state.value.problem)
     }
 
     @Test
@@ -355,40 +360,35 @@ class HestiaDelegatedBudgetTest {
         val narrow = credential(narrowReceipts("hdt1.${"n".repeat(40)}", "narrow-slot"))
         val vault = credentialStore()
         assertTrue(vault.save(narrow))
-        val entered = CompletableDeferred<Unit>()
-        val release = CompletableDeferred<HestiaResponse>()
-        var controllerRef: HestiaDevicePairingController? = null
-        var widened = false
+        val exchange = ParkedCall(HestiaResponse(500))
         val orphan = deviceToken(token = "hdt1.${"s".repeat(40)}", tokenId = "stale-slot", permissions = Receipts + BudgetView)
-        controllerRef = pairing(backgroundScope, requests, vault) { request ->
+        val pairing = pairing(backgroundScope, requests, vault) { request ->
             when (request.path) {
                 FeaturesPath -> features(request.contractVersion == HestiaDelegatedBudgetContract)
                 CapabilitiesPath -> HestiaResponse(200, delegatedWithReceipts())
-                ExchangePath -> if (!widened) {
-                    widened = true
-                    entered.complete(Unit)
-                    val response = release.await()
-                    controllerRef?.refresh()
-                    response
-                } else {
-                    HestiaResponse(409, """{"error":{"code":"device_token_limit_reached"}}""")
-                }
+                ExchangePath -> exchange.await()
                 HestiaDeviceSelfRevokePath -> HestiaResponse(200, """{"ok":true}""")
                 else -> error("Unexpected ${request.path}")
             }
         }
-        val controller = requireNotNull(controllerRef)
-        controller.bind(DelegateSession)
-        entered.await()
-        release.complete(HestiaResponse(200, orphan))
-        controller.state.first {
-            !it.isChecking && requests.any { it.path == HestiaDeviceSelfRevokePath && it.body?.contains("stale-slot") == true }
+        pairing.bind(DelegateSession)
+        val continuation = exchange.parked.await()
+        pairing.refresh()
+        pumpUntil { !pairing.state.value.isChecking }
+        assertFalse(exchange.cancelled)
+        continuation.resume(HestiaResponse(200, orphan))
+        pumpUntil("stale revoke") {
+            !pairing.state.value.isChecking && requests.count { it.path == HestiaDeviceSelfRevokePath } == 1
         }
+        runCurrent()
 
-        val revoked = requests.filter { it.path == HestiaDeviceSelfRevokePath && it.body?.contains("stale-slot") == true }
-        assertTrue(revoked.isNotEmpty())
-        assertTrue(revoked.all { it.bearerToken == "hdt1.${"s".repeat(40)}" })
+        val revoked = requests.single { it.path == HestiaDeviceSelfRevokePath }
+        assertTrue(requireNotNull(revoked.body).contains("stale-slot"))
+        assertEquals("hdt1.${"s".repeat(40)}", revoked.bearerToken)
+        assertEquals(1, requests.count { it.path == ExchangePath })
         assertEquals("narrow-slot", (vault.read(Origin, Delegate) as HestiaDeviceCredentialRead.Found).credential.tokenId)
+        assertTrue(pairing.state.value.canReviewReceipts)
+        assertNull(pairing.state.value.problem)
     }
 
     @Test
@@ -436,6 +436,7 @@ class HestiaDelegatedBudgetTest {
         val attempts = FileHestiaDevicePairingAttemptStore(folder.newFolder())
         assertTrue(vault.save(widened))
         assertTrue(vault.enqueueRevocation(narrow))
+        assertTrue(vault.enqueueRevocation(widened))
         val started = attempts.start(Origin, Delegate) as HestiaPairingAttemptStart.Started
         assertTrue(started.lease.recordVerifiedSlot(widened.tokenId))
         started.lease.close()
@@ -455,6 +456,7 @@ class HestiaDelegatedBudgetTest {
         val revoked = requests.single { it.path == HestiaDeviceSelfRevokePath }
         assertEquals(narrowBearer, revoked.bearerToken)
         assertTrue(requireNotNull(revoked.body).contains("narrow-slot"))
+        assertTrue(requests.none { it.bearerToken == widened.token })
         assertEquals("widened-slot", (vault.read(Origin, Delegate) as HestiaDeviceCredentialRead.Found).credential.tokenId)
         assertTrue(vault.pendingRevocations().isEmpty())
         assertEquals(HestiaPairingAttemptRead.Missing, attempts.read(Origin, Delegate))
@@ -478,7 +480,7 @@ class HestiaDelegatedBudgetTest {
         pairing.bind(DelegateSession)
         val limited = pairing.state.first { it.deviceLimit != null && !it.isChecking }
         assertEquals(false, limited.deviceLimit?.isOwner)
-        assertEquals("narrow-slot", limited.deviceLimit?.tokenId)
+        assertNull(limited.deviceLimit?.tokenId)
         assertEquals(R.string.hestia_pairing_device_limit_delegate, limited.displayMessage())
         assertEquals(HestiaDevicePairingStatus.Paired, limited.ui?.status)
         assertTrue(limited.canReviewReceipts)
@@ -506,6 +508,400 @@ class HestiaDelegatedBudgetTest {
         pairing.pair()
         val limit = pairing.state.first { it.deviceLimit != null }.deviceLimit
         assertEquals(false, limit?.isOwner)
+    }
+
+    @Test
+    fun widenNetworkFailureKeepsReceiptsAndAllowsAnotherWiden() = runTest {
+        val requests = mutableListOf<HestiaRequest>()
+        val narrow = credential(narrowReceipts("hdt1.${"n".repeat(40)}", "narrow-slot"))
+        val vault = credentialStore()
+        assertTrue(vault.save(narrow))
+        var failed = false
+        val widened = deviceToken(token = "hdt1.${"w".repeat(40)}", tokenId = "widened-slot", permissions = Receipts + BudgetView)
+        val pairing = pairing(backgroundScope, requests, vault) { request ->
+            when (request.path) {
+                FeaturesPath -> features(request.contractVersion == HestiaDelegatedBudgetContract)
+                CapabilitiesPath -> HestiaResponse(200, delegatedWithReceipts())
+                ExchangePath -> if (!failed) {
+                    failed = true
+                    throw HestiaFailure(HestiaFailureKind.Network)
+                } else {
+                    HestiaResponse(200, widened)
+                }
+                HestiaDeviceSelfRevokePath -> HestiaResponse(200, """{"ok":true}""")
+                else -> error("Unexpected ${request.path}")
+            }
+        }
+        pairing.bind(DelegateSession)
+        val stalled = pairing.state.first { !it.isChecking && it.canReviewReceipts }
+        assertTrue(stalled.canResetAttempt)
+        assertNull(stalled.problem)
+        assertEquals("narrow-slot", (vault.read(Origin, Delegate) as HestiaDeviceCredentialRead.Found).credential.tokenId)
+        pairing.resetUncertainPairingAfterConfirmation()
+        pairing.state.first { !it.canResetAttempt && it.ui?.isBusy != true }
+        pairing.refresh()
+        pairing.state.first { it.canReadNativeBudget && !it.isChecking }
+        assertEquals(2, requests.count { it.path == ExchangePath })
+        assertEquals("widened-slot", (vault.read(Origin, Delegate) as HestiaDeviceCredentialRead.Found).credential.tokenId)
+    }
+
+    @Test
+    fun cancelBeforeTheReplyKeepsReceiptsAndAllowsAnotherWiden() = runTest {
+        val requests = mutableListOf<HestiaRequest>()
+        val narrow = credential(narrowReceipts("hdt1.${"n".repeat(40)}", "narrow-slot"))
+        val vault = credentialStore()
+        assertTrue(vault.save(narrow))
+        val exchange = ParkedCall(HestiaResponse(500))
+        var exchanges = 0
+        val pairing = pairing(backgroundScope, requests, vault) { request ->
+            when (request.path) {
+                FeaturesPath -> features(request.contractVersion == HestiaDelegatedBudgetContract)
+                CapabilitiesPath -> HestiaResponse(200, delegatedWithReceipts())
+                ExchangePath -> {
+                    exchanges++
+                    if (exchanges == 1) {
+                        exchange.await()
+                    } else {
+                        HestiaResponse(
+                            200,
+                            deviceToken(token = "hdt1.${"w".repeat(40)}", tokenId = "widened-slot", permissions = Receipts + BudgetView),
+                        )
+                    }
+                }
+                HestiaDeviceSelfRevokePath -> HestiaResponse(200, """{"ok":true}""")
+                else -> error("Unexpected ${request.path}")
+            }
+        }
+        pairing.bind(DelegateSession)
+        exchange.parked.await()
+        pairing.refresh()
+        pumpUntil { !pairing.state.value.isChecking }
+        assertFalse(exchange.cancelled)
+        assertTrue(pairing.state.value.canReviewReceipts)
+        advanceTimeBy(10_000)
+        runCurrent()
+        pumpUntil("timeout reset") {
+            exchange.cancelled && pairing.state.value.canResetAttempt && pairing.state.value.canReviewReceipts
+        }
+        assertTrue(exchange.cancelled)
+        val afterTimeout = pairing.state.value
+        assertTrue(afterTimeout.canReviewReceipts)
+        assertTrue(afterTimeout.canResetAttempt)
+        assertNull(afterTimeout.problem)
+        pairing.refresh()
+        pairing.state.first { it.canReadNativeBudget && !it.isChecking }
+        assertEquals(2, requests.count { it.path == ExchangePath })
+        assertEquals("widened-slot", (vault.read(Origin, Delegate) as HestiaDeviceCredentialRead.Found).credential.tokenId)
+    }
+
+    @Test
+    fun definiteWidenRefusalsClearTheMarkerAndAServerErrorDoesNot() = runTest {
+        val refused = widenThen(HestiaResponse(400, """{"error":{"code":"invalid_scope"}}"""))
+        assertTrue(refused.state.canReviewReceipts)
+        assertNull(refused.state.problem)
+        assertEquals(HestiaPairingAttemptRead.Missing, refused.attempts.read(Origin, Delegate))
+        refused.pairing.refresh()
+        refused.pairing.state.first { it.canReadNativeBudget && !it.isChecking }
+        assertEquals(2, refused.requests.count { it.path == ExchangePath })
+
+        val uncertain = widenThen(HestiaResponse(503))
+        assertTrue(uncertain.state.canReviewReceipts)
+        assertNull(uncertain.state.problem)
+        assertTrue(uncertain.attempts.read(Origin, Delegate) is HestiaPairingAttemptRead.Pending)
+        uncertain.pairing.refresh()
+        uncertain.pairing.state.first { it.canReadNativeBudget && !it.isChecking }
+        assertEquals(2, uncertain.requests.count { it.path == ExchangePath })
+    }
+
+    @Test
+    fun staleDeviceLimitClearsTheMarkerWithoutNamingTheInstalledSlot() = runTest {
+        val requests = mutableListOf<HestiaRequest>()
+        val narrow = credential(narrowReceipts("hdt1.${"n".repeat(40)}", "narrow-slot"))
+        val vault = credentialStore()
+        assertTrue(vault.save(narrow))
+        val attempts = FileHestiaDevicePairingAttemptStore(folder.newFolder())
+        val exchange = ParkedCall(HestiaResponse(500))
+        val pairing = pairing(backgroundScope, requests, vault, attempts) { request ->
+            when (request.path) {
+                FeaturesPath -> features(request.contractVersion == HestiaDelegatedBudgetContract)
+                CapabilitiesPath -> HestiaResponse(200, delegatedWithReceipts())
+                ExchangePath -> exchange.await()
+                else -> error("Unexpected ${request.path}")
+            }
+        }
+        pairing.bind(DelegateSession)
+        val continuation = exchange.parked.await()
+        pairing.refresh()
+        pumpUntil { !pairing.state.value.isChecking }
+        continuation.resume(HestiaResponse(409, """{"error":{"code":"device_token_limit_reached"}}"""))
+        val limited = pairing.state.first { it.deviceLimit != null && !it.isChecking }
+        assertNull(limited.deviceLimit?.tokenId)
+        assertEquals(false, limited.deviceLimit?.isOwner)
+        assertTrue(limited.canReviewReceipts)
+        assertEquals(HestiaPairingAttemptRead.Missing, attempts.read(Origin, Delegate))
+        val exchanges = requests.count { it.path == ExchangePath }
+        pairing.refresh()
+        pairing.state.first { !it.isChecking && it.deviceLimit != null }
+        assertEquals(exchanges, requests.count { it.path == ExchangePath })
+    }
+
+    @Test
+    fun rejectedWidenIsRevokedAndNotRetried() = runTest {
+        val requests = mutableListOf<HestiaRequest>()
+        val narrow = credential(narrowReceipts("hdt1.${"n".repeat(40)}", "narrow-slot"))
+        val vault = credentialStore()
+        assertTrue(vault.save(narrow))
+        val pairing = pairing(backgroundScope, requests, vault) { request ->
+            when (request.path) {
+                FeaturesPath -> features(request.contractVersion == HestiaDelegatedBudgetContract)
+                CapabilitiesPath -> HestiaResponse(200, delegatedWithReceipts())
+                ExchangePath -> HestiaResponse(
+                    200,
+                    deviceToken(token = "hdt1.${"u".repeat(40)}", tokenId = "unknown-slot", scope = "future_scope", permissions = listOf("budget.future")),
+                )
+                HestiaDeviceSelfRevokePath -> HestiaResponse(200, """{"ok":true}""")
+                else -> error("Unexpected ${request.path}")
+            }
+        }
+        pairing.bind(DelegateSession)
+        pairing.state.first { !it.isChecking && it.canReviewReceipts }
+        val revoked = requests.single { it.path == HestiaDeviceSelfRevokePath }
+        assertTrue(requireNotNull(revoked.body).contains("unknown-slot"))
+        val exchanges = requests.count { it.path == ExchangePath }
+        pairing.refresh()
+        pairing.state.first { !it.isChecking && it.canReviewReceipts }
+        assertEquals(exchanges, requests.count { it.path == ExchangePath })
+        assertEquals("narrow-slot", (vault.read(Origin, Delegate) as HestiaDeviceCredentialRead.Found).credential.tokenId)
+    }
+
+    @Test
+    fun widenRevokeNetworkFailureStaysQueuedUntilTheNextRefresh() = runTest {
+        val requests = mutableListOf<HestiaRequest>()
+        val narrowBearer = "hdt1.${"n".repeat(40)}"
+        val vault = credentialStore()
+        assertTrue(vault.save(credential(narrowReceipts(narrowBearer, "narrow-slot"))))
+        var revokes = 0
+        val pairing = pairing(backgroundScope, requests, vault) { request ->
+            when (request.path) {
+                FeaturesPath -> features(request.contractVersion == HestiaDelegatedBudgetContract)
+                CapabilitiesPath -> HestiaResponse(200, delegatedWithReceipts())
+                ExchangePath -> HestiaResponse(
+                    200,
+                    deviceToken(token = "hdt1.${"w".repeat(40)}", tokenId = "widened-slot", permissions = Receipts + BudgetView),
+                )
+                HestiaDeviceSelfRevokePath -> {
+                    revokes++
+                    if (revokes == 1) throw HestiaFailure(HestiaFailureKind.Network) else HestiaResponse(200, """{"ok":true}""")
+                }
+                else -> error("Unexpected ${request.path}")
+            }
+        }
+        pairing.bind(DelegateSession)
+        pairing.state.first { it.canReadNativeBudget && !it.isChecking }
+        assertEquals(listOf("narrow-slot"), vault.pendingRevocations().map { it.tokenId })
+        pairing.refresh()
+        pairing.state.first { !it.isChecking && vault.pendingRevocations().isEmpty() }
+        assertEquals(narrowBearer, requests.last { it.path == HestiaDeviceSelfRevokePath }.bearerToken)
+    }
+
+    @Test
+    fun aCorruptCredentialFileSkipsPendingRevokes() = runTest {
+        val root = folder.newFolder()
+        val vault = HestiaDeviceCredentialStore(root, FixtureKeys())
+        val orphan = credential(narrowReceipts("hdt1.${"o".repeat(40)}", "orphan-slot"))
+        assertTrue(vault.save(credential(narrowReceipts("hdt1.${"n".repeat(40)}", "narrow-slot"))))
+        assertTrue(vault.enqueueRevocation(orphan))
+        File(root, "hestia-device-credential.v1").writeBytes(byteArrayOf(1, 2, 3))
+        val requests = mutableListOf<HestiaRequest>()
+        val pairing = pairing(backgroundScope, requests, vault) { request ->
+            when (request.path) {
+                FeaturesPath -> features(request.contractVersion == HestiaDelegatedBudgetContract)
+                CapabilitiesPath -> HestiaResponse(200, delegatedWithReceipts())
+                else -> error("Unexpected ${request.path}")
+            }
+        }
+        pairing.bind(DelegateSession)
+        val stored = pairing.state.first { !it.isChecking }
+        assertEquals(HestiaDevicePairingProblem.Storage, stored.problem)
+        assertTrue(requests.none { it.path == HestiaDeviceSelfRevokePath })
+        assertEquals(listOf("orphan-slot"), vault.pendingRevocations().map { it.tokenId })
+    }
+
+    @Test
+    fun anIdOnlyMarkerClearsOnceItsOrphanIsRevoked() = runTest {
+        val installed = credential(
+            deviceToken(token = "hdt1.${"n".repeat(40)}", tokenId = "installed-slot", permissions = Receipts + BudgetView),
+        )
+        val orphan = credential(narrowReceipts("hdt1.${"o".repeat(40)}", "orphan-slot"))
+        val vault = credentialStore()
+        val attempts = FileHestiaDevicePairingAttemptStore(folder.newFolder())
+        assertTrue(vault.save(installed))
+        assertTrue(vault.enqueueRevocation(orphan))
+        val started = attempts.start(Origin, Delegate) as HestiaPairingAttemptStart.Started
+        started.lease.close()
+        val requests = mutableListOf<HestiaRequest>()
+        val pairing = pairing(backgroundScope, requests, vault, attempts) { request ->
+            when (request.path) {
+                FeaturesPath -> features(request.contractVersion == HestiaDelegatedBudgetContract)
+                CapabilitiesPath -> HestiaResponse(200, delegatedWithReceipts())
+                HestiaDeviceSelfRevokePath -> HestiaResponse(200, """{"ok":true}""")
+                else -> error("Unexpected ${request.path}")
+            }
+        }
+        pairing.bind(DelegateSession)
+        val restored = pairing.state.first { !it.isChecking && it.canReviewReceipts }
+        assertNull(restored.problem)
+        assertTrue(requests.single { it.path == HestiaDeviceSelfRevokePath }.body.orEmpty().contains("orphan-slot"))
+        assertEquals(HestiaPairingAttemptRead.Missing, attempts.read(Origin, Delegate))
+        assertTrue(vault.pendingRevocations().isEmpty())
+    }
+
+    @Test
+    fun cancelBeforeTheWidenPostClearsTheMarker() = runTest {
+        val requests = mutableListOf<HestiaRequest>()
+        val vault = credentialStore()
+        assertTrue(vault.save(credential(narrowReceipts("hdt1.${"n".repeat(40)}", "narrow-slot"))))
+        val attempts = ParkingAttemptStore(FileHestiaDevicePairingAttemptStore(folder.newFolder()))
+        val pairing = pairing(backgroundScope, requests, vault, attempts) { request ->
+            when (request.path) {
+                FeaturesPath -> features(request.contractVersion == HestiaDelegatedBudgetContract)
+                CapabilitiesPath -> HestiaResponse(200, delegatedWithReceipts())
+                ExchangePath -> error("Exchange started after cancellation")
+                else -> error("Unexpected ${request.path}")
+            }
+        }
+        pairing.bind(DelegateSession)
+        val continuation = attempts.parked.await()
+        pairing.refresh()
+        pumpUntil("refresh during start") { !pairing.state.value.isChecking }
+        continuation.resume(Unit)
+        pumpUntil("cleared marker") { !pairing.state.value.isChecking && pairing.state.value.canReviewReceipts }
+        val settled = pairing.state.value
+        runCurrent()
+        assertNull(settled.problem)
+        assertEquals(0, requests.count { it.path == ExchangePath })
+        assertTrue(pairing.state.value.canReviewReceipts)
+    }
+
+    @Test
+    fun widenInstallFollowsTheCredentialThatIsActuallyStored() = runTest {
+        val root = folder.newFolder()
+        val keys = FixtureKeys()
+        val vault = HestiaDeviceCredentialStore(root, keys)
+        val narrow = credential(narrowReceipts("hdt1.${"n".repeat(40)}", "narrow-slot"))
+        assertTrue(vault.save(narrow))
+        val exchange = ParkedCall(HestiaResponse(500))
+        val widened = deviceToken(token = "hdt1.${"w".repeat(40)}", tokenId = "widened-slot", permissions = Receipts + BudgetView)
+        val third = credential(deviceToken(token = "hdt1.${"t".repeat(40)}", tokenId = "third-slot", permissions = Receipts + BudgetView))
+        val requests = mutableListOf<HestiaRequest>()
+        val pairing = pairing(backgroundScope, requests, vault) { request ->
+            when (request.path) {
+                FeaturesPath -> features(request.contractVersion == HestiaDelegatedBudgetContract)
+                CapabilitiesPath -> HestiaResponse(200, delegatedWithReceipts())
+                ExchangePath -> exchange.await()
+                HestiaDeviceSelfRevokePath -> HestiaResponse(200, """{"ok":true}""")
+                else -> error("Unexpected ${request.path}")
+            }
+        }
+        pairing.bind(DelegateSession)
+        val replaced = exchange.parked.await()
+        // Saving suspends. Doing that on the test coroutine would let the scheduler skip the parked timeout.
+        val saved = java.util.concurrent.atomic.AtomicBoolean(false)
+        val writer = Thread { saved.set(runBlocking { vault.save(third) }) }
+        writer.isDaemon = true
+        writer.start()
+        writer.join(5_000)
+        assertFalse(writer.isAlive)
+        assertTrue(saved.get())
+        replaced.resume(HestiaResponse(200, widened))
+        pumpUntil("replaced credential revokes") {
+            !pairing.state.value.isChecking && requests.count { it.path == HestiaDeviceSelfRevokePath } == 2
+        }
+        runCurrent()
+        val revokedBodies = requests.filter { it.path == HestiaDeviceSelfRevokePath }.map { it.body.orEmpty() }
+        assertEquals(2, revokedBodies.size)
+        assertTrue(revokedBodies.any { it.contains("narrow-slot") })
+        assertTrue(revokedBodies.any { it.contains("widened-slot") })
+        assertEquals("third-slot", (vault.read(Origin, Delegate) as HestiaDeviceCredentialRead.Found).credential.tokenId)
+
+        val missingRoot = folder.newFolder()
+        val missingVault = HestiaDeviceCredentialStore(missingRoot, FixtureKeys())
+        assertTrue(missingVault.save(narrow))
+        val missingExchange = ParkedCall(HestiaResponse(500))
+        val missingRequests = mutableListOf<HestiaRequest>()
+        val missingPairing = pairing(backgroundScope, missingRequests, missingVault) { request ->
+            when (request.path) {
+                FeaturesPath -> features(request.contractVersion == HestiaDelegatedBudgetContract)
+                CapabilitiesPath -> HestiaResponse(200, delegatedWithReceipts())
+                ExchangePath -> missingExchange.await()
+                HestiaDeviceSelfRevokePath -> HestiaResponse(200, """{"ok":true}""")
+                else -> error("Unexpected ${request.path}")
+            }
+        }
+        missingPairing.bind(DelegateSession)
+        val deleted = missingExchange.parked.await()
+        assertTrue(File(missingRoot, "hestia-device-credential.v1").delete())
+        deleted.resume(HestiaResponse(200, widened))
+        pumpUntil("missing credential install") {
+            missingPairing.state.value.canReadNativeBudget && !missingPairing.state.value.isChecking
+        }
+        assertEquals("widened-slot", (missingVault.read(Origin, Delegate) as HestiaDeviceCredentialRead.Found).credential.tokenId)
+        assertTrue(missingRequests.single { it.path == HestiaDeviceSelfRevokePath }.body.orEmpty().contains("narrow-slot"))
+
+        val corruptRoot = folder.newFolder()
+        val corruptVault = HestiaDeviceCredentialStore(corruptRoot, FixtureKeys())
+        assertTrue(corruptVault.save(narrow))
+        val corruptExchange = ParkedCall(HestiaResponse(500))
+        val corruptRequests = mutableListOf<HestiaRequest>()
+        val corruptPairing = pairing(backgroundScope, corruptRequests, corruptVault) { request ->
+            when (request.path) {
+                FeaturesPath -> features(request.contractVersion == HestiaDelegatedBudgetContract)
+                CapabilitiesPath -> HestiaResponse(200, delegatedWithReceipts())
+                ExchangePath -> corruptExchange.await()
+                HestiaDeviceSelfRevokePath -> HestiaResponse(200, """{"ok":true}""")
+                else -> error("Unexpected ${request.path}")
+            }
+        }
+        corruptPairing.bind(DelegateSession)
+        val damaged = corruptExchange.parked.await()
+        File(corruptRoot, "hestia-device-credential.v1").writeBytes(byteArrayOf(9, 9, 9))
+        damaged.resume(HestiaResponse(200, widened))
+        pumpUntil("corrupt credential revoke") {
+            !corruptPairing.state.value.isChecking && corruptRequests.any { it.path == HestiaDeviceSelfRevokePath }
+        }
+        runCurrent()
+        val revokedIds = corruptRequests.filter { it.path == HestiaDeviceSelfRevokePath }.map { it.body.orEmpty() }
+        assertTrue(revokedIds.single().contains("widened-slot"))
+        assertTrue(corruptVault.pendingRevocations().isEmpty())
+
+        val blockedKeys = FixtureKeys()
+        val blockedVault = HestiaDeviceCredentialStore(folder.newFolder(), blockedKeys)
+        assertTrue(blockedVault.save(narrow))
+        val blockedExchange = ParkedCall(HestiaResponse(500))
+        val blockedRequests = mutableListOf<HestiaRequest>()
+        val blockedPairing = pairing(backgroundScope, blockedRequests, blockedVault) { request ->
+            when (request.path) {
+                FeaturesPath -> features(request.contractVersion == HestiaDelegatedBudgetContract)
+                CapabilitiesPath -> HestiaResponse(200, delegatedWithReceipts())
+                ExchangePath -> blockedExchange.await()
+                HestiaDeviceSelfRevokePath -> HestiaResponse(200, """{"ok":true}""")
+                else -> error("Unexpected ${request.path}")
+            }
+        }
+        blockedPairing.bind(DelegateSession)
+        val blocked = blockedExchange.parked.await()
+        blockedKeys.hideKey = true
+        blocked.resume(HestiaResponse(200, widened))
+        pumpUntil("blocked key") {
+            !blockedPairing.state.value.isChecking &&
+                blockedPairing.state.value.problem == HestiaDevicePairingProblem.Storage
+        }
+        val stored = blockedPairing.state.value
+        assertTrue(stored.canReviewReceipts)
+        // The queue cannot be read while the key is hidden, so the orphan stays queued and is not revoked.
+        assertTrue(blockedRequests.none { it.path == HestiaDeviceSelfRevokePath })
+        blockedKeys.hideKey = false
+        assertEquals("narrow-slot", (blockedVault.read(Origin, Delegate) as HestiaDeviceCredentialRead.Found).credential.tokenId)
     }
 
     @Test
@@ -542,6 +938,89 @@ class HestiaDelegatedBudgetTest {
     }
 
     private fun credentialStore() = HestiaDeviceCredentialStore(folder.newFolder(), FixtureKeys())
+
+    private suspend fun kotlinx.coroutines.test.TestScope.widenThen(firstExchange: HestiaResponse): WidenAttempt {
+        val requests = mutableListOf<HestiaRequest>()
+        val attempts = FileHestiaDevicePairingAttemptStore(folder.newFolder())
+        val vault = credentialStore()
+        assertTrue(vault.save(credential(narrowReceipts("hdt1.${"n".repeat(40)}", "narrow-slot"))))
+        var exchanges = 0
+        val pairing = pairing(backgroundScope, requests, vault, attempts) { request ->
+            when (request.path) {
+                FeaturesPath -> features(request.contractVersion == HestiaDelegatedBudgetContract)
+                CapabilitiesPath -> HestiaResponse(200, delegatedWithReceipts())
+                ExchangePath -> {
+                    exchanges++
+                    if (exchanges == 1) {
+                        firstExchange
+                    } else {
+                        HestiaResponse(
+                            200,
+                            deviceToken(token = "hdt1.${"w".repeat(40)}", tokenId = "widened-slot", permissions = Receipts + BudgetView),
+                        )
+                    }
+                }
+                HestiaDeviceSelfRevokePath -> HestiaResponse(200, """{"ok":true}""")
+                else -> error("Unexpected ${request.path}")
+            }
+        }
+        pairing.bind(DelegateSession)
+        val state = pairing.state.first { !it.isChecking && it.canReviewReceipts }
+        return WidenAttempt(pairing, requests, attempts, state)
+    }
+
+    private class WidenAttempt(
+        val pairing: HestiaDevicePairingController,
+        val requests: List<HestiaRequest>,
+        val attempts: HestiaDevicePairingAttemptStore,
+        val state: HestiaDevicePairingState,
+    )
+
+    private class ParkedCall<T>(private val fallback: T) {
+        val parked = CompletableDeferred<CancellableContinuation<T>>()
+        var cancelled = false
+
+        suspend fun await(): T = suspendCancellableCoroutine { continuation ->
+            continuation.invokeOnCancellation { cancelled = true }
+            if (!parked.complete(continuation)) continuation.resume(fallback)
+        }
+    }
+
+    /**
+     * A parked widen is bounded by a 10s call timeout on this test scheduler. Suspending the test
+     * while that timer is queued makes runTest skip the 10s and cancel the call. Pump only the
+     * tasks already due, and leave virtual time alone, so Dispatchers.IO can finish.
+     */
+    private fun TestScope.pumpUntil(label: String = "pairing state", ready: () -> Boolean) {
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (!ready()) {
+            runCurrent()
+            if (ready()) return
+            check(System.nanoTime() < deadline) {
+                "Timed out waiting for $label at virtual time ${testScheduler.currentTime}"
+            }
+            Thread.sleep(10)
+        }
+    }
+
+    private class ParkingAttemptStore(private val inner: HestiaDevicePairingAttemptStore) : HestiaDevicePairingAttemptStore {
+        val parked = CompletableDeferred<CancellableContinuation<Unit>>()
+        private var parks = 0
+
+        override suspend fun read(origin: HestiaOrigin, actor: String) = inner.read(origin, actor)
+
+        override suspend fun start(origin: HestiaOrigin, actor: String): HestiaPairingAttemptStart {
+            val started = inner.start(origin, actor)
+            if (parks++ == 0) suspendCancellableCoroutine { parked.complete(it) }
+            return started
+        }
+
+        override suspend fun clearIfIdle(
+            origin: HestiaOrigin,
+            actor: String,
+            expected: HestiaPairingAttempt,
+        ) = inner.clearIfIdle(origin, actor, expected)
+    }
 
     private fun pairing(
         scope: kotlinx.coroutines.CoroutineScope,
@@ -590,7 +1069,8 @@ class HestiaDelegatedBudgetTest {
 
     private class FixtureKeys : HestiaDeviceCredentialKeys {
         private val key = SecretKeySpec(ByteArray(32) { 7 }, "AES")
-        override fun current(): SecretKey = key
+        var hideKey = false
+        override fun current(): SecretKey? = if (hideKey) null else key
         override fun getOrCreate(): SecretKey = key
     }
 

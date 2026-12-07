@@ -4,6 +4,7 @@ import java.io.File
 import java.security.KeyStoreException
 import java.time.Instant
 import java.util.Base64
+import javax.crypto.Cipher
 import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.async
@@ -301,7 +302,96 @@ class HestiaDeviceCredentialStoreTest {
         assertEquals(1, keys.creations)
     }
 
-    private fun store() = HestiaDeviceCredentialStore(folder.root, keys)
+    @Test
+    fun replaceIfCurrentDistinguishesMissingDifferentAndUnreadableRecords() = runTest {
+        val empty = store(folder.newFolder())
+        val replacement = credential(4)
+        assertEquals(HestiaDeviceCredentialSave.Saved, empty.replaceIfCurrent(credential(3), replacement))
+        val stored = empty.read(origin, actor) as HestiaDeviceCredentialRead.Found
+        assertEquals(replacement.token, stored.credential.token)
+        assertEquals(HestiaDeviceCredentialSave.AlreadyInstalled, empty.replaceIfCurrent(credential(3), replacement))
+
+        val occupiedDir = folder.newFolder()
+        val occupied = store(occupiedDir)
+        val current = credential(2)
+        assertEquals(HestiaDeviceCredentialSave.Saved, occupied.saveIfEmpty(current))
+        assertEquals(HestiaDeviceCredentialSave.DifferentCredential, occupied.replaceIfCurrent(credential(3), credential(4)))
+        assertEquals(current.token, (occupied.read(origin, actor) as HestiaDeviceCredentialRead.Found).credential.token)
+
+        val credentialFile = File(occupiedDir, "hestia-device-credential.v1")
+        credentialFile.writeBytes(byteArrayOf(1, 2, 3))
+        assertEquals(HestiaDeviceCredentialSave.Unavailable, occupied.replaceIfCurrent(current, credential(4)))
+        assertArrayEquals(byteArrayOf(1, 2, 3), credentialFile.readBytes())
+
+        val lockedDir = folder.newFolder()
+        assertEquals(HestiaDeviceCredentialSave.Saved, store(lockedDir).saveIfEmpty(credential()))
+        val locked = HestiaDeviceCredentialStore(lockedDir, object : HestiaDeviceCredentialKeys {
+            override fun current(): SecretKey? = null
+            override fun getOrCreate(): SecretKey = SecretKeySpec(ByteArray(32) { 9 }, "AES")
+        })
+        assertEquals(HestiaDeviceCredentialSave.Unavailable, locked.replaceIfCurrent(credential(), credential(3)))
+    }
+
+    @Test
+    fun pendingRevocationsKeepEveryEntryThatFitsAndRefuseTheRest() = runTest {
+        val queue = store(folder.newFolder())
+        val short = (2..7).map { credential(it.toByte()) }
+        short.forEach { assertTrue(queue.enqueueRevocation(it)) }
+        assertEquals(short.map { it.token }.toSet(), queue.pendingRevocations().map { it.token }.toSet())
+        assertTrue(queue.enqueueRevocation(short.first()))
+        assertEquals(short.map { it.token }.toSet(), queue.pendingRevocations().map { it.token }.toSet())
+        assertTrue(queue.dropRevocation(credential(9)))
+        assertEquals(short.map { it.token }.toSet(), queue.pendingRevocations().map { it.token }.toSet())
+
+        val bulk = store(folder.newFolder())
+        val kept = mutableListOf<String>()
+        var refused: String? = null
+        for (index in 0..40) {
+            val token = "b".repeat(2_040) + index.toString().padStart(4, '0')
+            val credential = checkNotNull(HestiaDeviceCredential.fromExchange(session, JsonObject(reply() + mapOf(
+                "token" to JsonPrimitive(token),
+                "token_id" to JsonPrimitive("bulk-$index"),
+            ))))
+            if (bulk.enqueueRevocation(credential)) kept += credential.tokenId else {
+                refused = credential.tokenId
+                break
+            }
+        }
+        val pending = bulk.pendingRevocations().map { it.tokenId }
+        assertEquals(kept, pending)
+        assertTrue(kept.size > 5)
+        assertFalse(pending.contains(checkNotNull(refused)))
+        assertTrue(bulk.dropRevocation(checkNotNull(HestiaDeviceCredential.fromExchange(session, JsonObject(reply() + mapOf(
+            "token" to JsonPrimitive("c".repeat(32)),
+            "token_id" to JsonPrimitive(refused),
+        ))))))
+        assertEquals(kept, bulk.pendingRevocations().map { it.tokenId })
+    }
+
+    @Test
+    fun unreadableRevocationEnvelopesAreNotTreatedAsAnEmptyQueue() = runTest {
+        val queue = store()
+        assertTrue(queue.save(credential()))
+        val revocations = File(folder.root, "hestia-device-revocations.v1")
+        val garbage = byteArrayOf(1) + ByteArray(12) + ByteArray(16) { 3 }
+        revocations.writeBytes(garbage)
+        assertTrue(queue.pendingRevocations().isEmpty())
+        assertFalse(queue.enqueueRevocation(credential(3)))
+        assertFalse(queue.dropRevocation(credential(3)))
+        assertArrayEquals(garbage, revocations.readBytes())
+
+        val key = checkNotNull(keys.key)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key)
+        cipher.updateAAD("Vesta Hestia device revocations v1".toByteArray())
+        val encrypted = cipher.doFinal("not-json".toByteArray())
+        revocations.writeBytes(byteArrayOf(1) + cipher.iv + encrypted)
+        assertTrue(queue.pendingRevocations().isEmpty())
+        assertFalse(queue.enqueueRevocation(credential(4)))
+        assertTrue(revocations.exists())
+    }
+
+    private fun store(directory: File = folder.root) = HestiaDeviceCredentialStore(directory, keys)
 
     private fun credential(tokenByte: Byte = 2): HestiaDeviceCredential =
         checkNotNull(HestiaDeviceCredential.fromExchange(session, reply(tokenByte = tokenByte)))

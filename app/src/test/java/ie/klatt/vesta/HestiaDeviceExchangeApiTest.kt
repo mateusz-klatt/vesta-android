@@ -485,6 +485,113 @@ class HestiaDeviceExchangeApiTest {
         val JsonMediaType = "application/json; charset=utf-8".toMediaType()
     }
 
+    @Test
+    fun delegatedBudgetProbeFailuresLeaveTheFlagOffAndANonObjectIsInvalid() = runTest {
+        assertFalse(probeDelegated(secondFeatures = { throw HestiaDeviceRequestFailure(503) }).canReadBudget)
+        assertFalse(probeDelegated(secondFeatures = { HestiaResponse(200, "not-json") }).canReadBudget)
+        assertFalse(probeDelegated(secondFeatures = {
+            HestiaResponse(200, """{"auth_contract":1,"features":["capabilities","device_exchange","budget_native_read"]}""")
+        }).canReadBudget)
+        assertFalse(probeDelegated(secondFeatures = {
+            HestiaResponse(200, """{"auth_contract":2}""")
+        }).canReadBudget)
+        assertFalse(probeDelegated(secondFeatures = {
+            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange"],"budget_delegated_read":true}""")
+        }).canReadBudget)
+        assertFalse(probeDelegated(secondFeatures = {
+            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"budget_delegated_read":false}""")
+        }).canReadBudget)
+
+        val invalid = HestiaDeviceExchangeApi(HestiaTransport { request ->
+            when {
+                request.path == "/api/auth/features" -> features()
+                else -> HestiaResponse(200, """{"user":"$user","own_budget":null,"delegated_budget":7}""")
+            }
+        })
+        assertEquals(HestiaFailureKind.InvalidResponse, fails<HestiaFailure> { invalid.probe(session, current) }.kind)
+    }
+
+    @Test
+    fun cancellingTheDelegatedBudgetProbePropagates() = runTest {
+        val started = CompletableDeferred<Unit>()
+        val api = HestiaDeviceExchangeApi(HestiaTransport { request ->
+            if (request.contractVersion == HestiaDelegatedBudgetContract) {
+                started.complete(Unit)
+                awaitCancellation()
+            } else {
+                features()
+            }
+        })
+        val waiting = async { api.probe(session, current) }
+        started.await()
+        waiting.cancelAndJoin()
+        assertTrue(waiting.isCancelled)
+    }
+
+    @Test
+    fun grantEdgesDoNotWidenAnOwnerUnknownScopeOrCompleteDelegate() = runTest {
+        val delegate = HestiaDeviceAuthorization.decode(session, jsonObject(delegateBudget(edit = true)), true, true)
+        assertTrue(delegate.canReadBudget)
+        assertFalse(delegate.isDelegatedReadOnly)
+        assertFalse(delegate.pairsOwnSlot)
+
+        val budgetOnly = HestiaDeviceAuthorization.decode(session, jsonObject(delegateBudget(edit = false)), true, true)
+        val ownDevice = credential()
+        val unknown = credential(reply = exchangeReply(scope = "future_scope", permissions = listOf("budget.future")))
+        val foreign = checkNotNull(HestiaDeviceCredential.fromExchange(
+            HestiaSession(origin, "someone-else", session.bearerToken),
+            exchangeReply(actor = "someone-else", owner = "fixture-owner", permissions = listOf("budget.view")),
+        ))
+        val complete = credential(reply = exchangeReply(owner = "fixture-owner", permissions = listOf("budget.view")))
+        val extraReceipt = credential(reply = exchangeReply(
+            owner = "fixture-owner",
+            permissions = listOf("budget.view", "budget.receipts.add"),
+        ))
+        assertFalse(budgetOnly.needsDelegatedWiden(ownDevice))
+        assertFalse(budgetOnly.needsDelegatedWiden(unknown))
+        assertFalse(budgetOnly.admits(unknown))
+        assertFalse(budgetOnly.needsDelegatedWiden(foreign))
+        assertFalse(budgetOnly.admits(foreign))
+        assertFalse(budgetOnly.needsDelegatedWiden(complete))
+        assertTrue(budgetOnly.admits(complete))
+        assertTrue(budgetOnly.allowsBudget(complete))
+        assertFalse(budgetOnly.admits(extraReceipt))
+        assertFalse(budgetOnly.allowsBudget(unknown))
+
+        val ownBudgetBlocksDelegate = HestiaDeviceAuthorization.decode(
+            session,
+            jsonObject("""{"user":"$user","own_budget":{"can_view":false,"can_use_receipts":false,"permissions":[]},"delegated_receipts":null,"delegated_budget":{"can_view":true,"can_use_receipts":false,"permissions":["budget.view"]}}"""),
+            true,
+            true,
+        )
+        assertFalse(ownBudgetBlocksDelegate.canReadBudget)
+        assertFalse(ownBudgetBlocksDelegate.isDelegatedReadOnly)
+    }
+
+    private suspend fun probeDelegated(secondFeatures: suspend () -> HestiaResponse): HestiaDeviceAuthorization {
+        val api = HestiaDeviceExchangeApi(HestiaTransport { request ->
+            when {
+                request.path == "/api/auth/features" && request.contractVersion == HestiaDelegatedBudgetContract -> secondFeatures()
+                request.path == "/api/auth/features" -> features()
+                else -> HestiaResponse(200, delegateBudget(edit = false))
+            }
+        })
+        return checkNotNull(api.probe(session, current))
+    }
+
+    private fun delegateBudget(edit: Boolean) = buildJsonObject {
+        put("user", user)
+        put("own_budget", JsonNull)
+        put("delegated_receipts", JsonNull)
+        put("delegated_budget", buildJsonObject {
+            put("can_view", true)
+            put("can_use_receipts", false)
+            put("permissions", strings(listOf("budget.view") + if (edit) listOf("budget.edit") else emptyList()))
+        })
+    }.toString()
+
+    private fun jsonObject(source: String) = Json.parseToJsonElement(source) as JsonObject
+
     private fun features(budget: Boolean = true): HestiaResponse {
         val flags = listOf("capabilities", "device_exchange", "future_flag") + if (budget) listOf("budget_native_read") else emptyList()
         return HestiaResponse(200, buildJsonObject {

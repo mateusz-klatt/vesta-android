@@ -14,6 +14,7 @@ import java.security.GeneralSecurityException
 import java.security.KeyStore
 import java.security.KeyStoreException
 import java.security.ProviderException
+import java.util.logging.Logger
 import java.time.Instant
 import java.time.format.DateTimeParseException
 import javax.crypto.AEADBadTagException
@@ -320,7 +321,6 @@ internal class HestiaDeviceCredentialStore(
         }
         return try {
             val entries = Json.parseToJsonElement(plain.toString(Charsets.UTF_8)) as? JsonArray ?: return null
-            if (entries.size > RevocationLimit) return null
             entries.map { entry ->
                 HestiaDeviceCredential.restore(entry as? JsonObject ?: return null) ?: return null
             }
@@ -341,11 +341,14 @@ internal class HestiaDeviceCredentialStore(
             updateAAD(RevocationAssociatedData)
         }
         val iv = cipher.iv
-        val plain = JsonArray(credentials.takeLast(RevocationLimit).map { it.encodeRecord() })
-            .toString()
-            .toByteArray(Charsets.UTF_8)
+        val plain = JsonArray(credentials.map { it.encodeRecord() }).toString().toByteArray(Charsets.UTF_8)
         val encrypted = try {
-            if (iv.size != IvBytes || plain.size > MaxEnvelopeBytes - IvBytes - TagBytes - 1) return false
+            if (iv.size != IvBytes || plain.size > MaxEnvelopeBytes - IvBytes - TagBytes - 1) {
+                revocationLog.warning(
+                    "Refused a pending-revocation write of ${credentials.size} entries; the existing queue was left unchanged",
+                )
+                return false
+            }
             cipher.doFinal(plain)
         } finally {
             plain.fill(0)
@@ -401,7 +404,7 @@ internal class HestiaDeviceCredentialStore(
         private const val IvBytes = 12
         private const val TagBytes = 16
         private const val MaxEnvelopeBytes = 16 * 1024
-        private const val RevocationLimit = 5
+        private val revocationLog = Logger.getLogger(HestiaDeviceCredentialStore::class.java.name)
         private val AssociatedData = "Vesta Hestia device credential v1".toByteArray(Charsets.UTF_8)
         private val RevocationAssociatedData = "Vesta Hestia device revocations v1".toByteArray(Charsets.UTF_8)
         private val RecordLock = Any()
