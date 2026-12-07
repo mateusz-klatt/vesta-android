@@ -28,4 +28,5 @@
     <string name="hestia_budget_unavailable_message">서버의 예산 모듈을 현재 사용할 수 없습니다.</string>
     <string name="hestia_budget_forbidden">허용되지 않음</string>
     <string name="hestia_budget_forbidden_message">관리자만 가계 예산을 볼 수 있습니다.</string>
+    <string name="hestia_budget_shared_read_only">공유된 예산을 보는 중(읽기 전용)</string>
 </resources>

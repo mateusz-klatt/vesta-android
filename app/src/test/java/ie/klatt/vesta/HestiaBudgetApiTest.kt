@@ -361,7 +361,10 @@ class HestiaBudgetApiTest {
             own,
             authorization(session = HestiaSession(Origin, Actor, DeviceBearer)),
         ))
-        assertNull(HestiaDeviceCredential.fromExchange(Session, credentialRecord(owner = "delegated-ledger-fixture")))
+        val delegatedLedger = requireNotNull(
+            HestiaDeviceCredential.fromExchange(Session, credentialRecord(owner = "delegated-ledger-fixture")),
+        )
+        assertNull(HestiaBudgetAccess.from(delegatedLedger, authorization()))
     }
 
     @Test

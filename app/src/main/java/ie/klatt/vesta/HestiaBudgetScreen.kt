@@ -73,6 +73,8 @@ internal data class HestiaBudgetUi(
     val analytics: HestiaBudgetAnalyticsContent? = null,
     val catalog: List<HestiaBudgetCategoryDefinition> = emptyList(),
     val catalogStatus: HestiaBudgetCatalogStatus = HestiaBudgetCatalogStatus.Loading,
+    /** A delegated ledger. The screen stays the owner's, without write controls or the owner's name. */
+    val sharedReadOnly: Boolean = false,
 )
 
 /** Whether [HestiaBudgetUi.catalog] is the complete catalog; after a failure it is only stale data. */
@@ -132,7 +134,8 @@ internal fun HestiaBudgetScreen(
                 modifier = body,
             ) {
                 MonthlyBudget(
-                    content.monthly, state.canGoNext, onPreviousMonth, onNextMonth, onSelectCurrency, onCategory, transactions,
+                    content.monthly, state.canGoNext, state.sharedReadOnly, onPreviousMonth, onNextMonth,
+                    onSelectCurrency, onCategory, transactions,
                     BudgetAnalyticsState(state.analytics, state.catalog, state.catalogStatus, onRefresh),
                 )
             }
@@ -147,6 +150,7 @@ internal fun HestiaBudgetScreen(
 private fun MonthlyBudget(
     monthly: HestiaBudgetMonthly,
     canGoNext: Boolean,
+    sharedReadOnly: Boolean,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onSelectCurrency: (String) -> Unit,
@@ -165,6 +169,15 @@ private fun MonthlyBudget(
     ) {
         item(key = "month") {
             BudgetMonthSwitcher(monthTitle, monthly, canGoNext, onPreviousMonth, onNextMonth, onSelectCurrency)
+        }
+        if (sharedReadOnly) {
+            item(key = "shared-read-only") {
+                Text(
+                    stringResource(R.string.hestia_budget_shared_read_only),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         item(key = "summary") { BudgetSummaryCard(monthly.summary, formats) }
         monthly.pace?.let { pace -> item(key = "pace") { BudgetPaceCard(pace, formats) } }

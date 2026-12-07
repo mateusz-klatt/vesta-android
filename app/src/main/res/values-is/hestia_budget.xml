@@ -28,4 +28,5 @@
     <string name="hestia_budget_unavailable_message">Eining þjónsins fyrir fjárhagsáætlun er ekki aðgengileg eins og er.</string>
     <string name="hestia_budget_forbidden">Ekki heimilað</string>
     <string name="hestia_budget_forbidden_message">Aðeins stjórnandi getur skoðað fjárhagsáætlun heimilisins.</string>
+    <string name="hestia_budget_shared_read_only">Þú skoðar sameiginlega fjárhagsáætlun (aðeins lesaðgangur)</string>
 </resources>

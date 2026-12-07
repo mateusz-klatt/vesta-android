@@ -28,4 +28,5 @@
     <string name="hestia_budget_unavailable_message">Le module budget du serveur n’est pas disponible pour le moment.</string>
     <string name="hestia_budget_forbidden">Non autorisé</string>
     <string name="hestia_budget_forbidden_message">Seul un administrateur peut consulter le budget du foyer.</string>
+    <string name="hestia_budget_shared_read_only">Vous consultez un budget partagé (lecture seule)</string>
 </resources>

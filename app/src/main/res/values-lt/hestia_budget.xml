@@ -28,4 +28,5 @@
     <string name="hestia_budget_unavailable_message">Serverio biudžeto modulis šiuo metu neprieinamas.</string>
     <string name="hestia_budget_forbidden">Neleidžiama</string>
     <string name="hestia_budget_forbidden_message">Tik administratorius gali peržiūrėti namų ūkio biudžetą.</string>
+    <string name="hestia_budget_shared_read_only">Peržiūrite bendrą biudžetą (tik skaityti)</string>
 </resources>

@@ -28,4 +28,5 @@
     <string name="hestia_budget_unavailable_message">Níl modúl buiséid an fhreastalaí ar fáil faoi láthair.</string>
     <string name="hestia_budget_forbidden">Ní cheadaítear</string>
     <string name="hestia_budget_forbidden_message">Ní féidir ach le riarthóir buiséad an teaghlaigh a fheiceáil.</string>
+    <string name="hestia_budget_shared_read_only">Ag féachaint ar bhuiséad comhroinnte (léamh amháin)</string>
 </resources>

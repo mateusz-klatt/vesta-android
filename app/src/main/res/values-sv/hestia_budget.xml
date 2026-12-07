@@ -28,4 +28,5 @@
     <string name="hestia_budget_unavailable_message">Serverns budgetmodul är inte tillgänglig just nu.</string>
     <string name="hestia_budget_forbidden">Inte tillåtet</string>
     <string name="hestia_budget_forbidden_message">Endast en administratör kan se hushållets budget.</string>
+    <string name="hestia_budget_shared_read_only">Du visar en delad budget (skrivskyddad)</string>
 </resources>

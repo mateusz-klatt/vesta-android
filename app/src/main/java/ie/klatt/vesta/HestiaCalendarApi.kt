@@ -39,7 +39,13 @@ internal class HestiaCalendarApi(private val transport: HestiaTransport = HttpsH
             return authenticationOff || (actor != null && actor.role != HestiaRole.Unknown)
         }
         val caps = transport.execute(
-            HestiaRequest(origin, "GET", "/api/me/capabilities", session.tokenFor(origin)),
+            HestiaRequest(
+                origin,
+                "GET",
+                "/api/me/capabilities",
+                session.tokenFor(origin),
+                contractVersion = HestiaDelegatedBudgetContract,
+            ),
         ).probeJson() ?: return false
         val permissions = caps.stringList("installation_permissions") ?: throw invalidResponse()
         val user = when (val value = caps["user"]) {

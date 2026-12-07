@@ -28,4 +28,5 @@
     <string name="hestia_budget_unavailable_message">Mô-đun ngân sách của máy chủ hiện không khả dụng.</string>
     <string name="hestia_budget_forbidden">Không được phép</string>
     <string name="hestia_budget_forbidden_message">Chỉ quản trị viên mới có thể xem ngân sách hộ gia đình.</string>
+    <string name="hestia_budget_shared_read_only">Đang xem ngân sách được chia sẻ (chỉ đọc)</string>
 </resources>

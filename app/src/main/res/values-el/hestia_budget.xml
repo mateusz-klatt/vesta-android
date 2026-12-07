@@ -28,4 +28,5 @@
     <string name="hestia_budget_unavailable_message">Η μονάδα προϋπολογισμού του διακομιστή δεν είναι διαθέσιμη αυτή τη στιγμή.</string>
     <string name="hestia_budget_forbidden">Δεν επιτρέπεται</string>
     <string name="hestia_budget_forbidden_message">Μόνο ένας διαχειριστής μπορεί να δει τον προϋπολογισμό του νοικοκυριού.</string>
+    <string name="hestia_budget_shared_read_only">Βλέπετε έναν κοινόχρηστο προϋπολογισμό (μόνο για ανάγνωση)</string>
 </resources>

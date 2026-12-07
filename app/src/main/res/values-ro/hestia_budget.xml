@@ -28,4 +28,5 @@
     <string name="hestia_budget_unavailable_message">Modulul de buget al serverului nu este disponibil momentan.</string>
     <string name="hestia_budget_forbidden">Nepermis</string>
     <string name="hestia_budget_forbidden_message">Doar un administrator poate vedea bugetul gospodăriei.</string>
+    <string name="hestia_budget_shared_read_only">Vizualizați un buget partajat (doar citire)</string>
 </resources>

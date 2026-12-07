@@ -2,6 +2,7 @@ package ie.klatt.vesta
 
 import androidx.annotation.MainThread
 import androidx.annotation.StringRes
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -118,6 +119,7 @@ internal class HestiaDevicePairingController(
             current.grantsStale = false
             current.message = null
             restore(current)
+            if (binding === current) widenDelegated(current, authorization)
             publish(current)
             if (binding === current && currentCoroutineContext().isActive) onVerified?.invoke()
         }
@@ -253,6 +255,73 @@ internal class HestiaDevicePairingController(
                 }
                 is HestiaDeviceExchangeResult.Superseded -> settleUnused(result.credential, lease)
             }
+        }
+    }
+
+    /**
+     * A delegated token cannot gain permissions through `prior_token`. Capture the access generation
+     * before the exchange and install the fresh token only if that generation is still current.
+     */
+    private suspend fun widenDelegated(current: Binding, authorization: HestiaDeviceAuthorization) {
+        val existing = current.ownedCredential ?: return
+        if (current.key in mutations) return
+        val live = authorization.delegatedCeiling(existing) ?: return
+        if (current.declinedWidenGrants == live) return
+        val generation = current.generation
+        val result = try {
+            api.exchange(authorization, deviceName, prior = null) {
+                binding === current && current.generation == generation
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: HestiaDeviceRequestFailure) {
+            if (binding === current && current.generation == generation && failure.status == 409 &&
+                failure.code == HestiaDeviceExchangeApi.DeviceLimitReached
+            ) {
+                current.deviceLimit = HestiaDeviceLimit(deviceName, null, authorization.pairsOwnSlot)
+            }
+            return
+        } catch (_: HestiaFailure) {
+            return
+        }
+        val credential = when (result) {
+            is HestiaDeviceExchangeResult.Issued -> result.credential
+            is HestiaDeviceExchangeResult.RejectedIssuance -> result.credential
+            is HestiaDeviceExchangeResult.Superseded -> result.credential
+        }
+        withContext(NonCancellable) {
+            val stillCurrent = binding === current && current.generation == generation
+            val covers = !authorization.needsDelegatedWiden(credential)
+            val install = result is HestiaDeviceExchangeResult.Issued && stillCurrent &&
+                current.permits(credential) && covers
+            if (!install) {
+                if (stillCurrent && result !is HestiaDeviceExchangeResult.Superseded) {
+                    current.declinedWidenGrants = live
+                }
+                revokeQuietly(credential)
+                return@withContext
+            }
+            when (store.replaceIfCurrent(existing, credential)) {
+                HestiaDeviceCredentialSave.Saved, HestiaDeviceCredentialSave.AlreadyInstalled -> {
+                    if (binding === current && current.generation == generation) {
+                        current.ownedCredential = credential
+                        current.declinedWidenGrants = null
+                        current.deviceLimit = null
+                    }
+                    revokeQuietly(existing)
+                }
+                else -> revokeQuietly(credential)
+            }
+        }
+    }
+
+    private suspend fun revokeQuietly(credential: HestiaDeviceCredential) {
+        try {
+            api.revoke(credential)
+        } catch (_: HestiaFailure) {
+            return
+        } catch (_: HestiaDeviceRequestFailure) {
+            return
         }
     }
 
@@ -424,6 +493,12 @@ internal class HestiaDevicePairingController(
         var deviceLimit: HestiaDeviceLimit? = null
         /** Hestia denied an exchange under these grants; they must be checked again before any retry. */
         var grantsStale = false
+
+        /**
+         * A fresh delegated exchange already failed to cover these grants. The same ceiling must not mint
+         * another token on the next refresh.
+         */
+        var declinedWidenGrants: Set<String>? = null
         @StringRes var message: Int? = null
 
         fun owns(candidate: HestiaDeviceCredential): Boolean =

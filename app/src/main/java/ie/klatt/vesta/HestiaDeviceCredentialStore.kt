@@ -35,6 +35,8 @@ import kotlinx.serialization.json.put
 internal enum class HestiaDeviceScope(val wireValue: String) {
     Receipts("receipts"),
     Device("device"),
+    /** A future server scope. It is stored only long enough for the gate to refuse it. */
+    Unknown("unknown"),
 }
 
 /** A credential issued by native device exchange, separate from the installation session. */
@@ -67,7 +69,12 @@ internal class HestiaDeviceCredential private constructor(
             val actor = body["actor"].stringValue()?.takeUnless(String::isBlank) ?: return null
             val owner = body["owner"].stringValue()?.takeUnless(String::isBlank) ?: return null
             val ownerKey = body["owner_key"].stringValue()?.takeIf(OwnerKeyPattern::matches) ?: return null
-            val scope = HestiaDeviceScope.entries.firstOrNull { it.wireValue == body["scope"].stringValue() } ?: return null
+            val scopeText = body["scope"].stringValue()?.takeUnless(String::isBlank) ?: return null
+            val scope = when (scopeText) {
+                HestiaDeviceScope.Receipts.wireValue -> HestiaDeviceScope.Receipts
+                HestiaDeviceScope.Device.wireValue -> HestiaDeviceScope.Device
+                else -> HestiaDeviceScope.Unknown
+            }
             val tokenId = body["token_id"].stringValue()?.takeIf {
                 it.length <= 1_024 && it.isNotBlank() && it.none(Char::isISOControl)
             } ?: return null
@@ -81,10 +88,13 @@ internal class HestiaDeviceCredential private constructor(
             val issuedPermissions = permissions.map {
                 it.stringValue()?.takeUnless(String::isBlank) ?: return null
             }.toSet()
-            if (issuedPermissions.isEmpty() || (BudgetView in issuedPermissions) != (scope == HestiaDeviceScope.Device)) {
+            // A future scope still decodes. Known scopes keep today's shape: budget.view belongs only to
+            // a device token, including one whose owner is the ledger the actor was delegated.
+            if (scope != HestiaDeviceScope.Unknown &&
+                (issuedPermissions.isEmpty() || (BudgetView in issuedPermissions) != (scope == HestiaDeviceScope.Device))
+            ) {
                 return null
             }
-            if (scope == HestiaDeviceScope.Device && actor != owner) return null
             return HestiaDeviceCredential(origin, actor, owner, ownerKey, scope, tokenId, expiresAt, issuedPermissions, token)
         }
     }
@@ -161,6 +171,28 @@ internal class HestiaDeviceCredentialStore(
                     HestiaDeviceCredentialAvailability.Unavailable
             }
         }
+
+    /**
+     * Replaces [expected] with [replacement] only while [expected] is still the stored bearer.
+     * A delegated widen uses this so a fresh token can take the slot the narrower one held.
+     */
+    suspend fun replaceIfCurrent(
+        expected: HestiaDeviceCredential,
+        replacement: HestiaDeviceCredential,
+    ): HestiaDeviceCredentialSave = storageOperation(HestiaDeviceCredentialSave.Unavailable) {
+        when (val stored = readRecord()) {
+            HestiaDeviceCredentialRead.Missing ->
+                if (writeRecord(replacement)) HestiaDeviceCredentialSave.Saved else HestiaDeviceCredentialSave.Unavailable
+            is HestiaDeviceCredentialRead.Found -> when {
+                stored.credential.matchesBearer(replacement) -> HestiaDeviceCredentialSave.AlreadyInstalled
+                stored.credential.matchesBearer(expected) ->
+                    if (writeRecord(replacement)) HestiaDeviceCredentialSave.Saved else HestiaDeviceCredentialSave.Unavailable
+                else -> HestiaDeviceCredentialSave.DifferentCredential
+            }
+            HestiaDeviceCredentialRead.Corrupt, HestiaDeviceCredentialRead.Unavailable ->
+                HestiaDeviceCredentialSave.Unavailable
+        }
+    }
 
     suspend fun saveIfEmpty(credential: HestiaDeviceCredential): HestiaDeviceCredentialSave =
         storageOperation(HestiaDeviceCredentialSave.Unavailable) {

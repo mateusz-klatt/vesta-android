@@ -84,6 +84,22 @@ class HestiaBudgetScreenTest {
         compose.onNodeWithContentDescription("Budget used")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo(1f, 0f..1f)))
         compose.onNodeWithContentDescription("Currency").assertDoesNotExist()
+        compose.onNodeWithText("Viewing a shared budget (read-only)").assertDoesNotExist()
+    }
+
+    @Test
+    fun delegatedReadOnlyBudgetShowsTheSharedBannerAndNoOwnerIdentity() {
+        compose.setContent {
+            MaterialTheme {
+                HestiaBudgetScreen(
+                    HestiaBudgetUi(HestiaBudgetContent.Loaded(sampleBudget()), sharedReadOnly = true),
+                    {}, {}, {}, {}, {},
+                )
+            }
+        }
+        compose.onNodeWithText("Viewing a shared budget (read-only)").assertIsDisplayed()
+        compose.onNodeWithText("April 2030").assertIsDisplayed()
+        compose.onNodeWithText("fixture-owner", substring = true).assertDoesNotExist()
     }
 
     @Test

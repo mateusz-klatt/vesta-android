@@ -28,4 +28,5 @@
     <string name="hestia_budget_unavailable_message">Serverens budsjettmodul er ikke tilgjengelig akkurat nå.</string>
     <string name="hestia_budget_forbidden">Ikke tillatt</string>
     <string name="hestia_budget_forbidden_message">Bare en administrator kan se husholdningens budsjett.</string>
+    <string name="hestia_budget_shared_read_only">Du ser på et delt budsjett (skrivebeskyttet)</string>
 </resources>

@@ -16,33 +16,78 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
+/** Contract that negotiates delegated budget reads. Older servers omit the new fields. */
+internal const val HestiaDelegatedBudgetContract = "0.87.0"
+
 internal class HestiaDeviceAuthorization private constructor(
     internal val session: HestiaSession,
     private val ownReceiptGrants: Set<String>,
     private val delegatedReceiptGrants: Set<String>,
     private val ownBudgetView: Boolean,
+    private val ownBudgetPresent: Boolean,
+    private val delegatedBudgetView: Boolean,
+    private val delegatedBudgetEdit: Boolean,
     private val budgetReadAdvertised: Boolean,
+    private val budgetDelegatedRead: Boolean,
 ) {
     val canAddReceipt: Boolean get() = ReceiptAdd in ownReceiptGrants || ReceiptAdd in delegatedReceiptGrants
-    val canReadBudget: Boolean get() = budgetReadAdvertised && ownBudgetView
+
+    /**
+     * The actor's own ledger. A second ledger that can also be viewed fails closed, as ADR #416 decides
+     * when there is no sole budget target.
+     */
+    private val ownerCanReadBudget: Boolean
+        get() = budgetReadAdvertised && ownBudgetView && !delegatedBudgetView
+
+    /**
+     * A delegate's read of the sole other ledger. It needs the 0.87.0 feature and no own-budget object.
+     * `budget.edit` stays off the delegate in this contract, so the native budget is read-only.
+     */
+    private val delegateCanReadBudget: Boolean
+        get() = budgetReadAdvertised && budgetDelegatedRead && !ownBudgetPresent && delegatedBudgetView
+
+    val canReadBudget: Boolean get() = ownerCanReadBudget || delegateCanReadBudget
+    val isDelegatedReadOnly: Boolean get() = delegateCanReadBudget && !delegatedBudgetEdit
     val canPairDevice: Boolean get() = canAddReceipt || canReadBudget
 
     /** Whether a new device slot counts against this user's own budget, as iOS decides for the limit notice. */
-    val pairsOwnSlot: Boolean get() = ReceiptAdd in ownReceiptGrants || (canReadBudget && !canAddReceipt)
+    val pairsOwnSlot: Boolean get() = ReceiptAdd in ownReceiptGrants || (ownerCanReadBudget && !canAddReceipt)
 
     fun receiptGrants(credential: HestiaDeviceCredential): Set<String> =
         if (matches(credential)) receiptGrantsFor(credential).intersect(credential.issuedPermissions) else emptySet()
 
-    fun allowsBudget(credential: HestiaDeviceCredential): Boolean =
-        canReadBudget && matches(credential) && credential.owner == session.user &&
-            credential.scope == HestiaDeviceScope.Device && BudgetView in credential.issuedPermissions
+    fun allowsBudget(credential: HestiaDeviceCredential): Boolean {
+        if (!matches(credential) || credential.scope != HestiaDeviceScope.Device ||
+            BudgetView !in credential.issuedPermissions || credential.owner.isEmpty()
+        ) {
+            return false
+        }
+        return if (credential.owner == session.user) ownerCanReadBudget else delegateCanReadBudget
+    }
+
+    /**
+     * Grants a delegated token may still be missing. Rotation cannot add them: hestia refuses to widen
+     * a `prior_token`, so the caller exchanges a fresh token and retires the narrower one.
+     */
+    internal fun delegatedCeiling(credential: HestiaDeviceCredential): Set<String>? {
+        if (!needsDelegatedWiden(credential)) return null
+        return liveDeviceGrants(credential)
+    }
+
+    internal fun needsDelegatedWiden(credential: HestiaDeviceCredential): Boolean {
+        if (!matches(credential) || credential.owner == session.user || credential.owner.isEmpty() ||
+            credential.scope == HestiaDeviceScope.Unknown
+        ) {
+            return false
+        }
+        val live = liveDeviceGrants(credential)
+        return live.isNotEmpty() && !credential.issuedPermissions.containsAll(live)
+    }
 
     internal fun admits(credential: HestiaDeviceCredential): Boolean {
-        if (!matches(credential)) return false
+        if (!matches(credential) || credential.scope == HestiaDeviceScope.Unknown) return false
         val issued = credential.issuedPermissions.intersect(DevicePermissionNames)
-        val live = receiptGrantsFor(credential)
-        val liveForOwner = if (credential.owner == session.user && ownBudgetView) live + BudgetView else live
-        return issued.isNotEmpty() && liveForOwner.containsAll(issued)
+        return issued.isNotEmpty() && liveDeviceGrants(credential).containsAll(issued)
     }
 
     private fun matches(credential: HestiaDeviceCredential): Boolean =
@@ -51,8 +96,18 @@ internal class HestiaDeviceAuthorization private constructor(
     private fun receiptGrantsFor(credential: HestiaDeviceCredential): Set<String> =
         if (credential.owner == session.user) ownReceiptGrants else delegatedReceiptGrants
 
+    private fun liveDeviceGrants(credential: HestiaDeviceCredential): Set<String> {
+        val budget = when {
+            credential.owner == session.user && ownerCanReadBudget -> setOf(BudgetView)
+            credential.owner != session.user && delegateCanReadBudget -> setOf(BudgetView)
+            else -> emptySet()
+        }
+        return receiptGrantsFor(credential) + budget
+    }
+
     companion object {
         private const val BudgetView = "budget.view"
+        private const val BudgetEdit = "budget.edit"
         private const val ReceiptAdd = "budget.receipts.add"
         private val ReceiptPermissionNames = setOf(
             ReceiptAdd, "budget.receipts.view", "budget.receipts.edit", "budget.receipts.match",
@@ -63,30 +118,40 @@ internal class HestiaDeviceAuthorization private constructor(
             session: HestiaSession,
             capabilities: JsonObject,
             budgetReadAdvertised: Boolean,
+            budgetDelegatedRead: Boolean = false,
         ): HestiaDeviceAuthorization {
             if (capabilities["user"].stringValue() != session.user) {
                 throw HestiaFailure(HestiaFailureKind.Unauthorized)
             }
             val own = capabilities.nullableObject("own_budget")
             val delegated = capabilities.nullableObject("delegated_receipts")
+            // Omitted on a server older than 0.87.0. A present object is still validated.
+            val delegatedBudget = capabilities.optionalObject("delegated_budget")
             val ownPermissions = own?.requireStringSet("permissions").orEmpty()
             val delegatedPermissions = delegated?.requireStringSet("permissions").orEmpty()
+            val delegatedBudgetPermissions = delegatedBudget?.requireStringSet("permissions").orEmpty()
             val ownReceiptGrants = if (own?.requireBoolean("can_use_receipts") == true) {
                 ownPermissions.intersect(ReceiptPermissionNames)
             } else {
                 emptySet()
             }
-            val delegatedReceiptGrants = if (delegated?.requireBoolean("can_use") == true) {
-                delegatedPermissions.intersect(ReceiptPermissionNames)
-            } else {
-                emptySet()
+            val delegatedReceiptGrants = buildSet {
+                if (delegated?.requireBoolean("can_use") == true) addAll(delegatedPermissions.intersect(ReceiptPermissionNames))
+                if (delegatedBudget?.requireBoolean("can_use_receipts") == true) {
+                    addAll(delegatedBudgetPermissions.intersect(ReceiptPermissionNames))
+                }
             }
             return HestiaDeviceAuthorization(
                 session = session,
                 ownReceiptGrants = ownReceiptGrants,
                 delegatedReceiptGrants = delegatedReceiptGrants,
                 ownBudgetView = own?.requireBoolean("can_view") == true && BudgetView in ownPermissions,
+                ownBudgetPresent = own != null,
+                delegatedBudgetView = delegatedBudget?.requireBoolean("can_view") == true &&
+                    BudgetView in delegatedBudgetPermissions,
+                delegatedBudgetEdit = BudgetEdit in delegatedBudgetPermissions,
                 budgetReadAdvertised = budgetReadAdvertised,
+                budgetDelegatedRead = budgetDelegatedRead,
             )
         }
     }
@@ -125,13 +190,30 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
         val authContract = advertised["auth_contract"].unquoted()?.intOrNull ?: invalidReply()
         val names = advertised.requireStringSet("features")
         if (authContract < 2 || !names.containsAll(ModernFeatures)) return null
+        // The 0.87.0 flag is a separate probe. A refusal or an older payload leaves native budget as it is today.
+        val budgetDelegatedRead = if ("budget_native_read" in names) {
+            probeDelegatedBudgetRead(session, isCurrent)
+        } else {
+            false
+        }
 
         val permissions = executeProbe(
-            HestiaRequest(session.origin, "GET", "/api/me/capabilities", installationBearer),
+            HestiaRequest(
+                session.origin,
+                "GET",
+                "/api/me/capabilities",
+                installationBearer,
+                contractVersion = HestiaDelegatedBudgetContract,
+            ),
             session,
             isCurrent,
         ).readObject()
-        return HestiaDeviceAuthorization.decode(session, permissions, "budget_native_read" in names)
+        return HestiaDeviceAuthorization.decode(
+            session,
+            permissions,
+            "budget_native_read" in names,
+            budgetDelegatedRead,
+        )
     }
 
     suspend fun exchange(
@@ -155,7 +237,14 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
             prior?.let { put("prior_token", it.token) }
         }.toString()
         val response = transport.execute(
-            HestiaRequest(session.origin, "POST", HestiaDeviceExchangePath, session.installationBearer(), body),
+            HestiaRequest(
+                session.origin,
+                "POST",
+                HestiaDeviceExchangePath,
+                session.installationBearer(),
+                body,
+                contractVersion = HestiaDelegatedBudgetContract,
+            ),
         )
         currentCoroutineContext().ensureActive()
         if (response.status != HttpURLConnection.HTTP_OK) {
@@ -195,6 +284,46 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
         } else if (!response.isTerminalRevocationDenial()) {
             throw HestiaDeviceRequestFailure(response.status)
         }
+    }
+
+    /**
+     * Reads `budget_delegated_read` at 0.87.0. Any failure, including an unsupported version, keeps the
+     * flag off so an older server behaves exactly as it does today.
+     */
+    private suspend fun probeDelegatedBudgetRead(
+        session: HestiaSession,
+        isCurrent: (HestiaSession) -> Boolean,
+    ): Boolean {
+        val response = try {
+            executeProbe(
+                HestiaRequest(
+                    session.origin,
+                    "GET",
+                    "/api/auth/features",
+                    contractVersion = HestiaDelegatedBudgetContract,
+                ),
+                session,
+                isCurrent,
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: HestiaFailure) {
+            return false
+        } catch (_: HestiaDeviceRequestFailure) {
+            return false
+        }
+        if (response.status != HttpURLConnection.HTTP_OK) return false
+        val advertised = try {
+            response.readObject()
+        } catch (_: HestiaFailure) {
+            return false
+        } catch (_: HestiaDeviceRequestFailure) {
+            return false
+        }
+        val authContract = advertised["auth_contract"].unquoted()?.intOrNull ?: return false
+        val names = advertised["features"].stringSet() ?: return false
+        if (authContract < 2 || !names.containsAll(ModernFeatures) || "budget_native_read" !in names) return false
+        return advertised["budget_delegated_read"].unquoted()?.booleanOrNull == true
     }
 
     private suspend fun executeProbe(
@@ -286,6 +415,13 @@ private fun JsonElement?.stringSet(): Set<String>? {
 
 private fun JsonObject.nullableObject(field: String): JsonObject? = when (val value = this[field]) {
     JsonNull -> null
+    is JsonObject -> value
+    else -> invalidReply()
+}
+
+/** Like [nullableObject], but a missing key is absent rather than a malformed reply. */
+private fun JsonObject.optionalObject(field: String): JsonObject? = when (val value = this[field]) {
+    null, JsonNull -> null
     is JsonObject -> value
     else -> invalidReply()
 }

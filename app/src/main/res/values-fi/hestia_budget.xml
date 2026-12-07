@@ -28,4 +28,5 @@
     <string name="hestia_budget_unavailable_message">Palvelimen budjettimoduuli ei ole juuri nyt käytettävissä.</string>
     <string name="hestia_budget_forbidden">Ei sallittu</string>
     <string name="hestia_budget_forbidden_message">Vain ylläpitäjä voi nähdä kotitalouden budjetin.</string>
+    <string name="hestia_budget_shared_read_only">Katselet jaettua budjettia (vain luku)</string>
 </resources>

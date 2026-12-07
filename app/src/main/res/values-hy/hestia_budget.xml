@@ -28,4 +28,5 @@
     <string name="hestia_budget_unavailable_message">Սերվերի բյուջետային մոդուլը ներկայումս հասանելի չէ։</string>
     <string name="hestia_budget_forbidden">Չի թույլատրվում</string>
     <string name="hestia_budget_forbidden_message">Միայն ադմինիստրատորը կարող է դիտել տնային բյուջեն։</string>
+    <string name="hestia_budget_shared_read_only">Դուք դիտում եք ընդհանուր բյուջե (միայն կարդալու համար)</string>
 </resources>

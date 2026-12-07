@@ -17,7 +17,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
 
-/** An installed device credential admitted by the current installation's own-budget grants. */
+/** An installed device credential admitted for the actor's own budget or a delegated read-only budget. */
 internal class HestiaBudgetAccess private constructor(
     internal val credential: HestiaDeviceCredential,
     internal val canViewReceiptLinks: Boolean,

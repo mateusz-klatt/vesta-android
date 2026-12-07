@@ -28,4 +28,5 @@
     <string name="hestia_budget_unavailable_message">Servera budžeta modulis pašlaik nav pieejams.</string>
     <string name="hestia_budget_forbidden">Nav atļauts</string>
     <string name="hestia_budget_forbidden_message">Mājsaimniecības budžetu var skatīt tikai administrators.</string>
+    <string name="hestia_budget_shared_read_only">Jūs skatāt kopīgotu budžetu (tikai lasīšanai)</string>
 </resources>

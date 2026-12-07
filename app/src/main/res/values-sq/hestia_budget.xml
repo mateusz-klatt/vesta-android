@@ -28,4 +28,5 @@
     <string name="hestia_budget_unavailable_message">Moduli i buxhetit të serverit nuk është i disponueshëm tani.</string>
     <string name="hestia_budget_forbidden">Nuk lejohet</string>
     <string name="hestia_budget_forbidden_message">Vetëm një administrator mund të shohë buxhetin e familjes.</string>
+    <string name="hestia_budget_shared_read_only">Po shikoni një buxhet të ndarë (vetëm për lexim)</string>
 </resources>

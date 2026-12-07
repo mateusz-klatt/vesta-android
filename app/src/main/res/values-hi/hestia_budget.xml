@@ -28,4 +28,5 @@
     <string name="hestia_budget_unavailable_message">सर्वर का बजट मॉड्यूल अभी उपलब्ध नहीं है।</string>
     <string name="hestia_budget_forbidden">अनुमति नहीं है</string>
     <string name="hestia_budget_forbidden_message">घर का बजट केवल एडमिन देख सकता है।</string>
+    <string name="hestia_budget_shared_read_only">आप एक साझा बजट देख रहे हैं (केवल पढ़ने के लिए)</string>
 </resources>

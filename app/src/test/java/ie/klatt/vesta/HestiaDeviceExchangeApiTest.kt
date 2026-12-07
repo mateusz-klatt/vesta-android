@@ -74,26 +74,31 @@ class HestiaDeviceExchangeApiTest {
         assertEquals("opaque+device/token-v2=", result.credential.token)
         assertEquals(
             listOf(
-                "GET /api/auth/features", "GET /api/me/capabilities",
+                "GET /api/auth/features", "GET /api/auth/features", "GET /api/me/capabilities",
                 "POST /api/auth/device-token", "POST /api/budget/receipts/device-token/revoke",
             ),
             requests.map { "${it.method} ${it.url.encodedPath}" },
         )
-        requests.forEach {
-            assertEquals("hestia.example", it.url.host)
-            assertEquals("https", it.url.scheme)
-            assertNull(it.url.query)
-            assertNull(it.header("Cookie"))
-            assertNull(it.header("X-Hestia-Contract-Version"))
+        requests.forEachIndexed { index, request ->
+            assertEquals("hestia.example", request.url.host)
+            assertEquals("https", request.url.scheme)
+            assertNull(request.url.query)
+            assertNull(request.header("Cookie"))
+            val version = when (index) {
+                1, 2, 3 -> HestiaDelegatedBudgetContract
+                else -> null
+            }
+            assertEquals(version, request.header("X-Hestia-Contract-Version"))
         }
         assertNull(requests[0].header("Authorization"))
-        assertEquals("Bearer ${session.bearerToken}", requests[1].header("Authorization"))
+        assertNull(requests[1].header("Authorization"))
         assertEquals("Bearer ${session.bearerToken}", requests[2].header("Authorization"))
-        assertEquals("Bearer ${result.credential.token}", requests[3].header("Authorization"))
-        assertEquals(Json.parseToJsonElement("""{"device_name":"Fixture Android"}"""), requests[2].jsonBody())
-        assertEquals(Json.parseToJsonElement("""{"token_id":"$tokenId"}"""), requests[3].jsonBody())
-        assertTrue(requests[2].body!!.isOneShot())
+        assertEquals("Bearer ${session.bearerToken}", requests[3].header("Authorization"))
+        assertEquals("Bearer ${result.credential.token}", requests[4].header("Authorization"))
+        assertEquals(Json.parseToJsonElement("""{"device_name":"Fixture Android"}"""), requests[3].jsonBody())
+        assertEquals(Json.parseToJsonElement("""{"token_id":"$tokenId"}"""), requests[4].jsonBody())
         assertTrue(requests[3].body!!.isOneShot())
+        assertTrue(requests[4].body!!.isOneShot())
     }
 
     @Test
@@ -115,16 +120,16 @@ class HestiaDeviceExchangeApiTest {
     @Test
     fun deniedOrMalformedAdvertisedCapabilitiesDoNotGrantAccess() = runTest {
         for (status in listOf(401, 403, 404, 503)) {
-            val transport = FixtureTransport(features(), HestiaResponse(status))
+            val transport = FixtureTransport(features(), features(), HestiaResponse(status))
             val error = fails<HestiaDeviceRequestFailure> { HestiaDeviceExchangeApi(transport).probe(session, current) }
             assertEquals(status, error.status)
-            assertEquals(2, transport.requests.size)
+            assertEquals(3, transport.requests.size)
         }
-        val foreign = FixtureTransport(features(), capabilities(actor = "someone-else"))
+        val foreign = FixtureTransport(features(), features(), capabilities(actor = "someone-else"))
         val mismatch = fails<HestiaFailure> { HestiaDeviceExchangeApi(foreign).probe(session, current) }
         assertEquals(HestiaFailureKind.Unauthorized, mismatch.kind)
         val invalid = FixtureTransport(
-            features(), HestiaResponse(200, """{"user":"$user","own_budget":"admin","delegated_receipts":null}"""),
+            features(), features(), HestiaResponse(200, """{"user":"$user","own_budget":"admin","delegated_receipts":null}"""),
         )
         assertEquals(
             HestiaFailureKind.InvalidResponse,
@@ -157,7 +162,7 @@ class HestiaDeviceExchangeApiTest {
     @Test
     fun firstIssuanceCannotBorrowReceiptGrantsAndRetainsItsVerifiedBearerForRevocation() = runTest {
         val transport = FixtureTransport(
-            features(), capabilities(own = listOf("budget.view"), delegated = listOf("budget.receipts.add")),
+            features(), features(), capabilities(own = listOf("budget.view"), delegated = listOf("budget.receipts.add")),
             HestiaResponse(200, exchangeReply(tokenByte = 3).toString()),
             HestiaResponse(200, """{"ok":true}"""),
             HestiaResponse(200, exchangeReply(permissions = listOf("budget.view")).toString()),
@@ -187,7 +192,7 @@ class HestiaDeviceExchangeApiTest {
     @Test
     fun advertisedExchangeWithoutAnyUsableLedgerDoesNotIssueCredentials() = runTest {
         val transport = FixtureTransport(
-            features(), HestiaResponse(200, """{"user":"$user","own_budget":null,"delegated_receipts":null}"""),
+            features(), features(), HestiaResponse(200, """{"user":"$user","own_budget":null,"delegated_receipts":null}"""),
         )
         val api = HestiaDeviceExchangeApi(transport)
         val authorization = checkNotNull(api.probe(session, current))
@@ -197,13 +202,13 @@ class HestiaDeviceExchangeApiTest {
             HestiaFailureKind.Forbidden,
             fails<HestiaFailure> { api.exchange(authorization, "Fixture Android", isCurrent = current) }.kind,
         )
-        assertEquals(2, transport.requests.size)
+        assertEquals(3, transport.requests.size)
     }
 
     @Test
     fun rejectsStaleAndForeignRotationBeforeSendingThenVerifiesTheReplacementSlot() = runTest {
         val transport = FixtureTransport(
-            features(), capabilities(),
+            features(), features(), capabilities(),
             HestiaResponse(200, exchangeReply(tokenByte = 3, ownerKeyByte = 4).toString()),
             HestiaResponse(
                 200,
@@ -228,7 +233,7 @@ class HestiaDeviceExchangeApiTest {
                 fails<HestiaFailure> { api.exchange(authorization, "Fixture Android", prior, current) }.kind,
             )
         }
-        assertEquals(2, transport.requests.size)
+        assertEquals(3, transport.requests.size)
         val prior = credential()
         repeat(2) {
             assertEquals(
@@ -302,7 +307,7 @@ class HestiaDeviceExchangeApiTest {
     @Test
     fun preservesFailureStatusAndRejectsOversizeOrMalformedRepliesWithoutRetry() = runTest {
         val transport = FixtureTransport(
-            features(), capabilities(), HestiaResponse(409),
+            features(), features(), capabilities(), HestiaResponse(409),
             HestiaResponse(200, "x".repeat(32 * 1024 + 1)), HestiaResponse(200, """{"token":"""),
             HestiaResponse(200, exchangeReply(bearer = session.bearerToken).toString()),
             HestiaResponse(200, exchangeReply(bearer = "bad bearer\r\n").toString()),
@@ -314,19 +319,19 @@ class HestiaDeviceExchangeApiTest {
             api.exchange(authorization, "Fixture Android", isCurrent = current)
         }
         assertEquals(409, conflict.status)
-        assertEquals(3, transport.requests.size)
+        assertEquals(4, transport.requests.size)
         repeat(4) {
             val malformed = fails<HestiaFailure> { api.exchange(authorization, "Fixture Android", isCurrent = current) }
             assertEquals(HestiaFailureKind.InvalidResponse, malformed.kind)
         }
         assertEquals(403, fails<HestiaDeviceRequestFailure> { api.revoke(credential()) }.status)
-        assertEquals(8, transport.requests.size)
+        assertEquals(9, transport.requests.size)
     }
 
     @Test
     fun exchangeConflictCarriesOnlyAWellFormedAuthErrorCode() = runTest {
         val transport = FixtureTransport(
-            features(), capabilities(),
+            features(), features(), capabilities(),
             HestiaResponse(409, """{"error":{"code":"device_token_limit_reached"}}"""),
             HestiaResponse(409, """{"ok":false,"error":"device_token_limit_reached"}"""),
             HestiaResponse(409, """{"error":{"code":7}}"""),

@@ -28,4 +28,5 @@
     <string name="hestia_budget_unavailable_message">Proračunski modul poslužitelja trenutno nije dostupan.</string>
     <string name="hestia_budget_forbidden">Nije dopušteno</string>
     <string name="hestia_budget_forbidden_message">Samo administrator može vidjeti kućni proračun.</string>
+    <string name="hestia_budget_shared_read_only">Pregledavate dijeljeni proračun (samo za čitanje)</string>
 </resources>

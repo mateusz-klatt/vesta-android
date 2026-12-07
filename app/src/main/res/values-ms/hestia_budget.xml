@@ -28,4 +28,5 @@
     <string name="hestia_budget_unavailable_message">Modul bajet pelayan tidak tersedia buat masa ini.</string>
     <string name="hestia_budget_forbidden">Tidak dibenarkan</string>
     <string name="hestia_budget_forbidden_message">Hanya pentadbir boleh melihat belanjawan isi rumah.</string>
+    <string name="hestia_budget_shared_read_only">Melihat belanjawan yang dikongsi (baca sahaja)</string>
 </resources>
