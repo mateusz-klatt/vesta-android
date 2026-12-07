@@ -127,6 +127,8 @@ internal class HestiaDeviceCredentialStore(
 
     private val file = File(noBackupDirectory, "hestia-device-credential.v1")
     private val staging = File(noBackupDirectory, "hestia-device-credential.v1.tmp")
+    private val revocations = File(noBackupDirectory, "hestia-device-revocations.v1")
+    private val revocationStaging = File(noBackupDirectory, "hestia-device-revocations.v1.tmp")
 
     suspend fun read(origin: HestiaOrigin, actor: String): HestiaDeviceCredentialRead =
         storageOperation(HestiaDeviceCredentialRead.Unavailable) {
@@ -216,6 +218,22 @@ internal class HestiaDeviceCredentialStore(
         writeRecord(credential)
     }
 
+    /** Remember a bearer that must be revoked even if this process dies before the request finishes. */
+    suspend fun enqueueRevocation(credential: HestiaDeviceCredential): Boolean = storageOperation(false) {
+        val queued = readRevocations() ?: return@storageOperation false
+        writeRevocations(queued.filterNot { it.matchesBearer(credential) } + credential)
+    }
+
+    suspend fun pendingRevocations(): List<HestiaDeviceCredential> = storageOperation(emptyList()) {
+        readRevocations().orEmpty()
+    }
+
+    suspend fun dropRevocation(credential: HestiaDeviceCredential): Boolean = storageOperation(false) {
+        val queued = readRevocations() ?: return@storageOperation false
+        val remaining = queued.filterNot { it.matchesBearer(credential) }
+        if (remaining.size == queued.size) true else writeRevocations(remaining)
+    }
+
     suspend fun clear(): Boolean = storageOperation(false) {
         deleteFiles()
         true
@@ -283,6 +301,77 @@ internal class HestiaDeviceCredentialStore(
         return HestiaDeviceCredentialRead.Found(credential)
     }
 
+    private fun readRevocations(): List<HestiaDeviceCredential>? {
+        val envelope = try {
+            Files.newInputStream(revocations.toPath()).use { it.readNBytes(MaxEnvelopeBytes + 1) }
+        } catch (_: NoSuchFileException) {
+            return emptyList()
+        }
+        if (envelope.size !in (IvBytes + TagBytes + 1)..MaxEnvelopeBytes || envelope[0] != FormatVersion) return null
+        val key = keys.current() ?: return null
+        val cipher = newCipher().apply {
+            init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TagBytes * 8, envelope, 1, IvBytes))
+            updateAAD(RevocationAssociatedData)
+        }
+        val plain = try {
+            cipher.doFinal(envelope, IvBytes + 1, envelope.size - IvBytes - 1)
+        } catch (_: AEADBadTagException) {
+            return null
+        }
+        return try {
+            val entries = Json.parseToJsonElement(plain.toString(Charsets.UTF_8)) as? JsonArray ?: return null
+            if (entries.size > RevocationLimit) return null
+            entries.map { entry ->
+                HestiaDeviceCredential.restore(entry as? JsonObject ?: return null) ?: return null
+            }
+        } catch (_: SerializationException) {
+            null
+        } finally {
+            plain.fill(0)
+        }
+    }
+
+    private fun writeRevocations(credentials: List<HestiaDeviceCredential>): Boolean {
+        if (credentials.isEmpty()) {
+            deleteRevocationFiles()
+            return true
+        }
+        val cipher = newCipher().apply {
+            init(Cipher.ENCRYPT_MODE, keys.getOrCreate())
+            updateAAD(RevocationAssociatedData)
+        }
+        val iv = cipher.iv
+        val plain = JsonArray(credentials.takeLast(RevocationLimit).map { it.encodeRecord() })
+            .toString()
+            .toByteArray(Charsets.UTF_8)
+        val encrypted = try {
+            if (iv.size != IvBytes || plain.size > MaxEnvelopeBytes - IvBytes - TagBytes - 1) return false
+            cipher.doFinal(plain)
+        } finally {
+            plain.fill(0)
+        }
+        try {
+            FileOutputStream(revocationStaging).use { output ->
+                output.write(FormatVersion.toInt())
+                output.write(iv)
+                output.write(encrypted)
+                output.fd.sync()
+            }
+            Files.move(revocationStaging.toPath(), revocations.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+        } finally {
+            Files.deleteIfExists(revocationStaging.toPath())
+        }
+        return true
+    }
+
+    private fun deleteRevocationFiles() {
+        try {
+            Files.deleteIfExists(revocationStaging.toPath())
+        } finally {
+            Files.deleteIfExists(revocations.toPath())
+        }
+    }
+
     private fun decodeCredential(plain: ByteArray): HestiaDeviceCredential? = try {
         val record = Json.parseToJsonElement(plain.toString(Charsets.UTF_8)) as? JsonObject
         record?.let(HestiaDeviceCredential::restore)
@@ -312,7 +401,9 @@ internal class HestiaDeviceCredentialStore(
         private const val IvBytes = 12
         private const val TagBytes = 16
         private const val MaxEnvelopeBytes = 16 * 1024
+        private const val RevocationLimit = 5
         private val AssociatedData = "Vesta Hestia device credential v1".toByteArray(Charsets.UTF_8)
+        private val RevocationAssociatedData = "Vesta Hestia device revocations v1".toByteArray(Charsets.UTF_8)
         private val RecordLock = Any()
 
         private fun newCipher(): Cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -352,7 +443,7 @@ private object AndroidHestiaDeviceCredentialKeys : HestiaDeviceCredentialKeys {
 
 private fun JsonElement?.stringValue(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
 
-private fun HestiaDeviceCredential.matchesBearer(other: HestiaDeviceCredential): Boolean =
+internal fun HestiaDeviceCredential.matchesBearer(other: HestiaDeviceCredential): Boolean =
     origin == other.origin && actor == other.actor && owner == other.owner && ownerKey == other.ownerKey &&
         tokenId == other.tokenId && token == other.token
 

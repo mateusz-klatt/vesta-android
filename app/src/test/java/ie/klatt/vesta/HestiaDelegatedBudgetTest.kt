@@ -4,8 +4,11 @@ import java.time.YearMonth
 import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -303,6 +306,192 @@ class HestiaDelegatedBudgetTest {
     }
 
     @Test
+    fun cancelAfterDelegatedExchangeRevokesTheNewToken() = runTest {
+        val requests = mutableListOf<HestiaRequest>()
+        val narrow = credential(narrowReceipts("hdt1.${"n".repeat(40)}", "narrow-slot"))
+        val vault = credentialStore()
+        assertTrue(vault.save(narrow))
+        val attempts = FileHestiaDevicePairingAttemptStore(folder.newFolder())
+        val controllerJob = Job(backgroundScope.coroutineContext[Job])
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<HestiaResponse>()
+        val orphan = deviceToken(token = "hdt1.${"w".repeat(40)}", tokenId = "orphaned-slot", permissions = Receipts + BudgetView)
+        val pairing = pairing(
+            CoroutineScope(backgroundScope.coroutineContext + controllerJob),
+            requests,
+            vault,
+            attempts,
+        ) { request ->
+            when (request.path) {
+                FeaturesPath -> features(request.contractVersion == HestiaDelegatedBudgetContract)
+                CapabilitiesPath -> HestiaResponse(200, delegatedWithReceipts())
+                ExchangePath -> {
+                    entered.complete(Unit)
+                    val response = release.await()
+                    controllerJob.cancel()
+                    response
+                }
+                HestiaDeviceSelfRevokePath -> HestiaResponse(200, """{"ok":true}""")
+                else -> error("Unexpected ${request.path}")
+            }
+        }
+        pairing.bind(DelegateSession)
+        entered.await()
+        assertTrue(attempts.read(Origin, Delegate) is HestiaPairingAttemptRead.Pending)
+        release.complete(HestiaResponse(200, orphan))
+        controllerJob.children.toList().joinAll()
+
+        val revoked = requests.single { it.path == HestiaDeviceSelfRevokePath }
+        assertTrue(requireNotNull(revoked.body).contains("orphaned-slot"))
+        assertEquals("hdt1.${"w".repeat(40)}", revoked.bearerToken)
+        assertEquals("narrow-slot", (vault.read(Origin, Delegate) as HestiaDeviceCredentialRead.Found).credential.tokenId)
+        assertTrue(vault.pendingRevocations().isEmpty())
+        assertEquals(HestiaPairingAttemptRead.Missing, attempts.read(Origin, Delegate))
+    }
+
+    @Test
+    fun staleGenerationRevokesTheUnusedToken() = runTest {
+        val requests = mutableListOf<HestiaRequest>()
+        val narrow = credential(narrowReceipts("hdt1.${"n".repeat(40)}", "narrow-slot"))
+        val vault = credentialStore()
+        assertTrue(vault.save(narrow))
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<HestiaResponse>()
+        var controllerRef: HestiaDevicePairingController? = null
+        var widened = false
+        val orphan = deviceToken(token = "hdt1.${"s".repeat(40)}", tokenId = "stale-slot", permissions = Receipts + BudgetView)
+        controllerRef = pairing(backgroundScope, requests, vault) { request ->
+            when (request.path) {
+                FeaturesPath -> features(request.contractVersion == HestiaDelegatedBudgetContract)
+                CapabilitiesPath -> HestiaResponse(200, delegatedWithReceipts())
+                ExchangePath -> if (!widened) {
+                    widened = true
+                    entered.complete(Unit)
+                    val response = release.await()
+                    controllerRef?.refresh()
+                    response
+                } else {
+                    HestiaResponse(409, """{"error":{"code":"device_token_limit_reached"}}""")
+                }
+                HestiaDeviceSelfRevokePath -> HestiaResponse(200, """{"ok":true}""")
+                else -> error("Unexpected ${request.path}")
+            }
+        }
+        val controller = requireNotNull(controllerRef)
+        controller.bind(DelegateSession)
+        entered.await()
+        release.complete(HestiaResponse(200, orphan))
+        controller.state.first {
+            !it.isChecking && requests.any { it.path == HestiaDeviceSelfRevokePath && it.body?.contains("stale-slot") == true }
+        }
+
+        val revoked = requests.filter { it.path == HestiaDeviceSelfRevokePath && it.body?.contains("stale-slot") == true }
+        assertTrue(revoked.isNotEmpty())
+        assertTrue(revoked.all { it.bearerToken == "hdt1.${"s".repeat(40)}" })
+        assertEquals("narrow-slot", (vault.read(Origin, Delegate) as HestiaDeviceCredentialRead.Found).credential.tokenId)
+    }
+
+    @Test
+    fun failedRevokeIsRetriedFromDurableState() = runTest {
+        val requests = mutableListOf<HestiaRequest>()
+        val narrowBearer = "hdt1.${"n".repeat(40)}"
+        val narrow = credential(narrowReceipts(narrowBearer, "narrow-slot"))
+        val vault = credentialStore()
+        assertTrue(vault.save(narrow))
+        var revokeStatus = 503
+        val pairing = pairing(backgroundScope, requests, vault) { request ->
+            when (request.path) {
+                FeaturesPath -> features(request.contractVersion == HestiaDelegatedBudgetContract)
+                CapabilitiesPath -> HestiaResponse(200, delegatedWithReceipts())
+                ExchangePath -> HestiaResponse(
+                    200,
+                    deviceToken(token = "hdt1.${"w".repeat(40)}", tokenId = "widened-slot", permissions = Receipts + BudgetView),
+                )
+                HestiaDeviceSelfRevokePath -> HestiaResponse(revokeStatus, if (revokeStatus == 200) """{"ok":true}""" else "")
+                else -> error("Unexpected ${request.path}")
+            }
+        }
+        pairing.bind(DelegateSession)
+        pairing.state.first { it.canReadNativeBudget && !it.isChecking }
+        assertEquals("widened-slot", (vault.read(Origin, Delegate) as HestiaDeviceCredentialRead.Found).credential.tokenId)
+        assertEquals(listOf("narrow-slot"), vault.pendingRevocations().map { it.tokenId })
+        val exchanges = requests.count { it.path == ExchangePath }
+
+        revokeStatus = 200
+        pairing.refresh()
+        pairing.state.first { !it.isChecking && vault.pendingRevocations().isEmpty() }
+        val retried = requests.last { it.path == HestiaDeviceSelfRevokePath }
+        assertEquals(narrowBearer, retried.bearerToken)
+        assertTrue(requireNotNull(retried.body).contains("narrow-slot"))
+        assertEquals(exchanges, requests.count { it.path == ExchangePath })
+        assertTrue(pairing.state.value.canReadNativeBudget)
+    }
+
+    @Test
+    fun restartMidSwapRevokesThePreviousToken() = runTest {
+        val narrowBearer = "hdt1.${"n".repeat(40)}"
+        val narrow = credential(narrowReceipts(narrowBearer, "narrow-slot"))
+        val widened = credential(deviceToken(token = "hdt1.${"w".repeat(40)}", tokenId = "widened-slot", permissions = Receipts + BudgetView))
+        val vault = credentialStore()
+        val attempts = FileHestiaDevicePairingAttemptStore(folder.newFolder())
+        assertTrue(vault.save(widened))
+        assertTrue(vault.enqueueRevocation(narrow))
+        val started = attempts.start(Origin, Delegate) as HestiaPairingAttemptStart.Started
+        assertTrue(started.lease.recordVerifiedSlot(widened.tokenId))
+        started.lease.close()
+
+        val requests = mutableListOf<HestiaRequest>()
+        val pairing = pairing(backgroundScope, requests, vault, attempts) { request ->
+            when (request.path) {
+                FeaturesPath -> features(request.contractVersion == HestiaDelegatedBudgetContract)
+                CapabilitiesPath -> HestiaResponse(200, delegatedWithReceipts())
+                HestiaDeviceSelfRevokePath -> HestiaResponse(200, """{"ok":true}""")
+                else -> error("Unexpected ${request.path}")
+            }
+        }
+        pairing.bind(DelegateSession)
+        val restored = pairing.state.first { it.canReadNativeBudget && !it.isChecking && it.canReviewReceipts }
+        assertNull(restored.problem)
+        val revoked = requests.single { it.path == HestiaDeviceSelfRevokePath }
+        assertEquals(narrowBearer, revoked.bearerToken)
+        assertTrue(requireNotNull(revoked.body).contains("narrow-slot"))
+        assertEquals("widened-slot", (vault.read(Origin, Delegate) as HestiaDeviceCredentialRead.Found).credential.tokenId)
+        assertTrue(vault.pendingRevocations().isEmpty())
+        assertEquals(HestiaPairingAttemptRead.Missing, attempts.read(Origin, Delegate))
+        assertEquals(0, requests.count { it.path == ExchangePath })
+    }
+
+    @Test
+    fun widenDeviceLimitIsRememberedAndUsesTheDelegateNotice() = runTest {
+        val requests = mutableListOf<HestiaRequest>()
+        val narrow = credential(narrowReceipts("hdt1.${"n".repeat(40)}", "narrow-slot"))
+        val vault = credentialStore()
+        assertTrue(vault.save(narrow))
+        val pairing = pairing(backgroundScope, requests, vault) { request ->
+            when (request.path) {
+                FeaturesPath -> features(request.contractVersion == HestiaDelegatedBudgetContract)
+                CapabilitiesPath -> HestiaResponse(200, delegatedWithReceipts())
+                ExchangePath -> HestiaResponse(409, """{"error":{"code":"device_token_limit_reached"}}""")
+                else -> error("Unexpected ${request.path}")
+            }
+        }
+        pairing.bind(DelegateSession)
+        val limited = pairing.state.first { it.deviceLimit != null && !it.isChecking }
+        assertEquals(false, limited.deviceLimit?.isOwner)
+        assertEquals("narrow-slot", limited.deviceLimit?.tokenId)
+        assertEquals(R.string.hestia_pairing_device_limit_delegate, limited.displayMessage())
+        assertEquals(HestiaDevicePairingStatus.Paired, limited.ui?.status)
+        assertTrue(limited.canReviewReceipts)
+        val exchanges = requests.count { it.path == ExchangePath }
+        assertEquals(1, exchanges)
+
+        pairing.refresh()
+        pairing.state.first { !it.isChecking && it.deviceLimit != null }
+        assertEquals(exchanges, requests.count { it.path == ExchangePath })
+        assertEquals("narrow-slot", (vault.read(Origin, Delegate) as HestiaDeviceCredentialRead.Found).credential.tokenId)
+    }
+
+    @Test
     fun readOnlyDelegateDeviceLimitDoesNotUseTheOwnerNotice() = runTest {
         val pairing = pairing(backgroundScope, mutableListOf()) { request ->
             when (request.path) {
@@ -358,12 +547,13 @@ class HestiaDelegatedBudgetTest {
         scope: kotlinx.coroutines.CoroutineScope,
         requests: MutableList<HestiaRequest>,
         vault: HestiaDeviceCredentialStore = credentialStore(),
-        reply: (HestiaRequest) -> HestiaResponse,
+        attempts: HestiaDevicePairingAttemptStore = FileHestiaDevicePairingAttemptStore(folder.newFolder()),
+        reply: suspend (HestiaRequest) -> HestiaResponse,
     ): HestiaDevicePairingController {
         return HestiaDevicePairingController(
             scope,
             vault,
-            FileHestiaDevicePairingAttemptStore(folder.newFolder()),
+            attempts,
             HestiaDeviceExchangeApi(HestiaTransport { request ->
                 requests += request
                 reply(request)
@@ -469,6 +659,13 @@ class HestiaDelegatedBudgetTest {
             {"user":"$Owner","own_budget":{"can_view":true,"can_use_receipts":false,"permissions":["$BudgetView"]},
              "delegated_receipts":null}
         """.trim()
+
+        fun narrowReceipts(token: String, tokenId: String) = deviceToken(
+            token = token,
+            tokenId = tokenId,
+            scope = "receipts",
+            permissions = listOf("budget.receipts.add", "budget.receipts.view", "budget.receipts.edit"),
+        )
 
         fun deviceToken(
             token: String = "hdt1.${"d".repeat(40)}",

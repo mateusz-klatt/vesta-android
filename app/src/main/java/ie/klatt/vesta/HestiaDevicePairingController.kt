@@ -119,6 +119,7 @@ internal class HestiaDevicePairingController(
             current.grantsStale = false
             current.message = null
             restore(current)
+            if (binding === current) retryPendingRevocations(current)
             if (binding === current) widenDelegated(current, authorization)
             publish(current)
             if (binding === current && currentCoroutineContext().isActive) onVerified?.invoke()
@@ -259,8 +260,10 @@ internal class HestiaDevicePairingController(
     }
 
     /**
-     * A delegated token cannot gain permissions through `prior_token`. Capture the access generation
-     * before the exchange and install the fresh token only if that generation is still current.
+     * A delegated token cannot gain permissions through `prior_token`. The attempt marker is durable
+     * before the fresh exchange, and the previous bearer stays active until the replacement is stored.
+     * Anything issued and not installed is revoked, including after cancellation, and a failed revoke
+     * stays queued for the next refresh.
      */
     private suspend fun widenDelegated(current: Binding, authorization: HestiaDeviceAuthorization) {
         val existing = current.ownedCredential ?: return
@@ -268,61 +271,165 @@ internal class HestiaDevicePairingController(
         val live = authorization.delegatedCeiling(existing) ?: return
         if (current.declinedWidenGrants == live) return
         val generation = current.generation
-        val result = try {
-            api.exchange(authorization, deviceName, prior = null) {
-                binding === current && current.generation == generation
-            }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (failure: HestiaDeviceRequestFailure) {
-            if (binding === current && current.generation == generation && failure.status == 409 &&
-                failure.code == HestiaDeviceExchangeApi.DeviceLimitReached
-            ) {
-                current.deviceLimit = HestiaDeviceLimit(deviceName, null, authorization.pairsOwnSlot)
-            }
-            return
-        } catch (_: HestiaFailure) {
-            return
+        val started = withContext(NonCancellable) {
+            attemptStore.start(current.session.origin, current.session.user)
         }
+        val lease = when (started) {
+            is HestiaPairingAttemptStart.Started -> started.lease
+            HestiaPairingAttemptStart.Pending, HestiaPairingAttemptStart.Unavailable -> return
+        }
+        lease.use {
+            try {
+                if (!currentCoroutineContext().isActive) {
+                    clearAttempt(lease)
+                    return@use
+                }
+                val result = try {
+                    api.exchange(authorization, deviceName, prior = null) {
+                        binding === current && current.generation == generation
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: HestiaDeviceRequestFailure) {
+                    if (binding === current && current.generation == generation && failure.status == 409 &&
+                        failure.code == HestiaDeviceExchangeApi.DeviceLimitReached
+                    ) {
+                        current.declinedWidenGrants = live
+                        current.deviceLimit = HestiaDeviceLimit(deviceName, existing.tokenId, authorization.pairsOwnSlot)
+                        clearAttempt(lease)
+                    }
+                    return@use
+                } catch (_: HestiaFailure) {
+                    return@use
+                }
+                val callerCancelled = !currentCoroutineContext().isActive
+                withContext(NonCancellable) {
+                    settleWidened(current, authorization, existing, live, generation, result, lease, callerCancelled)
+                }
+            } finally {
+                withContext(NonCancellable) {
+                    if (binding === current && current.generation == generation) {
+                        current.attempt = readAttempt(current)
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun settleWidened(
+        current: Binding,
+        authorization: HestiaDeviceAuthorization,
+        existing: HestiaDeviceCredential,
+        live: Set<String>,
+        generation: Long,
+        result: HestiaDeviceExchangeResult,
+        lease: HestiaPairingAttemptLease,
+        callerCancelled: Boolean,
+    ) {
         val credential = when (result) {
             is HestiaDeviceExchangeResult.Issued -> result.credential
             is HestiaDeviceExchangeResult.RejectedIssuance -> result.credential
             is HestiaDeviceExchangeResult.Superseded -> result.credential
         }
-        withContext(NonCancellable) {
-            val stillCurrent = binding === current && current.generation == generation
-            val covers = !authorization.needsDelegatedWiden(credential)
-            val install = result is HestiaDeviceExchangeResult.Issued && stillCurrent &&
-                current.permits(credential) && covers
-            if (!install) {
-                if (stillCurrent && result !is HestiaDeviceExchangeResult.Superseded) {
-                    current.declinedWidenGrants = live
-                }
-                revokeQuietly(credential)
-                return@withContext
+        // The bearer is durable before any further await, so a crash can still revoke it.
+        if (!store.enqueueRevocation(credential)) {
+            lease.requireManualRecovery()
+            return
+        }
+        val stillCurrent = !callerCancelled && binding === current && current.generation == generation
+        val install = result is HestiaDeviceExchangeResult.Issued && stillCurrent &&
+            current.permits(credential) && !authorization.needsDelegatedWiden(credential)
+        if (!install) {
+            if (stillCurrent && result !is HestiaDeviceExchangeResult.Superseded) {
+                current.declinedWidenGrants = live
             }
-            when (store.replaceIfCurrent(existing, credential)) {
-                HestiaDeviceCredentialSave.Saved, HestiaDeviceCredentialSave.AlreadyInstalled -> {
-                    if (binding === current && current.generation == generation) {
-                        current.ownedCredential = credential
-                        current.declinedWidenGrants = null
-                        current.deviceLimit = null
-                    }
-                    revokeQuietly(existing)
+            abandonWidened(credential, lease)
+            return
+        }
+        if (!store.enqueueRevocation(existing)) {
+            current.problem = HestiaDevicePairingProblem.Storage
+            abandonWidened(credential, lease)
+            return
+        }
+        if (!lease.recordVerifiedSlot(credential.tokenId)) {
+            current.problem = HestiaDevicePairingProblem.Storage
+            store.dropRevocation(existing)
+            abandonWidened(credential, lease)
+            return
+        }
+        when (store.replaceIfCurrent(existing, credential)) {
+            HestiaDeviceCredentialSave.Saved, HestiaDeviceCredentialSave.AlreadyInstalled -> {
+                if (binding === current && current.generation == generation) {
+                    current.ownedCredential = credential
+                    current.declinedWidenGrants = null
+                    current.deviceLimit = null
                 }
-                else -> revokeQuietly(credential)
+                // The replacement is stored, so it is no longer an orphan. The previous bearer is.
+                store.dropRevocation(credential)
+                revokeAndForget(existing)
+                lease.clear()
+            }
+            HestiaDeviceCredentialSave.DifferentCredential -> {
+                revokeAndForget(existing)
+                abandonWidened(credential, lease)
+            }
+            HestiaDeviceCredentialSave.Unavailable -> {
+                store.dropRevocation(existing)
+                abandonWidened(credential, lease)
             }
         }
     }
 
-    private suspend fun revokeQuietly(credential: HestiaDeviceCredential) {
-        try {
-            api.revoke(credential)
-        } catch (_: HestiaFailure) {
-            return
-        } catch (_: HestiaDeviceRequestFailure) {
-            return
+    /** Revoke a token this exchange will not keep. The attempt stays until that revoke succeeds. */
+    private suspend fun abandonWidened(credential: HestiaDeviceCredential, lease: HestiaPairingAttemptLease) {
+        lease.requireManualRecovery()
+        if (!store.enqueueRevocation(credential)) return
+        if (revokeAndForget(credential)) lease.clear()
+    }
+
+    private suspend fun revokeAndForget(credential: HestiaDeviceCredential): Boolean {
+        val revoked = revokeQuietly(credential)
+        if (revoked) store.dropRevocation(credential)
+        return revoked
+    }
+
+    private suspend fun retryPendingRevocations(current: Binding) {
+        val pending = store.pendingRevocations()
+        if (pending.isEmpty()) return
+        var revokedOne = false
+        for (credential in pending) {
+            if (binding !== current) return
+            if (current.ownedCredential?.matchesBearer(credential) == true) {
+                store.dropRevocation(credential)
+                continue
+            }
+            val revoked = withContext(NonCancellable) { revokeQuietly(credential) }
+            if (revoked) {
+                store.dropRevocation(credential)
+                revokedOne = true
+            }
         }
+        if (revokedOne && binding === current && store.pendingRevocations().isEmpty()) {
+            clearUnmatchedWidenAttempt(current)
+        }
+    }
+
+    /** An id-only widen marker has done its job once every orphaned bearer is gone. */
+    private suspend fun clearUnmatchedWidenAttempt(current: Binding) {
+        val pending = readAttempt(current) as? HestiaPairingAttemptRead.Pending ?: return
+        val active = current.ownedCredential
+        if (pending.inFlight || (active != null && pending.attempt.matches(active.tokenId))) return
+        attemptStore.clearIfIdle(current.session.origin, current.session.user, pending.attempt)
+        if (binding === current) current.attempt = readAttempt(current)
+    }
+
+    private suspend fun revokeQuietly(credential: HestiaDeviceCredential): Boolean = try {
+        api.revoke(credential)
+        true
+    } catch (_: HestiaFailure) {
+        false
+    } catch (_: HestiaDeviceRequestFailure) {
+        false
     }
 
     private suspend fun install(
@@ -470,7 +577,7 @@ internal class HestiaDevicePairingController(
             canReviewReceipts = deviceAccess?.grants?.containsAll(ReceiptReviewPermissions) == true,
             canSubmitReceipt = deviceAccess?.grants?.contains(ReceiptAdd) == true,
             canReadNativeBudget = deviceAccess?.let { it.authorization.allowsBudget(it.credential) } == true,
-            deviceLimit = current.deviceLimit.takeUnless { paired },
+            deviceLimit = current.deviceLimit,
         )
     }
 

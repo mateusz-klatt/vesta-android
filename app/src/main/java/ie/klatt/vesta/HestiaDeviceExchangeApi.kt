@@ -4,6 +4,7 @@ import java.net.HttpURLConnection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -246,7 +247,8 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
                 contractVersion = HestiaDelegatedBudgetContract,
             ),
         )
-        currentCoroutineContext().ensureActive()
+        // A 200 has already minted a bearer. Cancellation here must still hand that bearer back so the
+        // caller can revoke it under NonCancellable; ensureActive() would drop it on the floor.
         if (response.status != HttpURLConnection.HTTP_OK) {
             throw HestiaDeviceRequestFailure(response.status, response.authErrorCode())
         }
@@ -261,7 +263,8 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
             return HestiaDeviceExchangeResult.RejectedIssuance(credential)
         }
 
-        return if (isCurrent(session)) {
+        val accepted = currentCoroutineContext().isActive && isCurrent(session)
+        return if (accepted) {
             HestiaDeviceExchangeResult.Issued(credential)
         } else {
             HestiaDeviceExchangeResult.Superseded(credential)
