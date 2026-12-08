@@ -1,10 +1,10 @@
 package ie.klatt.vesta
 
 import androidx.annotation.VisibleForTesting
-import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -79,6 +79,9 @@ internal interface AlarmGeofenceMonitor {
 internal interface AlarmRefreshScheduler {
     fun ensure()
     fun cancel()
+
+    /** One delivery for a transition that woke the process before the app resolved its access. */
+    fun deliverSoon()
 }
 
 internal fun interface AlarmLocator {
@@ -130,11 +133,16 @@ internal class AlarmPresenceCoordinator(
     private val locator: AlarmLocator,
     private val reporter: AlarmPresenceReporter,
     private val scope: CoroutineScope,
+    /** Stored device token with presence.report, for a process woken by a geofence or WorkManager. */
+    private val headlessCredential: suspend () -> AlarmReporterCredential? = { null },
+    private val locationGranted: () -> Boolean = { false },
 ) {
     private val mutableUi = MutableStateFlow(AlarmPresenceUi())
     val ui = mutableUi.asStateFlow()
 
     private var allowed = false
+    /** Set once the signed-in app reports access. Until then a background wake uses the stored token. */
+    private var accessKnown = false
     private var serverAbsent = false
     private var paired = false
     private var locationReady = false
@@ -147,13 +155,12 @@ internal class AlarmPresenceCoordinator(
     private var geofenceInstalled = false
     private var refreshScheduled = false
 
-    val reportingEnabled: Boolean get() = store.read().reporting
-
     /** Test hook that runs immediately before a report is eligible to hit the network. */
     @VisibleForTesting
     internal var beforeSend: suspend (Long) -> Unit = {}
 
     fun onAccess(allowed: Boolean, credential: AlarmReporterCredential?, paired: Boolean) {
+        accessKnown = true
         this.allowed = allowed
         this.credential = credential
         this.paired = paired
@@ -253,6 +260,14 @@ internal class AlarmPresenceCoordinator(
     }
 
     fun onPlace(place: AlarmPlace) {
+        val enrollment = store.read()
+        if (!enrollment.reporting || enrollment.home == null) return
+        if (!accessKnown) {
+            // A cold process: record the place, and let WorkManager send whatever is latest when it runs.
+            store.update { if (it.reporting && it.home != null) it.copy(lastPlace = place) else it }
+            scheduler.deliverSoon()
+            return
+        }
         if (!monitoring()) return
         store.update { it.copy(lastPlace = place) }
         publish()
@@ -266,17 +281,32 @@ internal class AlarmPresenceCoordinator(
         enqueue(place)
     }
 
+    /** Periodic refresh and background deliveries. Sends the latest stored place, never an older one. */
     suspend fun refreshFromWorker() {
+        if (!accessKnown) adoptStoredCredential()
         if (serverAbsent) return
         reconcile()
         val place = store.read().lastPlace ?: return
         if (!canSend()) return
-        val ticket = ++reportGeneration
-        val running = coroutineContext[Job]
-        val previous = reportJob
-        reportJob = running
-        if (previous != null && previous != running) previous.cancel()
-        deliver(ticket, place)
+        enqueue(place)?.join()
+    }
+
+    private suspend fun adoptStoredCredential() {
+        val enrollment = store.read()
+        if (!enrollment.reporting || enrollment.home == null) return
+        val stored = try {
+            headlessCredential()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        } ?: return
+        // The app may have resolved access, or the person may have opted out, while the token was read.
+        if (accessKnown || !store.read().reporting) return
+        allowed = true
+        paired = true
+        credential = stored
+        locationReady = locationGranted()
     }
 
     /** Toggle off, unpair, and logout. Stops monitoring and deletes the stored home. */
@@ -299,10 +329,10 @@ internal class AlarmPresenceCoordinator(
         reconcile()
     }
 
-    private fun enqueue(place: AlarmPlace) {
+    private fun enqueue(place: AlarmPlace): Job? {
         val ticket = ++reportGeneration
         reportJob?.cancel()
-        reportJob = scope.launch { deliver(ticket, place) }
+        return scope.launch { deliver(ticket, place) }.also { reportJob = it }
     }
 
     private suspend fun deliver(ticket: Long, place: AlarmPlace) {
@@ -317,7 +347,7 @@ internal class AlarmPresenceCoordinator(
                 AlarmReportResult.Recorded, AlarmReportResult.Degraded, AlarmReportResult.Skipped -> return
                 AlarmReportResult.Unavailable -> {
                     serverAbsent = true
-                    stopReports(coroutineContext[Job])
+                    stopReports(currentCoroutineContext()[Job])
                     reconcile()
                     return
                 }

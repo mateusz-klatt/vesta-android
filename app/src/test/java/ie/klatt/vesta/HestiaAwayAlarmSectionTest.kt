@@ -34,6 +34,28 @@ class HestiaAwayAlarmSectionTest {
         compose.onNodeWithText("Not now").assertDoesNotExist()
     }
 
+    @Test
+    fun anOptInWithoutAPresenceTokenAsksToUnpairAndPairAgain() {
+        val coordinator = coordinator()
+        show(coordinator)
+        compose.runOnIdle {
+            coordinator.onAccess(allowed = true, credential = null, paired = true)
+            coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+        }
+        compose.onNodeWithText("Unpair this phone and pair it again", substring = true).assertIsDisplayed()
+        compose.runOnIdle { coordinator.onAccess(allowed = true, credential = null, paired = false) }
+        compose.onNodeWithText("Pair this phone so it can report presence.").assertIsDisplayed()
+        compose.runOnIdle {
+            coordinator.onAccess(
+                allowed = true,
+                credential = AlarmReporterCredential(checkNotNull(HestiaOrigin.parse("https://hestia.example")), "hdt1.synthetic"),
+                paired = true,
+            )
+        }
+        compose.onNodeWithText("pair it again", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Pair this phone", substring = true).assertDoesNotExist()
+    }
+
     private fun show(coordinator: AlarmPresenceCoordinator) {
         compose.setContent {
             MaterialTheme { HestiaAwayAlarmSection(coordinator) }
@@ -49,6 +71,7 @@ class HestiaAwayAlarmSectionTest {
         scheduler = object : AlarmRefreshScheduler {
             override fun ensure() = Unit
             override fun cancel() = Unit
+            override fun deliverSoon() = Unit
         },
         locator = AlarmLocator { null },
         reporter = AlarmPresenceReporter { _, _, _ -> AlarmReportResult.Skipped },

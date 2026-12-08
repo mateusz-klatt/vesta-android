@@ -9,6 +9,7 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -73,12 +75,12 @@ internal fun HestiaAwayAlarmSection(alarm: AlarmPresenceCoordinator, modifier: M
     )
     ListItem(
         supportingContent = { Text(stringResource(R.string.hestia_alarm_report_summary)) },
-        trailingContent = {
-            Switch(
-                checked = ui.reporting,
-                onCheckedChange = { enabled -> alarm.onToggle(enabled, fine(), background()) },
-            )
-        },
+        trailingContent = { Switch(checked = ui.reporting, onCheckedChange = null) },
+        modifier = Modifier.toggleable(
+            value = ui.reporting,
+            role = Role.Switch,
+            onValueChange = { enabled -> alarm.onToggle(enabled, fine(), background()) },
+        ),
     ) { Text(stringResource(R.string.hestia_alarm_report_away)) }
     if (ui.reporting && fine() && background()) {
         TextButton(

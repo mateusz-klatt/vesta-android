@@ -67,8 +67,6 @@ internal class HestiaDevicePairingController(
     private val deviceName: String = "Vesta Android",
     /** Evidence-detail cooldowns for the 0.82.0 read and its 0.74.0 fallback; they outlive the Receipts screen but not the binding. */
     val evidenceDetailCooldown: HestiaReceiptEvidenceDetailCooldown = HestiaReceiptEvidenceDetailCooldown(),
-    /** Read at pair time. A fresh exchange can include presence.report; a later rotation cannot add it. */
-    private val presenceOptIn: () -> Boolean = { false },
 ) {
     /** Unpair and leaving the session delete the device-only home. */
     var onEnrollmentCleared: () -> Unit = {}
@@ -283,7 +281,11 @@ internal class HestiaDevicePairingController(
         lease: HestiaPairingAttemptLease,
     ) {
         val result = try {
-            api.exchange(authorization, deviceName, presenceOptIn = presenceOptIn()) { binding === current }
+            // A fresh pair asks for presence.report whenever the account holds it. A rotation cannot add the
+            // grant later, so tying it to the away-alarm toggle would force another unpair after opting in.
+            api.exchange(authorization, deviceName, presenceOptIn = authorization.canReportPresence) {
+                binding === current
+            }
         } catch (failure: HestiaDeviceRequestFailure) {
             when (failure.status) {
                 // Only Hestia's exact limit refusal is known to precede the insert. Any other status may

@@ -139,6 +139,10 @@ internal open class HestiaDeviceCredentialStore(
             }
         }
 
+    /** The installed credential whatever session is signed in; for background away-alarm reports only. */
+    open suspend fun readInstalled(): HestiaDeviceCredentialRead =
+        storageOperation(HestiaDeviceCredentialRead.Unavailable) { readRecord() }
+
     suspend fun clearIfCurrent(expected: HestiaDeviceCredential): HestiaDeviceCredentialRemoval =
         storageOperation(HestiaDeviceCredentialRemoval.Unavailable) {
             when (val stored = readRecord()) {

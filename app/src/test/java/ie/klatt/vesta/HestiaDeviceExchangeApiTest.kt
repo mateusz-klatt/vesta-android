@@ -98,6 +98,7 @@ class HestiaDeviceExchangeApiTest {
         assertEquals(Json.parseToJsonElement("""{"device_name":"Fixture Android"}"""), requests[3].jsonBody())
         assertEquals(Json.parseToJsonElement("""{"token_id":"$tokenId"}"""), requests[4].jsonBody())
         assertTrue(requests[3].body!!.isOneShot())
+        assertTrue(requests[4].body!!.isOneShot())
     }
 
     @Test

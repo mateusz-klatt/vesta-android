@@ -135,6 +135,87 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
+    fun aColdProcessTransitionWaitsForWorkManagerAndSendsOnlyTheLatestPlace() = runTest {
+        val store = enrolledStore()
+        val harness = harness(store, headless = { credential })
+        harness.coordinator.onPlace(AlarmPlace.Home)
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        advanceUntilIdle()
+        assertTrue(harness.requests.isEmpty())
+        assertEquals(2, harness.scheduler.delivered)
+        assertEquals(AlarmPlace.Away, store.read().lastPlace)
+
+        harness.coordinator.refreshFromWorker()
+        advanceUntilIdle()
+        assertEquals(listOf("""{"state":"away"}"""), harness.bodies())
+        assertEquals(home, harness.geofence.installed)
+    }
+
+    @Test
+    fun aColdProcessWithoutAPresenceTokenOrLocationSendsNothing() = runTest {
+        val withoutToken = harness(enrolledStore(AlarmPlace.Away))
+        withoutToken.coordinator.refreshFromWorker()
+        val withoutLocation = harness(enrolledStore(AlarmPlace.Away), headless = { credential }, granted = false)
+        withoutLocation.coordinator.refreshFromWorker()
+        val notEnrolled = harness(MemoryAlarmEnrollmentStore(), headless = { credential })
+        notEnrolled.coordinator.onPlace(AlarmPlace.Away)
+        notEnrolled.coordinator.refreshFromWorker()
+        advanceUntilIdle()
+        assertTrue(withoutToken.requests.isEmpty() && withoutLocation.requests.isEmpty() && notEnrolled.requests.isEmpty())
+        assertEquals(0, notEnrolled.scheduler.delivered)
+        assertNull(withoutLocation.geofence.installed)
+    }
+
+    @Test
+    fun anOptOutWhileTheStoredTokenIsReadSendsNothing() = runTest {
+        val reading = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<AlarmReporterCredential?>()
+        val harness = harness(enrolledStore(AlarmPlace.Home), headless = {
+            reading.complete(Unit)
+            release.await()
+        })
+        val worker = launch { harness.coordinator.refreshFromWorker() }
+        withTimeout(2.seconds) { reading.await() }
+        harness.coordinator.clearEnrollment()
+        release.complete(credential)
+        withTimeout(2.seconds) { worker.join() }
+        assertTrue(harness.requests.isEmpty())
+        assertNull(harness.store.read().home)
+    }
+
+    @Test
+    fun theAppTakesOverFromABackgroundWakeWithItsOwnAccess() = runTest {
+        val harness = harness(enrolledStore(AlarmPlace.Home), headless = { credential })
+        harness.coordinator.onAccess(allowed = false, credential = null, paired = false)
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        harness.coordinator.refreshFromWorker()
+        advanceUntilIdle()
+        assertTrue(harness.requests.isEmpty())
+        assertEquals(0, harness.scheduler.delivered)
+    }
+
+    @Test
+    fun theStoredTokenCountsOnlyWithAPresenceGrant() {
+        val session = HestiaSession(origin, "synthetic-user", "installer-synthetic")
+        fun stored(vararg permissions: String): HestiaDeviceCredentialRead {
+            val reply = buildJsonObject {
+                put("scope", "receipts")
+                put("token", "hdt1.synthetic-device-token")
+                put("token_id", "synthetic-slot")
+                put("actor", "synthetic-user")
+                put("owner", "synthetic-user")
+                put("owner_key", "a".repeat(43))
+                put("expires_at", "2035-01-02T03:04:05Z")
+                put("issued_permissions", JsonArray(permissions.map(::JsonPrimitive)))
+            }
+            return HestiaDeviceCredentialRead.Found(checkNotNull(HestiaDeviceCredential.fromExchange(session, reply)))
+        }
+        assertEquals(credential, storedPresenceCredential(stored("budget.receipts.add", HestiaPresenceReportPermission)))
+        assertNull(storedPresenceCredential(stored("budget.receipts.add")))
+        assertNull(storedPresenceCredential(HestiaDeviceCredentialRead.Missing))
+    }
+
+    @Test
     fun aFailedReportRetriesWithBackoffUntilItIsRecorded() = runTest {
         val harness = harness()
         harness.arm()
@@ -265,9 +346,18 @@ class HestiaAlarmPresenceTest {
         assertTrue(malformed.canAddReceipt)
     }
 
-    private fun TestScope.harness(): Harness {
+    private fun TestScope.harness(
+        store: MemoryAlarmEnrollmentStore = MemoryAlarmEnrollmentStore(),
+        headless: suspend () -> AlarmReporterCredential? = { null },
+        granted: Boolean = true,
+    ): Harness {
         val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
-        return Harness(scope)
+        return Harness(scope, store, headless, granted)
+    }
+
+    /** What a previous process left: opted in, home saved, possibly a last place. */
+    private fun enrolledStore(place: AlarmPlace? = null) = MemoryAlarmEnrollmentStore().apply {
+        update { AlarmEnrollment(reporting = true, home = home, lastPlace = place) }
     }
 
     private fun authorization(session: HestiaSession, installation: List<String>?): HestiaDeviceAuthorization {
@@ -290,10 +380,14 @@ class HestiaAlarmPresenceTest {
         return HestiaDeviceAuthorization.decode(session, body, budgetReadAdvertised = true)
     }
 
-    private inner class Harness(scope: CoroutineScope) {
+    private inner class Harness(
+        scope: CoroutineScope,
+        val store: MemoryAlarmEnrollmentStore = MemoryAlarmEnrollmentStore(),
+        headless: suspend () -> AlarmReporterCredential? = { null },
+        granted: Boolean = true,
+    ) {
         val requests = mutableListOf<HestiaRequest>()
         val statuses = ArrayDeque<Int>()
-        val store = MemoryAlarmEnrollmentStore()
         val geofence = FakeGeofence()
         val scheduler = FakeScheduler()
         val coordinator = AlarmPresenceCoordinator(
@@ -311,6 +405,8 @@ class HestiaAlarmPresenceTest {
                 )
             }),
             scope = scope,
+            headlessCredential = headless,
+            locationGranted = { granted },
         )
 
         fun arm() {
@@ -337,7 +433,9 @@ class HestiaAlarmPresenceTest {
     private class FakeScheduler : AlarmRefreshScheduler {
         var ensured = 0
         var cancelled = 0
+        var delivered = 0
         override fun ensure() { ensured++ }
         override fun cancel() { cancelled++ }
+        override fun deliverSoon() { delivered++ }
     }
 }

@@ -3,8 +3,13 @@ package ie.klatt.vesta
 import android.annotation.SuppressLint
 import android.content.Context
 import androidx.work.Configuration
+import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequest
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
@@ -14,10 +19,22 @@ import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+
+private val alarmNetwork: Constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
 internal fun alarmRefreshRequest(): PeriodicWorkRequest =
-    PeriodicWorkRequestBuilder<AlarmPresenceRefreshWorker>(AlarmPresenceRefreshHours, TimeUnit.HOURS).build()
+    PeriodicWorkRequestBuilder<AlarmPresenceRefreshWorker>(AlarmPresenceRefreshHours, TimeUnit.HOURS)
+        .setConstraints(alarmNetwork)
+        .build()
+
+/** The worker reads the latest stored place when it runs, so a replaced request never sends an older one. */
+internal fun alarmDeliveryRequest(): OneTimeWorkRequest =
+    OneTimeWorkRequestBuilder<AlarmPresenceRefreshWorker>()
+        .setConstraints(alarmNetwork)
+        .build()
 
 internal class WorkAlarmRefreshScheduler(private val context: Context) : AlarmRefreshScheduler {
     override fun ensure() {
@@ -30,6 +47,11 @@ internal class WorkAlarmRefreshScheduler(private val context: Context) : AlarmRe
 
     override fun cancel() {
         manager().cancelUniqueWork(UNIQUE_WORK)
+        manager().cancelUniqueWork(DELIVERY_WORK)
+    }
+
+    override fun deliverSoon() {
+        manager().enqueueUniqueWork(DELIVERY_WORK, ExistingWorkPolicy.REPLACE, alarmDeliveryRequest())
     }
 
     private fun manager(): WorkManager = try {
@@ -41,6 +63,7 @@ internal class WorkAlarmRefreshScheduler(private val context: Context) : AlarmRe
 
     private companion object {
         const val UNIQUE_WORK = "alarm-presence-refresh"
+        const val DELIVERY_WORK = "alarm-presence-delivery"
     }
 }
 
@@ -50,7 +73,8 @@ class AlarmPresenceRefreshWorker(
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val app = applicationContext as? VestaApplication ?: return Result.success()
-        app.alarm.refreshFromWorker()
+        // The coordinator's state is confined to the main thread, like the receiver and the UI.
+        withContext(Dispatchers.Main.immediate) { app.alarm.refreshFromWorker() }
         return Result.success()
     }
 }

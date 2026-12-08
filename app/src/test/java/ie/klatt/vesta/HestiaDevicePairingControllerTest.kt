@@ -188,6 +188,45 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
+    fun aFreshPairAsksForPresenceOnlyWhenTheAccountMayReportIt() = runTest {
+        for (presence in listOf(true, false)) {
+            val permissions = if (presence) listOf(ReceiptAdd, HestiaPresenceReportPermission) else listOf(ReceiptAdd)
+            val fixture = Fixture(
+                backgroundScope,
+                capabilitiesReply = {
+                    HestiaResponse(200, """
+                        {"user":"$Actor","installation_permissions":${(if (presence) listOf(HestiaPresenceReportPermission) else emptyList()).toJsonArray()},
+                          "own_budget":{"permissions":${listOf(ReceiptAdd).toJsonArray()},"can_use_receipts":true,"can_view":false},
+                          "delegated_receipts":null}
+                    """.trimIndent())
+                },
+                exchange = { exchangeReply(permissions = permissions) },
+            )
+            fixture.bindReady()
+            assertEquals(presence, fixture.current.canReportPresence)
+            assertNull(fixture.controller.presenceCredential())
+            fixture.controller.pair()
+            fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired }
+            val exchange = fixture.posts.single()
+            val expected = if (presence) """{"device_name":"Vesta Android","presence_opt_in":true}""" else
+                """{"device_name":"Vesta Android"}"""
+            assertEquals(Json.parseToJsonElement(expected), Json.parseToJsonElement(exchange.body!!))
+            assertEquals(if (presence) HestiaAlarmPresenceContract else HestiaDelegatedBudgetContract, exchange.contractVersion)
+            assertTrue(fixture.controller.hasPairedDevice())
+            assertEquals(presence, fixture.controller.presenceCredential() != null)
+
+            var cleared = 0
+            fixture.controller.onEnrollmentCleared = { cleared++ }
+            fixture.controller.unpair()
+            fixture.await { it.canPair }
+            assertEquals(1, cleared)
+            assertNull(fixture.controller.presenceCredential())
+            fixture.controller.bind(null)
+            assertEquals(2, cleared)
+        }
+    }
+
+    @Test
     fun redirectAndTransportLossStayVisibleAndNeverRepeatTheMint() = runTest {
         for (redirect in listOf(true, false)) {
             val fixture = Fixture(backgroundScope, exchange = {
