@@ -30,4 +30,5 @@
     <string name="hestia_budget_forbidden_message">Aðeins stjórnandi getur skoðað fjárhagsáætlun heimilisins.</string>
     <string name="hestia_budget_shared_read_only">Þú skoðar sameiginlega fjárhagsáætlun (aðeins lesaðgangur)</string>
     <string name="hestia_budget_pair_again">Til að sjá sameiginlegu fjárhagsáætlunina skaltu aftengja þetta tæki og para það aftur í Stillingum.</string>
+    <string name="hestia_budget_pair_device">Til að sjá sameiginlegu fjárhagsáætlunina skaltu para þetta tæki í Stillingum.</string>
 </resources>

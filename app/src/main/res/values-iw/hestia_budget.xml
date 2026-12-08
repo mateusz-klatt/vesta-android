@@ -30,4 +30,5 @@
     <string name="hestia_budget_forbidden_message">רק מנהל יכול לצפות בתקציב משק הבית.</string>
     <string name="hestia_budget_shared_read_only">צפייה בתקציב משותף (לקריאה בלבד)</string>
     <string name="hestia_budget_pair_again">כדי לראות את התקציב המשותף, בטל את הצימוד של המכשיר הזה וקשר אותו שוב בהגדרות.</string>
+    <string name="hestia_budget_pair_device">כדי לראות את התקציב המשותף, קשר את המכשיר הזה בהגדרות.</string>
 </resources>

@@ -322,9 +322,10 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
     }
 
     /**
-     * Reads `budget_delegated_read` at 0.87.0. A transport failure or an unreadable payload selects the
-     * legacy contract before capabilities are queried. A readable payload keeps 0.87.0 and only the flag
-     * follows the body, including an older shape that leaves the flag off.
+     * Reads `budget_delegated_read` at 0.87.0. A transport failure, a non-200, an unreadable body, or a
+     * 200 missing a required field selects the legacy contract before capabilities are queried. A payload
+     * that has those fields keeps 0.87.0 and only the flag follows the body, including an older shape
+     * that leaves the flag off.
      */
     private suspend fun negotiateDelegatedBudget(
         session: HestiaSession,
@@ -358,8 +359,8 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
         } catch (_: HestiaDeviceRequestFailure) {
             return DelegatedBudgetNegotiation(enabled = false, contract = null)
         }
-        val authContract = advertised["auth_contract"].unquoted()?.intOrNull ?: return negotiated(false)
-        val names = advertised["features"].stringSet() ?: return negotiated(false)
+        val authContract = advertised["auth_contract"].unquoted()?.intOrNull ?: return legacyContract()
+        val names = advertised["features"].stringSet() ?: return legacyContract()
         if (authContract < 2 || !names.containsAll(ModernFeatures) || "budget_native_read" !in names) {
             return negotiated(false)
         }
@@ -368,6 +369,8 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
 
     private fun negotiated(enabled: Boolean) =
         DelegatedBudgetNegotiation(enabled = enabled, contract = HestiaDelegatedBudgetContract)
+
+    private fun legacyContract() = DelegatedBudgetNegotiation(enabled = false, contract = null)
 
     private data class DelegatedBudgetNegotiation(val enabled: Boolean, val contract: String?)
 

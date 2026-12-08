@@ -30,4 +30,5 @@
     <string name="hestia_budget_forbidden_message">Somente um administrador pode ver o orçamento da casa.</string>
     <string name="hestia_budget_shared_read_only">Visualizando um orçamento compartilhado (somente leitura)</string>
     <string name="hestia_budget_pair_again">Para ver o orçamento compartilhado, desemparelhe este dispositivo e emparelhe-o novamente em Ajustes.</string>
+    <string name="hestia_budget_pair_device">Para ver o orçamento compartilhado, emparelhe este dispositivo em Ajustes.</string>
 </resources>

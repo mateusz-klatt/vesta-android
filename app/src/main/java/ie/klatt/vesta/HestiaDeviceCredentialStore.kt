@@ -119,7 +119,7 @@ internal enum class HestiaDeviceCredentialSave {
     Saved, AlreadyInstalled, DifferentCredential, Unavailable,
 }
 
-internal class HestiaDeviceCredentialStore(
+internal open class HestiaDeviceCredentialStore(
     noBackupDirectory: File,
     private val keys: HestiaDeviceCredentialKeys,
 ) {
@@ -128,7 +128,7 @@ internal class HestiaDeviceCredentialStore(
     private val file = File(noBackupDirectory, "hestia-device-credential.v1")
     private val staging = File(noBackupDirectory, "hestia-device-credential.v1.tmp")
 
-    suspend fun read(origin: HestiaOrigin, actor: String): HestiaDeviceCredentialRead =
+    open suspend fun read(origin: HestiaOrigin, actor: String): HestiaDeviceCredentialRead =
         storageOperation(HestiaDeviceCredentialRead.Unavailable) {
             val stored = readRecord()
             if (stored is HestiaDeviceCredentialRead.Found && (stored.credential.origin != origin ||

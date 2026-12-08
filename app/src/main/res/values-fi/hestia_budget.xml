@@ -30,4 +30,5 @@
     <string name="hestia_budget_forbidden_message">Vain ylläpitäjä voi nähdä kotitalouden budjetin.</string>
     <string name="hestia_budget_shared_read_only">Katselet jaettua budjettia (vain luku)</string>
     <string name="hestia_budget_pair_again">Jos haluat nähdä jaetun budjetin, poista tämän laitteen laitepari ja muodosta se uudelleen Asetuksissa.</string>
+    <string name="hestia_budget_pair_device">Jos haluat nähdä jaetun budjetin, muodosta laitepari tälle laitteelle Asetuksissa.</string>
 </resources>

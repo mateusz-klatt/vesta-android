@@ -30,4 +30,5 @@
     <string name="hestia_budget_forbidden_message">Ni msimamizi pekee anayeweza kuona bajeti ya kaya.</string>
     <string name="hestia_budget_shared_read_only">Unatazama bajeti iliyoshirikiwa (kusoma tu)</string>
     <string name="hestia_budget_pair_again">Ili kuona bajeti iliyoshirikiwa, ondoa uoanishaji wa kifaa hiki kisha kioanishe tena katika Mipangilio.</string>
+    <string name="hestia_budget_pair_device">Ili kuona bajeti iliyoshirikiwa, oanisha kifaa hiki katika Mipangilio.</string>
 </resources>

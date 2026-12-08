@@ -30,4 +30,5 @@
     <string name="hestia_budget_forbidden_message">Alleen een beheerder kan het huishoudbudget bekijken.</string>
     <string name="hestia_budget_shared_read_only">U bekijkt een gedeeld budget (alleen-lezen)</string>
     <string name="hestia_budget_pair_again">Ontkoppel dit apparaat en koppel het opnieuw in Instellingen om het gedeelde budget te zien.</string>
+    <string name="hestia_budget_pair_device">Koppel dit apparaat in Instellingen om het gedeelde budget te zien.</string>
 </resources>

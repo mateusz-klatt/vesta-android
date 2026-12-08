@@ -263,9 +263,9 @@ internal class HestiaBudgetStore(
     }
 
     /**
-     * Session, the full resolved budget access, and the installed credential. A feature probe that
-     * leaves those alone must not close Budget; any real change, including losing `budget.edit`,
-     * drops the sheet instead of rebinding it.
+     * Session, the full resolved budget access, and the installed credential, including its bearer.
+     * A probe that leaves those alone must not close Budget. A new bearer in the same slot closes
+     * it, as does losing `budget.edit`. The sheet is dropped rather than rebound.
      */
     private fun isCurrent(opened: Active): Boolean {
         if (active !== opened) return false
@@ -274,6 +274,7 @@ internal class HestiaBudgetStore(
         return latest.sessionId == opened.access.sessionId &&
             latest.credential.tokenId == opened.access.credential.tokenId &&
             latest.credential.ownerKey == opened.access.credential.ownerKey &&
+            latest.credential.token == opened.access.credential.token &&
             latest.authorization.resolvedBudgetAccess() == opened.resolved &&
             budget.canViewReceiptLinks == opened.apiAccess.canViewReceiptLinks
     }

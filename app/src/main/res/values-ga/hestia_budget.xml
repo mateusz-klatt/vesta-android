@@ -30,4 +30,5 @@
     <string name="hestia_budget_forbidden_message">Ní féidir ach le riarthóir buiséad an teaghlaigh a fheiceáil.</string>
     <string name="hestia_budget_shared_read_only">Ag féachaint ar bhuiséad comhroinnte (léamh amháin)</string>
     <string name="hestia_budget_pair_again">Chun an buiséad comhroinnte a fheiceáil, díphéireáil an gléas seo agus péireáil arís é i Socruithe.</string>
+    <string name="hestia_budget_pair_device">Chun an buiséad comhroinnte a fheiceáil, péireáil an gléas seo i Socruithe.</string>
 </resources>

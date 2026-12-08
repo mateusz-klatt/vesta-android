@@ -303,7 +303,10 @@ internal fun HestiaConnectionScreen(
                     is HestiaConnectionPage.Home -> {
                         if (pairing?.budgetNeedsPairing == true) {
                             Text(
-                                stringResource(R.string.hestia_budget_pair_again),
+                                stringResource(
+                                    if (pairing.budgetNeedsUnpair) R.string.hestia_budget_pair_again
+                                    else R.string.hestia_budget_pair_device
+                                ),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodyMedium,
                             )

@@ -30,4 +30,5 @@
     <string name="hestia_budget_forbidden_message">Hanya admin yang dapat melihat anggaran rumah tangga.</string>
     <string name="hestia_budget_shared_read_only">Melihat anggaran bersama (hanya baca)</string>
     <string name="hestia_budget_pair_again">Untuk melihat anggaran bersama, batalkan pemasangan perangkat ini, lalu pasangkan lagi di Pengaturan.</string>
+    <string name="hestia_budget_pair_device">Untuk melihat anggaran bersama, pasangkan perangkat ini di Pengaturan.</string>
 </resources>

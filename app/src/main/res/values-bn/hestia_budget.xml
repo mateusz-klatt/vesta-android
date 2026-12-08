@@ -30,4 +30,5 @@
     <string name="hestia_budget_forbidden_message">শুধু প্রশাসক বাড়ির বাজেট দেখতে পারেন।</string>
     <string name="hestia_budget_shared_read_only">একটি শেয়ার করা বাজেট দেখছেন (শুধু পড়ার জন্য)</string>
     <string name="hestia_budget_pair_again">শেয়ার করা বাজেট দেখতে সেটিংসে এই ডিভাইসটির পেয়ার খুলে আবার পেয়ার করুন।</string>
+    <string name="hestia_budget_pair_device">শেয়ার করা বাজেট দেখতে সেটিংসে এই ডিভাইসটি পেয়ার করুন।</string>
 </resources>

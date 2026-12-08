@@ -30,4 +30,5 @@
     <string name="hestia_budget_forbidden_message">Μόνο ένας διαχειριστής μπορεί να δει τον προϋπολογισμό του νοικοκυριού.</string>
     <string name="hestia_budget_shared_read_only">Βλέπετε έναν κοινόχρηστο προϋπολογισμό (μόνο για ανάγνωση)</string>
     <string name="hestia_budget_pair_again">Για να δείτε τον κοινόχρηστο προϋπολογισμό, καταργήστε τη ζευγοποίηση αυτής της συσκευής και ζευγοποιήστε την ξανά στις Ρυθμίσεις.</string>
+    <string name="hestia_budget_pair_device">Για να δείτε τον κοινόχρηστο προϋπολογισμό, ζευγοποιήστε αυτήν τη συσκευή στις Ρυθμίσεις.</string>
 </resources>

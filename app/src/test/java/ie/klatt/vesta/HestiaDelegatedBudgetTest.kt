@@ -1,5 +1,6 @@
 package ie.klatt.vesta
 
+import java.io.File
 import java.time.YearMonth
 import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
@@ -198,6 +199,7 @@ class HestiaDelegatedBudgetTest {
         }
         pairing.bind(DelegateSession)
         val narrow = pairing.state.first { !it.isChecking && it.budgetNeedsPairing && it.ui != null }
+        assertTrue(narrow.budgetNeedsUnpair)
         assertEquals(HestiaDevicePairingStatus.Paired, narrow.ui?.status)
         assertFalse(narrow.canPair)
         assertFalse(narrow.ui?.canPairAgain == true)
@@ -267,6 +269,7 @@ class HestiaDelegatedBudgetTest {
         pairing.bind(DelegateSession)
         val state = pairing.state.first { !it.isChecking && it.canPair }
         assertTrue(state.budgetNeedsPairing)
+        assertFalse(state.budgetNeedsUnpair)
         assertEquals(true, state.ui?.budgetOnly)
         assertEquals(HestiaDevicePairingStatus.NotPaired, state.ui?.status)
         assertEquals(0, requests.count { it.path == ExchangePath })
@@ -426,6 +429,55 @@ class HestiaDelegatedBudgetTest {
     }
 
     @Test
+    fun aHeldCredentialReadKeepsAnOpenOwnerBudgetAndAMonthLoadSucceeds() = runTest {
+        val release = CompletableDeferred<Unit>()
+        val vault = GatedCredentialStore(folder.newFolder())
+        assertTrue(vault.save(credential(ownerDeviceToken(), OwnerSession)))
+        val pairing = pairing(backgroundScope, mutableListOf(), vault) { request ->
+            when (request.path) {
+                FeaturesPath -> HestiaResponse(200, featureDocument(delegated = false))
+                CapabilitiesPath -> HestiaResponse(200, ownerBudget())
+                else -> error("Unexpected ${request.path}")
+            }
+        }
+        pairing.bind(OwnerSession)
+        pairing.state.first { it.canReadNativeBudget && !it.isChecking }
+        val months = mutableListOf<HestiaRequest>()
+        val store = budgetStore(backgroundScope, months) { pairing.nativeBudgetAccess() }
+        store.open()
+        store.ui.first { it?.content is HestiaBudgetContent.Loaded }
+        vault.hold(release)
+        pairing.refresh()
+        vault.entered.await()
+        store.bind()
+        assertTrue(store.hasCurrentScope())
+        assertNotNull(pairing.nativeBudgetAccess())
+        assertTrue(store.ui.value?.content is HestiaBudgetContent.Loaded)
+        store.previousMonth()
+        store.ui.first {
+            (it?.content as? HestiaBudgetContent.Loaded)?.monthly?.period == YearMonth.parse("2030-06")
+        }
+        assertEquals("2030-06", months.last { it.path.endsWith("monthly-budget") }.query["period"])
+        assertTrue(store.hasCurrentScope())
+        release.complete(Unit)
+        pairing.state.first { !it.isChecking && it.canReadNativeBudget }
+        store.bind()
+        assertTrue(store.hasCurrentScope())
+        val loaded = store.ui.value?.content as HestiaBudgetContent.Loaded
+        assertEquals(YearMonth.parse("2030-06"), loaded.monthly.period)
+    }
+
+    @Test
+    fun aSameSlotBearerRotationClosesBudget() = runTest {
+        val opened = ownerPairedAccess(listOf(BudgetView, "budget.edit"))
+        val rotated = ownerPairedAccess(listOf(BudgetView, "budget.edit"), token = "hdt1.${"r".repeat(40)}")
+        assertEquals(opened.credential.tokenId, rotated.credential.tokenId)
+        assertEquals(opened.credential.ownerKey, rotated.credential.ownerKey)
+        assertFalse(opened.credential.token == rotated.credential.token)
+        assertCloses(opened) { rotated }
+    }
+
+    @Test
     fun anOwnerLosingBudgetEditClosesBudgetWithoutChangingTheCredential() = runTest {
         val opened = ownerPairedAccess(listOf(BudgetView, "budget.edit"))
         val viewOnly = ownerPairedAccess(listOf(BudgetView))
@@ -443,6 +495,48 @@ class HestiaDelegatedBudgetTest {
             when (request.path) {
                 FeaturesPath -> if (request.contractVersion == HestiaDelegatedBudgetContract) {
                     HestiaResponse(500)
+                } else {
+                    HestiaResponse(200, featureDocument(delegated = false))
+                }
+                CapabilitiesPath -> {
+                    assertNull(request.contractVersion)
+                    HestiaResponse(200, receiptsOnly())
+                }
+                ExchangePath -> if (request.contractVersion == null) {
+                    HestiaResponse(200, deviceToken(scope = "receipts", permissions = listOf("budget.receipts.add")))
+                } else {
+                    HestiaResponse(200, deviceToken(permissions = listOf(BudgetView, "budget.receipts.add")))
+                }
+                HestiaDeviceSelfRevokePath -> HestiaResponse(200, """{"ok":true}""")
+                else -> error("Unexpected ${request.path}")
+            }
+        }
+        pairing.bind(DelegateSession)
+        pairing.state.first { it.canPair && !it.isChecking }
+        assertFalse(pairing.state.value.canReadNativeBudget)
+        pairing.pair()
+        pairing.state.first { !it.isChecking && it.ui?.let { ui -> ui.status == HestiaDevicePairingStatus.Paired && !ui.isBusy } == true }
+        val saved = vault.read(Origin, Delegate) as HestiaDeviceCredentialRead.Found
+        assertEquals(HestiaDeviceScope.Receipts, saved.credential.scope)
+        assertFalse(BudgetView in saved.credential.issuedPermissions)
+        assertFalse(pairing.state.value.canReadNativeBudget)
+        assertEquals(0, requests.count { it.path == HestiaDeviceSelfRevokePath })
+        assertNull(requests.single { it.path == ExchangePath }.contractVersion)
+        assertNull(requests.single { it.path == CapabilitiesPath }.contractVersion)
+        assertEquals(
+            listOf(null, HestiaDelegatedBudgetContract),
+            requests.filter { it.path == FeaturesPath }.map { it.contractVersion },
+        )
+    }
+
+    @Test
+    fun aMalformedDelegatedProbeInstallsALegacyReceiptToken() = runTest {
+        val requests = mutableListOf<HestiaRequest>()
+        val vault = credentialStore()
+        val pairing = pairing(backgroundScope, requests, vault) { request ->
+            when (request.path) {
+                FeaturesPath -> if (request.contractVersion == HestiaDelegatedBudgetContract) {
+                    HestiaResponse(200, """{"auth_contract":"nope"}""")
                 } else {
                     HestiaResponse(200, featureDocument(delegated = false))
                 }
@@ -572,6 +666,24 @@ class HestiaDelegatedBudgetTest {
         return authorization
     }
 
+    private class GatedCredentialStore(directory: File) : HestiaDeviceCredentialStore(directory, FixtureKeys()) {
+        val entered = CompletableDeferred<Unit>()
+        private var release: CompletableDeferred<Unit>? = null
+
+        fun hold(release: CompletableDeferred<Unit>) {
+            this.release = release
+        }
+
+        override suspend fun read(origin: HestiaOrigin, actor: String): HestiaDeviceCredentialRead {
+            release?.let { waiting ->
+                release = null
+                entered.complete(Unit)
+                waiting.await()
+            }
+            return super.read(origin, actor)
+        }
+    }
+
     private fun credentialStore() = HestiaDeviceCredentialStore(folder.newFolder(), FixtureKeys())
 
     private class FixtureKeys : HestiaDeviceCredentialKeys {
@@ -643,7 +755,10 @@ class HestiaDelegatedBudgetTest {
              "delegated_receipts":null}
         """.trim()
 
-        fun ownerPairedAccess(permissions: List<String>): HestiaPairedDeviceAccess {
+        fun ownerPairedAccess(
+            permissions: List<String>,
+            token: String = "hdt1.${"o".repeat(40)}",
+        ): HestiaPairedDeviceAccess {
             val authorization = HestiaDeviceAuthorization.decode(
                 OwnerSession,
                 json(ownerBudget(permissions)),
@@ -651,7 +766,7 @@ class HestiaDelegatedBudgetTest {
                 budgetDelegatedRead = false,
             )
             return HestiaPairedDeviceAccess(
-                credential(ownerDeviceToken(), OwnerSession),
+                credential(ownerDeviceToken(token), OwnerSession),
                 authorization,
                 generation = 1,
                 sessionId = 4,
@@ -671,8 +786,8 @@ class HestiaDelegatedBudgetTest {
              "owner_key":"$ownerKey","issued_permissions":${permissions.toJson()},"expires_at":"2099-01-03T00:00:00Z"}
         """.trim()
 
-        fun ownerDeviceToken() = deviceToken(
-            token = "hdt1.${"o".repeat(40)}",
+        fun ownerDeviceToken(token: String = "hdt1.${"o".repeat(40)}") = deviceToken(
+            token = token,
             tokenId = "owner-slot",
             permissions = listOf(BudgetView),
             actor = Owner,

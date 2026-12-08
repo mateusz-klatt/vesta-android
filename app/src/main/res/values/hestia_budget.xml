@@ -30,4 +30,5 @@
     <string name="hestia_budget_forbidden_message">Only an admin can view the household budget.</string>
     <string name="hestia_budget_shared_read_only">Viewing a shared budget (read-only)</string>
     <string name="hestia_budget_pair_again">To see the shared budget, unpair this device and pair it again in Settings.</string>
+    <string name="hestia_budget_pair_device">To see the shared budget, pair this device in Settings.</string>
 </resources>

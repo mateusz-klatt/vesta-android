@@ -487,20 +487,32 @@ class HestiaDeviceExchangeApiTest {
 
     @Test
     fun delegatedBudgetProbeFailuresLeaveTheFlagOffAndANonObjectIsInvalid() = runTest {
-        assertFalse(probeDelegated(secondFeatures = { throw HestiaDeviceRequestFailure(503) }).canReadBudget)
-        assertFalse(probeDelegated(secondFeatures = { HestiaResponse(200, "not-json") }).canReadBudget)
-        assertFalse(probeDelegated(secondFeatures = {
+        val thrown = probeDelegated(secondFeatures = { throw HestiaDeviceRequestFailure(503) })
+        assertFalse(thrown.canReadBudget)
+        assertNull(thrown.exchangeContract)
+        val unreadable = probeDelegated(secondFeatures = { HestiaResponse(200, "not-json") })
+        assertFalse(unreadable.canReadBudget)
+        assertNull(unreadable.exchangeContract)
+        val olderShape = probeDelegated(secondFeatures = {
             HestiaResponse(200, """{"auth_contract":1,"features":["capabilities","device_exchange","budget_native_read"]}""")
-        }).canReadBudget)
-        assertFalse(probeDelegated(secondFeatures = {
+        })
+        assertFalse(olderShape.canReadBudget)
+        assertEquals(HestiaDelegatedBudgetContract, olderShape.exchangeContract)
+        val missingFeatures = probeDelegated(secondFeatures = {
             HestiaResponse(200, """{"auth_contract":2}""")
-        }).canReadBudget)
-        assertFalse(probeDelegated(secondFeatures = {
+        })
+        assertFalse(missingFeatures.canReadBudget)
+        assertNull(missingFeatures.exchangeContract)
+        val missingNativeRead = probeDelegated(secondFeatures = {
             HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange"],"budget_delegated_read":true}""")
-        }).canReadBudget)
-        assertFalse(probeDelegated(secondFeatures = {
+        })
+        assertFalse(missingNativeRead.canReadBudget)
+        assertEquals(HestiaDelegatedBudgetContract, missingNativeRead.exchangeContract)
+        val flagOff = probeDelegated(secondFeatures = {
             HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"budget_delegated_read":false}""")
-        }).canReadBudget)
+        })
+        assertFalse(flagOff.canReadBudget)
+        assertEquals(HestiaDelegatedBudgetContract, flagOff.exchangeContract)
 
         val invalid = HestiaDeviceExchangeApi(HestiaTransport { request ->
             when {
