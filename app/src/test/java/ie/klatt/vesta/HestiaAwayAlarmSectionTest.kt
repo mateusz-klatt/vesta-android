@@ -1,6 +1,10 @@
 package ie.klatt.vesta
 
+import android.Manifest
+import android.app.Application
 import androidx.compose.material3.MaterialTheme
+import androidx.test.core.app.ApplicationProvider
+import org.robolectric.Shadows.shadowOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -54,6 +58,26 @@ class HestiaAwayAlarmSectionTest {
         }
         compose.onNodeWithText("pair it again", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Pair this phone", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun withLocationAllowedHomeCanBeSetAndADenialPointsToSettings() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(app).grantPermissions(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_BACKGROUND_LOCATION,
+        )
+        val coordinator = coordinator()
+        show(coordinator)
+        compose.runOnIdle { coordinator.onAccess(allowed = true, credential = null, paired = false) }
+        compose.onNodeWithText("Report when I’m away").performClick()
+        compose.onNodeWithText("Set home here").performClick()
+        compose.onNodeWithText("Current location is unavailable. Try again in a moment.").assertIsDisplayed()
+        compose.runOnIdle { coordinator.onBackgroundResult(false) }
+        compose.onNodeWithText("Location access is off", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Location settings").performClick()
+        compose.onNodeWithText("Report when I’m away").performClick()
+        compose.onNodeWithText("Set home here").assertDoesNotExist()
     }
 
     private fun show(coordinator: AlarmPresenceCoordinator) {

@@ -1,0 +1,61 @@
+package ie.klatt.vesta
+
+import android.content.Intent
+import androidx.test.core.app.ApplicationProvider
+import androidx.work.ListenableWorker
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.testing.TestListenableWorkerBuilder
+import androidx.work.testing.WorkManagerTestInitHelper
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [37], application = VestaApplication::class)
+class AlarmPlatformTest {
+    private val app: VestaApplication get() = ApplicationProvider.getApplicationContext()
+
+    @Before
+    fun setUp() {
+        WorkManagerTestInitHelper.initializeTestWorkManager(app)
+    }
+
+    @Test
+    fun theSchedulerKeepsOnePeriodicRefreshAndReplacesAPendingDelivery() {
+        val scheduler = WorkAlarmRefreshScheduler(app)
+        scheduler.ensure()
+        scheduler.ensure()
+        scheduler.deliverSoon()
+        scheduler.deliverSoon()
+        val manager = WorkManager.getInstance(app)
+        assertEquals(1, manager.getWorkInfosForUniqueWork("alarm-presence-refresh").get().size)
+        val deliveries = manager.getWorkInfosForUniqueWork("alarm-presence-delivery").get()
+        assertEquals(1, deliveries.count { !it.state.isFinished })
+        scheduler.cancel()
+        assertTrue(manager.getWorkInfosForUniqueWork("alarm-presence-refresh").get().all { it.state == WorkInfo.State.CANCELLED })
+        assertTrue(manager.getWorkInfosForUniqueWork("alarm-presence-delivery").get().all { it.state.isFinished })
+    }
+
+    @Test
+    fun theWorkerRunsTheRefreshAndSucceedsWithoutAnEnrollment() {
+        val worker = TestListenableWorkerBuilder<AlarmPresenceRefreshWorker>(app).build()
+        assertEquals(ListenableWorker.Result.success(), runBlocking { worker.doWork() })
+        assertEquals(AlarmEnrollment(), AlarmHomeVault.open(app).read())
+    }
+
+    @Test
+    fun aGeofenceIntentWithoutAnEventIsIgnoredAndPlayCallsNeverThrow() {
+        AlarmGeofenceReceiver().onReceive(app, Intent(app, AlarmGeofenceReceiver::class.java))
+        val geofence = PlayAlarmGeofence(app)
+        geofence.replace(checkNotNull(AlarmHome.of(10.0, 20.0)))
+        geofence.clear()
+        app.alarm.onPlace(AlarmPlace.Home)
+        assertEquals(AlarmEnrollment(), AlarmHomeVault.open(app).read())
+    }
+}

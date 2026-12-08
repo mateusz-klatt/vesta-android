@@ -27,7 +27,9 @@ internal interface AlarmHomeCipher {
 }
 
 /** AES-GCM via Android Keystore. A failure leaves the home unset rather than writing it in the clear. */
-internal class KeystoreAlarmHomeCipher : AlarmHomeCipher {
+internal class KeystoreAlarmHomeCipher(
+    private val key: () -> SecretKey = ::androidKeystoreAlarmHomeKey,
+) : AlarmHomeCipher {
     override fun encrypt(plain: ByteArray): ByteArray {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key())
@@ -53,24 +55,25 @@ internal class KeystoreAlarmHomeCipher : AlarmHomeCipher {
         }
     }
 
-    private fun key(): SecretKey {
-        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (store.getKey(ALIAS, null) as? SecretKey)?.let { return it }
-        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
-        generator.init(
-            KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256)
-                .build(),
-        )
-        return generator.generateKey()
-    }
-
     private companion object {
-        const val ALIAS = "vesta-alarm-home"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
     }
+}
+
+private const val AlarmHomeKeyAlias = "vesta-alarm-home"
+
+private fun androidKeystoreAlarmHomeKey(): SecretKey {
+    val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+    (store.getKey(AlarmHomeKeyAlias, null) as? SecretKey)?.let { return it }
+    val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+    generator.init(
+        KeyGenParameterSpec.Builder(AlarmHomeKeyAlias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .build(),
+    )
+    return generator.generateKey()
 }
 
 internal fun encodeAlarmEnrollment(enrollment: AlarmEnrollment): String = buildJsonObject {
