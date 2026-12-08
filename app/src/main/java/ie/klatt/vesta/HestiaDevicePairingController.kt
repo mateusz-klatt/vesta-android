@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 internal enum class HestiaDevicePairingProblem { Storage, Occupied, ExchangeUncertain, RequestRejected }
@@ -44,6 +46,10 @@ internal data class HestiaDevicePairingState(
     val budgetNeedsPairing: Boolean = false,
     /** The bound token must be removed before a fresh pair. False when the slot is empty. */
     val budgetNeedsUnpair: Boolean = false,
+    /** `presence.report` on this account. An older server leaves this false and the alarm section hidden. */
+    val canReportPresence: Boolean = false,
+    /** [canReportPresence] comes from a resolved capability check rather than the empty default. */
+    val presenceKnown: Boolean = false,
 )
 
 internal class HestiaPairedDeviceAccess(
@@ -65,7 +71,20 @@ internal class HestiaDevicePairingController(
     private val deviceName: String = "Vesta Android",
     /** Evidence-detail cooldowns for the 0.82.0 read and its 0.74.0 fallback; they outlive the Receipts screen but not the binding. */
     val evidenceDetailCooldown: HestiaReceiptEvidenceDetailCooldown = HestiaReceiptEvidenceDetailCooldown(),
+    /**
+     * The persisted "Report when I'm away" intent. A token carrying presence.report enrolls this device
+     * in the household quorum, so the opt-in is requested only while the person wants to report.
+     */
+    private val presenceIntent: () -> Boolean = { false },
 ) {
+    /** The server revoked this device's token; the device-only home goes, the opt-in intent stays. */
+    var onUnpaired: () -> Unit = {}
+    /** An explicit sign-out or server change clears every away-alarm trace, the intent included. */
+    var onSignedOut: () -> Unit = {}
+
+    /** Revocations still owed to hestia, keyed by bearer; the flag also clears the stored credential. */
+    private val pendingRevokes = linkedMapOf<String, Pair<HestiaDeviceCredential, Boolean>>()
+    private val revoking = Mutex()
     private val mutableState = MutableStateFlow(HestiaDevicePairingState())
     val state = mutableState.asStateFlow()
 
@@ -82,8 +101,148 @@ internal class HestiaDevicePairingController(
         evidenceDetailCooldown.clear()
         binding = session?.let { Binding(it, ++generation) }
         mutableState.value = HestiaDevicePairingState()
+        // Losing the session (a 401, or expiry) is not a sign-out: the device token stays valid on its own,
+        // and with it the away-alarm intent, home and reports. Only [signOut] clears them.
         refresh()
         return true
+    }
+
+    /** Device token that was issued with presence.report, if one is installed for this session. */
+    fun presenceCredential(): AlarmReporterCredential? {
+        val credential = binding?.ownedCredential ?: return null
+        if (HestiaPresenceReportPermission !in credential.issuedPermissions) return null
+        return AlarmReporterCredential(
+            credential.origin,
+            credential.token,
+            alarmAccountKey(credential.origin, credential.actor),
+        )
+    }
+
+    fun hasPairedDevice(): Boolean = binding?.ownedCredential != null
+
+    /**
+     * Explicit sign-out or server change, before the session is unbound. Hestia's logout revokes only the
+     * session, and expiry does not unenroll a device, so a token carrying presence.report is revoked here
+     * the way Unpair revokes it; otherwise it would keep this device in the household quorum, unreporting.
+     */
+    fun signOut() {
+        val bound = binding?.ownedCredential
+        onSignedOut()
+        scope.launch {
+            // No credential may be loaded (a session 401 then Change server, a failed first probe, or a sign-out
+            // before the first read), so the stored slot is read too: it is this device's token either way.
+            val credential = bound ?: (store.readInstalled() as? HestiaDeviceCredentialRead.Found)?.credential
+            if (credential == null || HestiaPresenceReportPermission !in credential.issuedPermissions) return@launch
+            queueRevoke(credential, clearStored = true)
+            drainRevokes()
+        }
+    }
+
+    /**
+     * A different account signed in on this phone while another account's presence token still holds the slot
+     * (left behind by a session 401). That token would keep this device enrolled for its owner, unreporting, so
+     * it is revoked with its own bearer and the slot freed, as iOS does on a different-user login.
+     */
+    private suspend fun revokeForeignPresence(current: Binding) {
+        val stored = (store.readInstalled() as? HestiaDeviceCredentialRead.Found)?.credential ?: return
+        if (stored.origin == current.session.origin && stored.actor == current.session.user) return
+        if (HestiaPresenceReportPermission !in stored.issuedPermissions) return
+        queueRevoke(stored, clearStored = true)
+        drainRevokes()
+    }
+
+    /** Retries revocations that failed earlier, for example on the next foreground. */
+    fun retryPendingRevokes() {
+        if (pendingRevokes.isNotEmpty()) scope.launch { drainRevokes() }
+    }
+
+    private fun queueRevoke(credential: HestiaDeviceCredential, clearStored: Boolean) {
+        val earlier = pendingRevokes[credential.token]?.second == true
+        pendingRevokes[credential.token] = credential to (clearStored || earlier)
+    }
+
+    private suspend fun drainRevokes() = withContext(NonCancellable) {
+        revoking.withLock {
+            for ((token, entry) in pendingRevokes.toList()) {
+                val (credential, clearStored) = entry
+                try {
+                    api.revoke(credential)
+                } catch (_: HestiaFailure) {
+                    continue
+                } catch (_: HestiaDeviceRequestFailure) {
+                    continue
+                }
+                pendingRevokes.remove(token)
+                if (clearStored) store.clearIfCurrent(credential)
+            }
+        }
+    }
+
+    /** [alarmAccountKey] of the bound session, so away-alarm state never crosses accounts. */
+    fun accountKey(): String? = binding?.session?.let { alarmAccountKey(it.origin, it.user) }
+
+    /**
+     * Rotates the bound token with `prior_token`. Rotation keeps presence.report only while the intent
+     * is on and the token already carries it; otherwise hestia drops it and unenrolls this device.
+     * @return true once the rotated token is installed.
+     */
+    suspend fun rotatePresence(): Boolean {
+        val current = binding ?: return false
+        val credential = current.ownedCredential ?: return false
+        val authorization = current.authorization ?: return false
+        if (mutableState.value.isChecking || !mutations.add(current.key)) return false
+        publish(current)
+        try {
+            val keep = presenceIntent() && HestiaPresenceReportPermission in credential.issuedPermissions
+            return rotate(current, authorization, credential, keep)
+        } finally {
+            mutations.remove(current.key)
+            if (binding === current) publish(current) else if (binding?.key == current.key) refresh()
+        }
+    }
+
+    /**
+     * Exchanges [credential] as `prior_token`. Hestia retires the old bearer either way, so a replacement
+     * this device cannot keep (sign-out meanwhile, or a failed save) is revoked rather than left enrolled.
+     */
+    private suspend fun rotate(
+        current: Binding,
+        authorization: HestiaDeviceAuthorization,
+        credential: HestiaDeviceCredential,
+        keep: Boolean,
+    ): Boolean = withContext(NonCancellable) {
+        // Uncancellable from the request to the settlement: hestia retires the old bearer as soon as it answers,
+        // so a sign-out meanwhile must still see the replacement either installed or revoked.
+        val result = try {
+            api.exchange(authorization, deviceName, credential, presenceOptIn = keep) { binding === current }
+        } catch (_: HestiaDeviceRequestFailure) {
+            return@withContext false
+        } catch (_: HestiaFailure) {
+            return@withContext false
+        }
+        val rotated = when (result) {
+            is HestiaDeviceExchangeResult.Issued -> result.credential
+            is HestiaDeviceExchangeResult.Superseded -> return@withContext revokeStranded(result.credential)
+            is HestiaDeviceExchangeResult.RejectedIssuance -> return@withContext revokeStranded(result.credential)
+        }
+        // Compare-and-swap, so a credential another path installed meanwhile is never overwritten.
+        if (binding === current && store.replaceIfCurrent(credential, rotated)) {
+            current.ownedCredential = rotated
+            true
+        } else {
+            revokeStranded(rotated)
+        }
+    }
+
+    /**
+     * Expiry does not unenroll a device, so a replacement nobody can use is revoked now, and a failed revoke
+     * stays queued for [retryPendingRevokes].
+     * @return false: the rotation did not leave this device with a usable token.
+     */
+    private suspend fun revokeStranded(credential: HestiaDeviceCredential): Boolean {
+        queueRevoke(credential, clearStored = false)
+        drainRevokes()
+        return false
     }
 
     fun refresh(onUnavailable: (() -> Unit)? = null, onVerified: (() -> Unit)? = null) {
@@ -98,9 +257,14 @@ internal class HestiaDevicePairingController(
         // completed refresh leaves alone. A resolved-access change is published before the read.
         val keepBudget = mutableState.value.canReadNativeBudget &&
             current.authorization != null && current.ownedCredential != null
+        val keepPresence = mutableState.value.canReportPresence
         current.generation = ++generation
         if (!keepBudget) current.authorization = null
-        mutableState.value = HestiaDevicePairingState(isChecking = true, canReadNativeBudget = keepBudget)
+        mutableState.value = HestiaDevicePairingState(
+            isChecking = true,
+            canReadNativeBudget = keepBudget,
+            canReportPresence = keepPresence,
+        )
         probe = scope.launch {
             var legacy = false
             var denial: HestiaDevicePairingDenial? = null
@@ -247,6 +411,7 @@ internal class HestiaDevicePairingController(
                         current.problem = HestiaDevicePairingProblem.Storage
                     } else {
                         evidenceDetailCooldown.clear()
+                        onUnpaired()
                         restore(current)
                     }
                 }
@@ -260,7 +425,10 @@ internal class HestiaDevicePairingController(
         lease: HestiaPairingAttemptLease,
     ) {
         val result = try {
-            api.exchange(authorization, deviceName) { binding === current }
+            // Only an opted-in person's device joins the quorum: a silent enrolled device makes its person
+            // unknown and blocks auto-arm. The intent survives unpair, so this pair includes it.
+            val optIn = presenceIntent() && authorization.canReportPresence
+            api.exchange(authorization, deviceName, presenceOptIn = optIn) { binding === current }
         } catch (failure: HestiaDeviceRequestFailure) {
             when (failure.status) {
                 // Only Hestia's exact limit refusal is known to precede the insert. Any other status may
@@ -287,7 +455,17 @@ internal class HestiaDevicePairingController(
         }
         withContext(NonCancellable) {
             when (result) {
-                is HestiaDeviceExchangeResult.Issued -> install(current, result.credential, lease)
+                is HestiaDeviceExchangeResult.Issued -> {
+                    install(current, result.credential, lease)
+                    // The person may have opted out while the exchange was in flight: settle with the current
+                    // intent, so a token they no longer want does not keep this device in the quorum.
+                    val installed = current.ownedCredential
+                    if (binding === current && installed != null && !presenceIntent() &&
+                        HestiaPresenceReportPermission in installed.issuedPermissions
+                    ) {
+                        rotate(current, authorization, installed, keep = false)
+                    }
+                }
                 is HestiaDeviceExchangeResult.RejectedIssuance -> {
                     current.problem = HestiaDevicePairingProblem.RequestRejected
                     settleUnused(result.credential, lease)
@@ -385,7 +563,10 @@ internal class HestiaDevicePairingController(
             } else {
                 HestiaDevicePairingProblem.Occupied
             }
-            HestiaDeviceCredentialRead.Missing -> store.availability().problem()
+            HestiaDeviceCredentialRead.Missing -> {
+                revokeForeignPresence(current)
+                store.availability().problem()
+            }
             HestiaDeviceCredentialRead.Corrupt, HestiaDeviceCredentialRead.Unavailable ->
                 HestiaDevicePairingProblem.Storage
         }
@@ -462,6 +643,8 @@ internal class HestiaDevicePairingController(
             deviceLimit = current.deviceLimit.takeUnless { paired },
             budgetNeedsPairing = needsPairing,
             budgetNeedsUnpair = needsPairing && paired,
+            canReportPresence = authorization.canReportPresence,
+            presenceKnown = true,
         )
     }
 

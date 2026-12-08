@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_section_title">Alarm neprítomnosti</string>
+    <string name="hestia_alarm_report_away">Hlásiť, keď som preč</string>
+    <string name="hestia_alarm_report_summary">Tento telefón hlási len to, či ste doma alebo preč. Poloha domova zostáva v tomto zariadení.</string>
+    <string name="hestia_alarm_set_home">Nastaviť domov sem</string>
+    <string name="hestia_alarm_home_saved">Domov je uložený v tomto telefóne</string>
+    <string name="hestia_alarm_fine_rationale">Vesta používa vašu polohu, aby spoznala, kedy odchádzate z domova a kedy sa vraciate. Súradnice zostávajú v tomto telefóne.</string>
+    <string name="hestia_alarm_background_rationale">Povoľte polohu stále, aby Vesta mohla aktualizovať doma alebo preč aj pri zatvorenej aplikácii. Android sa na to pýta osobitne. Súradnice sa neodosielajú.</string>
+    <string name="hestia_alarm_continue">Pokračovať</string>
+    <string name="hestia_alarm_not_now">Teraz nie</string>
+    <string name="hestia_alarm_permission_denied">Prístup k polohe je vypnutý, takže tento telefón nemôže hlásiť, či ste doma.</string>
+    <string name="hestia_alarm_open_settings">Nastavenia polohy</string>
+    <string name="hestia_alarm_pair_to_report">Spárujte tento telefón, aby mohol hlásiť prítomnosť.</string>
+    <string name="hestia_alarm_repair_to_report">Zrušte párovanie a telefón znova spárujte, aby mohol hlásiť prítomnosť.</string>
+    <string name="hestia_alarm_home_unavailable">Aktuálna poloha nie je dostupná. Skúste to o chvíľu znova.</string>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_section_title">Báo vắng nhà</string>
+    <string name="hestia_alarm_report_away">Báo khi tôi vắng nhà</string>
+    <string name="hestia_alarm_report_summary">Điện thoại này chỉ báo bạn đang ở nhà hay vắng nhà. Vị trí nhà ở trên thiết bị này.</string>
+    <string name="hestia_alarm_set_home">Đặt nhà tại đây</string>
+    <string name="hestia_alarm_home_saved">Nhà đã được lưu trên điện thoại này</string>
+    <string name="hestia_alarm_fine_rationale">Vesta dùng vị trí của bạn để biết khi bạn rời nhà và khi bạn về. Tọa độ ở trên điện thoại này.</string>
+    <string name="hestia_alarm_background_rationale">Cho phép vị trí mọi lúc để Vesta cập nhật ở nhà hoặc vắng nhà cả khi ứng dụng đã đóng. Android hỏi việc này riêng. Tọa độ của bạn không được gửi đi.</string>
+    <string name="hestia_alarm_continue">Tiếp tục</string>
+    <string name="hestia_alarm_not_now">Để sau</string>
+    <string name="hestia_alarm_permission_denied">Quyền vị trí đang tắt, nên điện thoại này không thể báo bạn có ở nhà hay không.</string>
+    <string name="hestia_alarm_open_settings">Cài đặt vị trí</string>
+    <string name="hestia_alarm_pair_to_report">Ghép đôi điện thoại này để nó có thể báo sự hiện diện.</string>
+    <string name="hestia_alarm_repair_to_report">Hủy ghép đôi rồi ghép đôi lại điện thoại này để nó có thể báo sự hiện diện.</string>
+    <string name="hestia_alarm_home_unavailable">Không lấy được vị trí hiện tại. Hãy thử lại sau một lát.</string>
+</resources>

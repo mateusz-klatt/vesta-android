@@ -102,6 +102,36 @@ class HestiaDeviceExchangeApiTest {
     }
 
     @Test
+    fun presenceOptInUsesTheAlarmContractAndALegacyExchangeOmitsTheField() = runTest {
+        val requests = mutableListOf<HestiaRequest>()
+        val api = HestiaDeviceExchangeApi(HestiaTransport { request ->
+            requests += request
+            HestiaResponse(200, exchangeReply().toString())
+        })
+        val capabilities = jsonObject(capabilities().body)
+        val modern = HestiaDeviceAuthorization.decode(
+            session, capabilities, budgetReadAdvertised = true, budgetDelegatedRead = true,
+        )
+        assertFalse(modern.canReportPresence)
+        api.exchange(modern, "Fixture Android", presenceOptIn = true, isCurrent = current)
+        assertEquals(HestiaAlarmPresenceContract, requests.single().contractVersion)
+        assertEquals(
+            Json.parseToJsonElement("""{"device_name":"Fixture Android","presence_opt_in":true}"""),
+            Json.parseToJsonElement(checkNotNull(requests.single().body)),
+        )
+        requests.clear()
+        val legacy = HestiaDeviceAuthorization.decode(
+            session, capabilities, budgetReadAdvertised = true, budgetDelegatedRead = false, exchangeContract = null,
+        )
+        api.exchange(legacy, "Fixture Android", presenceOptIn = true, isCurrent = current)
+        assertNull(requests.single().contractVersion)
+        assertEquals(
+            Json.parseToJsonElement("""{"device_name":"Fixture Android"}"""),
+            Json.parseToJsonElement(checkNotNull(requests.single().body)),
+        )
+    }
+
+    @Test
     fun missingFeaturesStopBeforeTheAuthenticatedCapabilityQuery() = runTest {
         val responses = (listOf(401, 403, 404, 405, 501).map(::HestiaResponse)) + listOf(
             HestiaResponse(200, """{"auth_contract":1,"features":["capabilities","device_exchange"]}"""),
@@ -230,7 +260,7 @@ class HestiaDeviceExchangeApiTest {
         foreignCredentials.forEach { prior ->
             assertEquals(
                 HestiaFailureKind.Unauthorized,
-                fails<HestiaFailure> { api.exchange(authorization, "Fixture Android", prior, current) }.kind,
+                fails<HestiaFailure> { api.exchange(authorization, "Fixture Android", prior, isCurrent = current) }.kind,
             )
         }
         assertEquals(3, transport.requests.size)
@@ -238,10 +268,10 @@ class HestiaDeviceExchangeApiTest {
         repeat(2) {
             assertEquals(
                 HestiaFailureKind.InvalidResponse,
-                fails<HestiaFailure> { api.exchange(authorization, "Fixture Android", prior, current) }.kind,
+                fails<HestiaFailure> { api.exchange(authorization, "Fixture Android", prior, isCurrent = current) }.kind,
             )
         }
-        val valid = api.exchange(authorization, "Fixture Android", prior, current) as HestiaDeviceExchangeResult.Issued
+        val valid = api.exchange(authorization, "Fixture Android", prior, isCurrent = current) as HestiaDeviceExchangeResult.Issued
         assertEquals(prior.tokenId, valid.credential.tokenId)
         assertFalse(prior.token == valid.credential.token)
         assertEquals(

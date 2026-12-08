@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_section_title">不在アラーム</string>
+    <string name="hestia_alarm_report_away">留守のときに知らせる</string>
+    <string name="hestia_alarm_report_summary">この電話が知らせるのは、在宅か不在かだけです。家の位置はこの端末に残ります。</string>
+    <string name="hestia_alarm_set_home">ここを家に設定</string>
+    <string name="hestia_alarm_home_saved">家はこの電話に保存されました</string>
+    <string name="hestia_alarm_fine_rationale">Vesta は、家を出たときと戻ったときに気づくため位置情報を使います。座標はこの電話に残ります。</string>
+    <string name="hestia_alarm_background_rationale">アプリを閉じている間も在宅か不在かを更新できるよう、位置情報を常に許可してください。Android はこれを別に尋ねます。座標は送信されません。</string>
+    <string name="hestia_alarm_continue">続ける</string>
+    <string name="hestia_alarm_not_now">今はしない</string>
+    <string name="hestia_alarm_permission_denied">位置情報へのアクセスがオフのため、この電話は在宅かどうかを知らせられません。</string>
+    <string name="hestia_alarm_open_settings">位置情報の設定</string>
+    <string name="hestia_alarm_pair_to_report">在宅状況を知らせられるよう、この電話をペアリングしてください。</string>
+    <string name="hestia_alarm_repair_to_report">この電話のペアリングを解除してから、もう一度ペアリングすると在宅状況を知らせられます。</string>
+    <string name="hestia_alarm_home_unavailable">現在地を取得できません。しばらくしてからもう一度お試しください。</string>
+</resources>

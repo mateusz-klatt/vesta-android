@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_section_title">Alarmă de absență</string>
+    <string name="hestia_alarm_report_away">Raportează când sunt plecat</string>
+    <string name="hestia_alarm_report_summary">Acest telefon raportează doar dacă ești acasă sau plecat. Locația casei rămâne pe acest dispozitiv.</string>
+    <string name="hestia_alarm_set_home">Setează casa aici</string>
+    <string name="hestia_alarm_home_saved">Casa este salvată pe acest telefon</string>
+    <string name="hestia_alarm_fine_rationale">Vesta folosește locația ca să observe când pleci de acasă și când te întorci. Coordonatele rămân pe acest telefon.</string>
+    <string name="hestia_alarm_background_rationale">Permite locația tot timpul, ca Vesta să actualizeze acasă sau plecat și cu aplicația închisă. Android cere asta separat. Coordonatele nu sunt trimise.</string>
+    <string name="hestia_alarm_continue">Continuă</string>
+    <string name="hestia_alarm_not_now">Nu acum</string>
+    <string name="hestia_alarm_permission_denied">Accesul la locație este oprit, așa că acest telefon nu poate raporta dacă ești acasă.</string>
+    <string name="hestia_alarm_open_settings">Setări de locație</string>
+    <string name="hestia_alarm_pair_to_report">Asociază acest telefon ca să poată raporta prezența.</string>
+    <string name="hestia_alarm_repair_to_report">Dezasociază acest telefon și asociază-l din nou ca să poată raporta prezența.</string>
+    <string name="hestia_alarm_home_unavailable">Locația curentă nu este disponibilă. Încearcă din nou peste un moment.</string>
+</resources>

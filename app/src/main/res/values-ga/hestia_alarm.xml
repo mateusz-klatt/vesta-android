@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_section_title">Aláram asláithreachta</string>
+    <string name="hestia_alarm_report_away">Tuairiscigh nuair a bhím as láthair</string>
+    <string name="hestia_alarm_report_summary">Ní thuairiscíonn an fón seo ach an bhfuil tú sa bhaile nó as láthair. Fanann suíomh an bhaile ar an ngléas seo.</string>
+    <string name="hestia_alarm_set_home">Socraigh an baile anseo</string>
+    <string name="hestia_alarm_home_saved">Tá an baile sábháilte ar an bhfón seo</string>
+    <string name="hestia_alarm_fine_rationale">Úsáideann Vesta do shuíomh chun a thabhairt faoi deara nuair a fhágann tú an baile agus nuair a fhilleann tú. Fanann na comhordanáidí ar an bhfón seo.</string>
+    <string name="hestia_alarm_background_rationale">Ceadaigh suíomh an t-am ar fad ionas gur féidir le Vesta baile nó as láthair a nuashonrú agus an aip dúnta. Iarrann Android é seo ar leithligh. Ní sheoltar do chomhordanáidí.</string>
+    <string name="hestia_alarm_continue">Lean ar aghaidh</string>
+    <string name="hestia_alarm_not_now">Ní anois</string>
+    <string name="hestia_alarm_permission_denied">Tá rochtain ar shuíomh múchta, mar sin ní féidir leis an bhfón seo a thuairisciú an bhfuil tú sa bhaile.</string>
+    <string name="hestia_alarm_open_settings">Socruithe suímh</string>
+    <string name="hestia_alarm_pair_to_report">Péireáil an fón seo ionas gur féidir leis láithreacht a thuairisciú.</string>
+    <string name="hestia_alarm_repair_to_report">Díphéireáil an fón seo agus péireáil arís é ionas gur féidir leis láithreacht a thuairisciú.</string>
+    <string name="hestia_alarm_home_unavailable">Níl an suíomh reatha ar fáil. Bain triail eile as ar ball.</string>
+</resources>

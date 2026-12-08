@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_section_title">Alarme de ausência</string>
+    <string name="hestia_alarm_report_away">Avisar quando eu estiver fora</string>
+    <string name="hestia_alarm_report_summary">Este telefone informa apenas se você está em casa ou fora. A localização da sua casa fica neste aparelho.</string>
+    <string name="hestia_alarm_set_home">Definir a casa aqui</string>
+    <string name="hestia_alarm_home_saved">A casa está salva neste telefone</string>
+    <string name="hestia_alarm_fine_rationale">O Vesta usa sua localização para perceber quando você sai de casa e quando volta. As coordenadas ficam neste telefone.</string>
+    <string name="hestia_alarm_background_rationale">Permita a localização o tempo todo para o Vesta atualizar casa ou fora com o app fechado. O Android pede isso separadamente. Suas coordenadas não são enviadas.</string>
+    <string name="hestia_alarm_continue">Continuar</string>
+    <string name="hestia_alarm_not_now">Agora não</string>
+    <string name="hestia_alarm_permission_denied">O acesso à localização está desligado, então este telefone não pode informar se você está em casa.</string>
+    <string name="hestia_alarm_open_settings">Configurações de localização</string>
+    <string name="hestia_alarm_pair_to_report">Pareie este telefone para que ele possa informar a presença.</string>
+    <string name="hestia_alarm_repair_to_report">Despareie este telefone e pareie de novo para que ele possa informar a presença.</string>
+    <string name="hestia_alarm_home_unavailable">A localização atual não está disponível. Tente de novo em instantes.</string>
+</resources>

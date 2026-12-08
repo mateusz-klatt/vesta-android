@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_section_title">Frånvarolarm</string>
+    <string name="hestia_alarm_report_away">Rapportera när jag är borta</string>
+    <string name="hestia_alarm_report_summary">Den här telefonen rapporterar bara om du är hemma eller borta. Hemmets plats stannar på den här enheten.</string>
+    <string name="hestia_alarm_set_home">Ange hemma här</string>
+    <string name="hestia_alarm_home_saved">Hemmet är sparat på den här telefonen</string>
+    <string name="hestia_alarm_fine_rationale">Vesta använder din plats för att märka när du lämnar hemmet och när du kommer tillbaka. Koordinaterna stannar på den här telefonen.</string>
+    <string name="hestia_alarm_background_rationale">Tillåt plats hela tiden så att Vesta kan uppdatera hemma eller borta när appen är stängd. Android frågar separat. Dina koordinater skickas inte.</string>
+    <string name="hestia_alarm_continue">Fortsätt</string>
+    <string name="hestia_alarm_not_now">Inte nu</string>
+    <string name="hestia_alarm_permission_denied">Platsåtkomst är av, så den här telefonen kan inte rapportera om du är hemma.</string>
+    <string name="hestia_alarm_open_settings">Platsinställningar</string>
+    <string name="hestia_alarm_pair_to_report">Parkoppla den här telefonen så att den kan rapportera närvaro.</string>
+    <string name="hestia_alarm_repair_to_report">Ta bort parkopplingen och parkoppla telefonen igen så att den kan rapportera närvaro.</string>
+    <string name="hestia_alarm_home_unavailable">Aktuell plats är inte tillgänglig. Försök igen om en stund.</string>
+</resources>

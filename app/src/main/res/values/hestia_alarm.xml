@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_section_title">Away alarm</string>
+    <string name="hestia_alarm_report_away">Report when I’m away</string>
+    <string name="hestia_alarm_report_summary">This phone reports only whether you are home or away. Your home location stays on this device.</string>
+    <string name="hestia_alarm_set_home">Set home here</string>
+    <string name="hestia_alarm_home_saved">Home is saved on this phone</string>
+    <string name="hestia_alarm_fine_rationale">Vesta uses your location to notice when you leave home and when you return. The coordinates stay on this phone.</string>
+    <string name="hestia_alarm_background_rationale">Allow location all the time so Vesta can update home or away while the app is closed. Android asks for this separately. Your coordinates are not sent.</string>
+    <string name="hestia_alarm_continue">Continue</string>
+    <string name="hestia_alarm_not_now">Not now</string>
+    <string name="hestia_alarm_permission_denied">Location access is off, so this phone cannot report whether you are home.</string>
+    <string name="hestia_alarm_open_settings">Location settings</string>
+    <string name="hestia_alarm_pair_to_report">Pair this phone so it can report presence.</string>
+    <string name="hestia_alarm_repair_to_report">Unpair this phone and pair it again so it can report presence.</string>
+    <string name="hestia_alarm_home_unavailable">Current location is unavailable. Try again in a moment.</string>
+</resources>

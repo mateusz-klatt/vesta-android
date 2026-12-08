@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_section_title">Nebuvimo signalas</string>
+    <string name="hestia_alarm_report_away">Pranešti, kai manęs nėra</string>
+    <string name="hestia_alarm_report_summary">Šis telefonas praneša tik tai, ar esate namie, ar išvykę. Namų vieta lieka šiame įrenginyje.</string>
+    <string name="hestia_alarm_set_home">Nustatyti namus čia</string>
+    <string name="hestia_alarm_home_saved">Namai išsaugoti šiame telefone</string>
+    <string name="hestia_alarm_fine_rationale">Vesta naudoja jūsų vietą, kad pastebėtų, kada išeinate iš namų ir kada grįžtate. Koordinatės lieka šiame telefone.</string>
+    <string name="hestia_alarm_background_rationale">Leiskite vietą visada, kad Vesta galėtų atnaujinti namie arba išvykę net uždarius programą. Android to prašo atskirai. Jūsų koordinatės nesiunčiamos.</string>
+    <string name="hestia_alarm_continue">Tęsti</string>
+    <string name="hestia_alarm_not_now">Ne dabar</string>
+    <string name="hestia_alarm_permission_denied">Prieiga prie vietos išjungta, todėl šis telefonas negali pranešti, ar esate namie.</string>
+    <string name="hestia_alarm_open_settings">Vietos nustatymai</string>
+    <string name="hestia_alarm_pair_to_report">Susiekite šį telefoną, kad jis galėtų pranešti apie buvimą.</string>
+    <string name="hestia_alarm_repair_to_report">Atsiekite šį telefoną ir susiekite iš naujo, kad jis galėtų pranešti apie buvimą.</string>
+    <string name="hestia_alarm_home_unavailable">Dabartinė vieta nepasiekiama. Netrukus bandykite dar kartą.</string>
+</resources>

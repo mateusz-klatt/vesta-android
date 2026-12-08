@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_section_title">هشدار نبودن در خانه</string>
+    <string name="hestia_alarm_report_away">وقتی نیستم گزارش بده</string>
+    <string name="hestia_alarm_report_summary">این تلفن فقط می‌گوید در خانه هستید یا بیرون. مکان خانه روی همین دستگاه می‌ماند.</string>
+    <string name="hestia_alarm_set_home">خانه را اینجا تنظیم کن</string>
+    <string name="hestia_alarm_home_saved">خانه روی این تلفن ذخیره شد</string>
+    <string name="hestia_alarm_fine_rationale">Vesta از مکان شما استفاده می‌کند تا بفهمد کی از خانه می‌روید و کی برمی‌گردید. مختصات روی همین تلفن می‌ماند.</string>
+    <string name="hestia_alarm_background_rationale">مکان را همیشه مجاز کنید تا Vesta حتی با بسته بودن برنامه خانه یا بیرون را به‌روز کند. اندروید این را جدا می‌پرسد. مختصات فرستاده نمی‌شود.</string>
+    <string name="hestia_alarm_continue">ادامه</string>
+    <string name="hestia_alarm_not_now">حالا نه</string>
+    <string name="hestia_alarm_permission_denied">دسترسی به مکان خاموش است، پس این تلفن نمی‌تواند بگوید در خانه هستید یا نه.</string>
+    <string name="hestia_alarm_open_settings">تنظیمات مکان</string>
+    <string name="hestia_alarm_pair_to_report">این تلفن را جفت کنید تا بتواند حضور را گزارش کند.</string>
+    <string name="hestia_alarm_repair_to_report">جفت‌سازی این تلفن را بردارید و دوباره جفت کنید تا بتواند حضور را گزارش کند.</string>
+    <string name="hestia_alarm_home_unavailable">مکان فعلی در دسترس نیست. لحظه‌ای دیگر دوباره تلاش کنید.</string>
+</resources>

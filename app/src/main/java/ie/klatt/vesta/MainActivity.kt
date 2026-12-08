@@ -64,6 +64,11 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 
 class MainActivity : ComponentActivity() {
+    override fun onStart() {
+        super.onStart()
+        hestia.onAppForeground()
+    }
+
     private val scan: ReceiptScanViewModel by viewModels(
         extrasProducer = ::receiptStateCreationExtras,
         factoryProducer = { SavedStateViewModelFactory() },
@@ -72,14 +77,20 @@ class MainActivity : ComponentActivity() {
         viewModelFactory {
             initializer {
                 val context = checkNotNull(this[APPLICATION_KEY])
-                HestiaConnectionViewModel(installationSessions = HestiaInstallationSessionStore(context)) { scope, api ->
-                    HestiaDevicePairingController(
-                        scope,
-                        HestiaDeviceCredentialStore(context),
-                        FileHestiaDevicePairingAttemptStore(context),
-                        api,
-                    )
-                }
+                val presence = (context.applicationContext as? AlarmPresenceHost)?.alarm
+                HestiaConnectionViewModel(
+                    installationSessions = HestiaInstallationSessionStore(context),
+                    pairingFactory = { scope, api ->
+                        HestiaDevicePairingController(
+                            scope,
+                            HestiaDeviceCredentialStore(context),
+                            FileHestiaDevicePairingAttemptStore(context),
+                            api,
+                            presenceIntent = { presence?.reportingIntent == true },
+                        )
+                    },
+                    alarmPresence = presence,
+                )
             }
         }
     }

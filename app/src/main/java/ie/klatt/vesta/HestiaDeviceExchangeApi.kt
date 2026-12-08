@@ -46,6 +46,8 @@ internal class HestiaDeviceAuthorization private constructor(
     private val budgetDelegatedRead: Boolean,
     /** Null when the optional 0.87.0 probe failed and this authorization must use the legacy contract. */
     internal val exchangeContract: String?,
+    /** Installation grant for away-alarm reports. Absent on an older server, which hides the section. */
+    internal val canReportPresence: Boolean,
 ) {
     val canAddReceipt: Boolean get() = ReceiptAdd in ownReceiptGrants || ReceiptAdd in delegatedReceiptGrants
 
@@ -158,6 +160,8 @@ internal class HestiaDeviceAuthorization private constructor(
             val delegatedPermissions = delegated?.requireStringSet("permissions").orEmpty()
             val delegatedBudgetPermissions = delegatedBudget?.requireStringSet("permissions").orEmpty()
             val delegatedBudgetCanUseReceipts = delegatedBudget?.requireBoolean("can_use_receipts") == true
+            val canReportPresence = capabilities["installation_permissions"].stringSet()
+                ?.contains(HestiaPresenceReportPermission) == true
             val ownReceiptGrants = if (own?.requireBoolean("can_use_receipts") == true) {
                 ownPermissions.intersect(ReceiptPermissionNames)
             } else {
@@ -184,6 +188,7 @@ internal class HestiaDeviceAuthorization private constructor(
                 budgetReadAdvertised = budgetReadAdvertised,
                 budgetDelegatedRead = budgetDelegatedRead,
                 exchangeContract = exchangeContract,
+                canReportPresence = canReportPresence,
             )
         }
     }
@@ -255,6 +260,7 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
         authorization: HestiaDeviceAuthorization,
         deviceName: String,
         prior: HestiaDeviceCredential? = null,
+        presenceOptIn: Boolean = false,
         isCurrent: (HestiaSession) -> Boolean,
     ): HestiaDeviceExchangeResult {
         val session = authorization.session
@@ -267,9 +273,13 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
         }
         require(deviceName.isNotBlank() && deviceName.codePointCount(0, deviceName.length) <= 64 &&
             deviceName.none(Char::isISOControl)) { "Invalid device name" }
+        // presence_opt_in is rejected below 0.90.0, and omitting it on a later rotation withdraws the grant.
+        // A legacy exchange (no negotiated contract) must not send the field. Rotation cannot add it later.
+        val optIn = presenceOptIn && authorization.exchangeContract != null
         val body = buildJsonObject {
             put("device_name", deviceName)
             prior?.let { put("prior_token", it.token) }
+            if (optIn) put("presence_opt_in", true)
         }.toString()
         val response = transport.execute(
             HestiaRequest(
@@ -278,7 +288,7 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
                 HestiaDeviceExchangePath,
                 session.installationBearer(),
                 body,
-                contractVersion = authorization.exchangeContract,
+                contractVersion = if (optIn) HestiaAlarmPresenceContract else authorization.exchangeContract,
             ),
         )
         currentCoroutineContext().ensureActive()

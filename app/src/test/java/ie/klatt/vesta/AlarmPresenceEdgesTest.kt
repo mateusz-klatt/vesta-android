@@ -1,0 +1,191 @@
+package ie.klatt.vesta
+
+import java.io.File
+import javax.crypto.KeyGenerator
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class AlarmPresenceEdgesTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example"))
+    private val credential = AlarmReporterCredential(origin, "hdt1.synthetic-device-token")
+    private val home = checkNotNull(AlarmHome.of(10.0, 20.0))
+
+    @Test
+    fun theHomeCipherRoundTripsAndRejectsTamperedOrForeignRecords() {
+        val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val cipher = KeystoreAlarmHomeCipher { key }
+        val plain = "synthetic".encodeToByteArray()
+        val sealed = cipher.encrypt(plain)
+        assertArrayEquals(plain, cipher.decrypt(sealed))
+        assertNull(cipher.decrypt(byteArrayOf(1)))
+        assertNull(cipher.decrypt(byteArrayOf(40, 1, 2)))
+        assertNull(cipher.decrypt(sealed.copyOf().also { it[it.size - 1] = (it.last() + 1).toByte() }))
+        val other = KeystoreAlarmHomeCipher { KeyGenerator.getInstance("AES").apply { init(256) }.generateKey() }
+        assertNull(other.decrypt(sealed))
+    }
+
+    @Test
+    fun aVaultThatCannotEncryptOrWriteKeepsNoPlaintextAndReadsEmpty() {
+        val directory = folder.newFolder()
+        val failing = AlarmHomeVault(
+            File(directory, "home"),
+            File(directory, "home.tmp"),
+            object : AlarmHomeCipher {
+                override fun encrypt(plain: ByteArray): ByteArray = error("keystore unavailable")
+                override fun decrypt(sealed: ByteArray): ByteArray? = null
+            },
+        )
+        assertFalse(failing.update { AlarmEnrollment(reporting = true, home = home) })
+        assertEquals(AlarmEnrollment(), failing.read())
+        assertTrue(directory.listFiles().orEmpty().isEmpty())
+
+        val blocked = File(directory, "blocked").apply { mkdirs() }
+        val unwritable = AlarmHomeVault(
+            File(blocked, "home"),
+            blocked,
+            KeystoreAlarmHomeCipher { KeyGenerator.getInstance("AES").apply { init(256) }.generateKey() },
+        )
+        assertFalse(unwritable.update { AlarmEnrollment(reporting = true) })
+        assertEquals(AlarmEnrollment(), unwritable.read())
+    }
+
+    @Test
+    fun theVaultDecryptsOnceAndAClearDeletesTheRecordEvenWithoutAKeystore() {
+        val directory = folder.newFolder()
+        val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        var decrypts = 0
+        var encryptFails = false
+        val real = KeystoreAlarmHomeCipher { key }
+        val counting = object : AlarmHomeCipher {
+            override fun encrypt(plain: ByteArray): ByteArray =
+                if (encryptFails) error("keystore unavailable") else real.encrypt(plain)
+            override fun decrypt(sealed: ByteArray): ByteArray? = real.decrypt(sealed).also { decrypts++ }
+        }
+        val file = File(directory, "home")
+        AlarmHomeVault(file, File(directory, "home.tmp"), counting)
+            .update { AlarmEnrollment(reporting = true, home = home) }
+        val vault = AlarmHomeVault(file, File(directory, "home.tmp"), counting)
+        repeat(3) { assertEquals(home, vault.read().home) }
+        assertEquals(1, decrypts)
+        vault.update { it.copy(lastPlace = AlarmPlace.Away) }
+        assertEquals(AlarmPlace.Away, vault.read().lastPlace)
+        assertEquals(1, decrypts)
+
+        encryptFails = true
+        vault.update { AlarmEnrollment() }
+        assertFalse(file.exists())
+        assertEquals(AlarmEnrollment(), vault.read())
+        assertEquals(AlarmEnrollment(), AlarmHomeVault(file, File(directory, "home.tmp"), counting).read())
+    }
+
+    @Test
+    fun malformedEnrollmentRecordsDecodeAsNothing() {
+        assertNull(decodeAlarmEnrollment("not-json"))
+        assertNull(decodeAlarmEnrollment("[]"))
+        assertNull(decodeAlarmEnrollment("""{"reporting":"yes"}"""))
+        assertNull(decodeAlarmEnrollment("""{"reporting":true,"latitude":1}"""))
+        assertNull(decodeAlarmEnrollment("""{"reporting":true,"latitude":"1","longitude":2}"""))
+        assertEquals(AlarmEnrollment(reporting = true), decodeAlarmEnrollment("""{"reporting":true,"last":7}"""))
+        assertNull(AlarmHome.of(Double.NaN, 0.0))
+        assertNull(AlarmHome.of(91.0, 0.0))
+        assertNull(AlarmHome.of(0.0, 181.0))
+        assertEquals(home.hashCode(), checkNotNull(AlarmHome.of(10.0, 20.0)).hashCode())
+        assertFalse(home.equals("AlarmHome"))
+    }
+
+    @Test
+    fun presenceRepliesThatAreNotARecordAreRejectedAndFailuresRetry() = runTest {
+        assertNull(decodeAlarmPresence("x".repeat(40_000)))
+        assertNull(decodeAlarmPresence("[]"))
+        assertNull(decodeAlarmPresence("""{"ok":false,"state":"home"}"""))
+        assertNull(decodeAlarmPresence("""{"ok":true,"state":"home","device_id":"d","reported_at":"1","effective_armed":true}"""))
+        assertNull(decodeAlarmPresence("""{"ok":true,"state":"home","device_id":"d","reported_at":1,"effective_armed":"true"}"""))
+        assertNull(decodeAlarmPresence("""{"ok":true,"state":"home","device_id":"d","reported_at":1e999,"effective_armed":true}"""))
+
+        val outcomes = mapOf(
+            200 to AlarmReportResult.Rejected,
+            401 to AlarmReportResult.Rejected,
+            410 to AlarmReportResult.Unavailable,
+            429 to AlarmReportResult.Retry,
+        )
+        outcomes.forEach { (status, expected) ->
+            val api = HestiaAlarmPresenceApi(HestiaTransport { HestiaResponse(status, """{"ok":true}""") })
+            assertEquals(expected, api.report(credential, AlarmPlace.Away) { true })
+        }
+        val down = HestiaAlarmPresenceApi(HestiaTransport { throw HestiaFailure(HestiaFailureKind.Network) })
+        assertEquals(AlarmReportResult.Retry, down.report(credential, AlarmPlace.Away) { true })
+        val broken = HestiaAlarmPresenceApi(HestiaTransport { error("synthetic transport fault") })
+        assertEquals(AlarmReportResult.Retry, broken.report(credential, AlarmPlace.Away) { true })
+        val degraded = HestiaAlarmPresenceApi(HestiaTransport {
+            HestiaResponse(200, """{"ok":true,"state":"travelling"}""")
+        })
+        assertEquals(AlarmReportResult.Degraded, degraded.report(credential, AlarmPlace.Home) { true })
+    }
+
+    @Test
+    fun permissionPhasesFollowEachAnswerAndRevocationStopsMonitoring() = runTest {
+        val store = MemoryAlarmEnrollmentStore()
+        var cleared = 0
+        val coordinator = AlarmPresenceCoordinator(
+            store = store,
+            geofence = object : AlarmGeofenceMonitor {
+                override fun replace(home: AlarmHome, requestId: String, onFailed: () -> Unit) = true
+                override fun clear() { cleared++ }
+            },
+            scheduler = object : AlarmRefreshScheduler {
+                override fun ensure() = Unit
+                override fun cancel() = Unit
+                override fun deliverSoon() = Unit
+            },
+            locator = AlarmLocator { error("no fix") },
+            reporter = AlarmPresenceReporter { _, _, _ -> AlarmReportResult.Recorded },
+            scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
+        )
+        coordinator.onAccess(true, credential, paired = true)
+        coordinator.onToggle(true, fineGranted = true, backgroundGranted = false)
+        assertEquals(AlarmPermissionPhase.BackgroundRationale, coordinator.ui.value.phase)
+        coordinator.onRationaleContinue()
+        assertEquals(AlarmPermissionPhase.RequestBackground, coordinator.ui.value.phase)
+        coordinator.onPermissionLaunchStarted()
+        assertEquals(AlarmPermissionPhase.AwaitingBackground, coordinator.ui.value.phase)
+        coordinator.onRationaleContinue()
+        coordinator.onPermissionLaunchStarted()
+        coordinator.onRationaleDismiss()
+        assertEquals(AlarmPermissionPhase.AwaitingBackground, coordinator.ui.value.phase)
+        coordinator.onBackgroundResult(false)
+        assertEquals(AlarmPermissionPhase.Denied, coordinator.ui.value.phase)
+
+        coordinator.onToggle(true, fineGranted = false, backgroundGranted = false)
+        coordinator.onFineResult(granted = false, backgroundGranted = false)
+        assertEquals(AlarmPermissionPhase.Denied, coordinator.ui.value.phase)
+        coordinator.onFineResult(granted = true, backgroundGranted = true)
+        assertEquals(AlarmPermissionPhase.Ready, coordinator.ui.value.phase)
+
+        coordinator.setHomeHere()
+        advanceUntilIdle()
+        assertTrue(coordinator.ui.value.homeFailed)
+        assertNull(store.read().home)
+
+        store.update { it.copy(home = home, homeId = "synthetic-home") }
+        coordinator.onBackgroundResult(true)
+        coordinator.refreshPermissions(fineGranted = true, backgroundGranted = false)
+        assertEquals(AlarmPermissionPhase.Denied, coordinator.ui.value.phase)
+        assertEquals(1, cleared)
+        coordinator.refreshPermissions(fineGranted = true, backgroundGranted = false)
+        coordinator.refreshPermissions(fineGranted = true, backgroundGranted = true)
+        assertEquals(AlarmPermissionPhase.Ready, coordinator.ui.value.phase)
+        assertTrue(coordinator.ui.value.homeSaved)
+    }
+}

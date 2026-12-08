@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_section_title">Kengele ya kutokuwepo</string>
+    <string name="hestia_alarm_report_away">Ripoti ninapotokuwepo</string>
+    <string name="hestia_alarm_report_summary">Simu hii inaripoti tu kama uko nyumbani au hutokuwepo. Mahali pa nyumba panabaki kwenye kifaa hiki.</string>
+    <string name="hestia_alarm_set_home">Weka nyumba hapa</string>
+    <string name="hestia_alarm_home_saved">Nyumba imehifadhiwa kwenye simu hii</string>
+    <string name="hestia_alarm_fine_rationale">Vesta hutumia mahali ulipo kutambua unapoondoka nyumbani na unaporudi. Kuratibu zinabaki kwenye simu hii.</string>
+    <string name="hestia_alarm_background_rationale">Ruhusu mahali wakati wote ili Vesta isasishe nyumbani au hutokuwepo hata programu ikiwa imefungwa. Android huuliza hili kando. Kuratibu zako hazitumwi.</string>
+    <string name="hestia_alarm_continue">Endelea</string>
+    <string name="hestia_alarm_not_now">Sio sasa</string>
+    <string name="hestia_alarm_permission_denied">Ufikiaji wa mahali umezimwa, kwa hiyo simu hii haiwezi kuripoti kama uko nyumbani.</string>
+    <string name="hestia_alarm_open_settings">Mipangilio ya mahali</string>
+    <string name="hestia_alarm_pair_to_report">Oanisha simu hii ili iweze kuripoti uwepo.</string>
+    <string name="hestia_alarm_repair_to_report">Tenganisha simu hii kisha uoanishe tena ili iweze kuripoti uwepo.</string>
+    <string name="hestia_alarm_home_unavailable">Mahali pa sasa hapapatikani. Jaribu tena baada ya muda mfupi.</string>
+</resources>

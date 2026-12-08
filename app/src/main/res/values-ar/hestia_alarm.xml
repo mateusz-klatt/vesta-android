@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_section_title">تنبيه الغياب</string>
+    <string name="hestia_alarm_report_away">أبلغ عندما أكون بعيدًا</string>
+    <string name="hestia_alarm_report_summary">يبلغ هذا الهاتف فقط ما إذا كنت في المنزل أو بعيدًا. يبقى موقع المنزل على هذا الجهاز.</string>
+    <string name="hestia_alarm_set_home">تعيين المنزل هنا</string>
+    <string name="hestia_alarm_home_saved">تم حفظ المنزل على هذا الهاتف</string>
+    <string name="hestia_alarm_fine_rationale">يستخدم Vesta موقعك ليعرف متى تغادر المنزل ومتى تعود. تبقى الإحداثيات على هذا الهاتف.</string>
+    <string name="hestia_alarm_background_rationale">اسمح بالموقع طوال الوقت كي يحدّث Vesta المنزل أو الغياب والتطبيق مغلق. يطلب Android ذلك بشكل منفصل. لا تُرسل إحداثياتك.</string>
+    <string name="hestia_alarm_continue">متابعة</string>
+    <string name="hestia_alarm_not_now">ليس الآن</string>
+    <string name="hestia_alarm_permission_denied">الوصول إلى الموقع متوقف، لذا لا يستطيع هذا الهاتف الإبلاغ عما إذا كنت في المنزل.</string>
+    <string name="hestia_alarm_open_settings">إعدادات الموقع</string>
+    <string name="hestia_alarm_pair_to_report">اربط هذا الهاتف كي يتمكن من الإبلاغ عن الحضور.</string>
+    <string name="hestia_alarm_repair_to_report">أزل ربط هذا الهاتف ثم اربطه من جديد كي يتمكن من الإبلاغ عن الحضور.</string>
+    <string name="hestia_alarm_home_unavailable">الموقع الحالي غير متاح. أعد المحاولة بعد لحظة.</string>
+</resources>

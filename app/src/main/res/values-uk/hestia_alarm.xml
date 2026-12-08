@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_section_title">Сигнал відсутності</string>
+    <string name="hestia_alarm_report_away">Повідомляти, коли мене немає</string>
+    <string name="hestia_alarm_report_summary">Цей телефон повідомляє лише, чи ви вдома, чи ні. Розташування дому лишається на цьому пристрої.</string>
+    <string name="hestia_alarm_set_home">Вказати дім тут</string>
+    <string name="hestia_alarm_home_saved">Дім збережено на цьому телефоні</string>
+    <string name="hestia_alarm_fine_rationale">Vesta використовує геолокацію, щоб помітити, коли ви виходите з дому і коли повертаєтесь. Координати лишаються на цьому телефоні.</string>
+    <string name="hestia_alarm_background_rationale">Дозвольте геолокацію постійно, щоб Vesta оновлювала «вдома» чи «немає» навіть коли застосунок закрито. Android запитує це окремо. Координати не надсилаються.</string>
+    <string name="hestia_alarm_continue">Продовжити</string>
+    <string name="hestia_alarm_not_now">Не зараз</string>
+    <string name="hestia_alarm_permission_denied">Доступ до геолокації вимкнено, тож цей телефон не може повідомити, чи ви вдома.</string>
+    <string name="hestia_alarm_open_settings">Налаштування геолокації</string>
+    <string name="hestia_alarm_pair_to_report">Прив’яжіть цей телефон, щоб він міг повідомляти про присутність.</string>
+    <string name="hestia_alarm_repair_to_report">Відв’яжіть цей телефон і прив’яжіть його знову, щоб він міг повідомляти про присутність.</string>
+    <string name="hestia_alarm_home_unavailable">Поточне розташування недоступне. Спробуйте ще раз за мить.</string>
+</resources>

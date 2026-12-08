@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_section_title">התראת היעדרות</string>
+    <string name="hestia_alarm_report_away">לדווח כשאני בחוץ</string>
+    <string name="hestia_alarm_report_summary">הטלפון הזה מדווח רק אם אתם בבית או בחוץ. מיקום הבית נשאר במכשיר הזה.</string>
+    <string name="hestia_alarm_set_home">הגדרת הבית לכאן</string>
+    <string name="hestia_alarm_home_saved">הבית נשמר בטלפון הזה</string>
+    <string name="hestia_alarm_fine_rationale">Vesta משתמשת במיקום כדי לזהות מתי יוצאים מהבית ומתי חוזרים. הקואורדינטות נשארות בטלפון הזה.</string>
+    <string name="hestia_alarm_background_rationale">אפשרו מיקום כל הזמן כדי ש-Vesta תעדכן בית או חוץ גם כשהיישומון סגור. Android מבקש זאת בנפרד. הקואורדינטות לא נשלחות.</string>
+    <string name="hestia_alarm_continue">המשך</string>
+    <string name="hestia_alarm_not_now">לא עכשיו</string>
+    <string name="hestia_alarm_permission_denied">הגישה למיקום כבויה, ולכן הטלפון הזה לא יכול לדווח אם אתם בבית.</string>
+    <string name="hestia_alarm_open_settings">הגדרות מיקום</string>
+    <string name="hestia_alarm_pair_to_report">שייכו את הטלפון הזה כדי שיוכל לדווח על נוכחות.</string>
+    <string name="hestia_alarm_repair_to_report">בטלו את השיוך ושייכו את הטלפון שוב כדי שיוכל לדווח על נוכחות.</string>
+    <string name="hestia_alarm_home_unavailable">המיקום הנוכחי אינו זמין. נסו שוב בעוד רגע.</string>
+</resources>

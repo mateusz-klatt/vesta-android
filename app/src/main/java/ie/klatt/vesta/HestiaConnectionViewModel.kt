@@ -16,6 +16,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -84,6 +85,7 @@ internal class HestiaConnectionViewModel(
     private val api: HestiaApi = HestiaApi(),
     requestScope: CoroutineScope? = null,
     private val installationSessions: HestiaInstallationSessionStore? = null,
+    val alarmPresence: AlarmPresenceCoordinator? = null,
     pairingFactory: ((CoroutineScope, HestiaDeviceExchangeApi) -> HestiaDevicePairingController)? = null,
 ) : ViewModel() {
     private val requests = requestScope ?: viewModelScope
@@ -150,6 +152,43 @@ internal class HestiaConnectionViewModel(
     val devicePairingScreen = pairingScreen.asStateFlow()
     val calendar = HestiaCalendarStore(requests, api.calendar, onUnauthorized = ::expireCalendarSession)
     val devicePairing = pairingFactory?.invoke(requests, api.deviceExchange)
+
+    init {
+        val pairing = devicePairing
+        val presence = alarmPresence
+        if (pairing != null && presence != null) {
+            pairing.onUnpaired = { presence.onUnpaired() }
+            pairing.onSignedOut = { presence.clearEnrollment() }
+            presence.withdrawPresence = {
+                pairing.rotatePresence().also {
+                    // The rotated token may lack presence.report while the published state is unchanged.
+                    presence.onAccess(
+                        pairing.state.value.canReportPresence,
+                        pairing.presenceCredential(),
+                        pairing.hasPairedDevice(),
+                        grantKnown = pairing.state.value.presenceKnown,
+                        account = pairing.accountKey(),
+                    )
+                }
+            }
+            requests.launch {
+                pairing.state.collect { snapshot ->
+                    if (pairing.accountKey() == null) {
+                        // No session: keep reporting with the device token; only an explicit sign-out stops it.
+                        presence.onSessionEnded()
+                    } else {
+                        presence.onAccess(
+                            snapshot.canReportPresence,
+                            pairing.presenceCredential(),
+                            pairing.hasPairedDevice(),
+                            grantKnown = snapshot.presenceKnown,
+                            account = pairing.accountKey(),
+                        )
+                    }
+                }
+            }
+        }
+    }
     val receiptInbox = HestiaReceiptInboxStore(
         requests,
         api.receiptInbox,
@@ -648,10 +687,17 @@ internal class HestiaConnectionViewModel(
         leaveInstallation(HestiaSignOutDestination.SignIn)
     }
 
+    fun onAppForeground() {
+        devicePairing?.retryPendingRevokes()
+        alarmPresence?.onForeground()
+    }
+
     private fun leaveInstallation(destination: HestiaSignOutDestination) {
         val current = state.value
         if (current.isRestoring || current.page is HestiaConnectionPage.SigningOut) return
         val previous = session
+        // Explicit sign-out or server change: revoke a presence token before the binding goes.
+        devicePairing?.signOut()
         stopRequest()
         session = null
         if (previous == null || installationSessions == null) {

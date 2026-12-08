@@ -47,6 +47,7 @@ internal fun DisplaySettingsScreen(
     onSignOut: () -> Unit,
     devicePairing: HestiaDevicePairingController? = null,
     onOpenPairing: () -> Unit = {},
+    alarm: AlarmPresenceCoordinator? = null,
 ) {
     val context = LocalContext.current
     val settings = remember(context) { DisplaySettings(context) }
@@ -117,6 +118,7 @@ internal fun DisplaySettingsScreen(
                         denied = pairing.denial != null,
                     )
                 }
+                if (alarm != null) HestiaAwayAlarmSection(alarm)
                 TextButton(onClick = onSignOut, modifier = Modifier.padding(horizontal = 16.dp)) {
                     Text(
                         stringResource(
