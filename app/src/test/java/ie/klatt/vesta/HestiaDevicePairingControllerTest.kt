@@ -188,42 +188,135 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
-    fun aFreshPairAsksForPresenceOnlyWhenTheAccountMayReportIt() = runTest {
-        for (presence in listOf(true, false)) {
-            val permissions = if (presence) listOf(ReceiptAdd, HestiaPresenceReportPermission) else listOf(ReceiptAdd)
+    fun aFreshPairAsksForPresenceOnlyWithTheIntentAndTheGrant() = runTest {
+        for ((presence, intent) in listOf(true to true, true to false, false to true)) {
+            val optIn = presence && intent
+            val permissions = if (optIn) listOf(ReceiptAdd, HestiaPresenceReportPermission) else listOf(ReceiptAdd)
             val fixture = Fixture(
                 backgroundScope,
-                capabilitiesReply = {
-                    HestiaResponse(200, """
-                        {"user":"$Actor","installation_permissions":${(if (presence) listOf(HestiaPresenceReportPermission) else emptyList()).toJsonArray()},
-                          "own_budget":{"permissions":${listOf(ReceiptAdd).toJsonArray()},"can_use_receipts":true,"can_view":false},
-                          "delegated_receipts":null}
-                    """.trimIndent())
-                },
+                capabilitiesReply = { presenceCapabilities(presence) },
                 exchange = { exchangeReply(permissions = permissions) },
             )
+            fixture.intent = intent
             fixture.bindReady()
             assertEquals(presence, fixture.current.canReportPresence)
+            assertTrue(fixture.current.presenceKnown)
             assertNull(fixture.controller.presenceCredential())
             fixture.controller.pair()
             fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired }
             val exchange = fixture.posts.single()
-            val expected = if (presence) """{"device_name":"Vesta Android","presence_opt_in":true}""" else
+            val expected = if (optIn) """{"device_name":"Vesta Android","presence_opt_in":true}""" else
                 """{"device_name":"Vesta Android"}"""
             assertEquals(Json.parseToJsonElement(expected), Json.parseToJsonElement(exchange.body!!))
-            assertEquals(if (presence) HestiaAlarmPresenceContract else HestiaDelegatedBudgetContract, exchange.contractVersion)
+            assertEquals(if (optIn) HestiaAlarmPresenceContract else HestiaDelegatedBudgetContract, exchange.contractVersion)
             assertTrue(fixture.controller.hasPairedDevice())
-            assertEquals(presence, fixture.controller.presenceCredential() != null)
+            assertEquals(optIn, fixture.controller.presenceCredential() != null)
 
-            var cleared = 0
-            fixture.controller.onEnrollmentCleared = { cleared++ }
+            var unpaired = 0
+            var signedOut = 0
+            fixture.controller.onUnpaired = { unpaired++ }
+            fixture.controller.onSignedOut = { signedOut++ }
             fixture.controller.unpair()
             fixture.await { it.canPair }
-            assertEquals(1, cleared)
+            assertEquals(1 to 0, unpaired to signedOut)
             assertNull(fixture.controller.presenceCredential())
             fixture.controller.bind(null)
-            assertEquals(2, cleared)
+            assertEquals(1 to 1, unpaired to signedOut)
         }
+    }
+
+    @Test
+    fun aNarrowTokenWithTheToggleOnPairsAgainWithTheOptInAndReports() = runTest {
+        val fixture = Fixture(
+            backgroundScope,
+            capabilitiesReply = { presenceCapabilities(true) },
+            exchange = { exchangeReply(permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission)) },
+        )
+        assertTrue(fixture.store.save(credential(Session)))
+        val reports = mutableListOf<AlarmPlace>()
+        val presence = AlarmPresenceCoordinator(
+            store = MemoryAlarmEnrollmentStore(),
+            geofence = object : AlarmGeofenceMonitor {
+                override fun replace(home: AlarmHome, onFailed: () -> Unit) = true
+                override fun clear() = Unit
+            },
+            scheduler = object : AlarmRefreshScheduler {
+                override fun ensure() = Unit
+                override fun cancel() = Unit
+                override fun deliverSoon() = Unit
+            },
+            locator = AlarmLocator { AlarmHome.of(10.0, 20.0) },
+            reporter = AlarmPresenceReporter { _, place, _ -> reports += place; AlarmReportResult.Recorded },
+            scope = backgroundScope,
+            locationGranted = { true },
+        )
+        fixture.intentSource = { presence.reportingIntent }
+        fixture.controller.onUnpaired = { presence.onUnpaired() }
+        fun sync() = presence.onAccess(
+            fixture.current.canReportPresence,
+            fixture.controller.presenceCredential(),
+            fixture.controller.hasPairedDevice(),
+            grantKnown = fixture.current.presenceKnown,
+        )
+        fixture.bindReady()
+        sync()
+        presence.onToggle(true, fineGranted = true, backgroundGranted = true)
+        assertEquals(AlarmRepair.PairAgain, presence.ui.value.repair)
+
+        fixture.controller.unpair()
+        fixture.await { it.canPair }
+        sync()
+        assertTrue(presence.reportingIntent)
+        assertEquals(AlarmRepair.Pair, presence.ui.value.repair)
+
+        fixture.controller.pair()
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired }
+        val exchange = fixture.posts.last { it.path == ExchangePath }
+        assertEquals(
+            Json.parseToJsonElement("""{"device_name":"Vesta Android","presence_opt_in":true}"""),
+            Json.parseToJsonElement(exchange.body!!),
+        )
+        sync()
+        assertEquals(AlarmRepair.None, presence.ui.value.repair)
+        presence.setHomeHere()
+        runCurrent()
+        presence.onPlace(AlarmPlace.Away)
+        assertTrue(presence.refreshFromWorker())
+        assertEquals(listOf(AlarmPlace.Away), reports)
+    }
+
+    @Test
+    fun rotationDropsPresenceWithTheIntentOffAndKeepsItWithTheIntentOn() = runTest {
+        for (intent in listOf(false, true)) {
+            val kept = if (intent) listOf(ReceiptAdd, HestiaPresenceReportPermission) else listOf(ReceiptAdd)
+            val fixture = Fixture(
+                backgroundScope,
+                exchange = { exchangeReply(token = "device-synthetic-rotated", permissions = kept) },
+            )
+            fixture.intent = intent
+            assertTrue(fixture.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
+            fixture.bindReady()
+            assertTrue(fixture.controller.presenceCredential() != null)
+            assertTrue(fixture.controller.rotatePresence())
+            val rotation = fixture.posts.single()
+            val optIn = if (intent) ""","presence_opt_in":true""" else ""
+            assertEquals(
+                Json.parseToJsonElement("""{"device_name":"Vesta Android","prior_token":"$OneDevice"$optIn}"""),
+                Json.parseToJsonElement(rotation.body!!),
+            )
+            assertEquals(if (intent) HestiaAlarmPresenceContract else HestiaDelegatedBudgetContract, rotation.contractVersion)
+            assertEquals("device-synthetic-rotated", fixture.saved().token)
+            assertEquals(intent, fixture.controller.presenceCredential() != null)
+        }
+        val failing = Fixture(backgroundScope, exchange = { HestiaResponse(503) })
+        assertTrue(failing.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
+        failing.bindReady()
+        assertFalse(failing.controller.rotatePresence())
+        assertEquals(OneDevice, failing.saved().token)
+        val unpaired = Fixture(backgroundScope)
+        unpaired.bindReady()
+        assertFalse(unpaired.controller.rotatePresence())
+        assertFalse(Fixture(backgroundScope).controller.rotatePresence())
     }
 
     @Test
@@ -902,7 +995,10 @@ class HestiaDevicePairingControllerTest {
         fun newController(
             scope: CoroutineScope,
             attemptStore: HestiaDevicePairingAttemptStore = FileHestiaDevicePairingAttemptStore(storage),
-        ) = HestiaDevicePairingController(scope, store, attemptStore, api)
+        ) = HestiaDevicePairingController(scope, store, attemptStore, api, presenceIntent = { intentSource() })
+
+        var intent = false
+        var intentSource: () -> Boolean = { intent }
 
         suspend fun bindReady() {
             controller.bind(Session)
@@ -974,6 +1070,12 @@ class HestiaDevicePairingControllerTest {
             val reply = Json.parseToJsonElement(exchangeReply(token, permissions).body) as JsonObject
             return requireNotNull(HestiaDeviceCredential.fromExchange(session, reply))
         }
+
+        fun presenceCapabilities(presence: Boolean) = HestiaResponse(200, """
+            {"user":"$Actor","installation_permissions":${(if (presence) listOf(HestiaPresenceReportPermission) else emptyList()).toJsonArray()},
+              "own_budget":{"permissions":${listOf(ReceiptAdd).toJsonArray()},"can_use_receipts":true,"can_view":false},
+              "delegated_receipts":null}
+        """.trimIndent())
 
         fun List<String>.toJsonArray() = joinToString(prefix = "[", postfix = "]") { "\"$it\"" }
     }

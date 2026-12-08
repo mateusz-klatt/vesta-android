@@ -86,6 +86,7 @@ class MainActivity : ComponentActivity() {
                             HestiaDeviceCredentialStore(context),
                             FileHestiaDevicePairingAttemptStore(context),
                             api,
+                            presenceIntent = { presence?.reportingIntent == true },
                         )
                     },
                     alarmPresence = presence,

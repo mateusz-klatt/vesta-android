@@ -54,9 +54,12 @@ internal class AlarmHome private constructor(val latitude: Double, val longitude
 internal data class AlarmReporterCredential(val origin: HestiaOrigin, val token: String)
 
 internal data class AlarmEnrollment(
+    /** The persisted "Report when I'm away" intent. It survives unpair; logout and toggle off clear it. */
     val reporting: Boolean = false,
     val home: AlarmHome? = null,
     val lastPlace: AlarmPlace? = null,
+    /** Toggle off still owes hestia a rotation without presence_opt_in, which unenrolls this device. */
+    val withdrawPending: Boolean = false,
 )
 
 internal interface AlarmEnrollmentStore {
@@ -159,16 +162,29 @@ internal class AlarmPresenceCoordinator(
     private var homeGeneration = 0L
     private var reportJob: Deferred<Boolean>? = null
     private var homeJob: Job? = null
+    private var withdrawJob: Job? = null
     private var savingHome = false
     /** The home the geofence was last registered for in this process; null when none is registered. */
     private var installedHome: AlarmHome? = null
     private var refreshScheduled = false
 
+    /** Rotates the device token without presence_opt_in. @return true once hestia has dropped presence. */
+    var withdrawPresence: (suspend () -> Boolean)? = null
+
+    /** Read at pair time: the opt-in is requested only while this is on. */
+    val reportingIntent: Boolean get() = store.read().reporting
+
     /** Test hook that runs immediately before a report is eligible to hit the network. */
     @VisibleForTesting
     internal var beforeSend: suspend (Long) -> Unit = {}
 
-    fun onAccess(allowed: Boolean, credential: AlarmReporterCredential?, paired: Boolean) {
+    /** @param grantKnown the capability check resolved, so a missing grant is a real loss of presence.report. */
+    fun onAccess(
+        allowed: Boolean,
+        credential: AlarmReporterCredential?,
+        paired: Boolean,
+        grantKnown: Boolean = false,
+    ) {
         val couldSend = accessKnown && canSend()
         accessKnown = true
         this.allowed = allowed
@@ -180,7 +196,12 @@ internal class AlarmPresenceCoordinator(
         if (allowed) serverAbsent = false
         if (!allowed) stopReports()
         reconcile()
+        if (!allowed && grantKnown && store.read().reporting) {
+            clearEnrollment()
+            return
+        }
         deliverPendingIfNowSendable(couldSend)
+        if (store.read().withdrawPending && credential != null) withdraw()
     }
 
     fun onToggle(enabled: Boolean, fineGranted: Boolean, backgroundGranted: Boolean) {
@@ -233,14 +254,12 @@ internal class AlarmPresenceCoordinator(
 
     fun refreshPermissions(fineGranted: Boolean, backgroundGranted: Boolean) {
         val ready = fineGranted && backgroundGranted
+        // Always show the hint for a missing grant, even when onAccess already recorded it as missing.
+        if (!ready && store.read().reporting) phase(AlarmPermissionPhase.Denied)
         if (ready == locationReady) return
         val couldSend = canSend()
         locationReady = ready
-        if (!ready && store.read().reporting) {
-            phase(AlarmPermissionPhase.Denied)
-        } else if (ready && store.read().reporting) {
-            phase(AlarmPermissionPhase.Ready)
-        }
+        if (ready && store.read().reporting) phase(AlarmPermissionPhase.Ready)
         reconcile()
         deliverPendingIfNowSendable(couldSend)
     }
@@ -298,6 +317,7 @@ internal class AlarmPresenceCoordinator(
     }
 
     fun onForeground() {
+        if (store.read().withdrawPending && credential != null) withdraw()
         if (!monitoring() || credential == null) return
         val place = store.read().lastPlace ?: return
         enqueue(place)
@@ -353,6 +373,7 @@ internal class AlarmPresenceCoordinator(
     fun clearEnrollment() {
         stopReports()
         homeJob?.cancel()
+        withdrawJob?.cancel()
         store.update { AlarmEnrollment() }
         // Unconditional: a fresh process has no record of what an earlier one registered.
         geofence.clear()
@@ -363,8 +384,52 @@ internal class AlarmPresenceCoordinator(
         reconcile()
     }
 
+    /**
+     * Unpair: hestia revoked the token and unenrolled this device. The home goes with the token, but the
+     * intent stays, so the next fresh pair asks for presence and the Unpair, then Pair, notice cannot loop.
+     */
+    fun onUnpaired() {
+        val intent = store.read().reporting
+        stopReports()
+        homeJob?.cancel()
+        withdrawJob?.cancel()
+        store.update { AlarmEnrollment() }
+        if (intent) store.update { AlarmEnrollment(reporting = true) }
+        geofence.clear()
+        scheduler.cancel()
+        installedHome = null
+        refreshScheduled = false
+        credential = null
+        paired = false
+        reconcile()
+    }
+
+    /** Toggle off: stop and forget everything, then make hestia unenroll a token that carries presence. */
     private fun disable() {
+        val enrolled = credential != null
         clearEnrollment()
+        if (!enrolled) return
+        store.update { it.copy(withdrawPending = true) }
+        withdraw()
+    }
+
+    /** Failure leaves [AlarmEnrollment.withdrawPending] set; the next foreground or access retries. */
+    private fun withdraw() {
+        if (withdrawJob?.isActive == true) return
+        val rotate = withdrawPresence ?: return
+        withdrawJob = scope.launch {
+            val dropped = try {
+                rotate()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+            if (!dropped) return@launch
+            store.update { it.copy(withdrawPending = false) }
+            if (!store.read().reporting) credential = null
+            publish()
+        }
     }
 
     private fun enableMonitoring() {

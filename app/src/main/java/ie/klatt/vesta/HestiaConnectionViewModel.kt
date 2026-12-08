@@ -157,10 +157,27 @@ internal class HestiaConnectionViewModel(
         val pairing = devicePairing
         val presence = alarmPresence
         if (pairing != null && presence != null) {
-            pairing.onEnrollmentCleared = { presence.clearEnrollment() }
+            pairing.onUnpaired = { presence.onUnpaired() }
+            pairing.onSignedOut = { presence.clearEnrollment() }
+            presence.withdrawPresence = {
+                pairing.rotatePresence().also {
+                    // The rotated token may lack presence.report while the published state is unchanged.
+                    presence.onAccess(
+                        pairing.state.value.canReportPresence,
+                        pairing.presenceCredential(),
+                        pairing.hasPairedDevice(),
+                        grantKnown = pairing.state.value.presenceKnown,
+                    )
+                }
+            }
             requests.launch {
                 pairing.state.collect { snapshot ->
-                    presence.onAccess(snapshot.canReportPresence, pairing.presenceCredential(), pairing.hasPairedDevice())
+                    presence.onAccess(
+                        snapshot.canReportPresence,
+                        pairing.presenceCredential(),
+                        pairing.hasPairedDevice(),
+                        grantKnown = snapshot.presenceKnown,
+                    )
                 }
             }
         }

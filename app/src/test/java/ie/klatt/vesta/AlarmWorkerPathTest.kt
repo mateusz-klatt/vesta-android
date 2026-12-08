@@ -4,6 +4,9 @@ import android.app.Application
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
+import androidx.work.ListenableWorker
+import androidx.work.testing.TestListenableWorkerBuilder
+import kotlinx.coroutines.runBlocking
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
@@ -77,5 +80,19 @@ class AlarmWorkerPathTest {
         val sent = synchronized(app.requests) { app.requests.toList() }
         assertEquals(listOf("""{"state":"away"}"""), sent.map { it.body })
         assertTrue(sent.all { it.path == HestiaAlarmPresencePath && it.contractVersion == null })
+    }
+
+    @Test
+    fun aBlockedDeliveryRetriesAFewTimesThenLeavesItToTheNextAccess() {
+        val app = ApplicationProvider.getApplicationContext<AlarmHostTestApplication>()
+        app.store.update { AlarmEnrollment(reporting = true, home = AlarmHome.of(10.0, 20.0), lastPlace = AlarmPlace.Away) }
+        // Access resolved, but this device's token cannot report presence yet.
+        app.alarm.onAccess(true, null, paired = true)
+        fun run(attempts: Int) = runBlocking {
+            TestListenableWorkerBuilder<AlarmPresenceRefreshWorker>(app).setRunAttemptCount(attempts).build().doWork()
+        }
+        assertEquals(ListenableWorker.Result.retry(), run(0))
+        assertEquals(ListenableWorker.Result.success(), run(8))
+        assertTrue(app.requests.isEmpty())
     }
 }

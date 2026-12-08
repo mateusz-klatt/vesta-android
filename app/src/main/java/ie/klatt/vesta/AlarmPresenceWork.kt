@@ -75,7 +75,8 @@ class AlarmPresenceRefreshWorker(
         val host = applicationContext as? AlarmPresenceHost ?: return Result.success()
         // The coordinator's state is confined to the main thread, like the receiver and the UI.
         val settled = withContext(Dispatchers.Main.immediate) { host.alarm.refreshFromWorker() }
-        return if (settled) Result.success() else Result.retry()
+        // onAccess schedules another delivery when access returns, so a long-blocked place need not retry forever.
+        return if (settled || runAttemptCount >= MaxDeliveryAttempts) Result.success() else Result.retry()
     }
 }
 
@@ -100,3 +101,5 @@ internal class FusedAlarmLocator(private val context: Context) : AlarmLocator {
         }
     }
 }
+
+private const val MaxDeliveryAttempts = 8

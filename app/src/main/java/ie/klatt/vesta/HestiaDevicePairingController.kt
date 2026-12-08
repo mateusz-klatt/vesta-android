@@ -46,6 +46,8 @@ internal data class HestiaDevicePairingState(
     val budgetNeedsUnpair: Boolean = false,
     /** `presence.report` on this account. An older server leaves this false and the alarm section hidden. */
     val canReportPresence: Boolean = false,
+    /** [canReportPresence] comes from a resolved capability check rather than the empty default. */
+    val presenceKnown: Boolean = false,
 )
 
 internal class HestiaPairedDeviceAccess(
@@ -67,9 +69,16 @@ internal class HestiaDevicePairingController(
     private val deviceName: String = "Vesta Android",
     /** Evidence-detail cooldowns for the 0.82.0 read and its 0.74.0 fallback; they outlive the Receipts screen but not the binding. */
     val evidenceDetailCooldown: HestiaReceiptEvidenceDetailCooldown = HestiaReceiptEvidenceDetailCooldown(),
+    /**
+     * The persisted "Report when I'm away" intent. A token carrying presence.report enrolls this device
+     * in the household quorum, so the opt-in is requested only while the person wants to report.
+     */
+    private val presenceIntent: () -> Boolean = { false },
 ) {
-    /** Unpair and leaving the session delete the device-only home. */
-    var onEnrollmentCleared: () -> Unit = {}
+    /** The server revoked this device's token; the device-only home goes, the opt-in intent stays. */
+    var onUnpaired: () -> Unit = {}
+    /** Leaving the session clears every away-alarm trace, the intent included. */
+    var onSignedOut: () -> Unit = {}
     private val mutableState = MutableStateFlow(HestiaDevicePairingState())
     val state = mutableState.asStateFlow()
 
@@ -87,7 +96,7 @@ internal class HestiaDevicePairingController(
         evidenceDetailCooldown.clear()
         binding = session?.let { Binding(it, ++generation) }
         mutableState.value = HestiaDevicePairingState()
-        if (leaving) onEnrollmentCleared()
+        if (leaving) onSignedOut()
         refresh()
         return true
     }
@@ -100,6 +109,41 @@ internal class HestiaDevicePairingController(
     }
 
     fun hasPairedDevice(): Boolean = binding?.ownedCredential != null
+
+    /**
+     * Rotates the bound token with `prior_token`. Rotation keeps presence.report only while the intent
+     * is on and the token already carries it; otherwise hestia drops it and unenrolls this device.
+     * @return true once the rotated token is installed.
+     */
+    suspend fun rotatePresence(): Boolean {
+        val current = binding ?: return false
+        val credential = current.ownedCredential ?: return false
+        val authorization = current.authorization ?: return false
+        if (mutableState.value.isChecking || !mutations.add(current.key)) return false
+        publish(current)
+        try {
+            val keep = presenceIntent() && HestiaPresenceReportPermission in credential.issuedPermissions
+            val result = try {
+                api.exchange(authorization, deviceName, credential, presenceOptIn = keep) { binding === current }
+            } catch (_: HestiaDeviceRequestFailure) {
+                return false
+            } catch (_: HestiaFailure) {
+                return false
+            }
+            val rotated = (result as? HestiaDeviceExchangeResult.Issued)?.credential ?: return false
+            return withContext(NonCancellable) {
+                if (binding === current && store.save(rotated)) {
+                    current.ownedCredential = rotated
+                    true
+                } else {
+                    false
+                }
+            }
+        } finally {
+            mutations.remove(current.key)
+            if (binding === current) publish(current) else if (binding?.key == current.key) refresh()
+        }
+    }
 
     fun refresh(onUnavailable: (() -> Unit)? = null, onVerified: (() -> Unit)? = null) {
         val current = binding
@@ -267,7 +311,7 @@ internal class HestiaDevicePairingController(
                         current.problem = HestiaDevicePairingProblem.Storage
                     } else {
                         evidenceDetailCooldown.clear()
-                        onEnrollmentCleared()
+                        onUnpaired()
                         restore(current)
                     }
                 }
@@ -281,11 +325,10 @@ internal class HestiaDevicePairingController(
         lease: HestiaPairingAttemptLease,
     ) {
         val result = try {
-            // A fresh pair asks for presence.report whenever the account holds it. A rotation cannot add the
-            // grant later, so tying it to the away-alarm toggle would force another unpair after opting in.
-            api.exchange(authorization, deviceName, presenceOptIn = authorization.canReportPresence) {
-                binding === current
-            }
+            // Only an opted-in person's device joins the quorum: a silent enrolled device makes its person
+            // unknown and blocks auto-arm. The intent survives unpair, so this pair includes it.
+            val optIn = presenceIntent() && authorization.canReportPresence
+            api.exchange(authorization, deviceName, presenceOptIn = optIn) { binding === current }
         } catch (failure: HestiaDeviceRequestFailure) {
             when (failure.status) {
                 // Only Hestia's exact limit refusal is known to precede the insert. Any other status may
@@ -488,6 +531,7 @@ internal class HestiaDevicePairingController(
             budgetNeedsPairing = needsPairing,
             budgetNeedsUnpair = needsPairing && paired,
             canReportPresence = authorization.canReportPresence,
+            presenceKnown = true,
         )
     }
 

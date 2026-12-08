@@ -97,6 +97,97 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
+    fun toggleOffRotatesAwayPresenceAndRetriesAFailedRotationOnForeground() = runTest {
+        val harness = harness()
+        harness.arm()
+        var attempts = 0
+        val answers = ArrayDeque(listOf(false, true))
+        harness.coordinator.withdrawPresence = {
+            attempts++
+            answers.removeFirst()
+        }
+        harness.coordinator.onToggle(false, fineGranted = true, backgroundGranted = true)
+        advanceUntilIdle()
+        assertEquals(1, attempts)
+        assertTrue(harness.store.read().withdrawPending)
+        assertFalse(harness.coordinator.reportingIntent)
+        assertNull(harness.store.read().home)
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertTrue(harness.requests.isEmpty())
+
+        harness.coordinator.onForeground()
+        advanceUntilIdle()
+        assertEquals(2, attempts)
+        assertFalse(harness.store.read().withdrawPending)
+        harness.coordinator.onForeground()
+        advanceUntilIdle()
+        assertEquals(2, attempts)
+        assertTrue(harness.requests.isEmpty())
+    }
+
+    @Test
+    fun aRotationThatThrowsStaysPendingAndAccessRetriesIt() = runTest {
+        val harness = harness()
+        harness.arm()
+        var fail = true
+        harness.coordinator.withdrawPresence = { if (fail) error("synthetic rotation fault") else true }
+        harness.coordinator.onToggle(false, fineGranted = true, backgroundGranted = true)
+        advanceUntilIdle()
+        assertTrue(harness.store.read().withdrawPending)
+        fail = false
+        harness.coordinator.onAccess(true, credential, paired = true, grantKnown = true)
+        advanceUntilIdle()
+        assertFalse(harness.store.read().withdrawPending)
+    }
+
+    @Test
+    fun toggleOffWithoutAPresenceTokenNeedsNoRotation() = runTest {
+        val harness = harness()
+        harness.coordinator.onAccess(true, null, paired = true)
+        harness.coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+        var attempts = 0
+        harness.coordinator.withdrawPresence = { attempts++; true }
+        harness.coordinator.onToggle(false, fineGranted = true, backgroundGranted = true)
+        advanceUntilIdle()
+        assertEquals(0, attempts)
+        assertFalse(harness.store.read().withdrawPending)
+    }
+
+    @Test
+    fun unpairKeepsTheIntentButLogoutAndALostGrantClearIt() = runTest {
+        val harness = harness()
+        harness.arm()
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        harness.coordinator.onUnpaired()
+        assertTrue(harness.coordinator.reportingIntent)
+        assertNull(harness.store.read().home)
+        assertNull(harness.store.read().lastPlace)
+        assertNull(harness.geofence.installed)
+        assertEquals(AlarmRepair.Pair, harness.coordinator.ui.value.repair)
+
+        // An unresolved check does not count as losing the grant.
+        harness.coordinator.onAccess(false, null, paired = false)
+        assertTrue(harness.coordinator.reportingIntent)
+        harness.coordinator.onAccess(false, null, paired = false, grantKnown = true)
+        assertFalse(harness.coordinator.reportingIntent)
+
+        harness.coordinator.onAccess(true, null, paired = false)
+        harness.coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+        harness.coordinator.clearEnrollment()
+        assertFalse(harness.coordinator.reportingIntent)
+    }
+
+    @Test
+    fun aMissingGrantAlwaysShowsTheDeniedHint() = runTest {
+        val harness = harness(enrolledStore(), granted = false)
+        harness.coordinator.onAccess(true, credential, paired = true)
+        assertEquals(AlarmPermissionPhase.Idle, harness.coordinator.ui.value.phase)
+        harness.coordinator.refreshPermissions(fineGranted = true, backgroundGranted = false)
+        assertEquals(AlarmPermissionPhase.Denied, harness.coordinator.ui.value.phase)
+    }
+
+    @Test
     fun disableUnpairAndLogoutRemoveTheGeofenceAndDeleteHome() = runTest {
         val harness = harness()
         harness.arm()
@@ -467,6 +558,8 @@ class HestiaAlarmPresenceTest {
         assertNull(degraded.home)
         assertNull(degraded.lastPlace)
         assertEquals("AlarmHome", home.toString())
+        val pending = checkNotNull(decodeAlarmEnrollment(encodeAlarmEnrollment(AlarmEnrollment(withdrawPending = true))))
+        assertTrue(pending.withdrawPending)
     }
 
     @Test
