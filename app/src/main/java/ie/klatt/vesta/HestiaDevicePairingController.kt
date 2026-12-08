@@ -70,6 +70,7 @@ internal class HestiaDevicePairingController(
     val state = mutableState.asStateFlow()
 
     private var binding: Binding? = null
+    private var syncOpenBudget: () -> Unit = {}
     private var probe: Job? = null
     private var generation = 0L
     private val mutations = mutableSetOf<CredentialScope>()
@@ -94,7 +95,7 @@ internal class HestiaDevicePairingController(
         probe?.cancel()
         // An unchanged probe keeps the last verified authorization through the credential read.
         // Compose binds Budget from this state, and that gap must not close an owner sheet the
-        // completed refresh leaves alone. A resolved-access change is applied before the read.
+        // completed refresh leaves alone. A resolved-access change is published before the read.
         val keepBudget = mutableState.value.canReadNativeBudget &&
             current.authorization != null && current.ownedCredential != null
         current.generation = ++generation
@@ -127,11 +128,16 @@ internal class HestiaDevicePairingController(
                 onUnavailable?.invoke()
                 return@launch
             }
-            // iOS publishes the new capabilities before the fence check. A loss of budget.view or
-            // budget.edit therefore closes Budget while the credential read is still in flight.
-            // An equal resolved access stays on the last verified authorization until storage settles.
-            if (current.authorization?.resolvedBudgetAccess() != authorization.resolvedBudgetAccess()) {
+            // iOS publishAuthorization applies the new capabilities and closes Budget before any
+            // further credential work. Compose collects this state and binds the sheet from it, so
+            // the publish and that same bind both happen before the credential read. An equal
+            // resolved access stays on the last verified authorization until storage settles.
+            if (keepBudget &&
+                current.authorization?.resolvedBudgetAccess() != authorization.resolvedBudgetAccess()
+            ) {
                 current.authorization = authorization
+                publish(current)
+                syncOpenBudget()
             }
             val stored = readInstalled(current)
             if (binding !== current) return@launch
@@ -155,6 +161,14 @@ internal class HestiaDevicePairingController(
 
     fun nativeBudgetAccess(): HestiaPairedDeviceAccess? =
         if (state.value.canReadNativeBudget) binding?.pairedAccess() else null
+
+    /**
+     * Installs the observer [HestiaConnectionScreen] runs when pairing state changes. A resolved-access
+     * change publishes that state and runs the observer before the credential read.
+     */
+    internal fun observeBudget(budget: HestiaBudgetStore, inbox: HestiaReceiptInboxStore? = null) {
+        syncOpenBudget = { bindObservedPairing(inbox, budget) }
+    }
 
     fun pair() {
         val current = binding ?: return
@@ -490,6 +504,12 @@ internal class HestiaDevicePairingController(
         const val ReceiptAdd = "budget.receipts.add"
         val ReceiptReviewPermissions = setOf(ReceiptAdd, "budget.receipts.view", "budget.receipts.edit")
     }
+}
+
+/** The bind [HestiaConnectionScreen] runs for each published pairing state. */
+internal fun bindObservedPairing(inbox: HestiaReceiptInboxStore?, budget: HestiaBudgetStore) {
+    inbox?.bind()
+    budget.bind()
 }
 
 private fun HestiaDeviceCredentialAvailability.problem(): HestiaDevicePairingProblem? = when (this) {

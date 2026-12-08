@@ -81,8 +81,7 @@ internal fun HestiaConnectionScreen(
     val budgetTransactions by viewModel.budget.transactions.ui.collectAsState()
     val budgetCategory by viewModel.budget.categoryTransactions.ui.collectAsState()
     LaunchedEffect(pairing) {
-        viewModel.receiptInbox.bind()
-        viewModel.budget.bind()
+        bindObservedPairing(viewModel.receiptInbox, viewModel.budget)
     }
     val home = state.page as? HestiaConnectionPage.Home
     var showSettings by rememberSaveable(home != null) { mutableStateOf(false) }
