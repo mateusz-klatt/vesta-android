@@ -2,8 +2,10 @@ package ie.klatt.vesta
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -24,6 +26,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -93,8 +96,8 @@ class HestiaHomeBudgetNavigationTest {
         actorName = Delegate
         delegatedGrant = true
         showHome(narrowToken())
-        awaitText("To see the shared budget, pair this device again in Settings.")
-        compose.onNodeWithText("To see the shared budget, pair this device again in Settings.").assertIsDisplayed()
+        awaitText(Notice)
+        compose.onNodeWithText(Notice).assertIsDisplayed()
         compose.onNodeWithContentDescription("Budget").assertDoesNotExist()
         compose.runOnIdle {
             assertEquals(0, requests.count { it.path == Exchange })
@@ -103,12 +106,58 @@ class HestiaHomeBudgetNavigationTest {
         compose.onNodeWithContentDescription("Settings").performClick()
         awaitText("Paired")
         compose.onNodeWithText("Paired").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Pair again").assertDoesNotExist()
+        compose.onNodeWithText("Unpair device").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun unpairingANarrowTokenThenPairingOpensBudget() {
+        actorName = Delegate
+        delegatedGrant = true
+        showHome(narrowToken(), onAddReceipt = {})
+        awaitText(Notice)
+        compose.onNodeWithContentDescription("Budget").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Settings").performClick()
+        awaitText("Paired")
+        compose.onNodeWithText("Pair again").assertDoesNotExist()
+        compose.onNodeWithText("Unpair device").performScrollTo().performClick()
+        compose.onNode(hasText("Unpair device") and hasAnyAncestor(isDialog())).performClick()
+        awaitText("Not paired")
+        compose.onNodeWithText("Pair device").performScrollTo().performClick()
+        val pairButton = hasText("Pair device") and hasClickAction()
+        compose.waitUntil(5_000) { compose.onAllNodes(pairButton).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(pairButton).performClick()
+        awaitText("Paired")
+        compose.onNodeWithText("Done").performScrollTo().performClick()
+        awaitAction("Budget")
+        compose.onNodeWithContentDescription("Budget").performClick()
+        awaitText("No budget configured for this month.")
+        compose.runOnIdle {
+            val exchange = requests.single { it.path == Exchange }
+            assertFalse(requireNotNull(exchange.body).contains("prior_token"))
+            assertEquals(1, requests.count { it.path == Revoke })
+        }
+    }
+
+    @Test
+    fun aReceiptGrantWithABoundTokenThatCannotAddReceiptsDoesNotOfferScan() {
+        actorName = Delegate
+        delegatedGrant = true
+        showHome(budgetViewToken(), onAddReceipt = {})
+        awaitAction("Budget")
+        compose.onNodeWithContentDescription("Add receipt").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Review receipts").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Pair device").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Settings").performClick()
+        awaitText("Paired")
+        compose.onNodeWithText("Paired").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Unpair device").performScrollTo().assertIsDisplayed()
     }
 
     private var actorName = Actor
     private var delegatedGrant = false
 
-    private fun showHome(deviceToken: String? = null) {
+    private fun showHome(deviceToken: String? = null, onAddReceipt: (() -> Unit)? = null) {
         val keys = object : HestiaDeviceCredentialKeys {
             private val key = SecretKeySpec(ByteArray(32) { it.toByte() }, "AES")
             override fun current(): SecretKey = key
@@ -127,7 +176,9 @@ class HestiaHomeBudgetNavigationTest {
         val viewModel = HestiaConnectionViewModel(api, requestScope) { scope, exchange ->
             HestiaDevicePairingController(scope, storage, attempts, exchange)
         }
-        compose.setContent { MaterialTheme { HestiaConnectionScreen(viewModel, onReceipts = {}) } }
+        compose.setContent {
+            MaterialTheme { HestiaConnectionScreen(viewModel, onReceipts = {}, onAddReceipt = onAddReceipt) }
+        }
         compose.runOnIdle {
             viewModel.editAddress(origin.address)
             viewModel.connect()
@@ -160,11 +211,16 @@ class HestiaHomeBudgetNavigationTest {
                 """{"user":"$actorName","own_budget":{"can_view":true,"can_use_receipts":false,
                   "permissions":["budget.view"]},"delegated_receipts":null}"""
             })
-            Exchange -> HestiaResponse(200, """
-                {"token":"$DeviceBearer","token_id":"test-slot","scope":"device","actor":"$Actor",
-                 "owner":"$Actor","owner_key":"${"A".repeat(43)}","issued_permissions":["budget.view"],
-                 "expires_at":"2099-01-03T00:00:00Z"}
-            """.trimIndent())
+            Exchange -> HestiaResponse(200, if (delegatedGrant) {
+                """{"token":"$DeviceBearer","token_id":"fresh-slot","scope":"device","actor":"$actorName",
+                  "owner":"$Actor","owner_key":"${"A".repeat(43)}","issued_permissions":["budget.view"],
+                  "expires_at":"2099-01-03T00:00:00Z"}"""
+            } else {
+                """{"token":"$DeviceBearer","token_id":"test-slot","scope":"device","actor":"$Actor",
+                  "owner":"$Actor","owner_key":"${"A".repeat(43)}","issued_permissions":["budget.view"],
+                  "expires_at":"2099-01-03T00:00:00Z"}"""
+            })
+            Revoke -> HestiaResponse(200, """{"ok":true}""")
             "/api/budget/analytics/categories" -> HestiaResponse(200, """{"categories":[]}""")
             "/api/budget/analytics/monthly-budget" -> HestiaResponse(200, """
                 {"period":"2030-07","current_month":"2030-07","currency":"EUR","available_currencies":["EUR"],
@@ -193,11 +249,20 @@ class HestiaHomeBudgetNavigationTest {
         const val Delegate = "delegate"
         val DeviceBearer = "hdt1.${"A".repeat(43)}"
         const val Exchange = "/api/auth/device-token"
+        const val Revoke = "/api/budget/receipts/device-token/revoke"
+        const val Notice = "To see the shared budget, unpair this device and pair it again in Settings."
 
         fun narrowToken() = """
             {"token":"hdt1.${"n".repeat(40)}","token_id":"narrow-slot","scope":"receipts","actor":"$Delegate",
              "owner":"$Actor","owner_key":"${"B".repeat(43)}",
              "issued_permissions":["budget.receipts.add","budget.receipts.view","budget.receipts.edit"],
+             "expires_at":"2099-01-03T00:00:00Z"}
+        """.trimIndent()
+
+        fun budgetViewToken() = """
+            {"token":"hdt1.${"v".repeat(40)}","token_id":"view-slot","scope":"device","actor":"$Delegate",
+             "owner":"$Actor","owner_key":"${"C".repeat(43)}",
+             "issued_permissions":["budget.view"],
              "expires_at":"2099-01-03T00:00:00Z"}
         """.trimIndent()
     }

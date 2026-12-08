@@ -29,5 +29,5 @@
     <string name="hestia_budget_forbidden">Nicht erlaubt</string>
     <string name="hestia_budget_forbidden_message">Nur ein Administrator kann das Haushaltsbudget sehen.</string>
     <string name="hestia_budget_shared_read_only">Sie sehen ein geteiltes Budget (schreibgeschützt)</string>
-    <string name="hestia_budget_pair_again">Um das geteilte Budget zu sehen, koppeln Sie dieses Gerät in den Einstellungen erneut.</string>
+    <string name="hestia_budget_pair_again">Um das geteilte Budget zu sehen, heben Sie die Kopplung dieses Geräts auf und koppeln Sie es in den Einstellungen erneut.</string>
 </resources>

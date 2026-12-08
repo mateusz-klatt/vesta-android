@@ -29,5 +29,5 @@
     <string name="hestia_budget_forbidden">Non consentito</string>
     <string name="hestia_budget_forbidden_message">Solo un amministratore può vedere il budget familiare.</string>
     <string name="hestia_budget_shared_read_only">Stai visualizzando un budget condiviso (sola lettura)</string>
-    <string name="hestia_budget_pair_again">Per vedere il budget condiviso, abbina di nuovo questo dispositivo in Impostazioni.</string>
+    <string name="hestia_budget_pair_again">Per vedere il budget condiviso, disassocia questo dispositivo e abbinalo di nuovo in Impostazioni.</string>
 </resources>

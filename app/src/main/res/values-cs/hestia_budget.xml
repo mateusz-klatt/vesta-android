@@ -29,5 +29,5 @@
     <string name="hestia_budget_forbidden">Není povoleno</string>
     <string name="hestia_budget_forbidden_message">Rozpočet domácnosti může zobrazit pouze správce.</string>
     <string name="hestia_budget_shared_read_only">Prohlížíte sdílený rozpočet (jen pro čtení)</string>
-    <string name="hestia_budget_pair_again">Chcete-li zobrazit sdílený rozpočet, spárujte toto zařízení znovu v Nastavení.</string>
+    <string name="hestia_budget_pair_again">Chcete-li zobrazit sdílený rozpočet, zrušte párování tohoto zařízení a znovu je spárujte v Nastavení.</string>
 </resources>

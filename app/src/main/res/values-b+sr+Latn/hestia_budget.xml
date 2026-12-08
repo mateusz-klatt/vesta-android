@@ -29,5 +29,5 @@
     <string name="hestia_budget_forbidden">Nije dozvoljeno</string>
     <string name="hestia_budget_forbidden_message">Samo administrator može da vidi budžet domaćinstva.</string>
     <string name="hestia_budget_shared_read_only">Pregledate deljeni budžet (samo za čitanje)</string>
-    <string name="hestia_budget_pair_again">Da biste videli deljeni budžet, ponovo uparite ovaj uređaj u Podešavanjima.</string>
+    <string name="hestia_budget_pair_again">Da biste videli deljeni budžet, rasparite ovaj uređaj i ponovo ga uparite u Podešavanjima.</string>
 </resources>

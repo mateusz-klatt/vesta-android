@@ -176,6 +176,85 @@ class HestiaDelegatedBudgetTest {
     }
 
     @Test
+    fun unpairingANarrowTokenThenPairingInstallsBudgetViewAndOpensBudget() = runTest {
+        val requests = mutableListOf<HestiaRequest>()
+        val vault = credentialStore()
+        assertTrue(vault.save(credential(deviceToken(
+            tokenId = "narrow-slot",
+            scope = "receipts",
+            permissions = listOf("budget.receipts.add", "budget.receipts.view", "budget.receipts.edit"),
+        ))))
+        val pairing = pairing(backgroundScope, requests, vault) { request ->
+            when (request.path) {
+                FeaturesPath -> features(request.contractVersion == HestiaDelegatedBudgetContract)
+                CapabilitiesPath -> HestiaResponse(200, delegatedWithReceipts())
+                ExchangePath -> {
+                    assertFalse(requireNotNull(request.body).contains("prior_token"))
+                    HestiaResponse(200, deviceToken(tokenId = "fresh-slot", permissions = listOf(BudgetView)))
+                }
+                RevokePath -> HestiaResponse(200, """{"ok":true}""")
+                else -> error("Unexpected ${request.path}")
+            }
+        }
+        pairing.bind(DelegateSession)
+        val narrow = pairing.state.first { !it.isChecking && it.budgetNeedsPairing && it.ui != null }
+        assertEquals(HestiaDevicePairingStatus.Paired, narrow.ui?.status)
+        assertFalse(narrow.canPair)
+        assertFalse(narrow.ui?.canPairAgain == true)
+        assertFalse(narrow.canReadNativeBudget)
+        pairing.unpair()
+        pairing.state.first { !it.isChecking && it.ui?.status == HestiaDevicePairingStatus.NotPaired && it.canPair }
+        pairing.pair()
+        pairing.state.first { it.canReadNativeBudget && !it.budgetNeedsPairing && !it.isChecking }
+        val access = requireNotNull(pairing.nativeBudgetAccess())
+        assertTrue(BudgetView in access.credential.issuedPermissions)
+        assertEquals("fresh-slot", access.credential.tokenId)
+        assertEquals(1, requests.count { it.path == ExchangePath })
+        assertEquals(1, requests.count { it.path == RevokePath })
+
+        val store = budgetStore(backgroundScope, mutableListOf()) { pairing.nativeBudgetAccess() }
+        store.open()
+        val loaded = store.ui.first { it?.content is HestiaBudgetContent.Loaded }
+        assertTrue(loaded?.content is HestiaBudgetContent.Loaded)
+    }
+
+    @Test
+    fun aReceiptGrantDoesNotOfferScanWhenTheBoundTokenLacksReceiptAdd() = runTest {
+        val vault = credentialStore()
+        assertTrue(vault.save(credential(deviceToken(permissions = listOf(BudgetView)))))
+        val pairing = pairing(backgroundScope, mutableListOf(), vault) { request ->
+            when (request.path) {
+                FeaturesPath -> features(request.contractVersion == HestiaDelegatedBudgetContract)
+                CapabilitiesPath -> HestiaResponse(200, delegatedWithReceipts())
+                else -> error("Unexpected ${request.path}")
+            }
+        }
+        pairing.bind(DelegateSession)
+        val state = pairing.state.first { !it.isChecking && it.ui?.status == HestiaDevicePairingStatus.Paired }
+        assertEquals(false, state.ui?.budgetOnly)
+        assertFalse(state.canSubmitReceipt)
+        assertFalse(state.canReviewReceipts)
+        assertNull(pairing.receiptSubmissionAccess())
+        assertNull(pairing.receiptInboxAccess())
+        val actions = homeToolbarItems(
+            canReviewReceipts = state.canReviewReceipts,
+            canReadBudget = state.canReadNativeBudget,
+            canAddReceipt = state.canSubmitReceipt,
+            canPairDevice = state.denial != null || state.ui?.status != HestiaDevicePairingStatus.Paired,
+            calendarAvailable = false,
+            onReviewReceipts = {},
+            onBudget = {},
+            onAddReceipt = {},
+            onCalendar = {},
+            onSettings = {},
+        ).map { it.action }
+        assertFalse(actions.contains(HomeAction.AddReceipt))
+        assertFalse(actions.contains(HomeAction.ReviewReceipts))
+        assertFalse(actions.contains(HomeAction.PairDevice))
+        assertEquals(HestiaDevicePairingStatus.Paired, state.ui?.status)
+    }
+
+    @Test
     fun anUnpairedBudgetDelegateReachesPairingWithoutAnExchange() = runTest {
         val requests = mutableListOf<HestiaRequest>()
         val pairing = pairing(backgroundScope, requests) { request ->
@@ -508,6 +587,7 @@ class HestiaDelegatedBudgetTest {
         const val FeaturesPath = "/api/auth/features"
         const val CapabilitiesPath = "/api/me/capabilities"
         const val ExchangePath = "/api/auth/device-token"
+        const val RevokePath = "/api/budget/receipts/device-token/revoke"
         val Origin = requireNotNull(HestiaOrigin.parse("https://hestia.example"))
         val DelegateSession = HestiaSession(Origin, Delegate, "synthetic-installation-bearer")
         val OwnerSession = HestiaSession(Origin, Owner, "synthetic-installation-bearer")

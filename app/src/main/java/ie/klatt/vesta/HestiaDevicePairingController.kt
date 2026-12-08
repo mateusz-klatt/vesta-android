@@ -38,7 +38,8 @@ internal data class HestiaDevicePairingState(
     val denial: HestiaDevicePairingDenial? = null,
     /**
      * `delegated_budget.can_view` is live, but the installed token does not carry `budget.view`.
-     * Budget stays closed until the user pairs again; nothing is exchanged on its own.
+     * Budget stays closed until the user unpairs and pairs. Pair again sends `prior_token` and keeps
+     * the permission ceiling, so it never adds `budget.view` and is not the recovery action.
      */
     val budgetNeedsPairing: Boolean = false,
 )
@@ -396,7 +397,8 @@ internal class HestiaDevicePairingController(
                 status = status,
                 isBusy = busy,
                 needsSignIn = current.needsSignIn,
-                // In-place rotation invalidates the old bearer on the server before the local write.
+                // Rotation sends prior_token and keeps the permission ceiling, so it cannot add budget.view.
+                // Settings offers Unpair, then a fresh Pair, for a bound slot that is missing that grant.
                 canPairAgain = false,
                 message = current.message,
                 accessGeneration = current.generation,
@@ -408,6 +410,8 @@ internal class HestiaDevicePairingController(
             problem = problem,
             canResetAttempt = authorization.canPairDevice && !paired && !busy && !current.needsSignIn &&
                 !current.grantsStale && canRecover && (current.attempt as? HestiaPairingAttemptRead.Pending)?.inFlight == false,
+            // Scan and review follow the receipt credential, as they do without a budget grant.
+            // The bound-slot status above is only the Settings paired and unpair presentation.
             canReviewReceipts = deviceAccess?.grants?.containsAll(ReceiptReviewPermissions) == true,
             canSubmitReceipt = deviceAccess?.grants?.contains(ReceiptAdd) == true,
             canReadNativeBudget = readsBudget,

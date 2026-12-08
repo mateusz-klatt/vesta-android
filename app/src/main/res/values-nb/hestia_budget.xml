@@ -29,5 +29,5 @@
     <string name="hestia_budget_forbidden">Ikke tillatt</string>
     <string name="hestia_budget_forbidden_message">Bare en administrator kan se husholdningens budsjett.</string>
     <string name="hestia_budget_shared_read_only">Du ser på et delt budsjett (skrivebeskyttet)</string>
-    <string name="hestia_budget_pair_again">For å se det delte budsjettet kobler du denne enheten sammen på nytt i Innstillinger.</string>
+    <string name="hestia_budget_pair_again">For å se det delte budsjettet fjerner du sammenkoblingen for denne enheten og kobler den sammen på nytt i Innstillinger.</string>
 </resources>

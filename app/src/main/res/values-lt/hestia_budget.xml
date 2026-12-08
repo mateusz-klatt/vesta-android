@@ -29,5 +29,5 @@
     <string name="hestia_budget_forbidden">Neleidžiama</string>
     <string name="hestia_budget_forbidden_message">Tik administratorius gali peržiūrėti namų ūkio biudžetą.</string>
     <string name="hestia_budget_shared_read_only">Peržiūrite bendrą biudžetą (tik skaityti)</string>
-    <string name="hestia_budget_pair_again">Norėdami matyti bendrą biudžetą, susiekite šį įrenginį iš naujo skiltyje Nustatymai.</string>
+    <string name="hestia_budget_pair_again">Norėdami matyti bendrą biudžetą, atsiekite šį įrenginį ir vėl susiekite jį skiltyje Nustatymai.</string>
 </resources>

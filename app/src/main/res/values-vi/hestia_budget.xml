@@ -29,5 +29,5 @@
     <string name="hestia_budget_forbidden">Không được phép</string>
     <string name="hestia_budget_forbidden_message">Chỉ quản trị viên mới có thể xem ngân sách hộ gia đình.</string>
     <string name="hestia_budget_shared_read_only">Đang xem ngân sách được chia sẻ (chỉ đọc)</string>
-    <string name="hestia_budget_pair_again">Để xem ngân sách được chia sẻ, hãy ghép đôi lại thiết bị này trong Cài đặt.</string>
+    <string name="hestia_budget_pair_again">Để xem ngân sách được chia sẻ, hãy hủy ghép đôi thiết bị này rồi ghép đôi lại trong Cài đặt.</string>
 </resources>
