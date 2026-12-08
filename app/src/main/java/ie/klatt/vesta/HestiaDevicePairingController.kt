@@ -105,10 +105,17 @@ internal class HestiaDevicePairingController(
     fun presenceCredential(): AlarmReporterCredential? {
         val credential = binding?.ownedCredential ?: return null
         if (HestiaPresenceReportPermission !in credential.issuedPermissions) return null
-        return AlarmReporterCredential(credential.origin, credential.token)
+        return AlarmReporterCredential(
+            credential.origin,
+            credential.token,
+            alarmAccountKey(credential.origin, credential.actor),
+        )
     }
 
     fun hasPairedDevice(): Boolean = binding?.ownedCredential != null
+
+    /** [alarmAccountKey] of the bound session, so away-alarm state never crosses accounts. */
+    fun accountKey(): String? = binding?.session?.let { alarmAccountKey(it.origin, it.user) }
 
     /**
      * Rotates the bound token with `prior_token`. Rotation keeps presence.report only while the intent
@@ -123,26 +130,55 @@ internal class HestiaDevicePairingController(
         publish(current)
         try {
             val keep = presenceIntent() && HestiaPresenceReportPermission in credential.issuedPermissions
-            val result = try {
-                api.exchange(authorization, deviceName, credential, presenceOptIn = keep) { binding === current }
-            } catch (_: HestiaDeviceRequestFailure) {
-                return false
-            } catch (_: HestiaFailure) {
-                return false
-            }
-            val rotated = (result as? HestiaDeviceExchangeResult.Issued)?.credential ?: return false
-            return withContext(NonCancellable) {
-                if (binding === current && store.save(rotated)) {
-                    current.ownedCredential = rotated
-                    true
-                } else {
-                    false
-                }
-            }
+            return rotate(current, authorization, credential, keep)
         } finally {
             mutations.remove(current.key)
             if (binding === current) publish(current) else if (binding?.key == current.key) refresh()
         }
+    }
+
+    /**
+     * Exchanges [credential] as `prior_token`. Hestia retires the old bearer either way, so a replacement
+     * this device cannot keep (sign-out meanwhile, or a failed save) is revoked rather than left enrolled.
+     */
+    private suspend fun rotate(
+        current: Binding,
+        authorization: HestiaDeviceAuthorization,
+        credential: HestiaDeviceCredential,
+        keep: Boolean,
+    ): Boolean {
+        val result = try {
+            api.exchange(authorization, deviceName, credential, presenceOptIn = keep) { binding === current }
+        } catch (_: HestiaDeviceRequestFailure) {
+            return false
+        } catch (_: HestiaFailure) {
+            return false
+        }
+        val rotated = when (result) {
+            is HestiaDeviceExchangeResult.Issued -> result.credential
+            is HestiaDeviceExchangeResult.Superseded -> return revokeStranded(result.credential)
+            is HestiaDeviceExchangeResult.RejectedIssuance -> return revokeStranded(result.credential)
+        }
+        return withContext(NonCancellable) {
+            if (binding === current && store.save(rotated)) {
+                current.ownedCredential = rotated
+                true
+            } else {
+                revokeStranded(rotated)
+            }
+        }
+    }
+
+    /** @return false: the rotation did not leave this device with a usable token. */
+    private suspend fun revokeStranded(credential: HestiaDeviceCredential): Boolean = withContext(NonCancellable) {
+        try {
+            api.revoke(credential)
+        } catch (_: HestiaFailure) {
+            // Nothing else can reach this bearer; hestia's expiry ends it.
+        } catch (_: HestiaDeviceRequestFailure) {
+            // As above.
+        }
+        false
     }
 
     fun refresh(onUnavailable: (() -> Unit)? = null, onVerified: (() -> Unit)? = null) {
@@ -355,7 +391,17 @@ internal class HestiaDevicePairingController(
         }
         withContext(NonCancellable) {
             when (result) {
-                is HestiaDeviceExchangeResult.Issued -> install(current, result.credential, lease)
+                is HestiaDeviceExchangeResult.Issued -> {
+                    install(current, result.credential, lease)
+                    // The person may have opted out while the exchange was in flight: settle with the current
+                    // intent, so a token they no longer want does not keep this device in the quorum.
+                    val installed = current.ownedCredential
+                    if (binding === current && installed != null && !presenceIntent() &&
+                        HestiaPresenceReportPermission in installed.issuedPermissions
+                    ) {
+                        rotate(current, authorization, installed, keep = false)
+                    }
+                }
                 is HestiaDeviceExchangeResult.RejectedIssuance -> {
                     current.problem = HestiaDevicePairingProblem.RequestRejected
                     settleUnused(result.credential, lease)

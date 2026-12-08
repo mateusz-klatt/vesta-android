@@ -10,11 +10,11 @@ import com.google.android.gms.location.GeofencingEvent
 import com.google.android.gms.location.GeofencingRequest
 import com.google.android.gms.location.LocationServices
 
-internal fun homeGeofenceRequest(home: AlarmHome): GeofencingRequest = GeofencingRequest.Builder()
+internal fun homeGeofenceRequest(home: AlarmHome, requestId: String): GeofencingRequest = GeofencingRequest.Builder()
     .setInitialTrigger(GeofencingRequest.INITIAL_TRIGGER_ENTER or GeofencingRequest.INITIAL_TRIGGER_EXIT)
     .addGeofence(
         Geofence.Builder()
-            .setRequestId(HomeGeofenceId)
+            .setRequestId(requestId)
             .setCircularRegion(home.latitude, home.longitude, AlarmHomeRadiusMeters)
             .setExpirationDuration(Geofence.NEVER_EXPIRE)
             .setTransitionTypes(Geofence.GEOFENCE_TRANSITION_ENTER or Geofence.GEOFENCE_TRANSITION_EXIT)
@@ -25,9 +25,11 @@ internal fun homeGeofenceRequest(home: AlarmHome): GeofencingRequest = Geofencin
 
 internal class PlayAlarmGeofence(private val context: Context) : AlarmGeofenceMonitor {
     @SuppressLint("MissingPermission")
-    override fun replace(home: AlarmHome, onFailed: () -> Unit): Boolean = try {
-        LocationServices.getGeofencingClient(context)
-            .addGeofences(homeGeofenceRequest(home), pendingIntent())
+    override fun replace(home: AlarmHome, requestId: String, onFailed: () -> Unit): Boolean = try {
+        val client = LocationServices.getGeofencingClient(context)
+        // Drop the earlier home's geofence; a late event from it is also ignored by its request id.
+        client.removeGeofences(pendingIntent())
+        client.addGeofences(homeGeofenceRequest(home, requestId), pendingIntent())
             .addOnFailureListener { onFailed() }
         true
     } catch (_: Exception) {
@@ -65,9 +67,9 @@ class AlarmGeofenceReceiver : BroadcastReceiver() {
             else -> return
         }
         val host = context.applicationContext as? AlarmPresenceHost ?: return
-        host.alarm.onPlace(place)
+        val ids = event.triggeringGeofences.orEmpty().map { it.requestId }
+        host.alarm.onPlace(place, ids)
     }
 }
 
-private const val HomeGeofenceId = "vesta-home"
 private const val GEOFENCE_RESPONSIVENESS_MS = 60_000

@@ -51,7 +51,21 @@ internal class AlarmHome private constructor(val latitude: Double, val longitude
     }
 }
 
-internal data class AlarmReporterCredential(val origin: HestiaOrigin, val token: String)
+/** @param account [alarmAccountKey] of the token's origin and actor; null only where no account is known. */
+internal data class AlarmReporterCredential(
+    val origin: HestiaOrigin,
+    val token: String,
+    val account: String? = null,
+)
+
+/**
+ * The account the away-alarm intent and home belong to: a digest of the origin and actor, so the encrypted
+ * record does not need to name either.
+ */
+internal fun alarmAccountKey(origin: HestiaOrigin, actor: String): String =
+    java.security.MessageDigest.getInstance("SHA-256")
+        .digest("${origin.address}\n$actor".encodeToByteArray())
+        .joinToString("") { "%02x".format(it) }
 
 internal data class AlarmEnrollment(
     /** The persisted "Report when I'm away" intent. It survives unpair; logout and toggle off clear it. */
@@ -60,6 +74,10 @@ internal data class AlarmEnrollment(
     val lastPlace: AlarmPlace? = null,
     /** Toggle off still owes hestia a rotation without presence_opt_in, which unenrolls this device. */
     val withdrawPending: Boolean = false,
+    /** Random geofence request id for [home]; a late event from an earlier home carries another id. */
+    val homeId: String? = null,
+    /** [alarmAccountKey] of the account that opted in. Another account on this phone starts clean. */
+    val account: String? = null,
 )
 
 internal interface AlarmEnrollmentStore {
@@ -83,7 +101,7 @@ internal interface AlarmGeofenceMonitor {
      * @return false when registration failed at once. [onFailed] runs, on the main thread, when it fails
      * later, so the next reconcile registers again.
      */
-    fun replace(home: AlarmHome, onFailed: () -> Unit): Boolean
+    fun replace(home: AlarmHome, requestId: String, onFailed: () -> Unit): Boolean
     fun clear()
 }
 
@@ -164,8 +182,10 @@ internal class AlarmPresenceCoordinator(
     private var homeJob: Job? = null
     private var withdrawJob: Job? = null
     private var savingHome = false
-    /** The home the geofence was last registered for in this process; null when none is registered. */
-    private var installedHome: AlarmHome? = null
+    /** The home id the geofence was last registered for in this process; null when none is registered. */
+    private var installedHomeId: String? = null
+    /** The signed-in account, from the app; null until it is known. */
+    private var account: String? = null
     private var refreshScheduled = false
 
     /** Rotates the device token without presence_opt_in. @return true once hestia has dropped presence. */
@@ -178,13 +198,27 @@ internal class AlarmPresenceCoordinator(
     @VisibleForTesting
     internal var beforeSend: suspend (Long) -> Unit = {}
 
-    /** @param grantKnown the capability check resolved, so a missing grant is a real loss of presence.report. */
+    /**
+     * @param grantKnown the capability check resolved, so a missing grant is a real loss of presence.report.
+     * @param account [alarmAccountKey] of the signed-in session. An intent or home kept for another account
+     *   on this phone is cleared, even on the same origin.
+     */
     fun onAccess(
         allowed: Boolean,
         credential: AlarmReporterCredential?,
         paired: Boolean,
         grantKnown: Boolean = false,
+        account: String? = null,
     ) {
+        if (account != null) {
+            this.account = account
+            val owner = store.read().account
+            if (owner != null && owner != account) {
+                clearEnrollment()
+            } else if (owner == null && store.read().reporting) {
+                store.update { it.copy(account = account) }
+            }
+        }
         val couldSend = accessKnown && canSend()
         accessKnown = true
         this.allowed = allowed
@@ -288,7 +322,9 @@ internal class AlarmPresenceCoordinator(
                 publish(homeFailed = true)
                 return@launch
             }
-            store.update { it.copy(home = home, lastPlace = null) }
+            store.update {
+                it.copy(home = home, homeId = java.util.UUID.randomUUID().toString(), lastPlace = null)
+            }
             reconcile(homeFailed = false)
         }
         publish()
@@ -299,10 +335,15 @@ internal class AlarmPresenceCoordinator(
      * once a network is available, so a transition is not lost when Wi-Fi drops on the way out, or when
      * access is briefly unresolved. Any in-flight report for an older place is cancelled first.
      */
-    fun onPlace(place: AlarmPlace) {
+    /**
+     * @param geofenceIds request ids of the geofences that fired. An event from an earlier home's geofence
+     *   is ignored. Null only for an in-process caller that already knows the current home.
+     */
+    fun onPlace(place: AlarmPlace, geofenceIds: Collection<String>? = null) {
         var recorded = false
         val committed = store.update { enrollment ->
-            if (enrollment.reporting && enrollment.home != null) {
+            val current = geofenceIds == null || (enrollment.homeId != null && enrollment.homeId in geofenceIds)
+            if (enrollment.reporting && enrollment.home != null && current) {
                 recorded = true
                 enrollment.copy(lastPlace = place)
             } else {
@@ -362,7 +403,9 @@ internal class AlarmPresenceCoordinator(
             null
         } ?: return
         // The app may have resolved access, or the person may have opted out, while the token was read.
-        if (accessKnown || !store.read().reporting) return
+        // A token for another account on this phone never reports for this one's home.
+        val owner = store.read().account
+        if (accessKnown || !store.read().reporting || owner == null || stored.account != owner) return
         allowed = true
         paired = true
         credential = stored
@@ -378,7 +421,7 @@ internal class AlarmPresenceCoordinator(
         // Unconditional: a fresh process has no record of what an earlier one registered.
         geofence.clear()
         scheduler.cancel()
-        installedHome = null
+        installedHomeId = null
         refreshScheduled = false
         phase(AlarmPermissionPhase.Idle, homeFailed = false)
         reconcile()
@@ -390,14 +433,15 @@ internal class AlarmPresenceCoordinator(
      */
     fun onUnpaired() {
         val intent = store.read().reporting
+        val owner = store.read().account
         stopReports()
         homeJob?.cancel()
         withdrawJob?.cancel()
         store.update { AlarmEnrollment() }
-        if (intent) store.update { AlarmEnrollment(reporting = true) }
+        if (intent) store.update { AlarmEnrollment(reporting = true, account = owner) }
         geofence.clear()
         scheduler.cancel()
-        installedHome = null
+        installedHomeId = null
         refreshScheduled = false
         credential = null
         paired = false
@@ -434,7 +478,7 @@ internal class AlarmPresenceCoordinator(
 
     private fun enableMonitoring() {
         locationReady = true
-        store.update { it.copy(reporting = true) }
+        store.update { it.copy(reporting = true, account = it.account ?: account) }
         phase(AlarmPermissionPhase.Ready, homeFailed = false)
         reconcile()
     }
@@ -454,12 +498,22 @@ internal class AlarmPresenceCoordinator(
     /** @return true once the report is settled (sent, refused, or superseded); false if retries ran out. */
     private suspend fun deliver(ticket: Long, place: AlarmPlace): Boolean {
         var waitMs = 1_000L
-        repeat(MAX_ATTEMPTS) { attempt ->
+        var failures = 0
+        var replaced = 0
+        while (true) {
             beforeSend(ticket)
             if (ticket != reportGeneration || !canSend()) return true
             val current = credential ?: return true
-            val result = reporter.report(current, place) { ticket == reportGeneration && canSend() }
+            val result = reporter.report(current, place) {
+                ticket == reportGeneration && canSend() && credential == current
+            }
             if (ticket != reportGeneration) return true
+            // A reply to a bearer that has since been replaced (a 401 for a rotated token, say) says nothing
+            // about the newer one, so the same place goes again with it rather than being dropped.
+            if (credential != current) {
+                if (++replaced >= MAX_ATTEMPTS) return false
+                continue
+            }
             when (result) {
                 AlarmReportResult.Recorded, AlarmReportResult.Degraded, AlarmReportResult.Skipped,
                 AlarmReportResult.Rejected -> return true
@@ -469,11 +523,13 @@ internal class AlarmPresenceCoordinator(
                     reconcile()
                     return true
                 }
-                AlarmReportResult.Retry -> if (attempt == MAX_ATTEMPTS - 1) return false else delay(waitMs)
+                AlarmReportResult.Retry -> {
+                    if (++failures >= MAX_ATTEMPTS) return false
+                    delay(waitMs)
+                    waitMs = (waitMs * 2).coerceAtMost(MAX_BACKOFF_MS)
+                }
             }
-            waitMs = (waitMs * 2).coerceAtMost(MAX_BACKOFF_MS)
         }
-        return false
     }
 
     private fun stopReports(keep: Job? = null) {
@@ -488,21 +544,22 @@ internal class AlarmPresenceCoordinator(
         val home = store.read().home
         if (monitoring() && home != null) {
             // Register only when the home or the monitoring state changes, not on every refresh.
-            if (home != installedHome) {
-                val registered = geofence.replace(home) {
+            val homeId = checkNotNull(store.read().homeId)
+            if (homeId != installedHomeId) {
+                val registered = geofence.replace(home, homeId) {
                     // A late failure: forget it so the next reconcile registers again.
-                    if (installedHome == home) installedHome = null
+                    if (installedHomeId == homeId) installedHomeId = null
                 }
-                if (registered) installedHome = home
+                if (registered) installedHomeId = homeId
             }
             if (!refreshScheduled) {
                 scheduler.ensure()
                 refreshScheduled = true
             }
         } else {
-            if (installedHome != null) geofence.clear()
+            if (installedHomeId != null) geofence.clear()
             if (refreshScheduled) scheduler.cancel()
-            installedHome = null
+            installedHomeId = null
             refreshScheduled = false
         }
         publish(homeFailed = homeFailed && store.read().home == null)
@@ -510,7 +567,7 @@ internal class AlarmPresenceCoordinator(
 
     private fun monitoring(): Boolean {
         val enrollment = store.read()
-        return visible() && locationReady && enrollment.reporting && enrollment.home != null
+        return visible() && locationReady && enrollment.reporting && enrollment.home != null && enrollment.homeId != null
     }
 
     private fun canSend(): Boolean = monitoring() && credential != null

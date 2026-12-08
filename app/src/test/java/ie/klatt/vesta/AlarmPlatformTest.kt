@@ -53,7 +53,7 @@ class AlarmPlatformTest {
     fun aGeofenceIntentWithoutAnEventIsIgnoredAndPlayCallsNeverThrow() {
         AlarmGeofenceReceiver().onReceive(app, Intent(app, AlarmGeofenceReceiver::class.java))
         val geofence = PlayAlarmGeofence(app)
-        geofence.replace(checkNotNull(AlarmHome.of(10.0, 20.0))) {}
+        geofence.replace(checkNotNull(AlarmHome.of(10.0, 20.0)), "synthetic-home") {}
         geofence.clear()
         app.alarm.onPlace(AlarmPlace.Home)
         assertEquals(AlarmEnrollment(), AlarmHomeVault.open(app).read())

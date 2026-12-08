@@ -84,6 +84,8 @@ internal fun encodeAlarmEnrollment(enrollment: AlarmEnrollment): String = buildJ
     }
     enrollment.lastPlace?.let { put("last", it.wire) }
     if (enrollment.withdrawPending) put("withdraw", true)
+    enrollment.homeId?.let { put("home_id", it) }
+    enrollment.account?.let { put("account", it) }
 }.toString()
 
 internal fun decodeAlarmEnrollment(body: String): AlarmEnrollment? {
@@ -105,7 +107,9 @@ internal fun decodeAlarmEnrollment(body: String): AlarmEnrollment? {
         else -> AlarmPlace.entries.firstOrNull { it.wire == wire }
     }
     val withdraw = (root["withdraw"] as? JsonPrimitive)?.booleanOrNull == true
-    return AlarmEnrollment(reporting, home, last, withdraw)
+    val homeId = (root["home_id"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+    val account = (root["account"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+    return AlarmEnrollment(reporting, home, last, withdraw, homeId, account)
 }
 
 /**

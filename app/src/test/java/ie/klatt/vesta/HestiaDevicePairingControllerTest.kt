@@ -6,6 +6,9 @@ import java.util.concurrent.TimeUnit
 import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.withTimeout
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -237,7 +240,7 @@ class HestiaDevicePairingControllerTest {
         val presence = AlarmPresenceCoordinator(
             store = MemoryAlarmEnrollmentStore(),
             geofence = object : AlarmGeofenceMonitor {
-                override fun replace(home: AlarmHome, onFailed: () -> Unit) = true
+                override fun replace(home: AlarmHome, requestId: String, onFailed: () -> Unit) = true
                 override fun clear() = Unit
             },
             scheduler = object : AlarmRefreshScheduler {
@@ -283,6 +286,68 @@ class HestiaDevicePairingControllerTest {
         presence.onPlace(AlarmPlace.Away)
         assertTrue(presence.refreshFromWorker())
         assertEquals(listOf(AlarmPlace.Away), reports)
+    }
+
+    @Test
+    fun aSignOutDuringRotationRevokesTheReplacementToken() = runTest {
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val fixture = Fixture(backgroundScope, exchange = {
+            entered.complete(Unit)
+            release.await()
+            exchangeReply(token = "device-synthetic-rotated", permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))
+        })
+        fixture.intent = true
+        assertTrue(fixture.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
+        fixture.bindReady()
+        val rotation = async { fixture.controller.rotatePresence() }
+        realTimeout { entered.await() }
+        fixture.controller.bind(null)
+        release.complete(Unit)
+        assertFalse(realTimeout { rotation.await() })
+        val revoke = fixture.posts.single { it.path == RevokePath }
+        assertEquals("device-synthetic-rotated", revoke.bearerToken)
+    }
+
+    @Test
+    fun anOptOutDuringAPairRotatesThePresenceTokenAway() = runTest {
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        var calls = 0
+        val fixture = Fixture(
+            backgroundScope,
+            capabilitiesReply = { presenceCapabilities(true) },
+            exchange = {
+                calls++
+                if (calls == 1) {
+                    entered.complete(Unit)
+                    release.await()
+                    exchangeReply(permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))
+                } else {
+                    exchangeReply(token = "device-synthetic-rotated", permissions = listOf(ReceiptAdd))
+                }
+            },
+        )
+        fixture.intent = true
+        fixture.bindReady()
+        fixture.controller.pair()
+        realTimeout { entered.await() }
+        fixture.intent = false
+        release.complete(Unit)
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired && it.ui?.isBusy == false }
+        val exchanges = fixture.posts.filter { it.path == ExchangePath }
+        assertEquals(2, exchanges.size)
+        assertEquals(
+            Json.parseToJsonElement("""{"device_name":"Vesta Android","presence_opt_in":true}"""),
+            Json.parseToJsonElement(exchanges[0].body!!),
+        )
+        assertEquals(
+            Json.parseToJsonElement("""{"device_name":"Vesta Android","prior_token":"$OneDevice"}"""),
+            Json.parseToJsonElement(exchanges[1].body!!),
+        )
+        assertEquals("device-synthetic-rotated", fixture.saved().token)
+        assertNull(fixture.controller.presenceCredential())
+        assertEquals(alarmAccountKey(Origin, Actor), fixture.controller.accountKey())
     }
 
     @Test
@@ -1070,6 +1135,12 @@ class HestiaDevicePairingControllerTest {
             val reply = Json.parseToJsonElement(exchangeReply(token, permissions).body) as JsonObject
             return requireNotNull(HestiaDeviceCredential.fromExchange(session, reply))
         }
+
+        /** A bounded wait in wall-clock time: pairing touches real I/O dispatchers that virtual time skips past. */
+        suspend fun <T> realTimeout(block: suspend () -> T): T =
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default.limitedParallelism(1)) {
+                withTimeout(5.seconds) { block() }
+            }
 
         fun presenceCapabilities(presence: Boolean) = HestiaResponse(200, """
             {"user":"$Actor","installation_permissions":${(if (presence) listOf(HestiaPresenceReportPermission) else emptyList()).toJsonArray()},

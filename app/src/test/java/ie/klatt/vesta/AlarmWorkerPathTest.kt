@@ -30,7 +30,7 @@ internal class AlarmHostTestApplication : Application(), AlarmPresenceHost {
         AlarmPresenceCoordinator(
             store = store,
             geofence = object : AlarmGeofenceMonitor {
-                override fun replace(home: AlarmHome, onFailed: () -> Unit) = true
+                override fun replace(home: AlarmHome, requestId: String, onFailed: () -> Unit) = true
                 override fun clear() = Unit
             },
             scheduler = WorkAlarmRefreshScheduler(this),
@@ -59,7 +59,7 @@ class AlarmWorkerPathTest {
             Configuration.Builder().setExecutor(SynchronousExecutor()).build(),
         )
         val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example"))
-        app.store.update { AlarmEnrollment(reporting = true, home = AlarmHome.of(10.0, 20.0)) }
+        app.store.update { AlarmEnrollment(reporting = true, home = AlarmHome.of(10.0, 20.0), homeId = "synthetic-home") }
         // Opened to another screen: access resolves, Settings never does.
         app.alarm.onAccess(true, AlarmReporterCredential(origin, "hdt1.synthetic-device-token"), paired = true)
 
@@ -85,7 +85,7 @@ class AlarmWorkerPathTest {
     @Test
     fun aBlockedDeliveryRetriesAFewTimesThenLeavesItToTheNextAccess() {
         val app = ApplicationProvider.getApplicationContext<AlarmHostTestApplication>()
-        app.store.update { AlarmEnrollment(reporting = true, home = AlarmHome.of(10.0, 20.0), lastPlace = AlarmPlace.Away) }
+        app.store.update { AlarmEnrollment(reporting = true, home = AlarmHome.of(10.0, 20.0), homeId = "synthetic-home", lastPlace = AlarmPlace.Away) }
         // Access resolved, but this device's token cannot report presence yet.
         app.alarm.onAccess(true, null, paired = true)
         fun run(attempts: Int) = runBlocking {

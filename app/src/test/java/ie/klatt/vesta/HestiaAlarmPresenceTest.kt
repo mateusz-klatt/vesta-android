@@ -32,7 +32,8 @@ class HestiaAlarmPresenceTest {
     @get:Rule val folder = TemporaryFolder()
 
     private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example"))
-    private val credential = AlarmReporterCredential(origin, "hdt1.synthetic-device-token")
+    private val account = alarmAccountKey(origin, "synthetic-user")
+    private val credential = AlarmReporterCredential(origin, "hdt1.synthetic-device-token", account)
     private val home = checkNotNull(AlarmHome.of(10.0, 20.0))
 
     @Test
@@ -185,6 +186,83 @@ class HestiaAlarmPresenceTest {
         assertEquals(AlarmPermissionPhase.Idle, harness.coordinator.ui.value.phase)
         harness.coordinator.refreshPermissions(fineGranted = true, backgroundGranted = false)
         assertEquals(AlarmPermissionPhase.Denied, harness.coordinator.ui.value.phase)
+    }
+
+    @Test
+    fun aLateEventFromAnEarlierHomesGeofenceIsIgnored() = runTest {
+        val harness = harness()
+        harness.arm()
+        val first = checkNotNull(harness.geofence.requestId)
+        harness.coordinator.setHomeHere()
+        val second = checkNotNull(harness.geofence.requestId)
+        assertFalse(first == second)
+        assertEquals(2, harness.geofence.replacements)
+        assertEquals(second, harness.store.read().homeId)
+
+        harness.coordinator.onPlace(AlarmPlace.Away, listOf(first))
+        assertEquals(0, harness.scheduler.delivered)
+        assertNull(harness.store.read().lastPlace)
+        harness.coordinator.onPlace(AlarmPlace.Away, emptyList())
+        assertEquals(0, harness.scheduler.delivered)
+        harness.coordinator.onPlace(AlarmPlace.Away, listOf(second))
+        assertEquals(1, harness.scheduler.delivered)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(listOf("""{"state":"away"}"""), harness.bodies())
+    }
+
+    @Test
+    fun anotherAccountOnThisPhoneStartsWithoutTheIntentOrHome() = runTest {
+        val harness = harness(enrolledStore(AlarmPlace.Home))
+        harness.coordinator.onAccess(true, credential, paired = true, account = account)
+        assertTrue(harness.coordinator.reportingIntent)
+        assertEquals(home, harness.store.read().home)
+
+        val other = alarmAccountKey(origin, "synthetic-other")
+        harness.coordinator.onAccess(true, null, paired = false, account = other)
+        assertFalse(harness.coordinator.reportingIntent)
+        assertNull(harness.store.read().home)
+        assertEquals(1, harness.geofence.clears)
+
+        harness.coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+        assertEquals(other, harness.store.read().account)
+    }
+
+    @Test
+    fun anUnownedIntentIsAdoptedAndAStoredTokenForAnotherAccountNeverReports() = runTest {
+        val unowned = harness(MemoryAlarmEnrollmentStore().apply { update { AlarmEnrollment(reporting = true) } })
+        unowned.coordinator.onAccess(true, null, paired = false, account = account)
+        assertEquals(account, unowned.store.read().account)
+
+        val foreign = AlarmReporterCredential(origin, "hdt1.synthetic-other", alarmAccountKey(origin, "synthetic-other"))
+        val harness = harness(enrolledStore(AlarmPlace.Away), headless = { foreign })
+        // Not this account's token: nothing is sent, and the capped worker retry waits for the app's access.
+        assertFalse(harness.coordinator.refreshFromWorker())
+        assertTrue(harness.requests.isEmpty())
+    }
+
+    @Test
+    fun aStaleBearersRefusalResendsThePlaceWithTheNewToken() = runTest {
+        val rotated = AlarmReporterCredential(origin, "hdt1.synthetic-rotated", account)
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<AlarmReportResult>()
+        val bearers = mutableListOf<String>()
+        val harness = harness(enrolledStore(AlarmPlace.Away), reporter = AlarmPresenceReporter { sent, _, _ ->
+            bearers += sent.token
+            if (bearers.size == 1) {
+                entered.complete(Unit)
+                release.await()
+            } else {
+                AlarmReportResult.Recorded
+            }
+        })
+        harness.coordinator.onAccess(true, credential, paired = true)
+        val delivery = async { harness.coordinator.refreshFromWorker() }
+        withTimeout(2.seconds) { entered.await() }
+        harness.coordinator.onAccess(true, rotated, paired = true)
+        release.complete(AlarmReportResult.Rejected)
+        assertTrue(withTimeout(2.seconds) { delivery.await() })
+        assertEquals(listOf(credential.token, rotated.token), bearers)
+        assertEquals(AlarmPlace.Away, harness.store.read().lastPlace)
     }
 
     @Test
@@ -448,6 +526,7 @@ class HestiaAlarmPresenceTest {
             return HestiaDeviceCredentialRead.Found(checkNotNull(HestiaDeviceCredential.fromExchange(session, reply)))
         }
         assertEquals(credential, storedPresenceCredential(stored("budget.receipts.add", HestiaPresenceReportPermission)))
+        assertEquals(account, credential.account)
         assertNull(storedPresenceCredential(stored("budget.receipts.add")))
         assertNull(storedPresenceCredential(HestiaDeviceCredentialRead.Missing))
     }
@@ -607,7 +686,7 @@ class HestiaAlarmPresenceTest {
 
     /** What a previous process left: opted in, home saved, possibly a last place. */
     private fun enrolledStore(place: AlarmPlace? = null) = MemoryAlarmEnrollmentStore().apply {
-        update { AlarmEnrollment(reporting = true, home = home, lastPlace = place) }
+        update { AlarmEnrollment(reporting = true, home = home, lastPlace = place, homeId = "synthetic-home", account = account) }
     }
 
     private fun authorization(session: HestiaSession, installation: List<String>?): HestiaDeviceAuthorization {
@@ -674,8 +753,10 @@ class HestiaAlarmPresenceTest {
         var replacements = 0
         var refuseNext = false
         var lateFailure: (() -> Unit)? = null
-        override fun replace(home: AlarmHome, onFailed: () -> Unit): Boolean {
+        var requestId: String? = null
+        override fun replace(home: AlarmHome, requestId: String, onFailed: () -> Unit): Boolean {
             replacements++
+            this.requestId = requestId
             lateFailure = onFailed
             if (refuseNext) {
                 refuseNext = false

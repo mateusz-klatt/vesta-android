@@ -39,5 +39,9 @@ internal class VestaApplication : Application(), AlarmPresenceHost {
 internal fun storedPresenceCredential(read: HestiaDeviceCredentialRead): AlarmReporterCredential? {
     val credential = (read as? HestiaDeviceCredentialRead.Found)?.credential ?: return null
     if (HestiaPresenceReportPermission !in credential.issuedPermissions) return null
-    return AlarmReporterCredential(credential.origin, credential.token)
+    return AlarmReporterCredential(
+        credential.origin,
+        credential.token,
+        alarmAccountKey(credential.origin, credential.actor),
+    )
 }

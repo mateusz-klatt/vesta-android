@@ -167,6 +167,7 @@ internal class HestiaConnectionViewModel(
                         pairing.presenceCredential(),
                         pairing.hasPairedDevice(),
                         grantKnown = pairing.state.value.presenceKnown,
+                        account = pairing.accountKey(),
                     )
                 }
             }
@@ -177,6 +178,7 @@ internal class HestiaConnectionViewModel(
                         pairing.presenceCredential(),
                         pairing.hasPairedDevice(),
                         grantKnown = snapshot.presenceKnown,
+                        account = pairing.accountKey(),
                     )
                 }
             }

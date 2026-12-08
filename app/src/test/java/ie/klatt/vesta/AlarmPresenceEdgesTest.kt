@@ -141,7 +141,7 @@ class AlarmPresenceEdgesTest {
         val coordinator = AlarmPresenceCoordinator(
             store = store,
             geofence = object : AlarmGeofenceMonitor {
-                override fun replace(home: AlarmHome, onFailed: () -> Unit) = true
+                override fun replace(home: AlarmHome, requestId: String, onFailed: () -> Unit) = true
                 override fun clear() { cleared++ }
             },
             scheduler = object : AlarmRefreshScheduler {
@@ -178,7 +178,7 @@ class AlarmPresenceEdgesTest {
         assertTrue(coordinator.ui.value.homeFailed)
         assertNull(store.read().home)
 
-        store.update { it.copy(home = home) }
+        store.update { it.copy(home = home, homeId = "synthetic-home") }
         coordinator.onBackgroundResult(true)
         coordinator.refreshPermissions(fineGranted = true, backgroundGranted = false)
         assertEquals(AlarmPermissionPhase.Denied, coordinator.ui.value.phase)

@@ -15,9 +15,9 @@ import org.robolectric.annotation.Config
 class AlarmGeofenceRequestTest {
     @Test
     fun homeFenceWatchesEnterAndExitAtTheSpecRadius() {
-        val request = homeGeofenceRequest(checkNotNull(AlarmHome.of(10.0, 20.0)))
+        val request = homeGeofenceRequest(checkNotNull(AlarmHome.of(10.0, 20.0)), "synthetic-home")
         val fence = request.geofences.single()
-        assertEquals("vesta-home", fence.requestId)
+        assertEquals("synthetic-home", fence.requestId)
         assertEquals(
             Geofence.GEOFENCE_TRANSITION_ENTER or Geofence.GEOFENCE_TRANSITION_EXIT,
             fence.transitionTypes,
