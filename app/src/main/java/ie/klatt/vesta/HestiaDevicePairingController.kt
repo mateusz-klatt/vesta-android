@@ -2,9 +2,7 @@ package ie.klatt.vesta
 
 import androidx.annotation.MainThread
 import androidx.annotation.StringRes
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -14,7 +12,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 
 internal enum class HestiaDevicePairingProblem { Storage, Occupied, ExchangeUncertain, RequestRejected }
 
@@ -39,6 +36,11 @@ internal data class HestiaDevicePairingState(
     val deviceLimit: HestiaDeviceLimit? = null,
     /** Hestia refused the capability check; pairing stays disabled. */
     val denial: HestiaDevicePairingDenial? = null,
+    /**
+     * `delegated_budget.can_view` is live, but the installed token does not carry `budget.view`.
+     * Budget stays closed until the user pairs again; nothing is exchanged on its own.
+     */
+    val budgetNeedsPairing: Boolean = false,
 )
 
 internal class HestiaPairedDeviceAccess(
@@ -121,14 +123,8 @@ internal class HestiaDevicePairingController(
             current.grantsStale = false
             current.message = null
             restore(current)
-            if (binding === current) retryPendingRevocations(current)
-            if (binding === current) widenDelegated(current, authorization)
-            // A superseded probe must not clear the spinner of the refresh that replaced it.
-            if (probe === currentCoroutineContext()[Job] && binding === current) {
-                current.attempt = readAttempt(current)
-                publish(current)
-                if (currentCoroutineContext().isActive) onVerified?.invoke()
-            }
+            publish(current)
+            if (binding === current && currentCoroutineContext().isActive) onVerified?.invoke()
         }
     }
 
@@ -172,15 +168,8 @@ internal class HestiaDevicePairingController(
         val expected = (current.attempt as? HestiaPairingAttemptRead.Pending)?.attempt ?: return
         if (!mutableState.value.canResetAttempt || mutations.isNotEmpty()) return
         mutate(current) {
-            if (binding !== current || current.authorization?.canPairDevice != true) return@mutate
-            val owned = current.ownedCredential
-            // A widen marker names the token already in use. Clearing it does not touch that token.
-            if (owned != null && expected.matches(owned.tokenId)) {
-                attemptStore.clearIfIdle(current.session.origin, current.session.user, expected)
-                current.attempt = readAttempt(current)
-                return@mutate
-            }
             val availability = store.availability()
+            if (binding !== current || current.authorization?.canPairDevice != true) return@mutate
             if (availability == HestiaDeviceCredentialAvailability.Empty) {
                 attemptStore.clearIfIdle(current.session.origin, current.session.user, expected)
             } else {
@@ -270,240 +259,6 @@ internal class HestiaDevicePairingController(
                 is HestiaDeviceExchangeResult.Superseded -> settleUnused(result.credential, lease)
             }
         }
-    }
-
-    /**
-     * A delegated token cannot gain permissions through `prior_token`. The attempt marker names the
-     * token already installed, before the fresh exchange, and that bearer stays active until the
-     * replacement is stored. The exchange itself ignores cancellation so a minted bearer still comes
-     * back as [HestiaDeviceExchangeResult.Superseded] and is revoked. The HTTPS call timeout bounds
-     * the wait. A failed revoke stays queued for the next refresh.
-     */
-    private suspend fun widenDelegated(current: Binding, authorization: HestiaDeviceAuthorization) {
-        val existing = current.ownedCredential ?: return
-        if (current.key in mutations) return
-        val live = authorization.delegatedCeiling(existing) ?: return
-        if (current.declinedWidenGrants == live) return
-        val generation = current.generation
-        val started = withContext(NonCancellable) {
-            attemptStore.start(current.session.origin, current.session.user)
-        }
-        val lease = when (started) {
-            is HestiaPairingAttemptStart.Started -> started.lease
-            HestiaPairingAttemptStart.Pending, HestiaPairingAttemptStart.Unavailable -> {
-                if (binding === current) current.attempt = readAttempt(current)
-                return
-            }
-        }
-        // refresh() cancels this probe. The POST has to be a sibling of that job, or the
-        // cancellation drops the minted bearer and releases the lease before it can be revoked.
-        var handedOff = false
-        try {
-            if (!currentCoroutineContext().isActive) {
-                clearAttempt(lease)
-                return
-            }
-            // Name the installed token. An uncertain marker must not lock that token out, and a
-            // later probe clears it once the lock is free.
-            if (!lease.recordVerifiedSlot(existing.tokenId)) {
-                current.problem = HestiaDevicePairingProblem.Storage
-                clearAttempt(lease)
-                return
-            }
-            handedOff = true
-            // Undispatched so an immediate refusal is settled before this probe publishes.
-            // httpDone stays false while the POST itself is parked, so this probe can publish and a
-            // refresh can run. Once a reply, timeout, or transport failure exists, settlement is
-            // joined before that publish.
-            var httpDone = false
-            val exchangeJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                try {
-                    val result = try {
-                        // NonCancellable so a probe refresh cannot drop a minted bearer. The call
-                        // timeout still bounds the wait and leaves a Superseded result to revoke.
-                        withContext(NonCancellable) {
-                            withTimeoutOrNull(WidenCallTimeoutMillis) {
-                                api.exchange(authorization, deviceName, prior = null) {
-                                    binding === current && current.generation == generation
-                                }
-                            }
-                        }
-                    } catch (_: CancellationException) {
-                        // The call had not returned a bearer. Keep the installed-token marker.
-                        httpDone = true
-                        return@launch
-                    } catch (failure: HestiaDeviceRequestFailure) {
-                        httpDone = true
-                        // A 4xx is a definite pre-insert refusal, even when this probe is no longer current.
-                        if (failure.status in 400..499) {
-                            clearAttempt(lease)
-                            if (binding === current && failure.status == 409 &&
-                                failure.code == HestiaDeviceExchangeApi.DeviceLimitReached
-                            ) {
-                                current.declinedWidenGrants = live
-                                current.deviceLimit = HestiaDeviceLimit(deviceName, null, authorization.pairsOwnSlot)
-                            }
-                        }
-                        return@launch
-                    } catch (_: HestiaFailure) {
-                        httpDone = true
-                        return@launch
-                    }
-                    httpDone = true
-                    if (result == null) return@launch
-                    withContext(NonCancellable) {
-                        settleWidened(current, authorization, existing, live, generation, result, lease)
-                    }
-                } finally {
-                    lease.close()
-                    withContext(NonCancellable) {
-                        if (binding === current) {
-                            current.attempt = readAttempt(current)
-                            val newerProbe = probe?.takeIf { it.isActive && it !== currentCoroutineContext()[Job] }
-                            publish(current, checking = mutableState.value.isChecking && newerProbe != null)
-                        }
-                    }
-                }
-            }
-            if (httpDone) exchangeJob.join()
-        } finally {
-            if (!handedOff) lease.close()
-            // A refresh may already have published while this lease was held. Publish the cleanup
-            // anyway, and leave the spinner up only when a newer probe is still running.
-            withContext(NonCancellable) {
-                if (binding === current) {
-                    current.attempt = readAttempt(current)
-                    val newerProbe = probe?.takeIf { it !== currentCoroutineContext()[Job] && it.isActive }
-                    publish(current, checking = newerProbe != null)
-                }
-            }
-        }
-    }
-
-    private suspend fun settleWidened(
-        current: Binding,
-        authorization: HestiaDeviceAuthorization,
-        existing: HestiaDeviceCredential,
-        live: Set<String>,
-        generation: Long,
-        result: HestiaDeviceExchangeResult,
-        lease: HestiaPairingAttemptLease,
-    ) {
-        val credential = when (result) {
-            is HestiaDeviceExchangeResult.Issued -> result.credential
-            is HestiaDeviceExchangeResult.RejectedIssuance -> result.credential
-            is HestiaDeviceExchangeResult.Superseded -> result.credential
-        }
-        // The bearer is durable before any further await, so a crash can still revoke it.
-        // Leave the installed token's marker in place when the queue itself cannot be written.
-        if (!store.enqueueRevocation(credential)) {
-            if (binding === current && current.generation == generation) {
-                current.problem = HestiaDevicePairingProblem.Storage
-            }
-            return
-        }
-        val stillCurrent = binding === current && current.generation == generation
-        val install = result is HestiaDeviceExchangeResult.Issued && stillCurrent &&
-            current.permits(credential) && !authorization.needsDelegatedWiden(credential)
-        if (!install) {
-            if (stillCurrent && result !is HestiaDeviceExchangeResult.Superseded) {
-                current.declinedWidenGrants = live
-            }
-            abandonWidened(credential, lease)
-            return
-        }
-        if (!store.enqueueRevocation(existing)) {
-            current.problem = HestiaDevicePairingProblem.Storage
-            abandonWidened(credential, lease)
-            return
-        }
-        // The previous bearer is queued, so the marker is no longer the crash record.
-        lease.clear()
-        when (store.replaceIfCurrent(existing, credential)) {
-            HestiaDeviceCredentialSave.Saved, HestiaDeviceCredentialSave.AlreadyInstalled -> {
-                if (binding === current && current.generation == generation) {
-                    current.ownedCredential = credential
-                    current.declinedWidenGrants = null
-                    current.deviceLimit = null
-                }
-                // The replacement is stored, so it is no longer an orphan. The previous bearer is.
-                store.dropRevocation(credential)
-                revokeAndForget(existing)
-            }
-            HestiaDeviceCredentialSave.DifferentCredential -> {
-                revokeAndForget(existing)
-                abandonWidened(credential, lease)
-            }
-            HestiaDeviceCredentialSave.Unavailable -> {
-                if (binding === current && current.generation == generation) {
-                    current.problem = HestiaDevicePairingProblem.Storage
-                }
-                // The previous bearer could not be confirmed, so it stays put. The unused one is revoked.
-                store.dropRevocation(existing)
-                abandonWidened(credential, lease)
-            }
-        }
-    }
-
-    /**
-     * Revoke a token this exchange will not keep. Once it is queued, the marker can go: the queue
-     * is already crash-safe. A failed enqueue leaves the installed token's marker untouched.
-     */
-    private suspend fun abandonWidened(credential: HestiaDeviceCredential, lease: HestiaPairingAttemptLease) {
-        if (!store.enqueueRevocation(credential)) return
-        lease.clear()
-        revokeAndForget(credential)
-    }
-
-    private suspend fun revokeAndForget(credential: HestiaDeviceCredential): Boolean {
-        val revoked = revokeQuietly(credential)
-        if (revoked) store.dropRevocation(credential)
-        return revoked
-    }
-
-    private suspend fun retryPendingRevocations(current: Binding) {
-        val pending = store.pendingRevocations()
-        if (pending.isEmpty()) return
-        // A read failure must not revoke: the installed bearer might be the one in the queue.
-        val stored = when (val read = store.read(current.session.origin, current.session.user)) {
-            is HestiaDeviceCredentialRead.Found -> read.credential
-            HestiaDeviceCredentialRead.Corrupt, HestiaDeviceCredentialRead.Unavailable -> return
-            HestiaDeviceCredentialRead.Missing -> null
-        }
-        var revokedOne = false
-        for (credential in pending) {
-            if (binding !== current) return
-            if (stored != null && stored.matchesBearer(credential)) {
-                store.dropRevocation(credential)
-                continue
-            }
-            val revoked = withContext(NonCancellable) { revokeQuietly(credential) }
-            if (revoked) {
-                store.dropRevocation(credential)
-                revokedOne = true
-            }
-        }
-        if (revokedOne && binding === current && store.pendingRevocations().isEmpty()) {
-            clearUnmatchedWidenAttempt(current)
-        }
-    }
-
-    /** An id-only widen marker has done its job once every orphaned bearer is gone. */
-    private suspend fun clearUnmatchedWidenAttempt(current: Binding) {
-        val pending = readAttempt(current) as? HestiaPairingAttemptRead.Pending ?: return
-        val active = current.ownedCredential
-        if (pending.inFlight || (active != null && pending.attempt.matches(active.tokenId))) return
-        attemptStore.clearIfIdle(current.session.origin, current.session.user, pending.attempt)
-        if (binding === current) current.attempt = readAttempt(current)
-    }
-
-    private suspend fun revokeQuietly(credential: HestiaDeviceCredential): Boolean = try {
-        api.revoke(credential)
-        true
-    } catch (_: HestiaFailure) {
-        false
-    } catch (_: HestiaDeviceRequestFailure) {
-        false
     }
 
     private suspend fun install(
@@ -614,7 +369,7 @@ internal class HestiaDevicePairingController(
     private suspend fun readAttempt(current: Binding): HestiaPairingAttemptRead =
         attemptStore.read(current.session.origin, current.session.user)
 
-    private fun publish(current: Binding, checking: Boolean = false) {
+    private fun publish(current: Binding) {
         if (binding !== current) return
         val authorization = current.authorization ?: return
         val paired = current.ownedCredential != null
@@ -624,17 +379,14 @@ internal class HestiaDevicePairingController(
         }
         val status = if (paired) HestiaDevicePairingStatus.Paired else HestiaDevicePairingStatus.NotPaired
         val busy = current.key in mutations
-        val pendingAttempt = current.attempt as? HestiaPairingAttemptRead.Pending
-        val guardsInstalledToken = pendingAttempt != null &&
-            current.ownedCredential?.let { pendingAttempt.attempt.matches(it.tokenId) } == true
         val problem = when (current.attempt) {
             HestiaPairingAttemptRead.Missing -> current.problem
             HestiaPairingAttemptRead.Unavailable -> HestiaDevicePairingProblem.Storage
-            is HestiaPairingAttemptRead.Pending ->
-                if (guardsInstalledToken) current.problem else HestiaDevicePairingProblem.ExchangeUncertain
+            is HestiaPairingAttemptRead.Pending -> HestiaDevicePairingProblem.ExchangeUncertain
         }
         val canRecover = current.problem == null || current.problem == HestiaDevicePairingProblem.RequestRejected
         val deviceAccess = current.pairedAccess()
+        val readsBudget = deviceAccess?.let { authorization.allowsBudget(it.credential) } == true
         mutableState.value = HestiaDevicePairingState(
             ui = HestiaDevicePairingUi(
                 status = status,
@@ -645,28 +397,24 @@ internal class HestiaDevicePairingController(
                 message = current.message,
                 accessGeneration = current.generation,
                 budgetOnly = !authorization.canAddReceipt && authorization.canReadBudget,
-                includesBudget = deviceAccess?.let { authorization.allowsBudget(it.credential) } == true,
+                includesBudget = readsBudget,
             ),
             canPair = authorization.canPairDevice && !paired && !busy && !current.needsSignIn && problem == null &&
                 !current.grantsStale,
             problem = problem,
-            canResetAttempt = authorization.canPairDevice && !busy && !current.needsSignIn &&
-                !current.grantsStale && canRecover && pendingAttempt?.inFlight == false &&
-                (!paired || guardsInstalledToken),
+            canResetAttempt = authorization.canPairDevice && !paired && !busy && !current.needsSignIn &&
+                !current.grantsStale && canRecover && (current.attempt as? HestiaPairingAttemptRead.Pending)?.inFlight == false,
             canReviewReceipts = deviceAccess?.grants?.containsAll(ReceiptReviewPermissions) == true,
             canSubmitReceipt = deviceAccess?.grants?.contains(ReceiptAdd) == true,
-            canReadNativeBudget = deviceAccess?.let { it.authorization.allowsBudget(it.credential) } == true,
-            isChecking = checking,
-            deviceLimit = current.deviceLimit,
+            canReadNativeBudget = readsBudget,
+            deviceLimit = current.deviceLimit.takeUnless { paired },
+            budgetNeedsPairing = authorization.hasDelegatedBudgetGrant && !readsBudget,
         )
     }
 
     private fun Binding.pairedAccess(): HestiaPairedDeviceAccess? {
-        if (key in mutations || needsSignIn) return null
+        if (key in mutations || needsSignIn || attempt != HestiaPairingAttemptRead.Missing) return null
         val credential = ownedCredential ?: return null
-        val pending = attempt as? HestiaPairingAttemptRead.Pending
-        val guardsInstalled = pending?.attempt?.matches(credential.tokenId) == true
-        if (attempt != HestiaPairingAttemptRead.Missing && !guardsInstalled) return null
         val verifiedAuthorization = authorization ?: return null
         return HestiaPairedDeviceAccess(credential, verifiedAuthorization, generation, sessionId)
     }
@@ -683,12 +431,6 @@ internal class HestiaDevicePairingController(
         var deviceLimit: HestiaDeviceLimit? = null
         /** Hestia denied an exchange under these grants; they must be checked again before any retry. */
         var grantsStale = false
-
-        /**
-         * A fresh delegated exchange already failed to cover these grants. The same ceiling must not mint
-         * another token on the next refresh.
-         */
-        var declinedWidenGrants: Set<String>? = null
         @StringRes var message: Int? = null
 
         fun owns(candidate: HestiaDeviceCredential): Boolean =
@@ -705,9 +447,6 @@ internal class HestiaDevicePairingController(
     private companion object {
         const val ReceiptAdd = "budget.receipts.add"
         val ReceiptReviewPermissions = setOf(ReceiptAdd, "budget.receipts.view", "budget.receipts.edit")
-
-        /** Same bound as the HTTPS client's call timeout, so a parked widen cannot outlive the POST. */
-        const val WidenCallTimeoutMillis = 10_000L
     }
 }
 

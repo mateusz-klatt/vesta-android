@@ -225,7 +225,11 @@ internal fun HestiaConnectionScreen(
                             pairing?.ui?.let { it.status != HestiaDevicePairingStatus.Paired } == true,
                         calendarAvailable = calendar.isAvailable,
                         onReviewReceipts = viewModel::openReceiptInbox,
-                        onBudget = viewModel::openBudget,
+                        onBudget = {
+                            // The pair-again notice is already on Home. Opening Budget would probe the network.
+                            if (pairing?.budgetNeedsPairing != true) viewModel.openBudget()
+                        },
+                        budgetNeedsPairing = pairing?.budgetNeedsPairing == true,
                         onAddReceipt = { onAddReceipt?.invoke() },
                         onCalendar = viewModel.calendar::open,
                         onPairDevice = viewModel::openDevicePairingScreen,
@@ -301,6 +305,13 @@ internal fun HestiaConnectionScreen(
                     }
 
                     is HestiaConnectionPage.Home -> {
+                        if (pairing?.budgetNeedsPairing == true) {
+                            Text(
+                                stringResource(R.string.hestia_budget_pair_again),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
                         HomeSummary(page)
                         TextButton(onClick = viewModel::refreshHome, enabled = !state.isBusy) {
                             Text(stringResource(R.string.hestia_refresh_home))

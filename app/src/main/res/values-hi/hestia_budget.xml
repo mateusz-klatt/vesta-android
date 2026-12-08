@@ -29,4 +29,5 @@
     <string name="hestia_budget_forbidden">अनुमति नहीं है</string>
     <string name="hestia_budget_forbidden_message">घर का बजट केवल एडमिन देख सकता है।</string>
     <string name="hestia_budget_shared_read_only">आप एक साझा बजट देख रहे हैं (केवल पढ़ने के लिए)</string>
+    <string name="hestia_budget_pair_again">साझा बजट देखने के लिए, सेटिंग्स में इस डिवाइस को फिर से पेयर करें।</string>
 </resources>

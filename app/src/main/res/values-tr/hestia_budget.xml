@@ -29,4 +29,5 @@
     <string name="hestia_budget_forbidden">İzin verilmiyor</string>
     <string name="hestia_budget_forbidden_message">Hane bütçesini yalnızca yönetici görebilir.</string>
     <string name="hestia_budget_shared_read_only">Paylaşılan bir bütçeyi görüntülüyorsunuz (salt okunur)</string>
+    <string name="hestia_budget_pair_again">Paylaşılan bütçeyi görmek için bu cihazı Ayarlar bölümünde yeniden eşle.</string>
 </resources>

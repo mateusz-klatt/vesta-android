@@ -29,4 +29,5 @@
     <string name="hestia_budget_forbidden">Tidak dibenarkan</string>
     <string name="hestia_budget_forbidden_message">Hanya pentadbir boleh melihat belanjawan isi rumah.</string>
     <string name="hestia_budget_shared_read_only">Melihat belanjawan yang dikongsi (baca sahaja)</string>
+    <string name="hestia_budget_pair_again">Untuk melihat belanjawan yang dikongsi, pasangkan semula peranti ini dalam Tetapan.</string>
 </resources>

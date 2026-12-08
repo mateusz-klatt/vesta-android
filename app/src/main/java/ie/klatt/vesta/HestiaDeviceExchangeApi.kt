@@ -4,7 +4,6 @@ import java.net.HttpURLConnection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.isActive
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -48,6 +47,9 @@ internal class HestiaDeviceAuthorization private constructor(
         get() = budgetReadAdvertised && budgetDelegatedRead && !ownBudgetPresent && delegatedBudgetView
 
     val canReadBudget: Boolean get() = ownerCanReadBudget || delegateCanReadBudget
+
+    /** The sole delegated ledger can be viewed. The device token may still be missing `budget.view`. */
+    val hasDelegatedBudgetGrant: Boolean get() = delegateCanReadBudget
     val isDelegatedReadOnly: Boolean get() = delegateCanReadBudget && !delegatedBudgetEdit
     val canPairDevice: Boolean get() = canAddReceipt || canReadBudget
 
@@ -64,25 +66,6 @@ internal class HestiaDeviceAuthorization private constructor(
             return false
         }
         return if (credential.owner == session.user) ownerCanReadBudget else delegateCanReadBudget
-    }
-
-    /**
-     * Grants a delegated token may still be missing. Rotation cannot add them: hestia refuses to widen
-     * a `prior_token`, so the caller exchanges a fresh token and retires the narrower one.
-     */
-    internal fun delegatedCeiling(credential: HestiaDeviceCredential): Set<String>? {
-        if (!needsDelegatedWiden(credential)) return null
-        return liveDeviceGrants(credential)
-    }
-
-    internal fun needsDelegatedWiden(credential: HestiaDeviceCredential): Boolean {
-        if (!matches(credential) || credential.owner == session.user || credential.owner.isEmpty() ||
-            credential.scope == HestiaDeviceScope.Unknown
-        ) {
-            return false
-        }
-        val live = liveDeviceGrants(credential)
-        return live.isNotEmpty() && !credential.issuedPermissions.containsAll(live)
     }
 
     internal fun admits(credential: HestiaDeviceCredential): Boolean {
@@ -247,8 +230,7 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
                 contractVersion = HestiaDelegatedBudgetContract,
             ),
         )
-        // A 200 has already minted a bearer. Cancellation here must still hand that bearer back so the
-        // caller can revoke it under NonCancellable; ensureActive() would drop it on the floor.
+        currentCoroutineContext().ensureActive()
         if (response.status != HttpURLConnection.HTTP_OK) {
             throw HestiaDeviceRequestFailure(response.status, response.authErrorCode())
         }
@@ -263,8 +245,7 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
             return HestiaDeviceExchangeResult.RejectedIssuance(credential)
         }
 
-        val accepted = currentCoroutineContext().isActive && isCurrent(session)
-        return if (accepted) {
+        return if (isCurrent(session)) {
             HestiaDeviceExchangeResult.Issued(credential)
         } else {
             HestiaDeviceExchangeResult.Superseded(credential)

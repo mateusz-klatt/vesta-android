@@ -529,14 +529,13 @@ class HestiaDeviceExchangeApiTest {
     }
 
     @Test
-    fun grantEdgesDoNotWidenAnOwnerUnknownScopeOrCompleteDelegate() = runTest {
+    fun grantEdgesFailClosedForAnOwnerUnknownScopeOrCompleteDelegate() = runTest {
         val delegate = HestiaDeviceAuthorization.decode(session, jsonObject(delegateBudget(edit = true)), true, true)
         assertTrue(delegate.canReadBudget)
         assertFalse(delegate.isDelegatedReadOnly)
         assertFalse(delegate.pairsOwnSlot)
 
         val budgetOnly = HestiaDeviceAuthorization.decode(session, jsonObject(delegateBudget(edit = false)), true, true)
-        val ownDevice = credential()
         val unknown = credential(reply = exchangeReply(scope = "future_scope", permissions = listOf("budget.future")))
         val foreign = checkNotNull(HestiaDeviceCredential.fromExchange(
             HestiaSession(origin, "someone-else", session.bearerToken),
@@ -547,12 +546,8 @@ class HestiaDeviceExchangeApiTest {
             owner = "fixture-owner",
             permissions = listOf("budget.view", "budget.receipts.add"),
         ))
-        assertFalse(budgetOnly.needsDelegatedWiden(ownDevice))
-        assertFalse(budgetOnly.needsDelegatedWiden(unknown))
         assertFalse(budgetOnly.admits(unknown))
-        assertFalse(budgetOnly.needsDelegatedWiden(foreign))
         assertFalse(budgetOnly.admits(foreign))
-        assertFalse(budgetOnly.needsDelegatedWiden(complete))
         assertTrue(budgetOnly.admits(complete))
         assertTrue(budgetOnly.allowsBudget(complete))
         assertFalse(budgetOnly.admits(extraReceipt))

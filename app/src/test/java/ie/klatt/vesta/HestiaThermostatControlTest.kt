@@ -74,6 +74,31 @@ class HestiaThermostatControlTest {
     }
 
     @Test
+    fun anUnrelatedFeatureRefreshDoesNotInterruptThermostatPowerOff() = runTest {
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<HestiaResponse>()
+        val server = ThermostatServer()
+        server.control = { count ->
+            if (count == 1) {
+                started.complete(Unit)
+                release.await()
+            } else {
+                accepted
+            }
+        }
+        val model = connect(server)
+        model.setThermostatPower("7", false)
+        started.await()
+        model.refreshCalendarBinding()
+        runCurrent()
+        assertTrue(server.requests.any { it.path == "/api/auth/features" })
+        release.complete(accepted)
+        runCurrent()
+        assertControls(server, target(4), power(false))
+        assertFalse(model.ui.value.isBusy)
+    }
+
+    @Test
     fun blocksReadOnlyRolesAndUnaddressableOrWrongDeviceTypes() = runTest {
         for (role in listOf("viewer", "future")) {
             val server = ThermostatServer(role)
@@ -292,6 +317,7 @@ class HestiaThermostatControlTest {
                 "/api/discovery" -> snapshot
                 "/api/control" -> control(++commandCount)
                 "/api/logout" -> HestiaResponse(200, """{"ok":true}""")
+                "/api/auth/features" -> HestiaResponse(200, """{"auth_contract":2,"features":["future_flag"]}""")
                 else -> error("Unexpected route")
             }
         }

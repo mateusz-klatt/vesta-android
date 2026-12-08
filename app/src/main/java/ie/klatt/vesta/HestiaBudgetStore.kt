@@ -261,10 +261,19 @@ internal class HestiaBudgetStore(
         sibling.ui.value?.query?.let(sibling::open)
     }
 
+    /**
+     * Session, budget access, and the installed credential. A feature probe that leaves those alone
+     * must not close Budget; any real change drops the sheet instead of rebinding it.
+     */
     private fun isCurrent(opened: Active): Boolean {
+        if (active !== opened) return false
         val latest = currentAccess() ?: return false
-        return active === opened && latest.generation == opened.access.generation &&
-            latest.credential === opened.access.credential
+        val budget = HestiaBudgetAccess.from(latest.credential, latest.authorization) ?: return false
+        return latest.sessionId == opened.access.sessionId &&
+            latest.credential.tokenId == opened.access.credential.tokenId &&
+            latest.credential.ownerKey == opened.access.credential.ownerKey &&
+            latest.authorization.isDelegatedReadOnly == opened.sharedReadOnly &&
+            budget.canViewReceiptLinks == opened.apiAccess.canViewReceiptLinks
     }
 
     private class Active(

@@ -19,8 +19,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -35,12 +39,22 @@ class HestiaHomeBudgetNavigationTest {
     @get:Rule val compose = createComposeRule()
     @get:Rule val files = TemporaryFolder()
 
-    private val requestScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private lateinit var requestScope: CoroutineScope
     private val requests = mutableListOf<HestiaRequest>()
     private val origin = checkNotNull(HestiaOrigin.parse("https://budget.example.test"))
 
+    @Before
+    fun setUp() {
+        requestScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    }
+
     @After
-    fun cancelRequests() = requestScope.cancel()
+    fun cancelRequests() {
+        actorName = Actor
+        delegatedGrant = false
+        requests.clear()
+        requestScope.cancel()
+    }
 
     @Test
     fun budgetActionIsHiddenUntilPairedThenOpensTheBudgetScreenAndReturnsHome() {
@@ -74,13 +88,44 @@ class HestiaHomeBudgetNavigationTest {
         compose.runOnIdle { assertEquals(1, requests.count { it.path == Exchange }) }
     }
 
-    private fun showHome() {
+    @Test
+    fun aNarrowTokenShowsThePairAgainNoticeAndSettingsWithoutBudgetOrExchange() {
+        actorName = Delegate
+        delegatedGrant = true
+        showHome(narrowToken())
+        awaitText("To see the shared budget, pair this device again in Settings.")
+        compose.onNodeWithText("To see the shared budget, pair this device again in Settings.").assertIsDisplayed()
+        compose.runOnIdle {
+            assertEquals(0, requests.count { it.path == Exchange })
+            assertEquals(0, requests.count { it.path.startsWith("/api/budget/") })
+        }
+        compose.onNodeWithContentDescription("Budget").performClick()
+        compose.runOnIdle {
+            assertEquals(0, requests.count { it.path == Exchange })
+            assertEquals(0, requests.count { it.path.startsWith("/api/budget/") })
+        }
+        compose.onNodeWithContentDescription("Settings").performClick()
+        awaitText("Paired")
+        compose.onNodeWithText("Paired").performScrollTo().assertIsDisplayed()
+    }
+
+    private var actorName = Actor
+    private var delegatedGrant = false
+
+    private fun showHome(deviceToken: String? = null) {
         val keys = object : HestiaDeviceCredentialKeys {
             private val key = SecretKeySpec(ByteArray(32) { it.toByte() }, "AES")
             override fun current(): SecretKey = key
             override fun getOrCreate(): SecretKey = key
         }
         val storage = HestiaDeviceCredentialStore(files.newFolder(), keys)
+        if (deviceToken != null) {
+            val session = HestiaSession(origin, actorName, "fixture-installation")
+            val credential = checkNotNull(
+                HestiaDeviceCredential.fromExchange(session, Json.parseToJsonElement(deviceToken) as JsonObject),
+            )
+            runBlocking { check(storage.save(credential)) }
+        }
         val attempts = FileHestiaDevicePairingAttemptStore(files.newFolder())
         val api = HestiaApi(HestiaTransport(::reply), HestiaEventSource { _, _ -> flow { awaitCancellation() } })
         val viewModel = HestiaConnectionViewModel(api, requestScope) { scope, exchange ->
@@ -92,7 +137,7 @@ class HestiaHomeBudgetNavigationTest {
             viewModel.connect()
         }
         compose.onNodeWithText("Username").assertIsDisplayed()
-        compose.runOnIdle { viewModel.signIn(Actor, "synthetic-password") }
+        compose.runOnIdle { viewModel.signIn(actorName, "synthetic-password") }
         compose.onNodeWithText("You don’t have access to rooms.").assertIsDisplayed()
     }
 
@@ -100,17 +145,25 @@ class HestiaHomeBudgetNavigationTest {
         requests += request
         return when (request.path) {
             "/api/whoami" -> if (request.bearerToken == null) HestiaResponse(401)
-            else HestiaResponse(200, """{"user":"$Actor","role":"viewer"}""")
-            "/api/login" -> HestiaResponse(200, """{"ok":true,"user":"$Actor","token":"fixture-installation"}""")
+            else HestiaResponse(200, """{"user":"$actorName","role":"viewer"}""")
+            "/api/login" -> HestiaResponse(200, """{"ok":true,"user":"$actorName","token":"fixture-installation"}""")
             "/api/discovery" -> HestiaResponse(403)
             "/api/auth/features" -> HestiaResponse(
                 200,
-                """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"]}""",
+                if (delegatedGrant && request.contractVersion == HestiaDelegatedBudgetContract) {
+                    """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"budget_delegated_read":true}"""
+                } else {
+                    """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"]}"""
+                },
             )
-            "/api/me/capabilities" -> HestiaResponse(200, """
-                {"user":"$Actor","own_budget":{"can_view":true,"can_use_receipts":false,
-                  "permissions":["budget.view"]},"delegated_receipts":null}
-            """.trimIndent())
+            "/api/me/capabilities" -> HestiaResponse(200, if (delegatedGrant) {
+                """{"user":"$actorName","own_budget":null,
+                  "delegated_receipts":{"can_use":true,"permissions":["budget.receipts.add","budget.receipts.view","budget.receipts.edit"]},
+                  "delegated_budget":{"can_view":true,"can_use_receipts":false,"permissions":["budget.view"]}}"""
+            } else {
+                """{"user":"$actorName","own_budget":{"can_view":true,"can_use_receipts":false,
+                  "permissions":["budget.view"]},"delegated_receipts":null}"""
+            })
             Exchange -> HestiaResponse(200, """
                 {"token":"$DeviceBearer","token_id":"test-slot","scope":"device","actor":"$Actor",
                  "owner":"$Actor","owner_key":"${"A".repeat(43)}","issued_permissions":["budget.view"],
@@ -141,7 +194,15 @@ class HestiaHomeBudgetNavigationTest {
 
     private companion object {
         const val Actor = "fixture-owner"
+        const val Delegate = "delegate"
         val DeviceBearer = "hdt1.${"A".repeat(43)}"
         const val Exchange = "/api/auth/device-token"
+
+        fun narrowToken() = """
+            {"token":"hdt1.${"n".repeat(40)}","token_id":"narrow-slot","scope":"receipts","actor":"$Delegate",
+             "owner":"$Actor","owner_key":"${"B".repeat(43)}",
+             "issued_permissions":["budget.receipts.add","budget.receipts.view","budget.receipts.edit"],
+             "expires_at":"2099-01-03T00:00:00Z"}
+        """.trimIndent()
     }
 }

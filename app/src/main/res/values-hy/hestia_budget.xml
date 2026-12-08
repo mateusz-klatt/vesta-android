@@ -29,4 +29,5 @@
     <string name="hestia_budget_forbidden">Չի թույլատրվում</string>
     <string name="hestia_budget_forbidden_message">Միայն ադմինիստրատորը կարող է դիտել տնային բյուջեն։</string>
     <string name="hestia_budget_shared_read_only">Դուք դիտում եք ընդհանուր բյուջե (միայն կարդալու համար)</string>
+    <string name="hestia_budget_pair_again">Ընդհանուր բյուջեն տեսնելու համար այս սարքը կրկին զուգակցեք Կարգավորումներում։</string>
 </resources>

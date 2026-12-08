@@ -29,4 +29,5 @@
     <string name="hestia_budget_forbidden">不允许</string>
     <string name="hestia_budget_forbidden_message">只有管理员可以查看家庭预算。</string>
     <string name="hestia_budget_shared_read_only">正在查看共享的预算（只读）</string>
+    <string name="hestia_budget_pair_again">要查看共享的预算，请在设置中重新配对此设备。</string>
 </resources>
