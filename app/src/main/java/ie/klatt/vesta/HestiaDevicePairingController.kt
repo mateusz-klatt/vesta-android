@@ -126,11 +126,29 @@ internal class HestiaDevicePairingController(
      * the way Unpair revokes it; otherwise it would keep this device in the household quorum, unreporting.
      */
     fun signOut() {
-        val presence = binding?.ownedCredential?.takeIf { HestiaPresenceReportPermission in it.issuedPermissions }
+        val bound = binding?.ownedCredential
         onSignedOut()
-        if (presence == null) return
-        queueRevoke(presence, clearStored = true)
-        scope.launch { drainRevokes() }
+        scope.launch {
+            // No credential may be loaded (a session 401 then Change server, a failed first probe, or a sign-out
+            // before the first read), so the stored slot is read too: it is this device's token either way.
+            val credential = bound ?: (store.readInstalled() as? HestiaDeviceCredentialRead.Found)?.credential
+            if (credential == null || HestiaPresenceReportPermission !in credential.issuedPermissions) return@launch
+            queueRevoke(credential, clearStored = true)
+            drainRevokes()
+        }
+    }
+
+    /**
+     * A different account signed in on this phone while another account's presence token still holds the slot
+     * (left behind by a session 401). That token would keep this device enrolled for its owner, unreporting, so
+     * it is revoked with its own bearer and the slot freed, as iOS does on a different-user login.
+     */
+    private suspend fun revokeForeignPresence(current: Binding) {
+        val stored = (store.readInstalled() as? HestiaDeviceCredentialRead.Found)?.credential ?: return
+        if (stored.origin == current.session.origin && stored.actor == current.session.user) return
+        if (HestiaPresenceReportPermission !in stored.issuedPermissions) return
+        queueRevoke(stored, clearStored = true)
+        drainRevokes()
     }
 
     /** Retries revocations that failed earlier, for example on the next foreground. */
@@ -545,7 +563,10 @@ internal class HestiaDevicePairingController(
             } else {
                 HestiaDevicePairingProblem.Occupied
             }
-            HestiaDeviceCredentialRead.Missing -> store.availability().problem()
+            HestiaDeviceCredentialRead.Missing -> {
+                revokeForeignPresence(current)
+                store.availability().problem()
+            }
             HestiaDeviceCredentialRead.Corrupt, HestiaDeviceCredentialRead.Unavailable ->
                 HestiaDevicePairingProblem.Storage
         }

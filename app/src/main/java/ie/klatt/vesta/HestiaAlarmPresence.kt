@@ -371,7 +371,8 @@ internal class AlarmPresenceCoordinator(
     }
 
     fun onForeground() {
-        if (store.read().withdrawPending && credential != null) withdraw()
+        // Not while the person is turning reporting back on: the withdrawal would strip the presence they want.
+        if (store.read().withdrawPending && credential != null && !enabling()) withdraw()
         if (!monitoring() || credential == null) return
         val place = store.read().lastPlace ?: return
         enqueue(place)

@@ -322,6 +322,66 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
+    fun aSignOutBeforeAnyCredentialIsLoadedRevokesTheStoredPresenceToken() = runTest {
+        val revoked = CompletableDeferred<String?>()
+        val fixture = Fixture(backgroundScope, revoke = { request -> revoked.complete(request.bearerToken); Revoked })
+        assertTrue(fixture.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
+        var signedOut = 0
+        fixture.controller.onSignedOut = { signedOut++ }
+        fixture.controller.signOut()
+        assertEquals(OneDevice, realTimeout { revoked.await() })
+        realTimeout {
+            while (fixture.store.read(Origin, Actor) != HestiaDeviceCredentialRead.Missing) kotlinx.coroutines.delay(10)
+        }
+        assertEquals(1, signedOut)
+    }
+
+    @Test
+    fun aSession401ThenChangeServerStillRevokesThePresenceToken() = runTest {
+        val revoked = CompletableDeferred<String?>()
+        val fixture = Fixture(backgroundScope, revoke = { request -> revoked.complete(request.bearerToken); Revoked })
+        assertTrue(fixture.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
+        fixture.bindReady()
+        // clearHomeAccess unbinds on a session 401 without signing out...
+        fixture.controller.bind(null)
+        runCurrent()
+        assertEquals(OneDevice, fixture.saved().token)
+        // ...and Change server then leaves the installation.
+        fixture.controller.signOut()
+        assertEquals(OneDevice, realTimeout { revoked.await() })
+        realTimeout {
+            while (fixture.store.read(Origin, Actor) != HestiaDeviceCredentialRead.Missing) kotlinx.coroutines.delay(10)
+        }
+    }
+
+    @Test
+    fun anotherAccountsStrandedPresenceTokenIsRevokedWhenADifferentUserSignsIn() = runTest {
+        val revoked = CompletableDeferred<String?>()
+        val fixture = Fixture(backgroundScope, revoke = { request -> revoked.complete(request.bearerToken); Revoked })
+        val previous = HestiaSession(Origin, "synthetic-previous", "installer-previous")
+        val reply = Json.parseToJsonElement("""
+            {"scope":"receipts","token":"device-synthetic-previous","token_id":"previous-slot","actor":"synthetic-previous",
+              "owner":"synthetic-previous","owner_key":"${"b".repeat(43)}","expires_at":"2035-01-02T03:04:05Z",
+              "issued_permissions":["$ReceiptAdd","$HestiaPresenceReportPermission"]}
+        """.trimIndent()) as JsonObject
+        assertTrue(fixture.store.save(checkNotNull(HestiaDeviceCredential.fromExchange(previous, reply))))
+        fixture.controller.bind(Session)
+        assertEquals("device-synthetic-previous", realTimeout { revoked.await() })
+        fixture.await { it.canPair }
+        assertEquals(HestiaDeviceCredentialRead.Missing, fixture.store.read(previous.origin, previous.user))
+    }
+
+    @Test
+    fun anotherAccountsTokenWithoutPresenceIsLeftAlone() = runTest {
+        val fixture = Fixture(backgroundScope)
+        val other = HestiaSession(OtherOrigin, Actor, "installer-other")
+        assertTrue(fixture.store.save(credential(other)))
+        fixture.bindReady()
+        assertEquals(HestiaDevicePairingProblem.Occupied, fixture.current.problem)
+        assertTrue(fixture.posts.none { it.path == RevokePath })
+    }
+
+    @Test
     fun aSignOutWithoutAPresenceTokenRevokesNothing() = runTest {
         val fixture = Fixture(backgroundScope)
         assertTrue(fixture.store.save(credential(Session)))

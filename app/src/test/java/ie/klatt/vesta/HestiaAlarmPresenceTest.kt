@@ -128,6 +128,25 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
+    fun aPendingWithdrawalWaitsWhileThePersonIsReEnabling() = runTest {
+        val harness = harness()
+        harness.arm()
+        var attempts = 0
+        harness.coordinator.withdrawPresence = { attempts++; false }
+        harness.coordinator.onToggle(false, fineGranted = true, backgroundGranted = true)
+        advanceUntilIdle()
+        assertEquals(1, attempts)
+        harness.coordinator.onToggle(true, fineGranted = false, backgroundGranted = false)
+        harness.coordinator.onForeground()
+        advanceUntilIdle()
+        assertEquals(1, attempts)
+        harness.coordinator.onRationaleDismiss()
+        harness.coordinator.onForeground()
+        advanceUntilIdle()
+        assertEquals(2, attempts)
+    }
+
+    @Test
     fun aRotationThatThrowsStaysPendingAndAccessRetriesIt() = runTest {
         val harness = harness()
         harness.arm()
