@@ -819,8 +819,8 @@ class HestiaDevicePairingControllerTest {
 
         fixture.permitsBudget = false
         fixture.controller.refresh()
+        fixture.await { !it.isChecking && it.ui?.status == HestiaDevicePairingStatus.Paired }
         assertNull(fixture.controller.nativeBudgetAccess())
-        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired }
         assertFalse(fixture.current.canReadNativeBudget)
         assertNull(fixture.controller.nativeBudgetAccess())
         fixture.controller.unpair()

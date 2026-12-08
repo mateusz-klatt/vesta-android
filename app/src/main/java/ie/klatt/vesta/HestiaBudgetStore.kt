@@ -32,8 +32,9 @@ internal class HestiaBudgetStore(
     fun open() {
         val access = currentAccess() ?: return
         val apiAccess = HestiaBudgetAccess.from(access.credential, access.authorization) ?: return
+        val resolved = access.authorization.resolvedBudgetAccess() ?: return
         close()
-        val opened = Active(access, apiAccess, access.authorization.isDelegatedReadOnly)
+        val opened = Active(access, apiAccess, resolved, access.authorization.isDelegatedReadOnly)
         active = opened
         load(opened, period = null, currency = null)
         loadCategoryCatalog(opened)
@@ -262,8 +263,9 @@ internal class HestiaBudgetStore(
     }
 
     /**
-     * Session, budget access, and the installed credential. A feature probe that leaves those alone
-     * must not close Budget; any real change drops the sheet instead of rebinding it.
+     * Session, the full resolved budget access, and the installed credential. A feature probe that
+     * leaves those alone must not close Budget; any real change, including losing `budget.edit`,
+     * drops the sheet instead of rebinding it.
      */
     private fun isCurrent(opened: Active): Boolean {
         if (active !== opened) return false
@@ -272,13 +274,14 @@ internal class HestiaBudgetStore(
         return latest.sessionId == opened.access.sessionId &&
             latest.credential.tokenId == opened.access.credential.tokenId &&
             latest.credential.ownerKey == opened.access.credential.ownerKey &&
-            latest.authorization.isDelegatedReadOnly == opened.sharedReadOnly &&
+            latest.authorization.resolvedBudgetAccess() == opened.resolved &&
             budget.canViewReceiptLinks == opened.apiAccess.canViewReceiptLinks
     }
 
     private class Active(
         val access: HestiaPairedDeviceAccess,
         val apiAccess: HestiaBudgetAccess,
+        val resolved: HestiaResolvedBudgetAccess,
         val sharedReadOnly: Boolean,
     ) {
         var period: YearMonth? = null

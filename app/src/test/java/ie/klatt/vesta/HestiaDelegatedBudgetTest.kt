@@ -16,6 +16,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -169,9 +170,8 @@ class HestiaDelegatedBudgetTest {
             onAddReceipt = {},
             onCalendar = {},
             onSettings = {},
-            budgetNeedsPairing = state.budgetNeedsPairing,
         ).map { it.action }
-        assertTrue(actions.contains(HomeAction.Budget))
+        assertFalse(actions.contains(HomeAction.Budget))
         assertTrue(actions.contains(HomeAction.Settings))
     }
 
@@ -304,7 +304,98 @@ class HestiaDelegatedBudgetTest {
                 else -> HestiaResponse(200, ownerBudget())
             }
         }).probe(OwnerSession) { true }
-        assertTrue(requireNotNull(ownerWhenProbeThrows).canReadBudget)
+        val thrown = requireNotNull(ownerWhenProbeThrows)
+        assertTrue(thrown.canReadBudget)
+        assertNull(thrown.exchangeContract)
+    }
+
+    @Test
+    fun aHeldRefreshKeepsAnOpenOwnerBudgetWhenTheCompletedFenceIsUnchanged() = runTest {
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        var holdProbe = false
+        val vault = credentialStore()
+        assertTrue(vault.save(credential(ownerDeviceToken(), OwnerSession)))
+        val pairing = pairing(backgroundScope, mutableListOf(), vault) { request ->
+            if (holdProbe && request.path == FeaturesPath && request.contractVersion == null) {
+                started.complete(Unit)
+                release.await()
+            }
+            when (request.path) {
+                FeaturesPath -> HestiaResponse(200, featureDocument(delegated = false))
+                CapabilitiesPath -> HestiaResponse(200, ownerBudget())
+                else -> error("Unexpected ${request.path}")
+            }
+        }
+        pairing.bind(OwnerSession)
+        pairing.state.first { it.canReadNativeBudget && !it.isChecking }
+        val store = budgetStore(backgroundScope, mutableListOf()) { pairing.nativeBudgetAccess() }
+        store.open()
+        store.ui.first { it?.content is HestiaBudgetContent.Loaded }
+        holdProbe = true
+        pairing.refresh()
+        started.await()
+        store.bind()
+        assertTrue(store.hasCurrentScope())
+        assertNotNull(pairing.nativeBudgetAccess())
+        assertTrue(store.ui.value?.content is HestiaBudgetContent.Loaded)
+        release.complete(Unit)
+        pairing.state.first { !it.isChecking && it.canReadNativeBudget }
+        store.bind()
+        assertTrue(store.hasCurrentScope())
+        assertTrue(store.ui.value?.content is HestiaBudgetContent.Loaded)
+    }
+
+    @Test
+    fun anOwnerLosingBudgetEditClosesBudgetWithoutChangingTheCredential() = runTest {
+        val opened = ownerPairedAccess(listOf(BudgetView, "budget.edit"))
+        val viewOnly = ownerPairedAccess(listOf(BudgetView))
+        assertEquals(opened.credential.token, viewOnly.credential.token)
+        assertEquals(opened.credential.tokenId, viewOnly.credential.tokenId)
+        assertEquals(opened.credential.ownerKey, viewOnly.credential.ownerKey)
+        assertCloses(opened) { viewOnly }
+    }
+
+    @Test
+    fun aFailedDelegatedProbeInstallsALegacyReceiptToken() = runTest {
+        val requests = mutableListOf<HestiaRequest>()
+        val vault = credentialStore()
+        val pairing = pairing(backgroundScope, requests, vault) { request ->
+            when (request.path) {
+                FeaturesPath -> if (request.contractVersion == HestiaDelegatedBudgetContract) {
+                    HestiaResponse(500)
+                } else {
+                    HestiaResponse(200, featureDocument(delegated = false))
+                }
+                CapabilitiesPath -> {
+                    assertNull(request.contractVersion)
+                    HestiaResponse(200, receiptsOnly())
+                }
+                ExchangePath -> if (request.contractVersion == null) {
+                    HestiaResponse(200, deviceToken(scope = "receipts", permissions = listOf("budget.receipts.add")))
+                } else {
+                    HestiaResponse(200, deviceToken(permissions = listOf(BudgetView, "budget.receipts.add")))
+                }
+                HestiaDeviceSelfRevokePath -> HestiaResponse(200, """{"ok":true}""")
+                else -> error("Unexpected ${request.path}")
+            }
+        }
+        pairing.bind(DelegateSession)
+        pairing.state.first { it.canPair && !it.isChecking }
+        assertFalse(pairing.state.value.canReadNativeBudget)
+        pairing.pair()
+        pairing.state.first { !it.isChecking && it.ui?.let { ui -> ui.status == HestiaDevicePairingStatus.Paired && !ui.isBusy } == true }
+        val saved = vault.read(Origin, Delegate) as HestiaDeviceCredentialRead.Found
+        assertEquals(HestiaDeviceScope.Receipts, saved.credential.scope)
+        assertFalse(BudgetView in saved.credential.issuedPermissions)
+        assertFalse(pairing.state.value.canReadNativeBudget)
+        assertEquals(0, requests.count { it.path == HestiaDeviceSelfRevokePath })
+        assertNull(requests.single { it.path == ExchangePath }.contractVersion)
+        assertNull(requests.single { it.path == CapabilitiesPath }.contractVersion)
+        assertEquals(
+            listOf(null, HestiaDelegatedBudgetContract),
+            requests.filter { it.path == FeaturesPath }.map { it.contractVersion },
+        )
     }
 
     private fun TestScope.assertCloses(
@@ -388,14 +479,18 @@ class HestiaDelegatedBudgetTest {
                     HestiaResponse(200, featureDocument(delegated = false, extraFeature))
                 }
                 CapabilitiesPath -> {
-                    assertEquals(HestiaDelegatedBudgetContract, request.contractVersion)
+                    val negotiated = if (delegatedProbeStatus == 200) HestiaDelegatedBudgetContract else null
+                    assertEquals(negotiated, request.contractVersion)
                     assertEquals(actor, session.user)
                     HestiaResponse(200, capabilities)
                 }
                 else -> error("Unexpected ${request.path}")
             }
         })
-        return requireNotNull(api.probe(session) { true })
+        val authorization = requireNotNull(api.probe(session) { true })
+        val negotiated = if (delegatedProbeStatus == 200) HestiaDelegatedBudgetContract else null
+        assertEquals(negotiated, authorization.exchangeContract)
+        return authorization
     }
 
     private fun credentialStore() = HestiaDeviceCredentialStore(folder.newFolder(), FixtureKeys())
@@ -463,10 +558,25 @@ class HestiaDelegatedBudgetTest {
              "delegated_budget":{"can_view":true,"can_use_receipts":true,"permissions":${(Receipts + BudgetView).toJson()}}}
         """.trim()
 
-        fun ownerBudget() = """
-            {"user":"$Owner","own_budget":{"can_view":true,"can_use_receipts":false,"permissions":["$BudgetView"]},
+        fun ownerBudget(permissions: List<String> = listOf(BudgetView)) = """
+            {"user":"$Owner","own_budget":{"can_view":true,"can_use_receipts":false,"permissions":${permissions.toJson()}},
              "delegated_receipts":null}
         """.trim()
+
+        fun ownerPairedAccess(permissions: List<String>): HestiaPairedDeviceAccess {
+            val authorization = HestiaDeviceAuthorization.decode(
+                OwnerSession,
+                json(ownerBudget(permissions)),
+                budgetReadAdvertised = true,
+                budgetDelegatedRead = false,
+            )
+            return HestiaPairedDeviceAccess(
+                credential(ownerDeviceToken(), OwnerSession),
+                authorization,
+                generation = 1,
+                sessionId = 4,
+            )
+        }
 
         fun deviceToken(
             token: String = "hdt1.${"d".repeat(40)}",

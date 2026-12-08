@@ -89,9 +89,12 @@ internal class HestiaDevicePairingController(
             return
         }
         probe?.cancel()
-        current.authorization = null
+        // An in-flight probe must not drop the last verified Budget fence. Compose binds Budget from
+        // this state, and a gap would close an owner sheet that the completed refresh leaves alone.
+        val keepBudget = mutableState.value.canReadNativeBudget && current.authorization != null
         current.generation = ++generation
-        mutableState.value = HestiaDevicePairingState(isChecking = true)
+        if (!keepBudget) current.authorization = null
+        mutableState.value = HestiaDevicePairingState(isChecking = true, canReadNativeBudget = keepBudget)
         probe = scope.launch {
             var legacy = false
             var denial: HestiaDevicePairingDenial? = null
@@ -114,6 +117,7 @@ internal class HestiaDevicePairingController(
             }
             if (binding !== current) return@launch
             if (authorization == null) {
+                current.authorization = null
                 mutableState.value = HestiaDevicePairingState(requiresUpdate = legacy, denial = denial)
                 onUnavailable?.invoke()
                 return@launch
@@ -182,7 +186,7 @@ internal class HestiaDevicePairingController(
     fun unpair() {
         val current = binding ?: return
         val credential = current.ownedCredential ?: return
-        if (current.authorization == null) return
+        if (current.authorization == null || mutableState.value.isChecking) return
         mutate(current) {
             val attempt = readAttempt(current)
             current.attempt = attempt

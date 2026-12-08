@@ -56,10 +56,9 @@ internal fun homeToolbarItems(
     onSettings: () -> Unit,
     canPairDevice: Boolean = false,
     onPairDevice: () -> Unit = {},
-    budgetNeedsPairing: Boolean = false,
 ): List<HomeToolbarItem> = buildList {
     if (canReviewReceipts) add(HomeToolbarItem(HomeAction.ReviewReceipts, onReviewReceipts))
-    if (canReadBudget || budgetNeedsPairing) add(HomeToolbarItem(HomeAction.Budget, onBudget))
+    if (canReadBudget) add(HomeToolbarItem(HomeAction.Budget, onBudget))
     if (canAddReceipt) {
         add(HomeToolbarItem(HomeAction.AddReceipt, onAddReceipt))
     } else if (canPairDevice) {

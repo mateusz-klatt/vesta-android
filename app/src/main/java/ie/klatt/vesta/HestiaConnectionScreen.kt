@@ -225,11 +225,7 @@ internal fun HestiaConnectionScreen(
                             pairing?.ui?.let { it.status != HestiaDevicePairingStatus.Paired } == true,
                         calendarAvailable = calendar.isAvailable,
                         onReviewReceipts = viewModel::openReceiptInbox,
-                        onBudget = {
-                            // The pair-again notice is already on Home. Opening Budget would probe the network.
-                            if (pairing?.budgetNeedsPairing != true) viewModel.openBudget()
-                        },
-                        budgetNeedsPairing = pairing?.budgetNeedsPairing == true,
+                        onBudget = viewModel::openBudget,
                         onAddReceipt = { onAddReceipt?.invoke() },
                         onCalendar = viewModel.calendar::open,
                         onPairDevice = viewModel::openDevicePairingScreen,

@@ -61,8 +61,8 @@ class HestiaBudgetStoreTest {
 
         budget = false
         pairing.refresh()
+        pairing.state.first { !it.isChecking && it.ui?.status == HestiaDevicePairingStatus.Paired }
         assertNull(pairing.nativeBudgetAccess())
-        pairing.state.first { it.ui?.status == HestiaDevicePairingStatus.Paired }
         assertFalse(pairing.state.value.canReadNativeBudget)
         pairing.unpair()
         pairing.state.first { it.ui == null }

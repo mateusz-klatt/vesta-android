@@ -95,11 +95,7 @@ class HestiaHomeBudgetNavigationTest {
         showHome(narrowToken())
         awaitText("To see the shared budget, pair this device again in Settings.")
         compose.onNodeWithText("To see the shared budget, pair this device again in Settings.").assertIsDisplayed()
-        compose.runOnIdle {
-            assertEquals(0, requests.count { it.path == Exchange })
-            assertEquals(0, requests.count { it.path.startsWith("/api/budget/") })
-        }
-        compose.onNodeWithContentDescription("Budget").performClick()
+        compose.onNodeWithContentDescription("Budget").assertDoesNotExist()
         compose.runOnIdle {
             assertEquals(0, requests.count { it.path == Exchange })
             assertEquals(0, requests.count { it.path.startsWith("/api/budget/") })
