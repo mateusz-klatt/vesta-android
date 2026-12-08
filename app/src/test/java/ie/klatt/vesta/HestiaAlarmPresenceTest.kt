@@ -4,6 +4,7 @@ import java.io.File
 import java.util.ArrayDeque
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -50,8 +51,13 @@ class HestiaAlarmPresenceTest {
         val harness = harness()
         harness.arm()
         harness.coordinator.onPlace(AlarmPlace.Home)
+        assertEquals(1, harness.scheduler.delivered)
+        assertTrue(harness.requests.isEmpty())
+        assertTrue(harness.coordinator.refreshFromWorker())
         harness.coordinator.onPlace(AlarmPlace.Away)
+        assertTrue(harness.coordinator.refreshFromWorker())
         advanceUntilIdle()
+        assertEquals(2, harness.scheduler.delivered)
         assertEquals(listOf("""{"state":"home"}""", """{"state":"away"}"""), harness.bodies())
         assertTrue(harness.requests.all { it.contractVersion == null && it.path == HestiaAlarmPresencePath })
         assertTrue(harness.requests.all { it.bearerToken == credential.token && it.method == "POST" })
@@ -62,6 +68,7 @@ class HestiaAlarmPresenceTest {
         val harness = harness()
         harness.arm()
         harness.coordinator.onPlace(AlarmPlace.Away)
+        harness.coordinator.refreshFromWorker()
         harness.coordinator.onForeground()
         advanceUntilIdle()
         assertEquals(listOf("""{"state":"away"}""", """{"state":"away"}"""), harness.bodies())
@@ -72,15 +79,18 @@ class HestiaAlarmPresenceTest {
         val harness = harness()
         harness.arm()
         val entered = CompletableDeferred<Unit>()
-        harness.coordinator.beforeSend = { ticket ->
-            if (ticket == 1L) {
+        harness.coordinator.beforeSend = {
+            if (!entered.isCompleted) {
                 entered.complete(Unit)
                 awaitCancellation()
             }
         }
         harness.coordinator.onPlace(AlarmPlace.Home)
+        val stale = async { harness.coordinator.refreshFromWorker() }
         withTimeout(2.seconds) { entered.await() }
         harness.coordinator.onPlace(AlarmPlace.Away)
+        assertTrue(withTimeout(2.seconds) { stale.await() })
+        assertTrue(harness.coordinator.refreshFromWorker())
         advanceUntilIdle()
         assertEquals(listOf("""{"state":"away"}"""), harness.bodies())
     }
@@ -124,11 +134,13 @@ class HestiaAlarmPresenceTest {
         harness.arm()
         harness.statuses.add(404)
         harness.coordinator.onPlace(AlarmPlace.Home)
+        assertTrue(harness.coordinator.refreshFromWorker())
         advanceUntilIdle()
         assertFalse(harness.coordinator.ui.value.visible)
         val sent = harness.requests.size
         harness.coordinator.onPlace(AlarmPlace.Away)
         harness.coordinator.onForeground()
+        harness.coordinator.refreshFromWorker()
         advanceUntilIdle()
         assertEquals(sent, harness.requests.size)
         assertEquals(HestiaAlarmPresencePath, harness.requests.single().path)
@@ -190,8 +202,65 @@ class HestiaAlarmPresenceTest {
         harness.coordinator.onPlace(AlarmPlace.Away)
         harness.coordinator.refreshFromWorker()
         advanceUntilIdle()
+        // The app said no access, so the stored token is not used; the place waits for access to return.
         assertTrue(harness.requests.isEmpty())
-        assertEquals(0, harness.scheduler.delivered)
+        assertEquals(AlarmPlace.Away, harness.store.read().lastPlace)
+    }
+
+    @Test
+    fun aTransitionWhileMonitoringIsBrieflyOffIsKeptAndDeliveredLater() = runTest {
+        val harness = harness()
+        harness.arm()
+        harness.coordinator.onAccess(allowed = true, credential = null, paired = true)
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertTrue(harness.requests.isEmpty())
+        assertEquals(1, harness.scheduler.delivered)
+        assertEquals(AlarmPlace.Away, harness.store.read().lastPlace)
+
+        harness.coordinator.onAccess(allowed = true, credential = credential, paired = true)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        advanceUntilIdle()
+        assertEquals(listOf("""{"state":"away"}"""), harness.bodies())
+    }
+
+    @Test
+    fun exhaustedRetriesLeaveThePlaceForWorkManagerToRetry() = runTest {
+        val harness = harness()
+        harness.arm()
+        repeat(4) { harness.statuses.add(503) }
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        val first = async { harness.coordinator.refreshFromWorker() }
+        advanceUntilIdle()
+        assertFalse(first.await())
+        assertEquals(4, harness.requests.size)
+        assertEquals(AlarmPlace.Away, harness.store.read().lastPlace)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(5, harness.requests.size)
+    }
+
+    @Test
+    fun aColdStartLogoutRemovesTheGeofenceAndWorkEvenBeforeAccessResolves() = runTest {
+        val harness = harness(enrolledStore(AlarmPlace.Home))
+        harness.coordinator.clearEnrollment()
+        assertEquals(1, harness.geofence.clears)
+        assertEquals(1, harness.scheduler.cancelled)
+        assertNull(harness.store.read().home)
+        assertNull(harness.store.read().lastPlace)
+    }
+
+    @Test
+    fun theGeofenceIsRegisteredOnlyWhenHomeOrMonitoringChanges() = runTest {
+        val harness = harness()
+        harness.arm()
+        repeat(3) { harness.coordinator.refreshFromWorker() }
+        harness.coordinator.onAccess(true, credential, paired = true)
+        harness.coordinator.refreshPermissions(fineGranted = true, backgroundGranted = true)
+        assertEquals(1, harness.geofence.replacements)
+        assertEquals(1, harness.scheduler.ensured)
+        harness.coordinator.refreshPermissions(fineGranted = false, backgroundGranted = true)
+        harness.coordinator.refreshPermissions(fineGranted = true, backgroundGranted = true)
+        assertEquals(2, harness.geofence.replacements)
     }
 
     @Test
@@ -221,7 +290,9 @@ class HestiaAlarmPresenceTest {
         harness.arm()
         harness.statuses.add(503)
         harness.coordinator.onPlace(AlarmPlace.Home)
+        val delivered = async { harness.coordinator.refreshFromWorker() }
         advanceUntilIdle()
+        assertTrue(delivered.await())
         assertEquals(listOf("""{"state":"home"}""", """{"state":"home"}"""), harness.bodies())
     }
 
@@ -425,8 +496,10 @@ class HestiaAlarmPresenceTest {
             installed = home
             replacements++
         }
+        var clears = 0
         override fun clear() {
             installed = null
+            clears++
         }
     }
 

@@ -3,7 +3,9 @@ package ie.klatt.vesta
 import androidx.annotation.VisibleForTesting
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -149,10 +151,11 @@ internal class AlarmPresenceCoordinator(
     private var credential: AlarmReporterCredential? = null
     private var reportGeneration = 0L
     private var homeGeneration = 0L
-    private var reportJob: Job? = null
+    private var reportJob: Deferred<Boolean>? = null
     private var homeJob: Job? = null
     private var savingHome = false
-    private var geofenceInstalled = false
+    /** The home the geofence was last registered for in this process; null when none is registered. */
+    private var installedHome: AlarmHome? = null
     private var refreshScheduled = false
 
     /** Test hook that runs immediately before a report is eligible to hit the network. */
@@ -259,20 +262,25 @@ internal class AlarmPresenceCoordinator(
         publish()
     }
 
+    /**
+     * A geofence transition. The place is always recorded while enrolled, and WorkManager delivers it
+     * once a network is available, so a transition is not lost when Wi-Fi drops on the way out, or when
+     * access is briefly unresolved. Any in-flight report for an older place is cancelled first.
+     */
     fun onPlace(place: AlarmPlace) {
-        val enrollment = store.read()
-        if (!enrollment.reporting || enrollment.home == null) return
-        if (!accessKnown) {
-            // A cold process: record the place, and let WorkManager send whatever is latest when it runs.
-            store.update { if (it.reporting && it.home != null) it.copy(lastPlace = place) else it }
-            scheduler.deliverSoon()
-            return
+        var recorded = false
+        store.update { enrollment ->
+            if (enrollment.reporting && enrollment.home != null) {
+                recorded = true
+                enrollment.copy(lastPlace = place)
+            } else {
+                enrollment
+            }
         }
-        if (!monitoring()) return
-        store.update { it.copy(lastPlace = place) }
+        if (!recorded) return
+        supersedeReport()
         publish()
-        if (credential == null) return
-        enqueue(place)
+        scheduler.deliverSoon()
     }
 
     fun onForeground() {
@@ -282,13 +290,17 @@ internal class AlarmPresenceCoordinator(
     }
 
     /** Periodic refresh and background deliveries. Sends the latest stored place, never an older one. */
-    suspend fun refreshFromWorker() {
+    /** @return false when the latest place still needs sending, so WorkManager retries with its own backoff. */
+    suspend fun refreshFromWorker(): Boolean {
         if (!accessKnown) adoptStoredCredential()
-        if (serverAbsent) return
+        if (serverAbsent) return true
         reconcile()
-        val place = store.read().lastPlace ?: return
-        if (!canSend()) return
-        enqueue(place)?.join()
+        val place = store.read().lastPlace ?: return true
+        if (!canSend()) return true
+        val report = enqueue(place)
+        report.join()
+        // A cancelled report was superseded by a newer place, which has its own delivery.
+        return report.isCancelled || report.getCompleted()
     }
 
     private suspend fun adoptStoredCredential() {
@@ -314,6 +326,11 @@ internal class AlarmPresenceCoordinator(
         stopReports()
         homeJob?.cancel()
         store.update { AlarmEnrollment() }
+        // Unconditional: a fresh process has no record of what an earlier one registered.
+        geofence.clear()
+        scheduler.cancel()
+        installedHome = null
+        refreshScheduled = false
         phase(AlarmPermissionPhase.Idle, homeFailed = false)
         reconcile()
     }
@@ -329,33 +346,41 @@ internal class AlarmPresenceCoordinator(
         reconcile()
     }
 
-    private fun enqueue(place: AlarmPlace): Job? {
+    private fun enqueue(place: AlarmPlace): Deferred<Boolean> {
         val ticket = ++reportGeneration
         reportJob?.cancel()
-        return scope.launch { deliver(ticket, place) }.also { reportJob = it }
+        return scope.async { deliver(ticket, place) }.also { reportJob = it }
     }
 
-    private suspend fun deliver(ticket: Long, place: AlarmPlace) {
+    private fun supersedeReport() {
+        reportGeneration++
+        reportJob?.cancel()
+        reportJob = null
+    }
+
+    /** @return true once the report is settled (sent, refused, or superseded); false if retries ran out. */
+    private suspend fun deliver(ticket: Long, place: AlarmPlace): Boolean {
         var waitMs = 1_000L
         repeat(MAX_ATTEMPTS) { attempt ->
             beforeSend(ticket)
-            if (ticket != reportGeneration || !canSend()) return
-            val current = credential ?: return
+            if (ticket != reportGeneration || !canSend()) return true
+            val current = credential ?: return true
             val result = reporter.report(current, place) { ticket == reportGeneration && canSend() }
-            if (ticket != reportGeneration) return
+            if (ticket != reportGeneration) return true
             when (result) {
-                AlarmReportResult.Recorded, AlarmReportResult.Degraded, AlarmReportResult.Skipped -> return
+                AlarmReportResult.Recorded, AlarmReportResult.Degraded, AlarmReportResult.Skipped,
+                AlarmReportResult.Rejected -> return true
                 AlarmReportResult.Unavailable -> {
                     serverAbsent = true
                     stopReports(currentCoroutineContext()[Job])
                     reconcile()
-                    return
+                    return true
                 }
-                AlarmReportResult.Rejected -> return
-                AlarmReportResult.Retry -> if (attempt == MAX_ATTEMPTS - 1) return else delay(waitMs)
+                AlarmReportResult.Retry -> if (attempt == MAX_ATTEMPTS - 1) return false else delay(waitMs)
             }
             waitMs = (waitMs * 2).coerceAtMost(MAX_BACKOFF_MS)
         }
+        return false
     }
 
     private fun stopReports(keep: Job? = null) {
@@ -369,16 +394,19 @@ internal class AlarmPresenceCoordinator(
     private fun reconcile(homeFailed: Boolean = mutableUi.value.homeFailed) {
         val home = store.read().home
         if (monitoring() && home != null) {
-            geofence.replace(home)
-            geofenceInstalled = true
+            // Register only when the home or the monitoring state changes, not on every refresh.
+            if (home != installedHome) {
+                geofence.replace(home)
+                installedHome = home
+            }
             if (!refreshScheduled) {
                 scheduler.ensure()
                 refreshScheduled = true
             }
         } else {
-            if (geofenceInstalled) geofence.clear()
+            if (installedHome != null) geofence.clear()
             if (refreshScheduled) scheduler.cancel()
-            geofenceInstalled = false
+            installedHome = null
             refreshScheduled = false
         }
         publish(homeFailed = homeFailed && store.read().home == null)

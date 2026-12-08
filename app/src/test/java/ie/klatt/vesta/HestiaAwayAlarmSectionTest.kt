@@ -2,7 +2,16 @@ package ie.klatt.vesta
 
 import android.Manifest
 import android.app.Application
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.core.app.ActivityOptionsCompat
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import androidx.test.core.app.ApplicationProvider
 import org.robolectric.Shadows.shadowOf
 import androidx.compose.ui.test.assertIsDisplayed
@@ -78,6 +87,59 @@ class HestiaAwayAlarmSectionTest {
         compose.onNodeWithText("Location settings").performClick()
         compose.onNodeWithText("Report when I’m away").performClick()
         compose.onNodeWithText("Set home here").assertDoesNotExist()
+    }
+
+    @Test
+    fun aFineGrantMovesOnToTheBackgroundRationale() = requestForegroundLocation(fine = true)
+
+    @Test
+    fun anApproximateOnlyGrantCountsAsDenied() = requestForegroundLocation(fine = false)
+
+    private fun requestForegroundLocation(fine: Boolean) {
+        run {
+            val launched = mutableListOf<Any?>()
+            val registry = object : ActivityResultRegistry() {
+                override fun <I, O> onLaunch(
+                    requestCode: Int,
+                    contract: ActivityResultContract<I, O>,
+                    input: I,
+                    options: ActivityOptionsCompat?,
+                ) {
+                    launched += input
+                    val result = mapOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION to fine,
+                        Manifest.permission.ACCESS_COARSE_LOCATION to true,
+                    )
+                    // The background request is left unanswered; only the foreground answer matters here.
+                    if (input is Array<*>) dispatchResult(requestCode, result)
+                }
+            }
+            val owner = object : ActivityResultRegistryOwner {
+                override val activityResultRegistry = registry
+            }
+            val coordinator = coordinator()
+            compose.setContent {
+                CompositionLocalProvider(LocalActivityResultRegistryOwner provides owner) {
+                    MaterialTheme { HestiaAwayAlarmSection(coordinator) }
+                }
+            }
+            compose.runOnIdle { coordinator.onAccess(allowed = true, credential = null, paired = false) }
+            compose.onNodeWithText("Report when I’m away").performClick()
+            compose.onNodeWithText("Continue").performClick()
+            compose.waitForIdle()
+            val request = launched.first() as Array<*>
+            assertEquals(
+                setOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                request.toSet(),
+            )
+            if (fine) {
+                compose.onNodeWithText("Allow location all the time", substring = true).assertIsDisplayed()
+            } else {
+                compose.onNodeWithText("Location access is off", substring = true).assertIsDisplayed()
+            }
+        }
+        assertTrue(fineLocationGranted(mapOf(Manifest.permission.ACCESS_FINE_LOCATION to true)))
+        assertFalse(fineLocationGranted(mapOf(Manifest.permission.ACCESS_COARSE_LOCATION to true)))
     }
 
     private fun show(coordinator: AlarmPresenceCoordinator) {

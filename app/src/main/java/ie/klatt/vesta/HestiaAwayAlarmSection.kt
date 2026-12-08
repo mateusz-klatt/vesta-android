@@ -40,8 +40,8 @@ internal fun HestiaAwayAlarmSection(alarm: AlarmPresenceCoordinator, modifier: M
     if (!ui.visible) return
     val fine = { context.hasLocation(Manifest.permission.ACCESS_FINE_LOCATION) }
     val background = { context.hasLocation(Manifest.permission.ACCESS_BACKGROUND_LOCATION) }
-    val fineLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        alarm.onFineResult(granted, background())
+    val fineLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        alarm.onFineResult(fineLocationGranted(result), background())
     }
     val backgroundLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         alarm.onBackgroundResult(granted)
@@ -58,7 +58,7 @@ internal fun HestiaAwayAlarmSection(alarm: AlarmPresenceCoordinator, modifier: M
         when (ui.phase) {
             AlarmPermissionPhase.RequestFine -> {
                 alarm.onPermissionLaunchStarted()
-                fineLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                fineLauncher.launch(AlarmForegroundLocationPermissions)
             }
             AlarmPermissionPhase.RequestBackground -> {
                 alarm.onPermissionLaunchStarted()
@@ -146,6 +146,16 @@ internal fun HestiaAwayAlarmSection(alarm: AlarmPresenceCoordinator, modifier: M
         )
     }
 }
+
+/** Android 12+ silently denies a fine-location request that does not also ask for coarse. */
+internal val AlarmForegroundLocationPermissions = arrayOf(
+    Manifest.permission.ACCESS_FINE_LOCATION,
+    Manifest.permission.ACCESS_COARSE_LOCATION,
+)
+
+/** Approximate location alone cannot watch a 150 m home boundary, so only a fine grant counts. */
+internal fun fineLocationGranted(result: Map<String, Boolean>): Boolean =
+    result[Manifest.permission.ACCESS_FINE_LOCATION] == true
 
 private fun Context.hasLocation(permission: String): Boolean =
     ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED

@@ -62,6 +62,35 @@ class AlarmPresenceEdgesTest {
     }
 
     @Test
+    fun theVaultDecryptsOnceAndAClearDeletesTheRecordEvenWithoutAKeystore() {
+        val directory = folder.newFolder()
+        val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        var decrypts = 0
+        var encryptFails = false
+        val real = KeystoreAlarmHomeCipher { key }
+        val counting = object : AlarmHomeCipher {
+            override fun encrypt(plain: ByteArray): ByteArray =
+                if (encryptFails) error("keystore unavailable") else real.encrypt(plain)
+            override fun decrypt(sealed: ByteArray): ByteArray? = real.decrypt(sealed).also { decrypts++ }
+        }
+        val file = File(directory, "home")
+        AlarmHomeVault(file, File(directory, "home.tmp"), counting)
+            .update { AlarmEnrollment(reporting = true, home = home) }
+        val vault = AlarmHomeVault(file, File(directory, "home.tmp"), counting)
+        repeat(3) { assertEquals(home, vault.read().home) }
+        assertEquals(1, decrypts)
+        vault.update { it.copy(lastPlace = AlarmPlace.Away) }
+        assertEquals(AlarmPlace.Away, vault.read().lastPlace)
+        assertEquals(1, decrypts)
+
+        encryptFails = true
+        vault.update { AlarmEnrollment() }
+        assertFalse(file.exists())
+        assertEquals(AlarmEnrollment(), vault.read())
+        assertEquals(AlarmEnrollment(), AlarmHomeVault(file, File(directory, "home.tmp"), counting).read())
+    }
+
+    @Test
     fun malformedEnrollmentRecordsDecodeAsNothing() {
         assertNull(decodeAlarmEnrollment("not-json"))
         assertNull(decodeAlarmEnrollment("[]"))

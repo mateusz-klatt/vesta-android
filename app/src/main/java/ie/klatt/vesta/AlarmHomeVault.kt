@@ -117,25 +117,39 @@ internal class AlarmHomeVault(
 ) : AlarmEnrollmentStore {
     private val lock = Any()
 
-    override fun read(): AlarmEnrollment = synchronized(lock) { readUnlocked() }
+    /** Decrypted once per process; every write or clear replaces it, so reads stay off the disk and Keystore. */
+    private var cached: AlarmEnrollment? = null
+
+    override fun read(): AlarmEnrollment = synchronized(lock) { current() }
 
     override fun update(block: (AlarmEnrollment) -> AlarmEnrollment) {
         synchronized(lock) {
-            val next = block(readUnlocked())
+            val next = block(current())
+            if (next == AlarmEnrollment()) {
+                // Clearing needs no cipher: delete the record so a Keystore failure cannot keep a home behind.
+                staging.delete()
+                file.delete()
+                cached = if (file.exists()) null else next
+                return
+            }
             val sealed = try {
                 cipher.encrypt(encodeAlarmEnrollment(next).encodeToByteArray())
             } catch (_: Exception) {
                 return
             }
-            try {
+            cached = try {
                 staging.parentFile?.mkdirs()
                 FileOutputStream(staging).use { it.write(sealed) }
                 Files.move(staging.toPath(), file.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+                next
             } catch (_: Exception) {
                 staging.delete()
+                null
             }
         }
     }
+
+    private fun current(): AlarmEnrollment = cached ?: readUnlocked().also { cached = it }
 
     private fun readUnlocked(): AlarmEnrollment {
         val sealed = try {
