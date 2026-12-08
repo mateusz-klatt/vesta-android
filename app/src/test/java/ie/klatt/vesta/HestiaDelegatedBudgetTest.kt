@@ -649,7 +649,7 @@ class HestiaDelegatedBudgetTest {
                 FeaturesPath -> if (request.contractVersion == HestiaDelegatedBudgetContract) {
                     HestiaResponse(
                         200,
-                        """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"budget_delegated_read":"true"}""",
+                        """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null,"budget_delegated_read":"true"}""",
                     )
                 } else {
                     HestiaResponse(200, featureDocument(delegated = false))
@@ -690,7 +690,7 @@ class HestiaDelegatedBudgetTest {
                 FeaturesPath -> if (request.contractVersion == HestiaDelegatedBudgetContract) {
                     HestiaResponse(
                         200,
-                        """{"auth_contract":2,"features":["capabilities","device_exchange"],"budget_delegated_read":"true"}""",
+                        """{"auth_contract":2,"features":["capabilities","device_exchange"],"qr_origin":null,"budget_delegated_read":"true"}""",
                     )
                 } else {
                     HestiaResponse(200, featureDocument(delegated = false))

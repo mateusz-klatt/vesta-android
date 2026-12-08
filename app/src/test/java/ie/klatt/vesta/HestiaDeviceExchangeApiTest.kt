@@ -494,7 +494,7 @@ class HestiaDeviceExchangeApiTest {
         assertFalse(unreadable.canReadBudget)
         assertNull(unreadable.exchangeContract)
         val olderShape = probeDelegated(secondFeatures = {
-            HestiaResponse(200, """{"auth_contract":1,"features":["capabilities","device_exchange","budget_native_read"]}""")
+            HestiaResponse(200, """{"auth_contract":1,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null}""")
         })
         assertFalse(olderShape.canReadBudget)
         assertEquals(HestiaDelegatedBudgetContract, olderShape.exchangeContract)
@@ -504,37 +504,63 @@ class HestiaDeviceExchangeApiTest {
         assertFalse(missingFeatures.canReadBudget)
         assertNull(missingFeatures.exchangeContract)
         val missingNativeRead = probeDelegated(secondFeatures = {
-            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange"],"budget_delegated_read":true}""")
+            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange"],"qr_origin":null,"budget_delegated_read":true}""")
         })
         assertFalse(missingNativeRead.canReadBudget)
         assertEquals(HestiaDelegatedBudgetContract, missingNativeRead.exchangeContract)
         val mistypedWithoutNativeRead = probeDelegated(secondFeatures = {
-            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange"],"budget_delegated_read":"true"}""")
+            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange"],"qr_origin":null,"budget_delegated_read":"true"}""")
         })
         assertFalse(mistypedWithoutNativeRead.canReadBudget)
         assertNull(mistypedWithoutNativeRead.exchangeContract)
+        val delegated = """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":"https://hestia.example","budget_delegated_read":true"""
         val mistypedGroupDetail = probeDelegated(secondFeatures = {
-            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"budget_delegated_read":true,"receipt_device_group_detail":"true"}""")
+            HestiaResponse(200, """$delegated,"receipt_device_group_detail":"true"}""")
         })
         assertTrue(mistypedGroupDetail.canReadBudget)
         assertEquals(HestiaDelegatedBudgetContract, mistypedGroupDetail.exchangeContract)
+        val mistypedEvidence = probeDelegated(secondFeatures = {
+            HestiaResponse(200, """$delegated,"receipt_device_evidence":"yes"}""")
+        })
+        assertFalse(mistypedEvidence.canReadBudget)
+        assertNull(mistypedEvidence.exchangeContract)
+        val mistypedSearch = probeDelegated(secondFeatures = {
+            HestiaResponse(200, """$delegated,"receipt_device_transaction_search":"true"}""")
+        })
+        assertFalse(mistypedSearch.canReadBudget)
+        assertNull(mistypedSearch.exchangeContract)
+        val mistypedOrigin = probeDelegated(secondFeatures = {
+            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":7,"budget_delegated_read":true}""")
+        })
+        assertFalse(mistypedOrigin.canReadBudget)
+        assertNull(mistypedOrigin.exchangeContract)
+        val omittedOrigin = probeDelegated(secondFeatures = {
+            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"budget_delegated_read":true}""")
+        })
+        assertFalse(omittedOrigin.canReadBudget)
+        assertNull(omittedOrigin.exchangeContract)
+        val nullBudgetFlag = probeDelegated(secondFeatures = {
+            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null,"budget_delegated_read":null}""")
+        })
+        assertFalse(nullBudgetFlag.canReadBudget)
+        assertEquals(HestiaDelegatedBudgetContract, nullBudgetFlag.exchangeContract)
         val flagOff = probeDelegated(secondFeatures = {
-            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"budget_delegated_read":false}""")
+            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null,"budget_delegated_read":false}""")
         })
         assertFalse(flagOff.canReadBudget)
         assertEquals(HestiaDelegatedBudgetContract, flagOff.exchangeContract)
         val stringFlag = probeDelegated(secondFeatures = {
-            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"budget_delegated_read":"true"}""")
+            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null,"budget_delegated_read":"true"}""")
         })
         assertFalse(stringFlag.canReadBudget)
         assertNull(stringFlag.exchangeContract)
         val numberFlag = probeDelegated(secondFeatures = {
-            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"budget_delegated_read":1}""")
+            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null,"budget_delegated_read":1}""")
         })
         assertFalse(numberFlag.canReadBudget)
         assertNull(numberFlag.exchangeContract)
         val objectFlag = probeDelegated(secondFeatures = {
-            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"budget_delegated_read":{}}""")
+            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null,"budget_delegated_read":{}}""")
         })
         assertFalse(objectFlag.canReadBudget)
         assertNull(objectFlag.exchangeContract)

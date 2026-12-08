@@ -214,9 +214,9 @@ class HestiaHomeBudgetNavigationTest {
             "/api/auth/features" -> HestiaResponse(
                 200,
                 if (delegatedGrant && request.contractVersion == HestiaDelegatedBudgetContract) {
-                    """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"budget_delegated_read":true}"""
+                    """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null,"budget_delegated_read":true}"""
                 } else {
-                    """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"]}"""
+                    """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null}"""
                 },
             )
             "/api/me/capabilities" -> HestiaResponse(200, if (delegatedGrant) {

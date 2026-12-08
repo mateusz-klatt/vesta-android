@@ -801,7 +801,7 @@ class HestiaDevicePairingControllerTest {
             receiptPermissions = emptyList(),
             permitsBudget = true,
             features = {
-                HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"]}""")
+                HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null}""")
             },
             exchange = { exchangeReply(permissions = listOf(BudgetView), scope = "device") },
         )

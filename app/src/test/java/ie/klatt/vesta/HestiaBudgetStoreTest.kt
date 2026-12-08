@@ -505,7 +505,7 @@ class HestiaBudgetStoreTest {
                  "series":{"daily":[],"category_labels":[],"months":[{"period":"2030-07","start_budget":"1","spent":"1"}]}}
             """.trimIndent())
         }
-        const val Features = """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"]}"""
+        const val Features = """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null}"""
         val Exchange = """
             {"token":"$DeviceToken","token_id":"test-slot","scope":"device","actor":"fixture-owner",
              "owner":"fixture-owner","owner_key":"${"A".repeat(43)}","issued_permissions":["budget.view"],

@@ -323,12 +323,13 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
 
     /**
      * Reads `budget_delegated_read` at 0.87.0. A transport failure, a non-200, an unreadable body, or a
-     * missing required field selects the legacy contract before capabilities are queried. A present
-     * `budget_delegated_read` that is not a JSON boolean does too, and that type check runs before
-     * eligibility, so a mistyped budget flag still fails when `budget_native_read` is absent. Optional
-     * receipt flags that iOS tolerates, such as `receipt_device_group_detail`, count as false and keep
-     * the probe. A payload that passes the budget-flag check keeps 0.87.0, including an older shape or
-     * a missing native-read feature, and only a boolean `budget_delegated_read` follows the body.
+     * missing required field selects the legacy contract before capabilities are queried. The same
+     * failure is a features field iOS rejects while decoding: `auth_contract`, `features`, `qr_origin`,
+     * and a present optional boolean that is neither a JSON boolean nor null. That check runs before
+     * eligibility, so a mistyped flag still fails when `budget_native_read` is absent.
+     * `receipt_device_group_detail` is the field iOS decodes with `try?`: a wrong type counts as false
+     * and the probe continues. A document that decodes keeps 0.87.0, including an older shape or a
+     * missing native-read feature, and only a boolean `budget_delegated_read` follows the body.
      */
     private suspend fun negotiateDelegatedBudget(
         session: HestiaSession,
@@ -364,10 +365,9 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
         }
         val authContract = advertised["auth_contract"].unquoted()?.intOrNull ?: return legacyContract()
         val names = advertised["features"].stringSet() ?: return legacyContract()
-        // iOS decodes budget_delegated_read strictly, before it checks budget_native_read. A wrong
-        // type fails the probe even when that feature is absent. receipt_device_group_detail is
-        // optional: a wrong type counts as false and the probe continues.
-        if (advertised.malformedBudgetFlag()) return legacyContract()
+        // iOS fails this decode before it checks budget_native_read. receipt_device_group_detail is
+        // the one optional flag a wrong type does not reject: it counts as false.
+        if (advertised.malformedFeatureDocument()) return legacyContract()
         if (authContract < 2 || !names.containsAll(ModernFeatures) || "budget_native_read" !in names) {
             return negotiated(false)
         }
@@ -375,12 +375,24 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
         return negotiated(flag.isJsonBoolean() && (flag as JsonPrimitive).booleanOrNull == true)
     }
 
-    /** An omitted budget flag is not malformed. A present value that is not a JSON boolean is. */
-    private fun JsonObject.malformedBudgetFlag(): Boolean =
-        StrictBudgetFlags.any { name -> containsKey(name) && !this[name].isJsonBoolean() }
+    /**
+     * Field by field with the iOS features decode. Generated optional booleans use `decodeIfPresent`:
+     * a missing key or JSON null is false, and any other non-boolean fails. `qr_origin` is required
+     * in the features middleware (`String?`). `receipt_device_group_detail` is not in this check.
+     */
+    private fun JsonObject.malformedFeatureDocument(): Boolean {
+        val origin = this["qr_origin"]
+        if (!(origin == JsonNull || origin.isJsonString())) return true
+        return StrictOptionalBooleans.any { name ->
+            val value = this[name] ?: return@any false
+            value != JsonNull && !value.isJsonBoolean()
+        }
+    }
 
     private fun JsonElement?.isJsonBoolean(): Boolean =
         this is JsonPrimitive && !isString && booleanOrNull != null
+
+    private fun JsonElement?.isJsonString(): Boolean = this is JsonPrimitive && isString
 
     private fun negotiated(enabled: Boolean) =
         DelegatedBudgetNegotiation(enabled = enabled, contract = HestiaDelegatedBudgetContract)
@@ -409,7 +421,11 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
         private const val MaxResponseBytes = 32 * 1024
         internal const val DeviceLimitReached = "device_token_limit_reached"
         private val ModernFeatures = setOf("capabilities", "device_exchange")
-        private val StrictBudgetFlags = listOf("budget_delegated_read")
+        private val StrictOptionalBooleans = listOf(
+            "budget_delegated_read",
+            "receipt_device_evidence",
+            "receipt_device_transaction_search",
+        )
         private val MissingFeaturesStatuses = setOf(401, 403, 404, 405, 501)
         private val TerminalRevocationCodes = setOf("device_token_expired", "device_token_revoked", "device_token_invalid")
 
