@@ -322,10 +322,10 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
     }
 
     /**
-     * Reads `budget_delegated_read` at 0.87.0. A transport failure, a non-200, an unreadable body, or a
-     * 200 missing a required field selects the legacy contract before capabilities are queried. A payload
-     * that has those fields keeps 0.87.0 and only the flag follows the body, including an older shape
-     * that leaves the flag off.
+     * Reads `budget_delegated_read` at 0.87.0. A transport failure, a non-200, an unreadable body, a
+     * missing required field, or a known flag present with the wrong JSON type selects the legacy
+     * contract before capabilities are queried. A payload that has those fields keeps 0.87.0 and only
+     * a boolean flag follows the body, including an older shape that omits the flag.
      */
     private suspend fun negotiateDelegatedBudget(
         session: HestiaSession,
@@ -364,7 +364,16 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
         if (authContract < 2 || !names.containsAll(ModernFeatures) || "budget_native_read" !in names) {
             return negotiated(false)
         }
-        return negotiated(advertised["budget_delegated_read"].unquoted()?.booleanOrNull == true)
+        return negotiatedFlag(advertised["budget_delegated_read"])
+    }
+
+    /** An omitted flag is off. A present value that is not a JSON boolean fails the probe. */
+    private fun negotiatedFlag(flag: JsonElement?): DelegatedBudgetNegotiation = when (flag) {
+        null -> negotiated(false)
+        is JsonPrimitive -> if (flag.isString) legacyContract() else {
+            flag.booleanOrNull?.let(::negotiated) ?: legacyContract()
+        }
+        else -> legacyContract()
     }
 
     private fun negotiated(enabled: Boolean) =

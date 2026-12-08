@@ -92,9 +92,9 @@ internal class HestiaDevicePairingController(
             return
         }
         probe?.cancel()
-        // The probe and the credential read must not drop the last verified Budget fence. Compose
-        // binds Budget from this state, and a gap would close an owner sheet the completed refresh
-        // leaves alone. The new authorization and credential are published together after storage settles.
+        // An unchanged probe keeps the last verified authorization through the credential read.
+        // Compose binds Budget from this state, and that gap must not close an owner sheet the
+        // completed refresh leaves alone. A resolved-access change is applied before the read.
         val keepBudget = mutableState.value.canReadNativeBudget &&
             current.authorization != null && current.ownedCredential != null
         current.generation = ++generation
@@ -126,6 +126,12 @@ internal class HestiaDevicePairingController(
                 mutableState.value = HestiaDevicePairingState(requiresUpdate = legacy, denial = denial)
                 onUnavailable?.invoke()
                 return@launch
+            }
+            // iOS publishes the new capabilities before the fence check. A loss of budget.view or
+            // budget.edit therefore closes Budget while the credential read is still in flight.
+            // An equal resolved access stays on the last verified authorization until storage settles.
+            if (current.authorization?.resolvedBudgetAccess() != authorization.resolvedBudgetAccess()) {
+                current.authorization = authorization
             }
             val stored = readInstalled(current)
             if (binding !== current) return@launch

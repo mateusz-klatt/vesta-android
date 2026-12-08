@@ -468,6 +468,66 @@ class HestiaDelegatedBudgetTest {
     }
 
     @Test
+    fun aHeldCredentialReadClosesBudgetWhenCapabilitiesLoseBudgetView() = runTest {
+        val storageRelease = CompletableDeferred<Unit>()
+        val openStarted = CompletableDeferred<Unit>()
+        val openBody = CompletableDeferred<HestiaResponse>()
+        val monthStarted = CompletableDeferred<Unit>()
+        val monthBody = CompletableDeferred<HestiaResponse>()
+        var parkedMonths = 0
+        var withoutView = false
+        val vault = GatedCredentialStore(folder.newFolder())
+        assertTrue(vault.save(credential(ownerDeviceToken(), OwnerSession)))
+        val pairing = pairing(backgroundScope, mutableListOf(), vault) { request ->
+            when (request.path) {
+                FeaturesPath -> HestiaResponse(200, featureDocument(delegated = false))
+                CapabilitiesPath -> HestiaResponse(
+                    200,
+                    if (withoutView) {
+                        """{"user":"$Owner","own_budget":{"can_view":false,"can_use_receipts":false,"permissions":[]},"delegated_receipts":null}"""
+                    } else {
+                        ownerBudget(listOf(BudgetView, "budget.edit"))
+                    },
+                )
+                else -> error("Unexpected ${request.path}")
+            }
+        }
+        pairing.bind(OwnerSession)
+        pairing.state.first { it.canReadNativeBudget && !it.isChecking }
+        val store = budgetStore(backgroundScope, mutableListOf(), parkMonthly = {
+            if (++parkedMonths == 1) {
+                openStarted.complete(Unit)
+                openStarted to openBody
+            } else {
+                monthStarted.complete(Unit)
+                monthStarted to monthBody
+            }
+        }) { pairing.nativeBudgetAccess() }
+        store.open()
+        openStarted.await()
+        openBody.complete(HestiaResponse(200, monthly("2030-07")))
+        store.ui.first { it?.content is HestiaBudgetContent.Loaded }
+        runCurrent()
+        store.previousMonth()
+        monthStarted.await()
+        vault.hold(storageRelease)
+        withoutView = true
+        pairing.refresh()
+        vault.entered.await()
+        assertFalse(store.hasCurrentScope())
+        store.bind()
+        assertNull(store.ui.value)
+        assertNull(store.transactions.ui.value)
+        monthBody.complete(HestiaResponse(200, monthly("2030-06")))
+        runCurrent()
+        assertNull(store.ui.value)
+        storageRelease.complete(Unit)
+        pairing.state.first { !it.isChecking }
+        assertFalse(pairing.state.value.canReadNativeBudget)
+        assertNull(store.ui.value)
+    }
+
+    @Test
     fun aSameSlotBearerRotationClosesBudget() = runTest {
         val opened = ownerPairedAccess(listOf(BudgetView, "budget.edit"))
         val rotated = ownerPairedAccess(listOf(BudgetView, "budget.edit"), token = "hdt1.${"r".repeat(40)}")
@@ -569,6 +629,47 @@ class HestiaDelegatedBudgetTest {
             listOf(null, HestiaDelegatedBudgetContract),
             requests.filter { it.path == FeaturesPath }.map { it.contractVersion },
         )
+    }
+
+    @Test
+    fun aMistypedDelegatedFlagInstallsALegacyReceiptToken() = runTest {
+        val requests = mutableListOf<HestiaRequest>()
+        val vault = credentialStore()
+        val pairing = pairing(backgroundScope, requests, vault) { request ->
+            when (request.path) {
+                FeaturesPath -> if (request.contractVersion == HestiaDelegatedBudgetContract) {
+                    HestiaResponse(
+                        200,
+                        """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"budget_delegated_read":"true"}""",
+                    )
+                } else {
+                    HestiaResponse(200, featureDocument(delegated = false))
+                }
+                CapabilitiesPath -> {
+                    assertNull(request.contractVersion)
+                    HestiaResponse(200, receiptsOnly())
+                }
+                ExchangePath -> if (request.contractVersion == null) {
+                    HestiaResponse(200, deviceToken(scope = "receipts", permissions = listOf("budget.receipts.add")))
+                } else {
+                    HestiaResponse(200, deviceToken(permissions = listOf(BudgetView, "budget.receipts.add")))
+                }
+                HestiaDeviceSelfRevokePath -> HestiaResponse(200, """{"ok":true}""")
+                else -> error("Unexpected ${request.path}")
+            }
+        }
+        pairing.bind(DelegateSession)
+        pairing.state.first { it.canPair && !it.isChecking }
+        assertFalse(pairing.state.value.canReadNativeBudget)
+        pairing.pair()
+        pairing.state.first { !it.isChecking && it.ui?.let { ui -> ui.status == HestiaDevicePairingStatus.Paired && !ui.isBusy } == true }
+        val saved = vault.read(Origin, Delegate) as HestiaDeviceCredentialRead.Found
+        assertEquals(HestiaDeviceScope.Receipts, saved.credential.scope)
+        assertFalse(BudgetView in saved.credential.issuedPermissions)
+        assertFalse(pairing.state.value.canReadNativeBudget)
+        assertEquals(0, requests.count { it.path == HestiaDeviceSelfRevokePath })
+        assertNull(requests.single { it.path == ExchangePath }.contractVersion)
+        assertNull(requests.single { it.path == CapabilitiesPath }.contractVersion)
     }
 
     private fun TestScope.assertCloses(

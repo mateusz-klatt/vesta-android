@@ -513,6 +513,21 @@ class HestiaDeviceExchangeApiTest {
         })
         assertFalse(flagOff.canReadBudget)
         assertEquals(HestiaDelegatedBudgetContract, flagOff.exchangeContract)
+        val stringFlag = probeDelegated(secondFeatures = {
+            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"budget_delegated_read":"true"}""")
+        })
+        assertFalse(stringFlag.canReadBudget)
+        assertNull(stringFlag.exchangeContract)
+        val numberFlag = probeDelegated(secondFeatures = {
+            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"budget_delegated_read":1}""")
+        })
+        assertFalse(numberFlag.canReadBudget)
+        assertNull(numberFlag.exchangeContract)
+        val objectFlag = probeDelegated(secondFeatures = {
+            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"budget_delegated_read":{}}""")
+        })
+        assertFalse(objectFlag.canReadBudget)
+        assertNull(objectFlag.exchangeContract)
 
         val invalid = HestiaDeviceExchangeApi(HestiaTransport { request ->
             when {
