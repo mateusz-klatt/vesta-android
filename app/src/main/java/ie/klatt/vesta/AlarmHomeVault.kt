@@ -122,29 +122,32 @@ internal class AlarmHomeVault(
 
     override fun read(): AlarmEnrollment = synchronized(lock) { current() }
 
-    override fun update(block: (AlarmEnrollment) -> AlarmEnrollment) {
+    override fun update(block: (AlarmEnrollment) -> AlarmEnrollment): Boolean {
         synchronized(lock) {
             val next = block(current())
             if (next == AlarmEnrollment()) {
                 // Clearing needs no cipher: delete the record so a Keystore failure cannot keep a home behind.
                 staging.delete()
                 file.delete()
-                cached = if (file.exists()) null else next
-                return
+                val cleared = !file.exists()
+                cached = if (cleared) next else null
+                return cleared
             }
             val sealed = try {
                 cipher.encrypt(encodeAlarmEnrollment(next).encodeToByteArray())
             } catch (_: Exception) {
-                return
+                return false
             }
-            cached = try {
+            return try {
                 staging.parentFile?.mkdirs()
                 FileOutputStream(staging).use { it.write(sealed) }
                 Files.move(staging.toPath(), file.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
-                next
+                cached = next
+                true
             } catch (_: Exception) {
                 staging.delete()
-                null
+                cached = null
+                false
             }
         }
     }

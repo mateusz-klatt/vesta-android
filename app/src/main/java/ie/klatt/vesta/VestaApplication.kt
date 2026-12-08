@@ -8,8 +8,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
-class VestaApplication : Application() {
-    internal val alarm: AlarmPresenceCoordinator by lazy {
+/** The process-wide away-alarm coordinator that the geofence receiver and the worker report to. */
+internal interface AlarmPresenceHost {
+    val alarm: AlarmPresenceCoordinator
+}
+
+internal class VestaApplication : Application(), AlarmPresenceHost {
+    override val alarm: AlarmPresenceCoordinator by lazy {
         val credentials = HestiaDeviceCredentialStore(this)
         AlarmPresenceCoordinator(
             store = AlarmHomeVault.open(this),

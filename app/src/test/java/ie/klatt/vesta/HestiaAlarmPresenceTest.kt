@@ -4,6 +4,7 @@ import java.io.File
 import java.util.ArrayDeque
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
@@ -213,12 +214,14 @@ class HestiaAlarmPresenceTest {
         harness.arm()
         harness.coordinator.onAccess(allowed = true, credential = null, paired = true)
         harness.coordinator.onPlace(AlarmPlace.Away)
-        assertTrue(harness.coordinator.refreshFromWorker())
+        // Not sendable yet, but not opted out: WorkManager is asked to retry.
+        assertFalse(harness.coordinator.refreshFromWorker())
         assertTrue(harness.requests.isEmpty())
         assertEquals(1, harness.scheduler.delivered)
         assertEquals(AlarmPlace.Away, harness.store.read().lastPlace)
 
         harness.coordinator.onAccess(allowed = true, credential = credential, paired = true)
+        assertEquals(2, harness.scheduler.delivered)
         assertTrue(harness.coordinator.refreshFromWorker())
         advanceUntilIdle()
         assertEquals(listOf("""{"state":"away"}"""), harness.bodies())
@@ -237,6 +240,80 @@ class HestiaAlarmPresenceTest {
         assertEquals(AlarmPlace.Away, harness.store.read().lastPlace)
         assertTrue(harness.coordinator.refreshFromWorker())
         assertEquals(5, harness.requests.size)
+    }
+
+    @Test
+    fun aWarmProcessWithoutSettingsSeedsLocationAndRetriesUntilTheTokenArrives() = runTest {
+        val harness = harness(enrolledStore())
+        // The app resolves access on another screen; Settings, and its permission refresh, never open.
+        harness.coordinator.onAccess(allowed = true, credential = null, paired = true)
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        assertEquals(1, harness.scheduler.delivered)
+        assertFalse(harness.coordinator.refreshFromWorker())
+        assertTrue(harness.requests.isEmpty())
+
+        harness.coordinator.onAccess(allowed = true, credential = credential, paired = true)
+        assertEquals(2, harness.scheduler.delivered)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(listOf("""{"state":"away"}"""), harness.bodies())
+        assertEquals(home, harness.geofence.installed)
+
+        harness.coordinator.onAccess(allowed = true, credential = credential, paired = true)
+        assertEquals(2, harness.scheduler.delivered)
+    }
+
+    @Test
+    fun aRevokedLocationOrAnOptOutDoesNotRetryAndAGrantDeliversThePendingPlace() = runTest {
+        val harness = harness(enrolledStore(AlarmPlace.Home), granted = false)
+        harness.coordinator.onAccess(allowed = true, credential = credential, paired = true)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertTrue(harness.requests.isEmpty())
+        harness.coordinator.refreshPermissions(fineGranted = true, backgroundGranted = true)
+        assertEquals(1, harness.scheduler.delivered)
+        harness.coordinator.onAccess(allowed = false, credential = credential, paired = true)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertTrue(harness.requests.isEmpty())
+    }
+
+    @Test
+    fun aPlaceThatCouldNotBeStoredIsNotDeliveredSoAnOlderOneIsNeverResent() = runTest {
+        val store = RefusingStore(enrolledStore(AlarmPlace.Home))
+        val harness = harness(store)
+        harness.coordinator.onAccess(true, credential, paired = true)
+        val before = harness.scheduler.delivered
+        store.refuse = true
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        assertEquals(before, harness.scheduler.delivered)
+        assertEquals(AlarmPlace.Home, store.read().lastPlace)
+        assertTrue(harness.requests.isEmpty())
+    }
+
+    @Test
+    fun aFailedGeofenceRegistrationIsRetriedByTheNextReconcile() = runTest {
+        val harness = harness()
+        harness.geofence.refuseNext = true
+        harness.arm()
+        assertNull(harness.geofence.installed)
+        harness.coordinator.refreshFromWorker()
+        assertEquals(home, harness.geofence.installed)
+        assertEquals(2, harness.geofence.replacements)
+        harness.coordinator.refreshFromWorker()
+        assertEquals(2, harness.geofence.replacements)
+        checkNotNull(harness.geofence.lateFailure).invoke()
+        harness.coordinator.refreshFromWorker()
+        assertEquals(3, harness.geofence.replacements)
+    }
+
+    @Test
+    fun aCrashedReportIsRetriedButASupersededOneIsSettled() = runTest {
+        var crash = true
+        val harness = harness(enrolledStore(AlarmPlace.Away), reporter = AlarmPresenceReporter { _, _, _ ->
+            if (crash) error("synthetic reporter fault") else AlarmReportResult.Recorded
+        })
+        harness.coordinator.onAccess(true, credential, paired = true)
+        assertFalse(harness.coordinator.refreshFromWorker())
+        crash = false
+        assertTrue(harness.coordinator.refreshFromWorker())
     }
 
     @Test
@@ -418,12 +495,21 @@ class HestiaAlarmPresenceTest {
     }
 
     private fun TestScope.harness(
-        store: MemoryAlarmEnrollmentStore = MemoryAlarmEnrollmentStore(),
+        store: AlarmEnrollmentStore = MemoryAlarmEnrollmentStore(),
         headless: suspend () -> AlarmReporterCredential? = { null },
         granted: Boolean = true,
+        reporter: AlarmPresenceReporter? = null,
     ): Harness {
-        val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
-        return Harness(scope, store, headless, granted)
+        val scope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(testScheduler))
+        return Harness(scope, store, headless, granted, reporter)
+    }
+
+    /** A store whose next write can be refused, like a Keystore or disk failure in [AlarmHomeVault]. */
+    private class RefusingStore(private val inner: AlarmEnrollmentStore) : AlarmEnrollmentStore {
+        var refuse = false
+        override fun read(): AlarmEnrollment = inner.read()
+        override fun update(block: (AlarmEnrollment) -> AlarmEnrollment): Boolean =
+            if (refuse) false else inner.update(block)
     }
 
     /** What a previous process left: opted in, home saved, possibly a last place. */
@@ -453,9 +539,10 @@ class HestiaAlarmPresenceTest {
 
     private inner class Harness(
         scope: CoroutineScope,
-        val store: MemoryAlarmEnrollmentStore = MemoryAlarmEnrollmentStore(),
+        val store: AlarmEnrollmentStore = MemoryAlarmEnrollmentStore(),
         headless: suspend () -> AlarmReporterCredential? = { null },
         granted: Boolean = true,
+        reporter: AlarmPresenceReporter? = null,
     ) {
         val requests = mutableListOf<HestiaRequest>()
         val statuses = ArrayDeque<Int>()
@@ -466,7 +553,7 @@ class HestiaAlarmPresenceTest {
             geofence = geofence,
             scheduler = scheduler,
             locator = AlarmLocator { home },
-            reporter = HestiaAlarmPresenceApi(HestiaTransport { request ->
+            reporter = reporter ?: HestiaAlarmPresenceApi(HestiaTransport { request ->
                 requests += request
                 val status = statuses.pollFirst() ?: 200
                 val state = Json.parseToJsonElement(checkNotNull(request.body)).let { (it as kotlinx.serialization.json.JsonObject)["state"] }
@@ -492,9 +579,17 @@ class HestiaAlarmPresenceTest {
     private class FakeGeofence : AlarmGeofenceMonitor {
         var installed: AlarmHome? = null
         var replacements = 0
-        override fun replace(home: AlarmHome) {
-            installed = home
+        var refuseNext = false
+        var lateFailure: (() -> Unit)? = null
+        override fun replace(home: AlarmHome, onFailed: () -> Unit): Boolean {
             replacements++
+            lateFailure = onFailed
+            if (refuseNext) {
+                refuseNext = false
+                return false
+            }
+            installed = home
+            return true
         }
         var clears = 0
         override fun clear() {

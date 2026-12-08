@@ -61,20 +61,26 @@ internal data class AlarmEnrollment(
 
 internal interface AlarmEnrollmentStore {
     fun read(): AlarmEnrollment
-    fun update(block: (AlarmEnrollment) -> AlarmEnrollment)
+    /** @return true when the new value was committed; false leaves the previous one in place. */
+    fun update(block: (AlarmEnrollment) -> AlarmEnrollment): Boolean
 }
 
 internal class MemoryAlarmEnrollmentStore : AlarmEnrollmentStore {
     private val lock = Any()
     private var current = AlarmEnrollment()
     override fun read(): AlarmEnrollment = synchronized(lock) { current }
-    override fun update(block: (AlarmEnrollment) -> AlarmEnrollment) {
+    override fun update(block: (AlarmEnrollment) -> AlarmEnrollment): Boolean {
         synchronized(lock) { current = block(current) }
+        return true
     }
 }
 
 internal interface AlarmGeofenceMonitor {
-    fun replace(home: AlarmHome)
+    /**
+     * @return false when registration failed at once. [onFailed] runs, on the main thread, when it fails
+     * later, so the next reconcile registers again.
+     */
+    fun replace(home: AlarmHome, onFailed: () -> Unit): Boolean
     fun clear()
 }
 
@@ -163,13 +169,18 @@ internal class AlarmPresenceCoordinator(
     internal var beforeSend: suspend (Long) -> Unit = {}
 
     fun onAccess(allowed: Boolean, credential: AlarmReporterCredential?, paired: Boolean) {
+        val couldSend = accessKnown && canSend()
         accessKnown = true
         this.allowed = allowed
         this.credential = credential
         this.paired = paired
+        // The app can resolve access without Settings ever opening, while an earlier process's geofence
+        // is still live, so the location grant is read here rather than only on the Settings screen.
+        locationReady = locationGranted()
         if (allowed) serverAbsent = false
         if (!allowed) stopReports()
         reconcile()
+        deliverPendingIfNowSendable(couldSend)
     }
 
     fun onToggle(enabled: Boolean, fineGranted: Boolean, backgroundGranted: Boolean) {
@@ -223,6 +234,7 @@ internal class AlarmPresenceCoordinator(
     fun refreshPermissions(fineGranted: Boolean, backgroundGranted: Boolean) {
         val ready = fineGranted && backgroundGranted
         if (ready == locationReady) return
+        val couldSend = canSend()
         locationReady = ready
         if (!ready && store.read().reporting) {
             phase(AlarmPermissionPhase.Denied)
@@ -230,6 +242,7 @@ internal class AlarmPresenceCoordinator(
             phase(AlarmPermissionPhase.Ready)
         }
         reconcile()
+        deliverPendingIfNowSendable(couldSend)
     }
 
     fun setHomeHere() {
@@ -269,7 +282,7 @@ internal class AlarmPresenceCoordinator(
      */
     fun onPlace(place: AlarmPlace) {
         var recorded = false
-        store.update { enrollment ->
+        val committed = store.update { enrollment ->
             if (enrollment.reporting && enrollment.home != null) {
                 recorded = true
                 enrollment.copy(lastPlace = place)
@@ -277,7 +290,8 @@ internal class AlarmPresenceCoordinator(
                 enrollment
             }
         }
-        if (!recorded) return
+        // An uncommitted write leaves the older place stored; sending now would report that one instead.
+        if (!recorded || !committed) return
         supersedeReport()
         publish()
         scheduler.deliverSoon()
@@ -289,18 +303,32 @@ internal class AlarmPresenceCoordinator(
         enqueue(place)
     }
 
-    /** Periodic refresh and background deliveries. Sends the latest stored place, never an older one. */
-    /** @return false when the latest place still needs sending, so WorkManager retries with its own backoff. */
+    /**
+     * Periodic refresh and background deliveries. Sends the latest stored place, never an older one.
+     *
+     * @return false when the latest place still needs sending, so WorkManager retries with its own backoff.
+     */
     suspend fun refreshFromWorker(): Boolean {
         if (!accessKnown) adoptStoredCredential()
         if (serverAbsent) return true
         reconcile()
         val place = store.read().lastPlace ?: return true
-        if (!canSend()) return true
+        // Not yet able to send (access unresolved or no presence token) is worth a retry; an opt-out is not.
+        if (!canSend()) return !awaitingAccess()
         val report = enqueue(place)
         report.join()
-        // A cancelled report was superseded by a newer place, which has its own delivery.
-        return report.isCancelled || report.getCompleted()
+        return when (val failure = report.getCompletionExceptionOrNull()) {
+            null -> report.getCompleted()
+            // Superseded by a newer place, which has its own delivery.
+            is CancellationException -> true
+            else -> false
+        }
+    }
+
+    private fun awaitingAccess(): Boolean = credential == null && (!accessKnown || visible())
+
+    private fun deliverPendingIfNowSendable(couldSend: Boolean) {
+        if (!couldSend && canSend() && store.read().lastPlace != null) scheduler.deliverSoon()
     }
 
     private suspend fun adoptStoredCredential() {
@@ -396,8 +424,11 @@ internal class AlarmPresenceCoordinator(
         if (monitoring() && home != null) {
             // Register only when the home or the monitoring state changes, not on every refresh.
             if (home != installedHome) {
-                geofence.replace(home)
-                installedHome = home
+                val registered = geofence.replace(home) {
+                    // A late failure: forget it so the next reconcile registers again.
+                    if (installedHome == home) installedHome = null
+                }
+                if (registered) installedHome = home
             }
             if (!refreshScheduled) {
                 scheduler.ensure()

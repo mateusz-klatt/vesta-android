@@ -72,9 +72,9 @@ class AlarmPresenceRefreshWorker(
     params: WorkerParameters,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        val app = applicationContext as? VestaApplication ?: return Result.success()
+        val host = applicationContext as? AlarmPresenceHost ?: return Result.success()
         // The coordinator's state is confined to the main thread, like the receiver and the UI.
-        val settled = withContext(Dispatchers.Main.immediate) { app.alarm.refreshFromWorker() }
+        val settled = withContext(Dispatchers.Main.immediate) { host.alarm.refreshFromWorker() }
         return if (settled) Result.success() else Result.retry()
     }
 }

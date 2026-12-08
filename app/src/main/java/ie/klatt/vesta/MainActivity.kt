@@ -77,7 +77,7 @@ class MainActivity : ComponentActivity() {
         viewModelFactory {
             initializer {
                 val context = checkNotNull(this[APPLICATION_KEY])
-                val presence = (context.applicationContext as? VestaApplication)?.alarm
+                val presence = (context.applicationContext as? AlarmPresenceHost)?.alarm
                 HestiaConnectionViewModel(
                     installationSessions = HestiaInstallationSessionStore(context),
                     pairingFactory = { scope, api ->

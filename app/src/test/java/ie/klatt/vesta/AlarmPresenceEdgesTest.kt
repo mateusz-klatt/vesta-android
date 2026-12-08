@@ -47,7 +47,7 @@ class AlarmPresenceEdgesTest {
                 override fun decrypt(sealed: ByteArray): ByteArray? = null
             },
         )
-        failing.update { AlarmEnrollment(reporting = true, home = home) }
+        assertFalse(failing.update { AlarmEnrollment(reporting = true, home = home) })
         assertEquals(AlarmEnrollment(), failing.read())
         assertTrue(directory.listFiles().orEmpty().isEmpty())
 
@@ -57,7 +57,7 @@ class AlarmPresenceEdgesTest {
             blocked,
             KeystoreAlarmHomeCipher { KeyGenerator.getInstance("AES").apply { init(256) }.generateKey() },
         )
-        unwritable.update { AlarmEnrollment(reporting = true) }
+        assertFalse(unwritable.update { AlarmEnrollment(reporting = true) })
         assertEquals(AlarmEnrollment(), unwritable.read())
     }
 
@@ -141,7 +141,7 @@ class AlarmPresenceEdgesTest {
         val coordinator = AlarmPresenceCoordinator(
             store = store,
             geofence = object : AlarmGeofenceMonitor {
-                override fun replace(home: AlarmHome) = Unit
+                override fun replace(home: AlarmHome, onFailed: () -> Unit) = true
                 override fun clear() { cleared++ }
             },
             scheduler = object : AlarmRefreshScheduler {

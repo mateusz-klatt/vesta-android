@@ -25,13 +25,14 @@ internal fun homeGeofenceRequest(home: AlarmHome): GeofencingRequest = Geofencin
 
 internal class PlayAlarmGeofence(private val context: Context) : AlarmGeofenceMonitor {
     @SuppressLint("MissingPermission")
-    override fun replace(home: AlarmHome) {
-        try {
-            LocationServices.getGeofencingClient(context)
-                .addGeofences(homeGeofenceRequest(home), pendingIntent())
-        } catch (_: Exception) {
-            // Play services or a missing permission leaves monitoring off. The next refresh tries again.
-        }
+    override fun replace(home: AlarmHome, onFailed: () -> Unit): Boolean = try {
+        LocationServices.getGeofencingClient(context)
+            .addGeofences(homeGeofenceRequest(home), pendingIntent())
+            .addOnFailureListener { onFailed() }
+        true
+    } catch (_: Exception) {
+        // Play services or a missing permission leaves monitoring off. The next reconcile tries again.
+        false
     }
 
     override fun clear() {
@@ -63,8 +64,8 @@ class AlarmGeofenceReceiver : BroadcastReceiver() {
             Geofence.GEOFENCE_TRANSITION_EXIT -> AlarmPlace.Away
             else -> return
         }
-        val app = context.applicationContext as? VestaApplication ?: return
-        app.alarm.onPlace(place)
+        val host = context.applicationContext as? AlarmPresenceHost ?: return
+        host.alarm.onPlace(place)
     }
 }
 

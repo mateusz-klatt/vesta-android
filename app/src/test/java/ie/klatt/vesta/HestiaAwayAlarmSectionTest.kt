@@ -151,7 +151,7 @@ class HestiaAwayAlarmSectionTest {
     private fun coordinator(): AlarmPresenceCoordinator = AlarmPresenceCoordinator(
         store = MemoryAlarmEnrollmentStore(),
         geofence = object : AlarmGeofenceMonitor {
-            override fun replace(home: AlarmHome) = Unit
+            override fun replace(home: AlarmHome, onFailed: () -> Unit) = true
             override fun clear() = Unit
         },
         scheduler = object : AlarmRefreshScheduler {
