@@ -266,6 +266,43 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
+    fun aLostSessionKeepsTheGeofenceAndReportsWithTheDeviceToken() = runTest {
+        val harness = harness(enrolledStore(), headless = { credential })
+        harness.coordinator.onAccess(true, credential, paired = true, account = account)
+        assertEquals(home, harness.geofence.installed)
+        harness.coordinator.onSessionEnded()
+        harness.coordinator.onPlace(AlarmPlace.Away, listOf("synthetic-home"))
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(listOf("""{"state":"away"}"""), harness.bodies())
+        assertEquals(home, harness.geofence.installed)
+        assertEquals(0, harness.scheduler.cancelled)
+        assertTrue(harness.coordinator.reportingIntent)
+    }
+
+    @Test
+    fun aPresenceTokenWithoutTheIntentIsRotatedAwayButNotWhileEnabling() = runTest {
+        val harness = harness()
+        var attempts = 0
+        harness.coordinator.withdrawPresence = { attempts++; true }
+        harness.coordinator.onAccess(true, null, paired = true)
+        harness.coordinator.onToggle(true, fineGranted = false, backgroundGranted = false)
+        harness.coordinator.onAccess(true, credential, paired = true)
+        advanceUntilIdle()
+        assertEquals(0, attempts)
+
+        harness.coordinator.onRationaleDismiss()
+        harness.coordinator.onAccess(true, credential, paired = true)
+        advanceUntilIdle()
+        assertEquals(1, attempts)
+        assertFalse(harness.store.read().withdrawPending)
+
+        harness.coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+        harness.coordinator.onAccess(true, credential, paired = true)
+        advanceUntilIdle()
+        assertEquals(1, attempts)
+    }
+
+    @Test
     fun disableUnpairAndLogoutRemoveTheGeofenceAndDeleteHome() = runTest {
         val harness = harness()
         harness.arm()

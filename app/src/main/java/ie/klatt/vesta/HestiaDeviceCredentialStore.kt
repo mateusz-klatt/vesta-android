@@ -194,6 +194,14 @@ internal open class HestiaDeviceCredentialStore(
             }
         }
 
+    /** Compare-and-swap: writes [replacement] only while the store still holds [expected]. */
+    suspend fun replaceIfCurrent(expected: HestiaDeviceCredential, replacement: HestiaDeviceCredential): Boolean =
+        storageOperation(false) {
+            val stored = readRecord()
+            stored is HestiaDeviceCredentialRead.Found && stored.credential.matchesBearer(expected) &&
+                writeRecord(replacement)
+        }
+
     suspend fun save(credential: HestiaDeviceCredential): Boolean = storageOperation(false) {
         writeRecord(credential)
     }

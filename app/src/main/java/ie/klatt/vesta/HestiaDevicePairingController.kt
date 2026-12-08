@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 internal enum class HestiaDevicePairingProblem { Storage, Occupied, ExchangeUncertain, RequestRejected }
@@ -77,8 +79,12 @@ internal class HestiaDevicePairingController(
 ) {
     /** The server revoked this device's token; the device-only home goes, the opt-in intent stays. */
     var onUnpaired: () -> Unit = {}
-    /** Leaving the session clears every away-alarm trace, the intent included. */
+    /** An explicit sign-out or server change clears every away-alarm trace, the intent included. */
     var onSignedOut: () -> Unit = {}
+
+    /** Revocations still owed to hestia, keyed by bearer; the flag also clears the stored credential. */
+    private val pendingRevokes = linkedMapOf<String, Pair<HestiaDeviceCredential, Boolean>>()
+    private val revoking = Mutex()
     private val mutableState = MutableStateFlow(HestiaDevicePairingState())
     val state = mutableState.asStateFlow()
 
@@ -90,13 +96,13 @@ internal class HestiaDevicePairingController(
 
     fun bind(session: HestiaSession?): Boolean {
         if (binding?.session === session) return false
-        val leaving = binding != null
         probe?.cancel()
         // Sign-out and a new login start without the old session's cooldowns.
         evidenceDetailCooldown.clear()
         binding = session?.let { Binding(it, ++generation) }
         mutableState.value = HestiaDevicePairingState()
-        if (leaving) onSignedOut()
+        // Losing the session (a 401, or expiry) is not a sign-out: the device token stays valid on its own,
+        // and with it the away-alarm intent, home and reports. Only [signOut] clears them.
         refresh()
         return true
     }
@@ -113,6 +119,46 @@ internal class HestiaDevicePairingController(
     }
 
     fun hasPairedDevice(): Boolean = binding?.ownedCredential != null
+
+    /**
+     * Explicit sign-out or server change, before the session is unbound. Hestia's logout revokes only the
+     * session, and expiry does not unenroll a device, so a token carrying presence.report is revoked here
+     * the way Unpair revokes it; otherwise it would keep this device in the household quorum, unreporting.
+     */
+    fun signOut() {
+        val presence = binding?.ownedCredential?.takeIf { HestiaPresenceReportPermission in it.issuedPermissions }
+        onSignedOut()
+        if (presence == null) return
+        queueRevoke(presence, clearStored = true)
+        scope.launch { drainRevokes() }
+    }
+
+    /** Retries revocations that failed earlier, for example on the next foreground. */
+    fun retryPendingRevokes() {
+        if (pendingRevokes.isNotEmpty()) scope.launch { drainRevokes() }
+    }
+
+    private fun queueRevoke(credential: HestiaDeviceCredential, clearStored: Boolean) {
+        val earlier = pendingRevokes[credential.token]?.second == true
+        pendingRevokes[credential.token] = credential to (clearStored || earlier)
+    }
+
+    private suspend fun drainRevokes() = withContext(NonCancellable) {
+        revoking.withLock {
+            for ((token, entry) in pendingRevokes.toList()) {
+                val (credential, clearStored) = entry
+                try {
+                    api.revoke(credential)
+                } catch (_: HestiaFailure) {
+                    continue
+                } catch (_: HestiaDeviceRequestFailure) {
+                    continue
+                }
+                pendingRevokes.remove(token)
+                if (clearStored) store.clearIfCurrent(credential)
+            }
+        }
+    }
 
     /** [alarmAccountKey] of the bound session, so away-alarm state never crosses accounts. */
     fun accountKey(): String? = binding?.session?.let { alarmAccountKey(it.origin, it.user) }
@@ -146,39 +192,39 @@ internal class HestiaDevicePairingController(
         authorization: HestiaDeviceAuthorization,
         credential: HestiaDeviceCredential,
         keep: Boolean,
-    ): Boolean {
+    ): Boolean = withContext(NonCancellable) {
+        // Uncancellable from the request to the settlement: hestia retires the old bearer as soon as it answers,
+        // so a sign-out meanwhile must still see the replacement either installed or revoked.
         val result = try {
             api.exchange(authorization, deviceName, credential, presenceOptIn = keep) { binding === current }
         } catch (_: HestiaDeviceRequestFailure) {
-            return false
+            return@withContext false
         } catch (_: HestiaFailure) {
-            return false
+            return@withContext false
         }
         val rotated = when (result) {
             is HestiaDeviceExchangeResult.Issued -> result.credential
-            is HestiaDeviceExchangeResult.Superseded -> return revokeStranded(result.credential)
-            is HestiaDeviceExchangeResult.RejectedIssuance -> return revokeStranded(result.credential)
+            is HestiaDeviceExchangeResult.Superseded -> return@withContext revokeStranded(result.credential)
+            is HestiaDeviceExchangeResult.RejectedIssuance -> return@withContext revokeStranded(result.credential)
         }
-        return withContext(NonCancellable) {
-            if (binding === current && store.save(rotated)) {
-                current.ownedCredential = rotated
-                true
-            } else {
-                revokeStranded(rotated)
-            }
+        // Compare-and-swap, so a credential another path installed meanwhile is never overwritten.
+        if (binding === current && store.replaceIfCurrent(credential, rotated)) {
+            current.ownedCredential = rotated
+            true
+        } else {
+            revokeStranded(rotated)
         }
     }
 
-    /** @return false: the rotation did not leave this device with a usable token. */
-    private suspend fun revokeStranded(credential: HestiaDeviceCredential): Boolean = withContext(NonCancellable) {
-        try {
-            api.revoke(credential)
-        } catch (_: HestiaFailure) {
-            // Nothing else can reach this bearer; hestia's expiry ends it.
-        } catch (_: HestiaDeviceRequestFailure) {
-            // As above.
-        }
-        false
+    /**
+     * Expiry does not unenroll a device, so a replacement nobody can use is revoked now, and a failed revoke
+     * stays queued for [retryPendingRevokes].
+     * @return false: the rotation did not leave this device with a usable token.
+     */
+    private suspend fun revokeStranded(credential: HestiaDeviceCredential): Boolean {
+        queueRevoke(credential, clearStored = false)
+        drainRevokes()
+        return false
     }
 
     fun refresh(onUnavailable: (() -> Unit)? = null, onVerified: (() -> Unit)? = null) {

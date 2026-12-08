@@ -173,13 +173,18 @@ internal class HestiaConnectionViewModel(
             }
             requests.launch {
                 pairing.state.collect { snapshot ->
-                    presence.onAccess(
-                        snapshot.canReportPresence,
-                        pairing.presenceCredential(),
-                        pairing.hasPairedDevice(),
-                        grantKnown = snapshot.presenceKnown,
-                        account = pairing.accountKey(),
-                    )
+                    if (pairing.accountKey() == null) {
+                        // No session: keep reporting with the device token; only an explicit sign-out stops it.
+                        presence.onSessionEnded()
+                    } else {
+                        presence.onAccess(
+                            snapshot.canReportPresence,
+                            pairing.presenceCredential(),
+                            pairing.hasPairedDevice(),
+                            grantKnown = snapshot.presenceKnown,
+                            account = pairing.accountKey(),
+                        )
+                    }
                 }
             }
         }
@@ -683,6 +688,7 @@ internal class HestiaConnectionViewModel(
     }
 
     fun onAppForeground() {
+        devicePairing?.retryPendingRevokes()
         alarmPresence?.onForeground()
     }
 
@@ -690,6 +696,8 @@ internal class HestiaConnectionViewModel(
         val current = state.value
         if (current.isRestoring || current.page is HestiaConnectionPage.SigningOut) return
         val previous = session
+        // Explicit sign-out or server change: revoke a presence token before the binding goes.
+        devicePairing?.signOut()
         stopRequest()
         session = null
         if (previous == null || installationSessions == null) {

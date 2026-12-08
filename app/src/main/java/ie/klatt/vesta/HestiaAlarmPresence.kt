@@ -235,7 +235,20 @@ internal class AlarmPresenceCoordinator(
             return
         }
         deliverPendingIfNowSendable(couldSend)
-        if (store.read().withdrawPending && credential != null) withdraw()
+        // Invariant: a presence token without the intent owes hestia a rotation. This also heals a device
+        // paired while the intent was off, or one whose earlier rotation never ran.
+        if (credential != null && !store.read().reporting && !enabling()) {
+            if (!store.read().withdrawPending) store.update { it.copy(withdrawPending = true) }
+            withdraw()
+        }
+    }
+
+    /**
+     * The app lost its session (a 401 or expiry), which is not a sign-out. The device token is independent of
+     * the session, so the geofence, home and reports carry on, through the stored token as after a cold start.
+     */
+    fun onSessionEnded() {
+        accessKnown = false
     }
 
     fun onToggle(enabled: Boolean, fineGranted: Boolean, backgroundGranted: Boolean) {
@@ -414,9 +427,9 @@ internal class AlarmPresenceCoordinator(
 
     /** Toggle off, unpair, and logout. Stops monitoring and deletes the stored home. */
     fun clearEnrollment() {
+        // A running withdrawal is left to finish: its exchange must settle so a late token is revoked.
         stopReports()
         homeJob?.cancel()
-        withdrawJob?.cancel()
         store.update { AlarmEnrollment() }
         // Unconditional: a fresh process has no record of what an earlier one registered.
         geofence.clear()
@@ -436,7 +449,6 @@ internal class AlarmPresenceCoordinator(
         val owner = store.read().account
         stopReports()
         homeJob?.cancel()
-        withdrawJob?.cancel()
         store.update { AlarmEnrollment() }
         if (intent) store.update { AlarmEnrollment(reporting = true, account = owner) }
         geofence.clear()
@@ -478,7 +490,7 @@ internal class AlarmPresenceCoordinator(
 
     private fun enableMonitoring() {
         locationReady = true
-        store.update { it.copy(reporting = true, account = it.account ?: account) }
+        store.update { it.copy(reporting = true, account = it.account ?: account, withdrawPending = false) }
         phase(AlarmPermissionPhase.Ready, homeFailed = false)
         reconcile()
     }
@@ -569,6 +581,16 @@ internal class AlarmPresenceCoordinator(
         val enrollment = store.read()
         return visible() && locationReady && enrollment.reporting && enrollment.home != null && enrollment.homeId != null
     }
+
+    /** The person is partway through turning reporting on (rationale or system permission prompt). */
+    private fun enabling(): Boolean = mutableUi.value.phase in setOf(
+        AlarmPermissionPhase.FineRationale,
+        AlarmPermissionPhase.RequestFine,
+        AlarmPermissionPhase.AwaitingFine,
+        AlarmPermissionPhase.BackgroundRationale,
+        AlarmPermissionPhase.RequestBackground,
+        AlarmPermissionPhase.AwaitingBackground,
+    )
 
     private fun canSend(): Boolean = monitoring() && credential != null
 
