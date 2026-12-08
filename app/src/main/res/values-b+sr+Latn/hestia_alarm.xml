@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_section_title">Alarm za odsustvo</string>
+    <string name="hestia_alarm_report_away">Prijavi kada nisam kod kuće</string>
+    <string name="hestia_alarm_report_summary">Ovaj telefon javlja samo da li si kod kuće ili odsutan. Lokacija kuće ostaje na ovom uređaju.</string>
+    <string name="hestia_alarm_set_home">Postavi dom ovde</string>
+    <string name="hestia_alarm_home_saved">Dom je sačuvan na ovom telefonu</string>
+    <string name="hestia_alarm_fine_rationale">Vesta koristi lokaciju da primeti kada odeš od kuće i kada se vratiš. Koordinate ostaju na ovom telefonu.</string>
+    <string name="hestia_alarm_background_rationale">Dozvoli lokaciju sve vreme kako bi Vesta mogla da ažurira „kod kuće“ ili „odsutan“ dok je aplikacija zatvorena. Android to traži posebno. Koordinate se ne šalju.</string>
+    <string name="hestia_alarm_continue">Nastavi</string>
+    <string name="hestia_alarm_not_now">Ne sada</string>
+    <string name="hestia_alarm_permission_denied">Pristup lokaciji je isključen, pa ovaj telefon ne može da javi da li si kod kuće.</string>
+    <string name="hestia_alarm_open_settings">Podešavanja lokacije</string>
+    <string name="hestia_alarm_pair_to_report">Upari ovaj telefon da može da prijavi prisustvo.</string>
+    <string name="hestia_alarm_repair_to_report">Raskini uparivanje i upari telefon ponovo da može da prijavi prisustvo.</string>
+    <string name="hestia_alarm_home_unavailable">Trenutna lokacija nije dostupna. Pokušaj ponovo za trenutak.</string>
+</resources>

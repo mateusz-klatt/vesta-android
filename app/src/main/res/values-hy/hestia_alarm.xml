@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_section_title">Բացակայության ազդանշան</string>
+    <string name="hestia_alarm_report_away">Հաղորդել, երբ բացակայում եմ</string>
+    <string name="hestia_alarm_report_summary">Այս հեռախոսը հաղորդում է միայն՝ տանը եք, թե բացակայում եք։ Տան տեղադրությունը մնում է այս սարքում։</string>
+    <string name="hestia_alarm_set_home">Տունը սահմանել այստեղ</string>
+    <string name="hestia_alarm_home_saved">Տունը պահված է այս հեռախոսում</string>
+    <string name="hestia_alarm_fine_rationale">Vesta-ն օգտագործում է ձեր տեղադրությունը՝ հասկանալու, թե երբ եք դուրս գալիս տնից և երբ վերադառնում։ Կոորդինատները մնում են այս հեռախոսում։</string>
+    <string name="hestia_alarm_background_rationale">Թույլատրեք տեղադրությունը միշտ, որպեսզի Vesta-ն թարմացնի տանը կամ բացակա վիճակը նաև փակ հավելվածի դեպքում։ Android-ը սա հարցնում է առանձին։ Ձեր կոորդինատները չեն ուղարկվում։</string>
+    <string name="hestia_alarm_continue">Շարունակել</string>
+    <string name="hestia_alarm_not_now">Ոչ հիմա</string>
+    <string name="hestia_alarm_permission_denied">Տեղադրության հասանելիությունն անջատված է, ուստի այս հեռախոսը չի կարող հաղորդել՝ տանը եք, թե ոչ։</string>
+    <string name="hestia_alarm_open_settings">Տեղադրության կարգավորումներ</string>
+    <string name="hestia_alarm_pair_to_report">Զույգեք այս հեռախոսը, որպեսզի այն կարողանա հաղորդել ներկայությունը։</string>
+    <string name="hestia_alarm_repair_to_report">Ապազույգեք այս հեռախոսը և նորից զույգեք, որպեսզի այն կարողանա հաղորդել ներկայությունը։</string>
+    <string name="hestia_alarm_home_unavailable">Ընթացիկ տեղադրությունը հասանելի չէ։ Փորձեք կրկին մի պահից։</string>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_section_title">Penggera ketiadaan</string>
+    <string name="hestia_alarm_report_away">Laporkan apabila saya tiada</string>
+    <string name="hestia_alarm_report_summary">Telefon ini hanya melaporkan sama ada anda di rumah atau tiada. Lokasi rumah kekal pada peranti ini.</string>
+    <string name="hestia_alarm_set_home">Tetapkan rumah di sini</string>
+    <string name="hestia_alarm_home_saved">Rumah disimpan pada telefon ini</string>
+    <string name="hestia_alarm_fine_rationale">Vesta menggunakan lokasi anda untuk mengetahui bila anda meninggalkan rumah dan bila anda kembali. Koordinat kekal pada telefon ini.</string>
+    <string name="hestia_alarm_background_rationale">Benarkan lokasi sepanjang masa supaya Vesta boleh mengemas kini di rumah atau tiada walaupun apl ditutup. Android meminta ini secara berasingan. Koordinat anda tidak dihantar.</string>
+    <string name="hestia_alarm_continue">Teruskan</string>
+    <string name="hestia_alarm_not_now">Bukan sekarang</string>
+    <string name="hestia_alarm_permission_denied">Akses lokasi dimatikan, jadi telefon ini tidak dapat melaporkan sama ada anda di rumah.</string>
+    <string name="hestia_alarm_open_settings">Tetapan lokasi</string>
+    <string name="hestia_alarm_pair_to_report">Gandingkan telefon ini supaya ia boleh melaporkan kehadiran.</string>
+    <string name="hestia_alarm_repair_to_report">Nyahganding telefon ini dan gandingkan semula supaya ia boleh melaporkan kehadiran.</string>
+    <string name="hestia_alarm_home_unavailable">Lokasi semasa tidak tersedia. Cuba lagi sebentar lagi.</string>
+</resources>

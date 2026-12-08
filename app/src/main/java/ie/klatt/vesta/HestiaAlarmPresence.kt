@@ -1,0 +1,395 @@
+package ie.klatt.vesta
+
+import androidx.annotation.VisibleForTesting
+import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/** Hestia contract that first accepts `presence_opt_in` on device exchange. Presence reports themselves are unversioned. */
+internal const val HestiaAlarmPresenceContract = "0.90.0"
+
+internal const val HestiaAlarmPresencePath = "/api/alarm/presence"
+internal const val HestiaPresenceReportPermission = "presence.report"
+
+/** Geofence radius from the away-alarm spec. Coordinates never leave the device. */
+internal const val AlarmHomeRadiusMeters = 150f
+
+/** Short enough that the server's 24h staleness window stays fresh while the device is enrolled. */
+internal const val AlarmPresenceRefreshHours = 6L
+
+internal enum class AlarmPlace(val wire: String) {
+    Home("home"),
+    Away("away"),
+}
+
+/** A decoded presence value. Unknown future server values degrade instead of failing the call. */
+internal enum class AlarmPresenceValue { Home, Away, Unknown }
+
+/**
+ * Device-only home. [toString] is redacted so a log or a crash report cannot record the coordinate.
+ */
+internal class AlarmHome private constructor(val latitude: Double, val longitude: Double) {
+    override fun toString(): String = "AlarmHome"
+    override fun equals(other: Any?): Boolean =
+        other is AlarmHome && latitude == other.latitude && longitude == other.longitude
+
+    override fun hashCode(): Int = 31 * latitude.hashCode() + longitude.hashCode()
+
+    companion object {
+        fun of(latitude: Double, longitude: Double): AlarmHome? {
+            if (!latitude.isFinite() || !longitude.isFinite()) return null
+            if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return null
+            return AlarmHome(latitude, longitude)
+        }
+    }
+}
+
+internal data class AlarmReporterCredential(val origin: HestiaOrigin, val token: String)
+
+internal data class AlarmEnrollment(
+    val reporting: Boolean = false,
+    val home: AlarmHome? = null,
+    val lastPlace: AlarmPlace? = null,
+)
+
+internal interface AlarmEnrollmentStore {
+    fun read(): AlarmEnrollment
+    fun update(block: (AlarmEnrollment) -> AlarmEnrollment)
+}
+
+internal class MemoryAlarmEnrollmentStore : AlarmEnrollmentStore {
+    private val lock = Any()
+    private var current = AlarmEnrollment()
+    override fun read(): AlarmEnrollment = synchronized(lock) { current }
+    override fun update(block: (AlarmEnrollment) -> AlarmEnrollment) {
+        synchronized(lock) { current = block(current) }
+    }
+}
+
+internal interface AlarmGeofenceMonitor {
+    fun replace(home: AlarmHome)
+    fun clear()
+}
+
+internal interface AlarmRefreshScheduler {
+    fun ensure()
+    fun cancel()
+}
+
+internal fun interface AlarmLocator {
+    suspend fun current(): AlarmHome?
+}
+
+internal enum class AlarmReportResult { Recorded, Degraded, Unavailable, Rejected, Retry, Skipped }
+
+internal fun interface AlarmPresenceReporter {
+    suspend fun report(
+        credential: AlarmReporterCredential,
+        place: AlarmPlace,
+        isCurrent: () -> Boolean,
+    ): AlarmReportResult
+}
+
+internal enum class AlarmPermissionPhase {
+    Idle,
+    FineRationale,
+    RequestFine,
+    AwaitingFine,
+    BackgroundRationale,
+    RequestBackground,
+    AwaitingBackground,
+    Ready,
+    Denied,
+}
+
+internal enum class AlarmRepair { None, Pair, PairAgain }
+
+internal data class AlarmPresenceUi(
+    val visible: Boolean = false,
+    val reporting: Boolean = false,
+    val homeSaved: Boolean = false,
+    val phase: AlarmPermissionPhase = AlarmPermissionPhase.Idle,
+    val repair: AlarmRepair = AlarmRepair.None,
+    val savingHome: Boolean = false,
+    val homeFailed: Boolean = false,
+)
+
+/**
+ * Opt-in, geofence, and presence reports. The server only receives `home` or `away`.
+ * A newer report cancels the previous one before it is sent.
+ */
+internal class AlarmPresenceCoordinator(
+    private val store: AlarmEnrollmentStore,
+    private val geofence: AlarmGeofenceMonitor,
+    private val scheduler: AlarmRefreshScheduler,
+    private val locator: AlarmLocator,
+    private val reporter: AlarmPresenceReporter,
+    private val scope: CoroutineScope,
+) {
+    private val mutableUi = MutableStateFlow(AlarmPresenceUi())
+    val ui = mutableUi.asStateFlow()
+
+    private var allowed = false
+    private var serverAbsent = false
+    private var paired = false
+    private var locationReady = false
+    private var credential: AlarmReporterCredential? = null
+    private var reportGeneration = 0L
+    private var homeGeneration = 0L
+    private var reportJob: Job? = null
+    private var homeJob: Job? = null
+    private var savingHome = false
+    private var geofenceInstalled = false
+    private var refreshScheduled = false
+
+    val reportingEnabled: Boolean get() = store.read().reporting
+
+    /** Test hook that runs immediately before a report is eligible to hit the network. */
+    @VisibleForTesting
+    internal var beforeSend: suspend (Long) -> Unit = {}
+
+    fun onAccess(allowed: Boolean, credential: AlarmReporterCredential?, paired: Boolean) {
+        this.allowed = allowed
+        this.credential = credential
+        this.paired = paired
+        if (allowed) serverAbsent = false
+        if (!allowed) stopReports()
+        reconcile()
+    }
+
+    fun onToggle(enabled: Boolean, fineGranted: Boolean, backgroundGranted: Boolean) {
+        if (!enabled) {
+            disable()
+            return
+        }
+        when {
+            fineGranted && backgroundGranted -> enableMonitoring()
+            !fineGranted -> phase(AlarmPermissionPhase.FineRationale)
+            else -> phase(AlarmPermissionPhase.BackgroundRationale)
+        }
+    }
+
+    fun onRationaleContinue() {
+        phase(when (mutableUi.value.phase) {
+            AlarmPermissionPhase.FineRationale -> AlarmPermissionPhase.RequestFine
+            AlarmPermissionPhase.BackgroundRationale -> AlarmPermissionPhase.RequestBackground
+            else -> mutableUi.value.phase
+        })
+    }
+
+    fun onRationaleDismiss() {
+        if (mutableUi.value.phase == AlarmPermissionPhase.FineRationale ||
+            mutableUi.value.phase == AlarmPermissionPhase.BackgroundRationale
+        ) {
+            phase(AlarmPermissionPhase.Idle)
+        }
+    }
+
+    fun onPermissionLaunchStarted() {
+        phase(when (mutableUi.value.phase) {
+            AlarmPermissionPhase.RequestFine -> AlarmPermissionPhase.AwaitingFine
+            AlarmPermissionPhase.RequestBackground -> AlarmPermissionPhase.AwaitingBackground
+            else -> mutableUi.value.phase
+        })
+    }
+
+    fun onFineResult(granted: Boolean, backgroundGranted: Boolean) {
+        when {
+            !granted -> phase(AlarmPermissionPhase.Denied)
+            backgroundGranted -> enableMonitoring()
+            else -> phase(AlarmPermissionPhase.BackgroundRationale)
+        }
+    }
+
+    fun onBackgroundResult(granted: Boolean) {
+        if (granted) enableMonitoring() else phase(AlarmPermissionPhase.Denied)
+    }
+
+    fun refreshPermissions(fineGranted: Boolean, backgroundGranted: Boolean) {
+        val ready = fineGranted && backgroundGranted
+        if (ready == locationReady) return
+        locationReady = ready
+        if (!ready && store.read().reporting) {
+            phase(AlarmPermissionPhase.Denied)
+        } else if (ready && store.read().reporting) {
+            phase(AlarmPermissionPhase.Ready)
+        }
+        reconcile()
+    }
+
+    fun setHomeHere() {
+        if (!store.read().reporting || !locationReady || !visible()) return
+        if (homeJob?.isActive == true) return
+        val ticket = ++homeGeneration
+        savingHome = true
+        homeJob = scope.launch {
+            val home = try {
+                locator.current()
+            } catch (cancelled: CancellationException) {
+                savingHome = false
+                publish()
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+            savingHome = false
+            if (ticket != homeGeneration || !store.read().reporting || !locationReady || !visible()) {
+                publish()
+                return@launch
+            }
+            if (home == null) {
+                publish(homeFailed = true)
+                return@launch
+            }
+            store.update { it.copy(home = home, lastPlace = null) }
+            reconcile(homeFailed = false)
+        }
+        publish()
+    }
+
+    fun onPlace(place: AlarmPlace) {
+        if (!monitoring()) return
+        store.update { it.copy(lastPlace = place) }
+        publish()
+        if (credential == null) return
+        enqueue(place)
+    }
+
+    fun onForeground() {
+        if (!monitoring() || credential == null) return
+        val place = store.read().lastPlace ?: return
+        enqueue(place)
+    }
+
+    suspend fun refreshFromWorker() {
+        if (serverAbsent) return
+        reconcile()
+        val place = store.read().lastPlace ?: return
+        if (!canSend()) return
+        val ticket = ++reportGeneration
+        val running = coroutineContext[Job]
+        val previous = reportJob
+        reportJob = running
+        if (previous != null && previous != running) previous.cancel()
+        deliver(ticket, place)
+    }
+
+    /** Toggle off, unpair, and logout. Stops monitoring and deletes the stored home. */
+    fun clearEnrollment() {
+        stopReports()
+        homeJob?.cancel()
+        store.update { AlarmEnrollment() }
+        phase(AlarmPermissionPhase.Idle, homeFailed = false)
+        reconcile()
+    }
+
+    private fun disable() {
+        clearEnrollment()
+    }
+
+    private fun enableMonitoring() {
+        locationReady = true
+        store.update { it.copy(reporting = true) }
+        phase(AlarmPermissionPhase.Ready, homeFailed = false)
+        reconcile()
+    }
+
+    private fun enqueue(place: AlarmPlace) {
+        val ticket = ++reportGeneration
+        reportJob?.cancel()
+        reportJob = scope.launch { deliver(ticket, place) }
+    }
+
+    private suspend fun deliver(ticket: Long, place: AlarmPlace) {
+        var waitMs = 1_000L
+        repeat(MAX_ATTEMPTS) { attempt ->
+            beforeSend(ticket)
+            if (ticket != reportGeneration || !canSend()) return
+            val current = credential ?: return
+            val result = reporter.report(current, place) { ticket == reportGeneration && canSend() }
+            if (ticket != reportGeneration) return
+            when (result) {
+                AlarmReportResult.Recorded, AlarmReportResult.Degraded, AlarmReportResult.Skipped -> return
+                AlarmReportResult.Unavailable -> {
+                    serverAbsent = true
+                    stopReports(coroutineContext[Job])
+                    reconcile()
+                    return
+                }
+                AlarmReportResult.Rejected -> return
+                AlarmReportResult.Retry -> if (attempt == MAX_ATTEMPTS - 1) return else delay(waitMs)
+            }
+            waitMs = (waitMs * 2).coerceAtMost(MAX_BACKOFF_MS)
+        }
+    }
+
+    private fun stopReports(keep: Job? = null) {
+        reportGeneration++
+        val job = reportJob
+        reportJob = null
+        if (job != null && job != keep) job.cancel()
+        homeGeneration++
+    }
+
+    private fun reconcile(homeFailed: Boolean = mutableUi.value.homeFailed) {
+        val home = store.read().home
+        if (monitoring() && home != null) {
+            geofence.replace(home)
+            geofenceInstalled = true
+            if (!refreshScheduled) {
+                scheduler.ensure()
+                refreshScheduled = true
+            }
+        } else {
+            if (geofenceInstalled) geofence.clear()
+            if (refreshScheduled) scheduler.cancel()
+            geofenceInstalled = false
+            refreshScheduled = false
+        }
+        publish(homeFailed = homeFailed && store.read().home == null)
+    }
+
+    private fun monitoring(): Boolean {
+        val enrollment = store.read()
+        return visible() && locationReady && enrollment.reporting && enrollment.home != null
+    }
+
+    private fun canSend(): Boolean = monitoring() && credential != null
+
+    private fun visible(): Boolean = allowed && !serverAbsent
+
+    private fun phase(next: AlarmPermissionPhase, homeFailed: Boolean = mutableUi.value.homeFailed) {
+        publish(phase = next, homeFailed = homeFailed)
+    }
+
+    private fun publish(
+        phase: AlarmPermissionPhase = mutableUi.value.phase,
+        homeFailed: Boolean = mutableUi.value.homeFailed,
+    ) {
+        val enrollment = store.read()
+        val repair = when {
+            !visible() || !enrollment.reporting || credential != null -> AlarmRepair.None
+            paired -> AlarmRepair.PairAgain
+            else -> AlarmRepair.Pair
+        }
+        mutableUi.value = AlarmPresenceUi(
+            visible = visible(),
+            reporting = enrollment.reporting,
+            homeSaved = enrollment.home != null,
+            phase = phase,
+            repair = repair,
+            savingHome = savingHome,
+            homeFailed = homeFailed,
+        )
+    }
+
+    private companion object {
+        const val MAX_ATTEMPTS = 4
+        const val MAX_BACKOFF_MS = 60_000L
+    }
+}

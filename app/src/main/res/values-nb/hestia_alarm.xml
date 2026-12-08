@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_section_title">Fraværsalarm</string>
+    <string name="hestia_alarm_report_away">Rapporter når jeg er borte</string>
+    <string name="hestia_alarm_report_summary">Denne telefonen rapporterer bare om du er hjemme eller borte. Hjemmets posisjon blir på denne enheten.</string>
+    <string name="hestia_alarm_set_home">Angi hjem her</string>
+    <string name="hestia_alarm_home_saved">Hjemmet er lagret på denne telefonen</string>
+    <string name="hestia_alarm_fine_rationale">Vesta bruker posisjonen din for å merke når du forlater hjemmet og når du kommer tilbake. Koordinatene blir på denne telefonen.</string>
+    <string name="hestia_alarm_background_rationale">Tillat posisjon hele tiden, slik at Vesta kan oppdatere hjemme eller borte mens appen er lukket. Android spør separat. Koordinatene dine sendes ikke.</string>
+    <string name="hestia_alarm_continue">Fortsett</string>
+    <string name="hestia_alarm_not_now">Ikke nå</string>
+    <string name="hestia_alarm_permission_denied">Posisjonstilgang er av, så denne telefonen kan ikke rapportere om du er hjemme.</string>
+    <string name="hestia_alarm_open_settings">Posisjonsinnstillinger</string>
+    <string name="hestia_alarm_pair_to_report">Koble til denne telefonen så den kan rapportere tilstedeværelse.</string>
+    <string name="hestia_alarm_repair_to_report">Koble fra telefonen og koble den til på nytt så den kan rapportere tilstedeværelse.</string>
+    <string name="hestia_alarm_home_unavailable">Gjeldende posisjon er ikke tilgjengelig. Prøv igjen om et øyeblikk.</string>
+</resources>

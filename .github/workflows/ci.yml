@@ -25,11 +25,18 @@ jobs:
         run: |
           revision=$(jq -er '."x-hestia-source".commit | select(test("^[0-9a-f]{40}$"))' \
             contracts/hestia-connection.openapi.json)
+          alarm_revision=$(jq -er '."x-hestia-source".alarmCommit | select(test("^[0-9a-f]{40}$"))' \
+            contracts/hestia-connection.openapi.json)
           schema=$(mktemp)
+          alarm_schema=$(mktemp)
           curl --proto '=https' --fail --silent --show-error --retry 2 --max-time 20 \
             --output "$schema" \
             "https://raw.githubusercontent.com/mateusz-klatt/hestia/${revision}/docs/api/openapi.json"
-          python3 scripts/hestia_contract.py "$schema" --revision "$revision" --check
+          curl --proto '=https' --fail --silent --show-error --retry 2 --max-time 20 \
+            --output "$alarm_schema" \
+            "https://raw.githubusercontent.com/mateusz-klatt/hestia/${alarm_revision}/docs/api/openapi.json"
+          python3 scripts/hestia_contract.py "$schema" --revision "$revision" \
+            --alarm-source "$alarm_schema" --alarm-revision "$alarm_revision" --check
 
       - name: Set up Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0

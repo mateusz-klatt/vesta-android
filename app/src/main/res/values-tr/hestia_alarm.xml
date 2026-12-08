@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_section_title">Uzakta alarmı</string>
+    <string name="hestia_alarm_report_away">Uzakta olduğumda bildir</string>
+    <string name="hestia_alarm_report_summary">Bu telefon yalnızca evde mi yoksa uzakta mı olduğunuzu bildirir. Evin konumu bu cihazda kalır.</string>
+    <string name="hestia_alarm_set_home">Evi buraya ayarla</string>
+    <string name="hestia_alarm_home_saved">Ev bu telefona kaydedildi</string>
+    <string name="hestia_alarm_fine_rationale">Vesta, evden ne zaman çıktığınızı ve ne zaman döndüğünüzü anlamak için konumunuzu kullanır. Koordinatlar bu telefonda kalır.</string>
+    <string name="hestia_alarm_background_rationale">Uygulama kapalıyken de evde veya uzakta bilgisinin güncellenmesi için konuma her zaman izin verin. Android bunu ayrı sorar. Koordinatlarınız gönderilmez.</string>
+    <string name="hestia_alarm_continue">Devam</string>
+    <string name="hestia_alarm_not_now">Şimdi değil</string>
+    <string name="hestia_alarm_permission_denied">Konum erişimi kapalı, bu yüzden bu telefon evde olup olmadığınızı bildiremez.</string>
+    <string name="hestia_alarm_open_settings">Konum ayarları</string>
+    <string name="hestia_alarm_pair_to_report">Bu telefonu eşleyin ki varlık bildirebilsin.</string>
+    <string name="hestia_alarm_repair_to_report">Bu telefonun eşlemesini kaldırıp yeniden eşleyin ki varlık bildirebilsin.</string>
+    <string name="hestia_alarm_home_unavailable">Geçerli konum kullanılamıyor. Biraz sonra yeniden deneyin.</string>
+</resources>

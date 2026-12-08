@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_section_title">離家警報</string>
+    <string name="hestia_alarm_report_away">我不在時回報</string>
+    <string name="hestia_alarm_report_summary">這支手機只回報你在家或不在家。家的位置留在這台裝置上。</string>
+    <string name="hestia_alarm_set_home">把這裡設為家</string>
+    <string name="hestia_alarm_home_saved">家已儲存在這支手機上</string>
+    <string name="hestia_alarm_fine_rationale">Vesta 使用你的位置來判斷你何時離開家、何時回來。座標留在這支手機上。</string>
+    <string name="hestia_alarm_background_rationale">請一律允許位置，這樣即使 App 已關閉，Vesta 也能更新在家或不在家。Android 會另外詢問。你的座標不會送出。</string>
+    <string name="hestia_alarm_continue">繼續</string>
+    <string name="hestia_alarm_not_now">現在不要</string>
+    <string name="hestia_alarm_permission_denied">定位權限已關閉，這支手機無法回報你是否在家。</string>
+    <string name="hestia_alarm_open_settings">定位設定</string>
+    <string name="hestia_alarm_pair_to_report">配對這支手機，它才能回報在家狀態。</string>
+    <string name="hestia_alarm_repair_to_report">解除這支手機的配對後再配對一次，它才能回報在家狀態。</string>
+    <string name="hestia_alarm_home_unavailable">目前無法取得位置。請稍後再試。</string>
+</resources>

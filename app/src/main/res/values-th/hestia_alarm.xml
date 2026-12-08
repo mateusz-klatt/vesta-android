@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_section_title">สัญญาณเตือนเมื่อไม่อยู่บ้าน</string>
+    <string name="hestia_alarm_report_away">รายงานเมื่อฉันไม่อยู่</string>
+    <string name="hestia_alarm_report_summary">โทรศัพท์นี้รายงานเพียงว่าคุณอยู่บ้านหรือไม่อยู่ ตำแหน่งของบ้านอยู่บนอุปกรณ์นี้</string>
+    <string name="hestia_alarm_set_home">ตั้งบ้านที่นี่</string>
+    <string name="hestia_alarm_home_saved">บันทึกบ้านไว้ในโทรศัพท์นี้แล้ว</string>
+    <string name="hestia_alarm_fine_rationale">Vesta ใช้ตำแหน่งของคุณเพื่อรู้ว่าคุณออกจากบ้านเมื่อใดและกลับเมื่อใด พิกัดอยู่บนโทรศัพท์นี้</string>
+    <string name="hestia_alarm_background_rationale">อนุญาตตำแหน่งตลอดเวลาเพื่อให้ Vesta อัปเดตว่าอยู่บ้านหรือไม่อยู่ได้แม้ปิดแอป Android ถามแยกต่างหาก พิกัดของคุณจะไม่ถูกส่ง</string>
+    <string name="hestia_alarm_continue">ดำเนินการต่อ</string>
+    <string name="hestia_alarm_not_now">ยังไม่ใช่ตอนนี้</string>
+    <string name="hestia_alarm_permission_denied">การเข้าถึงตำแหน่งปิดอยู่ โทรศัพท์นี้จึงรายงานไม่ได้ว่าคุณอยู่บ้านหรือไม่</string>
+    <string name="hestia_alarm_open_settings">การตั้งค่าตำแหน่ง</string>
+    <string name="hestia_alarm_pair_to_report">จับคู่นี้เพื่อให้รายงานการอยู่บ้านได้</string>
+    <string name="hestia_alarm_repair_to_report">เลิกจับคู่โทรศัพท์นี้แล้วจับคู่ใหม่เพื่อให้รายงานการอยู่บ้านได้</string>
+    <string name="hestia_alarm_home_unavailable">ไม่สามารถใช้ตำแหน่งปัจจุบันได้ ลองอีกครั้งในอีกสักครู่</string>
+</resources>

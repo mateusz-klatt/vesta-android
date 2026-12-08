@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_section_title">अनुपस्थिति अलार्म</string>
+    <string name="hestia_alarm_report_away">जब मैं दूर हूँ तब बताएँ</string>
+    <string name="hestia_alarm_report_summary">यह फ़ोन केवल यह बताता है कि आप घर पर हैं या दूर। घर का स्थान इसी डिवाइस पर रहता है।</string>
+    <string name="hestia_alarm_set_home">घर यहाँ सेट करें</string>
+    <string name="hestia_alarm_home_saved">घर इस फ़ोन पर सहेजा गया है</string>
+    <string name="hestia_alarm_fine_rationale">Vesta आपके स्थान का उपयोग यह जानने के लिए करता है कि आप घर से कब निकलते हैं और कब लौटते हैं। निर्देशांक इसी फ़ोन पर रहते हैं।</string>
+    <string name="hestia_alarm_background_rationale">स्थान को हर समय अनुमति दें ताकि ऐप बंद होने पर भी Vesta घर या दूर अपडेट कर सके। Android यह अलग से पूछता है। आपके निर्देशांक नहीं भेजे जाते।</string>
+    <string name="hestia_alarm_continue">जारी रखें</string>
+    <string name="hestia_alarm_not_now">अभी नहीं</string>
+    <string name="hestia_alarm_permission_denied">स्थान की पहुँच बंद है, इसलिए यह फ़ोन यह नहीं बता सकता कि आप घर पर हैं या नहीं।</string>
+    <string name="hestia_alarm_open_settings">स्थान सेटिंग</string>
+    <string name="hestia_alarm_pair_to_report">इस फ़ोन को जोड़ें ताकि यह उपस्थिति बता सके।</string>
+    <string name="hestia_alarm_repair_to_report">इस फ़ोन का जोड़ा हटाकर इसे फिर से जोड़ें ताकि यह उपस्थिति बता सके।</string>
+    <string name="hestia_alarm_home_unavailable">वर्तमान स्थान उपलब्ध नहीं है। थोड़ी देर बाद फिर कोशिश करें।</string>
+</resources>

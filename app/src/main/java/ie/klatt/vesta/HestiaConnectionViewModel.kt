@@ -16,6 +16,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -84,6 +85,7 @@ internal class HestiaConnectionViewModel(
     private val api: HestiaApi = HestiaApi(),
     requestScope: CoroutineScope? = null,
     private val installationSessions: HestiaInstallationSessionStore? = null,
+    val alarmPresence: AlarmPresenceCoordinator? = null,
     pairingFactory: ((CoroutineScope, HestiaDeviceExchangeApi) -> HestiaDevicePairingController)? = null,
 ) : ViewModel() {
     private val requests = requestScope ?: viewModelScope
@@ -150,6 +152,19 @@ internal class HestiaConnectionViewModel(
     val devicePairingScreen = pairingScreen.asStateFlow()
     val calendar = HestiaCalendarStore(requests, api.calendar, onUnauthorized = ::expireCalendarSession)
     val devicePairing = pairingFactory?.invoke(requests, api.deviceExchange)
+
+    init {
+        val pairing = devicePairing
+        val presence = alarmPresence
+        if (pairing != null && presence != null) {
+            pairing.onEnrollmentCleared = { presence.clearEnrollment() }
+            requests.launch {
+                pairing.state.collect { snapshot ->
+                    presence.onAccess(snapshot.canReportPresence, pairing.presenceCredential(), pairing.hasPairedDevice())
+                }
+            }
+        }
+    }
     val receiptInbox = HestiaReceiptInboxStore(
         requests,
         api.receiptInbox,
@@ -646,6 +661,10 @@ internal class HestiaConnectionViewModel(
     fun signOut() {
         if (state.value.page !is HestiaConnectionPage.Home) return
         leaveInstallation(HestiaSignOutDestination.SignIn)
+    }
+
+    fun onAppForeground() {
+        alarmPresence?.onForeground()
     }
 
     private fun leaveInstallation(destination: HestiaSignOutDestination) {

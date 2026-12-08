@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_section_title">Fjarveruviðvörun</string>
+    <string name="hestia_alarm_report_away">Tilkynna þegar ég er fjarverandi</string>
+    <string name="hestia_alarm_report_summary">Þessi sími tilkynnir aðeins hvort þú ert heima eða fjarverandi. Staðsetning heimilisins verður á þessu tæki.</string>
+    <string name="hestia_alarm_set_home">Stilla heimili hér</string>
+    <string name="hestia_alarm_home_saved">Heimilið er vistað í þessum síma</string>
+    <string name="hestia_alarm_fine_rationale">Vesta notar staðsetningu þína til að sjá hvenær þú ferð að heiman og hvenær þú kemur aftur. Hnitin verða í þessum síma.</string>
+    <string name="hestia_alarm_background_rationale">Leyfðu staðsetningu alltaf svo Vesta geti uppfært heima eða fjarverandi þótt forritið sé lokað. Android biður um þetta sérstaklega. Hnitin þín eru ekki send.</string>
+    <string name="hestia_alarm_continue">Halda áfram</string>
+    <string name="hestia_alarm_not_now">Ekki núna</string>
+    <string name="hestia_alarm_permission_denied">Aðgangur að staðsetningu er óvirkur, svo þessi sími getur ekki tilkynnt hvort þú ert heima.</string>
+    <string name="hestia_alarm_open_settings">Staðsetningarstillingar</string>
+    <string name="hestia_alarm_pair_to_report">Paraðu þennan síma svo hann geti tilkynnt viðveru.</string>
+    <string name="hestia_alarm_repair_to_report">Afpörun þessa síma og paraðu hann aftur svo hann geti tilkynnt viðveru.</string>
+    <string name="hestia_alarm_home_unavailable">Núverandi staðsetning er ekki tiltæk. Reyndu aftur eftir smástund.</string>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_section_title">অনুপস্থিতির অ্যালার্ম</string>
+    <string name="hestia_alarm_report_away">আমি দূরে থাকলে জানান</string>
+    <string name="hestia_alarm_report_summary">এই ফোন শুধু জানায় আপনি বাড়িতে আছেন না দূরে। বাড়ির অবস্থান এই ডিভাইসেই থাকে।</string>
+    <string name="hestia_alarm_set_home">বাড়ি এখানে সেট করুন</string>
+    <string name="hestia_alarm_home_saved">বাড়ি এই ফোনে সংরক্ষিত</string>
+    <string name="hestia_alarm_fine_rationale">আপনি কখন বাড়ি ছাড়েন এবং কখন ফেরেন, তা বুঝতে Vesta আপনার অবস্থান ব্যবহার করে। স্থানাঙ্ক এই ফোনেই থাকে।</string>
+    <string name="hestia_alarm_background_rationale">অ্যাপ বন্ধ থাকলেও বাড়ি বা দূরে আপডেট করতে অবস্থান সবসময় অনুমতি দিন। Android এটি আলাদা করে চায়। আপনার স্থানাঙ্ক পাঠানো হয় না।</string>
+    <string name="hestia_alarm_continue">চালিয়ে যান</string>
+    <string name="hestia_alarm_not_now">এখন নয়</string>
+    <string name="hestia_alarm_permission_denied">অবস্থানের অনুমতি বন্ধ, তাই এই ফোন জানাতে পারে না আপনি বাড়িতে আছেন কি না।</string>
+    <string name="hestia_alarm_open_settings">অবস্থানের সেটিংস</string>
+    <string name="hestia_alarm_pair_to_report">এই ফোনটি যুক্ত করুন যাতে এটি উপস্থিতি জানাতে পারে।</string>
+    <string name="hestia_alarm_repair_to_report">এই ফোনের সংযোগ সরান এবং আবার যুক্ত করুন যাতে এটি উপস্থিতি জানাতে পারে।</string>
+    <string name="hestia_alarm_home_unavailable">বর্তমান অবস্থান পাওয়া যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।</string>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_section_title">Abwesenheitsalarm</string>
+    <string name="hestia_alarm_report_away">Melden, wenn ich unterwegs bin</string>
+    <string name="hestia_alarm_report_summary">Dieses Telefon meldet nur, ob du zu Hause oder unterwegs bist. Der Standort deines Zuhauses bleibt auf diesem Gerät.</string>
+    <string name="hestia_alarm_set_home">Zuhause hier festlegen</string>
+    <string name="hestia_alarm_home_saved">Zuhause ist auf diesem Telefon gespeichert</string>
+    <string name="hestia_alarm_fine_rationale">Vesta nutzt deinen Standort, um zu erkennen, wann du das Zuhause verlässt und wann du zurückkommst. Die Koordinaten bleiben auf diesem Telefon.</string>
+    <string name="hestia_alarm_background_rationale">Erlaube den Standort dauerhaft, damit Vesta zu Hause oder unterwegs auch bei geschlossener App aktualisieren kann. Android fragt das getrennt ab. Deine Koordinaten werden nicht gesendet.</string>
+    <string name="hestia_alarm_continue">Weiter</string>
+    <string name="hestia_alarm_not_now">Jetzt nicht</string>
+    <string name="hestia_alarm_permission_denied">Der Standortzugriff ist aus, daher kann dieses Telefon nicht melden, ob du zu Hause bist.</string>
+    <string name="hestia_alarm_open_settings">Standorteinstellungen</string>
+    <string name="hestia_alarm_pair_to_report">Kopple dieses Telefon, damit es Anwesenheit melden kann.</string>
+    <string name="hestia_alarm_repair_to_report">Entkopple dieses Telefon und kopple es erneut, damit es Anwesenheit melden kann.</string>
+    <string name="hestia_alarm_home_unavailable">Der aktuelle Standort ist nicht verfügbar. Versuche es gleich noch einmal.</string>
+</resources>

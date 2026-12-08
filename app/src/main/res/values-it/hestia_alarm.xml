@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_section_title">Allarme assenza</string>
+    <string name="hestia_alarm_report_away">Segnala quando sono via</string>
+    <string name="hestia_alarm_report_summary">Questo telefono indica solo se sei a casa o via. La posizione di casa resta su questo dispositivo.</string>
+    <string name="hestia_alarm_set_home">Imposta casa qui</string>
+    <string name="hestia_alarm_home_saved">Casa è salvata su questo telefono</string>
+    <string name="hestia_alarm_fine_rationale">Vesta usa la posizione per capire quando esci di casa e quando torni. Le coordinate restano su questo telefono.</string>
+    <string name="hestia_alarm_background_rationale">Consenti la posizione sempre, così Vesta aggiorna casa o via anche con l’app chiusa. Android lo chiede a parte. Le coordinate non vengono inviate.</string>
+    <string name="hestia_alarm_continue">Continua</string>
+    <string name="hestia_alarm_not_now">Non ora</string>
+    <string name="hestia_alarm_permission_denied">L’accesso alla posizione è disattivato, quindi questo telefono non può indicare se sei a casa.</string>
+    <string name="hestia_alarm_open_settings">Impostazioni posizione</string>
+    <string name="hestia_alarm_pair_to_report">Associa questo telefono perché possa segnalare la presenza.</string>
+    <string name="hestia_alarm_repair_to_report">Dissocia questo telefono e associalo di nuovo perché possa segnalare la presenza.</string>
+    <string name="hestia_alarm_home_unavailable">La posizione attuale non è disponibile. Riprova tra un momento.</string>
+</resources>

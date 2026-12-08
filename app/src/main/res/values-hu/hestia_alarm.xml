@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_section_title">Távolléti riasztás</string>
+    <string name="hestia_alarm_report_away">Jelzés, amikor távol vagyok</string>
+    <string name="hestia_alarm_report_summary">Ez a telefon csak azt jelzi, hogy otthon vagy, vagy távol. Az otthon helye ezen az eszközön marad.</string>
+    <string name="hestia_alarm_set_home">Otthon beállítása itt</string>
+    <string name="hestia_alarm_home_saved">Az otthon elmentve ezen a telefonon</string>
+    <string name="hestia_alarm_fine_rationale">A Vesta a helyzeted alapján veszi észre, amikor elmész otthonról, és amikor visszatérsz. A koordináták ezen a telefonon maradnak.</string>
+    <string name="hestia_alarm_background_rationale">Engedélyezd a helyzetet mindig, hogy a Vesta zárt alkalmazás mellett is frissíthesse, otthon vagy-e vagy távol. Az Android ezt külön kéri. A koordináták nem kerülnek elküldésre.</string>
+    <string name="hestia_alarm_continue">Tovább</string>
+    <string name="hestia_alarm_not_now">Most nem</string>
+    <string name="hestia_alarm_permission_denied">A helyhozzáférés ki van kapcsolva, ezért ez a telefon nem tudja jelezni, hogy otthon vagy-e.</string>
+    <string name="hestia_alarm_open_settings">Helybeállítások</string>
+    <string name="hestia_alarm_pair_to_report">Párosítsd ezt a telefont, hogy jelezhesse a jelenlétet.</string>
+    <string name="hestia_alarm_repair_to_report">Szűntesd meg a párosítást, majd párosítsd újra a telefont, hogy jelezhesse a jelenlétet.</string>
+    <string name="hestia_alarm_home_unavailable">A jelenlegi helyzet nem érhető el. Próbáld meg egy pillanat múlva.</string>
+</resources>

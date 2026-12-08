@@ -44,6 +44,8 @@ internal data class HestiaDevicePairingState(
     val budgetNeedsPairing: Boolean = false,
     /** The bound token must be removed before a fresh pair. False when the slot is empty. */
     val budgetNeedsUnpair: Boolean = false,
+    /** `presence.report` on this account. An older server leaves this false and the alarm section hidden. */
+    val canReportPresence: Boolean = false,
 )
 
 internal class HestiaPairedDeviceAccess(
@@ -65,7 +67,11 @@ internal class HestiaDevicePairingController(
     private val deviceName: String = "Vesta Android",
     /** Evidence-detail cooldowns for the 0.82.0 read and its 0.74.0 fallback; they outlive the Receipts screen but not the binding. */
     val evidenceDetailCooldown: HestiaReceiptEvidenceDetailCooldown = HestiaReceiptEvidenceDetailCooldown(),
+    /** Read at pair time. A fresh exchange can include presence.report; a later rotation cannot add it. */
+    private val presenceOptIn: () -> Boolean = { false },
 ) {
+    /** Unpair and leaving the session delete the device-only home. */
+    var onEnrollmentCleared: () -> Unit = {}
     private val mutableState = MutableStateFlow(HestiaDevicePairingState())
     val state = mutableState.asStateFlow()
 
@@ -77,14 +83,25 @@ internal class HestiaDevicePairingController(
 
     fun bind(session: HestiaSession?): Boolean {
         if (binding?.session === session) return false
+        val leaving = binding != null
         probe?.cancel()
         // Sign-out and a new login start without the old session's cooldowns.
         evidenceDetailCooldown.clear()
         binding = session?.let { Binding(it, ++generation) }
         mutableState.value = HestiaDevicePairingState()
+        if (leaving) onEnrollmentCleared()
         refresh()
         return true
     }
+
+    /** Device token that was issued with presence.report, if one is installed for this session. */
+    fun presenceCredential(): AlarmReporterCredential? {
+        val credential = binding?.ownedCredential ?: return null
+        if (HestiaPresenceReportPermission !in credential.issuedPermissions) return null
+        return AlarmReporterCredential(credential.origin, credential.token)
+    }
+
+    fun hasPairedDevice(): Boolean = binding?.ownedCredential != null
 
     fun refresh(onUnavailable: (() -> Unit)? = null, onVerified: (() -> Unit)? = null) {
         val current = binding
@@ -98,9 +115,14 @@ internal class HestiaDevicePairingController(
         // completed refresh leaves alone. A resolved-access change is published before the read.
         val keepBudget = mutableState.value.canReadNativeBudget &&
             current.authorization != null && current.ownedCredential != null
+        val keepPresence = mutableState.value.canReportPresence
         current.generation = ++generation
         if (!keepBudget) current.authorization = null
-        mutableState.value = HestiaDevicePairingState(isChecking = true, canReadNativeBudget = keepBudget)
+        mutableState.value = HestiaDevicePairingState(
+            isChecking = true,
+            canReadNativeBudget = keepBudget,
+            canReportPresence = keepPresence,
+        )
         probe = scope.launch {
             var legacy = false
             var denial: HestiaDevicePairingDenial? = null
@@ -247,6 +269,7 @@ internal class HestiaDevicePairingController(
                         current.problem = HestiaDevicePairingProblem.Storage
                     } else {
                         evidenceDetailCooldown.clear()
+                        onEnrollmentCleared()
                         restore(current)
                     }
                 }
@@ -260,7 +283,7 @@ internal class HestiaDevicePairingController(
         lease: HestiaPairingAttemptLease,
     ) {
         val result = try {
-            api.exchange(authorization, deviceName) { binding === current }
+            api.exchange(authorization, deviceName, presenceOptIn = presenceOptIn()) { binding === current }
         } catch (failure: HestiaDeviceRequestFailure) {
             when (failure.status) {
                 // Only Hestia's exact limit refusal is known to precede the insert. Any other status may
@@ -462,6 +485,7 @@ internal class HestiaDevicePairingController(
             deviceLimit = current.deviceLimit.takeUnless { paired },
             budgetNeedsPairing = needsPairing,
             budgetNeedsUnpair = needsPairing && paired,
+            canReportPresence = authorization.canReportPresence,
         )
     }
 

@@ -209,6 +209,7 @@ internal fun HestiaConnectionScreen(
             },
             devicePairing = viewModel.devicePairing,
             onOpenPairing = viewModel::openDevicePairingScreen,
+            alarm = viewModel.alarmPresence,
         )
         return
     }

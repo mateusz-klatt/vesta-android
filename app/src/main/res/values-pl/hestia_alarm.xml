@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_section_title">Alarm na wyjście</string>
+    <string name="hestia_alarm_report_away">Zgłaszaj, gdy mnie nie ma</string>
+    <string name="hestia_alarm_report_summary">Ten telefon zgłasza tylko, czy jesteś w domu, czy poza nim. Lokalizacja domu zostaje na tym urządzeniu.</string>
+    <string name="hestia_alarm_set_home">Ustaw dom w tym miejscu</string>
+    <string name="hestia_alarm_home_saved">Dom jest zapisany na tym telefonie</string>
+    <string name="hestia_alarm_fine_rationale">Vesta korzysta z lokalizacji, żeby rozpoznać, kiedy wychodzisz z domu i kiedy wracasz. Współrzędne zostają na tym telefonie.</string>
+    <string name="hestia_alarm_background_rationale">Zezwól na lokalizację przez cały czas, aby Vesta mogła aktualizować „w domu” albo „poza domem”, gdy aplikacja jest zamknięta. Android pyta o to osobno. Współrzędne nie są wysyłane.</string>
+    <string name="hestia_alarm_continue">Dalej</string>
+    <string name="hestia_alarm_not_now">Nie teraz</string>
+    <string name="hestia_alarm_permission_denied">Dostęp do lokalizacji jest wyłączony, więc ten telefon nie może zgłaszać, czy jesteś w domu.</string>
+    <string name="hestia_alarm_open_settings">Ustawienia lokalizacji</string>
+    <string name="hestia_alarm_pair_to_report">Sparuj ten telefon, aby mógł zgłaszać obecność.</string>
+    <string name="hestia_alarm_repair_to_report">Rozłącz ten telefon i sparuj go ponownie, aby mógł zgłaszać obecność.</string>
+    <string name="hestia_alarm_home_unavailable">Bieżąca lokalizacja jest niedostępna. Spróbuj za chwilę.</string>
+</resources>

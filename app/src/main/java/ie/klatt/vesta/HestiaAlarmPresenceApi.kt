@@ -1,0 +1,111 @@
+package ie.klatt.vesta
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+internal data class AlarmPresenceDecoded(
+    val state: AlarmPresenceValue,
+    val deviceId: String,
+    val reportedAt: Double,
+    val effectiveArmed: Boolean,
+)
+
+/**
+ * Decodes `POST /api/alarm/presence`. An unknown `state` becomes [AlarmPresenceValue.Unknown]
+ * and does not fail the document. A body that is not JSON yields null.
+ */
+internal fun decodeAlarmPresence(body: String): AlarmPresenceDecoded? {
+    if (body.length > MaxPresenceBytes) return null
+    val root = try {
+        Json.parseToJsonElement(body) as? JsonObject
+    } catch (_: SerializationException) {
+        return null
+    } ?: return null
+    if (root["ok"] != JsonPrimitive(true)) return null
+    val stateText = root["state"].presenceString() ?: return null
+    val state = when (stateText) {
+        AlarmPlace.Home.wire -> AlarmPresenceValue.Home
+        AlarmPlace.Away.wire -> AlarmPresenceValue.Away
+        else -> AlarmPresenceValue.Unknown
+    }
+    val deviceId = root["device_id"].presenceString().orEmpty()
+    val reportedAt = root["reported_at"].finiteNumber() ?: 0.0
+    val armed = root["effective_armed"].presenceBoolean() ?: false
+    if (state != AlarmPresenceValue.Unknown && (deviceId.isEmpty() || root["reported_at"].finiteNumber() == null ||
+            root["effective_armed"].presenceBoolean() == null)
+    ) {
+        return null
+    }
+    return AlarmPresenceDecoded(state, deviceId, reportedAt, armed)
+}
+
+/**
+ * Reports home or away. The contract header is omitted: hestia accepts this route without one.
+ * [isCurrent] is checked again immediately before the request is written.
+ */
+internal class HestiaAlarmPresenceApi(
+    private val transport: HestiaTransport = HttpsHestiaTransport(),
+) : AlarmPresenceReporter {
+    override suspend fun report(
+        credential: AlarmReporterCredential,
+        place: AlarmPlace,
+        isCurrent: () -> Boolean,
+    ): AlarmReportResult {
+        if (!isCurrent()) return AlarmReportResult.Skipped
+        val body = buildJsonObject { put("state", place.wire) }.toString()
+        val request = HestiaRequest(
+            credential.origin,
+            "POST",
+            HestiaAlarmPresencePath,
+            credential.token,
+            body,
+        )
+        val response = try {
+            if (!isCurrent()) return AlarmReportResult.Skipped
+            transport.execute(request)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: HestiaFailure) {
+            return AlarmReportResult.Retry
+        } catch (_: Exception) {
+            return AlarmReportResult.Retry
+        }
+        if (!isCurrent()) return AlarmReportResult.Skipped
+        return when (response.status) {
+            200 -> when (val decoded = decodeAlarmPresence(response.body)) {
+                null -> AlarmReportResult.Rejected
+                else -> if (decoded.state == AlarmPresenceValue.Unknown) {
+                    AlarmReportResult.Degraded
+                } else {
+                    AlarmReportResult.Recorded
+                }
+            }
+            404, 405, 410, 501 -> AlarmReportResult.Unavailable
+            400, 401, 403 -> AlarmReportResult.Rejected
+            else -> AlarmReportResult.Retry
+        }
+    }
+}
+
+private const val MaxPresenceBytes = 32 * 1024
+
+private fun kotlinx.serialization.json.JsonElement?.finiteNumber(): Double? {
+    val primitive = this as? JsonPrimitive ?: return null
+    if (primitive.isString) return null
+    val value = primitive.content.toDoubleOrNull() ?: return null
+    return value.takeIf { it.isFinite() }
+}
+
+private fun kotlinx.serialization.json.JsonElement?.presenceString(): String? =
+    (this as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeUnless { it.isEmpty() }
+
+private fun kotlinx.serialization.json.JsonElement?.presenceBoolean(): Boolean? {
+    val primitive = this as? JsonPrimitive ?: return null
+    if (primitive.isString) return null
+    return primitive.content.toBooleanStrictOrNull()
+}

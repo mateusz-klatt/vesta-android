@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_section_title">Alarm mungese</string>
+    <string name="hestia_alarm_report_away">Raporto kur jam larg</string>
+    <string name="hestia_alarm_report_summary">Ky telefon raporton vetëm nëse je në shtëpi apo larg. Vendndodhja e shtëpisë qëndron në këtë pajisje.</string>
+    <string name="hestia_alarm_set_home">Cakto shtëpinë këtu</string>
+    <string name="hestia_alarm_home_saved">Shtëpia është ruajtur në këtë telefon</string>
+    <string name="hestia_alarm_fine_rationale">Vesta përdor vendndodhjen tënde për të kuptuar kur del nga shtëpia dhe kur kthehesh. Koordinatat qëndrojnë në këtë telefon.</string>
+    <string name="hestia_alarm_background_rationale">Lejo vendndodhjen gjithmonë që Vesta të përditësojë në shtëpi ose larg edhe kur aplikacioni është i mbyllur. Android e kërkon këtë veçmas. Koordinatat e tua nuk dërgohen.</string>
+    <string name="hestia_alarm_continue">Vazhdo</string>
+    <string name="hestia_alarm_not_now">Jo tani</string>
+    <string name="hestia_alarm_permission_denied">Qasja te vendndodhja është e fikur, prandaj ky telefon nuk mund të raportojë nëse je në shtëpi.</string>
+    <string name="hestia_alarm_open_settings">Cilësimet e vendndodhjes</string>
+    <string name="hestia_alarm_pair_to_report">Çifto këtë telefon që të mund të raportojë praninë.</string>
+    <string name="hestia_alarm_repair_to_report">Shkëput çiftimin e këtij telefoni dhe çiftoje përsëri që të mund të raportojë praninë.</string>
+    <string name="hestia_alarm_home_unavailable">Vendndodhja aktuale nuk është e disponueshme. Provo përsëri pas një çasti.</string>
+</resources>

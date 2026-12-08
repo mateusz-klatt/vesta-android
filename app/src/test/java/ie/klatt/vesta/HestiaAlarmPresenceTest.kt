@@ -1,0 +1,343 @@
+package ie.klatt.vesta
+
+import java.io.File
+import java.util.ArrayDeque
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import kotlin.time.Duration.Companion.seconds
+
+class HestiaAlarmPresenceTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example"))
+    private val credential = AlarmReporterCredential(origin, "hdt1.synthetic-device-token")
+    private val home = checkNotNull(AlarmHome.of(10.0, 20.0))
+
+    @Test
+    fun optInOffInstallsNoGeofenceAndSendsNoReports() = runTest {
+        val harness = harness()
+        harness.coordinator.onAccess(true, credential, paired = false)
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        harness.coordinator.onForeground()
+        advanceUntilIdle()
+        assertNull(harness.geofence.installed)
+        assertEquals(0, harness.geofence.replacements)
+        assertTrue(harness.requests.isEmpty())
+    }
+
+    @Test
+    fun enterAndExitPostOnlyThePresenceState() = runTest {
+        val harness = harness()
+        harness.arm()
+        harness.coordinator.onPlace(AlarmPlace.Home)
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        advanceUntilIdle()
+        assertEquals(listOf("""{"state":"home"}""", """{"state":"away"}"""), harness.bodies())
+        assertTrue(harness.requests.all { it.contractVersion == null && it.path == HestiaAlarmPresencePath })
+        assertTrue(harness.requests.all { it.bearerToken == credential.token && it.method == "POST" })
+    }
+
+    @Test
+    fun foregroundRefreshResendsTheLatestPlace() = runTest {
+        val harness = harness()
+        harness.arm()
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        harness.coordinator.onForeground()
+        advanceUntilIdle()
+        assertEquals(listOf("""{"state":"away"}""", """{"state":"away"}"""), harness.bodies())
+    }
+
+    @Test
+    fun aSupersededReportIsNeverSent() = runTest {
+        val harness = harness()
+        harness.arm()
+        val entered = CompletableDeferred<Unit>()
+        harness.coordinator.beforeSend = { ticket ->
+            if (ticket == 1L) {
+                entered.complete(Unit)
+                awaitCancellation()
+            }
+        }
+        harness.coordinator.onPlace(AlarmPlace.Home)
+        withTimeout(2.seconds) { entered.await() }
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        advanceUntilIdle()
+        assertEquals(listOf("""{"state":"away"}"""), harness.bodies())
+    }
+
+    @Test
+    fun disableUnpairAndLogoutRemoveTheGeofenceAndDeleteHome() = runTest {
+        val harness = harness()
+        harness.arm()
+        assertEquals(home, harness.geofence.installed)
+        harness.coordinator.onToggle(false, fineGranted = true, backgroundGranted = true)
+        assertNull(harness.store.read().home)
+        assertFalse(harness.store.read().reporting)
+        assertNull(harness.geofence.installed)
+        assertTrue(harness.scheduler.cancelled > 0)
+
+        harness.arm()
+        harness.coordinator.clearEnrollment()
+        assertNull(harness.store.read().home)
+        assertNull(harness.geofence.installed)
+        val sent = harness.requests.size
+        harness.coordinator.onPlace(AlarmPlace.Home)
+        harness.coordinator.onForeground()
+        advanceUntilIdle()
+        assertEquals(sent, harness.requests.size)
+    }
+
+    @Test
+    fun missingPresencePermissionOrAnOlderServerStaysHiddenAndSilent() = runTest {
+        val harness = harness()
+        harness.coordinator.onAccess(allowed = false, credential = credential, paired = true)
+        harness.coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+        harness.coordinator.setHomeHere()
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        harness.coordinator.onForeground()
+        harness.coordinator.refreshFromWorker()
+        advanceUntilIdle()
+        assertFalse(harness.coordinator.ui.value.visible)
+        assertNull(harness.geofence.installed)
+        assertTrue(harness.requests.isEmpty())
+
+        harness.arm()
+        harness.statuses.add(404)
+        harness.coordinator.onPlace(AlarmPlace.Home)
+        advanceUntilIdle()
+        assertFalse(harness.coordinator.ui.value.visible)
+        val sent = harness.requests.size
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        harness.coordinator.onForeground()
+        advanceUntilIdle()
+        assertEquals(sent, harness.requests.size)
+        assertEquals(HestiaAlarmPresencePath, harness.requests.single().path)
+    }
+
+    @Test
+    fun aFailedReportRetriesWithBackoffUntilItIsRecorded() = runTest {
+        val harness = harness()
+        harness.arm()
+        harness.statuses.add(503)
+        harness.coordinator.onPlace(AlarmPlace.Home)
+        advanceUntilIdle()
+        assertEquals(listOf("""{"state":"home"}""", """{"state":"home"}"""), harness.bodies())
+    }
+
+    @Test
+    fun permissionRationaleThenASavedHomeDoesNotExposeTheCoordinate() = runTest {
+        val harness = harness()
+        harness.coordinator.onAccess(true, null, paired = false)
+        harness.coordinator.onToggle(true, fineGranted = false, backgroundGranted = false)
+        assertEquals(AlarmPermissionPhase.FineRationale, harness.coordinator.ui.value.phase)
+        harness.coordinator.onRationaleContinue()
+        assertEquals(AlarmPermissionPhase.RequestFine, harness.coordinator.ui.value.phase)
+        harness.coordinator.onPermissionLaunchStarted()
+        harness.coordinator.onFineResult(granted = true, backgroundGranted = false)
+        assertEquals(AlarmPermissionPhase.BackgroundRationale, harness.coordinator.ui.value.phase)
+        harness.coordinator.onRationaleDismiss()
+        assertEquals(AlarmPermissionPhase.Idle, harness.coordinator.ui.value.phase)
+        assertFalse(harness.store.read().reporting)
+
+        harness.coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+        harness.coordinator.setHomeHere()
+        val saved = checkNotNull(harness.store.read().home)
+        assertEquals(home, saved)
+        assertEquals("AlarmHome", saved.toString())
+        assertEquals(AlarmRepair.Pair, harness.coordinator.ui.value.repair)
+        harness.coordinator.onPlace(AlarmPlace.Home)
+        advanceUntilIdle()
+        assertTrue(harness.requests.isEmpty())
+        assertTrue(harness.scheduler.ensured > 0)
+    }
+
+    @Test
+    fun unknownPresenceStateDegradesAndAKnownReportDecodes() {
+        val unknown = checkNotNull(decodeAlarmPresence(
+            """{"ok":true,"device_id":"synthetic","state":"travelling","reported_at":1,"effective_armed":false}""",
+        ))
+        assertEquals(AlarmPresenceValue.Unknown, unknown.state)
+        val known = checkNotNull(decodeAlarmPresence(
+            """{"ok":true,"device_id":"synthetic","state":"away","reported_at":1.5,"effective_armed":true}""",
+        ))
+        assertEquals(AlarmPresenceValue.Away, known.state)
+        assertEquals(1.5, known.reportedAt, 0.0)
+        assertTrue(known.effectiveArmed)
+        assertNull(decodeAlarmPresence("""{"ok":true}"""))
+        assertNull(decodeAlarmPresence("not-json"))
+    }
+
+    @Test
+    fun presenceRequestOmitsTheContractHeaderAndSkipsWhenSuperseded() = runTest {
+        val calls = mutableListOf<HestiaRequest>()
+        val api = HestiaAlarmPresenceApi(HestiaTransport { request ->
+            calls += request
+            HestiaResponse(
+                200,
+                """{"ok":true,"device_id":"synthetic","state":"home","reported_at":1,"effective_armed":false}""",
+            )
+        })
+        assertEquals(AlarmReportResult.Skipped, api.report(credential, AlarmPlace.Home) { false })
+        assertTrue(calls.isEmpty())
+        val gate = CompletableDeferred<Unit>()
+        val entered = CompletableDeferred<Unit>()
+        var current = true
+        val held = HestiaAlarmPresenceApi(HestiaTransport { request ->
+            entered.complete(Unit)
+            gate.await()
+            if (current) {
+                calls += request
+                HestiaResponse(200, """{"ok":true,"device_id":"synthetic","state":"home","reported_at":1,"effective_armed":true}""")
+            } else {
+                HestiaResponse(500)
+            }
+        })
+        val pending = launch { held.report(credential, AlarmPlace.Home) { current } }
+        withTimeout(2.seconds) { entered.await() }
+        current = false
+        gate.complete(Unit)
+        withTimeout(2.seconds) { pending.join() }
+        assertTrue(calls.isEmpty())
+        assertEquals(AlarmReportResult.Recorded, api.report(credential, AlarmPlace.Home) { true })
+        assertNull(calls.single().contractVersion)
+        assertEquals("POST", calls.single().method)
+        assertEquals(HestiaAlarmPresencePath, calls.single().path)
+        assertEquals(credential.token, calls.single().bearerToken)
+        assertEquals(Json.parseToJsonElement("""{"state":"home"}"""), Json.parseToJsonElement(calls.single().body!!))
+    }
+
+    @Test
+    fun homeRecordRoundTripHidesCoordinatesAndDropsAnUnknownPlace() {
+        val restored = checkNotNull(decodeAlarmEnrollment(
+            encodeAlarmEnrollment(AlarmEnrollment(reporting = true, home = home, lastPlace = AlarmPlace.Home)),
+        ))
+        assertEquals(home, restored.home)
+        assertEquals(AlarmPlace.Home, restored.lastPlace)
+        val degraded = checkNotNull(decodeAlarmEnrollment("""{"reporting":true,"last":"visiting"}"""))
+        assertTrue(degraded.reporting)
+        assertNull(degraded.home)
+        assertNull(degraded.lastPlace)
+        assertEquals("AlarmHome", home.toString())
+    }
+
+    @Test
+    fun encryptedHomeFileDoesNotContainTheCoordinate() {
+        val file = File(folder.root, "home")
+        val vault = AlarmHomeVault(file, File(folder.root, "home.tmp"), object : AlarmHomeCipher {
+            override fun encrypt(plain: ByteArray) = plain.map { (it.toInt() xor 0x5a).toByte() }.toByteArray()
+            override fun decrypt(sealed: ByteArray) = encrypt(sealed)
+        })
+        vault.update { AlarmEnrollment(reporting = true, home = home, lastPlace = AlarmPlace.Away) }
+        val stored = file.readBytes().decodeToString()
+        assertFalse(stored.contains("10"))
+        assertFalse(stored.contains("20"))
+        assertEquals(home, vault.read().home)
+        assertEquals(AlarmPlace.Away, vault.read().lastPlace)
+    }
+
+    @Test
+    fun presenceGrantIsReadFromInstallationPermissionsWithoutFailingTheRest() {
+        val session = HestiaSession(origin, "fixture-user", "synthetic-installation-bearer")
+        assertTrue(authorization(session, listOf("ioc.view", HestiaPresenceReportPermission)).canReportPresence)
+        assertFalse(authorization(session, listOf("ioc.view")).canReportPresence)
+        val malformed = authorization(session, null)
+        assertFalse(malformed.canReportPresence)
+        assertTrue(malformed.canAddReceipt)
+    }
+
+    private fun TestScope.harness(): Harness {
+        val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
+        return Harness(scope)
+    }
+
+    private fun authorization(session: HestiaSession, installation: List<String>?): HestiaDeviceAuthorization {
+        val body = buildJsonObject {
+            put("user", session.user)
+            if (installation == null) {
+                put("installation_permissions", JsonPrimitive("nope"))
+            } else {
+                put("installation_permissions", JsonArray(installation.map(::JsonPrimitive)))
+            }
+            put("own_budget", buildJsonObject {
+                put("can_view", true)
+                put("can_use_receipts", true)
+                put("can_manage_devices", true)
+                put("permissions", JsonArray(listOf(JsonPrimitive("budget.view"), JsonPrimitive("budget.receipts.add"))))
+            })
+            put("delegated_receipts", JsonNull)
+            put("household_available", false)
+        }
+        return HestiaDeviceAuthorization.decode(session, body, budgetReadAdvertised = true)
+    }
+
+    private inner class Harness(scope: CoroutineScope) {
+        val requests = mutableListOf<HestiaRequest>()
+        val statuses = ArrayDeque<Int>()
+        val store = MemoryAlarmEnrollmentStore()
+        val geofence = FakeGeofence()
+        val scheduler = FakeScheduler()
+        val coordinator = AlarmPresenceCoordinator(
+            store = store,
+            geofence = geofence,
+            scheduler = scheduler,
+            locator = AlarmLocator { home },
+            reporter = HestiaAlarmPresenceApi(HestiaTransport { request ->
+                requests += request
+                val status = statuses.pollFirst() ?: 200
+                val state = Json.parseToJsonElement(checkNotNull(request.body)).let { (it as kotlinx.serialization.json.JsonObject)["state"] }
+                HestiaResponse(
+                    status,
+                    """{"ok":true,"device_id":"synthetic","state":${state},"reported_at":1,"effective_armed":false}""",
+                )
+            }),
+            scope = scope,
+        )
+
+        fun arm() {
+            coordinator.onAccess(true, credential, paired = true)
+            coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+            coordinator.setHomeHere()
+        }
+
+        fun bodies(): List<String> = requests.map { checkNotNull(it.body) }
+    }
+
+    private class FakeGeofence : AlarmGeofenceMonitor {
+        var installed: AlarmHome? = null
+        var replacements = 0
+        override fun replace(home: AlarmHome) {
+            installed = home
+            replacements++
+        }
+        override fun clear() {
+            installed = null
+        }
+    }
+
+    private class FakeScheduler : AlarmRefreshScheduler {
+        var ensured = 0
+        var cancelled = 0
+        override fun ensure() { ensured++ }
+        override fun cancel() { cancelled++ }
+    }
+}
