@@ -513,11 +513,11 @@ class HestiaDeviceExchangeApiTest {
         })
         assertFalse(mistypedWithoutNativeRead.canReadBudget)
         assertNull(mistypedWithoutNativeRead.exchangeContract)
-        val mistypedEvidence = probeDelegated(secondFeatures = {
-            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"budget_delegated_read":true,"receipt_device_evidence":"yes"}""")
+        val mistypedGroupDetail = probeDelegated(secondFeatures = {
+            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"budget_delegated_read":true,"receipt_device_group_detail":"true"}""")
         })
-        assertFalse(mistypedEvidence.canReadBudget)
-        assertNull(mistypedEvidence.exchangeContract)
+        assertTrue(mistypedGroupDetail.canReadBudget)
+        assertEquals(HestiaDelegatedBudgetContract, mistypedGroupDetail.exchangeContract)
         val flagOff = probeDelegated(secondFeatures = {
             HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"budget_delegated_read":false}""")
         })

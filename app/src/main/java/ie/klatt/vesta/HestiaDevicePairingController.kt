@@ -129,18 +129,21 @@ internal class HestiaDevicePairingController(
                 return@launch
             }
             // iOS publishAuthorization applies the new capabilities and closes Budget before any
-            // further credential work. Compose collects this state and binds the sheet from it, so
-            // the publish and that same bind both happen before the credential read. An equal
-            // resolved access stays on the last verified authorization until storage settles.
+            // further credential work. This publish closes Budget only: isChecking stays true, so
+            // Unpair and Pair stay gated until the credential read settles. An equal resolved access
+            // stays on the last verified authorization until storage settles.
             if (keepBudget &&
                 current.authorization?.resolvedBudgetAccess() != authorization.resolvedBudgetAccess()
             ) {
                 current.authorization = authorization
-                publish(current)
+                val readsBudget = current.pairedAccess()?.let { authorization.allowsBudget(it.credential) } == true
+                mutableState.value = mutableState.value.copy(isChecking = true, canReadNativeBudget = readsBudget)
                 syncOpenBudget()
             }
+            val heldCredential = current.ownedCredential
             val stored = readInstalled(current)
-            if (binding !== current) return@launch
+            // A credential cleared or replaced while this read was in flight must not be republished.
+            if (binding !== current || current.ownedCredential !== heldCredential) return@launch
             current.authorization = authorization
             current.needsSignIn = false
             current.grantsStale = false
