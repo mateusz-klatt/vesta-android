@@ -28,4 +28,7 @@
     <string name="hestia_budget_unavailable_message">Hindi available ngayon ang budget module ng server.</string>
     <string name="hestia_budget_forbidden">Hindi pinapayagan</string>
     <string name="hestia_budget_forbidden_message">Admin lang ang makakakita ng badyet ng sambahayan.</string>
+    <string name="hestia_budget_shared_read_only">Tinitingnan ang isang ibinahaging badyet (read-only)</string>
+    <string name="hestia_budget_pair_again">Para makita ang ibinahaging badyet, i-unpair ang device na ito at i-pair itong muli sa Mga Setting.</string>
+    <string name="hestia_budget_pair_device">Para makita ang ibinahaging badyet, i-pair ang device na ito sa Mga Setting.</string>
 </resources>

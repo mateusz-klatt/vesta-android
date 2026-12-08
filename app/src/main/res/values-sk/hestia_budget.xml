@@ -28,4 +28,7 @@
     <string name="hestia_budget_unavailable_message">Rozpočtový modul servera momentálne nie je k dispozícii.</string>
     <string name="hestia_budget_forbidden">Nie je povolené</string>
     <string name="hestia_budget_forbidden_message">Rozpočet domácnosti môže zobraziť iba správca.</string>
+    <string name="hestia_budget_shared_read_only">Prezeráte zdieľaný rozpočet (len na čítanie)</string>
+    <string name="hestia_budget_pair_again">Ak chcete zobraziť zdieľaný rozpočet, zrušte párovanie tohto zariadenia a znova ho spárujte v Nastaveniach.</string>
+    <string name="hestia_budget_pair_device">Ak chcete zobraziť zdieľaný rozpočet, spárujte toto zariadenie v Nastaveniach.</string>
 </resources>

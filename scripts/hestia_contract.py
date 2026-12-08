@@ -22,6 +22,7 @@ OPERATIONS = {
     "/api/budget/analytics/overview": "get",
     "/api/budget/analytics/categories": "get",
     "/api/budget/analytics/transactions": "get",
+    "/api/budget/status": "get",
     "/api/auth/features": "get",
     "/api/auth/qr-redeem": "post",
     "/api/budget/receipts/device-token/revoke": "post",

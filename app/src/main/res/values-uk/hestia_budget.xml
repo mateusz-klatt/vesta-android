@@ -28,4 +28,7 @@
     <string name="hestia_budget_unavailable_message">Бюджетний модуль сервера зараз недоступний.</string>
     <string name="hestia_budget_forbidden">Немає дозволу</string>
     <string name="hestia_budget_forbidden_message">Лише адміністратор може переглядати бюджет домогосподарства.</string>
+    <string name="hestia_budget_shared_read_only">Ви переглядаєте спільний бюджет (лише читання)</string>
+    <string name="hestia_budget_pair_again">Щоб побачити спільний бюджет, розірвіть пару з цим пристроєм і створіть її знову в Параметрах.</string>
+    <string name="hestia_budget_pair_device">Щоб побачити спільний бюджет, створіть пару з цим пристроєм у Параметрах.</string>
 </resources>

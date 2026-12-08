@@ -36,6 +36,14 @@ internal data class HestiaDevicePairingState(
     val deviceLimit: HestiaDeviceLimit? = null,
     /** Hestia refused the capability check; pairing stays disabled. */
     val denial: HestiaDevicePairingDenial? = null,
+    /**
+     * `delegated_budget.can_view` is live, but this device cannot read Budget. An empty slot asks the
+     * user to pair. A bound token without `budget.view` sets [budgetNeedsUnpair]: Pair again sends
+     * `prior_token` and keeps the permission ceiling, so it never adds `budget.view`.
+     */
+    val budgetNeedsPairing: Boolean = false,
+    /** The bound token must be removed before a fresh pair. False when the slot is empty. */
+    val budgetNeedsUnpair: Boolean = false,
 )
 
 internal class HestiaPairedDeviceAccess(
@@ -62,6 +70,7 @@ internal class HestiaDevicePairingController(
     val state = mutableState.asStateFlow()
 
     private var binding: Binding? = null
+    private var syncOpenBudget: () -> Unit = {}
     private var probe: Job? = null
     private var generation = 0L
     private val mutations = mutableSetOf<CredentialScope>()
@@ -84,9 +93,14 @@ internal class HestiaDevicePairingController(
             return
         }
         probe?.cancel()
-        current.authorization = null
+        // An unchanged probe keeps the last verified authorization through the credential read.
+        // Compose binds Budget from this state, and that gap must not close an owner sheet the
+        // completed refresh leaves alone. A resolved-access change is published before the read.
+        val keepBudget = mutableState.value.canReadNativeBudget &&
+            current.authorization != null && current.ownedCredential != null
         current.generation = ++generation
-        mutableState.value = HestiaDevicePairingState(isChecking = true)
+        if (!keepBudget) current.authorization = null
+        mutableState.value = HestiaDevicePairingState(isChecking = true, canReadNativeBudget = keepBudget)
         probe = scope.launch {
             var legacy = false
             var denial: HestiaDevicePairingDenial? = null
@@ -109,15 +123,34 @@ internal class HestiaDevicePairingController(
             }
             if (binding !== current) return@launch
             if (authorization == null) {
+                current.authorization = null
                 mutableState.value = HestiaDevicePairingState(requiresUpdate = legacy, denial = denial)
                 onUnavailable?.invoke()
                 return@launch
             }
+            // iOS publishAuthorization applies the new capabilities and closes Budget before any
+            // further credential work. This publish closes Budget only: isChecking stays true, so
+            // Unpair and Pair stay gated until the credential read settles. An equal resolved access
+            // stays on the last verified authorization until storage settles.
+            if (keepBudget &&
+                current.authorization?.resolvedBudgetAccess() != authorization.resolvedBudgetAccess()
+            ) {
+                current.authorization = authorization
+                val readsBudget = current.pairedAccess()?.let { authorization.allowsBudget(it.credential) } == true
+                mutableState.value = mutableState.value.copy(isChecking = true, canReadNativeBudget = readsBudget)
+                syncOpenBudget()
+            }
+            val heldCredential = current.ownedCredential
+            val stored = readInstalled(current)
+            // A credential cleared or replaced while this read was in flight must not be republished.
+            if (binding !== current || current.ownedCredential !== heldCredential) return@launch
             current.authorization = authorization
             current.needsSignIn = false
             current.grantsStale = false
             current.message = null
-            restore(current)
+            current.ownedCredential = stored.credential
+            current.problem = stored.problem
+            current.attempt = stored.attempt
             publish(current)
             if (binding === current && currentCoroutineContext().isActive) onVerified?.invoke()
         }
@@ -131,6 +164,14 @@ internal class HestiaDevicePairingController(
 
     fun nativeBudgetAccess(): HestiaPairedDeviceAccess? =
         if (state.value.canReadNativeBudget) binding?.pairedAccess() else null
+
+    /**
+     * Installs the observer [HestiaConnectionScreen] runs when pairing state changes. A resolved-access
+     * change publishes that state and runs the observer before the credential read.
+     */
+    internal fun observeBudget(budget: HestiaBudgetStore, inbox: HestiaReceiptInboxStore? = null) {
+        syncOpenBudget = { bindObservedPairing(inbox, budget) }
+    }
 
     fun pair() {
         val current = binding ?: return
@@ -177,7 +218,7 @@ internal class HestiaDevicePairingController(
     fun unpair() {
         val current = binding ?: return
         val credential = current.ownedCredential ?: return
-        if (current.authorization == null) return
+        if (current.authorization == null || mutableState.value.isChecking) return
         mutate(current) {
             val attempt = readAttempt(current)
             current.attempt = attempt
@@ -323,11 +364,23 @@ internal class HestiaDevicePairingController(
     }
 
     private suspend fun restore(current: Binding) {
-        current.ownedCredential = null
-        current.problem = when (val record = store.read(current.session.origin, current.session.user)) {
+        val stored = readInstalled(current)
+        if (binding !== current) return
+        current.ownedCredential = stored.credential
+        current.problem = stored.problem
+        current.attempt = stored.attempt
+    }
+
+    /**
+     * Disk reads finish before the caller replaces the published credential. Clearing it first would
+     * make [pairedAccess] null while a month response or a Compose fence check is still in flight.
+     */
+    private suspend fun readInstalled(current: Binding): InstalledCredential {
+        var credential: HestiaDeviceCredential? = null
+        val problem = when (val record = store.read(current.session.origin, current.session.user)) {
             is HestiaDeviceCredentialRead.Found -> if (current.owns(record.credential)) {
                 // Receipt grants govern use and issuance. This record remains revocable by its owner.
-                current.ownedCredential = record.credential
+                credential = record.credential
                 null
             } else {
                 HestiaDevicePairingProblem.Occupied
@@ -336,13 +389,13 @@ internal class HestiaDevicePairingController(
             HestiaDeviceCredentialRead.Corrupt, HestiaDeviceCredentialRead.Unavailable ->
                 HestiaDevicePairingProblem.Storage
         }
-        current.attempt = readAttempt(current)
-        val marker = (current.attempt as? HestiaPairingAttemptRead.Pending)?.attempt
-        val credential = current.ownedCredential
+        var attempt = readAttempt(current)
+        val marker = (attempt as? HestiaPairingAttemptRead.Pending)?.attempt
         if (binding === current && marker != null && credential != null && marker.matches(credential.tokenId)) {
             attemptStore.clearIfIdle(current.session.origin, current.session.user, marker)
-            current.attempt = readAttempt(current)
+            attempt = readAttempt(current)
         }
+        return InstalledCredential(credential, problem, attempt)
     }
 
     private fun mutate(current: Binding, operation: suspend () -> Unit) {
@@ -381,27 +434,34 @@ internal class HestiaDevicePairingController(
         }
         val canRecover = current.problem == null || current.problem == HestiaDevicePairingProblem.RequestRejected
         val deviceAccess = current.pairedAccess()
+        val readsBudget = deviceAccess?.let { authorization.allowsBudget(it.credential) } == true
+        val needsPairing = authorization.hasDelegatedBudgetGrant && !readsBudget
         mutableState.value = HestiaDevicePairingState(
             ui = HestiaDevicePairingUi(
                 status = status,
                 isBusy = busy,
                 needsSignIn = current.needsSignIn,
-                // In-place rotation invalidates the old bearer on the server before the local write.
+                // Rotation sends prior_token and keeps the permission ceiling, so it cannot add budget.view.
+                // Settings offers Unpair, then a fresh Pair, for a bound slot that is missing that grant.
                 canPairAgain = false,
                 message = current.message,
                 accessGeneration = current.generation,
                 budgetOnly = !authorization.canAddReceipt && authorization.canReadBudget,
-                includesBudget = deviceAccess?.let { authorization.allowsBudget(it.credential) } == true,
+                includesBudget = readsBudget,
             ),
             canPair = authorization.canPairDevice && !paired && !busy && !current.needsSignIn && problem == null &&
                 !current.grantsStale,
             problem = problem,
             canResetAttempt = authorization.canPairDevice && !paired && !busy && !current.needsSignIn &&
                 !current.grantsStale && canRecover && (current.attempt as? HestiaPairingAttemptRead.Pending)?.inFlight == false,
+            // Scan and review follow the receipt credential, as they do without a budget grant.
+            // The bound-slot status above is only the Settings paired and unpair presentation.
             canReviewReceipts = deviceAccess?.grants?.containsAll(ReceiptReviewPermissions) == true,
             canSubmitReceipt = deviceAccess?.grants?.contains(ReceiptAdd) == true,
-            canReadNativeBudget = deviceAccess?.let { it.authorization.allowsBudget(it.credential) } == true,
+            canReadNativeBudget = readsBudget,
             deviceLimit = current.deviceLimit.takeUnless { paired },
+            budgetNeedsPairing = needsPairing,
+            budgetNeedsUnpair = needsPairing && paired,
         )
     }
 
@@ -411,6 +471,12 @@ internal class HestiaDevicePairingController(
         val verifiedAuthorization = authorization ?: return null
         return HestiaPairedDeviceAccess(credential, verifiedAuthorization, generation, sessionId)
     }
+
+    private class InstalledCredential(
+        val credential: HestiaDeviceCredential?,
+        val problem: HestiaDevicePairingProblem?,
+        val attempt: HestiaPairingAttemptRead,
+    )
 
     private class Binding(val session: HestiaSession, var generation: Long) {
         /** Fixed for the binding's life, unlike [generation], which each refresh advances. */
@@ -441,6 +507,12 @@ internal class HestiaDevicePairingController(
         const val ReceiptAdd = "budget.receipts.add"
         val ReceiptReviewPermissions = setOf(ReceiptAdd, "budget.receipts.view", "budget.receipts.edit")
     }
+}
+
+/** The bind [HestiaConnectionScreen] runs for each published pairing state. */
+internal fun bindObservedPairing(inbox: HestiaReceiptInboxStore?, budget: HestiaBudgetStore) {
+    inbox?.bind()
+    budget.bind()
 }
 
 private fun HestiaDeviceCredentialAvailability.problem(): HestiaDevicePairingProblem? = when (this) {

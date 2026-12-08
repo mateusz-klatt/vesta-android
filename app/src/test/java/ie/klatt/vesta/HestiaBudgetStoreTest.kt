@@ -61,8 +61,8 @@ class HestiaBudgetStoreTest {
 
         budget = false
         pairing.refresh()
+        pairing.state.first { !it.isChecking && it.ui?.status == HestiaDevicePairingStatus.Paired }
         assertNull(pairing.nativeBudgetAccess())
-        pairing.state.first { it.ui?.status == HestiaDevicePairingStatus.Paired }
         assertFalse(pairing.state.value.canReadNativeBudget)
         pairing.unpair()
         pairing.state.first { it.ui == null }
@@ -141,6 +141,11 @@ class HestiaBudgetStoreTest {
         store.open()
         runCurrent()
         access = access(2)
+        assertTrue(store.hasCurrentScope())
+        store.bind()
+        assertTrue(store.ui.value?.content is HestiaBudgetContent.Loaded)
+        val rotated = requireNotNull(HestiaDeviceCredential.fromExchange(Session, json(Exchange.replace("test-slot", "rotated-slot"))))
+        access = HestiaPairedDeviceAccess(rotated, access(2).authorization, generation = 2, sessionId = access(2).sessionId)
         assertFalse(store.hasCurrentScope())
         store.bind()
         assertNull(store.ui.value)
@@ -412,6 +417,47 @@ class HestiaBudgetStoreTest {
         assertEquals(3, catalogCalls)
     }
 
+    @Test
+    fun aDelegatedMonthlyFailureStaysOnTheSharedReadOnlyScreen() = runTest {
+        var denials = 0
+        val delegate = HestiaSession(Origin, "fixture-delegate", "fixture-installation")
+        val authorization = HestiaDeviceAuthorization.decode(
+            delegate,
+            json("""{"user":"fixture-delegate","own_budget":null,"delegated_receipts":null,"delegated_budget":{"can_view":true,"can_use_receipts":false,"permissions":["budget.view"]}}"""),
+            budgetReadAdvertised = true,
+            budgetDelegatedRead = true,
+        )
+        val credential = requireNotNull(HestiaDeviceCredential.fromExchange(delegate, json("""
+            {"token":"fixture-device","token_id":"test-slot","scope":"device","actor":"fixture-delegate",
+             "owner":"fixture-owner","owner_key":"${"A".repeat(43)}","issued_permissions":["budget.view"],
+             "expires_at":"2099-01-03T00:00:00Z"}
+        """)))
+        val store = HestiaBudgetStore(
+            backgroundScope,
+            HestiaBudgetApi(HestiaTransport { request ->
+                when (request.path) {
+                    "/api/budget/analytics/categories" -> HestiaResponse(200, CatalogReply)
+                    Monthly -> HestiaResponse(503)
+                    else -> error(request.path)
+                }
+            }),
+            HestiaBudgetTransactionsApi(HestiaTransport {
+                HestiaResponse(200, """{"period":"2030-07","transactions":[],"filtered_total":0,"next_cursor":null}""")
+            }),
+            { HestiaPairedDeviceAccess(credential, authorization, 1) },
+            { denials++ },
+        )
+        store.open()
+        runCurrent()
+        val ui = requireNotNull(store.ui.value)
+        assertTrue(ui.sharedReadOnly)
+        assertEquals(
+            HestiaBudgetContent.Failed(R.string.hestia_budget_unavailable, R.string.hestia_budget_unavailable_message),
+            ui.content,
+        )
+        assertEquals(0, denials)
+    }
+
     private fun TestScope.analyticsStore(
         onDenied: () -> Unit = {},
         catalog: suspend () -> HestiaResponse = { HestiaResponse(200, CatalogReply) },
@@ -459,7 +505,7 @@ class HestiaBudgetStoreTest {
                  "series":{"daily":[],"category_labels":[],"months":[{"period":"2030-07","start_budget":"1","spent":"1"}]}}
             """.trimIndent())
         }
-        const val Features = """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"]}"""
+        const val Features = """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null}"""
         val Exchange = """
             {"token":"$DeviceToken","token_id":"test-slot","scope":"device","actor":"fixture-owner",
              "owner":"fixture-owner","owner_key":"${"A".repeat(43)}","issued_permissions":["budget.view"],

@@ -171,6 +171,7 @@ internal class HestiaConnectionViewModel(
     }
 
     init {
+        devicePairing?.observeBudget(budget, receiptInbox)
         restoreInstallation()
         retryRevocations()
     }

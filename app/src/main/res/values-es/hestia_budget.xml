@@ -28,4 +28,7 @@
     <string name="hestia_budget_unavailable_message">El módulo de presupuesto del servidor no está disponible ahora mismo.</string>
     <string name="hestia_budget_forbidden">No permitido</string>
     <string name="hestia_budget_forbidden_message">Solo un administrador puede ver el presupuesto del hogar.</string>
+    <string name="hestia_budget_shared_read_only">Estás viendo un presupuesto compartido (solo lectura)</string>
+    <string name="hestia_budget_pair_again">Para ver el presupuesto compartido, desempareja este dispositivo y vuelve a enlazarlo en Configuración.</string>
+    <string name="hestia_budget_pair_device">Para ver el presupuesto compartido, enlaza este dispositivo en Configuración.</string>
 </resources>

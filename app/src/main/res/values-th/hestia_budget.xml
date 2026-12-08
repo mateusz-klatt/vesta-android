@@ -28,4 +28,7 @@
     <string name="hestia_budget_unavailable_message">โมดูลงบประมาณของเซิร์ฟเวอร์ไม่พร้อมใช้งานในขณะนี้</string>
     <string name="hestia_budget_forbidden">ไม่ได้รับอนุญาต</string>
     <string name="hestia_budget_forbidden_message">เฉพาะผู้ดูแลระบบเท่านั้นที่ดูงบประมาณของครัวเรือนได้</string>
+    <string name="hestia_budget_shared_read_only">กำลังดูงบประมาณที่แชร์ (อ่านอย่างเดียว)</string>
+    <string name="hestia_budget_pair_again">หากต้องการดูงบประมาณที่แชร์ ให้เลิกจับคู่อุปกรณ์นี้แล้วจับคู่ใหม่ในการตั้งค่า</string>
+    <string name="hestia_budget_pair_device">หากต้องการดูงบประมาณที่แชร์ ให้จับคู่อุปกรณ์นี้ในการตั้งค่า</string>
 </resources>

@@ -28,4 +28,7 @@
     <string name="hestia_budget_unavailable_message">Budžetski modul servera trenutno nije dostupan.</string>
     <string name="hestia_budget_forbidden">Nije dozvoljeno</string>
     <string name="hestia_budget_forbidden_message">Samo administrator može vidjeti kućni budžet.</string>
+    <string name="hestia_budget_shared_read_only">Pregledate dijeljeni budžet (samo za čitanje)</string>
+    <string name="hestia_budget_pair_again">Da vidite dijeljeni budžet, rasparite ovaj uređaj i ponovo ga uparite u Postavkama.</string>
+    <string name="hestia_budget_pair_device">Da vidite dijeljeni budžet, uparite ovaj uređaj u Postavkama.</string>
 </resources>

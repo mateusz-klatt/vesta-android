@@ -801,7 +801,7 @@ class HestiaDevicePairingControllerTest {
             receiptPermissions = emptyList(),
             permitsBudget = true,
             features = {
-                HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"]}""")
+                HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null}""")
             },
             exchange = { exchangeReply(permissions = listOf(BudgetView), scope = "device") },
         )
@@ -819,8 +819,8 @@ class HestiaDevicePairingControllerTest {
 
         fixture.permitsBudget = false
         fixture.controller.refresh()
+        fixture.await { !it.isChecking && it.ui?.status == HestiaDevicePairingStatus.Paired }
         assertNull(fixture.controller.nativeBudgetAccess())
-        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired }
         assertFalse(fixture.current.canReadNativeBudget)
         assertNull(fixture.controller.nativeBudgetAccess())
         fixture.controller.unpair()

@@ -28,4 +28,7 @@
     <string name="hestia_budget_unavailable_message">A szerver költségvetési modulja jelenleg nem érhető el.</string>
     <string name="hestia_budget_forbidden">Nem engedélyezett</string>
     <string name="hestia_budget_forbidden_message">Csak rendszergazda tekintheti meg a háztartás költségvetését.</string>
+    <string name="hestia_budget_shared_read_only">Megosztott költségvetést tekint meg (csak olvasható)</string>
+    <string name="hestia_budget_pair_again">A megosztott költségvetés megtekintéséhez szüntesse meg az eszköz párosítását, majd párosítsa újra a Beállításokban.</string>
+    <string name="hestia_budget_pair_device">A megosztott költségvetés megtekintéséhez párosítsa az eszközt a Beállításokban.</string>
 </resources>

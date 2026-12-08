@@ -32,8 +32,9 @@ internal class HestiaBudgetStore(
     fun open() {
         val access = currentAccess() ?: return
         val apiAccess = HestiaBudgetAccess.from(access.credential, access.authorization) ?: return
+        val resolved = access.authorization.resolvedBudgetAccess() ?: return
         close()
-        val opened = Active(access, apiAccess)
+        val opened = Active(access, apiAccess, resolved, access.authorization.isDelegatedReadOnly)
         active = opened
         load(opened, period = null, currency = null)
         loadCategoryCatalog(opened)
@@ -109,7 +110,11 @@ internal class HestiaBudgetStore(
         val previousMonth = (previous?.content as? HestiaBudgetContent.Loaded)?.monthly
         analyticsRequest?.cancel()
         mutableUi.value = previous?.copy(isRefreshing = true)
-            ?: HestiaBudgetUi(catalog = opened.catalog, catalogStatus = opened.catalogStatus)
+            ?: HestiaBudgetUi(
+                catalog = opened.catalog,
+                catalogStatus = opened.catalogStatus,
+                sharedReadOnly = opened.sharedReadOnly,
+            )
         request = requests.launch {
             try {
                 val result = api.monthlyBudget(opened.apiAccess, period, currency) { isCurrent(opened) }
@@ -129,6 +134,7 @@ internal class HestiaBudgetStore(
                     analytics = keptAnalytics ?: HestiaBudgetAnalyticsContent.Loading,
                     catalog = opened.catalog,
                     catalogStatus = opened.catalogStatus,
+                    sharedReadOnly = opened.sharedReadOnly,
                 )
                 loadAnalytics(opened, result.period, result.currency)
                 val query = HestiaBudgetTransactionQuery(result.period, result.currency)
@@ -136,7 +142,10 @@ internal class HestiaBudgetStore(
             } catch (failure: HestiaBudgetFailure) {
                 if (!isCurrent(opened)) return@launch
                 if (!handleDenial(failure)) {
-                    mutableUi.value = HestiaBudgetUi(content = failure.budgetUi())
+                    mutableUi.value = HestiaBudgetUi(
+                        content = failure.budgetUi(),
+                        sharedReadOnly = opened.sharedReadOnly,
+                    )
                 }
             }
         }
@@ -253,13 +262,29 @@ internal class HestiaBudgetStore(
         sibling.ui.value?.query?.let(sibling::open)
     }
 
+    /**
+     * Session, the full resolved budget access, and the installed credential, including its bearer.
+     * A probe that leaves those alone must not close Budget. A new bearer in the same slot closes
+     * it, as does losing `budget.edit`. The sheet is dropped rather than rebound.
+     */
     private fun isCurrent(opened: Active): Boolean {
+        if (active !== opened) return false
         val latest = currentAccess() ?: return false
-        return active === opened && latest.generation == opened.access.generation &&
-            latest.credential === opened.access.credential
+        val budget = HestiaBudgetAccess.from(latest.credential, latest.authorization) ?: return false
+        return latest.sessionId == opened.access.sessionId &&
+            latest.credential.tokenId == opened.access.credential.tokenId &&
+            latest.credential.ownerKey == opened.access.credential.ownerKey &&
+            latest.credential.token == opened.access.credential.token &&
+            latest.authorization.resolvedBudgetAccess() == opened.resolved &&
+            budget.canViewReceiptLinks == opened.apiAccess.canViewReceiptLinks
     }
 
-    private class Active(val access: HestiaPairedDeviceAccess, val apiAccess: HestiaBudgetAccess) {
+    private class Active(
+        val access: HestiaPairedDeviceAccess,
+        val apiAccess: HestiaBudgetAccess,
+        val resolved: HestiaResolvedBudgetAccess,
+        val sharedReadOnly: Boolean,
+    ) {
         var period: YearMonth? = null
         var currency: String? = null
         var catalog = emptyList<HestiaBudgetCategoryDefinition>()

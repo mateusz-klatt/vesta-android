@@ -28,4 +28,7 @@
     <string name="hestia_budget_unavailable_message">Moduł budżetu na serwerze jest teraz niedostępny.</string>
     <string name="hestia_budget_forbidden">Brak uprawnień</string>
     <string name="hestia_budget_forbidden_message">Tylko administrator może wyświetlić budżet gospodarstwa domowego.</string>
+    <string name="hestia_budget_shared_read_only">Przeglądasz udostępniony budżet (tylko do odczytu)</string>
+    <string name="hestia_budget_pair_again">Aby zobaczyć udostępniony budżet, rozparuj to urządzenie i sparuj je ponownie w Ustawieniach.</string>
+    <string name="hestia_budget_pair_device">Aby zobaczyć udostępniony budżet, sparuj to urządzenie w Ustawieniach.</string>
 </resources>

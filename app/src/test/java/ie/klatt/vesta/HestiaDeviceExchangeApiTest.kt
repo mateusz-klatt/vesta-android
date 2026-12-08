@@ -74,26 +74,31 @@ class HestiaDeviceExchangeApiTest {
         assertEquals("opaque+device/token-v2=", result.credential.token)
         assertEquals(
             listOf(
-                "GET /api/auth/features", "GET /api/me/capabilities",
+                "GET /api/auth/features", "GET /api/auth/features", "GET /api/me/capabilities",
                 "POST /api/auth/device-token", "POST /api/budget/receipts/device-token/revoke",
             ),
             requests.map { "${it.method} ${it.url.encodedPath}" },
         )
-        requests.forEach {
-            assertEquals("hestia.example", it.url.host)
-            assertEquals("https", it.url.scheme)
-            assertNull(it.url.query)
-            assertNull(it.header("Cookie"))
-            assertNull(it.header("X-Hestia-Contract-Version"))
+        requests.forEachIndexed { index, request ->
+            assertEquals("hestia.example", request.url.host)
+            assertEquals("https", request.url.scheme)
+            assertNull(request.url.query)
+            assertNull(request.header("Cookie"))
+            val version = when (index) {
+                1, 2, 3 -> HestiaDelegatedBudgetContract
+                else -> null
+            }
+            assertEquals(version, request.header("X-Hestia-Contract-Version"))
         }
         assertNull(requests[0].header("Authorization"))
-        assertEquals("Bearer ${session.bearerToken}", requests[1].header("Authorization"))
+        assertNull(requests[1].header("Authorization"))
         assertEquals("Bearer ${session.bearerToken}", requests[2].header("Authorization"))
-        assertEquals("Bearer ${result.credential.token}", requests[3].header("Authorization"))
-        assertEquals(Json.parseToJsonElement("""{"device_name":"Fixture Android"}"""), requests[2].jsonBody())
-        assertEquals(Json.parseToJsonElement("""{"token_id":"$tokenId"}"""), requests[3].jsonBody())
-        assertTrue(requests[2].body!!.isOneShot())
+        assertEquals("Bearer ${session.bearerToken}", requests[3].header("Authorization"))
+        assertEquals("Bearer ${result.credential.token}", requests[4].header("Authorization"))
+        assertEquals(Json.parseToJsonElement("""{"device_name":"Fixture Android"}"""), requests[3].jsonBody())
+        assertEquals(Json.parseToJsonElement("""{"token_id":"$tokenId"}"""), requests[4].jsonBody())
         assertTrue(requests[3].body!!.isOneShot())
+        assertTrue(requests[4].body!!.isOneShot())
     }
 
     @Test
@@ -115,16 +120,16 @@ class HestiaDeviceExchangeApiTest {
     @Test
     fun deniedOrMalformedAdvertisedCapabilitiesDoNotGrantAccess() = runTest {
         for (status in listOf(401, 403, 404, 503)) {
-            val transport = FixtureTransport(features(), HestiaResponse(status))
+            val transport = FixtureTransport(features(), features(), HestiaResponse(status))
             val error = fails<HestiaDeviceRequestFailure> { HestiaDeviceExchangeApi(transport).probe(session, current) }
             assertEquals(status, error.status)
-            assertEquals(2, transport.requests.size)
+            assertEquals(3, transport.requests.size)
         }
-        val foreign = FixtureTransport(features(), capabilities(actor = "someone-else"))
+        val foreign = FixtureTransport(features(), features(), capabilities(actor = "someone-else"))
         val mismatch = fails<HestiaFailure> { HestiaDeviceExchangeApi(foreign).probe(session, current) }
         assertEquals(HestiaFailureKind.Unauthorized, mismatch.kind)
         val invalid = FixtureTransport(
-            features(), HestiaResponse(200, """{"user":"$user","own_budget":"admin","delegated_receipts":null}"""),
+            features(), features(), HestiaResponse(200, """{"user":"$user","own_budget":"admin","delegated_receipts":null}"""),
         )
         assertEquals(
             HestiaFailureKind.InvalidResponse,
@@ -157,7 +162,7 @@ class HestiaDeviceExchangeApiTest {
     @Test
     fun firstIssuanceCannotBorrowReceiptGrantsAndRetainsItsVerifiedBearerForRevocation() = runTest {
         val transport = FixtureTransport(
-            features(), capabilities(own = listOf("budget.view"), delegated = listOf("budget.receipts.add")),
+            features(), features(), capabilities(own = listOf("budget.view"), delegated = listOf("budget.receipts.add")),
             HestiaResponse(200, exchangeReply(tokenByte = 3).toString()),
             HestiaResponse(200, """{"ok":true}"""),
             HestiaResponse(200, exchangeReply(permissions = listOf("budget.view")).toString()),
@@ -187,7 +192,7 @@ class HestiaDeviceExchangeApiTest {
     @Test
     fun advertisedExchangeWithoutAnyUsableLedgerDoesNotIssueCredentials() = runTest {
         val transport = FixtureTransport(
-            features(), HestiaResponse(200, """{"user":"$user","own_budget":null,"delegated_receipts":null}"""),
+            features(), features(), HestiaResponse(200, """{"user":"$user","own_budget":null,"delegated_receipts":null}"""),
         )
         val api = HestiaDeviceExchangeApi(transport)
         val authorization = checkNotNull(api.probe(session, current))
@@ -197,13 +202,13 @@ class HestiaDeviceExchangeApiTest {
             HestiaFailureKind.Forbidden,
             fails<HestiaFailure> { api.exchange(authorization, "Fixture Android", isCurrent = current) }.kind,
         )
-        assertEquals(2, transport.requests.size)
+        assertEquals(3, transport.requests.size)
     }
 
     @Test
     fun rejectsStaleAndForeignRotationBeforeSendingThenVerifiesTheReplacementSlot() = runTest {
         val transport = FixtureTransport(
-            features(), capabilities(),
+            features(), features(), capabilities(),
             HestiaResponse(200, exchangeReply(tokenByte = 3, ownerKeyByte = 4).toString()),
             HestiaResponse(
                 200,
@@ -228,7 +233,7 @@ class HestiaDeviceExchangeApiTest {
                 fails<HestiaFailure> { api.exchange(authorization, "Fixture Android", prior, current) }.kind,
             )
         }
-        assertEquals(2, transport.requests.size)
+        assertEquals(3, transport.requests.size)
         val prior = credential()
         repeat(2) {
             assertEquals(
@@ -302,7 +307,7 @@ class HestiaDeviceExchangeApiTest {
     @Test
     fun preservesFailureStatusAndRejectsOversizeOrMalformedRepliesWithoutRetry() = runTest {
         val transport = FixtureTransport(
-            features(), capabilities(), HestiaResponse(409),
+            features(), features(), capabilities(), HestiaResponse(409),
             HestiaResponse(200, "x".repeat(32 * 1024 + 1)), HestiaResponse(200, """{"token":"""),
             HestiaResponse(200, exchangeReply(bearer = session.bearerToken).toString()),
             HestiaResponse(200, exchangeReply(bearer = "bad bearer\r\n").toString()),
@@ -314,19 +319,19 @@ class HestiaDeviceExchangeApiTest {
             api.exchange(authorization, "Fixture Android", isCurrent = current)
         }
         assertEquals(409, conflict.status)
-        assertEquals(3, transport.requests.size)
+        assertEquals(4, transport.requests.size)
         repeat(4) {
             val malformed = fails<HestiaFailure> { api.exchange(authorization, "Fixture Android", isCurrent = current) }
             assertEquals(HestiaFailureKind.InvalidResponse, malformed.kind)
         }
         assertEquals(403, fails<HestiaDeviceRequestFailure> { api.revoke(credential()) }.status)
-        assertEquals(8, transport.requests.size)
+        assertEquals(9, transport.requests.size)
     }
 
     @Test
     fun exchangeConflictCarriesOnlyAWellFormedAuthErrorCode() = runTest {
         val transport = FixtureTransport(
-            features(), capabilities(),
+            features(), features(), capabilities(),
             HestiaResponse(409, """{"error":{"code":"device_token_limit_reached"}}"""),
             HestiaResponse(409, """{"ok":false,"error":"device_token_limit_reached"}"""),
             HestiaResponse(409, """{"error":{"code":7}}"""),
@@ -479,6 +484,171 @@ class HestiaDeviceExchangeApiTest {
     private companion object {
         val JsonMediaType = "application/json; charset=utf-8".toMediaType()
     }
+
+    @Test
+    fun delegatedBudgetProbeFailuresLeaveTheFlagOffAndANonObjectIsInvalid() = runTest {
+        val thrown = probeDelegated(secondFeatures = { throw HestiaDeviceRequestFailure(503) })
+        assertFalse(thrown.canReadBudget)
+        assertNull(thrown.exchangeContract)
+        val unreadable = probeDelegated(secondFeatures = { HestiaResponse(200, "not-json") })
+        assertFalse(unreadable.canReadBudget)
+        assertNull(unreadable.exchangeContract)
+        val olderShape = probeDelegated(secondFeatures = {
+            HestiaResponse(200, """{"auth_contract":1,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null}""")
+        })
+        assertFalse(olderShape.canReadBudget)
+        assertEquals(HestiaDelegatedBudgetContract, olderShape.exchangeContract)
+        val missingFeatures = probeDelegated(secondFeatures = {
+            HestiaResponse(200, """{"auth_contract":2}""")
+        })
+        assertFalse(missingFeatures.canReadBudget)
+        assertNull(missingFeatures.exchangeContract)
+        val missingNativeRead = probeDelegated(secondFeatures = {
+            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange"],"qr_origin":null,"budget_delegated_read":true}""")
+        })
+        assertFalse(missingNativeRead.canReadBudget)
+        assertEquals(HestiaDelegatedBudgetContract, missingNativeRead.exchangeContract)
+        val mistypedWithoutNativeRead = probeDelegated(secondFeatures = {
+            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange"],"qr_origin":null,"budget_delegated_read":"true"}""")
+        })
+        assertFalse(mistypedWithoutNativeRead.canReadBudget)
+        assertNull(mistypedWithoutNativeRead.exchangeContract)
+        val delegated = """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":"https://hestia.example","budget_delegated_read":true"""
+        val mistypedGroupDetail = probeDelegated(secondFeatures = {
+            HestiaResponse(200, """$delegated,"receipt_device_group_detail":"true"}""")
+        })
+        assertTrue(mistypedGroupDetail.canReadBudget)
+        assertEquals(HestiaDelegatedBudgetContract, mistypedGroupDetail.exchangeContract)
+        val mistypedEvidence = probeDelegated(secondFeatures = {
+            HestiaResponse(200, """$delegated,"receipt_device_evidence":"yes"}""")
+        })
+        assertFalse(mistypedEvidence.canReadBudget)
+        assertNull(mistypedEvidence.exchangeContract)
+        val mistypedSearch = probeDelegated(secondFeatures = {
+            HestiaResponse(200, """$delegated,"receipt_device_transaction_search":"true"}""")
+        })
+        assertFalse(mistypedSearch.canReadBudget)
+        assertNull(mistypedSearch.exchangeContract)
+        val mistypedOrigin = probeDelegated(secondFeatures = {
+            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":7,"budget_delegated_read":true}""")
+        })
+        assertFalse(mistypedOrigin.canReadBudget)
+        assertNull(mistypedOrigin.exchangeContract)
+        val omittedOrigin = probeDelegated(secondFeatures = {
+            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"budget_delegated_read":true}""")
+        })
+        assertFalse(omittedOrigin.canReadBudget)
+        assertNull(omittedOrigin.exchangeContract)
+        val nullBudgetFlag = probeDelegated(secondFeatures = {
+            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null,"budget_delegated_read":null}""")
+        })
+        assertFalse(nullBudgetFlag.canReadBudget)
+        assertEquals(HestiaDelegatedBudgetContract, nullBudgetFlag.exchangeContract)
+        val flagOff = probeDelegated(secondFeatures = {
+            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null,"budget_delegated_read":false}""")
+        })
+        assertFalse(flagOff.canReadBudget)
+        assertEquals(HestiaDelegatedBudgetContract, flagOff.exchangeContract)
+        val stringFlag = probeDelegated(secondFeatures = {
+            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null,"budget_delegated_read":"true"}""")
+        })
+        assertFalse(stringFlag.canReadBudget)
+        assertNull(stringFlag.exchangeContract)
+        val numberFlag = probeDelegated(secondFeatures = {
+            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null,"budget_delegated_read":1}""")
+        })
+        assertFalse(numberFlag.canReadBudget)
+        assertNull(numberFlag.exchangeContract)
+        val objectFlag = probeDelegated(secondFeatures = {
+            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null,"budget_delegated_read":{}}""")
+        })
+        assertFalse(objectFlag.canReadBudget)
+        assertNull(objectFlag.exchangeContract)
+
+        val invalid = HestiaDeviceExchangeApi(HestiaTransport { request ->
+            when {
+                request.path == "/api/auth/features" -> features()
+                else -> HestiaResponse(200, """{"user":"$user","own_budget":null,"delegated_budget":7}""")
+            }
+        })
+        assertEquals(HestiaFailureKind.InvalidResponse, fails<HestiaFailure> { invalid.probe(session, current) }.kind)
+    }
+
+    @Test
+    fun cancellingTheDelegatedBudgetProbePropagates() = runTest {
+        val started = CompletableDeferred<Unit>()
+        val api = HestiaDeviceExchangeApi(HestiaTransport { request ->
+            if (request.contractVersion == HestiaDelegatedBudgetContract) {
+                started.complete(Unit)
+                awaitCancellation()
+            } else {
+                features()
+            }
+        })
+        val waiting = async { api.probe(session, current) }
+        started.await()
+        waiting.cancelAndJoin()
+        assertTrue(waiting.isCancelled)
+    }
+
+    @Test
+    fun grantEdgesFailClosedForAnOwnerUnknownScopeOrCompleteDelegate() = runTest {
+        val delegate = HestiaDeviceAuthorization.decode(session, jsonObject(delegateBudget(edit = true)), true, true)
+        assertTrue(delegate.canReadBudget)
+        assertFalse(delegate.isDelegatedReadOnly)
+        assertFalse(delegate.pairsOwnSlot)
+
+        val budgetOnly = HestiaDeviceAuthorization.decode(session, jsonObject(delegateBudget(edit = false)), true, true)
+        val unknown = credential(reply = exchangeReply(scope = "future_scope", permissions = listOf("budget.future")))
+        val foreign = checkNotNull(HestiaDeviceCredential.fromExchange(
+            HestiaSession(origin, "someone-else", session.bearerToken),
+            exchangeReply(actor = "someone-else", owner = "fixture-owner", permissions = listOf("budget.view")),
+        ))
+        val complete = credential(reply = exchangeReply(owner = "fixture-owner", permissions = listOf("budget.view")))
+        val extraReceipt = credential(reply = exchangeReply(
+            owner = "fixture-owner",
+            permissions = listOf("budget.view", "budget.receipts.add"),
+        ))
+        assertFalse(budgetOnly.admits(unknown))
+        assertFalse(budgetOnly.admits(foreign))
+        assertTrue(budgetOnly.admits(complete))
+        assertTrue(budgetOnly.allowsBudget(complete))
+        assertFalse(budgetOnly.admits(extraReceipt))
+        assertFalse(budgetOnly.allowsBudget(unknown))
+
+        val ownBudgetBlocksDelegate = HestiaDeviceAuthorization.decode(
+            session,
+            jsonObject("""{"user":"$user","own_budget":{"can_view":false,"can_use_receipts":false,"permissions":[]},"delegated_receipts":null,"delegated_budget":{"can_view":true,"can_use_receipts":false,"permissions":["budget.view"]}}"""),
+            true,
+            true,
+        )
+        assertFalse(ownBudgetBlocksDelegate.canReadBudget)
+        assertFalse(ownBudgetBlocksDelegate.isDelegatedReadOnly)
+    }
+
+    private suspend fun probeDelegated(secondFeatures: suspend () -> HestiaResponse): HestiaDeviceAuthorization {
+        val api = HestiaDeviceExchangeApi(HestiaTransport { request ->
+            when {
+                request.path == "/api/auth/features" && request.contractVersion == HestiaDelegatedBudgetContract -> secondFeatures()
+                request.path == "/api/auth/features" -> features()
+                else -> HestiaResponse(200, delegateBudget(edit = false))
+            }
+        })
+        return checkNotNull(api.probe(session, current))
+    }
+
+    private fun delegateBudget(edit: Boolean) = buildJsonObject {
+        put("user", user)
+        put("own_budget", JsonNull)
+        put("delegated_receipts", JsonNull)
+        put("delegated_budget", buildJsonObject {
+            put("can_view", true)
+            put("can_use_receipts", false)
+            put("permissions", strings(listOf("budget.view") + if (edit) listOf("budget.edit") else emptyList()))
+        })
+    }.toString()
+
+    private fun jsonObject(source: String) = Json.parseToJsonElement(source) as JsonObject
 
     private fun features(budget: Boolean = true): HestiaResponse {
         val flags = listOf("capabilities", "device_exchange", "future_flag") + if (budget) listOf("budget_native_read") else emptyList()

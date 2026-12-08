@@ -53,7 +53,9 @@ class HestiaDeviceCredentialStoreTest {
         val delegated = HestiaDeviceCredential.fromExchange(session, delegatedReply)
         assertEquals(HestiaDeviceScope.Receipts, delegated?.scope)
         assertEquals("fixture-owner", delegated?.owner)
-        assertNull(HestiaDeviceCredential.fromExchange(session, reply(owner = "fixture-owner")))
+        val delegatedDevice = HestiaDeviceCredential.fromExchange(session, reply(owner = "fixture-owner"))
+        assertEquals(HestiaDeviceScope.Device, delegatedDevice?.scope)
+        assertEquals("fixture-owner", delegatedDevice?.owner)
         assertNull(HestiaDeviceCredential.fromExchange(session, reply(scope = "receipts")))
     }
 
@@ -64,7 +66,7 @@ class HestiaDeviceCredentialStoreTest {
             "actor" to JsonPrimitive(" "),
             "owner" to JsonPrimitive(true),
             "owner_key" to JsonPrimitive("noncanonical"),
-            "scope" to JsonPrimitive("future"),
+            "scope" to JsonPrimitive(""),
             "token_id" to JsonPrimitive(" "),
             "expires_at" to JsonPrimitive("2030-04-04"),
             "issued_permissions" to JsonArray(listOf(JsonPrimitive(true))),
@@ -77,6 +79,11 @@ class HestiaDeviceCredentialStoreTest {
         listOf("", "bearer\r\nAuthorization", "bearer value", "x".repeat(2_049)).forEach { token ->
             assertNull(HestiaDeviceCredential.fromExchange(session, JsonObject(good + ("token" to JsonPrimitive(token)))))
         }
+        val futureScope = HestiaDeviceCredential.fromExchange(
+            session,
+            JsonObject(good + ("scope" to JsonPrimitive("future_scope"))),
+        )
+        assertEquals(HestiaDeviceScope.Unknown, futureScope?.scope)
     }
 
     @Test
@@ -294,7 +301,7 @@ class HestiaDeviceCredentialStoreTest {
         assertEquals(1, keys.creations)
     }
 
-    private fun store() = HestiaDeviceCredentialStore(folder.root, keys)
+    private fun store(directory: File = folder.root) = HestiaDeviceCredentialStore(directory, keys)
 
     private fun credential(tokenByte: Byte = 2): HestiaDeviceCredential =
         checkNotNull(HestiaDeviceCredential.fromExchange(session, reply(tokenByte = tokenByte)))
