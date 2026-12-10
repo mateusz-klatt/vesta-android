@@ -6,9 +6,11 @@ import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import androidx.work.Configuration
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /** The process-wide away-alarm coordinator that the geofence receiver and the worker report to. */
 internal interface AlarmPresenceHost {
@@ -28,6 +30,18 @@ internal class VestaApplication : Application(), AlarmPresenceHost, Configuratio
         super.onCreate()
         // Location providers coming back is not a manifest broadcast, so a live process listens for it here.
         registerAlarmProviderRecovery(this)
+        // A start without any Activity still owes hestia the revokes an earlier process left on disk.
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                resumeHestiaDeviceRevocations(HestiaDeviceCredentialStore(this@VestaApplication)) {
+                    scheduleHestiaDeviceRevocations(this@VestaApplication)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // The next start or foreground tries again.
+            }
+        }
     }
 
     override val alarm: AlarmPresenceCoordinator by lazy {

@@ -471,8 +471,47 @@ class HestiaDevicePairingControllerTest {
         assertTrue(fixture.store.save(credential(foreign, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
         fixture.controller.bind(Session)
         fixture.await { it.canPair }
+        assertTrue(fixture.drainRevocations())
         assertEquals(OtherOrigin, fixture.posts.single().origin)
         assertTrue(fixture.saved(OtherOrigin).expired)
+    }
+
+    @Test
+    fun aReturningAccountNeverGetsATokenWhoseRevokeIsStillOwed() = runTest {
+        var offline = true
+        val fixture = Fixture(
+            backgroundScope,
+            exchange = { exchangeReply(token = "device-synthetic-fresh") },
+            revoke = { if (offline) HestiaResponse(503) else Revoked },
+        )
+        val first = HestiaSession(OtherOrigin, Actor, "installer-other")
+        assertTrue(fixture.store.save(credential(first, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
+        fixture.controller.bind(first)
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired }
+
+        // The first account's session expires, another signs in, and the revoke it triggers fails.
+        fixture.controller.bind(null)
+        fixture.controller.bind(Session)
+        fixture.await { it.canPair }
+        assertFalse(fixture.drainRevocations())
+
+        // The first account signs in again: its old token is already given up, so it pairs afresh.
+        fixture.controller.bind(null)
+        fixture.controller.bind(first)
+        fixture.await { it.canPair }
+        assertFalse(fixture.controller.hasPairedDevice())
+        assertNull(fixture.controller.presenceCredential())
+        fixture.controller.pair()
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired && it.ui.isBusy == false }
+
+        // Retrying the revoke ends the old token alone and leaves the one in use.
+        offline = false
+        fixture.controller.retryPendingRevokes()
+        runCurrent()
+        assertTrue(fixture.drainRevocations())
+        assertTrue(fixture.posts.filter { it.path == RevokePath }.all { it.bearerToken == OneDevice })
+        assertEquals("device-synthetic-fresh", fixture.saved(OtherOrigin).token)
+        assertEquals(HestiaDevicePairingStatus.Paired, fixture.current.ui?.status)
     }
 
     @Test
@@ -678,9 +717,13 @@ class HestiaDevicePairingControllerTest {
         """.trimIndent()) as JsonObject
         assertTrue(fixture.store.save(checkNotNull(HestiaDeviceCredential.fromExchange(previous, reply))))
         fixture.controller.bind(Session)
-        assertEquals("device-synthetic-previous", realTimeout { revoked.await() })
         fixture.await { it.canPair }
+        // The slot is given up before anything is sent; the worker then revokes it.
         assertEquals(HestiaDeviceCredentialRead.Missing, fixture.store.read(previous.origin, previous.user))
+        assertEquals(1, fixture.scheduledRevocations)
+        assertTrue(fixture.drainRevocations())
+        assertEquals("device-synthetic-previous", realTimeout { revoked.await() })
+        assertEquals(HestiaDeviceCredentialRead.Missing, fixture.store.readInstalled())
     }
 
     @Test

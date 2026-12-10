@@ -167,8 +167,7 @@ internal class HestiaDevicePairingController(
 
     /** Schedules the worker for every revoke already on disk. */
     private suspend fun resumeRevocations(): Boolean = try {
-        val queue = store.readRevocations()
-        if (queue.credentials.isNotEmpty() || !queue.complete) scheduleRevocations()
+        resumeHestiaDeviceRevocations(store, scheduleRevocations)
         true
     } catch (cancelled: CancellationException) {
         throw cancelled
@@ -196,14 +195,15 @@ internal class HestiaDevicePairingController(
     /**
      * A different account signed in on this phone while another account's presence token still holds the slot
      * (left behind by a session 401). That token would keep this device enrolled for its owner, unreporting, so
-     * it is revoked with its own bearer and the slot freed, as iOS does on a different-user login.
+     * it is revoked with its own bearer and the slot freed, as iOS does on a different-user login. The record is
+     * retired on disk before anything is sent: its owner may sign in again before the revoke goes through, and
+     * must then pair afresh rather than use a token that a later retry would take away.
      */
     private suspend fun revokeForeignPresence(current: Binding) {
         val stored = (store.readInstalled() as? HestiaDeviceCredentialRead.Found)?.credential ?: return
         if (stored.origin == current.session.origin && stored.actor == current.session.user) return
         if (!stored.needsPresenceRevocation) return
-        queueRevoke(stored, clearStored = true)
-        drainRevokes()
+        queueDurableRevoke(stored)
     }
 
     /** Retries revocations that failed earlier, at each start and foreground, including any left on disk. */

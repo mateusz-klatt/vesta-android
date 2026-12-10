@@ -122,6 +122,14 @@ class AlarmWorkerPathTest {
     }
 
     @Test
+    fun aBootThatFindsTheVaultLockedQueuesAReconcile() {
+        val app = enrolledApp()
+        app.vaultLocked = true
+        AlarmGeofenceRecoveryReceiver().onReceive(app, Intent(Intent.ACTION_BOOT_COMPLETED))
+        assertEquals(1, reconciles(app))
+    }
+
+    @Test
     fun switchingLocationOffLosesTheFenceAndSwitchingItOnRecoversIt() {
         val app = enrolledApp()
         val location = shadowOf(app.getSystemService(LocationManager::class.java))

@@ -99,7 +99,9 @@ class AlarmGeofenceRecoveryReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.Main.immediate).launch {
             try {
-                host.alarm.recoverGeofence(replace = intent.action != Intent.ACTION_BOOT_COMPLETED)
+                // A vault still locked, say just after boot, is tried again by the worker.
+                val readable = host.alarm.recoverGeofence(replace = intent.action != Intent.ACTION_BOOT_COMPLETED)
+                if (!readable) host.alarm.reconcileSoon()
             } finally {
                 pending?.finish()
             }

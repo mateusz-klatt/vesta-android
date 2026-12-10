@@ -26,6 +26,12 @@ internal suspend fun scheduleHestiaDeviceRevocations(context: Context) {
     manager.enqueueUniqueWork(RevocationWork, ExistingWorkPolicy.APPEND_OR_REPLACE, request).await()
 }
 
+/** Schedules the worker for revokes already on disk, left by an enqueue that failed or never ran. */
+internal suspend fun resumeHestiaDeviceRevocations(store: HestiaDeviceCredentialStore, schedule: suspend () -> Unit) {
+    val queue = store.readRevocations()
+    if (queue.credentials.isNotEmpty() || !queue.complete) schedule()
+}
+
 class HestiaDeviceRevocationWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result =
         if (drainHestiaDeviceRevocations(HestiaDeviceCredentialStore(applicationContext), HestiaDeviceExchangeApi())) {

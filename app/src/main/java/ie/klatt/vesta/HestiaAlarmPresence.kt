@@ -432,6 +432,8 @@ internal class AlarmPresenceCoordinator(
         return readable
     }
 
+    fun reconcileSoon() = scheduler.reconcileSoon()
+
     private fun invalidateFence() {
         supersedeReport()
         installedHomeId = null

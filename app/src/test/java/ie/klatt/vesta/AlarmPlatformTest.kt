@@ -74,6 +74,18 @@ class AlarmPlatformTest {
     }
 
     @Test
+    fun aStartWithoutAnActivitySchedulesTheRevokesLeftOnDisk() {
+        // An entry that cannot be read yet still counts as owed.
+        assertTrue(java.io.File(app.noBackupFilesDir, "hestia-device-revocations.v1/0.revoke").mkdirs())
+        app.onCreate()
+        val manager = WorkManager.getInstance(app)
+        fun queued() = manager.getWorkInfosForUniqueWork("hestia-device-revocations").get().size
+        var rounds = 0
+        while (queued() == 0 && rounds++ < 500) Thread.sleep(10)
+        assertTrue(queued() > 0)
+    }
+
+    @Test
     fun theRevokeWorkerSucceedsOnAnEmptyQueueAndRetriesAnUnreadableOne() {
         fun run() = runBlocking { TestListenableWorkerBuilder<HestiaDeviceRevocationWorker>(app).build().doWork() }
         assertEquals(ListenableWorker.Result.success(), run())
