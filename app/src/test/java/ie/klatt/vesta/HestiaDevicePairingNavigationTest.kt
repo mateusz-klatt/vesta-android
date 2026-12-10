@@ -247,6 +247,8 @@ class HestiaDevicePairingNavigationTest {
         awaitText("Sign-in required")
         compose.runOnIdle { assertTrue(viewModel.devicePairingScreen.value) }
         compose.onNodeWithText("Sign in").performClick()
+        // Signing out first settles the device token on disk, which Compose does not wait for.
+        awaitText("Username")
         compose.onNodeWithText("Username").assertIsDisplayed()
         compose.runOnIdle {
             assertFalse(viewModel.devicePairingScreen.value)
