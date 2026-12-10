@@ -352,6 +352,45 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
+    fun signOutWaitsForAnInFlightPresenceRotationToQueueItsReplacement() = runTest {
+        val sent = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission)
+        val replacement = "device-synthetic-rotated"
+        val fixture = Fixture(
+            backgroundScope,
+            capabilitiesReply = { presenceCapabilities(true) },
+            exchange = {
+                sent.complete(Unit)
+                release.await()
+                exchangeReply(token = replacement, permissions = permissions)
+            },
+        )
+        val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example"))
+        val session = HestiaSession(origin, Actor, "installer-synthetic")
+        assertTrue(fixture.store.save(credential(session, permissions = permissions)))
+        fixture.intent = true
+        fixture.controller.bind(session)
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired }
+
+        val rotation = async { fixture.controller.rotatePresence() }
+        sent.await()
+        fixture.controller.beginSignOut()
+        fixture.controller.bind(null)
+        val logout = async { fixture.controller.queueSignOutRevocation() }
+        runCurrent()
+        assertFalse(logout.isCompleted)
+        release.complete(Unit)
+
+        assertFalse(rotation.await())
+        assertTrue(logout.await())
+        val pending = checkNotNull(fixture.reopenStore().readRevocations())
+        assertEquals(setOf(OneDevice, replacement), pending.map { it.token }.toSet())
+        assertTrue(pending.all { it.origin == origin })
+        assertEquals(2, fixture.scheduledRevocations)
+    }
+
+    @Test
     fun aSignOutBeforeAnyCredentialIsLoadedRevokesTheStoredPresenceToken() = runTest {
         val revoked = CompletableDeferred<String?>()
         val fixture = Fixture(backgroundScope, revoke = { request -> revoked.complete(request.bearerToken); Revoked })
