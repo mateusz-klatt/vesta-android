@@ -13,7 +13,24 @@ internal interface AlarmPresenceHost {
     val alarm: AlarmPresenceCoordinator
 }
 
-internal class VestaApplication : Application(), AlarmPresenceHost {
+internal class VestaApplication : Application(), AlarmPresenceHost, AlarmPushHost {
+    override fun onCreate() {
+        super.onCreate()
+        // Before any FCM service runs. A build without app/google-services.json leaves FCM off.
+        initializeAlarmFirebase(this, AlarmFcmOptions.fromBuildConfig())
+        ensureAlarmNotificationChannel(this)
+    }
+
+    override val alarmPush: AlarmPushCoordinator by lazy {
+        AlarmPushCoordinator(
+            store = SharedAlarmPushPreferences(this),
+            messaging = FirebaseAlarmPushMessaging(this),
+            registrar = HestiaAlarmPushApi(),
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+            notificationsAllowed = { granted(Manifest.permission.POST_NOTIFICATIONS) },
+        )
+    }
+
     override val alarm: AlarmPresenceCoordinator by lazy {
         val credentials = HestiaDeviceCredentialStore(this)
         AlarmPresenceCoordinator(

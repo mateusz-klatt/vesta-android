@@ -25,9 +25,6 @@ internal const val HestiaAlarmPushTokenPath = "/api/alarm/push-token"
 internal const val HestiaAlarmViewPermission = "alarm.view"
 internal const val HestiaAlarmControlPermission = "alarm.control"
 
-/** Hestia serves the alarm routes only to an account that can also manage users. */
-internal const val HestiaManageUsersPermission = "system.manage_users"
-
 /** Unknown future values decode to [Unknown] instead of failing the document. */
 internal enum class AlarmMode(val wire: String?) {
     Auto("auto"),
@@ -61,8 +58,10 @@ internal data class AlarmEvent(
     val ackedBy: String?,
     val ackedAt: Double?,
 ) {
+    val isAcknowledged: Boolean get() = ackedAt != null || ackedBy != null
+
     /** Hestia acknowledges only a fired event, once. */
-    val canAcknowledge: Boolean get() = state == AlarmEventState.Fired && ackedAt == null
+    val canAcknowledge: Boolean get() = state == AlarmEventState.Fired && !isAcknowledged
 }
 
 internal data class AlarmStatus(
@@ -72,6 +71,10 @@ internal data class AlarmStatus(
     val members: List<AlarmMember>,
     val lastEvent: AlarmEvent?,
 )
+
+internal data class AlarmEventsPage(val events: List<AlarmEvent>, val nextCursor: String?)
+
+internal const val AlarmEventsPageSize = 50
 
 internal data class AlarmModeChange(val mode: AlarmMode, val effectiveArmed: Boolean, val household: AlarmHousehold)
 
@@ -101,15 +104,13 @@ internal class HestiaAlarmApi(private val transport: HestiaTransport = HttpsHest
         return HestiaAlarmRead.Loaded(decodeAlarmStatus(response.json()))
     }
 
-    suspend fun events(session: HestiaSession): HestiaAlarmRead<List<AlarmEvent>> {
+    suspend fun events(session: HestiaSession, cursor: String? = null): HestiaAlarmRead<AlarmEventsPage> {
+        val query = buildMap {
+            put("limit", AlarmEventsPageSize.toString())
+            cursor?.let { put("cursor", it) }
+        }
         val response = transport.execute(
-            HestiaRequest(
-                session.origin,
-                "GET",
-                HestiaAlarmEventsPath,
-                session.bearerToken,
-                query = mapOf("limit" to EventPageSize.toString()),
-            ),
+            HestiaRequest(session.origin, "GET", HestiaAlarmEventsPath, session.bearerToken, query = query),
         )
         if (response.status in MissingRouteStatuses) return HestiaAlarmRead.Unavailable
         return HestiaAlarmRead.Loaded(decodeAlarmEvents(response.json()))
@@ -146,12 +147,12 @@ internal class HestiaAlarmApi(private val transport: HestiaTransport = HttpsHest
     }
 
     private companion object {
-        const val EventPageSize = 50
         val MissingRouteStatuses = setOf(404, 405, 410, 501)
     }
 }
 
-internal enum class AlarmPushResult { Done, Retry, Rejected, Unavailable }
+/** [SignedOut] is a 401: the session ended, and the next sign-in posts again. */
+internal enum class AlarmPushResult { Done, Retry, Rejected, Unavailable, SignedOut }
 
 internal interface AlarmPushRegistrar {
     suspend fun register(session: HestiaSession, installId: String, token: String): AlarmPushResult
@@ -192,6 +193,7 @@ internal class HestiaAlarmPushApi(private val transport: HestiaTransport = Https
         }
         return when (response.status) {
             200 -> AlarmPushResult.Done
+            401 -> AlarmPushResult.SignedOut
             404, 405, 410, 501 -> AlarmPushResult.Unavailable
             408, 429, 500, 502, 503, 504 -> AlarmPushResult.Retry
             else -> AlarmPushResult.Rejected
@@ -219,10 +221,13 @@ internal fun decodeAlarmStatus(root: JsonObject): AlarmStatus {
     return AlarmStatus(mode, armed, household(root.string("household")), members, last)
 }
 
-internal fun decodeAlarmEvents(root: JsonObject): List<AlarmEvent> {
+internal fun decodeAlarmEvents(root: JsonObject): AlarmEventsPage {
     val events = root["events"] as? JsonArray ?: throw invalid()
     // One malformed record does not hide the others.
-    return events.mapNotNull { (it as? JsonObject)?.let(::decodeAlarmEventOrNull) }
+    return AlarmEventsPage(
+        events.mapNotNull { (it as? JsonObject)?.let(::decodeAlarmEventOrNull) },
+        root.string("next_cursor"),
+    )
 }
 
 internal fun decodeAlarmEvent(root: JsonObject): AlarmEvent = decodeAlarmEventOrNull(root) ?: throw invalid()

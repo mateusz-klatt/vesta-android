@@ -87,6 +87,7 @@ internal class HestiaConnectionViewModel(
     private val installationSessions: HestiaInstallationSessionStore? = null,
     val alarmPresence: AlarmPresenceCoordinator? = null,
     pairingFactory: ((CoroutineScope, HestiaDeviceExchangeApi) -> HestiaDevicePairingController)? = null,
+    val alarmPush: AlarmPushCoordinator? = null,
 ) : ViewModel() {
     private val requests = requestScope ?: viewModelScope
     private val state = MutableStateFlow(HestiaConnectionUi())
@@ -138,6 +139,8 @@ internal class HestiaConnectionViewModel(
     // The write of a sign-in that has saved, or is saving, but is not applied yet.
     @Volatile private var savingWrite: String? = null
     private var request: Job? = null
+    /** The alarm push delete a sign-out waits for before it revokes the session. */
+    private var pushCleanup: Job? = null
     private var qrProbe: Job? = null
     private var pendingQrLogin: HestiaQrLoginPayload? = null
     private val discoveryLock = Mutex()
@@ -153,11 +156,58 @@ internal class HestiaConnectionViewModel(
     val calendar = HestiaCalendarStore(requests, api.calendar, onUnauthorized = ::expireCalendarSession)
     val devicePairing = pairingFactory?.invoke(requests, api.deviceExchange)
 
+    val alarm = HestiaAlarmStore(
+        requests,
+        api.alarm,
+        currentAccess = { devicePairing?.alarmAccess() },
+        events = api.alarmEvents,
+        onDenied = { devicePairing?.refresh() },
+    )
+
+    /** A notification tap asked for the alarm screen; it opens once the session's access allows it. */
+    private var pendingAlarmScreen = false
+
+    init {
+        val pairing = devicePairing
+        if (pairing != null) {
+            requests.launch {
+                pairing.state.collect { snapshot ->
+                    alarmPush?.onAccess(pairing.boundSession(), snapshot.canViewAlarm, snapshot.presenceKnown)
+                    alarm.bind()
+                    if (pendingAlarmScreen && pairing.alarmAccess() != null) {
+                        pendingAlarmScreen = false
+                        alarm.open()
+                    }
+                }
+            }
+        }
+    }
+
+    /** A tap on an alarm notification. */
+    fun openAlarmFromNotification() {
+        pendingAlarmScreen = true
+        if (state.value.page is HestiaConnectionPage.Home && devicePairing?.alarmAccess() != null) {
+            pendingAlarmScreen = false
+            alarm.open()
+        }
+    }
+
+    fun openAlarm() {
+        if (state.value.page !is HestiaConnectionPage.Home) return
+        alarm.open()
+    }
+
     init {
         val pairing = devicePairing
         val presence = alarmPresence
+        if (pairing != null) {
+            // Unpair also ends alarm push: delete the registration with the session, then the FCM token.
+            pairing.onUnpaired = {
+                presence?.onUnpaired()
+                alarmPush?.stop(pairing.boundSession())
+            }
+        }
         if (pairing != null && presence != null) {
-            pairing.onUnpaired = { presence.onUnpaired() }
             pairing.onSignedOut = { presence.clearEnrollment() }
             presence.withdrawPresence = {
                 pairing.rotatePresence().also {
@@ -690,12 +740,16 @@ internal class HestiaConnectionViewModel(
     fun onAppForeground() {
         devicePairing?.retryPendingRevokes()
         alarmPresence?.onForeground()
+        alarmPush?.refresh()
     }
 
     private fun leaveInstallation(destination: HestiaSignOutDestination) {
         val current = state.value
         if (current.isRestoring || current.page is HestiaConnectionPage.SigningOut) return
         val previous = session
+        // Delete the alarm push registration with this session before the sign-out revokes it.
+        pushCleanup = alarmPush?.stop(previous)
+        pendingAlarmScreen = false
         // Explicit sign-out or server change: revoke a presence token before the binding goes.
         devicePairing?.signOut()
         stopRequest()
@@ -748,6 +802,9 @@ internal class HestiaConnectionViewModel(
         }
         requireCurrent(revision)
         if (previous != null) state.value = state.value.copy(address = previous.origin.address)
+        // The push registration is deleted with this bearer first, never for longer than the cleanup bound.
+        pushCleanup?.let { cleanup -> withTimeoutOrNull(PushCleanupMillis) { cleanup.join() } }
+        pushCleanup = null
         // Queue the bearer before its record goes, so a failed logout is retried on a later launch. A bearer that
         // cannot be queued keeps its record and the pending sign-out until the server confirms the logout.
         val failure = previous?.let { accountForSignOut(store, it) }
@@ -1211,6 +1268,7 @@ internal class HestiaConnectionViewModel(
         calendar.unbind()
         receiptInbox.close()
         budget.close()
+        alarm.close()
         closeReceiptSubmission()
         pairingScreen.value = false
         devicePairing?.bind(null)
@@ -1296,6 +1354,7 @@ internal class HestiaConnectionViewModel(
         const val InitialRetryMillis = 1_000L
         const val RevokeTimeoutMillis = 10_000L
         const val CollisionRetryMillis = 1_100L
+        const val PushCleanupMillis = 5_000L
         val AmbiguousControlFailures = setOf(HestiaFailureKind.Network, HestiaFailureKind.InvalidResponse)
         val AmbiguousIrFailures = AmbiguousControlFailures + HestiaFailureKind.DeviceUnavailable
     }

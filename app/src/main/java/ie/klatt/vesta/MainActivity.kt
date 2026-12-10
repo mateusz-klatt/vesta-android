@@ -2,6 +2,7 @@ package ie.klatt.vesta
 
 import android.Manifest
 import android.content.ClipboardManager
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -90,6 +91,7 @@ class MainActivity : ComponentActivity() {
                         )
                     },
                     alarmPresence = presence,
+                    alarmPush = (context.applicationContext as? AlarmPushHost)?.alarmPush,
                 )
             }
         }
@@ -126,8 +128,22 @@ class MainActivity : ComponentActivity() {
         this[VIEW_MODEL_STORE_OWNER_KEY] = this@MainActivity
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        routeAlarmNotification(intent)
+    }
+
+    /** A tap on an alarm notification opens the alarm screen, once; a recreation does not open it again. */
+    private fun routeAlarmNotification(launch: Intent?) {
+        if (launch == null) return
+        if (!isAlarmNotificationLaunch(launch.action, launch.extras?.keySet().orEmpty())) return
+        setIntent(Intent(this, MainActivity::class.java))
+        hestia.openAlarmFromNotification()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) routeAlarmNotification(intent)
         setRecentsScreenshotEnabled(false)
         enableEdgeToEdge()
         setContent {

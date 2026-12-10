@@ -35,6 +35,7 @@ internal enum class HomeAction(@StringRes val label: Int, @DrawableRes val icon:
     Budget(R.string.hestia_budget_title, R.drawable.ic_home_budget),
     AddReceipt(R.string.hestia_submission_title, R.drawable.ic_home_add_receipt),
     Calendar(R.string.hestia_calendar_open, R.drawable.ic_home_calendar),
+    Alarm(R.string.hestia_alarm_title, R.drawable.ic_home_alarm),
     Settings(R.string.display_settings_title, R.drawable.ic_home_settings),
 
     /** Shown in the Add receipt slot while this device is not paired, like the iOS `link` button. */
@@ -56,6 +57,8 @@ internal fun homeToolbarItems(
     onSettings: () -> Unit,
     canPairDevice: Boolean = false,
     onPairDevice: () -> Unit = {},
+    canViewAlarm: Boolean = false,
+    onAlarm: () -> Unit = {},
 ): List<HomeToolbarItem> = buildList {
     if (canReviewReceipts) add(HomeToolbarItem(HomeAction.ReviewReceipts, onReviewReceipts))
     if (canReadBudget) add(HomeToolbarItem(HomeAction.Budget, onBudget))
@@ -65,6 +68,7 @@ internal fun homeToolbarItems(
         add(HomeToolbarItem(HomeAction.PairDevice, onPairDevice))
     }
     if (calendarAvailable) add(HomeToolbarItem(HomeAction.Calendar, onCalendar))
+    if (canViewAlarm) add(HomeToolbarItem(HomeAction.Alarm, onAlarm))
     add(HomeToolbarItem(HomeAction.Settings, onSettings))
 }
 

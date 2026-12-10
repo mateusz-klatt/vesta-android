@@ -48,7 +48,7 @@ internal class HestiaDeviceAuthorization private constructor(
     internal val exchangeContract: String?,
     /** Installation grant for away-alarm reports. Absent on an older server, which hides the section. */
     internal val canReportPresence: Boolean,
-    /** `alarm.view` with `system.manage_users`, as hestia requires for the alarm routes. Absent on an older server. */
+    /** `alarm.view`, as iOS gates it. Absent on an older server, which hides the alarm. */
     internal val canViewAlarm: Boolean = false,
     /** `alarm.control` on top of [canViewAlarm]. */
     internal val canControlAlarm: Boolean = false,
@@ -166,7 +166,7 @@ internal class HestiaDeviceAuthorization private constructor(
             val delegatedBudgetCanUseReceipts = delegatedBudget?.requireBoolean("can_use_receipts") == true
             val installation = capabilities["installation_permissions"].stringSet().orEmpty()
             val canReportPresence = HestiaPresenceReportPermission in installation
-            val canViewAlarm = installation.containsAll(setOf(HestiaAlarmViewPermission, HestiaManageUsersPermission))
+            val canViewAlarm = HestiaAlarmViewPermission in installation
             val ownReceiptGrants = if (own?.requireBoolean("can_use_receipts") == true) {
                 ownPermissions.intersect(ReceiptPermissionNames)
             } else {
