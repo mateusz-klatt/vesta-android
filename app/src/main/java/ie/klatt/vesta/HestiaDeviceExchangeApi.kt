@@ -320,7 +320,7 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
         }
     }
 
-    suspend fun revoke(credential: HestiaDeviceCredential) {
+    suspend fun revoke(credential: HestiaDeviceCredential): HestiaDeviceRevocation {
         currentCoroutineContext().ensureActive()
         val body = buildJsonObject { put("token_id", credential.tokenId) }.toString()
         val response = transport.execute(
@@ -330,11 +330,14 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
             ),
         )
         currentCoroutineContext().ensureActive()
-        // A successful acknowledgment or an explicit denial of this device bearer settles revocation.
         if (response.status == HttpURLConnection.HTTP_OK) {
             if (response.readObject()["ok"].unquoted()?.booleanOrNull != true) invalidReply()
-        } else if (!response.isTerminalRevocationDenial()) {
-            throw HestiaDeviceRequestFailure(response.status)
+            return HestiaDeviceRevocation.Done
+        }
+        return when (response.deviceDenialCode()) {
+            HestiaDeviceTokenExpired -> HestiaDeviceRevocation.Expired
+            "device_token_revoked", "device_token_invalid" -> HestiaDeviceRevocation.Done
+            else -> throw HestiaDeviceRequestFailure(response.status)
         }
     }
 
@@ -444,7 +447,6 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
             "receipt_device_transaction_search",
         )
         private val MissingFeaturesStatuses = setOf(401, 403, 404, 405, 501)
-        private val TerminalRevocationCodes = setOf("device_token_expired", "device_token_revoked", "device_token_invalid")
 
         private suspend fun requireCurrent(session: HestiaSession, isCurrent: (HestiaSession) -> Boolean) {
             currentCoroutineContext().ensureActive()
@@ -478,27 +480,6 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
             }
             return ((reply["error"] as? JsonObject)?.get("code")).stringValue()
         }
-
-        private fun HestiaResponse.isTerminalRevocationDenial(): Boolean {
-            if (status != HttpURLConnection.HTTP_UNAUTHORIZED || body.length > HestiaDeviceRevocationDenialMaxBytes) {
-                return false
-            }
-            val reply = try {
-                Json.parseToJsonElement(body) as? JsonObject ?: return false
-            } catch (_: SerializationException) {
-                return false
-            }
-            val error = reply["error"]
-            val ok = reply["ok"]
-            val code = if (error is JsonObject && (ok == null || ok == JsonPrimitive(false))) {
-                error["code"].stringValue()
-            } else if (ok == JsonPrimitive(false)) {
-                error.stringValue()
-            } else {
-                null
-            }
-            return code in TerminalRevocationCodes
-        }
     }
 }
 
@@ -526,3 +507,25 @@ private fun JsonObject.optionalObject(field: String): JsonObject? = when (val va
 private fun JsonObject.requireBoolean(field: String): Boolean = this[field].unquoted()?.booleanOrNull ?: invalidReply()
 private fun JsonObject.requireStringSet(field: String): Set<String> = this[field].stringSet() ?: invalidReply()
 private fun invalidReply(): Nothing = throw HestiaFailure(HestiaFailureKind.InvalidResponse)
+
+internal enum class HestiaDeviceRevocation { Done, Expired }
+
+internal const val HestiaDeviceTokenExpired = "device_token_expired"
+
+internal fun HestiaResponse.deviceDenialCode(): String? {
+    if (status != HttpURLConnection.HTTP_UNAUTHORIZED || body.length > HestiaDeviceRevocationDenialMaxBytes) {
+        return null
+    }
+    val reply = try {
+        Json.parseToJsonElement(body) as? JsonObject ?: return null
+    } catch (_: SerializationException) {
+        return null
+    }
+    val error = reply["error"]
+    val ok = reply["ok"]
+    return when {
+        error is JsonObject && (ok == null || ok == JsonPrimitive(false)) -> error["code"].stringValue()
+        ok == JsonPrimitive(false) -> error.stringValue()
+        else -> null
+    }
+}

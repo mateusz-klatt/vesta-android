@@ -119,7 +119,11 @@ internal fun DisplaySettingsScreen(
                         denied = pairing.denial != null,
                     )
                 }
-                if (alarm != null) HestiaAwayAlarmSection(alarm)
+                if (alarm != null) {
+                    // An expired token offers Pair again only where pairing itself can be opened.
+                    val pairing = devicePairing?.state?.collectAsState()?.value
+                    HestiaAwayAlarmSection(alarm, onPair = onOpenPairing.takeIf { pairing?.canPair == true })
+                }
                 if (alarmPush != null) {
                     // As iOS: one Away alarm section for presence reporting, alarm notifications, or both.
                     val presenceShown = alarm?.ui?.collectAsState()?.value?.visible == true

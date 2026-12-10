@@ -373,7 +373,7 @@ class HestiaAlarmNavigationTest {
             requestScope,
         ) { true }
         viewModel = HestiaConnectionViewModel(api, requestScope, sessions, presence, push) { scope, exchange ->
-            HestiaDevicePairingController(scope, storage, attempts, exchange)
+            HestiaDevicePairingController(scope, storage, attempts, exchange, scheduleRevocations = {})
         }
         compose.setContent {
             MaterialTheme { HestiaConnectionScreen(viewModel, onReceipts = {}) }

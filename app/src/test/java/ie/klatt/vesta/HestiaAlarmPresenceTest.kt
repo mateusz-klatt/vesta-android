@@ -514,6 +514,203 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
+    fun anExplicitTokenExpiryStopsPresenceAndSurfacesPairAgain() = runTest {
+        val requests = mutableListOf<HestiaRequest>()
+        val api = HestiaAlarmPresenceApi(HestiaTransport { request ->
+            requests += request
+            HestiaResponse(401, """{"error":{"code":"device_token_expired"}}""")
+        })
+        val harness = harness(reporter = api)
+        harness.arm()
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(AlarmRepair.Expired, harness.coordinator.ui.value.repair)
+        assertNull(harness.store.read().lastPlace)
+        harness.coordinator.onAccess(true, credential, paired = true)
+        harness.coordinator.onPlace(AlarmPlace.Home)
+        harness.coordinator.onForeground()
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(1, requests.size)
+    }
+
+    @Test
+    fun aReporterExpiryIsRecordedThenTellsThePairingController() = runTest {
+        val events = mutableListOf<String>()
+        val api = HestiaAlarmPresenceApi(HestiaTransport {
+            HestiaResponse(401, """{"error":{"code":"device_token_expired"}}""")
+        })
+        val harness = harness(reporter = api, markExpired = { events += "marked:${it.token}" })
+        harness.coordinator.onCredentialExpired = { events += "notified" }
+        harness.arm()
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(listOf("marked:${credential.token}", "notified"), events)
+    }
+
+    @Test
+    fun aFenceLostWithoutAnActivitySchedulesAReconcileThatRegistersItAgain() = runTest {
+        val store = enrolledStore(AlarmPlace.Away)
+        val live = harness(store, headless = { credential })
+        live.arm()
+        val lostId = checkNotNull(store.read().homeId)
+
+        // Play services reports the loss to a process that has no Activity to reconcile it.
+        val cold = harness(store, headless = { credential })
+        cold.coordinator.onGeofenceLost()
+        assertEquals(1, cold.scheduler.reconciles)
+        assertNull(store.read().lastPlace)
+        assertEquals(0, cold.geofence.replacements)
+
+        // The one-time job runs the reconcile, which registers the new fence id now rather than at the periodic refresh.
+        cold.coordinator.recoverGeofence(replace = false)
+        assertEquals(1, cold.geofence.replacements)
+        assertEquals(home, cold.geofence.installed)
+        assertTrue(cold.geofence.requestId != lostId)
+        assertEquals(store.read().homeId, cold.geofence.requestId)
+
+        // A registration that fails in-process waits for the next reconcile instead of rescheduling at once.
+        checkNotNull(cold.geofence.lateFailure).invoke()
+        assertEquals(1, cold.scheduler.reconciles)
+    }
+
+    @Test
+    fun aSignOutWhoseHomeCannotBeClearedStillStopsSending() = runTest {
+        val store = RefusingStore(MemoryAlarmEnrollmentStore())
+        val harness = harness(store)
+        harness.arm()
+        store.refuse = true
+        harness.coordinator.clearEnrollment()
+        assertTrue(store.read().reporting)
+        assertNull(harness.geofence.installed)
+        assertFalse(harness.coordinator.reportingIntent)
+
+        // Neither resolved access, a transition, the foreground nor the worker resumes it.
+        harness.coordinator.onAccess(true, credential, paired = true)
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        harness.coordinator.onForeground()
+        harness.coordinator.recoverGeofence(replace = true)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertTrue(harness.requests.isEmpty())
+        assertNull(harness.geofence.installed)
+        assertFalse(harness.coordinator.ui.value.reporting)
+
+        store.refuse = false
+        harness.coordinator.onAccess(true, credential, paired = true)
+        assertFalse(store.read().reporting)
+        assertNull(store.read().home)
+        // Opting in afterwards starts clean and works again.
+        harness.arm()
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(listOf("""{"state":"away"}"""), harness.bodies())
+    }
+
+    @Test
+    fun aLockedVaultLeavesTheFenceRecoveryUnsettledUntilItOpens() = runTest {
+        var locked = true
+        val harness = harness(enrolledStore(), headless = {
+            storedPresenceCredential(
+                if (locked) HestiaDeviceCredentialRead.Unavailable else HestiaDeviceCredentialRead.Missing,
+            ) ?: credential
+        })
+        assertFalse(harness.coordinator.recoverGeofence(replace = false))
+        assertEquals(0, harness.geofence.replacements)
+        locked = false
+        assertTrue(harness.coordinator.recoverGeofence(replace = false))
+        assertEquals(1, harness.geofence.replacements)
+    }
+
+    @Test
+    fun aLostFenceIsSettledOnlyOnceItsReconcileIsStored() = runTest {
+        val harness = harness(enrolledStore(AlarmPlace.Away))
+        val stored = CompletableDeferred<Unit>()
+        harness.scheduler.enqueue = { stored.await() }
+        val lost = launch(UnconfinedTestDispatcher(testScheduler)) { harness.coordinator.onGeofenceLost() }
+        // The stale place is dropped at once, but the caller waits for the job.
+        assertNull(harness.store.read().lastPlace)
+        assertFalse(lost.isCompleted)
+        stored.complete(Unit)
+        lost.join()
+    }
+
+    @Test
+    fun aLostFenceWithoutAnEnrollmentSchedulesNothingAndItsReconcileRegistersNothing() = runTest {
+        val noIntent = enrolledStore().apply { update { it.copy(reporting = false) } }
+        val harness = harness(noIntent, headless = { credential })
+        harness.coordinator.onGeofenceLost()
+        assertEquals(0, harness.scheduler.reconciles)
+
+        val noLocation = harness(enrolledStore(), headless = { credential }, granted = false)
+        noLocation.coordinator.onGeofenceLost()
+        assertEquals(1, noLocation.scheduler.reconciles)
+        noLocation.coordinator.recoverGeofence(replace = false)
+        assertEquals(0, noLocation.geofence.replacements)
+    }
+
+    @Test
+    fun fenceLossCancelsPendingAwayAndRecoveryWaitsForANewTransition() = runTest {
+        val harness = harness()
+        harness.arm()
+        val lostId = checkNotNull(harness.geofence.requestId)
+        harness.coordinator.onPlace(AlarmPlace.Away, listOf(lostId))
+        val queued = CompletableDeferred<Unit>()
+        harness.coordinator.beforeSend = { queued.complete(Unit); awaitCancellation() }
+        val refresh = launch { harness.coordinator.refreshFromWorker() }
+        queued.await()
+
+        harness.coordinator.onGeofenceLost()
+        refresh.join()
+        assertNull(harness.store.read().lastPlace)
+        harness.coordinator.recoverGeofence(replace = true)
+        val recoveredId = checkNotNull(harness.geofence.requestId)
+        assertTrue(recoveredId != lostId)
+        harness.coordinator.onPlace(AlarmPlace.Away, listOf(lostId))
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertTrue(harness.requests.isEmpty())
+
+        harness.coordinator.beforeSend = {}
+        harness.coordinator.onPlace(AlarmPlace.Home, listOf(recoveredId))
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(listOf("""{"state":"home"}"""), harness.bodies())
+    }
+
+    @Test
+    fun workThatWakesBeforeTheBootReceiverCannotRefreshThePriorBootsAway() = runTest {
+        val store = enrolledStore(AlarmPlace.Away)
+        store.update { it.copy(fenceBoot = 7) }
+        val harness = harness(store, headless = { credential }, bootCount = { 8 })
+
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertNull(store.read().lastPlace)
+        assertEquals(8, store.read().fenceBoot)
+        assertEquals(1, harness.geofence.replacements)
+        assertTrue(harness.requests.isEmpty())
+        harness.coordinator.recoverGeofence(replace = false)
+        assertEquals(1, harness.geofence.replacements)
+
+        harness.coordinator.onPlace(AlarmPlace.Away, listOf(checkNotNull(harness.geofence.requestId)))
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(listOf("""{"state":"away"}"""), harness.bodies())
+    }
+
+    @Test
+    fun bootRecoveryRequiresTheIntentHomeDeviceGrantAndLocationGrants() = runTest {
+        val noIntent = enrolledStore(AlarmPlace.Away).apply { update { it.copy(reporting = false) } }
+        val noHome = enrolledStore(AlarmPlace.Away).apply { update { it.copy(home = null) } }
+        val cases = listOf(
+            harness(noIntent, headless = { credential }),
+            harness(noHome, headless = { credential }),
+            harness(enrolledStore()),
+            harness(enrolledStore(), headless = { credential }, granted = false),
+        )
+        for (harness in cases) {
+            harness.coordinator.recoverGeofence(replace = false)
+            assertEquals(0, harness.geofence.replacements)
+            assertTrue(harness.requests.isEmpty())
+        }
+    }
+
+    @Test
     fun aFailedGeofenceRegistrationIsRetriedByTheNextReconcile() = runTest {
         val harness = harness()
         harness.geofence.refuseNext = true
@@ -727,9 +924,11 @@ class HestiaAlarmPresenceTest {
         headless: suspend () -> AlarmReporterCredential? = { null },
         granted: Boolean = true,
         reporter: AlarmPresenceReporter? = null,
+        bootCount: () -> Int? = { null },
+        markExpired: suspend (AlarmReporterCredential) -> Unit = {},
     ): Harness {
         val scope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(testScheduler))
-        return Harness(scope, store, headless, granted, reporter)
+        return Harness(scope, store, headless, granted, reporter, bootCount, markExpired)
     }
 
     /** A store whose next write can be refused, like a Keystore or disk failure in [AlarmHomeVault]. */
@@ -771,6 +970,8 @@ class HestiaAlarmPresenceTest {
         headless: suspend () -> AlarmReporterCredential? = { null },
         granted: Boolean = true,
         reporter: AlarmPresenceReporter? = null,
+        bootCount: () -> Int? = { null },
+        markExpired: suspend (AlarmReporterCredential) -> Unit = {},
     ) {
         val requests = mutableListOf<HestiaRequest>()
         val statuses = ArrayDeque<Int>()
@@ -793,6 +994,8 @@ class HestiaAlarmPresenceTest {
             scope = scope,
             headlessCredential = headless,
             locationGranted = { granted },
+            bootCount = bootCount,
+            markCredentialExpired = markExpired,
         )
 
         fun arm() {
@@ -832,8 +1035,14 @@ class HestiaAlarmPresenceTest {
         var ensured = 0
         var cancelled = 0
         var delivered = 0
+        var reconciles = 0
         override fun ensure() { ensured++ }
         override fun cancel() { cancelled++ }
         override fun deliverSoon() { delivered++ }
+        var enqueue: suspend () -> Unit = {}
+        override suspend fun reconcileSoon() {
+            reconciles++
+            enqueue()
+        }
     }
 }

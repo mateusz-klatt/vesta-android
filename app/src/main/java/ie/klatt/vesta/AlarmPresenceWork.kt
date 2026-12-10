@@ -2,7 +2,6 @@ package ie.klatt.vesta
 
 import android.annotation.SuppressLint
 import android.content.Context
-import androidx.work.Configuration
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -14,14 +13,17 @@ import androidx.work.PeriodicWorkRequest
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.await
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 private val alarmNetwork: Constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
@@ -36,6 +38,10 @@ internal fun alarmDeliveryRequest(): OneTimeWorkRequest =
         .setConstraints(alarmNetwork)
         .build()
 
+/** Registering a geofence needs no network, so the reconcile after a lost fence runs without constraints. */
+internal fun alarmReconcileRequest(): OneTimeWorkRequest =
+    OneTimeWorkRequestBuilder<AlarmGeofenceReconcileWorker>().build()
+
 internal class WorkAlarmRefreshScheduler(private val context: Context) : AlarmRefreshScheduler {
     override fun ensure() {
         manager().enqueueUniquePeriodicWork(
@@ -48,22 +54,33 @@ internal class WorkAlarmRefreshScheduler(private val context: Context) : AlarmRe
     override fun cancel() {
         manager().cancelUniqueWork(UNIQUE_WORK)
         manager().cancelUniqueWork(DELIVERY_WORK)
+        manager().cancelUniqueWork(RECONCILE_WORK)
     }
 
     override fun deliverSoon() {
         manager().enqueueUniqueWork(DELIVERY_WORK, ExistingWorkPolicy.REPLACE, alarmDeliveryRequest())
     }
 
-    private fun manager(): WorkManager = try {
-        WorkManager.getInstance(context)
-    } catch (_: IllegalStateException) {
-        WorkManager.initialize(context, Configuration.Builder().build())
-        WorkManager.getInstance(context)
+    override suspend fun reconcileSoon() {
+        try {
+            // Well inside the time a broadcast may take, since a receiver stays alive for this.
+            withTimeoutOrNull(EnqueueTimeoutMillis) {
+                manager().enqueueUniqueWork(RECONCILE_WORK, ExistingWorkPolicy.REPLACE, alarmReconcileRequest()).await()
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // The periodic refresh reconciles instead.
+        }
     }
+
+    // The application is a Configuration.Provider, so this initializes WorkManager on demand.
+    private fun manager(): WorkManager = WorkManager.getInstance(context)
 
     private companion object {
         const val UNIQUE_WORK = "alarm-presence-refresh"
         const val DELIVERY_WORK = "alarm-presence-delivery"
+        const val RECONCILE_WORK = "alarm-geofence-reconcile"
     }
 }
 
@@ -77,6 +94,19 @@ class AlarmPresenceRefreshWorker(
         val settled = withContext(Dispatchers.Main.immediate) { host.alarm.refreshFromWorker() }
         // onAccess schedules another delivery when access returns, so a long-blocked place need not retry forever.
         return if (settled || runAttemptCount >= MaxDeliveryAttempts) Result.success() else Result.retry()
+    }
+}
+
+/** Re-registers a fence Play services dropped while the process was dead, if monitoring still holds. */
+class AlarmGeofenceReconcileWorker(
+    context: Context,
+    params: WorkerParameters,
+) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val host = applicationContext as? AlarmPresenceHost ?: return Result.success()
+        val readable = withContext(Dispatchers.Main.immediate) { host.alarm.recoverGeofence(replace = false) }
+        // A locked vault is retried with WorkManager's backoff, then left to the periodic refresh.
+        return if (readable || runAttemptCount >= MaxDeliveryAttempts) Result.success() else Result.retry()
     }
 }
 
@@ -103,3 +133,4 @@ internal class FusedAlarmLocator(private val context: Context) : AlarmLocator {
 }
 
 private const val MaxDeliveryAttempts = 8
+private const val EnqueueTimeoutMillis = 5_000L

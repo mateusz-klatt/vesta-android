@@ -88,6 +88,7 @@ class MainActivity : ComponentActivity() {
                             FileHestiaDevicePairingAttemptStore(context),
                             api,
                             presenceIntent = { presence?.reportingIntent == true },
+                            scheduleRevocations = { scheduleHestiaDeviceRevocations(context) },
                         )
                     },
                     alarmPresence = presence,

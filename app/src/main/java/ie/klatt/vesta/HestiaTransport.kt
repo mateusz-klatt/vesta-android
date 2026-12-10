@@ -84,6 +84,8 @@ internal class HttpsHestiaTransport(
         ) MaxBudgetResponseBytes else MaxResponseBytes
         val captureDenial = request.captureDeviceRevocationDenial && request.method == "POST" &&
             request.path == HestiaDeviceSelfRevokePath && request.query.isEmpty() && request.bearerToken != null
+        val capturePresenceDenial = request.method == "POST" && request.path == HestiaAlarmPresencePath &&
+            request.query.isEmpty() && request.bearerToken != null
         val captureReceiptReadError = request.bearerToken != null && request.contractVersion != null &&
             (request.method == "POST" && request.path == "/api/budget/receipts/list" ||
                 request.method == "GET" && request.path == "/api/budget/receipts/detail" ||
@@ -108,7 +110,7 @@ internal class HttpsHestiaTransport(
         // A logout's outcome is its status alone: its body is never read, so a 2xx that cannot be decoded is still done.
         val discardBody = request.method == "POST" && request.path == HestiaLogoutPath
         val capturedErrors = when {
-            captureDenial -> DeviceRevocationErrors
+            captureDenial || capturePresenceDenial -> DeviceRevocationErrors
             captureExchangeError -> DeviceExchangeErrors
             captureReceiptReadError -> ReceiptReadErrors
             captureReceiptDeleteError -> ReceiptDeleteErrors + HttpURLConnection.HTTP_UNAUTHORIZED

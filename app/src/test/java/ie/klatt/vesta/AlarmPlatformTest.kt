@@ -5,14 +5,17 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.ListenableWorker
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import androidx.work.impl.background.systemjob.SystemJobService
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.testing.WorkManagerTestInitHelper
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -42,6 +45,81 @@ class AlarmPlatformTest {
         assertTrue(manager.getWorkInfosForUniqueWork("alarm-presence-delivery").get().all { it.state.isFinished })
     }
 
+    /** These jobs have no constraint to hold them, so the default test executor would run them inside enqueue. */
+    private fun holdJobs() = WorkManagerTestInitHelper.initializeTestWorkManager(
+        app,
+        androidx.work.Configuration.Builder().setExecutor { /* Never runs the job. */ }.build(),
+    )
+
+    @Test
+    fun aLostFenceQueuesOneUnconstrainedReconcileThatSignOutCancels() {
+        holdJobs()
+        val scheduler = WorkAlarmRefreshScheduler(app)
+        runBlocking {
+            scheduler.reconcileSoon()
+            scheduler.reconcileSoon()
+        }
+        val manager = WorkManager.getInstance(app)
+        val reconciles = manager.getWorkInfosForUniqueWork("alarm-geofence-reconcile").get()
+        assertEquals(1, reconciles.count { !it.state.isFinished })
+        // Registering a fence needs no network, so it does not wait for one.
+        assertEquals(androidx.work.NetworkType.NOT_REQUIRED, alarmReconcileRequest().workSpec.constraints.requiredNetworkType)
+        scheduler.cancel()
+        assertTrue(manager.getWorkInfosForUniqueWork("alarm-geofence-reconcile").get().all { it.state == WorkInfo.State.CANCELLED })
+    }
+
+    @Test
+    fun reconcilingDeviceRevokesAddsNothingToAWorkerStillWaiting() = runBlocking {
+        val manager = WorkManager.getInstance(app)
+        // Held by a constraint the test never meets, as a worker backing off would be held by its delay.
+        val waiting = androidx.work.OneTimeWorkRequestBuilder<HestiaDeviceRevocationWorker>()
+            .setConstraints(
+                androidx.work.Constraints.Builder().setRequiredNetworkType(androidx.work.NetworkType.CONNECTED).build(),
+            )
+            .build()
+        manager.enqueueUniqueWork("hestia-device-revocations", androidx.work.ExistingWorkPolicy.KEEP, waiting).result.get()
+        scheduleHestiaDeviceRevocations(app)
+        val work = manager.getWorkInfosForUniqueWork("hestia-device-revocations").get().single()
+        assertEquals(waiting.id, work.id)
+    }
+
+    @Test
+    fun aRevokeNeedsNoValidatedInternetAndKeepsRetryingOften() {
+        val spec = hestiaDeviceRevocationRequest().workSpec
+        // A hestia on the local network is reachable while the internet is down.
+        assertEquals(androidx.work.NetworkType.NOT_REQUIRED, spec.constraints.requiredNetworkType)
+        assertEquals(androidx.work.BackoffPolicy.LINEAR, spec.backoffPolicy)
+    }
+
+    @Test
+    fun aStartWithoutAnActivitySchedulesTheRevokesLeftOnDisk() {
+        holdJobs()
+        // An entry that cannot be read yet still counts as owed.
+        assertTrue(java.io.File(app.noBackupFilesDir, "hestia-device-revocations.v1/0.revoke").mkdirs())
+        app.onCreate()
+        val manager = WorkManager.getInstance(app)
+        fun queued() = manager.getWorkInfosForUniqueWork("hestia-device-revocations").get().size
+        var rounds = 0
+        while (queued() == 0 && rounds++ < 500) Thread.sleep(10)
+        assertTrue(queued() > 0)
+    }
+
+    @Test
+    fun theRevokeWorkerSucceedsOnAnEmptyQueueAndRetriesAnUnreadableOne() {
+        fun run() = runBlocking { TestListenableWorkerBuilder<HestiaDeviceRevocationWorker>(app).build().doWork() }
+        assertEquals(ListenableWorker.Result.success(), run())
+        val entry = java.io.File(app.noBackupFilesDir, "hestia-device-revocations.v1/0.revoke")
+        assertTrue(entry.mkdirs())
+        assertEquals(ListenableWorker.Result.retry(), run())
+    }
+
+    @Test
+    fun theReconcileWorkerSucceedsWithoutAnEnrollment() {
+        val worker = TestListenableWorkerBuilder<AlarmGeofenceReconcileWorker>(app).build()
+        assertEquals(ListenableWorker.Result.success(), runBlocking { worker.doWork() })
+        assertEquals(AlarmEnrollment(), AlarmHomeVault.open(app).read())
+    }
+
     @Test
     fun theWorkerRunsTheRefreshAndSucceedsWithoutAnEnrollment() {
         val worker = TestListenableWorkerBuilder<AlarmPresenceRefreshWorker>(app).build()
@@ -57,5 +135,22 @@ class AlarmPlatformTest {
         geofence.clear()
         app.alarm.onPlace(AlarmPlace.Home)
         assertEquals(AlarmEnrollment(), AlarmHomeVault.open(app).read())
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [37], application = VestaApplication::class)
+class AlarmColdWorkManagerTest {
+    @Test
+    fun theSystemJobServiceInitializesWorkManagerInAColdProcess() {
+        val app = ApplicationProvider.getApplicationContext<VestaApplication>()
+        assertFalse(WorkManager.isInitialized())
+        val service = Robolectric.buildService(SystemJobService::class.java).create()
+        try {
+            assertTrue(WorkManager.isInitialized())
+            assertTrue(WorkManager.getInstance(app).getWorkInfosForUniqueWork("alarm-presence-refresh").get().isEmpty())
+        } finally {
+            service.destroy()
+        }
     }
 }
