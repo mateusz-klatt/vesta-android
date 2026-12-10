@@ -157,7 +157,7 @@ internal class HestiaDevicePairingController(
             HestiaDeviceCredentialRead.Corrupt -> {
                 val held = departing?.takeIf { it.needsPresenceRevocation }
                 if (held != null && !queueDurableRevoke(held)) return false
-                return store.discardCorrupt() && resumeRevocations()
+                return store.discardCorrupt() && (held != null || resumeRevocations())
             }
             HestiaDeviceCredentialRead.Unavailable -> return false
         }
