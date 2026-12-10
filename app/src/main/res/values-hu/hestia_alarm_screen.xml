@@ -45,5 +45,5 @@
     <string name="hestia_alarm_notifications_failed">Nem sikerült bekapcsolni a riasztási értesítéseket. Próbáld újra.</string>
     <string name="hestia_alarm_notifications_unavailable">A riasztási értesítések nem érhetők el ezen a szerveren.</string>
     <string name="hestia_alarm_channel_name">Riasztás</string>
-    <string name="hestia_alarm_notification_text">Riasztás: mozgás otthon</string>
+    <string name="hestia_alarm_notification_text">Riasztás: tevékenység otthon</string>
 </resources>

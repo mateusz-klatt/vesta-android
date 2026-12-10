@@ -67,7 +67,7 @@ class HestiaHomeTopBarTest {
 
         for (label in iosOrder) compose.onNodeWithContentDescription(label).performClick()
 
-        assertEquals(HomeAction.entries - HomeAction.PairDevice, clicked)
+        assertEquals(HomeAction.entries - HomeAction.PairDevice - HomeAction.Alarm, clicked)
     }
 
     @Test

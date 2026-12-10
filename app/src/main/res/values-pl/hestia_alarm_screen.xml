@@ -22,7 +22,7 @@
     <string name="hestia_alarm_event_motion">Wykryto ruch</string>
     <string name="hestia_alarm_event_other">Aktywność czujnika</string>
     <string name="hestia_alarm_event_pending">Trwa odliczanie czasu na wejście</string>
-    <string name="hestia_alarm_event_fired">Alarm wyzwolony</string>
+    <string name="hestia_alarm_event_fired">Alarm się uruchomił</string>
     <string name="hestia_alarm_event_cancelled">Anulowano</string>
     <string name="hestia_alarm_event_acknowledged">Potwierdzono</string>
     <string name="hestia_alarm_ack">Potwierdź</string>

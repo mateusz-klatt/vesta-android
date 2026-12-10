@@ -37,3 +37,7 @@ python3 scripts/hestia_contract.py "$schema" --revision "$revision" \
 Omit `--check` to regenerate the subset when adopting a reviewed Hestia revision. CI runs the same check against the exact upstream commits recorded in the subset. Compatibility with a newer server needs separate tests against the contract of each platform's last published client. Android 0.1.0 is an offline OCR pilot. Its released API baseline starts with the first published networked client.
 
 Home and away for the away alarm are described in [PRIVACY.md](PRIVACY.md). The phone stores the home coordinate locally and reports only `home` or `away`.
+
+## Alarm push (FCM)
+
+Alarm notifications use Firebase Cloud Messaging (project `vesta-push`). The client configuration file, `app/google-services.json`, is gitignored and must never be committed. When it is present, the build reads the Android client for `ie.klatt.vesta` from it into `BuildConfig` and the app starts Firebase itself. No google-services Gradle plugin is used. Without the file, CI, SonarCloud and fresh checkouts still build, and the app hides the Alarm notifications toggle.

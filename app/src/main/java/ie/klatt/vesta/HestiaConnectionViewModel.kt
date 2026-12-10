@@ -86,8 +86,8 @@ internal class HestiaConnectionViewModel(
     requestScope: CoroutineScope? = null,
     private val installationSessions: HestiaInstallationSessionStore? = null,
     val alarmPresence: AlarmPresenceCoordinator? = null,
-    pairingFactory: ((CoroutineScope, HestiaDeviceExchangeApi) -> HestiaDevicePairingController)? = null,
     val alarmPush: AlarmPushCoordinator? = null,
+    pairingFactory: ((CoroutineScope, HestiaDeviceExchangeApi) -> HestiaDevicePairingController)? = null,
 ) : ViewModel() {
     private val requests = requestScope ?: viewModelScope
     private val state = MutableStateFlow(HestiaConnectionUi())
@@ -1276,7 +1276,10 @@ internal class HestiaConnectionViewModel(
 
     private fun logOutRemotely(previous: HestiaSession?) {
         if (previous == null) return
+        val cleanup = pushCleanup
         requests.launch {
+            // The push registration is deleted with this bearer before it is revoked.
+            cleanup?.let { withTimeoutOrNull(PushCleanupMillis) { it.join() } }
             forgetInstallation(previous)
             revokeInstallation(previous)
         }

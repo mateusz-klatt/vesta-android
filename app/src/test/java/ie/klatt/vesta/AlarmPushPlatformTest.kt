@@ -1,0 +1,119 @@
+package ie.klatt.vesta
+
+import android.Manifest
+import android.app.Application
+import android.app.NotificationManager
+import android.content.Intent
+import android.os.Bundle
+import androidx.test.core.app.ApplicationProvider
+import com.google.firebase.FirebaseApp
+import com.google.firebase.messaging.RemoteMessage
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [37], qualifiers = "en-rUS")
+class AlarmPushPlatformTest {
+    private val context: Application = ApplicationProvider.getApplicationContext()
+    private val notifications get() = context.getSystemService(NotificationManager::class.java)
+
+    @After
+    fun tearDown() {
+        FirebaseApp.getApps(context).forEach { it.delete() }
+    }
+
+    @Test
+    fun preferencesPersistAndTheInstallIdIsStable() {
+        val first = SharedAlarmPushPreferences(context)
+        first.enabled = true
+        first.account = "account-key"
+        first.registeredFingerprint = "fingerprint"
+        val id = first.installId
+        val again = SharedAlarmPushPreferences(context)
+        assertTrue(again.enabled)
+        assertEquals("account-key", again.account)
+        assertEquals("fingerprint", again.registeredFingerprint)
+        assertEquals(id, again.installId)
+        again.account = null
+        assertNull(SharedAlarmPushPreferences(context).account)
+    }
+
+    @Test
+    fun theAlarmChannelIsHighImportance() {
+        ensureAlarmNotificationChannel(context)
+        val channel = checkNotNull(notifications.getNotificationChannel(AlarmNotificationChannel))
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, channel.importance)
+        assertEquals("Alarm", channel.name)
+    }
+
+    @Test
+    fun aNotificationNeedsThePermissionAndItsTapOpensTheAlarm() {
+        shadowOf(context).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        assertFalse(showAlarmNotification(context, "Hestia", "Alarm: activity at home"))
+        assertTrue(shadowOf(notifications).allNotifications.isEmpty())
+
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        assertTrue(showAlarmNotification(context, null, " "))
+        val posted = shadowOf(notifications).allNotifications.single()
+        assertEquals(AlarmNotificationChannel, posted.channelId)
+        assertEquals("Vesta", posted.extras.getString("android.title"))
+        assertEquals("Alarm: activity at home", posted.extras.getString("android.text"))
+        val tap = shadowOf(posted.contentIntent).savedIntent
+        assertEquals(AlarmOpenAction, tap.action)
+        assertTrue(isAlarmNotificationLaunch(tap.action, emptySet()))
+        assertEquals(AlarmOpenAction, alarmOpenIntent(context).action)
+    }
+
+    @Test
+    fun aForegroundPushShowsHestiasCopy() {
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val service = Robolectric.buildService(VestaMessagingService::class.java).create().get()
+        val extras = Bundle().apply {
+            putString("gcm.notification.title", "Hestia")
+            putString("gcm.notification.body", "Alarm: activity at home")
+        }
+        service.onMessageReceived(RemoteMessage(extras))
+        val posted = shadowOf(notifications).allNotifications.single()
+        assertEquals("Hestia", posted.extras.getString("android.title"))
+        // Without a session nothing is posted to hestia for a new token.
+        service.onNewToken("fixture-fcm-token")
+    }
+
+    @Test
+    fun withoutConfigurationFcmIsUnavailable() = runBlocking {
+        // A local build with app/google-services.json started Firebase in VestaApplication.
+        FirebaseApp.getApps(context).forEach { it.delete() }
+        assertFalse(initializeAlarmFirebase(context, null))
+        val messaging = FirebaseAlarmPushMessaging(context)
+        assertFalse(messaging.available)
+        assertNull(messaging.token())
+        messaging.deleteToken()
+    }
+
+    @Test
+    fun configurationInitializesFirebaseOnce() {
+        FirebaseApp.getApps(context).forEach { it.delete() }
+        val options = checkNotNull(AlarmFcmOptions.of("fixture-project", "1:123456789:android:abcdef", "fixture-key", "123456789"))
+        assertTrue(initializeAlarmFirebase(context, options))
+        assertTrue(initializeAlarmFirebase(context, null))
+        assertTrue(FirebaseAlarmPushMessaging(context).available)
+        assertNotNull(FirebaseApp.getInstance())
+    }
+
+    @Test
+    fun anFcmTapIsRecognisedFromItsExtras() {
+        val tap = Intent(Intent.ACTION_MAIN).putExtra("google.message_id", "0:1")
+        assertTrue(isAlarmNotificationLaunch(tap.action, tap.extras?.keySet().orEmpty()))
+    }
+}
