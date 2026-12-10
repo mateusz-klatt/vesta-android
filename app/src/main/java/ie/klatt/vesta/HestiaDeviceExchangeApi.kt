@@ -48,6 +48,10 @@ internal class HestiaDeviceAuthorization private constructor(
     internal val exchangeContract: String?,
     /** Installation grant for away-alarm reports. Absent on an older server, which hides the section. */
     internal val canReportPresence: Boolean,
+    /** `alarm.view` with `system.manage_users`, as hestia requires for the alarm routes. Absent on an older server. */
+    internal val canViewAlarm: Boolean = false,
+    /** `alarm.control` on top of [canViewAlarm]. */
+    internal val canControlAlarm: Boolean = false,
 ) {
     val canAddReceipt: Boolean get() = ReceiptAdd in ownReceiptGrants || ReceiptAdd in delegatedReceiptGrants
 
@@ -160,8 +164,9 @@ internal class HestiaDeviceAuthorization private constructor(
             val delegatedPermissions = delegated?.requireStringSet("permissions").orEmpty()
             val delegatedBudgetPermissions = delegatedBudget?.requireStringSet("permissions").orEmpty()
             val delegatedBudgetCanUseReceipts = delegatedBudget?.requireBoolean("can_use_receipts") == true
-            val canReportPresence = capabilities["installation_permissions"].stringSet()
-                ?.contains(HestiaPresenceReportPermission) == true
+            val installation = capabilities["installation_permissions"].stringSet().orEmpty()
+            val canReportPresence = HestiaPresenceReportPermission in installation
+            val canViewAlarm = installation.containsAll(setOf(HestiaAlarmViewPermission, HestiaManageUsersPermission))
             val ownReceiptGrants = if (own?.requireBoolean("can_use_receipts") == true) {
                 ownPermissions.intersect(ReceiptPermissionNames)
             } else {
@@ -189,6 +194,8 @@ internal class HestiaDeviceAuthorization private constructor(
                 budgetDelegatedRead = budgetDelegatedRead,
                 exchangeContract = exchangeContract,
                 canReportPresence = canReportPresence,
+                canViewAlarm = canViewAlarm,
+                canControlAlarm = canViewAlarm && HestiaAlarmControlPermission in installation,
             )
         }
     }

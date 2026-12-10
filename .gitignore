@@ -8,3 +8,6 @@ captures/
 local.properties
 *.jks
 *.keystore
+# FCM client config (vesta-push). Never commit it; builds without it disable alarm push.
+app/google-services.json
+google-services.json

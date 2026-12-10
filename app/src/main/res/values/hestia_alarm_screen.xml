@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_title">Alarm</string>
+    <string name="hestia_alarm_status_heading">Status</string>
+    <string name="hestia_alarm_mode_heading">Mode</string>
+    <string name="hestia_alarm_mode_auto">Automatic</string>
+    <string name="hestia_alarm_mode_armed">Armed</string>
+    <string name="hestia_alarm_mode_disarmed">Disarmed</string>
+    <string name="hestia_alarm_mode_unknown">Unknown mode</string>
+    <string name="hestia_alarm_armed_now">The alarm is armed</string>
+    <string name="hestia_alarm_disarmed_now">The alarm is not armed</string>
+    <string name="hestia_alarm_household_empty">Everyone is away</string>
+    <string name="hestia_alarm_household_occupied">Someone is home</string>
+    <string name="hestia_alarm_household_unknown">It’s not known whether anyone is home</string>
+    <string name="hestia_alarm_member_home">%1$s: home</string>
+    <string name="hestia_alarm_member_away">%1$s: away</string>
+    <string name="hestia_alarm_member_unknown">%1$s: unknown</string>
+    <string name="hestia_alarm_events_heading">Events</string>
+    <string name="hestia_alarm_events_empty">No alarm events</string>
+    <string name="hestia_alarm_event_door">Door opened</string>
+    <string name="hestia_alarm_event_motion">Motion detected</string>
+    <string name="hestia_alarm_event_other">Sensor activity</string>
+    <string name="hestia_alarm_event_pending">Waiting for the entry delay</string>
+    <string name="hestia_alarm_event_fired">Alarm triggered</string>
+    <string name="hestia_alarm_event_cancelled">Cancelled</string>
+    <string name="hestia_alarm_event_acknowledged">Acknowledged</string>
+    <string name="hestia_alarm_ack">Acknowledge</string>
+    <string name="hestia_alarm_read_only">You can view the alarm but not change it.</string>
+    <string name="hestia_alarm_load_failed">Couldn’t load the alarm. Try again.</string>
+    <string name="hestia_alarm_retry">Try again</string>
+    <string name="hestia_alarm_change_failed">Couldn’t update the alarm. Try again.</string>
+    <string name="hestia_alarm_rate_limited">Too many changes. Try again in a moment.</string>
+    <string name="hestia_alarm_notifications">Alarm notifications</string>
+    <string name="hestia_alarm_notifications_summary">Get a notification on this phone when the alarm goes off.</string>
+    <string name="hestia_alarm_notifications_denied">Notifications are off for Vesta. Turn them on in system settings.</string>
+    <string name="hestia_alarm_notifications_settings">Notification settings</string>
+    <string name="hestia_alarm_notifications_failed">Couldn’t turn on alarm notifications. Try again.</string>
+    <string name="hestia_alarm_channel_name">Alarm</string>
+    <string name="hestia_alarm_notification_text">Alarm: activity at home</string>
+</resources>

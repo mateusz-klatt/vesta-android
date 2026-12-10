@@ -17,14 +17,31 @@ internal fun interface HestiaEventSource {
     fun updates(origin: HestiaOrigin, bearerToken: String?): Flow<Unit>
 }
 
+/** `alarm` live events from `/api/events`, negotiated with [HestiaAlarmEventsContract]. */
+internal fun interface HestiaAlarmEventSource {
+    /** Emits once when the stream connects and again for each `alarm` frame. */
+    fun alarms(origin: HestiaOrigin, bearerToken: String): Flow<Unit>
+}
+
 internal class HttpsHestiaEventSource(
     private val callFactory: Call.Factory = streamClient,
-) : HestiaEventSource {
-    override fun updates(origin: HestiaOrigin, bearerToken: String?): Flow<Unit> = callbackFlow {
+) : HestiaEventSource, HestiaAlarmEventSource {
+    override fun updates(origin: HestiaOrigin, bearerToken: String?): Flow<Unit> = stream(origin, bearerToken, null) { true }
+
+    override fun alarms(origin: HestiaOrigin, bearerToken: String): Flow<Unit> =
+        stream(origin, bearerToken, HestiaAlarmEventsContract, ::isAlarmLiveEvent)
+
+    private fun stream(
+        origin: HestiaOrigin,
+        bearerToken: String?,
+        contractVersion: String?,
+        accept: (String) -> Boolean,
+    ): Flow<Unit> = callbackFlow {
         val request = Request.Builder()
             .url(origin.url("/api/events"))
             .header("Accept", "text/event-stream")
         bearerToken?.let { request.header("Authorization", "Bearer $it") }
+        contractVersion?.let { request.header("X-Hestia-Contract-Version", it) }
         val call = callFactory.newCall(request.build())
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
@@ -38,8 +55,9 @@ internal class HttpsHestiaEventSource(
                         // The live connection queues events while the consumer reads discovery.
                         trySend(Unit)
                         val frames = HestiaEventFrames(it.body.byteStream())
-                        while (frames.nextData() != null) {
-                            if (trySend(Unit).isClosed) break
+                        while (true) {
+                            val data = frames.nextData() ?: break
+                            if (accept(data) && trySend(Unit).isClosed) break
                         }
                     }
                     close()
