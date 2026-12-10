@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hestia_alarm_title">Συναγερμός</string>
-    <string name="hestia_alarm_status_heading">Κατάσταση</string>
     <string name="hestia_alarm_mode_heading">Λειτουργία</string>
     <string name="hestia_alarm_mode_auto">Αυτόματη</string>
     <string name="hestia_alarm_mode_armed">Οπλισμένος</string>
@@ -11,24 +10,26 @@
     <string name="hestia_alarm_disarmed_now">Ο συναγερμός δεν είναι οπλισμένος</string>
     <string name="hestia_alarm_household_empty">Όλοι λείπουν</string>
     <string name="hestia_alarm_household_occupied">Κάποιος είναι στο σπίτι</string>
-    <string name="hestia_alarm_household_unknown">Δεν είναι γνωστό αν είναι κάποιος στο σπίτι</string>
-    <string name="hestia_alarm_member_home">%1$s: στο σπίτι</string>
-    <string name="hestia_alarm_member_away">%1$s: εκτός</string>
-    <string name="hestia_alarm_member_unknown">%1$s: άγνωστο</string>
+    <string name="hestia_alarm_household_unknown">Δεν είναι γνωστή η παρουσία όλων</string>
+    <string name="hestia_alarm_household_heading">Νοικοκυριό</string>
+    <string name="hestia_alarm_presence_home">Στο σπίτι</string>
+    <string name="hestia_alarm_presence_away">Εκτός</string>
+    <string name="hestia_alarm_presence_unknown">Άγνωστο</string>
     <string name="hestia_alarm_events_heading">Συμβάντα</string>
     <string name="hestia_alarm_events_empty">Δεν υπάρχουν συμβάντα συναγερμού</string>
-    <string name="hestia_alarm_events_more">Εμφάνιση περισσότερων</string>
+    <string name="hestia_alarm_events_more">Φόρτωση περισσότερων</string>
     <string name="hestia_alarm_event_door">Άνοιξε πόρτα</string>
     <string name="hestia_alarm_event_motion">Εντοπίστηκε κίνηση</string>
-    <string name="hestia_alarm_event_other">Δραστηριότητα αισθητήρα</string>
-    <string name="hestia_alarm_event_pending">Σε αναμονή καθυστέρησης εισόδου</string>
+    <string name="hestia_alarm_event_other">Ενεργοποιήθηκε αισθητήρας</string>
+    <string name="hestia_alarm_event_pending">Σε εκκρεμότητα</string>
     <string name="hestia_alarm_event_fired">Ο συναγερμός ενεργοποιήθηκε</string>
+    <string name="hestia_alarm_event_unknown">Άγνωστο</string>
     <string name="hestia_alarm_event_cancelled">Ακυρώθηκε</string>
     <string name="hestia_alarm_event_acknowledged">Επιβεβαιώθηκε</string>
     <string name="hestia_alarm_ack">Επιβεβαίωση</string>
     <string name="hestia_alarm_read_only">Μπορείτε να δείτε τον συναγερμό, αλλά όχι να τον αλλάξετε.</string>
-    <string name="hestia_alarm_confirm_arm">Όπλιση του συναγερμού τώρα;</string>
-    <string name="hestia_alarm_confirm_disarm">Αφόπλιση του συναγερμού τώρα;</string>
+    <string name="hestia_alarm_confirm_arm">Όπλιση του συναγερμού;</string>
+    <string name="hestia_alarm_confirm_disarm">Αφόπλιση του συναγερμού;</string>
     <string name="hestia_alarm_arm">Όπλιση</string>
     <string name="hestia_alarm_disarm">Αφόπλιση</string>
     <string name="hestia_alarm_cancel">Ακύρωση</string>
@@ -39,7 +40,6 @@
     <string name="hestia_alarm_unavailable">Ο συναγερμός δεν είναι διαθέσιμος σε αυτόν τον διακομιστή.</string>
     <string name="hestia_alarm_retry">Δοκιμάστε ξανά</string>
     <string name="hestia_alarm_notifications">Ειδοποιήσεις συναγερμού</string>
-    <string name="hestia_alarm_notifications_summary">Λάβετε ειδοποίηση σε αυτό το τηλέφωνο όταν χτυπήσει ο συναγερμός.</string>
     <string name="hestia_alarm_notifications_denied">Για να λαμβάνετε ειδοποιήσεις συναγερμού, επιτρέψτε τις ειδοποιήσεις για το Vesta στις Ρυθμίσεις Android.</string>
     <string name="hestia_alarm_notifications_settings">Ρυθμίσεις ειδοποιήσεων</string>
     <string name="hestia_alarm_notifications_failed">Δεν ήταν δυνατή η ενεργοποίηση των ειδοποιήσεων συναγερμού. Δοκιμάστε ξανά.</string>

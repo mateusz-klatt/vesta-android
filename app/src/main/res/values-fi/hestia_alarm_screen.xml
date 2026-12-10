@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hestia_alarm_title">Hälytys</string>
-    <string name="hestia_alarm_status_heading">Tila</string>
     <string name="hestia_alarm_mode_heading">Toimintatila</string>
     <string name="hestia_alarm_mode_auto">Automaattinen</string>
     <string name="hestia_alarm_mode_armed">Päällä</string>
@@ -11,24 +10,26 @@
     <string name="hestia_alarm_disarmed_now">Hälytys ei ole päällä</string>
     <string name="hestia_alarm_household_empty">Kaikki ovat poissa</string>
     <string name="hestia_alarm_household_occupied">Joku on kotona</string>
-    <string name="hestia_alarm_household_unknown">Ei tiedetä, onko kukaan kotona</string>
-    <string name="hestia_alarm_member_home">%1$s: kotona</string>
-    <string name="hestia_alarm_member_away">%1$s: poissa</string>
-    <string name="hestia_alarm_member_unknown">%1$s: tuntematon</string>
+    <string name="hestia_alarm_household_unknown">Kaikkien läsnäoloa ei tiedetä</string>
+    <string name="hestia_alarm_household_heading">Kotitalous</string>
+    <string name="hestia_alarm_presence_home">Kotona</string>
+    <string name="hestia_alarm_presence_away">Poissa</string>
+    <string name="hestia_alarm_presence_unknown">Tuntematon</string>
     <string name="hestia_alarm_events_heading">Tapahtumat</string>
     <string name="hestia_alarm_events_empty">Ei hälytystapahtumia</string>
-    <string name="hestia_alarm_events_more">Näytä lisää</string>
+    <string name="hestia_alarm_events_more">Lataa lisää</string>
     <string name="hestia_alarm_event_door">Ovi avattu</string>
     <string name="hestia_alarm_event_motion">Liikettä havaittu</string>
-    <string name="hestia_alarm_event_other">Anturin toimintaa</string>
-    <string name="hestia_alarm_event_pending">Sisääntuloviive käynnissä</string>
+    <string name="hestia_alarm_event_other">Anturi lauennut</string>
+    <string name="hestia_alarm_event_pending">Odottaa</string>
     <string name="hestia_alarm_event_fired">Hälytys lauennut</string>
+    <string name="hestia_alarm_event_unknown">Tuntematon</string>
     <string name="hestia_alarm_event_cancelled">Peruttu</string>
     <string name="hestia_alarm_event_acknowledged">Kuitattu</string>
     <string name="hestia_alarm_ack">Kuittaa</string>
     <string name="hestia_alarm_read_only">Voit katsoa hälytystä, mutta et muuttaa sitä.</string>
-    <string name="hestia_alarm_confirm_arm">Kytketäänkö hälytys päälle nyt?</string>
-    <string name="hestia_alarm_confirm_disarm">Kytketäänkö hälytys pois nyt?</string>
+    <string name="hestia_alarm_confirm_arm">Kytketäänkö hälytys päälle?</string>
+    <string name="hestia_alarm_confirm_disarm">Kytketäänkö hälytys pois?</string>
     <string name="hestia_alarm_arm">Kytke päälle</string>
     <string name="hestia_alarm_disarm">Kytke pois</string>
     <string name="hestia_alarm_cancel">Peruuta</string>
@@ -39,7 +40,6 @@
     <string name="hestia_alarm_unavailable">Hälytys ei ole käytettävissä tällä palvelimella.</string>
     <string name="hestia_alarm_retry">Yritä uudelleen</string>
     <string name="hestia_alarm_notifications">Hälytysilmoitukset</string>
-    <string name="hestia_alarm_notifications_summary">Saat ilmoituksen tähän puhelimeen, kun hälytys laukeaa.</string>
     <string name="hestia_alarm_notifications_denied">Jotta saat hälytysilmoituksia, salli Vestan ilmoitukset Androidin asetuksissa.</string>
     <string name="hestia_alarm_notifications_settings">Ilmoitusasetukset</string>
     <string name="hestia_alarm_notifications_failed">Hälytysilmoitusten ottaminen käyttöön epäonnistui. Yritä uudelleen.</string>

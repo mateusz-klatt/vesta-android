@@ -80,8 +80,9 @@ class AlarmPushPlatformTest {
         shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val service = Robolectric.buildService(VestaMessagingService::class.java).create().get()
         val extras = Bundle().apply {
-            putString("gcm.notification.title", "Hestia")
-            putString("gcm.notification.body", "Alarm: activity at home")
+            putString("gcm.n.e", "1")
+            putString("gcm.n.title", "Hestia")
+            putString("gcm.n.body", "Alarm: activity at home")
         }
         service.onMessageReceived(RemoteMessage(extras))
         val posted = shadowOf(notifications).allNotifications.single()

@@ -65,7 +65,9 @@ class HestiaAlarmNavigationTest {
         compose.onNodeWithContentDescription("Alarm").performClick()
         awaitText("The alarm is not armed")
         compose.onNodeWithText("Someone is home").assertIsDisplayed()
-        compose.onNodeWithText("fixture-manager: home").assertIsDisplayed()
+        compose.onNodeWithText("Household").assertIsDisplayed()
+        compose.onNodeWithText("At home").assertIsDisplayed()
+        compose.onNodeWithText("Alarm raised", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Door opened").assertIsDisplayed()
         compose.onNodeWithText("Acknowledge").performClick()
         awaitText("Acknowledged", substring = true)
@@ -93,7 +95,7 @@ class HestiaAlarmNavigationTest {
         awaitText("You can view the alarm but not change it.")
         compose.onNodeWithText("Acknowledge").assertDoesNotExist()
         compose.onNodeWithText("Armed").performClick()
-        compose.onNodeWithText("Arm the alarm now?").assertDoesNotExist()
+        compose.onNodeWithText("Arm the alarm?").assertDoesNotExist()
         compose.runOnIdle { assertEquals(0, requests.count { it.path == HestiaAlarmModePath }) }
     }
 
@@ -104,7 +106,7 @@ class HestiaAlarmNavigationTest {
         awaitAction("Settings")
         compose.onNodeWithContentDescription("Alarm").assertDoesNotExist()
         compose.runOnIdle { viewModel.openAlarmFromNotification() }
-        compose.onNodeWithText("Status").assertDoesNotExist()
+        compose.onNodeWithText("Mode").assertDoesNotExist()
         compose.onNodeWithContentDescription("Settings").performClick()
         compose.onNodeWithText("Alarm notifications").assertDoesNotExist()
         compose.runOnIdle { assertTrue(requests.none { it.path.startsWith("/api/alarm/") }) }

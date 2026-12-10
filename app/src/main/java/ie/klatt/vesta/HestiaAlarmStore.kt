@@ -262,7 +262,10 @@ internal class HestiaAlarmStore(
                     events = page.value.events,
                     nextCursor = page.value.nextCursor,
                     isLoading = false,
-                    failure = now.failure.takeUnless { it == HestiaAlarmFailure.Load || it == HestiaAlarmFailure.Unavailable },
+                    failure = now.failure.takeUnless {
+                        it == HestiaAlarmFailure.Load || it == HestiaAlarmFailure.Unavailable ||
+                            it == HestiaAlarmFailure.RateLimited
+                    },
                 )
             } else {
                 now.copy(isLoading = false, failure = HestiaAlarmFailure.Unavailable)

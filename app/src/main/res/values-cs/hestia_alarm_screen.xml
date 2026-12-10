@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hestia_alarm_title">Alarm</string>
-    <string name="hestia_alarm_status_heading">Stav</string>
     <string name="hestia_alarm_mode_heading">Režim</string>
     <string name="hestia_alarm_mode_auto">Automatický</string>
     <string name="hestia_alarm_mode_armed">Zapnutý</string>
@@ -11,24 +10,26 @@
     <string name="hestia_alarm_disarmed_now">Alarm není zapnutý</string>
     <string name="hestia_alarm_household_empty">Všichni jsou pryč</string>
     <string name="hestia_alarm_household_occupied">Někdo je doma</string>
-    <string name="hestia_alarm_household_unknown">Není známo, zda je někdo doma</string>
-    <string name="hestia_alarm_member_home">%1$s: doma</string>
-    <string name="hestia_alarm_member_away">%1$s: pryč</string>
-    <string name="hestia_alarm_member_unknown">%1$s: neznámé</string>
+    <string name="hestia_alarm_household_unknown">Není známo, kde jsou všichni</string>
+    <string name="hestia_alarm_household_heading">Domácnost</string>
+    <string name="hestia_alarm_presence_home">Doma</string>
+    <string name="hestia_alarm_presence_away">Pryč</string>
+    <string name="hestia_alarm_presence_unknown">Neznámé</string>
     <string name="hestia_alarm_events_heading">Události</string>
     <string name="hestia_alarm_events_empty">Žádné události alarmu</string>
-    <string name="hestia_alarm_events_more">Zobrazit další</string>
+    <string name="hestia_alarm_events_more">Načíst další</string>
     <string name="hestia_alarm_event_door">Dveře otevřeny</string>
     <string name="hestia_alarm_event_motion">Zjištěn pohyb</string>
-    <string name="hestia_alarm_event_other">Aktivita senzoru</string>
-    <string name="hestia_alarm_event_pending">Běží příchodové zpoždění</string>
+    <string name="hestia_alarm_event_other">Senzor aktivován</string>
+    <string name="hestia_alarm_event_pending">Čeká</string>
     <string name="hestia_alarm_event_fired">Alarm spuštěn</string>
+    <string name="hestia_alarm_event_unknown">Neznámé</string>
     <string name="hestia_alarm_event_cancelled">Zrušeno</string>
     <string name="hestia_alarm_event_acknowledged">Potvrzeno</string>
     <string name="hestia_alarm_ack">Potvrdit</string>
     <string name="hestia_alarm_read_only">Alarm můžete zobrazit, ale ne měnit.</string>
-    <string name="hestia_alarm_confirm_arm">Zapnout alarm teď?</string>
-    <string name="hestia_alarm_confirm_disarm">Vypnout alarm teď?</string>
+    <string name="hestia_alarm_confirm_arm">Zapnout alarm?</string>
+    <string name="hestia_alarm_confirm_disarm">Vypnout alarm?</string>
     <string name="hestia_alarm_arm">Zapnout</string>
     <string name="hestia_alarm_disarm">Vypnout</string>
     <string name="hestia_alarm_cancel">Zrušit</string>
@@ -39,7 +40,6 @@
     <string name="hestia_alarm_unavailable">Alarm není na tomto serveru dostupný.</string>
     <string name="hestia_alarm_retry">Zkusit znovu</string>
     <string name="hestia_alarm_notifications">Oznámení alarmu</string>
-    <string name="hestia_alarm_notifications_summary">Dostávejte na tento telefon oznámení, když se spustí alarm.</string>
     <string name="hestia_alarm_notifications_denied">Chcete-li dostávat oznámení alarmu, povolte oznámení pro Vesta v Nastavení Androidu.</string>
     <string name="hestia_alarm_notifications_settings">Nastavení oznámení</string>
     <string name="hestia_alarm_notifications_failed">Oznámení alarmu se nepodařilo zapnout. Zkuste to znovu.</string>

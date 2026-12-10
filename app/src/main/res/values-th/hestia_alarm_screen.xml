@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hestia_alarm_title">สัญญาณเตือน</string>
-    <string name="hestia_alarm_status_heading">สถานะ</string>
     <string name="hestia_alarm_mode_heading">โหมด</string>
     <string name="hestia_alarm_mode_auto">อัตโนมัติ</string>
     <string name="hestia_alarm_mode_armed">เปิดระบบแล้ว</string>
@@ -11,24 +10,26 @@
     <string name="hestia_alarm_disarmed_now">สัญญาณเตือนไม่ได้เปิดระบบ</string>
     <string name="hestia_alarm_household_empty">ทุกคนไม่อยู่บ้าน</string>
     <string name="hestia_alarm_household_occupied">มีคนอยู่บ้าน</string>
-    <string name="hestia_alarm_household_unknown">ไม่ทราบว่ามีใครอยู่บ้านหรือไม่</string>
-    <string name="hestia_alarm_member_home">%1$s: อยู่บ้าน</string>
-    <string name="hestia_alarm_member_away">%1$s: ไม่อยู่</string>
-    <string name="hestia_alarm_member_unknown">%1$s: ไม่ทราบ</string>
+    <string name="hestia_alarm_household_unknown">ไม่ทราบสถานะของสมาชิกบางคน</string>
+    <string name="hestia_alarm_household_heading">สมาชิกในบ้าน</string>
+    <string name="hestia_alarm_presence_home">อยู่บ้าน</string>
+    <string name="hestia_alarm_presence_away">ไม่อยู่</string>
+    <string name="hestia_alarm_presence_unknown">ไม่ทราบ</string>
     <string name="hestia_alarm_events_heading">เหตุการณ์</string>
     <string name="hestia_alarm_events_empty">ไม่มีเหตุการณ์สัญญาณเตือน</string>
-    <string name="hestia_alarm_events_more">แสดงเพิ่มเติม</string>
+    <string name="hestia_alarm_events_more">โหลดเพิ่มเติม</string>
     <string name="hestia_alarm_event_door">ประตูถูกเปิด</string>
     <string name="hestia_alarm_event_motion">ตรวจพบการเคลื่อนไหว</string>
-    <string name="hestia_alarm_event_other">กิจกรรมของเซ็นเซอร์</string>
-    <string name="hestia_alarm_event_pending">รอช่วงหน่วงเวลาเข้าบ้าน</string>
+    <string name="hestia_alarm_event_other">เซ็นเซอร์ทำงาน</string>
+    <string name="hestia_alarm_event_pending">รอดำเนินการ</string>
     <string name="hestia_alarm_event_fired">สัญญาณเตือนดังขึ้น</string>
+    <string name="hestia_alarm_event_unknown">ไม่ทราบ</string>
     <string name="hestia_alarm_event_cancelled">ยกเลิกแล้ว</string>
     <string name="hestia_alarm_event_acknowledged">รับทราบแล้ว</string>
     <string name="hestia_alarm_ack">รับทราบ</string>
     <string name="hestia_alarm_read_only">คุณดูสัญญาณเตือนได้ แต่เปลี่ยนแปลงไม่ได้</string>
-    <string name="hestia_alarm_confirm_arm">เปิดระบบสัญญาณเตือนตอนนี้ไหม</string>
-    <string name="hestia_alarm_confirm_disarm">ปิดระบบสัญญาณเตือนตอนนี้ไหม</string>
+    <string name="hestia_alarm_confirm_arm">เปิดระบบสัญญาณเตือนไหม</string>
+    <string name="hestia_alarm_confirm_disarm">ปิดระบบสัญญาณเตือนไหม</string>
     <string name="hestia_alarm_arm">เปิดระบบ</string>
     <string name="hestia_alarm_disarm">ปิดระบบ</string>
     <string name="hestia_alarm_cancel">ยกเลิก</string>
@@ -39,7 +40,6 @@
     <string name="hestia_alarm_unavailable">สัญญาณเตือนไม่พร้อมใช้งานบนเซิร์ฟเวอร์นี้</string>
     <string name="hestia_alarm_retry">ลองอีกครั้ง</string>
     <string name="hestia_alarm_notifications">การแจ้งเตือนสัญญาณเตือน</string>
-    <string name="hestia_alarm_notifications_summary">รับการแจ้งเตือนบนโทรศัพท์เครื่องนี้เมื่อสัญญาณเตือนดังขึ้น</string>
     <string name="hestia_alarm_notifications_denied">หากต้องการรับการแจ้งเตือนสัญญาณเตือน ให้อนุญาตการแจ้งเตือนสำหรับ Vesta ในการตั้งค่า Android</string>
     <string name="hestia_alarm_notifications_settings">การตั้งค่าการแจ้งเตือน</string>
     <string name="hestia_alarm_notifications_failed">เปิดการแจ้งเตือนสัญญาณเตือนไม่ได้ ลองอีกครั้ง</string>

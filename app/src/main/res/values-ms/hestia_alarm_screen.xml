@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hestia_alarm_title">Penggera</string>
-    <string name="hestia_alarm_status_heading">Status</string>
     <string name="hestia_alarm_mode_heading">Mod</string>
     <string name="hestia_alarm_mode_auto">Automatik</string>
     <string name="hestia_alarm_mode_armed">Diaktifkan</string>
@@ -11,24 +10,26 @@
     <string name="hestia_alarm_disarmed_now">Penggera tidak diaktifkan</string>
     <string name="hestia_alarm_household_empty">Semua orang tiada di rumah</string>
     <string name="hestia_alarm_household_occupied">Ada orang di rumah</string>
-    <string name="hestia_alarm_household_unknown">Tidak diketahui sama ada ada orang di rumah</string>
-    <string name="hestia_alarm_member_home">%1$s: di rumah</string>
-    <string name="hestia_alarm_member_away">%1$s: tiada</string>
-    <string name="hestia_alarm_member_unknown">%1$s: tidak diketahui</string>
+    <string name="hestia_alarm_household_unknown">Tidak semua kehadiran diketahui</string>
+    <string name="hestia_alarm_household_heading">Isi rumah</string>
+    <string name="hestia_alarm_presence_home">Di rumah</string>
+    <string name="hestia_alarm_presence_away">Tiada</string>
+    <string name="hestia_alarm_presence_unknown">Tidak diketahui</string>
     <string name="hestia_alarm_events_heading">Peristiwa</string>
     <string name="hestia_alarm_events_empty">Tiada peristiwa penggera</string>
-    <string name="hestia_alarm_events_more">Tunjukkan lagi</string>
+    <string name="hestia_alarm_events_more">Muatkan lagi</string>
     <string name="hestia_alarm_event_door">Pintu dibuka</string>
     <string name="hestia_alarm_event_motion">Pergerakan dikesan</string>
-    <string name="hestia_alarm_event_other">Aktiviti penderia</string>
-    <string name="hestia_alarm_event_pending">Menunggu tempoh lengah masuk</string>
+    <string name="hestia_alarm_event_other">Penderia dicetuskan</string>
+    <string name="hestia_alarm_event_pending">Belum selesai</string>
     <string name="hestia_alarm_event_fired">Penggera berbunyi</string>
+    <string name="hestia_alarm_event_unknown">Tidak diketahui</string>
     <string name="hestia_alarm_event_cancelled">Dibatalkan</string>
     <string name="hestia_alarm_event_acknowledged">Disahkan</string>
     <string name="hestia_alarm_ack">Sahkan</string>
     <string name="hestia_alarm_read_only">Anda boleh melihat penggera tetapi tidak boleh mengubahnya.</string>
-    <string name="hestia_alarm_confirm_arm">Aktifkan penggera sekarang?</string>
-    <string name="hestia_alarm_confirm_disarm">Nyahaktifkan penggera sekarang?</string>
+    <string name="hestia_alarm_confirm_arm">Aktifkan penggera?</string>
+    <string name="hestia_alarm_confirm_disarm">Nyahaktifkan penggera?</string>
     <string name="hestia_alarm_arm">Aktifkan</string>
     <string name="hestia_alarm_disarm">Nyahaktifkan</string>
     <string name="hestia_alarm_cancel">Batal</string>
@@ -39,7 +40,6 @@
     <string name="hestia_alarm_unavailable">Penggera tidak tersedia pada pelayan ini.</string>
     <string name="hestia_alarm_retry">Cuba lagi</string>
     <string name="hestia_alarm_notifications">Pemberitahuan penggera</string>
-    <string name="hestia_alarm_notifications_summary">Dapatkan pemberitahuan pada telefon ini apabila penggera berbunyi.</string>
     <string name="hestia_alarm_notifications_denied">Untuk mendapatkan pemberitahuan penggera, benarkan pemberitahuan untuk Vesta dalam Tetapan Android.</string>
     <string name="hestia_alarm_notifications_settings">Tetapan pemberitahuan</string>
     <string name="hestia_alarm_notifications_failed">Tidak dapat menghidupkan pemberitahuan penggera. Cuba lagi.</string>

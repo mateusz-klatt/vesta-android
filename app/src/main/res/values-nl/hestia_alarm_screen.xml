@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hestia_alarm_title">Alarm</string>
-    <string name="hestia_alarm_status_heading">Status</string>
     <string name="hestia_alarm_mode_heading">Modus</string>
     <string name="hestia_alarm_mode_auto">Automatisch</string>
     <string name="hestia_alarm_mode_armed">Ingeschakeld</string>
@@ -11,24 +10,26 @@
     <string name="hestia_alarm_disarmed_now">Het alarm is niet ingeschakeld</string>
     <string name="hestia_alarm_household_empty">Iedereen is weg</string>
     <string name="hestia_alarm_household_occupied">Er is iemand thuis</string>
-    <string name="hestia_alarm_household_unknown">Onbekend of er iemand thuis is</string>
-    <string name="hestia_alarm_member_home">%1$s: thuis</string>
-    <string name="hestia_alarm_member_away">%1$s: weg</string>
-    <string name="hestia_alarm_member_unknown">%1$s: onbekend</string>
+    <string name="hestia_alarm_household_unknown">Niet van iedereen is bekend of die thuis is</string>
+    <string name="hestia_alarm_household_heading">Huishouden</string>
+    <string name="hestia_alarm_presence_home">Thuis</string>
+    <string name="hestia_alarm_presence_away">Weg</string>
+    <string name="hestia_alarm_presence_unknown">Onbekend</string>
     <string name="hestia_alarm_events_heading">Gebeurtenissen</string>
     <string name="hestia_alarm_events_empty">Geen alarmgebeurtenissen</string>
-    <string name="hestia_alarm_events_more">Meer tonen</string>
+    <string name="hestia_alarm_events_more">Meer laden</string>
     <string name="hestia_alarm_event_door">Deur geopend</string>
     <string name="hestia_alarm_event_motion">Beweging gedetecteerd</string>
-    <string name="hestia_alarm_event_other">Sensoractiviteit</string>
-    <string name="hestia_alarm_event_pending">Wachten op inloopvertraging</string>
+    <string name="hestia_alarm_event_other">Sensor geactiveerd</string>
+    <string name="hestia_alarm_event_pending">In afwachting</string>
     <string name="hestia_alarm_event_fired">Alarm afgegaan</string>
+    <string name="hestia_alarm_event_unknown">Onbekend</string>
     <string name="hestia_alarm_event_cancelled">Geannuleerd</string>
     <string name="hestia_alarm_event_acknowledged">Bevestigd</string>
     <string name="hestia_alarm_ack">Bevestigen</string>
     <string name="hestia_alarm_read_only">Je kunt het alarm bekijken, maar niet wijzigen.</string>
-    <string name="hestia_alarm_confirm_arm">Alarm nu inschakelen?</string>
-    <string name="hestia_alarm_confirm_disarm">Alarm nu uitschakelen?</string>
+    <string name="hestia_alarm_confirm_arm">Alarm inschakelen?</string>
+    <string name="hestia_alarm_confirm_disarm">Alarm uitschakelen?</string>
     <string name="hestia_alarm_arm">Inschakelen</string>
     <string name="hestia_alarm_disarm">Uitschakelen</string>
     <string name="hestia_alarm_cancel">Annuleren</string>
@@ -39,7 +40,6 @@
     <string name="hestia_alarm_unavailable">Het alarm is niet beschikbaar op deze server.</string>
     <string name="hestia_alarm_retry">Opnieuw proberen</string>
     <string name="hestia_alarm_notifications">Alarmmeldingen</string>
-    <string name="hestia_alarm_notifications_summary">Ontvang een melding op deze telefoon als het alarm afgaat.</string>
     <string name="hestia_alarm_notifications_denied">Sta meldingen voor Vesta toe in de Android-instellingen om alarmmeldingen te ontvangen.</string>
     <string name="hestia_alarm_notifications_settings">Meldingsinstellingen</string>
     <string name="hestia_alarm_notifications_failed">Kan alarmmeldingen niet inschakelen. Probeer het opnieuw.</string>

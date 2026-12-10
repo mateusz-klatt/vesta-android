@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hestia_alarm_title">Allarme</string>
-    <string name="hestia_alarm_status_heading">Stato</string>
     <string name="hestia_alarm_mode_heading">Modalità</string>
     <string name="hestia_alarm_mode_auto">Automatica</string>
     <string name="hestia_alarm_mode_armed">Inserito</string>
@@ -11,24 +10,26 @@
     <string name="hestia_alarm_disarmed_now">L’allarme non è inserito</string>
     <string name="hestia_alarm_household_empty">Non c’è nessuno in casa</string>
     <string name="hestia_alarm_household_occupied">C’è qualcuno in casa</string>
-    <string name="hestia_alarm_household_unknown">Non si sa se c’è qualcuno in casa</string>
-    <string name="hestia_alarm_member_home">%1$s: in casa</string>
-    <string name="hestia_alarm_member_away">%1$s: fuori casa</string>
-    <string name="hestia_alarm_member_unknown">%1$s: sconosciuto</string>
+    <string name="hestia_alarm_household_unknown">Non si conosce la presenza di tutti</string>
+    <string name="hestia_alarm_household_heading">Famiglia</string>
+    <string name="hestia_alarm_presence_home">In casa</string>
+    <string name="hestia_alarm_presence_away">Fuori casa</string>
+    <string name="hestia_alarm_presence_unknown">Sconosciuto</string>
     <string name="hestia_alarm_events_heading">Eventi</string>
     <string name="hestia_alarm_events_empty">Nessun evento di allarme</string>
-    <string name="hestia_alarm_events_more">Mostra altro</string>
+    <string name="hestia_alarm_events_more">Carica altro</string>
     <string name="hestia_alarm_event_door">Porta aperta</string>
     <string name="hestia_alarm_event_motion">Movimento rilevato</string>
-    <string name="hestia_alarm_event_other">Attività del sensore</string>
-    <string name="hestia_alarm_event_pending">Ritardo di ingresso in corso</string>
+    <string name="hestia_alarm_event_other">Sensore attivato</string>
+    <string name="hestia_alarm_event_pending">In attesa</string>
     <string name="hestia_alarm_event_fired">Allarme scattato</string>
+    <string name="hestia_alarm_event_unknown">Sconosciuto</string>
     <string name="hestia_alarm_event_cancelled">Annullato</string>
     <string name="hestia_alarm_event_acknowledged">Confermato</string>
     <string name="hestia_alarm_ack">Conferma</string>
     <string name="hestia_alarm_read_only">Puoi vedere l’allarme, ma non modificarlo.</string>
-    <string name="hestia_alarm_confirm_arm">Inserire l’allarme ora?</string>
-    <string name="hestia_alarm_confirm_disarm">Disinserire l’allarme ora?</string>
+    <string name="hestia_alarm_confirm_arm">Inserire l’allarme?</string>
+    <string name="hestia_alarm_confirm_disarm">Disinserire l’allarme?</string>
     <string name="hestia_alarm_arm">Inserisci</string>
     <string name="hestia_alarm_disarm">Disinserisci</string>
     <string name="hestia_alarm_cancel">Annulla</string>
@@ -39,7 +40,6 @@
     <string name="hestia_alarm_unavailable">L’allarme non è disponibile su questo server.</string>
     <string name="hestia_alarm_retry">Riprova</string>
     <string name="hestia_alarm_notifications">Notifiche dell’allarme</string>
-    <string name="hestia_alarm_notifications_summary">Ricevi una notifica su questo telefono quando scatta l’allarme.</string>
     <string name="hestia_alarm_notifications_denied">Per ricevere le notifiche dell’allarme, consenti le notifiche per Vesta nelle Impostazioni di Android.</string>
     <string name="hestia_alarm_notifications_settings">Impostazioni notifiche</string>
     <string name="hestia_alarm_notifications_failed">Impossibile attivare le notifiche dell’allarme. Riprova.</string>

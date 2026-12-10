@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hestia_alarm_title">Viðvörun</string>
-    <string name="hestia_alarm_status_heading">Staða</string>
     <string name="hestia_alarm_mode_heading">Stilling</string>
     <string name="hestia_alarm_mode_auto">Sjálfvirkt</string>
     <string name="hestia_alarm_mode_armed">Virk</string>
@@ -11,24 +10,26 @@
     <string name="hestia_alarm_disarmed_now">Viðvörunin er ekki virk</string>
     <string name="hestia_alarm_household_empty">Allir eru að heiman</string>
     <string name="hestia_alarm_household_occupied">Einhver er heima</string>
-    <string name="hestia_alarm_household_unknown">Ekki er vitað hvort einhver er heima</string>
-    <string name="hestia_alarm_member_home">%1$s: heima</string>
-    <string name="hestia_alarm_member_away">%1$s: að heiman</string>
-    <string name="hestia_alarm_member_unknown">%1$s: óþekkt</string>
+    <string name="hestia_alarm_household_unknown">Ekki er vitað um viðveru allra</string>
+    <string name="hestia_alarm_household_heading">Heimilisfólk</string>
+    <string name="hestia_alarm_presence_home">Heima</string>
+    <string name="hestia_alarm_presence_away">Að heiman</string>
+    <string name="hestia_alarm_presence_unknown">Óþekkt</string>
     <string name="hestia_alarm_events_heading">Atvik</string>
     <string name="hestia_alarm_events_empty">Engin viðvörunaratvik</string>
-    <string name="hestia_alarm_events_more">Sýna meira</string>
+    <string name="hestia_alarm_events_more">Hlaða fleiri</string>
     <string name="hestia_alarm_event_door">Hurð opnuð</string>
     <string name="hestia_alarm_event_motion">Hreyfing greind</string>
-    <string name="hestia_alarm_event_other">Virkni skynjara</string>
-    <string name="hestia_alarm_event_pending">Bíður eftir inngöngutöf</string>
+    <string name="hestia_alarm_event_other">Skynjari virkjaðist</string>
+    <string name="hestia_alarm_event_pending">Í bið</string>
     <string name="hestia_alarm_event_fired">Viðvörun fór í gang</string>
+    <string name="hestia_alarm_event_unknown">Óþekkt</string>
     <string name="hestia_alarm_event_cancelled">Hætt við</string>
     <string name="hestia_alarm_event_acknowledged">Staðfest</string>
     <string name="hestia_alarm_ack">Staðfesta</string>
     <string name="hestia_alarm_read_only">Þú getur skoðað viðvörunina en ekki breytt henni.</string>
-    <string name="hestia_alarm_confirm_arm">Virkja viðvörunina núna?</string>
-    <string name="hestia_alarm_confirm_disarm">Afvirkja viðvörunina núna?</string>
+    <string name="hestia_alarm_confirm_arm">Virkja viðvörunina?</string>
+    <string name="hestia_alarm_confirm_disarm">Afvirkja viðvörunina?</string>
     <string name="hestia_alarm_arm">Virkja</string>
     <string name="hestia_alarm_disarm">Afvirkja</string>
     <string name="hestia_alarm_cancel">Hætta við</string>
@@ -39,7 +40,6 @@
     <string name="hestia_alarm_unavailable">Viðvörunin er ekki í boði á þessum þjóni.</string>
     <string name="hestia_alarm_retry">Reyna aftur</string>
     <string name="hestia_alarm_notifications">Viðvörunartilkynningar</string>
-    <string name="hestia_alarm_notifications_summary">Fáðu tilkynningu í þennan síma þegar viðvörunin fer í gang.</string>
     <string name="hestia_alarm_notifications_denied">Til að fá viðvörunartilkynningar skaltu leyfa tilkynningar fyrir Vesta í Android-stillingum.</string>
     <string name="hestia_alarm_notifications_settings">Tilkynningastillingar</string>
     <string name="hestia_alarm_notifications_failed">Ekki tókst að kveikja á viðvörunartilkynningum. Reyndu aftur.</string>

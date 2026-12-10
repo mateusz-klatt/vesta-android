@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hestia_alarm_title">Alarm</string>
-    <string name="hestia_alarm_status_heading">Status</string>
     <string name="hestia_alarm_mode_heading">Mode</string>
     <string name="hestia_alarm_mode_auto">Awtomatiko</string>
     <string name="hestia_alarm_mode_armed">Naka-arm</string>
@@ -11,24 +10,26 @@
     <string name="hestia_alarm_disarmed_now">Hindi naka-arm ang alarm</string>
     <string name="hestia_alarm_household_empty">Wala ang lahat</string>
     <string name="hestia_alarm_household_occupied">May tao sa bahay</string>
-    <string name="hestia_alarm_household_unknown">Hindi alam kung may tao sa bahay</string>
-    <string name="hestia_alarm_member_home">%1$s: nasa bahay</string>
-    <string name="hestia_alarm_member_away">%1$s: wala</string>
-    <string name="hestia_alarm_member_unknown">%1$s: hindi alam</string>
+    <string name="hestia_alarm_household_unknown">Hindi alam ang presensya ng lahat</string>
+    <string name="hestia_alarm_household_heading">Sambahayan</string>
+    <string name="hestia_alarm_presence_home">Nasa bahay</string>
+    <string name="hestia_alarm_presence_away">Wala</string>
+    <string name="hestia_alarm_presence_unknown">Hindi alam</string>
     <string name="hestia_alarm_events_heading">Mga event</string>
     <string name="hestia_alarm_events_empty">Walang alarm event</string>
-    <string name="hestia_alarm_events_more">Magpakita pa</string>
+    <string name="hestia_alarm_events_more">Mag-load pa</string>
     <string name="hestia_alarm_event_door">Nabuksan ang pinto</string>
     <string name="hestia_alarm_event_motion">May natukoy na galaw</string>
-    <string name="hestia_alarm_event_other">Aktibidad ng sensor</string>
-    <string name="hestia_alarm_event_pending">Naghihintay sa entry delay</string>
+    <string name="hestia_alarm_event_other">Na-trigger ang sensor</string>
+    <string name="hestia_alarm_event_pending">Nakabinbin</string>
     <string name="hestia_alarm_event_fired">Tumunog ang alarm</string>
+    <string name="hestia_alarm_event_unknown">Hindi alam</string>
     <string name="hestia_alarm_event_cancelled">Kinansela</string>
     <string name="hestia_alarm_event_acknowledged">Na-acknowledge</string>
     <string name="hestia_alarm_ack">I-acknowledge</string>
     <string name="hestia_alarm_read_only">Makikita mo ang alarm pero hindi mo ito mababago.</string>
-    <string name="hestia_alarm_confirm_arm">I-arm ang alarm ngayon?</string>
-    <string name="hestia_alarm_confirm_disarm">I-disarm ang alarm ngayon?</string>
+    <string name="hestia_alarm_confirm_arm">I-arm ang alarm?</string>
+    <string name="hestia_alarm_confirm_disarm">I-disarm ang alarm?</string>
     <string name="hestia_alarm_arm">I-arm</string>
     <string name="hestia_alarm_disarm">I-disarm</string>
     <string name="hestia_alarm_cancel">Kanselahin</string>
@@ -39,7 +40,6 @@
     <string name="hestia_alarm_unavailable">Hindi available ang alarm sa server na ito.</string>
     <string name="hestia_alarm_retry">Subukan ulit</string>
     <string name="hestia_alarm_notifications">Mga notification ng alarm</string>
-    <string name="hestia_alarm_notifications_summary">Makatanggap ng notification sa teleponong ito kapag tumunog ang alarm.</string>
     <string name="hestia_alarm_notifications_denied">Para makatanggap ng mga notification ng alarm, payagan ang mga notification para sa Vesta sa Mga Setting ng Android.</string>
     <string name="hestia_alarm_notifications_settings">Mga setting ng notification</string>
     <string name="hestia_alarm_notifications_failed">Hindi ma-on ang mga notification ng alarm. Subukan ulit.</string>

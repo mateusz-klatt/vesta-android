@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hestia_alarm_title">Signalas</string>
-    <string name="hestia_alarm_status_heading">Būsena</string>
     <string name="hestia_alarm_mode_heading">Režimas</string>
     <string name="hestia_alarm_mode_auto">Automatinis</string>
     <string name="hestia_alarm_mode_armed">Įjungtas</string>
@@ -11,24 +10,26 @@
     <string name="hestia_alarm_disarmed_now">Signalizacija neįjungta</string>
     <string name="hestia_alarm_household_empty">Visi išvykę</string>
     <string name="hestia_alarm_household_occupied">Kažkas yra namie</string>
-    <string name="hestia_alarm_household_unknown">Nežinoma, ar kas nors yra namie</string>
-    <string name="hestia_alarm_member_home">%1$s: namie</string>
-    <string name="hestia_alarm_member_away">%1$s: išvykęs</string>
-    <string name="hestia_alarm_member_unknown">%1$s: nežinoma</string>
+    <string name="hestia_alarm_household_unknown">Nežinoma, kur yra visi</string>
+    <string name="hestia_alarm_household_heading">Namų ūkis</string>
+    <string name="hestia_alarm_presence_home">Namie</string>
+    <string name="hestia_alarm_presence_away">Išvykęs</string>
+    <string name="hestia_alarm_presence_unknown">Nežinoma</string>
     <string name="hestia_alarm_events_heading">Įvykiai</string>
     <string name="hestia_alarm_events_empty">Nėra signalo įvykių</string>
-    <string name="hestia_alarm_events_more">Rodyti daugiau</string>
+    <string name="hestia_alarm_events_more">Įkelti daugiau</string>
     <string name="hestia_alarm_event_door">Atidarytos durys</string>
     <string name="hestia_alarm_event_motion">Aptiktas judesys</string>
-    <string name="hestia_alarm_event_other">Jutiklio veikla</string>
-    <string name="hestia_alarm_event_pending">Vyksta įėjimo delsa</string>
+    <string name="hestia_alarm_event_other">Suveikė jutiklis</string>
+    <string name="hestia_alarm_event_pending">Laukiama</string>
     <string name="hestia_alarm_event_fired">Signalas suveikė</string>
+    <string name="hestia_alarm_event_unknown">Nežinoma</string>
     <string name="hestia_alarm_event_cancelled">Atšaukta</string>
     <string name="hestia_alarm_event_acknowledged">Patvirtinta</string>
     <string name="hestia_alarm_ack">Patvirtinti</string>
     <string name="hestia_alarm_read_only">Galite peržiūrėti signalą, bet negalite jo keisti.</string>
-    <string name="hestia_alarm_confirm_arm">Įjungti signalizaciją dabar?</string>
-    <string name="hestia_alarm_confirm_disarm">Išjungti signalizaciją dabar?</string>
+    <string name="hestia_alarm_confirm_arm">Įjungti signalizaciją?</string>
+    <string name="hestia_alarm_confirm_disarm">Išjungti signalizaciją?</string>
     <string name="hestia_alarm_arm">Įjungti</string>
     <string name="hestia_alarm_disarm">Išjungti</string>
     <string name="hestia_alarm_cancel">Atšaukti</string>
@@ -39,7 +40,6 @@
     <string name="hestia_alarm_unavailable">Signalas šiame serveryje nepasiekiamas.</string>
     <string name="hestia_alarm_retry">Bandyti dar kartą</string>
     <string name="hestia_alarm_notifications">Signalo pranešimai</string>
-    <string name="hestia_alarm_notifications_summary">Gaukite pranešimą šiame telefone, kai suveikia signalas.</string>
     <string name="hestia_alarm_notifications_denied">Kad gautumėte signalo pranešimus, leiskite Vesta pranešimus Android nustatymuose.</string>
     <string name="hestia_alarm_notifications_settings">Pranešimų nustatymai</string>
     <string name="hestia_alarm_notifications_failed">Nepavyko įjungti signalo pranešimų. Bandykite dar kartą.</string>

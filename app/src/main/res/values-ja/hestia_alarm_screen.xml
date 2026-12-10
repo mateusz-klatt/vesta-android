@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hestia_alarm_title">アラーム</string>
-    <string name="hestia_alarm_status_heading">状態</string>
     <string name="hestia_alarm_mode_heading">モード</string>
     <string name="hestia_alarm_mode_auto">自動</string>
     <string name="hestia_alarm_mode_armed">警戒中</string>
@@ -11,24 +10,26 @@
     <string name="hestia_alarm_disarmed_now">アラームは警戒していません</string>
     <string name="hestia_alarm_household_empty">全員外出中です</string>
     <string name="hestia_alarm_household_occupied">誰かが在宅中です</string>
-    <string name="hestia_alarm_household_unknown">在宅者がいるかどうか不明です</string>
-    <string name="hestia_alarm_member_home">%1$s：在宅</string>
-    <string name="hestia_alarm_member_away">%1$s：外出中</string>
-    <string name="hestia_alarm_member_unknown">%1$s：不明</string>
+    <string name="hestia_alarm_household_unknown">一部のメンバーの在宅状況が不明です</string>
+    <string name="hestia_alarm_household_heading">家族</string>
+    <string name="hestia_alarm_presence_home">在宅</string>
+    <string name="hestia_alarm_presence_away">外出中</string>
+    <string name="hestia_alarm_presence_unknown">不明</string>
     <string name="hestia_alarm_events_heading">イベント</string>
     <string name="hestia_alarm_events_empty">アラームイベントはありません</string>
-    <string name="hestia_alarm_events_more">さらに表示</string>
+    <string name="hestia_alarm_events_more">さらに読み込む</string>
     <string name="hestia_alarm_event_door">ドアが開きました</string>
     <string name="hestia_alarm_event_motion">動きを検知しました</string>
-    <string name="hestia_alarm_event_other">センサーの反応</string>
-    <string name="hestia_alarm_event_pending">入室遅延の待機中</string>
+    <string name="hestia_alarm_event_other">センサーが反応しました</string>
+    <string name="hestia_alarm_event_pending">保留中</string>
     <string name="hestia_alarm_event_fired">アラームが作動しました</string>
+    <string name="hestia_alarm_event_unknown">不明</string>
     <string name="hestia_alarm_event_cancelled">キャンセル済み</string>
     <string name="hestia_alarm_event_acknowledged">確認済み</string>
     <string name="hestia_alarm_ack">確認</string>
     <string name="hestia_alarm_read_only">アラームを表示できますが、変更はできません。</string>
-    <string name="hestia_alarm_confirm_arm">今すぐアラームを警戒にしますか？</string>
-    <string name="hestia_alarm_confirm_disarm">今すぐアラームを解除しますか？</string>
+    <string name="hestia_alarm_confirm_arm">アラームを警戒にしますか？</string>
+    <string name="hestia_alarm_confirm_disarm">アラームを解除しますか？</string>
     <string name="hestia_alarm_arm">警戒</string>
     <string name="hestia_alarm_disarm">解除</string>
     <string name="hestia_alarm_cancel">キャンセル</string>
@@ -39,7 +40,6 @@
     <string name="hestia_alarm_unavailable">このサーバーではアラームを利用できません。</string>
     <string name="hestia_alarm_retry">再試行</string>
     <string name="hestia_alarm_notifications">アラーム通知</string>
-    <string name="hestia_alarm_notifications_summary">アラームが作動したときにこのスマートフォンに通知を受け取ります。</string>
     <string name="hestia_alarm_notifications_denied">アラーム通知を受け取るには、Android の設定で Vesta の通知を許可してください。</string>
     <string name="hestia_alarm_notifications_settings">通知設定</string>
     <string name="hestia_alarm_notifications_failed">アラーム通知をオンにできませんでした。もう一度お試しください。</string>

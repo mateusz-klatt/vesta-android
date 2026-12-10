@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hestia_alarm_title">Báo động</string>
-    <string name="hestia_alarm_status_heading">Trạng thái</string>
     <string name="hestia_alarm_mode_heading">Chế độ</string>
     <string name="hestia_alarm_mode_auto">Tự động</string>
     <string name="hestia_alarm_mode_armed">Đã bật</string>
@@ -11,24 +10,26 @@
     <string name="hestia_alarm_disarmed_now">Báo động chưa bật</string>
     <string name="hestia_alarm_household_empty">Mọi người đều vắng nhà</string>
     <string name="hestia_alarm_household_occupied">Có người ở nhà</string>
-    <string name="hestia_alarm_household_unknown">Không rõ có ai ở nhà không</string>
-    <string name="hestia_alarm_member_home">%1$s: ở nhà</string>
-    <string name="hestia_alarm_member_away">%1$s: vắng nhà</string>
-    <string name="hestia_alarm_member_unknown">%1$s: không rõ</string>
+    <string name="hestia_alarm_household_unknown">Không rõ tình trạng có mặt của mọi người</string>
+    <string name="hestia_alarm_household_heading">Thành viên trong nhà</string>
+    <string name="hestia_alarm_presence_home">Ở nhà</string>
+    <string name="hestia_alarm_presence_away">Vắng nhà</string>
+    <string name="hestia_alarm_presence_unknown">Không rõ</string>
     <string name="hestia_alarm_events_heading">Sự kiện</string>
     <string name="hestia_alarm_events_empty">Không có sự kiện báo động</string>
-    <string name="hestia_alarm_events_more">Hiện thêm</string>
+    <string name="hestia_alarm_events_more">Tải thêm</string>
     <string name="hestia_alarm_event_door">Cửa đã mở</string>
     <string name="hestia_alarm_event_motion">Phát hiện chuyển động</string>
-    <string name="hestia_alarm_event_other">Hoạt động cảm biến</string>
-    <string name="hestia_alarm_event_pending">Đang chờ thời gian trễ khi vào</string>
+    <string name="hestia_alarm_event_other">Cảm biến đã kích hoạt</string>
+    <string name="hestia_alarm_event_pending">Đang chờ</string>
     <string name="hestia_alarm_event_fired">Báo động đã kích hoạt</string>
+    <string name="hestia_alarm_event_unknown">Không rõ</string>
     <string name="hestia_alarm_event_cancelled">Đã hủy</string>
     <string name="hestia_alarm_event_acknowledged">Đã xác nhận</string>
     <string name="hestia_alarm_ack">Xác nhận</string>
     <string name="hestia_alarm_read_only">Bạn có thể xem báo động nhưng không thể thay đổi.</string>
-    <string name="hestia_alarm_confirm_arm">Bật báo động ngay?</string>
-    <string name="hestia_alarm_confirm_disarm">Tắt báo động ngay?</string>
+    <string name="hestia_alarm_confirm_arm">Bật báo động?</string>
+    <string name="hestia_alarm_confirm_disarm">Tắt báo động?</string>
     <string name="hestia_alarm_arm">Bật</string>
     <string name="hestia_alarm_disarm">Tắt</string>
     <string name="hestia_alarm_cancel">Hủy</string>
@@ -39,7 +40,6 @@
     <string name="hestia_alarm_unavailable">Báo động không khả dụng trên máy chủ này.</string>
     <string name="hestia_alarm_retry">Thử lại</string>
     <string name="hestia_alarm_notifications">Thông báo báo động</string>
-    <string name="hestia_alarm_notifications_summary">Nhận thông báo trên điện thoại này khi báo động kêu.</string>
     <string name="hestia_alarm_notifications_denied">Để nhận thông báo báo động, hãy cho phép thông báo của Vesta trong Cài đặt Android.</string>
     <string name="hestia_alarm_notifications_settings">Cài đặt thông báo</string>
     <string name="hestia_alarm_notifications_failed">Không bật được thông báo báo động. Hãy thử lại.</string>

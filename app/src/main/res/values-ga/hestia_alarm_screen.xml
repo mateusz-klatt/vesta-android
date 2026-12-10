@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hestia_alarm_title">Aláram</string>
-    <string name="hestia_alarm_status_heading">Stádas</string>
     <string name="hestia_alarm_mode_heading">Mód</string>
     <string name="hestia_alarm_mode_auto">Uathoibríoch</string>
     <string name="hestia_alarm_mode_armed">Gníomhachtaithe</string>
@@ -11,24 +10,26 @@
     <string name="hestia_alarm_disarmed_now">Níl an t-aláram gníomhachtaithe</string>
     <string name="hestia_alarm_household_empty">Tá gach duine as baile</string>
     <string name="hestia_alarm_household_occupied">Tá duine éigin sa bhaile</string>
-    <string name="hestia_alarm_household_unknown">Níl a fhios an bhfuil duine ar bith sa bhaile</string>
-    <string name="hestia_alarm_member_home">%1$s: sa bhaile</string>
-    <string name="hestia_alarm_member_away">%1$s: as baile</string>
-    <string name="hestia_alarm_member_unknown">%1$s: anaithnid</string>
+    <string name="hestia_alarm_household_unknown">Níl láithreacht gach duine ar eolas</string>
+    <string name="hestia_alarm_household_heading">Teaghlach</string>
+    <string name="hestia_alarm_presence_home">Sa bhaile</string>
+    <string name="hestia_alarm_presence_away">As baile</string>
+    <string name="hestia_alarm_presence_unknown">Anaithnid</string>
     <string name="hestia_alarm_events_heading">Imeachtaí</string>
     <string name="hestia_alarm_events_empty">Níl aon imeachtaí aláraim ann</string>
-    <string name="hestia_alarm_events_more">Taispeáin tuilleadh</string>
+    <string name="hestia_alarm_events_more">Lódáil tuilleadh</string>
     <string name="hestia_alarm_event_door">Doras oscailte</string>
     <string name="hestia_alarm_event_motion">Gluaiseacht braite</string>
-    <string name="hestia_alarm_event_other">Gníomhaíocht braiteora</string>
-    <string name="hestia_alarm_event_pending">Ag fanacht leis an moill iontrála</string>
+    <string name="hestia_alarm_event_other">Braiteoir spreagtha</string>
+    <string name="hestia_alarm_event_pending">Ar feitheamh</string>
     <string name="hestia_alarm_event_fired">Aláram spreagtha</string>
+    <string name="hestia_alarm_event_unknown">Anaithnid</string>
     <string name="hestia_alarm_event_cancelled">Cealaithe</string>
     <string name="hestia_alarm_event_acknowledged">Admhaithe</string>
     <string name="hestia_alarm_ack">Admhaigh</string>
     <string name="hestia_alarm_read_only">Is féidir leat an t-aláram a fheiceáil ach ní féidir leat é a athrú.</string>
-    <string name="hestia_alarm_confirm_arm">An t-aláram a ghníomhachtú anois?</string>
-    <string name="hestia_alarm_confirm_disarm">An t-aláram a dhíghníomhachtú anois?</string>
+    <string name="hestia_alarm_confirm_arm">An t-aláram a ghníomhachtú?</string>
+    <string name="hestia_alarm_confirm_disarm">An t-aláram a dhíghníomhachtú?</string>
     <string name="hestia_alarm_arm">Gníomhachtaigh</string>
     <string name="hestia_alarm_disarm">Díghníomhachtaigh</string>
     <string name="hestia_alarm_cancel">Cealaigh</string>
@@ -39,7 +40,6 @@
     <string name="hestia_alarm_unavailable">Níl an t-aláram ar fáil ar an bhfreastalaí seo.</string>
     <string name="hestia_alarm_retry">Bain triail eile as</string>
     <string name="hestia_alarm_notifications">Fógraí aláraim</string>
-    <string name="hestia_alarm_notifications_summary">Faigh fógra ar an bhfón seo nuair a bhuaileann an t-aláram.</string>
     <string name="hestia_alarm_notifications_denied">Chun fógraí aláraim a fháil, ceadaigh fógraí do Vesta i Socruithe Android.</string>
     <string name="hestia_alarm_notifications_settings">Socruithe fógraí</string>
     <string name="hestia_alarm_notifications_failed">Níorbh fhéidir fógraí aláraim a chasadh air. Bain triail eile as.</string>

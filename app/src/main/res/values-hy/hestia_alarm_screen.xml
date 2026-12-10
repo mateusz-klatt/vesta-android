@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hestia_alarm_title">Ազդանշան</string>
-    <string name="hestia_alarm_status_heading">Կարգավիճակ</string>
     <string name="hestia_alarm_mode_heading">Ռեժիմ</string>
     <string name="hestia_alarm_mode_auto">Ավտոմատ</string>
     <string name="hestia_alarm_mode_armed">Միացված</string>
@@ -11,24 +10,26 @@
     <string name="hestia_alarm_disarmed_now">Ազդանշանը միացված չէ</string>
     <string name="hestia_alarm_household_empty">Բոլորը բացակայում են</string>
     <string name="hestia_alarm_household_occupied">Ինչ-որ մեկը տանն է</string>
-    <string name="hestia_alarm_household_unknown">Հայտնի չէ՝ արդյոք ինչ-որ մեկը տանն է</string>
-    <string name="hestia_alarm_member_home">%1$s՝ տանը</string>
-    <string name="hestia_alarm_member_away">%1$s՝ բացակա</string>
-    <string name="hestia_alarm_member_unknown">%1$s՝ անհայտ</string>
+    <string name="hestia_alarm_household_unknown">Ոչ բոլորի ներկայությունն է հայտնի</string>
+    <string name="hestia_alarm_household_heading">Տան անդամներ</string>
+    <string name="hestia_alarm_presence_home">Տանը</string>
+    <string name="hestia_alarm_presence_away">Բացակա</string>
+    <string name="hestia_alarm_presence_unknown">Անհայտ</string>
     <string name="hestia_alarm_events_heading">Իրադարձություններ</string>
     <string name="hestia_alarm_events_empty">Ազդանշանի իրադարձություններ չկան</string>
-    <string name="hestia_alarm_events_more">Ցույց տալ ավելին</string>
+    <string name="hestia_alarm_events_more">Բեռնել ավելին</string>
     <string name="hestia_alarm_event_door">Դուռը բացվել է</string>
     <string name="hestia_alarm_event_motion">Շարժում է հայտնաբերվել</string>
-    <string name="hestia_alarm_event_other">Սենսորի ակտիվություն</string>
-    <string name="hestia_alarm_event_pending">Սպասվում է մուտքի ուշացումը</string>
+    <string name="hestia_alarm_event_other">Սենսորը գործարկվել է</string>
+    <string name="hestia_alarm_event_pending">Սպասման մեջ</string>
     <string name="hestia_alarm_event_fired">Ազդանշանը գործարկվել է</string>
+    <string name="hestia_alarm_event_unknown">Անհայտ</string>
     <string name="hestia_alarm_event_cancelled">Չեղարկված է</string>
     <string name="hestia_alarm_event_acknowledged">Հաստատված է</string>
     <string name="hestia_alarm_ack">Հաստատել</string>
     <string name="hestia_alarm_read_only">Դուք կարող եք դիտել ազդանշանը, բայց չեք կարող փոխել այն։</string>
-    <string name="hestia_alarm_confirm_arm">Միացնե՞լ ազդանշանը հիմա։</string>
-    <string name="hestia_alarm_confirm_disarm">Անջատե՞լ ազդանշանը հիմա։</string>
+    <string name="hestia_alarm_confirm_arm">Միացնե՞լ ազդանշանը։</string>
+    <string name="hestia_alarm_confirm_disarm">Անջատե՞լ ազդանշանը։</string>
     <string name="hestia_alarm_arm">Միացնել</string>
     <string name="hestia_alarm_disarm">Անջատել</string>
     <string name="hestia_alarm_cancel">Չեղարկել</string>
@@ -39,7 +40,6 @@
     <string name="hestia_alarm_unavailable">Ազդանշանը հասանելի չէ այս սերվերում։</string>
     <string name="hestia_alarm_retry">Նորից փորձել</string>
     <string name="hestia_alarm_notifications">Ազդանշանի ծանուցումներ</string>
-    <string name="hestia_alarm_notifications_summary">Ստացեք ծանուցում այս հեռախոսում, երբ ազդանշանը գործարկվի։</string>
     <string name="hestia_alarm_notifications_denied">Ազդանշանի ծանուցումներ ստանալու համար Android-ի կարգավորումներում թույլատրեք Vesta-ի ծանուցումները։</string>
     <string name="hestia_alarm_notifications_settings">Ծանուցումների կարգավորումներ</string>
     <string name="hestia_alarm_notifications_failed">Չհաջողվեց միացնել ազդանշանի ծանուցումները։ Նորից փորձեք։</string>

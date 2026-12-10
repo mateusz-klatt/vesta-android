@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hestia_alarm_title">অ্যালার্ম</string>
-    <string name="hestia_alarm_status_heading">অবস্থা</string>
     <string name="hestia_alarm_mode_heading">মোড</string>
     <string name="hestia_alarm_mode_auto">স্বয়ংক্রিয়</string>
     <string name="hestia_alarm_mode_armed">চালু</string>
@@ -11,24 +10,26 @@
     <string name="hestia_alarm_disarmed_now">অ্যালার্ম চালু নেই</string>
     <string name="hestia_alarm_household_empty">সবাই বাইরে আছেন</string>
     <string name="hestia_alarm_household_occupied">কেউ বাড়িতে আছেন</string>
-    <string name="hestia_alarm_household_unknown">বাড়িতে কেউ আছেন কি না জানা নেই</string>
-    <string name="hestia_alarm_member_home">%1$s: বাড়িতে</string>
-    <string name="hestia_alarm_member_away">%1$s: বাইরে</string>
-    <string name="hestia_alarm_member_unknown">%1$s: অজানা</string>
+    <string name="hestia_alarm_household_unknown">সবার উপস্থিতি জানা নেই</string>
+    <string name="hestia_alarm_household_heading">পরিবারের সদস্য</string>
+    <string name="hestia_alarm_presence_home">বাড়িতে</string>
+    <string name="hestia_alarm_presence_away">বাইরে</string>
+    <string name="hestia_alarm_presence_unknown">অজানা</string>
     <string name="hestia_alarm_events_heading">ইভেন্ট</string>
     <string name="hestia_alarm_events_empty">কোনো অ্যালার্ম ইভেন্ট নেই</string>
-    <string name="hestia_alarm_events_more">আরও দেখুন</string>
+    <string name="hestia_alarm_events_more">আরও লোড করুন</string>
     <string name="hestia_alarm_event_door">দরজা খোলা হয়েছে</string>
     <string name="hestia_alarm_event_motion">নড়াচড়া শনাক্ত হয়েছে</string>
-    <string name="hestia_alarm_event_other">সেন্সরের কার্যকলাপ</string>
-    <string name="hestia_alarm_event_pending">প্রবেশ বিলম্বের অপেক্ষায়</string>
+    <string name="hestia_alarm_event_other">সেন্সর সক্রিয় হয়েছে</string>
+    <string name="hestia_alarm_event_pending">অপেক্ষমাণ</string>
     <string name="hestia_alarm_event_fired">অ্যালার্ম বেজেছে</string>
+    <string name="hestia_alarm_event_unknown">অজানা</string>
     <string name="hestia_alarm_event_cancelled">বাতিল হয়েছে</string>
     <string name="hestia_alarm_event_acknowledged">স্বীকৃত</string>
     <string name="hestia_alarm_ack">স্বীকার করুন</string>
     <string name="hestia_alarm_read_only">আপনি অ্যালার্ম দেখতে পারবেন, কিন্তু পরিবর্তন করতে পারবেন না।</string>
-    <string name="hestia_alarm_confirm_arm">এখনই অ্যালার্ম চালু করবেন?</string>
-    <string name="hestia_alarm_confirm_disarm">এখনই অ্যালার্ম বন্ধ করবেন?</string>
+    <string name="hestia_alarm_confirm_arm">অ্যালার্ম চালু করবেন?</string>
+    <string name="hestia_alarm_confirm_disarm">অ্যালার্ম বন্ধ করবেন?</string>
     <string name="hestia_alarm_arm">চালু করুন</string>
     <string name="hestia_alarm_disarm">বন্ধ করুন</string>
     <string name="hestia_alarm_cancel">বাতিল</string>
@@ -39,7 +40,6 @@
     <string name="hestia_alarm_unavailable">এই সার্ভারে অ্যালার্ম উপলভ্য নয়।</string>
     <string name="hestia_alarm_retry">আবার চেষ্টা করুন</string>
     <string name="hestia_alarm_notifications">অ্যালার্ম বিজ্ঞপ্তি</string>
-    <string name="hestia_alarm_notifications_summary">অ্যালার্ম বাজলে এই ফোনে বিজ্ঞপ্তি পান।</string>
     <string name="hestia_alarm_notifications_denied">অ্যালার্ম বিজ্ঞপ্তি পেতে Android সেটিংসে Vesta-র জন্য বিজ্ঞপ্তি অনুমতি দিন।</string>
     <string name="hestia_alarm_notifications_settings">বিজ্ঞপ্তি সেটিংস</string>
     <string name="hestia_alarm_notifications_failed">অ্যালার্ম বিজ্ঞপ্তি চালু করা যায়নি। আবার চেষ্টা করুন।</string>

@@ -10,16 +10,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -28,7 +24,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -118,6 +116,7 @@ internal fun HestiaAlarmScreen(state: HestiaAlarmUi, actions: HestiaAlarmActions
                     state.failure?.let { failure -> item { AlarmNotice(failure.message, Modifier.padding(16.dp)) } }
                     item { AlarmStatusSection(status) }
                     item { AlarmModeSection(state, actions.onRequestMode) }
+                    if (status.members.isNotEmpty()) item { AlarmMembersSection(status.members) }
                     item { AlarmHeading(R.string.hestia_alarm_events_heading) }
                     if (state.events.isEmpty()) {
                         item { Text(stringResource(R.string.hestia_alarm_events_empty), Modifier.padding(horizontal = 16.dp)) }
@@ -126,7 +125,8 @@ internal fun HestiaAlarmScreen(state: HestiaAlarmUi, actions: HestiaAlarmActions
                         AlarmEventRow(
                             event = event,
                             time = format.format(Date((event.occurredAt * 1_000).toLong())),
-                            canAcknowledge = state.canControl && event.canAcknowledge,
+                            // As iOS: any unacknowledged event; hestia refuses one that never fired, and the list reloads.
+                            canAcknowledge = state.canControl,
                             acknowledging = event.id in state.acknowledging,
                             onAcknowledge = { actions.onAcknowledge(event.id) },
                         )
@@ -184,46 +184,51 @@ private fun AlarmNotice(@StringRes message: Int, modifier: Modifier = Modifier) 
 
 @Composable
 private fun AlarmStatusSection(status: AlarmStatus) {
-    AlarmHeading(R.string.hestia_alarm_status_heading)
-    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             stringResource(if (status.effectiveArmed) R.string.hestia_alarm_armed_now else R.string.hestia_alarm_disarmed_now),
             style = MaterialTheme.typography.bodyLarge,
         )
-        Text(stringResource(status.mode.label()))
-        Text(stringResource(status.household.label()))
-        status.members.forEach { member -> Text(stringResource(member.place.label(), member.username)) }
+        Text(stringResource(status.household.label()), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun AlarmMembersSection(members: List<AlarmMember>) {
+    AlarmHeading(R.string.hestia_alarm_household_heading)
+    members.forEach { member ->
+        ListItem(
+            headlineContent = { Text(member.username) },
+            trailingContent = { Text(stringResource(member.place.label())) },
+        )
     }
 }
 
 @Composable
 private fun AlarmModeSection(state: HestiaAlarmUi, onRequestMode: (AlarmMode) -> Unit) {
     AlarmHeading(R.string.hestia_alarm_mode_heading)
-    if (!state.canControl) {
-        Text(stringResource(R.string.hestia_alarm_read_only), Modifier.padding(horizontal = 16.dp))
-    }
-    Column(Modifier.selectableGroup()) {
-        AlarmMode.selectable.forEach { mode ->
-            val selected = state.status?.mode == mode
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .selectable(
-                        selected = selected,
-                        enabled = state.canControl && state.changingMode == null,
-                        role = Role.RadioButton,
-                        onClick = { onRequestMode(mode) },
-                    )
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = selected, onClick = null, enabled = state.canControl && state.changingMode == null)
-                Text(stringResource(mode.label()), Modifier.padding(start = 12.dp))
-                if (state.changingMode == mode) {
-                    CircularProgressIndicator(Modifier.padding(start = 12.dp).padding(2.dp), strokeWidth = 2.dp)
-                }
-            }
+    val enabled = state.canControl && state.changingMode == null
+    val modes = AlarmMode.selectable
+    // As iOS: a segmented picker; arming and disarming ask for confirmation in the store.
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        modes.forEachIndexed { index, mode ->
+            SegmentedButton(
+                selected = state.status?.mode == mode,
+                onClick = { onRequestMode(mode) },
+                enabled = enabled,
+                shape = SegmentedButtonDefaults.itemShape(index, modes.size),
+            ) { Text(stringResource(mode.label()), maxLines = 1) }
         }
+    }
+    if (state.status?.mode == AlarmMode.Unknown) {
+        Text(stringResource(R.string.hestia_alarm_mode_unknown), Modifier.padding(horizontal = 16.dp))
+    }
+    if (!state.canControl) {
+        Text(
+            stringResource(R.string.hestia_alarm_read_only),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
     }
 }
 
@@ -238,23 +243,20 @@ private fun AlarmEventRow(
     ListItem(
         headlineContent = { Text(stringResource(event.kind.label())) },
         supportingContent = {
-            val parts = listOfNotNull(
-                time,
-                event.state.label()?.let { stringResource(it) },
-                if (event.isAcknowledged) stringResource(R.string.hestia_alarm_event_acknowledged) else null,
-            )
-            Text(parts.joinToString(" · "))
+            Text("${stringResource(event.state.label())} · $time")
         },
-        trailingContent = if (canAcknowledge) {
-            {
-                Box {
-                    TextButton(onClick = onAcknowledge, enabled = !acknowledging) {
+        trailingContent = when {
+            event.isAcknowledged -> {
+                { Text(stringResource(R.string.hestia_alarm_event_acknowledged), style = MaterialTheme.typography.bodySmall) }
+            }
+            canAcknowledge -> {
+                {
+                    OutlinedButton(onClick = onAcknowledge, enabled = !acknowledging) {
                         Text(stringResource(R.string.hestia_alarm_ack))
                     }
                 }
             }
-        } else {
-            null
+            else -> null
         },
     )
 }
@@ -282,7 +284,6 @@ internal fun HestiaAlarmNotificationsRow(push: AlarmPushCoordinator, showHeading
         )
     }
     ListItem(
-        supportingContent = { Text(stringResource(R.string.hestia_alarm_notifications_summary)) },
         trailingContent = { Switch(checked = ui.enabled, onCheckedChange = null, enabled = !ui.busy) },
         modifier = Modifier.toggleable(
             value = ui.enabled,
@@ -329,9 +330,9 @@ internal fun AlarmHousehold.label(): Int = when (this) {
 
 @StringRes
 internal fun AlarmMemberPlace.label(): Int = when (this) {
-    AlarmMemberPlace.Home -> R.string.hestia_alarm_member_home
-    AlarmMemberPlace.Away -> R.string.hestia_alarm_member_away
-    AlarmMemberPlace.Unknown -> R.string.hestia_alarm_member_unknown
+    AlarmMemberPlace.Home -> R.string.hestia_alarm_presence_home
+    AlarmMemberPlace.Away -> R.string.hestia_alarm_presence_away
+    AlarmMemberPlace.Unknown -> R.string.hestia_alarm_presence_unknown
 }
 
 @StringRes
@@ -342,9 +343,9 @@ internal fun AlarmEventKind.label(): Int = when (this) {
 }
 
 @StringRes
-internal fun AlarmEventState.label(): Int? = when (this) {
+internal fun AlarmEventState.label(): Int = when (this) {
     AlarmEventState.Pending -> R.string.hestia_alarm_event_pending
     AlarmEventState.Fired -> R.string.hestia_alarm_event_fired
     AlarmEventState.Cancelled -> R.string.hestia_alarm_event_cancelled
-    AlarmEventState.Unknown -> null
+    AlarmEventState.Unknown -> R.string.hestia_alarm_event_unknown
 }

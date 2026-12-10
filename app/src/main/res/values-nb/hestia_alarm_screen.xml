@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hestia_alarm_title">Alarm</string>
-    <string name="hestia_alarm_status_heading">Status</string>
     <string name="hestia_alarm_mode_heading">Modus</string>
     <string name="hestia_alarm_mode_auto">Automatisk</string>
     <string name="hestia_alarm_mode_armed">Aktivert</string>
@@ -11,24 +10,26 @@
     <string name="hestia_alarm_disarmed_now">Alarmen er ikke aktivert</string>
     <string name="hestia_alarm_household_empty">Alle er borte</string>
     <string name="hestia_alarm_household_occupied">Noen er hjemme</string>
-    <string name="hestia_alarm_household_unknown">Det er ukjent om noen er hjemme</string>
-    <string name="hestia_alarm_member_home">%1$s: hjemme</string>
-    <string name="hestia_alarm_member_away">%1$s: borte</string>
-    <string name="hestia_alarm_member_unknown">%1$s: ukjent</string>
+    <string name="hestia_alarm_household_unknown">Ikke alles tilstedeværelse er kjent</string>
+    <string name="hestia_alarm_household_heading">Husstand</string>
+    <string name="hestia_alarm_presence_home">Hjemme</string>
+    <string name="hestia_alarm_presence_away">Borte</string>
+    <string name="hestia_alarm_presence_unknown">Ukjent</string>
     <string name="hestia_alarm_events_heading">Hendelser</string>
     <string name="hestia_alarm_events_empty">Ingen alarmhendelser</string>
-    <string name="hestia_alarm_events_more">Vis flere</string>
+    <string name="hestia_alarm_events_more">Last inn flere</string>
     <string name="hestia_alarm_event_door">Dør åpnet</string>
     <string name="hestia_alarm_event_motion">Bevegelse oppdaget</string>
-    <string name="hestia_alarm_event_other">Sensoraktivitet</string>
-    <string name="hestia_alarm_event_pending">Venter på inngangsforsinkelse</string>
+    <string name="hestia_alarm_event_other">Sensor utløst</string>
+    <string name="hestia_alarm_event_pending">Venter</string>
     <string name="hestia_alarm_event_fired">Alarm utløst</string>
+    <string name="hestia_alarm_event_unknown">Ukjent</string>
     <string name="hestia_alarm_event_cancelled">Avbrutt</string>
     <string name="hestia_alarm_event_acknowledged">Kvittert</string>
     <string name="hestia_alarm_ack">Kvitter</string>
     <string name="hestia_alarm_read_only">Du kan se alarmen, men ikke endre den.</string>
-    <string name="hestia_alarm_confirm_arm">Vil du aktivere alarmen nå?</string>
-    <string name="hestia_alarm_confirm_disarm">Vil du deaktivere alarmen nå?</string>
+    <string name="hestia_alarm_confirm_arm">Vil du aktivere alarmen?</string>
+    <string name="hestia_alarm_confirm_disarm">Vil du deaktivere alarmen?</string>
     <string name="hestia_alarm_arm">Aktiver</string>
     <string name="hestia_alarm_disarm">Deaktiver</string>
     <string name="hestia_alarm_cancel">Avbryt</string>
@@ -39,7 +40,6 @@
     <string name="hestia_alarm_unavailable">Alarmen er ikke tilgjengelig på denne serveren.</string>
     <string name="hestia_alarm_retry">Prøv igjen</string>
     <string name="hestia_alarm_notifications">Alarmvarsler</string>
-    <string name="hestia_alarm_notifications_summary">Få et varsel på denne telefonen når alarmen går.</string>
     <string name="hestia_alarm_notifications_denied">For å få alarmvarsler må du tillate varsler for Vesta i Android-innstillingene.</string>
     <string name="hestia_alarm_notifications_settings">Varselinnstillinger</string>
     <string name="hestia_alarm_notifications_failed">Kunne ikke slå på alarmvarsler. Prøv igjen.</string>

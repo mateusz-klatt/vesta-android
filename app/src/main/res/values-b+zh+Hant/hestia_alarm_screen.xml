@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hestia_alarm_title">警報</string>
-    <string name="hestia_alarm_status_heading">狀態</string>
     <string name="hestia_alarm_mode_heading">模式</string>
     <string name="hestia_alarm_mode_auto">自動</string>
     <string name="hestia_alarm_mode_armed">已設防</string>
@@ -11,24 +10,26 @@
     <string name="hestia_alarm_disarmed_now">警報未設防</string>
     <string name="hestia_alarm_household_empty">所有人都不在家</string>
     <string name="hestia_alarm_household_occupied">有人在家</string>
-    <string name="hestia_alarm_household_unknown">不確定是否有人在家</string>
-    <string name="hestia_alarm_member_home">%1$s：在家</string>
-    <string name="hestia_alarm_member_away">%1$s：離家</string>
-    <string name="hestia_alarm_member_unknown">%1$s：未知</string>
+    <string name="hestia_alarm_household_unknown">部分成員的在家狀態不明</string>
+    <string name="hestia_alarm_household_heading">家庭成員</string>
+    <string name="hestia_alarm_presence_home">在家</string>
+    <string name="hestia_alarm_presence_away">離家</string>
+    <string name="hestia_alarm_presence_unknown">未知</string>
     <string name="hestia_alarm_events_heading">事件</string>
     <string name="hestia_alarm_events_empty">沒有警報事件</string>
-    <string name="hestia_alarm_events_more">顯示更多</string>
+    <string name="hestia_alarm_events_more">載入更多</string>
     <string name="hestia_alarm_event_door">門已開啟</string>
     <string name="hestia_alarm_event_motion">偵測到動態</string>
-    <string name="hestia_alarm_event_other">感應器活動</string>
-    <string name="hestia_alarm_event_pending">等待進入延遲</string>
+    <string name="hestia_alarm_event_other">感應器已觸發</string>
+    <string name="hestia_alarm_event_pending">待處理</string>
     <string name="hestia_alarm_event_fired">警報已觸發</string>
+    <string name="hestia_alarm_event_unknown">未知</string>
     <string name="hestia_alarm_event_cancelled">已取消</string>
     <string name="hestia_alarm_event_acknowledged">已確認</string>
     <string name="hestia_alarm_ack">確認</string>
     <string name="hestia_alarm_read_only">你可以查看警報，但無法變更。</string>
-    <string name="hestia_alarm_confirm_arm">要立即設防警報嗎？</string>
-    <string name="hestia_alarm_confirm_disarm">要立即解除警報嗎？</string>
+    <string name="hestia_alarm_confirm_arm">要設防警報嗎？</string>
+    <string name="hestia_alarm_confirm_disarm">要解除警報嗎？</string>
     <string name="hestia_alarm_arm">設防</string>
     <string name="hestia_alarm_disarm">解除</string>
     <string name="hestia_alarm_cancel">取消</string>
@@ -39,7 +40,6 @@
     <string name="hestia_alarm_unavailable">此伺服器不支援警報功能。</string>
     <string name="hestia_alarm_retry">再試一次</string>
     <string name="hestia_alarm_notifications">警報通知</string>
-    <string name="hestia_alarm_notifications_summary">警報觸發時在這支手機上接收通知。</string>
     <string name="hestia_alarm_notifications_denied">如要接收警報通知，請在 Android 設定中允許 Vesta 傳送通知。</string>
     <string name="hestia_alarm_notifications_settings">通知設定</string>
     <string name="hestia_alarm_notifications_failed">無法開啟警報通知。請再試一次。</string>
