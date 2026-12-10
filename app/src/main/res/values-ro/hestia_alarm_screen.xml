@@ -10,7 +10,7 @@
     <string name="hestia_alarm_disarmed_now">Alarma nu este armată</string>
     <string name="hestia_alarm_household_empty">Toată lumea este plecată</string>
     <string name="hestia_alarm_household_occupied">Cineva este acasă</string>
-    <string name="hestia_alarm_household_unknown">Nu se știe unde se află toți</string>
+    <string name="hestia_alarm_household_unknown">Prezența tuturor nu este cunoscută</string>
     <string name="hestia_alarm_household_heading">Gospodărie</string>
     <string name="hestia_alarm_presence_home">Acasă</string>
     <string name="hestia_alarm_presence_away">Plecat</string>
@@ -27,7 +27,7 @@
     <string name="hestia_alarm_event_cancelled">Anulat</string>
     <string name="hestia_alarm_event_acknowledged">Confirmat</string>
     <string name="hestia_alarm_ack">Confirmă</string>
-    <string name="hestia_alarm_read_only">Poți vedea alarma, dar nu o poți modifica.</string>
+    <string name="hestia_alarm_read_only">Poți vedea alarma, dar nu o poți schimba.</string>
     <string name="hestia_alarm_confirm_arm">Armezi alarma?</string>
     <string name="hestia_alarm_confirm_disarm">Dezarmezi alarma?</string>
     <string name="hestia_alarm_arm">Armează</string>

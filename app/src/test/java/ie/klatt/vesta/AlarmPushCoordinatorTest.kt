@@ -21,12 +21,17 @@ class AlarmPushCoordinatorTest {
         var token: String? = "fcm-1"
         var tokenFailure: Exception? = null
         var deletes = 0
+        var deleteFailure: Exception? = null
+        var onToken: () -> Unit = {}
         override suspend fun token(): String? {
+            onToken()
             tokenFailure?.let { throw it }
             return token
         }
         override suspend fun deleteToken() {
+            deleteFailure?.let { throw it }
             deletes++
+            token = "fcm-after-$deletes"
         }
     }
 
@@ -34,13 +39,14 @@ class AlarmPushCoordinatorTest {
         val calls = mutableListOf<String>()
         var result = AlarmPushResult.Done
         var held: CompletableDeferred<AlarmPushResult>? = null
+        var heldDelete: CompletableDeferred<AlarmPushResult>? = null
         override suspend fun register(session: HestiaSession, installId: String, token: String): AlarmPushResult {
             calls += "POST $token ${session.bearerToken}"
             return held?.await() ?: result
         }
         override suspend fun unregister(session: HestiaSession, installId: String): AlarmPushResult {
             calls += "DELETE ${session.bearerToken}"
-            return AlarmPushResult.Done
+            return heldDelete?.await() ?: AlarmPushResult.Done
         }
     }
 
@@ -69,7 +75,8 @@ class AlarmPushCoordinatorTest {
         runCurrent()
         assertEquals(1, fixture.registrar.calls.size)
 
-        fixture.push.onNewToken("fcm-2")
+        fixture.messaging.token = "fcm-2"
+        fixture.push.onNewToken()
         runCurrent()
         assertEquals("POST fcm-2 fixture-session", fixture.registrar.calls.last())
         assertNull(fixture.ui.notice)
@@ -94,6 +101,7 @@ class AlarmPushCoordinatorTest {
         assertTrue(fixture.registrar.calls.isEmpty())
 
         fixture.push.setEnabled(true)
+        fixture.permitted = true
         fixture.push.onPermissionResult(true)
         runCurrent()
         assertEquals(listOf("POST fcm-1 fixture-session"), fixture.registrar.calls)
@@ -133,7 +141,7 @@ class AlarmPushCoordinatorTest {
         assertFalse(fixture.store.enabled)
         assertNull(fixture.store.registeredFingerprint)
         // A token FCM hands over afterwards is not posted.
-        fixture.push.onNewToken("fcm-3")
+        fixture.push.onNewToken()
         runCurrent()
         assertEquals(2, fixture.registrar.calls.size)
     }
@@ -174,6 +182,126 @@ class AlarmPushCoordinatorTest {
         runCurrent()
         assertFalse(fixture.store.enabled)
         assertEquals(2, fixture.messaging.deletes)
+    }
+
+    @Test
+    fun aFailedTokenDeletionIsOwedUntilItSucceedsAndBlocksAnotherAccount() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.push.onAccess(session, allowed = true, known = true)
+        fixture.push.setEnabled(true)
+        runCurrent()
+        fixture.messaging.deleteFailure = IllegalStateException("fixture")
+        fixture.push.stop(session)
+        runCurrent()
+        assertTrue(fixture.store.invalidationPending)
+
+        // After a restart another account turns alerts on: nothing is posted while the old token lives.
+        val restarted = AlarmPushCoordinator(fixture.store, fixture.messaging, fixture.registrar, backgroundScope) { true }
+        fixture.registrar.calls.clear()
+        restarted.onAccess(HestiaSession(origin, "other-manager", "other-session"), allowed = true, known = true)
+        restarted.setEnabled(true)
+        runCurrent()
+        assertTrue(fixture.registrar.calls.isEmpty())
+        assertEquals(AlarmPushNotice.Failed, restarted.ui.value.notice)
+
+        fixture.messaging.deleteFailure = null
+        restarted.refresh()
+        runCurrent()
+        assertFalse(fixture.store.invalidationPending)
+        assertEquals(1, fixture.messaging.deletes)
+        assertEquals(listOf("POST fcm-after-1 other-session"), fixture.registrar.calls)
+    }
+
+    @Test
+    fun theForegroundRetriesAnOwedTokenDeletionWhileSignedOut() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.store.invalidationPending = true
+        fixture.push.refresh()
+        runCurrent()
+        assertEquals(1, fixture.messaging.deletes)
+        assertFalse(fixture.store.invalidationPending)
+        fixture.push.refresh()
+        runCurrent()
+        assertEquals(1, fixture.messaging.deletes)
+        assertTrue(fixture.registrar.calls.isEmpty())
+    }
+
+    @Test
+    fun turningOffThenOnRegistersAfterTheCleanup() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.push.onAccess(session, allowed = true, known = true)
+        fixture.push.setEnabled(true)
+        runCurrent()
+        val held = CompletableDeferred<AlarmPushResult>()
+        fixture.registrar.heldDelete = held
+        fixture.push.setEnabled(false)
+        fixture.push.setEnabled(true)
+        runCurrent()
+        assertEquals(listOf("POST fcm-1 fixture-session", "DELETE fixture-session"), fixture.registrar.calls)
+        held.complete(AlarmPushResult.Done)
+        runCurrent()
+        assertEquals(1, fixture.messaging.deletes)
+        assertEquals("POST fcm-after-1 fixture-session", fixture.registrar.calls.last())
+        assertEquals(3, fixture.registrar.calls.size)
+        assertTrue(fixture.ui.enabled)
+        assertNotNull(fixture.store.registeredFingerprint)
+    }
+
+    @Test
+    fun aTokenThatChangesDuringAPostIsPostedNext() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.push.onAccess(session, allowed = true, known = true)
+        val held = CompletableDeferred<AlarmPushResult>()
+        fixture.registrar.held = held
+        fixture.push.setEnabled(true)
+        runCurrent()
+        fixture.messaging.token = "fcm-2"
+        fixture.push.onNewToken()
+        runCurrent()
+        assertEquals(1, fixture.registrar.calls.size)
+        held.complete(AlarmPushResult.Done)
+        runCurrent()
+        assertEquals(listOf("POST fcm-1 fixture-session", "POST fcm-2 fixture-session"), fixture.registrar.calls)
+    }
+
+    @Test
+    fun aColdStartRegistersOnceTheGrantResolvesAfterTheSession() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.store.enabled = true
+        fixture.push.onAccess(session, allowed = false, known = false)
+        runCurrent()
+        assertTrue(fixture.registrar.calls.isEmpty())
+        fixture.push.onAccess(session, allowed = true, known = true)
+        fixture.push.onAccess(session, allowed = true, known = true)
+        runCurrent()
+        assertEquals(listOf("POST fcm-1 fixture-session"), fixture.registrar.calls)
+    }
+
+    @Test
+    fun aRevokedNotificationPermissionEndsTheRegistration() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.push.onAccess(session, allowed = true, known = true)
+        fixture.push.setEnabled(true)
+        runCurrent()
+        fixture.permitted = false
+        fixture.push.refresh()
+        runCurrent()
+        assertFalse(fixture.ui.enabled)
+        assertEquals(AlarmPushNotice.PermissionDenied, fixture.ui.notice)
+        assertEquals("DELETE fixture-session", fixture.registrar.calls.last())
+        assertEquals(1, fixture.messaging.deletes)
+    }
+
+    @Test
+    fun aPermissionRevokedWhileFcmAnswersPostsNothing() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.push.onAccess(session, allowed = true, known = true)
+        fixture.messaging.onToken = { fixture.permitted = false }
+        fixture.push.setEnabled(true)
+        runCurrent()
+        assertFalse(fixture.registrar.calls.any { it.startsWith("POST") })
+        assertFalse(fixture.store.enabled)
+        assertEquals(AlarmPushNotice.PermissionDenied, fixture.ui.notice)
     }
 
     @Test

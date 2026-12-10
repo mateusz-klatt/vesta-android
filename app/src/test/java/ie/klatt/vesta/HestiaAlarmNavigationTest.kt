@@ -44,9 +44,10 @@ class HestiaAlarmNavigationTest {
     private lateinit var requestScope: CoroutineScope
     private val requests = mutableListOf<HestiaRequest>()
     private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example"))
-    private var permissions = """["alarm.view","alarm.control"]"""
+    private var permissions = """["alarm.view","alarm.control","system.manage_users"]"""
     private var ownBudget = """{"can_view":true,"can_use_receipts":false,"permissions":["budget.view"]}"""
     private lateinit var viewModel: HestiaConnectionViewModel
+    private lateinit var push: AlarmPushCoordinator
     private var fcmDeletes = 0
 
     @Before
@@ -89,7 +90,7 @@ class HestiaAlarmNavigationTest {
 
     @Test
     fun withoutAlarmControlTheScreenIsReadOnly() {
-        permissions = """["alarm.view"]"""
+        permissions = """["alarm.view","system.manage_users"]"""
         showHome()
         awaitAction("Alarm")
         compose.onNodeWithContentDescription("Alarm").performClick()
@@ -102,9 +103,11 @@ class HestiaAlarmNavigationTest {
 
     @Test
     fun withoutAlarmViewOrOnAnOlderServerTheAlarmIsHidden() {
-        permissions = """["ioc.view"]"""
+        // alarm.view alone is not enough: hestia also requires system.manage_users.
+        permissions = """["ioc.view","alarm.view","alarm.control"]"""
         showHome()
         awaitAction("Settings")
+        awaitRequest { checkNotNull(viewModel.devicePairing).state.value.alarmKnown }
         compose.onNodeWithContentDescription("Alarm").assertDoesNotExist()
         compose.runOnIdle { viewModel.openAlarmFromNotification() }
         compose.onNodeWithText("Mode").assertDoesNotExist()
@@ -113,9 +116,7 @@ class HestiaAlarmNavigationTest {
         compose.runOnIdle { assertTrue(requests.none { it.path.startsWith("/api/alarm/") }) }
 
         // The tap is dropped: a later grant shows the toggle but does not open the screen unasked.
-        compose.runOnIdle { checkNotNull(viewModel.devicePairing).refresh() }
-        compose.waitForIdle()
-        permissions = """["alarm.view"]"""
+        permissions = """["alarm.view","system.manage_users"]"""
         compose.runOnIdle { checkNotNull(viewModel.devicePairing).refresh() }
         awaitText("Alarm notifications")
         compose.onNodeWithText("Mode").assertDoesNotExist()
@@ -126,6 +127,11 @@ class HestiaAlarmNavigationTest {
         showHome(beforeSignIn = { viewModel.openAlarmFromNotification() })
         awaitText("The alarm is not armed")
         compose.onNodeWithText("Mode").assertIsDisplayed()
+
+        // A push received while the screen is open reloads it, with or without a live stream.
+        val reads = requests.count { it.path == HestiaAlarmStatusPath }
+        compose.runOnIdle { push.onMessageReceived() }
+        awaitRequest { requests.count { it.path == HestiaAlarmStatusPath } == reads + 1 }
     }
 
     @Test
@@ -155,12 +161,14 @@ class HestiaAlarmNavigationTest {
         showHome()
         awaitAction("Settings")
         compose.onNodeWithContentDescription("Settings").performClick()
+        awaitText("Alarm notifications")
         compose.onNodeWithText("Alarm notifications").performScrollTo().performClick()
         awaitRequest { requests.any { it.path == HestiaAlarmPushTokenPath } }
 
         permissions = """["ioc.view"]"""
         compose.runOnIdle { checkNotNull(viewModel.devicePairing).refresh() }
         awaitRequest { fcmDeletes == 1 }
+        compose.waitForIdle()
 
         // Hestia would refuse the delete, so only the FCM token goes; the toggle is hidden.
         compose.runOnIdle { assertEquals(1, requests.count { it.path == HestiaAlarmPushTokenPath }) }
@@ -213,7 +221,7 @@ class HestiaAlarmNavigationTest {
                 fcmDeletes++
             }
         }
-        val push = AlarmPushCoordinator(
+        push = AlarmPushCoordinator(
             MemoryAlarmPushPreferences("0b7c2f7e-1d2a-4b4e-9c55-3a1f0e2d4c6b"),
             messaging,
             HestiaAlarmPushApi(transport),

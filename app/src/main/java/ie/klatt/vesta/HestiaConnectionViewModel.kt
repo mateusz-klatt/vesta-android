@@ -178,7 +178,7 @@ internal class HestiaConnectionViewModel(
                         pendingAlarmScreen = false
                         alarm.open()
                     } else if (snapshot.alarmKnown && !snapshot.canViewAlarm) {
-                        // A tap without alarm.view is dropped, so a later grant does not open the screen unasked.
+                        // A tap without access is dropped, so a later grant does not open the screen unasked.
                         pendingAlarmScreen = false
                     }
                 }
@@ -186,8 +186,15 @@ internal class HestiaConnectionViewModel(
         }
     }
 
+    init {
+        alarmPush?.let { push -> requests.launch { push.received.collect { alarm.refresh() } } }
+    }
+
     /** A tap on an alarm notification. */
     fun openAlarmFromNotification() {
+        val access = devicePairing?.state?.value
+        // Already refused: dropped, so a later grant does not open the screen unasked.
+        if (access != null && access.alarmKnown && !access.canViewAlarm) return
         pendingAlarmScreen = true
         if (state.value.page is HestiaConnectionPage.Home && devicePairing?.alarmAccess() != null) {
             pendingAlarmScreen = false

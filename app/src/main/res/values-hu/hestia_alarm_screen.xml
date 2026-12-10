@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hestia_alarm_title">Riasztás</string>
+    <string name="hestia_alarm_title">Riasztó</string>
     <string name="hestia_alarm_mode_heading">Mód</string>
     <string name="hestia_alarm_mode_auto">Automatikus</string>
     <string name="hestia_alarm_mode_armed">Élesítve</string>
@@ -10,7 +10,7 @@
     <string name="hestia_alarm_disarmed_now">A riasztó nincs élesítve</string>
     <string name="hestia_alarm_household_empty">Mindenki távol van</string>
     <string name="hestia_alarm_household_occupied">Valaki otthon van</string>
-    <string name="hestia_alarm_household_unknown">Nem mindenki jelenléte ismert</string>
+    <string name="hestia_alarm_household_unknown">Nem mindenkiről tudni, hol van</string>
     <string name="hestia_alarm_household_heading">Háztartás</string>
     <string name="hestia_alarm_presence_home">Otthon</string>
     <string name="hestia_alarm_presence_away">Távol</string>
@@ -18,32 +18,32 @@
     <string name="hestia_alarm_events_heading">Események</string>
     <string name="hestia_alarm_events_empty">Nincsenek riasztási események</string>
     <string name="hestia_alarm_events_more">Továbbiak betöltése</string>
-    <string name="hestia_alarm_event_door">Ajtó kinyitva</string>
+    <string name="hestia_alarm_event_door">Ajtónyitás</string>
     <string name="hestia_alarm_event_motion">Mozgás észlelve</string>
     <string name="hestia_alarm_event_other">Érzékelő jelzett</string>
     <string name="hestia_alarm_event_pending">Függőben</string>
-    <string name="hestia_alarm_event_fired">Riasztás kioldva</string>
+    <string name="hestia_alarm_event_fired">Riasztás történt</string>
     <string name="hestia_alarm_event_unknown">Ismeretlen</string>
-    <string name="hestia_alarm_event_cancelled">Megszakítva</string>
+    <string name="hestia_alarm_event_cancelled">Visszavonva</string>
     <string name="hestia_alarm_event_acknowledged">Nyugtázva</string>
     <string name="hestia_alarm_ack">Nyugtázás</string>
-    <string name="hestia_alarm_read_only">Megtekintheted a riasztást, de nem módosíthatod.</string>
+    <string name="hestia_alarm_read_only">A riasztót megtekintheted, de nem módosíthatod.</string>
     <string name="hestia_alarm_confirm_arm">Élesíted a riasztót?</string>
     <string name="hestia_alarm_confirm_disarm">Hatástalanítod a riasztót?</string>
     <string name="hestia_alarm_arm">Élesítés</string>
     <string name="hestia_alarm_disarm">Hatástalanítás</string>
     <string name="hestia_alarm_cancel">Mégse</string>
-    <string name="hestia_alarm_load_failed">Nem sikerült betölteni a riasztást. Próbáld újra.</string>
-    <string name="hestia_alarm_mode_failed">Nem sikerült módosítani a riasztás módját. Próbáld újra.</string>
+    <string name="hestia_alarm_load_failed">Nem sikerült betölteni a riasztót. Próbáld újra.</string>
+    <string name="hestia_alarm_mode_failed">Nem sikerült módosítani a riasztó módját. Próbáld újra.</string>
     <string name="hestia_alarm_ack_failed">Nem sikerült nyugtázni az eseményt. Próbáld újra.</string>
     <string name="hestia_alarm_rate_limited">Túl sok módosítás. Várj egy kicsit, és próbáld újra.</string>
-    <string name="hestia_alarm_unavailable">A riasztás nem érhető el ezen a szerveren.</string>
-    <string name="hestia_alarm_retry">Újra</string>
+    <string name="hestia_alarm_unavailable">A riasztó ezen a szerveren nem érhető el.</string>
+    <string name="hestia_alarm_retry">Próbáld újra</string>
     <string name="hestia_alarm_notifications">Riasztási értesítések</string>
     <string name="hestia_alarm_notifications_denied">A riasztási értesítésekhez engedélyezd a Vesta értesítéseit az Android beállításaiban.</string>
     <string name="hestia_alarm_notifications_settings">Értesítési beállítások</string>
     <string name="hestia_alarm_notifications_failed">Nem sikerült bekapcsolni a riasztási értesítéseket. Próbáld újra.</string>
-    <string name="hestia_alarm_notifications_unavailable">A riasztási értesítések nem érhetők el ezen a szerveren.</string>
-    <string name="hestia_alarm_channel_name">Riasztás</string>
+    <string name="hestia_alarm_notifications_unavailable">A riasztási értesítések ezen a szerveren nem érhetők el.</string>
+    <string name="hestia_alarm_channel_name">Riasztó</string>
     <string name="hestia_alarm_notification_text">Riasztás: tevékenység otthon</string>
 </resources>

@@ -125,8 +125,7 @@ internal fun HestiaAlarmScreen(state: HestiaAlarmUi, actions: HestiaAlarmActions
                         AlarmEventRow(
                             event = event,
                             time = format.format(Date((event.occurredAt * 1_000).toLong())),
-                            // As iOS: any unacknowledged event; hestia refuses one that never fired, and the list reloads.
-                            canAcknowledge = state.canControl,
+                            canAcknowledge = state.canControl && event.canAcknowledge,
                             acknowledging = event.id in state.acknowledging,
                             onAcknowledge = { actions.onAcknowledge(event.id) },
                         )
@@ -261,7 +260,7 @@ private fun AlarmEventRow(
     )
 }
 
-/** **Alarm notifications** in Settings' Away alarm section; hidden without FCM or alarm.view. */
+/** **Alarm notifications** in Settings' Away alarm section; hidden without FCM or alarm access. */
 @Composable
 internal fun HestiaAlarmNotificationsRow(push: AlarmPushCoordinator, showHeading: Boolean) {
     val ui by push.ui.collectAsState()

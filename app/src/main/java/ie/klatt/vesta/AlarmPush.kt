@@ -4,8 +4,12 @@ import androidx.annotation.MainThread
 import androidx.annotation.StringRes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
@@ -30,6 +34,8 @@ internal interface AlarmPushPreferences {
     /** A one-way key of the (origin, actor) the intent belongs to. */
     var account: String?
     var registeredFingerprint: String?
+    /** hestia may still hold a token this phone gave up: FCM must delete it before any token is registered again. */
+    var invalidationPending: Boolean
     /** A random per-installation id, created on first use. */
     val installId: String
 }
@@ -38,6 +44,7 @@ internal class MemoryAlarmPushPreferences(override val installId: String = newAl
     override var enabled = false
     override var account: String? = null
     override var registeredFingerprint: String? = null
+    override var invalidationPending = false
 }
 
 /** As iOS AlarmPushRegistrar.Notice. */
@@ -48,7 +55,7 @@ internal enum class AlarmPushNotice(@StringRes val message: Int) {
 }
 
 internal data class AlarmPushUi(
-    /** FCM is configured and the account has alarm.view. */
+    /** FCM is configured and the account may view the alarm. */
     val visible: Boolean = false,
     val enabled: Boolean = false,
     /** A toggle change is in flight; the switch is disabled so a double tap acts once. */
@@ -63,8 +70,8 @@ internal data class AlarmPushUi(
  *
  * Turning the toggle on asks Android for the notification permission and, only if it is granted, posts the FCM
  * token to hestia with the manager session; a new token from FCM is posted again. Turning it off, unpairing, and
- * signing out delete the registration on hestia first, then delete the FCM token. Each stop advances the
- * generation, so a late response changes nothing.
+ * signing out delete the registration on hestia first, then delete the FCM token. Writes run one at a time in
+ * order, and each stop advances the generation, so a late response changes nothing.
  */
 @MainThread
 internal class AlarmPushCoordinator(
@@ -76,23 +83,32 @@ internal class AlarmPushCoordinator(
 ) {
     private val mutableUi = MutableStateFlow(AlarmPushUi(enabled = store.enabled))
     val ui = mutableUi.asStateFlow()
+    private val mutableReceived = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** An alert arrived while Vesta is open: the alarm screen reloads. */
+    val received = mutableReceived.asSharedFlow()
 
     private var session: HestiaSession? = null
     private var allowed = false
     private var generation = 0L
-    private var desiredToken: String? = null
     private var upload: Job? = null
+    /** [refresh] was asked for while an [upload] was pending, which may already have read an older token. */
+    private var refreshAgain = false
+    /** The newest registration or cleanup. Each waits for the one before, so hestia sees them in order. */
+    private var lastWrite: Job? = null
     /** A POST was sent in this generation, so hestia may hold a registration even if it was not confirmed. */
     private var mayBeRegistered = store.registeredFingerprint != null
 
     /**
-     * The signed-in session and whether its capabilities grant alarm.view. [known] is a resolved check, so a
+     * The signed-in session and whether its capabilities grant the alarm. [known] is a resolved check, so a
      * missing grant stops push locally (hestia would refuse the delete without it).
      */
     fun onAccess(session: HestiaSession?, allowed: Boolean, known: Boolean) {
-        val changed = session !== this.session
+        val nowAllowed = allowed && session != null
+        // On a cold start the grant resolves after the session.
+        val changed = session !== this.session || (nowAllowed && !this.allowed)
         this.session = session
-        this.allowed = allowed && session != null
+        this.allowed = nowAllowed
         if (session != null) bind(alarmAccountKey(session.origin, session.user))
         if (known && session != null && !allowed && store.enabled) stop(null)
         publish()
@@ -125,60 +141,111 @@ internal class AlarmPushCoordinator(
         enable()
     }
 
-    /** Foreground or a new session: ask FCM for the current token. It is posted only if it changed. */
+    /**
+     * Foreground, a new session, or a new token: post FCM's current token if it changed. A permission revoked in
+     * Android Settings ends the registration, and a token deletion that failed is tried again.
+     */
     fun refresh() {
-        if (!store.enabled || !allowed || session == null) return
-        val ticket = generation
-        scope.launch {
-            val token = fetchToken() ?: return@launch
-            if (ticket != generation) return@launch
-            offer(token)
+        if (store.enabled && !keepsPermission()) return
+        if (!canRegister()) {
+            if (store.invalidationPending && messaging.available) newWrite { invalidateToken() }.start()
+            return
         }
+        if (upload != null) {
+            refreshAgain = true
+            return
+        }
+        val ticket = generation
+        val job = newWrite {
+            try {
+                while (ticket == generation) {
+                    refreshAgain = false
+                    register(ticket)
+                    if (!refreshAgain) break
+                }
+            } finally {
+                if (ticket == generation) upload = null
+            }
+        }
+        // Set before the start: on the main dispatcher the job may finish inside start().
+        upload = job
+        job.start()
     }
 
-    /** FCM issued a new token. */
-    fun onNewToken(token: String) {
-        scope.launch { if (store.enabled) offer(token) }
+    /** FCM issued a new token; [refresh] reads it. */
+    fun onNewToken() = refresh()
+
+    /** An alarm alert arrived while Vesta is open. */
+    fun onMessageReceived() {
+        mutableReceived.tryEmit(Unit)
     }
 
     /**
      * Toggle off, unpair, sign-out, or a removed grant: clear the intent, delete the registration on hestia with
-     * [target] when there is one, then delete the FCM token. Returns the cleanup, which a sign-out awaits before it
-     * revokes the session it uses.
+     * [target] when there is one, then delete the FCM token. The token deletion is remembered until it succeeds.
+     * Returns the newest pending write, which a sign-out awaits before it revokes the session it uses.
      */
     fun stop(target: HestiaSession?): Job? {
-        val deleting = mayBeRegistered || upload != null
+        val deleting = mayBeRegistered || upload != null || store.enabled
         generation++
-        val ticket = generation
-        upload?.cancel()
+        // A POST in flight is left to finish: cancelling it would not stop hestia from committing it late.
         upload = null
-        desiredToken = null
+        refreshAgain = false
+        if (deleting) store.invalidationPending = true
         store.enabled = false
         store.registeredFingerprint = null
         mayBeRegistered = false
         mutableUi.value = mutableUi.value.copy(enabled = false, notice = null, requestPermission = false, busy = false)
         if (!messaging.available) return null
-        val installId = store.installId
-        return scope.launch {
-            if (deleting && target != null) {
-                try {
-                    registrar.unregister(target, installId)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    // Deleting the FCM token below still ends delivery: hestia revokes a refused token.
+        if (store.invalidationPending) {
+            val installId = store.installId
+            newWrite {
+                if (deleting && target != null) {
+                    try {
+                        registrar.unregister(target, installId)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        // Deleting the FCM token below still ends delivery: hestia revokes a refused token.
+                    }
                 }
-            }
-            // A re-enable while the delete was in flight keeps its own token.
-            if (ticket != generation || store.enabled) return@launch
-            try {
-                messaging.deleteToken()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                Unit
-            }
+                invalidateToken()
+            }.start()
         }
+        return lastWrite?.takeIf { it.isActive }
+    }
+
+    /** Deletes the FCM token if a deletion is still owed. @return whether none is owed any more. */
+    private suspend fun invalidateToken(): Boolean {
+        if (!store.invalidationPending) return true
+        try {
+            messaging.deleteToken()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return false
+        }
+        store.invalidationPending = false
+        return true
+    }
+
+    /** A write that starts after every earlier one. The caller starts it. */
+    private fun newWrite(write: suspend () -> Unit): Job {
+        val previous = lastWrite
+        return scope.launch(start = CoroutineStart.LAZY) {
+            previous?.join()
+            write()
+        }.also { lastWrite = it }
+    }
+
+    private fun canRegister() = store.enabled && allowed && session != null && messaging.available
+
+    /** Ends a registration whose notification permission was revoked. @return whether it is still granted. */
+    private fun keepsPermission(): Boolean {
+        if (notificationsAllowed()) return true
+        stop(session)
+        mutableUi.value = mutableUi.value.copy(notice = AlarmPushNotice.PermissionDenied)
+        return false
     }
 
     /** Ties the intent to one (origin, actor): another account or server never inherits it. */
@@ -198,71 +265,52 @@ internal class AlarmPushCoordinator(
         refresh()
     }
 
+    private suspend fun register(ticket: Long) {
+        // The old account's token must be gone before FCM hands one to this account.
+        val invalidated = invalidateToken()
+        if (ticket != generation || !canRegister() || !keepsPermission()) return
+        val token = if (invalidated) fetchToken() else null
+        if (ticket != generation || !canRegister() || !keepsPermission()) return
+        if (token == null) {
+            mutableUi.value = mutableUi.value.copy(notice = AlarmPushNotice.Failed)
+            return
+        }
+        val target = session ?: return
+        val fingerprint = fingerprint(target, token)
+        if (store.registeredFingerprint == fingerprint) return
+        mayBeRegistered = true
+        val result = try {
+            registrar.register(target, store.installId, token)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            AlarmPushResult.Retry
+        }
+        if (ticket != generation) return
+        when (result) {
+            AlarmPushResult.Done -> {
+                // Only the origin this POST used is recorded; another server posts again.
+                if (session?.origin == target.origin) store.registeredFingerprint = fingerprint
+                mutableUi.value = mutableUi.value.copy(notice = null)
+            }
+            AlarmPushResult.Unavailable, AlarmPushResult.Rejected -> {
+                // An older hestia, or no grant: nothing to deliver to this phone.
+                stop(null)
+                mutableUi.value = mutableUi.value.copy(notice = AlarmPushNotice.Unavailable)
+            }
+            // The session ended; the next sign-in posts again.
+            AlarmPushResult.SignedOut -> Unit
+            // Transient: the next foreground posts again.
+            AlarmPushResult.Retry -> mutableUi.value = mutableUi.value.copy(notice = AlarmPushNotice.Failed)
+        }
+    }
+
     private suspend fun fetchToken(): String? = try {
         messaging.token()
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {
         null
-    }.also { if (it == null && store.enabled) mutableUi.value = mutableUi.value.copy(notice = AlarmPushNotice.Failed) }
-
-    private fun offer(token: String) {
-        desiredToken = token
-        if (upload != null) return
-        val ticket = generation
-        upload = scope.launch {
-            try {
-                uploadLoop(ticket)
-            } finally {
-                if (ticket == generation) upload = null
-            }
-        }
-    }
-
-    private suspend fun uploadLoop(ticket: Long) {
-        while (ticket == generation) {
-            val token = desiredToken ?: return
-            val target = session
-            if (!store.enabled || !allowed || target == null) return
-            val fingerprint = fingerprint(target, token)
-            if (store.registeredFingerprint == fingerprint) {
-                if (desiredToken == token) desiredToken = null
-                continue
-            }
-            mayBeRegistered = true
-            val result = try {
-                registrar.register(target, store.installId, token)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                AlarmPushResult.Retry
-            }
-            if (ticket != generation) return
-            when (result) {
-                AlarmPushResult.Done -> {
-                    // Only the origin this POST used is recorded; another server posts again.
-                    if (session?.origin == target.origin) store.registeredFingerprint = fingerprint
-                    if (desiredToken == token) desiredToken = null
-                    mutableUi.value = mutableUi.value.copy(notice = null)
-                }
-                AlarmPushResult.Unavailable, AlarmPushResult.Rejected -> {
-                    // An older hestia, or no alarm.view: nothing to deliver to this phone.
-                    stop(null)
-                    mutableUi.value = mutableUi.value.copy(notice = AlarmPushNotice.Unavailable)
-                    return
-                }
-                AlarmPushResult.SignedOut -> {
-                    desiredToken = null
-                    return
-                }
-                AlarmPushResult.Retry -> {
-                    // Transient: the next foreground asks FCM for the token and posts again.
-                    desiredToken = null
-                    mutableUi.value = mutableUi.value.copy(notice = AlarmPushNotice.Failed)
-                    return
-                }
-            }
-        }
     }
 
     private fun publish() {

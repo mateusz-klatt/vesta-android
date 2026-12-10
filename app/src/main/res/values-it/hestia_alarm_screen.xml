@@ -2,17 +2,17 @@
 <resources>
     <string name="hestia_alarm_title">Allarme</string>
     <string name="hestia_alarm_mode_heading">Modalità</string>
-    <string name="hestia_alarm_mode_auto">Automatica</string>
+    <string name="hestia_alarm_mode_auto">Automatico</string>
     <string name="hestia_alarm_mode_armed">Inserito</string>
     <string name="hestia_alarm_mode_disarmed">Disinserito</string>
     <string name="hestia_alarm_mode_unknown">Modalità sconosciuta</string>
     <string name="hestia_alarm_armed_now">L’allarme è inserito</string>
     <string name="hestia_alarm_disarmed_now">L’allarme non è inserito</string>
-    <string name="hestia_alarm_household_empty">Non c’è nessuno in casa</string>
-    <string name="hestia_alarm_household_occupied">C’è qualcuno in casa</string>
+    <string name="hestia_alarm_household_empty">Sono tutti fuori casa</string>
+    <string name="hestia_alarm_household_occupied">Qualcuno è in casa</string>
     <string name="hestia_alarm_household_unknown">Non si conosce la presenza di tutti</string>
     <string name="hestia_alarm_household_heading">Famiglia</string>
-    <string name="hestia_alarm_presence_home">In casa</string>
+    <string name="hestia_alarm_presence_home">A casa</string>
     <string name="hestia_alarm_presence_away">Fuori casa</string>
     <string name="hestia_alarm_presence_unknown">Sconosciuto</string>
     <string name="hestia_alarm_events_heading">Eventi</string>
@@ -27,7 +27,7 @@
     <string name="hestia_alarm_event_cancelled">Annullato</string>
     <string name="hestia_alarm_event_acknowledged">Confermato</string>
     <string name="hestia_alarm_ack">Conferma</string>
-    <string name="hestia_alarm_read_only">Puoi vedere l’allarme, ma non modificarlo.</string>
+    <string name="hestia_alarm_read_only">Puoi vedere l’allarme ma non modificarlo.</string>
     <string name="hestia_alarm_confirm_arm">Inserire l’allarme?</string>
     <string name="hestia_alarm_confirm_disarm">Disinserire l’allarme?</string>
     <string name="hestia_alarm_arm">Inserisci</string>

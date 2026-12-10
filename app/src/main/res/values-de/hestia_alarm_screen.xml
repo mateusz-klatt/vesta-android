@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hestia_alarm_title">Alarm</string>
+    <string name="hestia_alarm_title">Alarmanlage</string>
     <string name="hestia_alarm_mode_heading">Modus</string>
     <string name="hestia_alarm_mode_auto">Automatisch</string>
     <string name="hestia_alarm_mode_armed">Scharf</string>
     <string name="hestia_alarm_mode_disarmed">Unscharf</string>
     <string name="hestia_alarm_mode_unknown">Unbekannter Modus</string>
-    <string name="hestia_alarm_armed_now">Der Alarm ist scharf geschaltet</string>
-    <string name="hestia_alarm_disarmed_now">Der Alarm ist nicht scharf geschaltet</string>
-    <string name="hestia_alarm_household_empty">Niemand ist zu Hause</string>
+    <string name="hestia_alarm_armed_now">Die Alarmanlage ist scharf</string>
+    <string name="hestia_alarm_disarmed_now">Die Alarmanlage ist nicht scharf</string>
+    <string name="hestia_alarm_household_empty">Alle sind unterwegs</string>
     <string name="hestia_alarm_household_occupied">Jemand ist zu Hause</string>
-    <string name="hestia_alarm_household_unknown">Nicht von allen ist bekannt, ob sie zu Hause sind</string>
+    <string name="hestia_alarm_household_unknown">Nicht von allen ist bekannt, ob sie da sind</string>
     <string name="hestia_alarm_household_heading">Haushalt</string>
     <string name="hestia_alarm_presence_home">Zu Hause</string>
     <string name="hestia_alarm_presence_away">Unterwegs</string>
@@ -27,23 +27,23 @@
     <string name="hestia_alarm_event_cancelled">Abgebrochen</string>
     <string name="hestia_alarm_event_acknowledged">Bestätigt</string>
     <string name="hestia_alarm_ack">Bestätigen</string>
-    <string name="hestia_alarm_read_only">Du kannst den Alarm ansehen, aber nicht ändern.</string>
-    <string name="hestia_alarm_confirm_arm">Alarm scharf schalten?</string>
-    <string name="hestia_alarm_confirm_disarm">Alarm unscharf schalten?</string>
+    <string name="hestia_alarm_read_only">Du kannst die Alarmanlage ansehen, aber nicht ändern.</string>
+    <string name="hestia_alarm_confirm_arm">Alarmanlage scharf schalten?</string>
+    <string name="hestia_alarm_confirm_disarm">Alarmanlage unscharf schalten?</string>
     <string name="hestia_alarm_arm">Scharf schalten</string>
     <string name="hestia_alarm_disarm">Unscharf schalten</string>
     <string name="hestia_alarm_cancel">Abbrechen</string>
-    <string name="hestia_alarm_load_failed">Der Alarm konnte nicht geladen werden. Versuche es noch einmal.</string>
-    <string name="hestia_alarm_mode_failed">Der Alarmmodus konnte nicht geändert werden. Versuche es noch einmal.</string>
-    <string name="hestia_alarm_ack_failed">Das Ereignis konnte nicht bestätigt werden. Versuche es noch einmal.</string>
-    <string name="hestia_alarm_rate_limited">Zu viele Änderungen. Warte kurz und versuche es noch einmal.</string>
-    <string name="hestia_alarm_unavailable">Der Alarm ist auf diesem Server nicht verfügbar.</string>
+    <string name="hestia_alarm_load_failed">Die Alarmanlage konnte nicht geladen werden. Versuche es erneut.</string>
+    <string name="hestia_alarm_mode_failed">Der Alarmmodus konnte nicht geändert werden. Versuche es erneut.</string>
+    <string name="hestia_alarm_ack_failed">Das Ereignis konnte nicht bestätigt werden. Versuche es erneut.</string>
+    <string name="hestia_alarm_rate_limited">Zu viele Änderungen. Warte einen Moment und versuche es erneut.</string>
+    <string name="hestia_alarm_unavailable">Die Alarmanlage ist auf diesem Server nicht verfügbar.</string>
     <string name="hestia_alarm_retry">Erneut versuchen</string>
-    <string name="hestia_alarm_notifications">Alarmbenachrichtigungen</string>
+    <string name="hestia_alarm_notifications">Alarm-Mitteilungen</string>
     <string name="hestia_alarm_notifications_denied">Um Alarmbenachrichtigungen zu erhalten, erlaube Benachrichtigungen für Vesta in den Android-Einstellungen.</string>
     <string name="hestia_alarm_notifications_settings">Benachrichtigungseinstellungen</string>
-    <string name="hestia_alarm_notifications_failed">Alarmbenachrichtigungen konnten nicht aktiviert werden. Versuche es noch einmal.</string>
-    <string name="hestia_alarm_notifications_unavailable">Alarmbenachrichtigungen sind auf diesem Server nicht verfügbar.</string>
-    <string name="hestia_alarm_channel_name">Alarm</string>
+    <string name="hestia_alarm_notifications_failed">Alarm-Mitteilungen konnten nicht aktiviert werden. Versuche es erneut.</string>
+    <string name="hestia_alarm_notifications_unavailable">Alarm-Mitteilungen sind auf diesem Server nicht verfügbar.</string>
+    <string name="hestia_alarm_channel_name">Alarmanlage</string>
     <string name="hestia_alarm_notification_text">Alarm: Aktivität zu Hause</string>
 </resources>

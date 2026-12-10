@@ -23,6 +23,8 @@ internal const val HestiaAlarmAckPath = "/api/alarm/events/ack"
 internal const val HestiaAlarmPushTokenPath = "/api/alarm/push-token"
 
 internal const val HestiaAlarmViewPermission = "alarm.view"
+/** hestia gates every alarm route on this too, while the capabilities list each grant alone. */
+internal const val HestiaAlarmManagePermission = "system.manage_users"
 internal const val HestiaAlarmControlPermission = "alarm.control"
 
 /** Unknown future values decode to [Unknown] instead of failing the document. */
@@ -160,7 +162,7 @@ internal interface AlarmPushRegistrar {
 }
 
 /**
- * `/api/alarm/push-token` with the manager session, which hestia authorizes with alarm.view. The install id is a
+ * `/api/alarm/push-token` with the manager session, which hestia authorizes as it does the alarm screen. The install id is a
  * random UUID that names this installation only; the FCM token is never logged.
  */
 internal class HestiaAlarmPushApi(private val transport: HestiaTransport = HttpsHestiaTransport()) : AlarmPushRegistrar {

@@ -80,6 +80,13 @@ internal class SharedAlarmPushPreferences(context: Context) : AlarmPushPreferenc
         get() = prefs.getString("fingerprint", null)
         set(value) = prefs.edit().putString("fingerprint", value).apply()
 
+    // Written at once: losing it would leave an old account's alerts coming.
+    override var invalidationPending: Boolean
+        get() = prefs.getBoolean("invalidation_pending", false)
+        set(value) {
+            prefs.edit().putBoolean("invalidation_pending", value).commit()
+        }
+
     override val installId: String
         @Synchronized get() = prefs.getString("install_id", null) ?: newAlarmInstallId().also {
             prefs.edit().putString("install_id", it).apply()
@@ -159,11 +166,13 @@ internal fun onMainLooper(action: () -> Unit) {
 class VestaMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
         val host = application as? AlarmPushHost ?: return
-        onMainLooper { host.alarmPush.onNewToken(token) }
+        onMainLooper { host.alarmPush.onNewToken() }
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
         val notification = message.notification
         showAlarmNotification(this, notification?.title, notification?.body)
+        val host = application as? AlarmPushHost ?: return
+        onMainLooper { host.alarmPush.onMessageReceived() }
     }
 }

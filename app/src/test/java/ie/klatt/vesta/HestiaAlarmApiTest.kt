@@ -201,12 +201,18 @@ class HestiaAlarmApiTest {
         val older = decode("""["ioc.view"]""")
         assertFalse(older.canViewAlarm)
         assertFalse(older.canControlAlarm)
-        val viewer = decode("""["alarm.view"]""")
+        val viewer = decode("""["alarm.view","system.manage_users"]""")
         assertTrue(viewer.canViewAlarm)
         assertFalse(viewer.canControlAlarm)
-        val controller = decode("""["alarm.view","alarm.control"]""")
+        val controller = decode("""["alarm.view","alarm.control","system.manage_users"]""")
         assertTrue(controller.canControlAlarm)
         assertFalse(decode("""["alarm.control"]""").canControlAlarm)
+        // hestia lists each grant alone but refuses the routes without both.
+        for (partial in listOf("""["alarm.view","alarm.control"]""", """["system.manage_users","alarm.control"]""")) {
+            assertFalse(decode(partial).canViewAlarm)
+            assertFalse(decode(partial).canControlAlarm)
+        }
+        assertTrue(decode("""["presence.report"]""").canReportPresence)
     }
 
     private fun json(text: String): JsonObject = Json.parseToJsonElement(text.trimIndent()) as JsonObject

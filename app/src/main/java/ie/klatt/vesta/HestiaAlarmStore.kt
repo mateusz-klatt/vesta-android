@@ -89,7 +89,7 @@ internal class HestiaAlarmStore(
         reload()
     }
 
-    /** Applies a published capability change: a lost alarm.view closes, a lost alarm.control turns read-only. */
+    /** Applies a published capability change: lost access closes, a lost alarm.control turns read-only. */
     fun bind() {
         val current = state.value ?: return
         val access = currentAccess()
@@ -163,7 +163,7 @@ internal class HestiaAlarmStore(
     fun acknowledge(eventId: String) {
         val current = state.value ?: return
         if (!current.canControl || eventId in current.acknowledging) return
-        if (current.events.none { it.id == eventId && !it.isAcknowledged }) return
+        if (current.events.none { it.id == eventId && it.canAcknowledge }) return
         val ticket = generation
         val held = session ?: return
         state.value = current.copy(acknowledging = current.acknowledging + eventId)
@@ -174,13 +174,18 @@ internal class HestiaAlarmStore(
             val now = state.value ?: return@launch
             val settled = now.copy(acknowledging = now.acknowledging - eventId)
             state.value = when (result) {
-                is HestiaAlarmWrite.Done -> settled.replacing(result.value).copy(failure = null)
+                is HestiaAlarmWrite.Done -> {
+                    // A read that started before this write may hold the state from before it.
+                    loadRevision++
+                    load?.cancel()
+                    settled.replacing(result.value).copy(failure = null, isLoading = false)
+                }
                 // Already acknowledged elsewhere, or no longer acknowledgeable: show hestia's current list.
                 HestiaAlarmWrite.Stale -> settled
                 HestiaAlarmWrite.RateLimited -> settled.copy(failure = HestiaAlarmFailure.RateLimited)
                 HestiaAlarmWrite.Failed -> settled.copy(failure = HestiaAlarmFailure.Acknowledge)
             }
-            if (result == HestiaAlarmWrite.Stale) reload()
+            if (result == HestiaAlarmWrite.Stale || (result is HestiaAlarmWrite.Done && now.isLoading)) reload()
         }
     }
 
@@ -218,13 +223,15 @@ internal class HestiaAlarmStore(
 
     /**
      * Reloads on each live `alarm` frame while the screen is open, reconnecting with backoff.
-     * Run it from the screen while it is started; it returns when the screen closes or the stream is refused.
+     * Each failed attempt reloads too, so a screen without a stream is stale for at most [MaxRetryMillis]; hestia may
+     * refuse the stream to an account that may view the alarm. Run it from the screen while it is started.
      */
     suspend fun watch() {
         val held = session ?: return
         val ticket = generation
         var wait = InitialRetryMillis
         while (ticket == generation) {
+            var failed = false
             try {
                 events.alarms(held.origin, held.bearerToken).collect {
                     if (ticket != generation) throw CancellationException()
@@ -234,10 +241,13 @@ internal class HestiaAlarmStore(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: HestiaFailure) {
-                // The screen's own reads report a refused session; the stream just stops.
-                if (failure.kind == HestiaFailureKind.Unauthorized || failure.kind == HestiaFailureKind.Forbidden) return
+                failed = true
+                if (failure.kind == HestiaFailureKind.Unauthorized || failure.kind == HestiaFailureKind.Forbidden) wait = MaxRetryMillis
             }
             delay(wait)
+            if (ticket != generation) return
+            // The reload also closes the screen if the session itself was refused.
+            if (failed) refresh()
             wait = (wait * 2).coerceAtMost(MaxRetryMillis)
         }
     }

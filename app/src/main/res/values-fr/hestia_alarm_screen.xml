@@ -10,7 +10,7 @@
     <string name="hestia_alarm_disarmed_now">L’alarme n’est pas activée</string>
     <string name="hestia_alarm_household_empty">Tout le monde est absent</string>
     <string name="hestia_alarm_household_occupied">Quelqu’un est à la maison</string>
-    <string name="hestia_alarm_household_unknown">La présence de certains membres est inconnue</string>
+    <string name="hestia_alarm_household_unknown">La présence de chacun n’est pas connue</string>
     <string name="hestia_alarm_household_heading">Foyer</string>
     <string name="hestia_alarm_presence_home">À la maison</string>
     <string name="hestia_alarm_presence_away">Absent</string>
@@ -27,7 +27,7 @@
     <string name="hestia_alarm_event_cancelled">Annulé</string>
     <string name="hestia_alarm_event_acknowledged">Acquitté</string>
     <string name="hestia_alarm_ack">Acquitter</string>
-    <string name="hestia_alarm_read_only">Vous pouvez consulter l’alarme, mais pas la modifier.</string>
+    <string name="hestia_alarm_read_only">Vous pouvez voir l’alarme, mais pas la modifier.</string>
     <string name="hestia_alarm_confirm_arm">Activer l’alarme ?</string>
     <string name="hestia_alarm_confirm_disarm">Désactiver l’alarme ?</string>
     <string name="hestia_alarm_arm">Activer</string>

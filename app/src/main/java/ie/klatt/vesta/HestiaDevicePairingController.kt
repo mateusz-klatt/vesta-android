@@ -50,7 +50,7 @@ internal data class HestiaDevicePairingState(
     val canReportPresence: Boolean = false,
     /** [canReportPresence] comes from a resolved capability check rather than the empty default. */
     val presenceKnown: Boolean = false,
-    /** The alarm screen and alarm notifications, with the session bearer: `alarm.view`. */
+    /** The alarm screen and alarm notifications, with the session bearer: `alarm.view` and `system.manage_users`. */
     val canViewAlarm: Boolean = false,
     /** Mode changes and acknowledgements: `alarm.control` on top of [canViewAlarm]. */
     val canControlAlarm: Boolean = false,

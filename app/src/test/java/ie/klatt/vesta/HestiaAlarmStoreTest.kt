@@ -164,6 +164,41 @@ class HestiaAlarmStoreTest {
     }
 
     @Test
+    fun aReadStartedBeforeAnAcknowledgementCannotUndoIt() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.store.open()
+        runCurrent()
+        val stale = CompletableDeferred<HestiaResponse>()
+        fixture.held[HestiaAlarmEventsPath] = stale
+        fixture.store.refresh()
+        runCurrent()
+        fixture.held.clear()
+        fixture.replies[HestiaAlarmEventsPath] =
+            { HestiaResponse(200, """{"events":[${event("e1", "fired", acked = true)}],"next_cursor":null}""") }
+        fixture.store.acknowledge("e1")
+        runCurrent()
+        // The interrupted read runs again.
+        assertEquals(3, fixture.count(HestiaAlarmStatusPath))
+        assertFalse(fixture.ui.isLoading)
+        stale.complete(HestiaResponse(200, Events))
+        runCurrent()
+        assertTrue(fixture.ui.events.first().isAcknowledged)
+    }
+
+    @Test
+    fun onlyAFiredEventIsAcknowledged() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.replies[HestiaAlarmEventsPath] =
+            { HestiaResponse(200, """{"events":[${event("e1", "pending")},${event("e2", "cancelled")}],"next_cursor":null}""") }
+        fixture.store.open()
+        runCurrent()
+        fixture.store.acknowledge("e1")
+        fixture.store.acknowledge("e2")
+        runCurrent()
+        assertEquals(0, fixture.count(HestiaAlarmAckPath))
+    }
+
+    @Test
     fun withoutControlTheScreenIsReadOnly() = runTest {
         val fixture = Fixture(backgroundScope, canControl = false)
         fixture.store.open()
@@ -283,20 +318,43 @@ class HestiaAlarmStoreTest {
     }
 
     @Test
-    fun aRefusedStreamStopsAndANetworkDropReconnects() = runTest {
+    fun aRefusedStreamIsReplacedByABoundedPoll() = runTest {
         val fixture = Fixture(backgroundScope)
         fixture.store.open()
         runCurrent()
         fixture.streamFailure = HestiaFailure(HestiaFailureKind.Forbidden)
-        fixture.store.watch()
+        val watcher = launch { fixture.store.watch() }
+        advanceTimeBy(29_999)
+        runCurrent()
+        assertEquals(1, fixture.count(HestiaAlarmStatusPath))
+        advanceTimeBy(2)
+        runCurrent()
+        assertEquals(2, fixture.count(HestiaAlarmStatusPath))
+        advanceTimeBy(30_000)
+        runCurrent()
+        assertEquals(3, fixture.count(HestiaAlarmStatusPath))
+        fixture.store.close()
+        advanceTimeBy(60_000)
+        runCurrent()
+        assertTrue(watcher.isCompleted)
+        assertEquals(3, fixture.count(HestiaAlarmStatusPath))
+    }
+
+    @Test
+    fun aNetworkDropReloadsAndReconnects() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.store.open()
+        runCurrent()
         fixture.streamFailure = HestiaFailure(HestiaFailureKind.Network)
         val watcher = launch { fixture.store.watch() }
         runCurrent()
         fixture.streamFailure = null
         advanceTimeBy(1_500)
-        fixture.frames.trySend(Unit)
         runCurrent()
         assertEquals(2, fixture.count(HestiaAlarmStatusPath))
+        fixture.frames.trySend(Unit)
+        runCurrent()
+        assertEquals(3, fixture.count(HestiaAlarmStatusPath))
         watcher.cancel()
     }
 

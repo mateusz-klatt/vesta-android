@@ -10,14 +10,14 @@
     <string name="hestia_alarm_disarmed_now">Penggera tidak diaktifkan</string>
     <string name="hestia_alarm_household_empty">Semua orang tiada di rumah</string>
     <string name="hestia_alarm_household_occupied">Ada orang di rumah</string>
-    <string name="hestia_alarm_household_unknown">Tidak semua kehadiran diketahui</string>
+    <string name="hestia_alarm_household_unknown">Kehadiran semua orang tidak diketahui</string>
     <string name="hestia_alarm_household_heading">Isi rumah</string>
     <string name="hestia_alarm_presence_home">Di rumah</string>
     <string name="hestia_alarm_presence_away">Tiada</string>
     <string name="hestia_alarm_presence_unknown">Tidak diketahui</string>
     <string name="hestia_alarm_events_heading">Peristiwa</string>
     <string name="hestia_alarm_events_empty">Tiada peristiwa penggera</string>
-    <string name="hestia_alarm_events_more">Muatkan lagi</string>
+    <string name="hestia_alarm_events_more">Muat lagi</string>
     <string name="hestia_alarm_event_door">Pintu dibuka</string>
     <string name="hestia_alarm_event_motion">Pergerakan dikesan</string>
     <string name="hestia_alarm_event_other">Penderia dicetuskan</string>
@@ -25,8 +25,8 @@
     <string name="hestia_alarm_event_fired">Penggera berbunyi</string>
     <string name="hestia_alarm_event_unknown">Tidak diketahui</string>
     <string name="hestia_alarm_event_cancelled">Dibatalkan</string>
-    <string name="hestia_alarm_event_acknowledged">Disahkan</string>
-    <string name="hestia_alarm_ack">Sahkan</string>
+    <string name="hestia_alarm_event_acknowledged">Diakui</string>
+    <string name="hestia_alarm_ack">Akui</string>
     <string name="hestia_alarm_read_only">Anda boleh melihat penggera tetapi tidak boleh mengubahnya.</string>
     <string name="hestia_alarm_confirm_arm">Aktifkan penggera?</string>
     <string name="hestia_alarm_confirm_disarm">Nyahaktifkan penggera?</string>
@@ -35,7 +35,7 @@
     <string name="hestia_alarm_cancel">Batal</string>
     <string name="hestia_alarm_load_failed">Tidak dapat memuatkan penggera. Cuba lagi.</string>
     <string name="hestia_alarm_mode_failed">Tidak dapat menukar mod penggera. Cuba lagi.</string>
-    <string name="hestia_alarm_ack_failed">Tidak dapat mengesahkan peristiwa. Cuba lagi.</string>
+    <string name="hestia_alarm_ack_failed">Tidak dapat mengakui peristiwa. Cuba lagi.</string>
     <string name="hestia_alarm_rate_limited">Terlalu banyak perubahan. Tunggu sebentar dan cuba lagi.</string>
     <string name="hestia_alarm_unavailable">Penggera tidak tersedia pada pelayan ini.</string>
     <string name="hestia_alarm_retry">Cuba lagi</string>

@@ -14,7 +14,7 @@
     <string name="hestia_alarm_household_heading">Hushåll</string>
     <string name="hestia_alarm_presence_home">Hemma</string>
     <string name="hestia_alarm_presence_away">Borta</string>
-    <string name="hestia_alarm_presence_unknown">Okänt</string>
+    <string name="hestia_alarm_presence_unknown">Okänd</string>
     <string name="hestia_alarm_events_heading">Händelser</string>
     <string name="hestia_alarm_events_empty">Inga larmhändelser</string>
     <string name="hestia_alarm_events_more">Läs in fler</string>
@@ -22,16 +22,16 @@
     <string name="hestia_alarm_event_motion">Rörelse upptäckt</string>
     <string name="hestia_alarm_event_other">Sensor utlöst</string>
     <string name="hestia_alarm_event_pending">Väntar</string>
-    <string name="hestia_alarm_event_fired">Larmet utlöst</string>
-    <string name="hestia_alarm_event_unknown">Okänt</string>
-    <string name="hestia_alarm_event_cancelled">Avbruten</string>
+    <string name="hestia_alarm_event_fired">Larm utlöst</string>
+    <string name="hestia_alarm_event_unknown">Okänd</string>
+    <string name="hestia_alarm_event_cancelled">Avbrutet</string>
     <string name="hestia_alarm_event_acknowledged">Kvitterad</string>
     <string name="hestia_alarm_ack">Kvittera</string>
-    <string name="hestia_alarm_read_only">Du kan visa larmet men inte ändra det.</string>
-    <string name="hestia_alarm_confirm_arm">Vill du larma?</string>
-    <string name="hestia_alarm_confirm_disarm">Vill du larma av?</string>
+    <string name="hestia_alarm_read_only">Du kan se larmet men inte ändra det.</string>
+    <string name="hestia_alarm_confirm_arm">Larma?</string>
+    <string name="hestia_alarm_confirm_disarm">Avlarma?</string>
     <string name="hestia_alarm_arm">Larma</string>
-    <string name="hestia_alarm_disarm">Larma av</string>
+    <string name="hestia_alarm_disarm">Avlarma</string>
     <string name="hestia_alarm_cancel">Avbryt</string>
     <string name="hestia_alarm_load_failed">Det gick inte att läsa in larmet. Försök igen.</string>
     <string name="hestia_alarm_mode_failed">Det gick inte att ändra larmläget. Försök igen.</string>
@@ -39,11 +39,11 @@
     <string name="hestia_alarm_rate_limited">För många ändringar. Vänta en stund och försök igen.</string>
     <string name="hestia_alarm_unavailable">Larmet är inte tillgängligt på den här servern.</string>
     <string name="hestia_alarm_retry">Försök igen</string>
-    <string name="hestia_alarm_notifications">Larmaviseringar</string>
+    <string name="hestia_alarm_notifications">Larmnotiser</string>
     <string name="hestia_alarm_notifications_denied">Tillåt aviseringar för Vesta i Android-inställningarna för att få larmaviseringar.</string>
     <string name="hestia_alarm_notifications_settings">Aviseringsinställningar</string>
-    <string name="hestia_alarm_notifications_failed">Det gick inte att aktivera larmaviseringar. Försök igen.</string>
-    <string name="hestia_alarm_notifications_unavailable">Larmaviseringar är inte tillgängliga på den här servern.</string>
+    <string name="hestia_alarm_notifications_failed">Det gick inte att slå på larmnotiser. Försök igen.</string>
+    <string name="hestia_alarm_notifications_unavailable">Larmnotiser är inte tillgängliga på den här servern.</string>
     <string name="hestia_alarm_channel_name">Larm</string>
     <string name="hestia_alarm_notification_text">Larm: aktivitet hemma</string>
 </resources>

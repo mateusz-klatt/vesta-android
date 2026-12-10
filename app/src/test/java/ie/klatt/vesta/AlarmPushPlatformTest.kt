@@ -9,6 +9,11 @@ import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.RemoteMessage
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -40,11 +45,13 @@ class AlarmPushPlatformTest {
         first.enabled = true
         first.account = "account-key"
         first.registeredFingerprint = "fingerprint"
+        first.invalidationPending = true
         val id = first.installId
         val again = SharedAlarmPushPreferences(context)
         assertTrue(again.enabled)
         assertEquals("account-key", again.account)
         assertEquals("fingerprint", again.registeredFingerprint)
+        assertTrue(again.invalidationPending)
         assertEquals(id, again.installId)
         again.account = null
         assertNull(SharedAlarmPushPreferences(context).account)
@@ -85,7 +92,14 @@ class AlarmPushPlatformTest {
             putString("gcm.n.title", "Hestia")
             putString("gcm.n.body", "Alarm: activity at home")
         }
+        var received = 0
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val push = (context as AlarmPushHost).alarmPush
+        scope.launch { push.received.collect { received++ } }
         service.onMessageReceived(RemoteMessage(extras))
+        shadowOf(Looper.getMainLooper()).idle()
+        scope.cancel()
+        assertEquals(1, received)
         val posted = shadowOf(notifications).allNotifications.single()
         assertEquals("Hestia", posted.extras.getString("android.title"))
         // Without a session nothing is posted to hestia for a new token.
@@ -102,6 +116,37 @@ class AlarmPushPlatformTest {
         assertTrue(threads.isEmpty())
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(listOf(Looper.getMainLooper().thread), threads)
+    }
+
+    @Test
+    fun aRefreshThatFinishesInlineOnTheMainDispatcherDoesNotBlockTheNextOne() {
+        var current = "fcm-1"
+        val posts = mutableListOf<String>()
+        val messaging = object : AlarmPushMessaging {
+            override val available = true
+            override suspend fun token(): String = current
+            override suspend fun deleteToken() = Unit
+        }
+        val registrar = object : AlarmPushRegistrar {
+            override suspend fun register(session: HestiaSession, installId: String, token: String): AlarmPushResult {
+                posts += token
+                return AlarmPushResult.Done
+            }
+            override suspend fun unregister(session: HestiaSession, installId: String) = AlarmPushResult.Done
+        }
+        // As VestaApplication builds it: nothing here suspends, so each job ends inside its own start.
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val push = AlarmPushCoordinator(MemoryAlarmPushPreferences(), messaging, registrar, scope) { true }
+        val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example"))
+        push.onAccess(HestiaSession(origin, "fixture-manager", "fixture-session"), allowed = true, known = true)
+        push.setEnabled(true)
+        push.refresh()
+        push.refresh()
+        assertEquals(listOf("fcm-1"), posts)
+        current = "fcm-2"
+        push.onNewToken()
+        assertEquals(listOf("fcm-1", "fcm-2"), posts)
+        scope.cancel()
     }
 
     @Test
