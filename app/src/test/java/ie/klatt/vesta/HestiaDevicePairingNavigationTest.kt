@@ -131,6 +131,7 @@ class HestiaDevicePairingNavigationTest {
             assertEquals(2, requests.count { it.path == DetailReceipt })
             viewModel.signOut()
         }
+        awaitText("Username")
         compose.onNodeWithText("Username").assertIsDisplayed()
     }
 
