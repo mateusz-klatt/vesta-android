@@ -47,6 +47,11 @@ class AlarmPlatformTest {
 
     @Test
     fun aLostFenceQueuesOneUnconstrainedReconcileThatSignOutCancels() {
+        // The job has no constraint to hold it, so the default test executor would finish it inside enqueue.
+        WorkManagerTestInitHelper.initializeTestWorkManager(
+            app,
+            androidx.work.Configuration.Builder().setExecutor { /* Never runs the job. */ }.build(),
+        )
         val scheduler = WorkAlarmRefreshScheduler(app)
         scheduler.reconcileSoon()
         scheduler.reconcileSoon()
@@ -56,7 +61,7 @@ class AlarmPlatformTest {
         // Registering a fence needs no network, so it does not wait for one.
         assertEquals(androidx.work.NetworkType.NOT_REQUIRED, alarmReconcileRequest().workSpec.constraints.requiredNetworkType)
         scheduler.cancel()
-        assertTrue(manager.getWorkInfosForUniqueWork("alarm-geofence-reconcile").get().all { it.state.isFinished })
+        assertTrue(manager.getWorkInfosForUniqueWork("alarm-geofence-reconcile").get().all { it.state == WorkInfo.State.CANCELLED })
     }
 
     @Test

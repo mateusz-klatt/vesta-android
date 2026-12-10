@@ -384,6 +384,9 @@ internal class HestiaConnectionViewModel(
             }
             if (revision != generation) return@launch
             if (cleanups.isEmpty()) {
+                // The wait is over. This coroutine is still active, and startRequest refuses while a waiter is,
+                // so a sign-out that starts its request from here would otherwise stall.
+                cleanupWaiter = null
                 complete()
             } else {
                 requestedAddress = null

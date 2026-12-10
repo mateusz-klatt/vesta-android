@@ -306,21 +306,18 @@ class HestiaDeviceCredentialStoreTest {
         val store = store()
         val first = credential(5)
         val second = credential(6)
-        assertTrue(store.queueRevocation(first))
-        assertTrue(store.queueRevocation(second))
         val queue = File(folder.root, "hestia-device-revocations.v1")
-        val entries = checkNotNull(queue.listFiles()).sortedBy { it.name }
-        // The first entry by name is damaged; the second stays readable.
-        entries.first().writeBytes(entries.first().readBytes().copyOf(10))
+        assertTrue(store.queueRevocation(first))
+        val damaged = checkNotNull(queue.listFiles()).single()
+        assertTrue(store.queueRevocation(second))
+        damaged.writeBytes(damaged.readBytes().copyOf(10))
 
         val pending = checkNotNull(store.readRevocations())
-        assertEquals(1, pending.size)
-        assertTrue(pending.single().token == first.token || pending.single().token == second.token)
-        assertTrue(entries.last().exists())
+        assertEquals(listOf(second.token), pending.map { it.token })
         // The damaged entry is quarantined, so later runs neither read nor retry it.
-        assertFalse(entries.first().exists())
+        assertFalse(damaged.exists())
         assertEquals(1, checkNotNull(queue.listFiles()).count { it.name.endsWith(".corrupt") })
-        assertEquals(pending, store.readRevocations())
+        assertEquals(listOf(second.token), store.readRevocations()?.map { it.token })
 
         keys.unavailable = true
         assertNull(store.readRevocations())

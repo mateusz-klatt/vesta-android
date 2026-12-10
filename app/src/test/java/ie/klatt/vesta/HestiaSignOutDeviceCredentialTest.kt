@@ -4,7 +4,9 @@ import java.io.File
 import java.security.KeyStoreException
 import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -23,7 +25,7 @@ class HestiaSignOutDeviceCredentialTest {
     private val deviceDirectory by lazy { folder.newFolder() }
     private val devices by lazy { HestiaDeviceCredentialStore(deviceDirectory, deviceKeys) }
     private val sessions by lazy { HestiaInstallationSessionStore(folder.newFolder(), SessionKeys()) }
-    private val paths = mutableListOf<String>()
+    private val loggedOut = CompletableDeferred<Unit>()
     private var scheduled = 0
 
     @Test
@@ -43,7 +45,8 @@ class HestiaSignOutDeviceCredentialTest {
         val signedOut = model.ui.first { !it.isBusy }
         assertEquals(HestiaConnectionPage.SignIn(Origin), signedOut.page)
         assertEquals(HestiaInstallationSessionRead.Missing, sessions.read())
-        assertTrue("/api/logout" in paths)
+        // The session bearer is queued before the page changes and sent in the background.
+        loggedOut.await()
         assertEquals(0, scheduled)
     }
 
@@ -62,14 +65,16 @@ class HestiaSignOutDeviceCredentialTest {
         assertEquals(0, scheduled)
     }
 
-    private suspend fun kotlinx.coroutines.test.TestScope.homeModel(): HestiaConnectionViewModel {
+    private suspend fun TestScope.homeModel(): HestiaConnectionViewModel {
         assertTrue(sessions.save(Session))
         val api = HestiaApi(HestiaTransport { request ->
-            paths += request.path
             when (request.path) {
                 "/api/whoami" -> HestiaResponse(200, Identity)
                 "/api/discovery" -> HestiaResponse(403)
-                "/api/logout" -> HestiaResponse(200, """{"ok":true}""")
+                "/api/logout" -> {
+                    loggedOut.complete(Unit)
+                    HestiaResponse(200, """{"ok":true}""")
+                }
                 // A server without device exchange keeps the pairing probe out of the way.
                 else -> HestiaResponse(404)
             }
