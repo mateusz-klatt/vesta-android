@@ -65,26 +65,24 @@ class AlarmPushCoordinatorTest {
     }
 
     @Test
-    fun aRejectedSessionDeletesTheTokenAndTheSameAccountRegistersAgain() = runTest {
+    fun aRejectedSessionKeepsAlertsAndTheSameAccountKeepsItsRegistration() = runTest {
         val fixture = Fixture(backgroundScope)
-        fixture.push.onSessionLost()
-        assertFalse(fixture.store.invalidationPending)
         fixture.push.signIn(session, allowed = true, known = true)
         fixture.push.setEnabled(true)
         runCurrent()
         fixture.push.onSession(null)
-        fixture.push.onSessionLost()
-        // Owed before anything runs, so a restart still deletes it.
-        assertTrue(fixture.store.invalidationPending)
+        fixture.push.refresh()
         runCurrent()
-        assertEquals(1, fixture.messaging.deletes)
         assertTrue(fixture.store.enabled)
         val again = HestiaSession(origin, "fixture-manager", "fixture-session-2")
         fixture.push.signIn(again, allowed = true, known = true)
         // A capability result of the ended session changes nothing.
         fixture.push.onAccess(session, allowed = false, known = true)
         runCurrent()
-        assertEquals(listOf("POST fcm-1 fixture-session", "POST fcm-after-1 fixture-session-2"), fixture.registrar.calls)
+        assertTrue(fixture.store.enabled)
+        assertEquals(0, fixture.messaging.deletes)
+        assertFalse(fixture.store.invalidationPending)
+        assertEquals(listOf("POST fcm-1 fixture-session"), fixture.registrar.calls)
     }
 
     @Test

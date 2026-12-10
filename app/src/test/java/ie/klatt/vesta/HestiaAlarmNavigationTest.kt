@@ -57,6 +57,7 @@ class HestiaAlarmNavigationTest {
     private var capabilitiesStatus = 200
     private var heldCapabilities: CompletableDeferred<Unit>? = null
     private var heldDelete: CompletableDeferred<Unit>? = null
+    private var heldFcmDelete: CompletableDeferred<Unit>? = null
 
     @Before
     fun setUp() {
@@ -194,13 +195,22 @@ class HestiaAlarmNavigationTest {
         awaitRequest { requests.any { it.path == HestiaAlarmPushTokenPath } }
         val held = CompletableDeferred<Unit>()
         heldDelete = held
+        val heldFcm = CompletableDeferred<Unit>()
+        heldFcmDelete = heldFcm
         compose.runOnIdle { viewModel.signOut() }
         awaitRequest { requests.any { it.path == HestiaAlarmPushTokenPath && it.method == "DELETE" } }
         // Well inside the cleanup bound, sign-out is still waiting.
         repeat(10) { settle() }
         compose.runOnIdle { assertFalse(requests.any { it.path == "/api/logout" }) }
         held.complete(Unit)
+        repeat(10) { settle() }
+        compose.runOnIdle {
+            assertFalse(requests.any { it.path == "/api/logout" })
+            assertEquals(0, fcmDeletes)
+        }
+        heldFcm.complete(Unit)
         awaitRequest { requests.any { it.path == "/api/logout" } }
+        compose.runOnIdle { assertEquals(1, fcmDeletes) }
         compose.runOnIdle {
             val delete = requests.indexOfFirst { it.path == HestiaAlarmPushTokenPath && it.method == "DELETE" }
             val logout = requests.indexOfFirst { it.path == "/api/logout" }
@@ -220,8 +230,11 @@ class HestiaAlarmNavigationTest {
         capabilitiesStatus = 500
         show(sessions = sessions)
         awaitRequest { viewModel.ui.value.page is HestiaConnectionPage.SignIn && !viewModel.ui.value.isBusy }
-        // The rejected session's token is owed a deletion before anyone signs in.
-        compose.runOnIdle { assertTrue(pushStore.invalidationPending) }
+        // A rejected session is not a sign-out: alerts stay on until somebody signs in.
+        compose.runOnIdle {
+            assertTrue(pushStore.enabled)
+            assertFalse(pushStore.invalidationPending)
+        }
 
         compose.runOnIdle { viewModel.signIn(Actor, "synthetic-password") }
         awaitRequest { requests.any { it.path == "/api/me/capabilities" } }
@@ -349,6 +362,7 @@ class HestiaAlarmNavigationTest {
             override suspend fun token(): String = "fixture-fcm-token"
             override suspend fun deleteToken() {
                 check(!fcmDeleteFails)
+                heldFcmDelete?.await()
                 fcmDeletes++
             }
         }

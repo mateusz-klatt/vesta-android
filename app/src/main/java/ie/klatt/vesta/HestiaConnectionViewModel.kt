@@ -292,10 +292,7 @@ internal class HestiaConnectionViewModel(
                         message = R.string.hestia_sign_out_pending,
                     )
                     HestiaInstallationSessionRead.Unavailable -> retryableRestore()
-                    else -> {
-                        alarmPush?.onSessionLost()
-                        Outcome(HestiaConnectionPage.Address)
-                    }
+                    else -> Outcome(HestiaConnectionPage.Address)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -320,7 +317,6 @@ internal class HestiaConnectionViewModel(
             true
         }
         requireCurrent(revision)
-        alarmPush?.onSessionLost()
         forgetInstallation(saved, revoke = !rejected)
         requireCurrent(revision)
         return Outcome(HestiaConnectionPage.SignIn(saved.origin))
@@ -1187,9 +1183,7 @@ internal class HestiaConnectionViewModel(
             page = HestiaConnectionPage.SignIn(origin),
             message = failure.messageResource(),
         )
-        if (previous == null) return
-        alarmPush?.onSessionLost()
-        requests.launch { forgetInstallation(previous) }
+        if (previous != null) requests.launch { forgetInstallation(previous) }
     }
 
     private fun expireCalendarSession(origin: HestiaOrigin, candidate: HestiaSession?) {

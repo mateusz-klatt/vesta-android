@@ -7,6 +7,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -32,13 +33,17 @@ class HestiaAlarmStoreTest {
             HestiaAlarmModePath to { HestiaResponse(200, """{"ok":true,"mode":"armed","effective_armed":true,"household":"empty"}""") },
             HestiaAlarmAckPath to { HestiaResponse(200, """{"ok":true,"event":${event("e1", "fired", acked = true)}}""") },
         )
+        /** The event list by cursor, instead of one reply for every page. */
+        var eventPages: ((String?) -> HestiaResponse)? = null
         val frames = Channel<Unit>(Channel.UNLIMITED)
         var streamFailure: HestiaFailure? = null
         val store = HestiaAlarmStore(
             scope,
             HestiaAlarmApi { request ->
                 sent += request
-                held[request.path]?.await() ?: checkNotNull(replies[request.path]).invoke()
+                held[request.path]?.await()
+                    ?: eventPages?.takeIf { request.path == HestiaAlarmEventsPath }?.invoke(request.query["cursor"])
+                    ?: checkNotNull(replies[request.path]).invoke()
             },
             currentAccess = { access },
             events = HestiaAlarmEventSource { _, _ ->
@@ -317,38 +322,134 @@ class HestiaAlarmStoreTest {
         assertTrue(watcher.isCompleted)
     }
 
-    @Test
-    fun aLiveReloadKeepsLoadedOlderPagesAndAPullStartsOver() = runTest {
-        val fixture = Fixture(backgroundScope)
-        fun page(cursor: String?, vararg ids: String) = HestiaResponse(
-            200,
-            """{"events":[${ids.joinToString { event(it, "fired") }}],"next_cursor":${cursor?.let { "\"$it\"" }}}""",
-        )
+    /** Opens the list at e1..e4: page one, then one Load more. */
+    private fun TestScope.openTwoPages(fixture: Fixture) {
+        fixture.eventPages = { cursor -> if (cursor == null) page("9:e2", "e1", "e2") else page("8:e4", "e3", "e4") }
         fixture.store.open()
         runCurrent()
-        fixture.replies[HestiaAlarmEventsPath] = { page("8:e4", "e3", "e4") }
         fixture.store.loadMore()
         runCurrent()
-        assertEquals(listOf("e1", "e2", "e3", "e4"), fixture.ui.events.map { it.id })
+        assertEquals(listOf("e1", "e2", "e3", "e4"), fixture.ids())
+        fixture.sent.clear()
+    }
 
-        // One new event pushes e2 off the newest page.
-        fixture.replies[HestiaAlarmEventsPath] = { page("10:e1", "e0", "e1") }
+    private fun Fixture.ids() = ui.events.map { it.id }
+
+    private fun Fixture.cursors() = sent.filter { it.path == HestiaAlarmEventsPath }.map { it.query["cursor"] }
+
+    @Test
+    fun aLiveReloadCoversTheLoadedRowsAndAPullStartsOver() = runTest {
+        val fixture = Fixture(backgroundScope)
+        openTwoPages(fixture)
+        // Page one has no event in common with the list, and e1 was acknowledged elsewhere.
+        fixture.eventPages = { cursor ->
+            when (cursor) {
+                null -> page("c1", "n1", "n2")
+                "c1" -> HestiaResponse(
+                    200,
+                    """{"events":[${event("e1", "fired", acked = true)},${event("e2", "fired")}],"next_cursor":"c2"}""",
+                )
+                else -> error("Unexpected cursor")
+            }
+        }
         fixture.store.refreshLive()
         runCurrent()
-        assertEquals(listOf("e0", "e1", "e2", "e3", "e4"), fixture.ui.events.map { it.id })
-        assertEquals("8:e4", fixture.ui.nextCursor)
+        assertEquals(listOf("n1", "n2", "e1", "e2"), fixture.ids())
+        assertTrue(fixture.ui.events[2].isAcknowledged)
+        assertEquals("c2", fixture.ui.nextCursor)
+        assertEquals(listOf(null, "c1"), fixture.cursors())
 
         fixture.store.refresh()
         runCurrent()
-        assertEquals(listOf("e0", "e1"), fixture.ui.events.map { it.id })
-        assertEquals("10:e1", fixture.ui.nextCursor)
+        assertEquals(listOf("n1", "n2"), fixture.ids())
+        assertEquals("c1", fixture.ui.nextCursor)
+    }
 
-        // A newest page that does not reach the loaded events would leave a gap.
-        fixture.replies[HestiaAlarmEventsPath] = { page("20:n2", "n1", "n2") }
+    @Test
+    fun aLiveReloadStopsAtItsPageLimit() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.eventPages = { cursor -> (cursor?.toInt() ?: 0).let { page("${it + 1}", "e$it") } }
+        fixture.store.open()
+        runCurrent()
+        repeat(6) {
+            fixture.store.loadMore()
+            runCurrent()
+        }
+        assertEquals(7, fixture.ui.events.size)
         fixture.store.refreshLive()
         runCurrent()
-        assertEquals(listOf("n1", "n2"), fixture.ui.events.map { it.id })
-        assertEquals("20:n2", fixture.ui.nextCursor)
+        assertEquals(listOf("e0", "e1", "e2", "e3", "e4"), fixture.ids())
+        assertEquals("5", fixture.ui.nextCursor)
+    }
+
+    @Test
+    fun aLaterPageThatFailsKeepsTheWholeList() = runTest {
+        val fixture = Fixture(backgroundScope)
+        openTwoPages(fixture)
+        fixture.eventPages = { cursor -> if (cursor == null) page("c1", "n1", "n2") else HestiaResponse(500) }
+        fixture.store.refreshLive()
+        runCurrent()
+        assertEquals(listOf("e1", "e2", "e3", "e4"), fixture.ids())
+        assertEquals("8:e4", fixture.ui.nextCursor)
+        assertEquals(HestiaAlarmFailure.Load, fixture.ui.failure)
+        assertFalse(fixture.ui.isLoading)
+    }
+
+    @Test
+    fun aLoadMoreWaitsForTheReloadAndSurvivesOne() = runTest {
+        val fixture = Fixture(backgroundScope)
+        openTwoPages(fixture)
+        fixture.eventPages = { cursor ->
+            when (cursor) {
+                null -> page("9:e2", "e1", "e2")
+                "9:e2" -> page("8:e4", "e3", "e4")
+                "8:e4" -> page("7:e5", "e5")
+                else -> page(null, "e6")
+            }
+        }
+        // Asked for during a reload: it waits.
+        val reload = CompletableDeferred<HestiaResponse>()
+        fixture.held[HestiaAlarmEventsPath] = reload
+        fixture.store.refreshLive()
+        fixture.store.loadMore()
+        runCurrent()
+        assertTrue(fixture.ui.isLoadingMore)
+        assertEquals(listOf<String?>(null), fixture.cursors())
+        fixture.held.clear()
+        reload.complete(page("9:e2", "e1", "e2"))
+        runCurrent()
+        assertEquals(listOf("e1", "e2", "e3", "e4", "e5"), fixture.ids())
+        assertFalse(fixture.ui.isLoadingMore)
+
+        // In flight when a reload starts: it runs again afterwards.
+        fixture.held[HestiaAlarmEventsPath] = CompletableDeferred()
+        fixture.store.loadMore()
+        runCurrent()
+        fixture.held.clear()
+        fixture.store.refreshLive()
+        runCurrent()
+        assertEquals(listOf("e1", "e2", "e3", "e4", "e5", "e6"), fixture.ids())
+        assertFalse(fixture.ui.isLoadingMore)
+        assertFalse(fixture.ui.hasMoreEvents)
+    }
+
+    @Test
+    fun aLiveReloadCarriesOutThePullItReplaces() = runTest {
+        val fixture = Fixture(backgroundScope)
+        openTwoPages(fixture)
+        fixture.held[HestiaAlarmEventsPath] = CompletableDeferred()
+        fixture.store.refresh()
+        runCurrent()
+        fixture.held.clear()
+        fixture.store.refreshLive()
+        runCurrent()
+        assertEquals(listOf("e1", "e2"), fixture.ids())
+        // The pull is done; later live reloads keep what is loaded.
+        fixture.store.loadMore()
+        runCurrent()
+        fixture.store.refreshLive()
+        runCurrent()
+        assertEquals(listOf("e1", "e2", "e3", "e4"), fixture.ids())
     }
 
     @Test
@@ -393,6 +494,11 @@ class HestiaAlarmStoreTest {
     }
 
     private companion object {
+        fun page(cursor: String?, vararg ids: String) = HestiaResponse(
+            200,
+            """{"events":[${ids.joinToString { event(it, "fired") }}],"next_cursor":${if (cursor == null) "null" else "\"$cursor\""}}""",
+        )
+
         fun event(id: String, state: String, acked: Boolean = false) =
             """{"id":"$id","node":1,"kind":"door","occurred_at":10,"state":"$state",
                "acked_by":${if (acked) "\"fixture-manager\"" else "null"},"acked_at":${if (acked) "11" else "null"}}"""
