@@ -172,11 +172,14 @@ internal class HestiaConnectionViewModel(
         if (pairing != null) {
             requests.launch {
                 pairing.state.collect { snapshot ->
-                    alarmPush?.onAccess(pairing.boundSession(), snapshot.canViewAlarm, snapshot.presenceKnown)
+                    alarmPush?.onAccess(pairing.boundSession(), snapshot.canViewAlarm, snapshot.alarmKnown)
                     alarm.bind()
                     if (pendingAlarmScreen && pairing.alarmAccess() != null) {
                         pendingAlarmScreen = false
                         alarm.open()
+                    } else if (snapshot.alarmKnown && !snapshot.canViewAlarm) {
+                        // A tap without alarm.view is dropped, so a later grant does not open the screen unasked.
+                        pendingAlarmScreen = false
                     }
                 }
             }

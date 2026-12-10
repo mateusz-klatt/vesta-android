@@ -7,6 +7,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -149,9 +151,15 @@ internal interface AlarmPushHost {
     val alarmPush: AlarmPushCoordinator
 }
 
+/** FCM calls its service on a worker thread; the coordinator belongs to the main one. */
+internal fun onMainLooper(action: () -> Unit) {
+    Handler(Looper.getMainLooper()).post(action)
+}
+
 class VestaMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
-        (application as? AlarmPushHost)?.alarmPush?.onNewToken(token)
+        val host = application as? AlarmPushHost ?: return
+        onMainLooper { host.alarmPush.onNewToken(token) }
     }
 
     override fun onMessageReceived(message: RemoteMessage) {

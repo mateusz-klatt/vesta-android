@@ -45,6 +45,7 @@ class HestiaAlarmNavigationTest {
     private val requests = mutableListOf<HestiaRequest>()
     private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example"))
     private var permissions = """["alarm.view","alarm.control"]"""
+    private var ownBudget = """{"can_view":true,"can_use_receipts":false,"permissions":["budget.view"]}"""
     private lateinit var viewModel: HestiaConnectionViewModel
     private var fcmDeletes = 0
 
@@ -110,6 +111,14 @@ class HestiaAlarmNavigationTest {
         compose.onNodeWithContentDescription("Settings").performClick()
         compose.onNodeWithText("Alarm notifications").assertDoesNotExist()
         compose.runOnIdle { assertTrue(requests.none { it.path.startsWith("/api/alarm/") }) }
+
+        // The tap is dropped: a later grant shows the toggle but does not open the screen unasked.
+        compose.runOnIdle { checkNotNull(viewModel.devicePairing).refresh() }
+        compose.waitForIdle()
+        permissions = """["alarm.view"]"""
+        compose.runOnIdle { checkNotNull(viewModel.devicePairing).refresh() }
+        awaitText("Alarm notifications")
+        compose.onNodeWithText("Mode").assertDoesNotExist()
     }
 
     @Test
@@ -138,6 +147,24 @@ class HestiaAlarmNavigationTest {
         compose.onNode(hasText("Unpair device") and hasAnyAncestor(isDialog())).performClick()
         awaitRequest { requests.any { it.path == HestiaAlarmPushTokenPath && it.method == "DELETE" } }
         awaitRequest { fcmDeletes == 1 }
+    }
+
+    @Test
+    fun losingAlarmViewWithoutAPairedDeviceStopsPushLocally() {
+        ownBudget = """{"can_view":false,"can_use_receipts":false,"permissions":[]}"""
+        showHome()
+        awaitAction("Settings")
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithText("Alarm notifications").performScrollTo().performClick()
+        awaitRequest { requests.any { it.path == HestiaAlarmPushTokenPath } }
+
+        permissions = """["ioc.view"]"""
+        compose.runOnIdle { checkNotNull(viewModel.devicePairing).refresh() }
+        awaitRequest { fcmDeletes == 1 }
+
+        // Hestia would refuse the delete, so only the FCM token goes; the toggle is hidden.
+        compose.runOnIdle { assertEquals(1, requests.count { it.path == HestiaAlarmPushTokenPath }) }
+        compose.onNodeWithText("Alarm notifications").assertDoesNotExist()
     }
 
     @Test
@@ -223,7 +250,7 @@ class HestiaAlarmNavigationTest {
             "/api/me/capabilities" -> HestiaResponse(
                 200,
                 """{"user":"$Actor","installation_permissions":$permissions,
-                  "own_budget":{"can_view":true,"can_use_receipts":false,"permissions":["budget.view"]},
+                  "own_budget":$ownBudget,
                   "delegated_receipts":null}""",
             )
             "/api/budget/receipts/device-token/revoke" -> HestiaResponse(200, """{"ok":true}""")

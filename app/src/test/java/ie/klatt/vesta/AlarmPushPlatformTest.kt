@@ -5,6 +5,7 @@ import android.app.Application
 import android.app.NotificationManager
 import android.content.Intent
 import android.os.Bundle
+import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.RemoteMessage
@@ -89,6 +90,18 @@ class AlarmPushPlatformTest {
         assertEquals("Hestia", posted.extras.getString("android.title"))
         // Without a session nothing is posted to hestia for a new token.
         service.onNewToken("fixture-fcm-token")
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test
+    fun aTokenFromFcmsWorkerThreadReachesTheMainThread() {
+        val threads = mutableListOf<Thread>()
+        val worker = Thread { onMainLooper { threads += Thread.currentThread() } }
+        worker.start()
+        worker.join()
+        assertTrue(threads.isEmpty())
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(listOf(Looper.getMainLooper().thread), threads)
     }
 
     @Test

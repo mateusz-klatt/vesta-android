@@ -136,7 +136,7 @@ internal class AlarmPushCoordinator(
         }
     }
 
-    /** FCM issued a new token. Called from any thread. */
+    /** FCM issued a new token. */
     fun onNewToken(token: String) {
         scope.launch { if (store.enabled) offer(token) }
     }

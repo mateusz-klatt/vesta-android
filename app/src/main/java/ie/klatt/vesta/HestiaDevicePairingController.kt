@@ -54,6 +54,8 @@ internal data class HestiaDevicePairingState(
     val canViewAlarm: Boolean = false,
     /** Mode changes and acknowledgements: `alarm.control` on top of [canViewAlarm]. */
     val canControlAlarm: Boolean = false,
+    /** [canViewAlarm] comes from a resolved capability check; unlike [presenceKnown], also without a device to pair. */
+    val alarmKnown: Boolean = false,
 )
 
 internal class HestiaPairedDeviceAccess(
@@ -626,6 +628,7 @@ internal class HestiaDevicePairingController(
             mutableState.value = HestiaDevicePairingState(
                 canViewAlarm = authorization.canViewAlarm,
                 canControlAlarm = authorization.canControlAlarm,
+                alarmKnown = true,
             )
             return
         }
@@ -670,6 +673,7 @@ internal class HestiaDevicePairingController(
             presenceKnown = true,
             canViewAlarm = authorization.canViewAlarm,
             canControlAlarm = authorization.canControlAlarm,
+            alarmKnown = true,
         )
     }
 
