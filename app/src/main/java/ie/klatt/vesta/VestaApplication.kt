@@ -53,6 +53,7 @@ internal class VestaApplication : Application(), AlarmPresenceHost, AlarmPushHos
             messaging = FirebaseAlarmPushMessaging(this),
             registrar = HestiaAlarmPushApi(),
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+            scheduleInvalidation = { scheduleAlarmTokenInvalidation(this) },
             notificationsAllowed = { granted(Manifest.permission.POST_NOTIFICATIONS) },
         )
     }

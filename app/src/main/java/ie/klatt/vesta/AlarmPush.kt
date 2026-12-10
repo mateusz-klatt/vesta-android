@@ -79,6 +79,8 @@ internal class AlarmPushCoordinator(
     private val messaging: AlarmPushMessaging,
     private val registrar: AlarmPushRegistrar,
     private val scope: CoroutineScope,
+    /** Has [retryInvalidation] run in the background, even in a new process. */
+    private val scheduleInvalidation: () -> Unit = {},
     private val notificationsAllowed: () -> Boolean,
 ) {
     private val mutableUi = MutableStateFlow(AlarmPushUi(enabled = store.enabled))
@@ -160,7 +162,7 @@ internal class AlarmPushCoordinator(
     fun refresh() {
         if (store.enabled && !keepsPermission()) return
         if (!canRegister()) {
-            if (store.invalidationPending && messaging.available) newWrite { invalidateToken() }.start()
+            if (store.invalidationPending && messaging.available) newWrite { invalidateOrSchedule() }.start()
             return
         }
         if (upload != null) {
@@ -210,6 +212,8 @@ internal class AlarmPushCoordinator(
         mutableUi.value = mutableUi.value.copy(enabled = false, notice = null, requestPermission = false, busy = false)
         if (!messaging.available) return null
         if (store.invalidationPending) {
+            // Scheduled before the attempt, which this process may not live to finish.
+            scheduleInvalidation()
             val installId = store.installId
             newWrite {
                 if (deleting && target != null) {
@@ -221,7 +225,7 @@ internal class AlarmPushCoordinator(
                         // Deleting the FCM token below still ends delivery: hestia revokes a refused token.
                     }
                 }
-                invalidateToken()
+                invalidateOrSchedule()
             }.start()
         }
         return lastWrite?.takeIf { it.isActive }
@@ -239,6 +243,23 @@ internal class AlarmPushCoordinator(
         }
         store.invalidationPending = false
         return true
+    }
+
+    private suspend fun invalidateOrSchedule(): Boolean = invalidateToken().also { if (!it) scheduleInvalidation() }
+
+    /**
+     * The background attempt at a deletion still owed. It takes its turn among the writes and checks again there,
+     * so it never deletes a token registered since. @return whether none is owed any more.
+     */
+    suspend fun retryInvalidation(): Boolean {
+        if (!store.invalidationPending || !messaging.available) return true
+        var settled = false
+        val job = newWrite { settled = invalidateToken() }
+        job.start()
+        job.join()
+        // A registration that waited for the deletion can go ahead.
+        if (settled) refresh()
+        return settled
     }
 
     /** A write that starts after every earlier one. The caller starts it. */
@@ -279,7 +300,7 @@ internal class AlarmPushCoordinator(
 
     private suspend fun register(ticket: Long) {
         // The old account's token must be gone before FCM hands one to this account.
-        val invalidated = invalidateToken()
+        val invalidated = invalidateOrSchedule()
         if (ticket != generation || !canRegister() || !keepsPermission()) return
         val token = if (invalidated) fetchToken() else null
         if (ticket != generation || !canRegister() || !keepsPermission()) return

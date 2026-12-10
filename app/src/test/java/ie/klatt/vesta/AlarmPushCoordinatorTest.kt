@@ -55,7 +55,8 @@ class AlarmPushCoordinatorTest {
         val messaging = Messaging(available)
         val registrar = Registrar()
         var permitted = true
-        val push = AlarmPushCoordinator(store, messaging, registrar, scope) { permitted }
+        var scheduled = 0
+        val push = AlarmPushCoordinator(store, messaging, registrar, scope, { scheduled++ }) { permitted }
         val ui get() = push.ui.value
     }
 
@@ -250,6 +251,33 @@ class AlarmPushCoordinatorTest {
         runCurrent()
         assertEquals(1, fixture.messaging.deletes)
         assertTrue(fixture.registrar.calls.isEmpty())
+    }
+
+    @Test
+    fun theBackgroundRetryLetsAWaitingRegistrationGoAhead() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.push.signIn(session, allowed = true, known = true)
+        fixture.push.setEnabled(true)
+        runCurrent()
+        fixture.messaging.deleteFailure = IllegalStateException("fixture")
+        fixture.push.signIn(HestiaSession(origin, "other-manager", "other-session"), allowed = true, known = true)
+        assertEquals(1, fixture.scheduled)
+        fixture.push.setEnabled(true)
+        runCurrent()
+        assertEquals(1, fixture.registrar.calls.size)
+        assertTrue(fixture.scheduled > 1)
+
+        // The worker's own failure is retried by the worker, not scheduled over it.
+        val scheduled = fixture.scheduled
+        assertFalse(fixture.push.retryInvalidation())
+        assertEquals(scheduled, fixture.scheduled)
+        fixture.messaging.deleteFailure = null
+        assertTrue(fixture.push.retryInvalidation())
+        runCurrent()
+        assertEquals(1, fixture.messaging.deletes)
+        assertEquals("POST fcm-after-1 other-session", fixture.registrar.calls.last())
+        assertTrue(fixture.push.retryInvalidation())
+        assertEquals(1, fixture.messaging.deletes)
     }
 
     @Test

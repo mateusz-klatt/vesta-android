@@ -108,6 +108,24 @@ class AlarmPushPlatformTest {
     }
 
     @Test
+    fun anAlertForAnAccountThatLeftIsNotShown() {
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val service = Robolectric.buildService(VestaMessagingService::class.java).create().get()
+        val message = RemoteMessage(Bundle().apply {
+            putString("gcm.n.e", "1")
+            putString("gcm.n.title", "Hestia")
+        })
+        val prefs = SharedAlarmPushPreferences(context)
+        prefs.invalidationPending = true
+        service.onMessageReceived(message)
+        assertTrue(shadowOf(notifications).allNotifications.isEmpty())
+        prefs.invalidationPending = false
+        service.onMessageReceived(message)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, shadowOf(notifications).allNotifications.size)
+    }
+
+    @Test
     fun aTokenFromFcmsWorkerThreadReachesTheMainThread() {
         val threads = mutableListOf<Thread>()
         val worker = Thread { onMainLooper { threads += Thread.currentThread() } }

@@ -170,6 +170,8 @@ class VestaMessagingService : FirebaseMessagingService() {
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
+        // The token still belongs to an account that left this phone, so the alert is not for whoever uses it now.
+        if (SharedAlarmPushPreferences(this).invalidationPending) return
         val notification = message.notification
         showAlarmNotification(this, notification?.title, notification?.body)
         val host = application as? AlarmPushHost ?: return
