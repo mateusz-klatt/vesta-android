@@ -21,7 +21,7 @@ internal interface AlarmPresenceHost {
  */
 internal class VestaApplication : Application(), AlarmPresenceHost, Configuration.Provider {
     override val workManagerConfiguration: Configuration
-        get() = vestaWorkManagerConfiguration()
+        get() = Configuration.Builder().build()
 
     override fun onCreate() {
         super.onCreate()
@@ -61,6 +61,3 @@ internal fun storedPresenceCredential(read: HestiaDeviceCredentialRead): AlarmRe
         alarmAccountKey(credential.origin, credential.actor),
     )
 }
-
-/** The WorkManager configuration for on-demand initialization. It matches what the scheduler used before. */
-internal fun vestaWorkManagerConfiguration(): Configuration = Configuration.Builder().build()

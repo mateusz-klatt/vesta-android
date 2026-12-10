@@ -5,10 +5,17 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.location.LocationManager
+import android.provider.Settings
+import androidx.core.content.ContextCompat
 import com.google.android.gms.location.Geofence
 import com.google.android.gms.location.GeofencingEvent
 import com.google.android.gms.location.GeofencingRequest
 import com.google.android.gms.location.LocationServices
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 internal fun homeGeofenceRequest(home: AlarmHome, requestId: String): GeofencingRequest = GeofencingRequest.Builder()
     .setInitialTrigger(GeofencingRequest.INITIAL_TRIGGER_ENTER or GeofencingRequest.INITIAL_TRIGGER_EXIT)
@@ -60,16 +67,56 @@ internal class PlayAlarmGeofence(private val context: Context) : AlarmGeofenceMo
 class AlarmGeofenceReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val event = GeofencingEvent.fromIntent(intent) ?: return
-        if (event.hasError()) return
+        val host = context.applicationContext as? AlarmPresenceHost ?: return
+        if (event.hasError()) {
+            host.alarm.onGeofenceLost()
+            return
+        }
         val place = when (event.geofenceTransition) {
             Geofence.GEOFENCE_TRANSITION_ENTER -> AlarmPlace.Home
             Geofence.GEOFENCE_TRANSITION_EXIT -> AlarmPlace.Away
             else -> return
         }
-        val host = context.applicationContext as? AlarmPresenceHost ?: return
         val ids = event.triggeringGeofences.orEmpty().map { it.requestId }
         host.alarm.onPlace(place, ids)
     }
 }
+
+/** Location provider changes reach this receiver while the process is alive. Work also reconciles on a cold wake. */
+class AlarmGeofenceRecoveryReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val host = context.applicationContext as? AlarmPresenceHost ?: return
+        when (intent.action) {
+            LocationManager.PROVIDERS_CHANGED_ACTION -> {
+                if (context.getSystemService(LocationManager::class.java)?.isLocationEnabled != true) {
+                    host.alarm.onGeofenceLost()
+                    return
+                }
+            }
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> Unit
+            else -> return
+        }
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.Main.immediate).launch {
+            try {
+                host.alarm.recoverGeofence(replace = intent.action != Intent.ACTION_BOOT_COMPLETED)
+            } finally {
+                pending?.finish()
+            }
+        }
+    }
+}
+
+internal fun registerAlarmProviderRecovery(context: Context) {
+    ContextCompat.registerReceiver(
+        context,
+        AlarmGeofenceRecoveryReceiver(),
+        IntentFilter(LocationManager.PROVIDERS_CHANGED_ACTION),
+        ContextCompat.RECEIVER_NOT_EXPORTED,
+    )
+}
+
+internal fun currentBootCount(context: Context): Int =
+    Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
 
 private const val GEOFENCE_RESPONSIVENESS_MS = 60_000

@@ -514,6 +514,69 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
+    fun fenceLossCancelsPendingAwayAndRecoveryWaitsForANewTransition() = runTest {
+        val harness = harness()
+        harness.arm()
+        val lostId = checkNotNull(harness.geofence.requestId)
+        harness.coordinator.onPlace(AlarmPlace.Away, listOf(lostId))
+        val queued = CompletableDeferred<Unit>()
+        harness.coordinator.beforeSend = { queued.complete(Unit); awaitCancellation() }
+        val refresh = launch { harness.coordinator.refreshFromWorker() }
+        queued.await()
+
+        harness.coordinator.onGeofenceLost()
+        refresh.join()
+        assertNull(harness.store.read().lastPlace)
+        harness.coordinator.recoverGeofence(replace = true)
+        val recoveredId = checkNotNull(harness.geofence.requestId)
+        assertTrue(recoveredId != lostId)
+        harness.coordinator.onPlace(AlarmPlace.Away, listOf(lostId))
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertTrue(harness.requests.isEmpty())
+
+        harness.coordinator.beforeSend = {}
+        harness.coordinator.onPlace(AlarmPlace.Home, listOf(recoveredId))
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(listOf("""{"state":"home"}"""), harness.bodies())
+    }
+
+    @Test
+    fun workThatWakesBeforeTheBootReceiverCannotRefreshThePriorBootsAway() = runTest {
+        val store = enrolledStore(AlarmPlace.Away)
+        store.update { it.copy(fenceBoot = 7) }
+        val harness = harness(store, headless = { credential }, bootCount = { 8 })
+
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertNull(store.read().lastPlace)
+        assertEquals(8, store.read().fenceBoot)
+        assertEquals(1, harness.geofence.replacements)
+        assertTrue(harness.requests.isEmpty())
+        harness.coordinator.recoverGeofence(replace = false)
+        assertEquals(1, harness.geofence.replacements)
+
+        harness.coordinator.onPlace(AlarmPlace.Away, listOf(checkNotNull(harness.geofence.requestId)))
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(listOf("""{"state":"away"}"""), harness.bodies())
+    }
+
+    @Test
+    fun bootRecoveryRequiresTheIntentHomeDeviceGrantAndLocationGrants() = runTest {
+        val noIntent = enrolledStore(AlarmPlace.Away).apply { update { it.copy(reporting = false) } }
+        val noHome = enrolledStore(AlarmPlace.Away).apply { update { it.copy(home = null) } }
+        val cases = listOf(
+            harness(noIntent, headless = { credential }),
+            harness(noHome, headless = { credential }),
+            harness(enrolledStore()),
+            harness(enrolledStore(), headless = { credential }, granted = false),
+        )
+        for (harness in cases) {
+            harness.coordinator.recoverGeofence(replace = false)
+            assertEquals(0, harness.geofence.replacements)
+            assertTrue(harness.requests.isEmpty())
+        }
+    }
+
+    @Test
     fun aFailedGeofenceRegistrationIsRetriedByTheNextReconcile() = runTest {
         val harness = harness()
         harness.geofence.refuseNext = true
@@ -727,9 +790,10 @@ class HestiaAlarmPresenceTest {
         headless: suspend () -> AlarmReporterCredential? = { null },
         granted: Boolean = true,
         reporter: AlarmPresenceReporter? = null,
+        bootCount: () -> Int? = { null },
     ): Harness {
         val scope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(testScheduler))
-        return Harness(scope, store, headless, granted, reporter)
+        return Harness(scope, store, headless, granted, reporter, bootCount)
     }
 
     /** A store whose next write can be refused, like a Keystore or disk failure in [AlarmHomeVault]. */
@@ -771,6 +835,7 @@ class HestiaAlarmPresenceTest {
         headless: suspend () -> AlarmReporterCredential? = { null },
         granted: Boolean = true,
         reporter: AlarmPresenceReporter? = null,
+        bootCount: () -> Int? = { null },
     ) {
         val requests = mutableListOf<HestiaRequest>()
         val statuses = ArrayDeque<Int>()
@@ -793,6 +858,7 @@ class HestiaAlarmPresenceTest {
             scope = scope,
             headlessCredential = headless,
             locationGranted = { granted },
+            bootCount = bootCount,
         )
 
         fun arm() {

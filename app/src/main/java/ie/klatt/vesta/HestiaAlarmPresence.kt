@@ -1,6 +1,7 @@
 package ie.klatt.vesta
 
 import androidx.annotation.VisibleForTesting
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -78,6 +79,8 @@ internal data class AlarmEnrollment(
     val homeId: String? = null,
     /** [alarmAccountKey] of the account that opted in. Another account on this phone starts clean. */
     val account: String? = null,
+    /** Android boot on which this fence was registered and its place classified. */
+    val fenceBoot: Int? = null,
 )
 
 internal interface AlarmEnrollmentStore {
@@ -165,6 +168,7 @@ internal class AlarmPresenceCoordinator(
     /** Stored device token with presence.report, for a process woken by a geofence or WorkManager. */
     private val headlessCredential: suspend () -> AlarmReporterCredential? = { null },
     private val locationGranted: () -> Boolean = { false },
+    private val bootCount: () -> Int? = { null },
 ) {
     private val mutableUi = MutableStateFlow(AlarmPresenceUi())
     val ui = mutableUi.asStateFlow()
@@ -184,6 +188,7 @@ internal class AlarmPresenceCoordinator(
     private var savingHome = false
     /** The home id the geofence was last registered for in this process; null when none is registered. */
     private var installedHomeId: String? = null
+    private var invalidatedFence: String? = null
     /** The signed-in account, from the app; null until it is known. */
     private var account: String? = null
     private var refreshScheduled = false
@@ -336,8 +341,9 @@ internal class AlarmPresenceCoordinator(
                 return@launch
             }
             store.update {
-                it.copy(home = home, homeId = java.util.UUID.randomUUID().toString(), lastPlace = null)
+                it.copy(home = home, homeId = UUID.randomUUID().toString(), lastPlace = null, fenceBoot = bootCount())
             }
+            supersedeReport()
             reconcile(homeFailed = false)
         }
         publish()
@@ -353,6 +359,10 @@ internal class AlarmPresenceCoordinator(
      *   is ignored. Null only for an in-process caller that already knows the current home.
      */
     fun onPlace(place: AlarmPlace, geofenceIds: Collection<String>? = null) {
+        if (!ensureCurrentBoot()) return
+        val enrollment = store.read()
+        if (enrollment.homeId == invalidatedFence) return
+        if (geofenceIds != null && !locationGranted()) return
         var recorded = false
         val committed = store.update { enrollment ->
             val current = geofenceIds == null || (enrollment.homeId != null && enrollment.homeId in geofenceIds)
@@ -370,11 +380,51 @@ internal class AlarmPresenceCoordinator(
         scheduler.deliverSoon()
     }
 
+    /** Play services lost the fence; a delayed transition for that registration is no longer usable. */
+    fun onGeofenceLost() {
+        invalidateFence()
+    }
+
+    /** Boot, package replacement, or a location provider change can wake this without an Activity. */
+    suspend fun recoverGeofence(replace: Boolean) {
+        if (replace) invalidateFence()
+        if (!accessKnown) adoptStoredCredential()
+        locationReady = locationGranted()
+        ensureCurrentBoot()
+        if (credential != null) reconcile()
+    }
+
+    private fun invalidateFence() {
+        supersedeReport()
+        installedHomeId = null
+        val enrollment = store.read()
+        val id = enrollment.homeId ?: return
+        invalidatedFence = id
+        if (store.update { it.copy(lastPlace = null, homeId = UUID.randomUUID().toString(), fenceBoot = bootCount()) }) {
+            invalidatedFence = null
+        }
+    }
+
+    private fun ensureCurrentBoot(): Boolean {
+        val enrollment = store.read()
+        val id = enrollment.homeId ?: return true
+        if (enrollment.fenceBoot != bootCount() || id == invalidatedFence) {
+            invalidateFence()
+            return false
+        }
+        return true
+    }
+
+    private fun currentPlace(): AlarmPlace? {
+        if (!ensureCurrentBoot()) return null
+        return store.read().lastPlace
+    }
+
     fun onForeground() {
         // Not while the person is turning reporting back on: the withdrawal would strip the presence they want.
         if (store.read().withdrawPending && credential != null && !enabling()) withdraw()
         if (!monitoring() || credential == null) return
-        val place = store.read().lastPlace ?: return
+        val place = currentPlace() ?: return
         enqueue(place)
     }
 
@@ -387,7 +437,7 @@ internal class AlarmPresenceCoordinator(
         if (!accessKnown) adoptStoredCredential()
         if (serverAbsent) return true
         reconcile()
-        val place = store.read().lastPlace ?: return true
+        val place = currentPlace() ?: return true
         // Not yet able to send (access unresolved or no presence token) is worth a retry; an opt-out is not.
         if (!canSend()) return !awaitingAccess()
         val report = enqueue(place)
@@ -403,7 +453,7 @@ internal class AlarmPresenceCoordinator(
     private fun awaitingAccess(): Boolean = credential == null && (!accessKnown || visible())
 
     private fun deliverPendingIfNowSendable(couldSend: Boolean) {
-        if (!couldSend && canSend() && store.read().lastPlace != null) scheduler.deliverSoon()
+        if (!couldSend && canSend() && currentPlace() != null) scheduler.deliverSoon()
     }
 
     private suspend fun adoptStoredCredential() {
@@ -554,16 +604,18 @@ internal class AlarmPresenceCoordinator(
     }
 
     private fun reconcile(homeFailed: Boolean = mutableUi.value.homeFailed) {
-        val home = store.read().home
-        if (monitoring() && home != null) {
+        ensureCurrentBoot()
+        val enrollment = store.read()
+        val home = enrollment.home
+        if (monitoring() && home != null && enrollment.homeId != invalidatedFence) {
             // Register only when the home or the monitoring state changes, not on every refresh.
-            val homeId = checkNotNull(store.read().homeId)
+            val homeId = checkNotNull(enrollment.homeId)
             if (homeId != installedHomeId) {
+                installedHomeId = homeId
                 val registered = geofence.replace(home, homeId) {
-                    // A late failure: forget it so the next reconcile registers again.
-                    if (installedHomeId == homeId) installedHomeId = null
+                    if (installedHomeId == homeId) onGeofenceLost()
                 }
-                if (registered) installedHomeId = homeId
+                if (!registered && installedHomeId == homeId) onGeofenceLost()
             }
             if (!refreshScheduled) {
                 scheduler.ensure()

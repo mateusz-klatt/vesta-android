@@ -5,14 +5,17 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.ListenableWorker
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import androidx.work.impl.background.systemjob.SystemJobService
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.testing.WorkManagerTestInitHelper
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -57,5 +60,22 @@ class AlarmPlatformTest {
         geofence.clear()
         app.alarm.onPlace(AlarmPlace.Home)
         assertEquals(AlarmEnrollment(), AlarmHomeVault.open(app).read())
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [37], application = VestaApplication::class)
+class AlarmColdWorkManagerTest {
+    @Test
+    fun theSystemJobServiceInitializesWorkManagerInAColdProcess() {
+        val app = ApplicationProvider.getApplicationContext<VestaApplication>()
+        assertFalse(WorkManager.isInitialized())
+        val service = Robolectric.buildService(SystemJobService::class.java).create()
+        try {
+            assertTrue(WorkManager.isInitialized())
+            assertTrue(WorkManager.getInstance(app).getWorkInfosForUniqueWork("alarm-presence-refresh").get().isEmpty())
+        } finally {
+            service.destroy()
+        }
     }
 }
