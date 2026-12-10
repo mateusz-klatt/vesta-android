@@ -13,14 +13,17 @@ import androidx.work.PeriodicWorkRequest
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.await
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 private val alarmNetwork: Constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
@@ -58,8 +61,17 @@ internal class WorkAlarmRefreshScheduler(private val context: Context) : AlarmRe
         manager().enqueueUniqueWork(DELIVERY_WORK, ExistingWorkPolicy.REPLACE, alarmDeliveryRequest())
     }
 
-    override fun reconcileSoon() {
-        manager().enqueueUniqueWork(RECONCILE_WORK, ExistingWorkPolicy.REPLACE, alarmReconcileRequest())
+    override suspend fun reconcileSoon() {
+        try {
+            // Well inside the time a broadcast may take, since a receiver stays alive for this.
+            withTimeoutOrNull(EnqueueTimeoutMillis) {
+                manager().enqueueUniqueWork(RECONCILE_WORK, ExistingWorkPolicy.REPLACE, alarmReconcileRequest()).await()
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // The periodic refresh reconciles instead.
+        }
     }
 
     // The application is a Configuration.Provider, so this initializes WorkManager on demand.
@@ -121,3 +133,4 @@ internal class FusedAlarmLocator(private val context: Context) : AlarmLocator {
 }
 
 private const val MaxDeliveryAttempts = 8
+private const val EnqueueTimeoutMillis = 5_000L

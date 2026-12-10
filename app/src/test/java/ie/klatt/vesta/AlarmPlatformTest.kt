@@ -45,16 +45,20 @@ class AlarmPlatformTest {
         assertTrue(manager.getWorkInfosForUniqueWork("alarm-presence-delivery").get().all { it.state.isFinished })
     }
 
+    /** These jobs have no constraint to hold them, so the default test executor would run them inside enqueue. */
+    private fun holdJobs() = WorkManagerTestInitHelper.initializeTestWorkManager(
+        app,
+        androidx.work.Configuration.Builder().setExecutor { /* Never runs the job. */ }.build(),
+    )
+
     @Test
     fun aLostFenceQueuesOneUnconstrainedReconcileThatSignOutCancels() {
-        // The job has no constraint to hold it, so the default test executor would finish it inside enqueue.
-        WorkManagerTestInitHelper.initializeTestWorkManager(
-            app,
-            androidx.work.Configuration.Builder().setExecutor { /* Never runs the job. */ }.build(),
-        )
+        holdJobs()
         val scheduler = WorkAlarmRefreshScheduler(app)
-        scheduler.reconcileSoon()
-        scheduler.reconcileSoon()
+        runBlocking {
+            scheduler.reconcileSoon()
+            scheduler.reconcileSoon()
+        }
         val manager = WorkManager.getInstance(app)
         val reconciles = manager.getWorkInfosForUniqueWork("alarm-geofence-reconcile").get()
         assertEquals(1, reconciles.count { !it.state.isFinished })
@@ -65,16 +69,31 @@ class AlarmPlatformTest {
     }
 
     @Test
-    fun reconcilingDeviceRevokesQueuesOneWorkerThatWaitsForTheNetwork() = runBlocking {
+    fun reconcilingDeviceRevokesAddsNothingToAWorkerStillWaiting() = runBlocking {
+        val manager = WorkManager.getInstance(app)
+        // Held by a constraint the test never meets, as a worker backing off would be held by its delay.
+        val waiting = androidx.work.OneTimeWorkRequestBuilder<HestiaDeviceRevocationWorker>()
+            .setConstraints(
+                androidx.work.Constraints.Builder().setRequiredNetworkType(androidx.work.NetworkType.CONNECTED).build(),
+            )
+            .build()
+        manager.enqueueUniqueWork("hestia-device-revocations", androidx.work.ExistingWorkPolicy.KEEP, waiting).result.get()
         scheduleHestiaDeviceRevocations(app)
-        scheduleHestiaDeviceRevocations(app)
-        val work = WorkManager.getInstance(app).getWorkInfosForUniqueWork("hestia-device-revocations").get().single()
-        assertEquals(WorkInfo.State.ENQUEUED, work.state)
-        assertEquals(androidx.work.NetworkType.CONNECTED, work.constraints.requiredNetworkType)
+        val work = manager.getWorkInfosForUniqueWork("hestia-device-revocations").get().single()
+        assertEquals(waiting.id, work.id)
+    }
+
+    @Test
+    fun aRevokeNeedsNoValidatedInternetAndKeepsRetryingOften() {
+        val spec = hestiaDeviceRevocationRequest().workSpec
+        // A hestia on the local network is reachable while the internet is down.
+        assertEquals(androidx.work.NetworkType.NOT_REQUIRED, spec.constraints.requiredNetworkType)
+        assertEquals(androidx.work.BackoffPolicy.LINEAR, spec.backoffPolicy)
     }
 
     @Test
     fun aStartWithoutAnActivitySchedulesTheRevokesLeftOnDisk() {
+        holdJobs()
         // An entry that cannot be read yet still counts as owed.
         assertTrue(java.io.File(app.noBackupFilesDir, "hestia-device-revocations.v1/0.revoke").mkdirs())
         app.onCreate()

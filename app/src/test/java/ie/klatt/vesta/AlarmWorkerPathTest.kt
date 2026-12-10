@@ -14,6 +14,7 @@ import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -119,6 +120,18 @@ class AlarmWorkerPathTest {
         receiver.onReceive(app, Intent(Intent.ACTION_MY_PACKAGE_REPLACED))
         assertFenceReplaced(app)
         assertEquals(0, reconciles(app))
+    }
+
+    @Test
+    fun aBroadcastFinishesOnlyAfterItsWork() {
+        val work = CompletableDeferred<Unit>()
+        var finished = false
+        finishAfter(finish = { finished = true }) { work.await() }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(false, finished)
+        work.complete(Unit)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(finished)
     }
 
     @Test

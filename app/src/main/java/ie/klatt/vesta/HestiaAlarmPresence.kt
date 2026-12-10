@@ -119,9 +119,9 @@ internal interface AlarmRefreshScheduler {
 
     /**
      * One reconcile, without waiting for the periodic refresh, after Play services dropped the fence while no
-     * Activity was running. It registers again only while monitoring still holds.
+     * Activity was running. It registers again only while monitoring still holds. Returns once the job is stored.
      */
-    fun reconcileSoon() {}
+    suspend fun reconcileSoon() {}
 }
 
 internal fun interface AlarmLocator {
@@ -412,7 +412,7 @@ internal class AlarmPresenceCoordinator(
      * Play services reported the fence lost; a delayed transition for that registration is no longer usable. The
      * process may have no Activity to reconcile it, so a one-time job registers the fence again if it still should.
      */
-    fun onGeofenceLost() {
+    suspend fun onGeofenceLost() {
         invalidateFence()
         val enrollment = currentEnrollment()
         if (enrollment.reporting && enrollment.home != null) scheduler.reconcileSoon()
@@ -432,7 +432,7 @@ internal class AlarmPresenceCoordinator(
         return readable
     }
 
-    fun reconcileSoon() = scheduler.reconcileSoon()
+    suspend fun reconcileSoon() = scheduler.reconcileSoon()
 
     private fun invalidateFence() {
         supersedeReport()

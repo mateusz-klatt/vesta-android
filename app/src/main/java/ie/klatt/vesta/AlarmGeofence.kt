@@ -69,7 +69,7 @@ class AlarmGeofenceReceiver : BroadcastReceiver() {
         val event = GeofencingEvent.fromIntent(intent) ?: return
         val host = context.applicationContext as? AlarmPresenceHost ?: return
         if (event.hasError()) {
-            host.alarm.onGeofenceLost()
+            settle { host.alarm.onGeofenceLost() }
             return
         }
         val place = when (event.geofenceTransition) {
@@ -89,22 +89,33 @@ class AlarmGeofenceRecoveryReceiver : BroadcastReceiver() {
         when (intent.action) {
             LocationManager.PROVIDERS_CHANGED_ACTION -> {
                 if (context.getSystemService(LocationManager::class.java)?.isLocationEnabled != true) {
-                    host.alarm.onGeofenceLost()
+                    settle { host.alarm.onGeofenceLost() }
                     return
                 }
             }
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> Unit
             else -> return
         }
-        val pending = goAsync()
-        CoroutineScope(Dispatchers.Main.immediate).launch {
-            try {
-                // A vault still locked, say just after boot, is tried again by the worker.
-                val readable = host.alarm.recoverGeofence(replace = intent.action != Intent.ACTION_BOOT_COMPLETED)
-                if (!readable) host.alarm.reconcileSoon()
-            } finally {
-                pending?.finish()
-            }
+        settle {
+            // A vault still locked, say just after boot, is tried again by the worker.
+            val readable = host.alarm.recoverGeofence(replace = intent.action != Intent.ACTION_BOOT_COMPLETED)
+            if (!readable) host.alarm.reconcileSoon()
+        }
+    }
+}
+
+/** Keeps the broadcast, and so the process, alive until [work] is done. */
+private fun BroadcastReceiver.settle(work: suspend () -> Unit) {
+    val pending: BroadcastReceiver.PendingResult? = goAsync()
+    finishAfter(finish = { pending?.finish() }, work)
+}
+
+internal fun finishAfter(finish: () -> Unit, work: suspend () -> Unit) {
+    CoroutineScope(Dispatchers.Main.immediate).launch {
+        try {
+            work()
+        } finally {
+            finish()
         }
     }
 }

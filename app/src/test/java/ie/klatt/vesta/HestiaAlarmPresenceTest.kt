@@ -621,6 +621,19 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
+    fun aLostFenceIsSettledOnlyOnceItsReconcileIsStored() = runTest {
+        val harness = harness(enrolledStore(AlarmPlace.Away))
+        val stored = CompletableDeferred<Unit>()
+        harness.scheduler.enqueue = { stored.await() }
+        val lost = launch(UnconfinedTestDispatcher(testScheduler)) { harness.coordinator.onGeofenceLost() }
+        // The stale place is dropped at once, but the caller waits for the job.
+        assertNull(harness.store.read().lastPlace)
+        assertFalse(lost.isCompleted)
+        stored.complete(Unit)
+        lost.join()
+    }
+
+    @Test
     fun aLostFenceWithoutAnEnrollmentSchedulesNothingAndItsReconcileRegistersNothing() = runTest {
         val noIntent = enrolledStore().apply { update { it.copy(reporting = false) } }
         val harness = harness(noIntent, headless = { credential })
@@ -1026,6 +1039,10 @@ class HestiaAlarmPresenceTest {
         override fun ensure() { ensured++ }
         override fun cancel() { cancelled++ }
         override fun deliverSoon() { delivered++ }
-        override fun reconcileSoon() { reconciles++ }
+        var enqueue: suspend () -> Unit = {}
+        override suspend fun reconcileSoon() {
+            reconciles++
+            enqueue()
+        }
     }
 }
