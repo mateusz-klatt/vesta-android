@@ -421,27 +421,79 @@ class HestiaAlarmStoreTest {
         assertEquals(listOf("e1", "e2", "e3", "e4", "e5"), fixture.ids())
         assertFalse(fixture.ui.isLoadingMore)
 
-        // In flight when a reload starts: it runs again afterwards.
+        // In flight when a pull starts over: it runs again afterwards.
         fixture.held[HestiaAlarmEventsPath] = CompletableDeferred()
         fixture.store.loadMore()
         runCurrent()
         fixture.held.clear()
-        fixture.store.refreshLive()
+        fixture.store.refresh()
         runCurrent()
-        assertEquals(listOf("e1", "e2", "e3", "e4", "e5", "e6"), fixture.ids())
+        assertEquals(listOf("e1", "e2", "e3", "e4"), fixture.ids())
         assertFalse(fixture.ui.isLoadingMore)
-        assertFalse(fixture.ui.hasMoreEvents)
+        assertEquals("8:e4", fixture.ui.nextCursor)
     }
 
     @Test
-    fun aLiveReloadCarriesOutThePullItReplaces() = runTest {
+    fun repeatedLiveUpdatesNeverInterruptAReload() = runTest {
+        val fixture = Fixture(backgroundScope)
+        openTwoPages(fixture)
+        val secondPage = CompletableDeferred<HestiaResponse>()
+        fixture.eventPages = { cursor ->
+            when (cursor) {
+                null -> {
+                    if (!secondPage.isCompleted) fixture.held[HestiaAlarmEventsPath] = secondPage
+                    page("9:e2", "e1", "e2")
+                }
+                "9:e2" -> page("8:e4", "e3", "e4")
+                else -> page("7:e5", "e5")
+            }
+        }
+        fixture.store.refreshLive()
+        runCurrent()
+        repeat(5) {
+            fixture.store.refreshLive()
+            runCurrent()
+        }
+        fixture.store.loadMore()
+        runCurrent()
+        assertEquals(listOf(null, "9:e2"), fixture.cursors())
+
+        fixture.held.clear()
+        secondPage.complete(page("8:e4", "e3", "e4"))
+        runCurrent()
+        // The reload, then the waiting Load more, then one reload for all the updates.
+        assertEquals(listOf(null, "9:e2", "8:e4", null, "9:e2", "8:e4"), fixture.cursors())
+        assertEquals(listOf("e1", "e2", "e3", "e4", "e5"), fixture.ids())
+        assertFalse(fixture.ui.isLoading || fixture.ui.isLoadingMore)
+    }
+
+    @Test
+    fun aLiveUpdateDuringALoadMoreRunsAfterItEvenIfItFails() = runTest {
+        val fixture = Fixture(backgroundScope)
+        openTwoPages(fixture)
+        val more = CompletableDeferred<HestiaResponse>()
+        fixture.held[HestiaAlarmEventsPath] = more
+        fixture.store.loadMore()
+        runCurrent()
+        fixture.store.refreshLive()
+        runCurrent()
+        assertEquals(listOf<String?>("8:e4"), fixture.cursors())
+        fixture.held.clear()
+        more.complete(HestiaResponse(500))
+        runCurrent()
+        assertEquals(listOf("8:e4", null, "9:e2"), fixture.cursors())
+        assertNull(fixture.ui.failure)
+    }
+
+    @Test
+    fun anAcknowledgementCarriesOutThePullItInterrupts() = runTest {
         val fixture = Fixture(backgroundScope)
         openTwoPages(fixture)
         fixture.held[HestiaAlarmEventsPath] = CompletableDeferred()
         fixture.store.refresh()
         runCurrent()
         fixture.held.clear()
-        fixture.store.refreshLive()
+        fixture.store.acknowledge("e1")
         runCurrent()
         assertEquals(listOf("e1", "e2"), fixture.ids())
         // The pull is done; later live reloads keep what is loaded.

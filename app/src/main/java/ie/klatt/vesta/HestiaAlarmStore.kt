@@ -66,8 +66,10 @@ internal class HestiaAlarmStore(
     private var session: HestiaSession? = null
     private var load: Job? = null
     private var more: Job? = null
-    /** A reload back to page one was asked for; a live reload that replaces it carries it out. */
+    /** A reload back to page one was asked for; a reload that replaces it carries it out. */
     private var resetRequested = false
+    /** A live update arrived during a read; one reload runs once that ends. */
+    private var refreshAgain = false
 
     fun open() {
         val access = currentAccess() ?: return
@@ -86,6 +88,7 @@ internal class HestiaAlarmStore(
         more?.cancel()
         more = null
         resetRequested = false
+        refreshAgain = false
         session = null
         state.value = null
     }
@@ -96,10 +99,14 @@ internal class HestiaAlarmStore(
         reload(reset = true)
     }
 
-    /** A live frame, a push, or a poll: reads as many rows again as are loaded. */
+    /**
+     * A live frame, a push, or a poll: reads as many rows again as are loaded. It never interrupts a read, so
+     * frequent updates cannot keep one from finishing.
+     */
     fun refreshLive() {
-        if (state.value == null || !stillAllowed()) return
-        reload()
+        val current = state.value ?: return
+        if (!stillAllowed()) return
+        if (current.isLoading || current.isLoadingMore) refreshAgain = true else reload()
     }
 
     /** Applies a published capability change: lost access closes, a lost alarm.control turns read-only. */
@@ -225,19 +232,24 @@ internal class HestiaAlarmStore(
         more = scope.launch {
             val read = guarded(ticket, HestiaAlarmFailure.Load, { it.copy(isLoadingMore = false) }) {
                 api.events(held, cursor)
-            } ?: return@launch
-            val now = state.value ?: return@launch
-            state.value = when (read) {
+            }
+            val now = state.value
+            if (ticket != generation || now == null) return@launch
+            when (read) {
+                // The failure is already shown.
+                null -> Unit
                 is HestiaAlarmRead.Loaded -> {
                     val known = now.events.map { it.id }.toSet()
-                    now.copy(
+                    state.value = now.copy(
                         events = now.events + read.value.events.filter { it.id !in known },
                         nextCursor = read.value.nextCursor,
                         isLoadingMore = false,
                     )
                 }
-                HestiaAlarmRead.Unavailable -> now.copy(isLoadingMore = false, failure = HestiaAlarmFailure.Unavailable)
+                HestiaAlarmRead.Unavailable ->
+                    state.value = now.copy(isLoadingMore = false, failure = HestiaAlarmFailure.Unavailable)
             }
+            runPendingRefresh()
         }
     }
 
@@ -283,6 +295,7 @@ internal class HestiaAlarmStore(
         val revision = ++loadRevision
         val held = session ?: return
         if (reset) resetRequested = true
+        refreshAgain = false
         val wanted = if (resetRequested) 0 else current.events.size
         load?.cancel()
         // A Load more in flight would add to the list this replaces; it runs again afterwards.
@@ -308,8 +321,14 @@ internal class HestiaAlarmStore(
                     },
                 )
             }
+            // A waiting Load more goes before the next live reload.
             readMore()
+            if (state.value?.isLoadingMore == false) runPendingRefresh()
         }
+    }
+
+    private fun runPendingRefresh() {
+        if (refreshAgain) refreshLive()
     }
 
     private suspend fun readRows(held: HestiaSession, wanted: Int): HestiaAlarmRead<Pair<AlarmStatus, AlarmEventsPage>> {
