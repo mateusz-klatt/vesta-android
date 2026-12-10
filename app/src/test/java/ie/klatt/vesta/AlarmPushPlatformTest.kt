@@ -138,7 +138,9 @@ class AlarmPushPlatformTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val push = AlarmPushCoordinator(MemoryAlarmPushPreferences(), messaging, registrar, scope) { true }
         val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example"))
-        push.onAccess(HestiaSession(origin, "fixture-manager", "fixture-session"), allowed = true, known = true)
+        val session = HestiaSession(origin, "fixture-manager", "fixture-session")
+        push.onSession(session)
+        push.onAccess(session, allowed = true, known = true)
         push.setEnabled(true)
         push.refresh()
         push.refresh()

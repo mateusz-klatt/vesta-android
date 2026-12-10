@@ -100,19 +100,40 @@ internal class AlarmPushCoordinator(
     private var mayBeRegistered = store.registeredFingerprint != null
 
     /**
-     * The signed-in session and whether its capabilities grant the alarm. [known] is a resolved check, so a
-     * missing grant stops push locally (hestia would refuse the delete without it).
+     * The signed-in session, or null once it ends. It comes from sign-in itself, so a new account ends the old
+     * one's alerts even if its capability check never succeeds.
+     */
+    fun onSession(session: HestiaSession?) {
+        if (session === this.session) return
+        this.session = session
+        allowed = false
+        if (session != null) bind(alarmAccountKey(session.origin, session.user))
+        publish()
+        refresh()
+    }
+
+    /**
+     * hestia rejected the saved session. The FCM token goes, so nobody's alerts reach a signed-out phone, and
+     * the intent stays: the same account registers again once it signs in.
+     */
+    fun onSessionLost() {
+        if (!mayBeRegistered && upload == null && !store.enabled) return
+        retire()
+        if (messaging.available) newWrite { invalidateToken() }.start()
+    }
+
+    /**
+     * Whether [session]'s capabilities grant the alarm. [known] is a resolved check, so a missing grant stops push
+     * locally (hestia would refuse the delete without it).
      */
     fun onAccess(session: HestiaSession?, allowed: Boolean, known: Boolean) {
-        val nowAllowed = allowed && session != null
+        if (session == null || session !== this.session) return
         // On a cold start the grant resolves after the session.
-        val changed = session !== this.session || (nowAllowed && !this.allowed)
-        this.session = session
-        this.allowed = nowAllowed
-        if (session != null) bind(alarmAccountKey(session.origin, session.user))
-        if (known && session != null && !allowed && store.enabled) stop(null)
+        val granted = allowed && !this.allowed
+        this.allowed = allowed
+        if (known && !allowed && store.enabled) stop(null)
         publish()
-        if (changed) refresh()
+        if (granted) refresh()
     }
 
     /** The **Alarm notifications** toggle. */
@@ -187,14 +208,8 @@ internal class AlarmPushCoordinator(
      */
     fun stop(target: HestiaSession?): Job? {
         val deleting = mayBeRegistered || upload != null || store.enabled
-        generation++
-        // A POST in flight is left to finish: cancelling it would not stop hestia from committing it late.
-        upload = null
-        refreshAgain = false
-        if (deleting) store.invalidationPending = true
+        retire(deleting)
         store.enabled = false
-        store.registeredFingerprint = null
-        mayBeRegistered = false
         mutableUi.value = mutableUi.value.copy(enabled = false, notice = null, requestPermission = false, busy = false)
         if (!messaging.available) return null
         if (store.invalidationPending) {
@@ -213,6 +228,17 @@ internal class AlarmPushCoordinator(
             }.start()
         }
         return lastWrite?.takeIf { it.isActive }
+    }
+
+    /** Gives up the current registration; [owesDeletion] when hestia may hold this phone's token. */
+    private fun retire(owesDeletion: Boolean = true) {
+        generation++
+        // A POST in flight is left to finish: cancelling it would not stop hestia from committing it late.
+        upload = null
+        refreshAgain = false
+        if (owesDeletion) store.invalidationPending = true
+        store.registeredFingerprint = null
+        mayBeRegistered = false
     }
 
     /** Deletes the FCM token if a deletion is still owed. @return whether none is owed any more. */

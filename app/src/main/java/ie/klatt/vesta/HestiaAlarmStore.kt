@@ -84,7 +84,14 @@ internal class HestiaAlarmStore(
         state.value = null
     }
 
+    /** The user asked: the list starts over from the newest page. */
     fun refresh() {
+        if (state.value == null || !stillAllowed()) return
+        reload(keepOlder = false)
+    }
+
+    /** A live frame, a push, or a poll: the newest page changes and the older pages the user loaded stay. */
+    fun refreshLive() {
         if (state.value == null || !stillAllowed()) return
         reload()
     }
@@ -185,7 +192,9 @@ internal class HestiaAlarmStore(
                 HestiaAlarmWrite.RateLimited -> settled.copy(failure = HestiaAlarmFailure.RateLimited)
                 HestiaAlarmWrite.Failed -> settled.copy(failure = HestiaAlarmFailure.Acknowledge)
             }
-            if (result == HestiaAlarmWrite.Stale || (result is HestiaAlarmWrite.Done && now.isLoading)) reload()
+            // A stale event may be on an older page, so the whole list starts over.
+            if (result == HestiaAlarmWrite.Stale) reload(keepOlder = false)
+            else if (result is HestiaAlarmWrite.Done && now.isLoading) reload()
         }
     }
 
@@ -236,7 +245,7 @@ internal class HestiaAlarmStore(
                 events.alarms(held.origin, held.bearerToken).collect {
                     if (ticket != generation) throw CancellationException()
                     wait = InitialRetryMillis
-                    refresh()
+                    refreshLive()
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -247,12 +256,12 @@ internal class HestiaAlarmStore(
             delay(wait)
             if (ticket != generation) return
             // The reload also closes the screen if the session itself was refused.
-            if (failed) refresh()
+            if (failed) refreshLive()
             wait = (wait * 2).coerceAtMost(MaxRetryMillis)
         }
     }
 
-    private fun reload() {
+    private fun reload(keepOlder: Boolean = true) {
         val current = state.value ?: return
         val ticket = generation
         val revision = ++loadRevision
@@ -267,10 +276,11 @@ internal class HestiaAlarmStore(
             val now = state.value ?: return@launch
             val (status, page) = loaded
             state.value = if (status is HestiaAlarmRead.Loaded && page is HestiaAlarmRead.Loaded) {
+                val older = if (keepOlder) now.events.olderThan(page.value) else emptyList()
                 now.copy(
                     status = status.value,
-                    events = page.value.events,
-                    nextCursor = page.value.nextCursor,
+                    events = page.value.events + older,
+                    nextCursor = if (older.isEmpty()) page.value.nextCursor else now.nextCursor,
                     isLoading = false,
                     failure = now.failure.takeUnless {
                         it == HestiaAlarmFailure.Load || it == HestiaAlarmFailure.Unavailable ||
@@ -309,6 +319,14 @@ internal class HestiaAlarmStore(
             return null
         }
         return result.takeIf { ticket == generation && stillAllowed() }
+    }
+
+    /** The loaded events after the newest [page]; none if the page does not reach them, which would leave a gap. */
+    private fun List<AlarmEvent>.olderThan(page: AlarmEventsPage): List<AlarmEvent> {
+        if (page.nextCursor == null) return emptyList()
+        val newest = page.events.map { it.id }.toSet()
+        val lastShared = indexOfLast { it.id in newest }
+        return if (lastShared < 0) emptyList() else drop(lastShared + 1)
     }
 
     private fun HestiaAlarmUi.replacing(event: AlarmEvent): HestiaAlarmUi = copy(

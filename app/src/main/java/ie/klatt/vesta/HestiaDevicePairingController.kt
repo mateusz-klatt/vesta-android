@@ -54,7 +54,7 @@ internal data class HestiaDevicePairingState(
     val canViewAlarm: Boolean = false,
     /** Mode changes and acknowledgements: `alarm.control` on top of [canViewAlarm]. */
     val canControlAlarm: Boolean = false,
-    /** [canViewAlarm] comes from a resolved capability check; unlike [presenceKnown], also without a device to pair. */
+    /** [canViewAlarm] comes from a resolved capability check, which a recheck keeps until it resolves. */
     val alarmKnown: Boolean = false,
 )
 
@@ -277,6 +277,7 @@ internal class HestiaDevicePairingController(
         // The alarm screen stays open through a recheck; the probe's result decides.
         val keepAlarm = mutableState.value.canViewAlarm
         val keepAlarmControl = mutableState.value.canControlAlarm
+        val keepAlarmKnown = mutableState.value.alarmKnown
         current.generation = ++generation
         if (!keepBudget) current.authorization = null
         mutableState.value = HestiaDevicePairingState(
@@ -285,6 +286,7 @@ internal class HestiaDevicePairingController(
             canReportPresence = keepPresence,
             canViewAlarm = keepAlarm,
             canControlAlarm = keepAlarmControl,
+            alarmKnown = keepAlarmKnown,
         )
         probe = scope.launch {
             var legacy = false
@@ -309,7 +311,12 @@ internal class HestiaDevicePairingController(
             if (binding !== current) return@launch
             if (authorization == null) {
                 current.authorization = null
-                mutableState.value = HestiaDevicePairingState(requiresUpdate = legacy, denial = denial)
+                mutableState.value = HestiaDevicePairingState(
+                    requiresUpdate = legacy,
+                    denial = denial,
+                    // A failed recheck takes access away but does not undo a refusal.
+                    alarmKnown = keepAlarmKnown && !keepAlarm,
+                )
                 onUnavailable?.invoke()
                 return@launch
             }
@@ -624,8 +631,10 @@ internal class HestiaDevicePairingController(
         val authorization = current.authorization ?: return
         val paired = current.ownedCredential != null
         if (!paired && !authorization.canPairDevice) {
-            // Nothing to pair, but the alarm uses the session, so its access is still published.
+            // Nothing to pair, but the alarm uses the session, and Settings shows the presence toggle by its grant.
             mutableState.value = HestiaDevicePairingState(
+                canReportPresence = authorization.canReportPresence,
+                presenceKnown = true,
                 canViewAlarm = authorization.canViewAlarm,
                 canControlAlarm = authorization.canControlAlarm,
                 alarmKnown = true,

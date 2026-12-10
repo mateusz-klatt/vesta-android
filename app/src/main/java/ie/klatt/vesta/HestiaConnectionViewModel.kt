@@ -95,6 +95,10 @@ internal class HestiaConnectionViewModel(
 
     // Keep a bearer in memory and use it only through the session's immutable origin.
     private var session: HestiaSession? = null
+        set(value) {
+            field = value
+            alarmPush?.onSession(value)
+        }
     private var signingOutSession: HestiaSession? = null
     // Attempts of the current sign-out that left it pending.
     private var failedSignOuts = 0
@@ -187,7 +191,7 @@ internal class HestiaConnectionViewModel(
     }
 
     init {
-        alarmPush?.let { push -> requests.launch { push.received.collect { alarm.refresh() } } }
+        alarmPush?.let { push -> requests.launch { push.received.collect { alarm.refreshLive() } } }
     }
 
     /** A tap on an alarm notification. */
@@ -288,7 +292,10 @@ internal class HestiaConnectionViewModel(
                         message = R.string.hestia_sign_out_pending,
                     )
                     HestiaInstallationSessionRead.Unavailable -> retryableRestore()
-                    else -> Outcome(HestiaConnectionPage.Address)
+                    else -> {
+                        alarmPush?.onSessionLost()
+                        Outcome(HestiaConnectionPage.Address)
+                    }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -313,6 +320,7 @@ internal class HestiaConnectionViewModel(
             true
         }
         requireCurrent(revision)
+        alarmPush?.onSessionLost()
         forgetInstallation(saved, revoke = !rejected)
         requireCurrent(revision)
         return Outcome(HestiaConnectionPage.SignIn(saved.origin))
@@ -1179,7 +1187,9 @@ internal class HestiaConnectionViewModel(
             page = HestiaConnectionPage.SignIn(origin),
             message = failure.messageResource(),
         )
-        if (previous != null) requests.launch { forgetInstallation(previous) }
+        if (previous == null) return
+        alarmPush?.onSessionLost()
+        requests.launch { forgetInstallation(previous) }
     }
 
     private fun expireCalendarSession(origin: HestiaOrigin, candidate: HestiaSession?) {

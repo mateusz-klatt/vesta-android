@@ -318,6 +318,40 @@ class HestiaAlarmStoreTest {
     }
 
     @Test
+    fun aLiveReloadKeepsLoadedOlderPagesAndAPullStartsOver() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fun page(cursor: String?, vararg ids: String) = HestiaResponse(
+            200,
+            """{"events":[${ids.joinToString { event(it, "fired") }}],"next_cursor":${cursor?.let { "\"$it\"" }}}""",
+        )
+        fixture.store.open()
+        runCurrent()
+        fixture.replies[HestiaAlarmEventsPath] = { page("8:e4", "e3", "e4") }
+        fixture.store.loadMore()
+        runCurrent()
+        assertEquals(listOf("e1", "e2", "e3", "e4"), fixture.ui.events.map { it.id })
+
+        // One new event pushes e2 off the newest page.
+        fixture.replies[HestiaAlarmEventsPath] = { page("10:e1", "e0", "e1") }
+        fixture.store.refreshLive()
+        runCurrent()
+        assertEquals(listOf("e0", "e1", "e2", "e3", "e4"), fixture.ui.events.map { it.id })
+        assertEquals("8:e4", fixture.ui.nextCursor)
+
+        fixture.store.refresh()
+        runCurrent()
+        assertEquals(listOf("e0", "e1"), fixture.ui.events.map { it.id })
+        assertEquals("10:e1", fixture.ui.nextCursor)
+
+        // A newest page that does not reach the loaded events would leave a gap.
+        fixture.replies[HestiaAlarmEventsPath] = { page("20:n2", "n1", "n2") }
+        fixture.store.refreshLive()
+        runCurrent()
+        assertEquals(listOf("n1", "n2"), fixture.ui.events.map { it.id })
+        assertEquals("20:n2", fixture.ui.nextCursor)
+    }
+
+    @Test
     fun aRefusedStreamIsReplacedByABoundedPoll() = runTest {
         val fixture = Fixture(backgroundScope)
         fixture.store.open()

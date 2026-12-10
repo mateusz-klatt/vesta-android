@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,6 +27,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -48,7 +51,12 @@ class HestiaAlarmNavigationTest {
     private var ownBudget = """{"can_view":true,"can_use_receipts":false,"permissions":["budget.view"]}"""
     private lateinit var viewModel: HestiaConnectionViewModel
     private lateinit var push: AlarmPushCoordinator
+    private val pushStore = MemoryAlarmPushPreferences("0b7c2f7e-1d2a-4b4e-9c55-3a1f0e2d4c6b")
     private var fcmDeletes = 0
+    private var fcmDeleteFails = false
+    private var capabilitiesStatus = 200
+    private var heldCapabilities: CompletableDeferred<Unit>? = null
+    private var heldDelete: CompletableDeferred<Unit>? = null
 
     @Before
     fun setUp() {
@@ -177,13 +185,21 @@ class HestiaAlarmNavigationTest {
 
     @Test
     fun signOutDeletesTheRegistrationBeforeTheSessionIsRevoked() {
-        showHome()
+        showHome(sessions = sessionStore())
+        awaitRequest { viewModel.ui.value.page is HestiaConnectionPage.Home }
         awaitAction("Settings")
         compose.onNodeWithContentDescription("Settings").performClick()
         awaitText("Alarm notifications")
         compose.onNodeWithText("Alarm notifications").performScrollTo().performClick()
         awaitRequest { requests.any { it.path == HestiaAlarmPushTokenPath } }
+        val held = CompletableDeferred<Unit>()
+        heldDelete = held
         compose.runOnIdle { viewModel.signOut() }
+        awaitRequest { requests.any { it.path == HestiaAlarmPushTokenPath && it.method == "DELETE" } }
+        // Well inside the cleanup bound, sign-out is still waiting.
+        repeat(10) { settle() }
+        compose.runOnIdle { assertFalse(requests.any { it.path == "/api/logout" }) }
+        held.complete(Unit)
         awaitRequest { requests.any { it.path == "/api/logout" } }
         compose.runOnIdle {
             val delete = requests.indexOfFirst { it.path == HestiaAlarmPushTokenPath && it.method == "DELETE" }
@@ -193,7 +209,121 @@ class HestiaAlarmNavigationTest {
         }
     }
 
-    private fun showHome(deviceToken: String? = null, beforeSignIn: () -> Unit = {}) {
+    @Test
+    fun anotherAccountEndsTheOldAccountsAlertsEvenIfItsCapabilityCheckFails() {
+        val sessions = sessionStore()
+        runBlocking { check(sessions.save(HestiaSession(origin, "fixture-owner", RejectedSession))) }
+        pushStore.enabled = true
+        pushStore.account = alarmAccountKey(origin, "fixture-owner")
+        pushStore.registeredFingerprint = "fixture-fingerprint"
+        fcmDeleteFails = true
+        capabilitiesStatus = 500
+        show(sessions = sessions)
+        awaitRequest { viewModel.ui.value.page is HestiaConnectionPage.SignIn && !viewModel.ui.value.isBusy }
+        // The rejected session's token is owed a deletion before anyone signs in.
+        compose.runOnIdle { assertTrue(pushStore.invalidationPending) }
+
+        compose.runOnIdle { viewModel.signIn(Actor, "synthetic-password") }
+        awaitRequest { requests.any { it.path == "/api/me/capabilities" } }
+        repeat(5) { settle() }
+        compose.runOnIdle {
+            assertFalse(checkNotNull(viewModel.devicePairing).state.value.alarmKnown)
+            assertFalse(pushStore.enabled)
+            assertEquals(alarmAccountKey(origin, Actor), pushStore.account)
+            assertTrue(pushStore.invalidationPending)
+        }
+
+        fcmDeleteFails = false
+        compose.runOnIdle { viewModel.onAppForeground() }
+        awaitRequest { fcmDeletes == 1 }
+        compose.runOnIdle {
+            assertFalse(pushStore.invalidationPending)
+            assertTrue(requests.none { it.path == HestiaAlarmPushTokenPath })
+        }
+    }
+
+    @Test
+    fun aTapDuringTheRecheckOfARefusalIsDropped() {
+        permissions = """["ioc.view"]"""
+        showHome()
+        awaitRequest { checkNotNull(viewModel.devicePairing).state.value.alarmKnown }
+        val held = CompletableDeferred<Unit>()
+        heldCapabilities = held
+        permissions = """["alarm.view","system.manage_users"]"""
+        val checks = requests.count { it.path == "/api/me/capabilities" }
+        compose.runOnIdle { checkNotNull(viewModel.devicePairing).refresh() }
+        awaitRequest { requests.count { it.path == "/api/me/capabilities" } > checks }
+        compose.runOnIdle { viewModel.openAlarmFromNotification() }
+        held.complete(Unit)
+        awaitRequest { checkNotNull(viewModel.devicePairing).state.value.canViewAlarm }
+        repeat(5) { settle() }
+        compose.runOnIdle { assertNull(viewModel.alarm.ui.value) }
+    }
+
+    @Test
+    fun aPresenceOnlyAccountStillHasThePresenceToggle() {
+        ownBudget = """{"can_view":false,"can_use_receipts":false,"permissions":[]}"""
+        permissions = """["presence.report"]"""
+        showHome(presence = presenceCoordinator())
+        awaitAction("Settings")
+        compose.onNodeWithContentDescription("Settings").performClick()
+        awaitText("Report when I’m away")
+        compose.onNodeWithText("Alarm notifications").assertDoesNotExist()
+    }
+
+    private fun presenceCoordinator() = AlarmPresenceCoordinator(
+        store = MemoryAlarmEnrollmentStore(),
+        geofence = object : AlarmGeofenceMonitor {
+            override fun replace(home: AlarmHome, requestId: String, onFailed: () -> Unit) = true
+            override fun clear() = Unit
+        },
+        scheduler = object : AlarmRefreshScheduler {
+            override fun ensure() = Unit
+            override fun cancel() = Unit
+            override fun deliverSoon() = Unit
+        },
+        locator = AlarmLocator { null },
+        reporter = AlarmPresenceReporter { _, _, _ -> AlarmReportResult.Skipped },
+        scope = requestScope,
+    )
+
+    private fun sessionStore(): HestiaInstallationSessionStore {
+        val keys = object : HestiaInstallationSessionKeys {
+            private var key: SecretKey? = null
+            override fun current(): SecretKey? = key
+            override fun getOrCreate(): SecretKey = key ?: SecretKeySpec(ByteArray(32), "AES").also { key = it }
+            override fun delete() {
+                key = null
+            }
+        }
+        return HestiaInstallationSessionStore(files.newFolder(), keys)
+    }
+
+    private fun showHome(
+        deviceToken: String? = null,
+        sessions: HestiaInstallationSessionStore? = null,
+        presence: AlarmPresenceCoordinator? = null,
+        beforeSignIn: () -> Unit = {},
+    ) {
+        show(deviceToken, sessions, presence)
+        // A session store is read off the main thread before the address can be edited.
+        awaitRequest { !viewModel.ui.value.isBusy }
+        compose.runOnIdle {
+            viewModel.editAddress(origin.address)
+            viewModel.connect()
+        }
+        compose.onNodeWithText("Username").assertIsDisplayed()
+        compose.runOnIdle {
+            beforeSignIn()
+            viewModel.signIn(Actor, "synthetic-password")
+        }
+    }
+
+    private fun show(
+        deviceToken: String? = null,
+        sessions: HestiaInstallationSessionStore? = null,
+        presence: AlarmPresenceCoordinator? = null,
+    ) {
         val keys = object : HestiaDeviceCredentialKeys {
             private val key = SecretKeySpec(ByteArray(32) { it.toByte() }, "AES")
             override fun current(): SecretKey = key
@@ -218,36 +348,30 @@ class HestiaAlarmNavigationTest {
             override val available = true
             override suspend fun token(): String = "fixture-fcm-token"
             override suspend fun deleteToken() {
+                check(!fcmDeleteFails)
                 fcmDeletes++
             }
         }
         push = AlarmPushCoordinator(
-            MemoryAlarmPushPreferences("0b7c2f7e-1d2a-4b4e-9c55-3a1f0e2d4c6b"),
+            pushStore,
             messaging,
             HestiaAlarmPushApi(transport),
             requestScope,
         ) { true }
-        viewModel = HestiaConnectionViewModel(api, requestScope, alarmPush = push) { scope, exchange ->
+        viewModel = HestiaConnectionViewModel(api, requestScope, sessions, presence, push) { scope, exchange ->
             HestiaDevicePairingController(scope, storage, attempts, exchange)
         }
         compose.setContent {
             MaterialTheme { HestiaConnectionScreen(viewModel, onReceipts = {}) }
         }
-        compose.runOnIdle {
-            viewModel.editAddress(origin.address)
-            viewModel.connect()
-        }
-        compose.onNodeWithText("Username").assertIsDisplayed()
-        compose.runOnIdle {
-            beforeSignIn()
-            viewModel.signIn(Actor, "synthetic-password")
-        }
     }
 
-    private fun reply(request: HestiaRequest): HestiaResponse {
+    private suspend fun reply(request: HestiaRequest): HestiaResponse {
         requests += request
+        if (request.path == "/api/me/capabilities") heldCapabilities?.await()
+        if (request.path == HestiaAlarmPushTokenPath && request.method == "DELETE") heldDelete?.await()
         return when (request.path) {
-            "/api/whoami" -> if (request.bearerToken == null) HestiaResponse(401)
+            "/api/whoami" -> if (request.bearerToken == null || request.bearerToken == RejectedSession) HestiaResponse(401)
             else HestiaResponse(200, """{"user":"$Actor","role":"admin"}""")
             "/api/login" -> HestiaResponse(200, """{"ok":true,"user":"$Actor","token":"$Session"}""")
             "/api/discovery" -> HestiaResponse(403)
@@ -256,7 +380,7 @@ class HestiaAlarmNavigationTest {
                 """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null}""",
             )
             "/api/me/capabilities" -> HestiaResponse(
-                200,
+                capabilitiesStatus,
                 """{"user":"$Actor","installation_permissions":$permissions,
                   "own_budget":$ownBudget,
                   "delegated_receipts":null}""",
@@ -276,12 +400,19 @@ class HestiaAlarmNavigationTest {
 
     /** Requests run on the main looper, which waitUntil does not drain for plain coroutines. */
     private fun awaitRequest(condition: () -> Boolean) {
-        repeat(100) {
+        repeat(200) {
             compose.waitForIdle()
             if (condition()) return
-            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50))
+            settle()
         }
         throw AssertionError("Condition not met")
+    }
+
+    /** Advances the main looper, with real time for storage on the IO dispatcher. */
+    private fun settle() {
+        Thread.sleep(10)
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50))
+        compose.waitForIdle()
     }
 
     private fun awaitAction(label: String) {
@@ -297,6 +428,7 @@ class HestiaAlarmNavigationTest {
     private companion object {
         const val Actor = "fixture-manager"
         const val Session = "fixture-session"
+        const val RejectedSession = "fixture-rejected-session"
         const val Fired = """{"id":"e1","node":1,"kind":"door","occurred_at":1700000000,"state":"fired","acked_by":null,"acked_at":null}"""
         const val Acked = """{"id":"e1","node":1,"kind":"door","occurred_at":1700000000,"state":"fired","acked_by":"fixture-manager","acked_at":1700000100}"""
         val BudgetToken = """
