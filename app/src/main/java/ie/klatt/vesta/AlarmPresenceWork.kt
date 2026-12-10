@@ -2,7 +2,6 @@ package ie.klatt.vesta
 
 import android.annotation.SuppressLint
 import android.content.Context
-import androidx.work.Configuration
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -54,12 +53,8 @@ internal class WorkAlarmRefreshScheduler(private val context: Context) : AlarmRe
         manager().enqueueUniqueWork(DELIVERY_WORK, ExistingWorkPolicy.REPLACE, alarmDeliveryRequest())
     }
 
-    private fun manager(): WorkManager = try {
-        WorkManager.getInstance(context)
-    } catch (_: IllegalStateException) {
-        WorkManager.initialize(context, Configuration.Builder().build())
-        WorkManager.getInstance(context)
-    }
+    // The application is a Configuration.Provider, so this initializes WorkManager on demand.
+    private fun manager(): WorkManager = WorkManager.getInstance(context)
 
     private companion object {
         const val UNIQUE_WORK = "alarm-presence-refresh"
