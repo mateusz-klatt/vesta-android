@@ -51,20 +51,25 @@ internal class HestiaDeviceCredential private constructor(
     val expiresAt: Instant,
     val issuedPermissions: Set<String>,
     val token: String,
+    /** Set only after the server explicitly rejects this bearer as expired. */
+    val expired: Boolean,
 ) {
+    fun asExpired(): HestiaDeviceCredential =
+        HestiaDeviceCredential(origin, actor, owner, ownerKey, scope, tokenId, expiresAt, issuedPermissions, token, true)
+
     companion object {
         private const val BudgetView = "budget.view"
         private val OwnerKeyPattern = Regex("[A-Za-z0-9_-]{43}")
 
         fun fromExchange(session: HestiaSession, reply: JsonObject): HestiaDeviceCredential? =
-            decode(session.origin, reply)?.takeIf { it.actor == session.user && it.token != session.bearerToken }
+            decode(session.origin, reply, expired = false)?.takeIf { it.actor == session.user && it.token != session.bearerToken }
 
         internal fun restore(record: JsonObject): HestiaDeviceCredential? {
             val origin = record["origin"].stringValue()?.let(HestiaOrigin::parse) ?: return null
-            return decode(origin, record)
+            return decode(origin, record, expired = record["expired"] == JsonPrimitive(true))
         }
 
-        private fun decode(origin: HestiaOrigin, body: JsonObject): HestiaDeviceCredential? {
+        private fun decode(origin: HestiaOrigin, body: JsonObject, expired: Boolean): HestiaDeviceCredential? {
             val token = body["token"].stringValue()?.takeIf(String::isHestiaBearerValue) ?: return null
             val actor = body["actor"].stringValue()?.takeUnless(String::isBlank) ?: return null
             val owner = body["owner"].stringValue()?.takeUnless(String::isBlank) ?: return null
@@ -95,7 +100,7 @@ internal class HestiaDeviceCredential private constructor(
             ) {
                 return null
             }
-            return HestiaDeviceCredential(origin, actor, owner, ownerKey, scope, tokenId, expiresAt, issuedPermissions, token)
+            return HestiaDeviceCredential(origin, actor, owner, ownerKey, scope, tokenId, expiresAt, issuedPermissions, token, expired)
         }
     }
 }
@@ -201,6 +206,18 @@ internal open class HestiaDeviceCredentialStore(
             stored is HestiaDeviceCredentialRead.Found && stored.credential.matchesBearer(expected) &&
                 writeRecord(replacement)
         }
+
+    /** Retains the slot identity for owner-side cleanup. A delayed denial cannot mark a replacement. */
+    suspend fun markExpired(origin: HestiaOrigin, token: String): Boolean = storageOperation(false) {
+        when (val stored = readRecord()) {
+            HestiaDeviceCredentialRead.Missing -> true
+            HestiaDeviceCredentialRead.Corrupt, HestiaDeviceCredentialRead.Unavailable -> false
+            is HestiaDeviceCredentialRead.Found -> {
+                val current = stored.credential
+                current.origin != origin || current.token != token || current.expired || writeRecord(current.asExpired())
+            }
+        }
+    }
 
     suspend fun save(credential: HestiaDeviceCredential): Boolean = storageOperation(false) {
         writeRecord(credential)
@@ -356,6 +373,7 @@ private fun HestiaDeviceCredential.encodeRecord(): JsonObject = buildJsonObject 
     put("expires_at", expiresAt.toString())
     put("issued_permissions", JsonArray(issuedPermissions.sorted().map(::JsonPrimitive)))
     put("token", token)
+    if (expired) put("expired", true)
 }
 
 private val HestiaBearerPattern = Regex("[A-Za-z0-9._~+/-]+=*")

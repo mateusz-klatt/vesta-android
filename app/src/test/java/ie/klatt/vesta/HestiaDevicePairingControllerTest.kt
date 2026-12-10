@@ -292,6 +292,31 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
+    fun selfRevokeExpiryKeepsTheSlotAndDisablesPresence() = runTest {
+        val fixture = Fixture(backgroundScope, revoke = {
+            HestiaResponse(401, """{"ok":false,"error":"device_token_expired"}""")
+        })
+        val session = HestiaSession(checkNotNull(HestiaOrigin.parse("https://hestia.example")), Actor, "installer-synthetic")
+        val installed = credential(session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))
+        assertTrue(fixture.store.save(installed))
+        var unpaired = false
+        fixture.controller.onUnpaired = { unpaired = true }
+        fixture.controller.bind(session)
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired }
+
+        fixture.controller.unpair()
+        fixture.await { it.ui?.message == R.string.hestia_pairing_pair_again }
+
+        val retained = fixture.saved(session.origin)
+        assertEquals(installed.tokenId, retained.tokenId)
+        assertTrue(retained.expired)
+        assertNull(fixture.controller.presenceCredential())
+        assertNull(storedPresenceCredential(HestiaDeviceCredentialRead.Found(retained)))
+        assertFalse(fixture.current.canPair)
+        assertFalse(unpaired)
+    }
+
+    @Test
     fun anExplicitSignOutRevokesAPresenceTokenAndRetriesAFailedRevoke() = runTest {
         var failRevoke = true
         val fixture = Fixture(backgroundScope, revoke = {

@@ -168,6 +168,7 @@ internal class HestiaConnectionViewModel(
                         pairing.hasPairedDevice(),
                         grantKnown = pairing.state.value.presenceKnown,
                         account = pairing.accountKey(),
+                        deviceExpired = pairing.hasExpiredDevice(),
                     )
                 }
             }
@@ -183,6 +184,7 @@ internal class HestiaConnectionViewModel(
                             pairing.hasPairedDevice(),
                             grantKnown = snapshot.presenceKnown,
                             account = pairing.accountKey(),
+                            deviceExpired = pairing.hasExpiredDevice(),
                         )
                     }
                 }

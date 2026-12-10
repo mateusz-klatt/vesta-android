@@ -514,6 +514,26 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
+    fun anExplicitTokenExpiryStopsPresenceAndSurfacesPairAgain() = runTest {
+        val requests = mutableListOf<HestiaRequest>()
+        val api = HestiaAlarmPresenceApi(HestiaTransport { request ->
+            requests += request
+            HestiaResponse(401, """{"error":{"code":"device_token_expired"}}""")
+        })
+        val harness = harness(reporter = api)
+        harness.arm()
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(AlarmRepair.Expired, harness.coordinator.ui.value.repair)
+        assertNull(harness.store.read().lastPlace)
+        harness.coordinator.onAccess(true, credential, paired = true)
+        harness.coordinator.onPlace(AlarmPlace.Home)
+        harness.coordinator.onForeground()
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(1, requests.size)
+    }
+
+    @Test
     fun fenceLossCancelsPendingAwayAndRecoveryWaitsForANewTransition() = runTest {
         val harness = harness()
         harness.arm()

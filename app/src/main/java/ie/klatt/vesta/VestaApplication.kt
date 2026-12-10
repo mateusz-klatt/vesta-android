@@ -39,6 +39,7 @@ internal class VestaApplication : Application(), AlarmPresenceHost, Configuratio
             reporter = HestiaAlarmPresenceApi(),
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
             headlessCredential = { storedPresenceCredential(credentials.readInstalled()) },
+            markCredentialExpired = { credentials.markExpired(it.origin, it.token) },
             bootCount = { currentBootCount(this) },
             locationGranted = {
                 granted(Manifest.permission.ACCESS_FINE_LOCATION) &&
@@ -54,7 +55,7 @@ internal class VestaApplication : Application(), AlarmPresenceHost, Configuratio
 /** A stored device token counts only if it was issued with presence.report. */
 internal fun storedPresenceCredential(read: HestiaDeviceCredentialRead): AlarmReporterCredential? {
     val credential = (read as? HestiaDeviceCredentialRead.Found)?.credential ?: return null
-    if (HestiaPresenceReportPermission !in credential.issuedPermissions) return null
+    if (credential.expired || HestiaPresenceReportPermission !in credential.issuedPermissions) return null
     return AlarmReporterCredential(
         credential.origin,
         credential.token,

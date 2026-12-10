@@ -121,6 +121,10 @@ internal fun HestiaAwayAlarmSection(alarm: AlarmPresenceCoordinator, modifier: M
             text = stringResource(R.string.hestia_alarm_repair_to_report),
             modifier = Modifier.padding(horizontal = 24.dp),
         )
+        AlarmRepair.Expired -> Text(
+            text = stringResource(R.string.hestia_pairing_pair_again),
+            modifier = Modifier.padding(horizontal = 24.dp),
+        )
         AlarmRepair.None -> Unit
     }
     val rationale = when (ui.phase) {

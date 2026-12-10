@@ -6,12 +6,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Hestia contract that first accepts `presence_opt_in` on device exchange. Presence reports themselves are unversioned. */
 internal const val HestiaAlarmPresenceContract = "0.90.0"
@@ -120,7 +122,7 @@ internal fun interface AlarmLocator {
     suspend fun current(): AlarmHome?
 }
 
-internal enum class AlarmReportResult { Recorded, Degraded, Unavailable, Rejected, Retry, Skipped }
+internal enum class AlarmReportResult { Recorded, Degraded, Unavailable, Rejected, DeviceExpired, Retry, Skipped }
 
 internal fun interface AlarmPresenceReporter {
     suspend fun report(
@@ -142,7 +144,7 @@ internal enum class AlarmPermissionPhase {
     Denied,
 }
 
-internal enum class AlarmRepair { None, Pair, PairAgain }
+internal enum class AlarmRepair { None, Pair, PairAgain, Expired }
 
 internal data class AlarmPresenceUi(
     val visible: Boolean = false,
@@ -168,6 +170,7 @@ internal class AlarmPresenceCoordinator(
     /** Stored device token with presence.report, for a process woken by a geofence or WorkManager. */
     private val headlessCredential: suspend () -> AlarmReporterCredential? = { null },
     private val locationGranted: () -> Boolean = { false },
+    private val markCredentialExpired: suspend (AlarmReporterCredential) -> Unit = {},
     private val bootCount: () -> Int? = { null },
 ) {
     private val mutableUi = MutableStateFlow(AlarmPresenceUi())
@@ -180,6 +183,8 @@ internal class AlarmPresenceCoordinator(
     private var paired = false
     private var locationReady = false
     private var credential: AlarmReporterCredential? = null
+    private var expiredCredential: AlarmReporterCredential? = null
+    private var deviceExpired = false
     private var reportGeneration = 0L
     private var homeGeneration = 0L
     private var reportJob: Deferred<Boolean>? = null
@@ -214,6 +219,7 @@ internal class AlarmPresenceCoordinator(
         paired: Boolean,
         grantKnown: Boolean = false,
         account: String? = null,
+        deviceExpired: Boolean = false,
     ) {
         if (account != null) {
             this.account = account
@@ -227,13 +233,14 @@ internal class AlarmPresenceCoordinator(
         val couldSend = accessKnown && canSend()
         accessKnown = true
         this.allowed = allowed
-        this.credential = credential
+        this.deviceExpired = deviceExpired || (credential != null && credential == expiredCredential)
+        this.credential = credential.takeUnless { this.deviceExpired }
         this.paired = paired
         // The app can resolve access without Settings ever opening, while an earlier process's geofence
         // is still live, so the location grant is read here rather than only on the Settings screen.
         locationReady = locationGranted()
         if (allowed) serverAbsent = false
-        if (!allowed) stopReports()
+        if (!allowed || this.deviceExpired) stopReports()
         reconcile()
         if (!allowed && grantKnown && store.read().reporting) {
             clearEnrollment()
@@ -242,7 +249,7 @@ internal class AlarmPresenceCoordinator(
         deliverPendingIfNowSendable(couldSend)
         // Invariant: a presence token without the intent owes hestia a rotation. This also heals a device
         // paired while the intent was off, or one whose earlier rotation never ran.
-        if (credential != null && !store.read().reporting && !enabling()) {
+        if (this.credential != null && !store.read().reporting && !enabling()) {
             if (!store.read().withdrawPending) store.update { it.copy(withdrawPending = true) }
             withdraw()
         }
@@ -361,7 +368,7 @@ internal class AlarmPresenceCoordinator(
     fun onPlace(place: AlarmPlace, geofenceIds: Collection<String>? = null) {
         if (!ensureCurrentBoot()) return
         val enrollment = store.read()
-        if (enrollment.homeId == invalidatedFence) return
+        if (deviceExpired || enrollment.homeId == invalidatedFence) return
         if (geofenceIds != null && !locationGranted()) return
         var recorded = false
         val committed = store.update { enrollment ->
@@ -450,7 +457,7 @@ internal class AlarmPresenceCoordinator(
         }
     }
 
-    private fun awaitingAccess(): Boolean = credential == null && (!accessKnown || visible())
+    private fun awaitingAccess(): Boolean = !deviceExpired && credential == null && (!accessKnown || visible())
 
     private fun deliverPendingIfNowSendable(couldSend: Boolean) {
         if (!couldSend && canSend() && currentPlace() != null) scheduler.deliverSoon()
@@ -459,6 +466,7 @@ internal class AlarmPresenceCoordinator(
     private suspend fun adoptStoredCredential() {
         val enrollment = store.read()
         if (!enrollment.reporting || enrollment.home == null) return
+        credential = null
         val stored = try {
             headlessCredential()
         } catch (cancelled: CancellationException) {
@@ -470,8 +478,10 @@ internal class AlarmPresenceCoordinator(
         // A token for another account on this phone never reports for this one's home.
         val owner = store.read().account
         if (accessKnown || !store.read().reporting || owner == null || stored.account != owner) return
+        if (stored == expiredCredential) return
         allowed = true
         paired = true
+        deviceExpired = false
         credential = stored
         locationReady = locationGranted()
     }
@@ -580,6 +590,16 @@ internal class AlarmPresenceCoordinator(
             when (result) {
                 AlarmReportResult.Recorded, AlarmReportResult.Degraded, AlarmReportResult.Skipped,
                 AlarmReportResult.Rejected -> return true
+                AlarmReportResult.DeviceExpired -> {
+                    expiredCredential = current
+                    deviceExpired = true
+                    credential = null
+                    stopReports(currentCoroutineContext()[Job])
+                    reconcile()
+                    invalidateFence()
+                    withContext(NonCancellable) { markCredentialExpired(current) }
+                    return true
+                }
                 AlarmReportResult.Unavailable -> {
                     serverAbsent = true
                     stopReports(currentCoroutineContext()[Job])
@@ -632,7 +652,7 @@ internal class AlarmPresenceCoordinator(
 
     private fun monitoring(): Boolean {
         val enrollment = store.read()
-        return visible() && locationReady && enrollment.reporting && enrollment.home != null && enrollment.homeId != null
+        return visible() && !deviceExpired && locationReady && enrollment.reporting && enrollment.home != null && enrollment.homeId != null
     }
 
     /** The person is partway through turning reporting on (rationale or system permission prompt). */
@@ -660,6 +680,7 @@ internal class AlarmPresenceCoordinator(
         val enrollment = store.read()
         val repair = when {
             !visible() || !enrollment.reporting || credential != null -> AlarmRepair.None
+            deviceExpired -> AlarmRepair.Expired
             paired -> AlarmRepair.PairAgain
             else -> AlarmRepair.Pair
         }
