@@ -103,6 +103,7 @@ internal class HestiaDevicePairingController(
         // Sign-out and a new login start without the old session's cooldowns.
         evidenceDetailCooldown.clear()
         binding = session?.let { Binding(it, ++generation) }
+        if (session != null) departing = null
         mutableState.value = HestiaDevicePairingState()
         // Losing the session (a 401, or expiry) is not a sign-out: the device token stays valid on its own,
         // and with it the away-alarm intent, home and reports. Only [beginSignOut] clears them.
@@ -125,8 +126,20 @@ internal class HestiaDevicePairingController(
 
     fun hasExpiredDevice(): Boolean = binding?.ownedCredential?.expired == true
 
-    /** Stop reporting as soon as the user leaves the installation. */
-    fun beginSignOut() = onSignedOut()
+    /** The credential in use when sign-out began, for a record that turns out to be unreadable. */
+    private var departing: HestiaDeviceCredential? = null
+
+    /** Stop reporting as soon as the user leaves the installation, and keep hold of the bearer to revoke. */
+    fun beginSignOut() {
+        binding?.ownedCredential?.let { departing = it }
+        onSignedOut()
+    }
+
+    /** A report found the token expired. A change in progress reads the store first, so this waits for it. */
+    fun onCredentialExpired() {
+        val current = binding ?: return
+        if (current.key in mutations) current.refreshAfterMutation = true else refresh()
+    }
 
     /** Logout can complete once the encrypted credential and its worker have both been committed. */
     suspend fun queueSignOutRevocation(): Boolean {
@@ -138,13 +151,29 @@ internal class HestiaDevicePairingController(
         }
         val credential = when (val installed = store.readInstalled()) {
             is HestiaDeviceCredentialRead.Found -> installed.credential
-            HestiaDeviceCredentialRead.Missing -> return true
-            // A record that cannot be decoded holds no bearer to revoke; it is removed so sign-out can finish.
-            HestiaDeviceCredentialRead.Corrupt -> return store.discardCorrupt()
+            // An earlier attempt may have committed the revoke and then failed to schedule the worker.
+            HestiaDeviceCredentialRead.Missing -> return resumeRevocations()
+            // The record holds no readable bearer, so the one in memory is revoked. Removing it lets sign-out finish.
+            HestiaDeviceCredentialRead.Corrupt -> {
+                val held = departing?.takeIf { it.needsPresenceRevocation }
+                if (held != null && !queueDurableRevoke(held)) return false
+                return store.discardCorrupt() && resumeRevocations()
+            }
             HestiaDeviceCredentialRead.Unavailable -> return false
         }
         // Installation logout only revokes the session. A presence token also holds a slot in the alarm quorum.
-        return !credential.needsPresenceRevocation || queueDurableRevoke(credential)
+        return if (credential.needsPresenceRevocation) queueDurableRevoke(credential) else resumeRevocations()
+    }
+
+    /** Schedules the worker for every revoke already on disk. */
+    private suspend fun resumeRevocations(): Boolean = try {
+        val queue = store.readRevocations()
+        if (queue.credentials.isNotEmpty() || !queue.complete) scheduleRevocations()
+        true
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        false
     }
 
     private val HestiaDeviceCredential.needsPresenceRevocation: Boolean
@@ -177,9 +206,12 @@ internal class HestiaDevicePairingController(
         drainRevokes()
     }
 
-    /** Retries revocations that failed earlier, for example on the next foreground. */
+    /** Retries revocations that failed earlier, at each start and foreground, including any left on disk. */
     fun retryPendingRevokes() {
-        if (pendingRevokes.isNotEmpty()) scope.launch { drainRevokes() }
+        scope.launch {
+            if (pendingRevokes.isNotEmpty()) drainRevokes()
+            resumeRevocations()
+        }
     }
 
     private fun queueRevoke(credential: HestiaDeviceCredential, clearStored: Boolean) {
@@ -199,7 +231,7 @@ internal class HestiaDevicePairingController(
                     continue
                 }
                 if (outcome == HestiaDeviceRevocation.Expired) {
-                    if (store.markExpired(credential.origin, token)) pendingRevokes.remove(token)
+                    if (store.expire(credential)) pendingRevokes.remove(token)
                 } else if (!clearStored || store.clearIfCurrent(credential) != HestiaDeviceCredentialRemoval.Unavailable) {
                     pendingRevokes.remove(token)
                 }
@@ -566,7 +598,7 @@ internal class HestiaDevicePairingController(
         if (!lease.requireManualRecovery()) return
         try {
             if (api.revoke(credential) == HestiaDeviceRevocation.Expired) {
-                store.markExpired(credential.origin, credential.token)
+                store.expire(credential)
                 return
             }
         } catch (_: HestiaFailure) {
@@ -632,7 +664,15 @@ internal class HestiaDevicePairingController(
 
     private fun finishMutation(current: Binding) {
         mutations.remove(current.key)?.complete(Unit)
-        if (binding === current) publish(current) else if (binding?.key == current.key) refresh()
+        if (binding === current) {
+            publish(current)
+            if (current.refreshAfterMutation) {
+                current.refreshAfterMutation = false
+                refresh()
+            }
+        } else if (binding?.key == current.key) {
+            refresh()
+        }
     }
 
     private fun mutate(current: Binding, operation: suspend () -> Unit) {
@@ -728,6 +768,7 @@ internal class HestiaDevicePairingController(
         var deviceLimit: HestiaDeviceLimit? = null
         /** Hestia denied an exchange under these grants; they must be checked again before any retry. */
         var grantsStale = false
+        var refreshAfterMutation = false
         @StringRes var message: Int? = null
 
         fun owns(candidate: HestiaDeviceCredential): Boolean =

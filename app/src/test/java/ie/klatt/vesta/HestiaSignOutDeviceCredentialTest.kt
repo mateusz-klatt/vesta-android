@@ -27,6 +27,7 @@ class HestiaSignOutDeviceCredentialTest {
     private val sessions by lazy { HestiaInstallationSessionStore(folder.newFolder(), SessionKeys()) }
     private val loggedOut = CompletableDeferred<Unit>()
     private var scheduled = 0
+    private var modern = false
 
     @Test
     fun aLockedDeviceVaultHoldsTheFirstSignOutAttemptButNotAnExplicitRetry() = runTest {
@@ -65,6 +66,24 @@ class HestiaSignOutDeviceCredentialTest {
         assertEquals(0, scheduled)
     }
 
+    @Test
+    fun signOutRevokesTheTokenInMemoryWhenItsRecordBecameUnreadable() = runTest {
+        assertTrue(devices.save(presenceCredential()))
+        modern = true
+        val model = homeModel()
+        model.openDevicePairing()
+        val pairing = checkNotNull(model.devicePairing)
+        pairing.state.first { it.ui?.status == HestiaDevicePairingStatus.Paired && !it.isChecking }
+        val record = File(deviceDirectory, "hestia-device-credential.v1")
+        record.writeBytes(ByteArray(10))
+
+        model.signOut()
+        assertEquals(HestiaConnectionPage.SignIn(Origin), model.ui.first { !it.isBusy }.page)
+        assertFalse(record.exists())
+        assertEquals(listOf("device-synthetic"), devices.readRevocations().credentials.map { it.token })
+        assertEquals(1, scheduled)
+    }
+
     private suspend fun TestScope.homeModel(): HestiaConnectionViewModel {
         assertTrue(sessions.save(Session))
         val api = HestiaApi(HestiaTransport { request ->
@@ -75,6 +94,19 @@ class HestiaSignOutDeviceCredentialTest {
                     loggedOut.complete(Unit)
                     HestiaResponse(200, """{"ok":true}""")
                 }
+                "/api/auth/features" -> if (modern) {
+                    HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange"]}""")
+                } else {
+                    HestiaResponse(404)
+                }
+                "/api/me/capabilities" -> HestiaResponse(
+                    200,
+                    """
+                    {"user":"$Actor","installation_permissions":["$HestiaPresenceReportPermission"],
+                      "own_budget":{"permissions":["budget.receipts.add"],"can_use_receipts":true,"can_view":false},
+                      "delegated_receipts":null}
+                    """.trimIndent(),
+                )
                 // A server without device exchange keeps the pairing probe out of the way.
                 else -> HestiaResponse(404)
             }

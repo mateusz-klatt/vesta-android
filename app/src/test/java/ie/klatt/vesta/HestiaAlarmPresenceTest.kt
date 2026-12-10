@@ -574,6 +574,53 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
+    fun aSignOutWhoseHomeCannotBeClearedStillStopsSending() = runTest {
+        val store = RefusingStore(MemoryAlarmEnrollmentStore())
+        val harness = harness(store)
+        harness.arm()
+        store.refuse = true
+        harness.coordinator.clearEnrollment()
+        assertTrue(store.read().reporting)
+        assertNull(harness.geofence.installed)
+        assertFalse(harness.coordinator.reportingIntent)
+
+        // Neither resolved access, a transition, the foreground nor the worker resumes it.
+        harness.coordinator.onAccess(true, credential, paired = true)
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        harness.coordinator.onForeground()
+        harness.coordinator.recoverGeofence(replace = true)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertTrue(harness.requests.isEmpty())
+        assertNull(harness.geofence.installed)
+        assertFalse(harness.coordinator.ui.value.reporting)
+
+        store.refuse = false
+        harness.coordinator.onAccess(true, credential, paired = true)
+        assertFalse(store.read().reporting)
+        assertNull(store.read().home)
+        // Opting in afterwards starts clean and works again.
+        harness.arm()
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(listOf("""{"state":"away"}"""), harness.bodies())
+    }
+
+    @Test
+    fun aLockedVaultLeavesTheFenceRecoveryUnsettledUntilItOpens() = runTest {
+        var locked = true
+        val harness = harness(enrolledStore(), headless = {
+            storedPresenceCredential(
+                if (locked) HestiaDeviceCredentialRead.Unavailable else HestiaDeviceCredentialRead.Missing,
+            ) ?: credential
+        })
+        assertFalse(harness.coordinator.recoverGeofence(replace = false))
+        assertEquals(0, harness.geofence.replacements)
+        locked = false
+        assertTrue(harness.coordinator.recoverGeofence(replace = false))
+        assertEquals(1, harness.geofence.replacements)
+    }
+
+    @Test
     fun aLostFenceWithoutAnEnrollmentSchedulesNothingAndItsReconcileRegistersNothing() = runTest {
         val noIntent = enrolledStore().apply { update { it.copy(reporting = false) } }
         val harness = harness(noIntent, headless = { credential })

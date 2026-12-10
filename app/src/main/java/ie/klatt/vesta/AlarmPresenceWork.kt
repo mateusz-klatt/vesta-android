@@ -92,8 +92,9 @@ class AlarmGeofenceReconcileWorker(
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val host = applicationContext as? AlarmPresenceHost ?: return Result.success()
-        withContext(Dispatchers.Main.immediate) { host.alarm.recoverGeofence(replace = false) }
-        return Result.success()
+        val readable = withContext(Dispatchers.Main.immediate) { host.alarm.recoverGeofence(replace = false) }
+        // A locked vault is retried with WorkManager's backoff, then left to the periodic refresh.
+        return if (readable || runAttemptCount >= MaxDeliveryAttempts) Result.success() else Result.retry()
     }
 }
 

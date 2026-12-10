@@ -65,6 +65,24 @@ class AlarmPlatformTest {
     }
 
     @Test
+    fun reconcilingDeviceRevokesQueuesOneWorkerThatWaitsForTheNetwork() = runBlocking {
+        scheduleHestiaDeviceRevocations(app)
+        scheduleHestiaDeviceRevocations(app)
+        val work = WorkManager.getInstance(app).getWorkInfosForUniqueWork("hestia-device-revocations").get().single()
+        assertEquals(WorkInfo.State.ENQUEUED, work.state)
+        assertEquals(androidx.work.NetworkType.CONNECTED, work.constraints.requiredNetworkType)
+    }
+
+    @Test
+    fun theRevokeWorkerSucceedsOnAnEmptyQueueAndRetriesAnUnreadableOne() {
+        fun run() = runBlocking { TestListenableWorkerBuilder<HestiaDeviceRevocationWorker>(app).build().doWork() }
+        assertEquals(ListenableWorker.Result.success(), run())
+        val entry = java.io.File(app.noBackupFilesDir, "hestia-device-revocations.v1/0.revoke")
+        assertTrue(entry.mkdirs())
+        assertEquals(ListenableWorker.Result.retry(), run())
+    }
+
+    @Test
     fun theReconcileWorkerSucceedsWithoutAnEnrollment() {
         val worker = TestListenableWorkerBuilder<AlarmGeofenceReconcileWorker>(app).build()
         assertEquals(ListenableWorker.Result.success(), runBlocking { worker.doWork() })

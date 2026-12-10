@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import androidx.work.Configuration
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -54,6 +55,8 @@ internal class VestaApplication : Application(), AlarmPresenceHost, Configuratio
 
 /** A stored device token counts only if it was issued with presence.report. */
 internal fun storedPresenceCredential(read: HestiaDeviceCredentialRead): AlarmReporterCredential? {
+    // A locked vault may well hold a token, so it is not reported as having none.
+    if (read == HestiaDeviceCredentialRead.Unavailable) throw IOException("Device credential vault is unavailable")
     val credential = (read as? HestiaDeviceCredentialRead.Found)?.credential ?: return null
     if (credential.expired || HestiaPresenceReportPermission !in credential.issuedPermissions) return null
     return AlarmReporterCredential(

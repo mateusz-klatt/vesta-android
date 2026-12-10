@@ -6,18 +6,24 @@ import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.await
+import kotlinx.coroutines.flow.first
 
 private const val RevocationWork = "hestia-device-revocations"
 
 internal suspend fun scheduleHestiaDeviceRevocations(context: Context) {
+    val manager = WorkManager.getInstance(context)
+    // A worker that has yet to start reads every record committed so far, so reconciling again adds no other.
+    val waiting = setOf(WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED)
+    if (manager.getWorkInfosForUniqueWorkFlow(RevocationWork).first().any { it.state in waiting }) return
     val request = OneTimeWorkRequestBuilder<HestiaDeviceRevocationWorker>()
         .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
         .build()
     // A worker already draining its snapshot might miss a record just written by sign-out.
-    WorkManager.getInstance(context).enqueueUniqueWork(RevocationWork, ExistingWorkPolicy.APPEND_OR_REPLACE, request).await()
+    manager.enqueueUniqueWork(RevocationWork, ExistingWorkPolicy.APPEND_OR_REPLACE, request).await()
 }
 
 class HestiaDeviceRevocationWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -33,9 +39,9 @@ internal suspend fun drainHestiaDeviceRevocations(
     store: HestiaDeviceCredentialStore,
     api: HestiaDeviceExchangeApi,
 ): Boolean {
-    val pending = store.readRevocations() ?: return false
-    var settled = true
-    for (credential in pending) {
+    val pending = store.readRevocations()
+    var settled = pending.complete
+    for (credential in pending.credentials) {
         val outcome = try {
             api.revoke(credential)
         } catch (_: HestiaFailure) {
@@ -48,7 +54,7 @@ internal suspend fun drainHestiaDeviceRevocations(
         val recorded = when (outcome) {
             HestiaDeviceRevocation.Done ->
                 store.clearIfCurrent(credential) != HestiaDeviceCredentialRemoval.Unavailable
-            HestiaDeviceRevocation.Expired -> store.markExpired(credential.origin, credential.token)
+            HestiaDeviceRevocation.Expired -> store.expire(credential)
         }
         if (!recorded || !store.dropRevocation(credential)) settled = false
     }
