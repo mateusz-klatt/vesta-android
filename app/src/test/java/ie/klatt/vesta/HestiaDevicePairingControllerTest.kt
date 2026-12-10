@@ -545,6 +545,7 @@ class HestiaDevicePairingControllerTest {
         fixture.controller.bind(null)
         release.complete(Unit)
         assertFalse(realTimeout { rotation.await() })
+        assertTrue(fixture.drainRevocations(fixture.reopenStore()))
         val revoke = fixture.posts.single { it.path == RevokePath }
         assertEquals("device-synthetic-rotated", revoke.bearerToken)
     }
