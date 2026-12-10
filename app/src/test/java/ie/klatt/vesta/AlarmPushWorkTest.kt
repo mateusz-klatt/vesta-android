@@ -1,6 +1,9 @@
 package ie.klatt.vesta
 
 import android.app.Application
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.SharedPreferences
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
@@ -20,6 +23,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -152,5 +156,56 @@ class AlarmPushWorkTest {
         assertEquals(ListenableWorker.Result.success(), runWorker())
         assertEquals(1, app.deletes)
         assertFalse(prefs.invalidationPending)
+    }
+}
+
+/** The process died after it recorded the deletion it owes and before WorkManager stored the job. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [37], application = VestaApplication::class)
+class AlarmPushStartTest {
+    private val app: VestaApplication = ApplicationProvider.getApplicationContext()
+
+    private fun work() = WorkManager.getInstance(app).getWorkInfosForUniqueWork(AlarmTokenInvalidationWork).get()
+
+    @Before
+    fun setUp() {
+        WorkManagerTestInitHelper.initializeTestWorkManager(app)
+    }
+
+    @Test
+    fun aStartSchedulesADeletionThatHasNoStoredWork() {
+        SharedAlarmPushPreferences(app).invalidationPending = true
+        assertTrue(work().isEmpty())
+        app.onCreate()
+        var rounds = 0
+        while (work().isEmpty() && rounds < 200) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+            rounds++
+        }
+        assertEquals(WorkInfo.State.ENQUEUED, work().single().state)
+    }
+
+    @Test
+    fun anotherStartKeepsTheStoredWorkAndNothingOwedSchedulesNone() = runBlocking {
+        resumeAlarmTokenInvalidation(app)
+        assertTrue(work().isEmpty())
+        SharedAlarmPushPreferences(app).invalidationPending = true
+        resumeAlarmTokenInvalidation(app)
+        val stored = work().single().id
+        resumeAlarmTokenInvalidation(app)
+        assertEquals(stored, work().single().id)
+    }
+
+    @Test
+    fun aStartThatCannotReadTheFlagLetsTheWorkerDecide() = runBlocking {
+        val locked = object : ContextWrapper(app) {
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
+                throw IllegalStateException("Synthetic locked storage")
+
+            override fun getApplicationContext(): Context = app
+        }
+        resumeAlarmTokenInvalidation(locked)
+        assertEquals(1, work().size)
     }
 }

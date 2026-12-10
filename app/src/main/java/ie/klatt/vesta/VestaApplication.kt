@@ -45,6 +45,16 @@ internal class VestaApplication : Application(), AlarmPresenceHost, AlarmPushHos
                 // The next start or foreground tries again.
             }
         }
+        // Likewise an FCM token deletion.
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                resumeAlarmTokenInvalidation(this@VestaApplication)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // The next start or foreground tries again.
+            }
+        }
     }
 
     override val alarmPush: AlarmPushCoordinator by lazy {

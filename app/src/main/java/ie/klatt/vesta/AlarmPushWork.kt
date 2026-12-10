@@ -11,6 +11,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkRequest
 import androidx.work.WorkerParameters
+import androidx.work.await
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +30,23 @@ internal fun alarmTokenInvalidationRequest(): OneTimeWorkRequest =
 internal fun scheduleAlarmTokenInvalidation(context: Context) {
     WorkManager.getInstance(context)
         .enqueueUniqueWork(AlarmTokenInvalidationWork, ExistingWorkPolicy.REPLACE, alarmTokenInvalidationRequest())
+}
+
+/**
+ * On a process start: schedules the worker for a deletion still owed, in case the process that owed it died before
+ * WorkManager stored the job. A job already stored keeps its place and its backoff.
+ */
+internal suspend fun resumeAlarmTokenInvalidation(context: Context) {
+    val owed = try {
+        SharedAlarmPushPreferences(context).invalidationPending
+    } catch (_: Exception) {
+        // Storage that is locked now may hold one; the worker finds out.
+        true
+    }
+    if (!owed) return
+    WorkManager.getInstance(context)
+        .enqueueUniqueWork(AlarmTokenInvalidationWork, ExistingWorkPolicy.KEEP, alarmTokenInvalidationRequest())
+        .await()
 }
 
 /** Deletes an FCM token an account left behind, also in a process with no Activity. */

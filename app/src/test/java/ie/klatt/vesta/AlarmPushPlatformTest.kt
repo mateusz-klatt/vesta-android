@@ -118,6 +118,7 @@ class AlarmPushPlatformTest {
         val prefs = SharedAlarmPushPreferences(context)
         prefs.invalidationPending = true
         service.onMessageReceived(message)
+        shadowOf(Looper.getMainLooper()).idle()
         assertTrue(shadowOf(notifications).allNotifications.isEmpty())
         prefs.invalidationPending = false
         service.onMessageReceived(message)
