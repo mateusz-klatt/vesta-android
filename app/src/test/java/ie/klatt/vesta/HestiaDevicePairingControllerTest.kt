@@ -312,8 +312,108 @@ class HestiaDevicePairingControllerTest {
         assertTrue(retained.expired)
         assertNull(fixture.controller.presenceCredential())
         assertNull(storedPresenceCredential(HestiaDeviceCredentialRead.Found(retained)))
-        assertFalse(fixture.current.canPair)
+        // The expired slot is no longer paired: Pair replaces it rather than leaving the user stuck.
+        assertEquals(HestiaDevicePairingStatus.NotPaired, fixture.current.ui?.status)
+        assertTrue(fixture.current.canPair)
         assertFalse(unpaired)
+    }
+
+    @Test
+    fun anExpiredTokenIsReplacedByPairAndItsSlotKeptForTheOwner() = runTest {
+        val fixture = Fixture(backgroundScope, exchange = { exchangeReply(token = "device-synthetic-fresh") })
+        val expired = credential(Session)
+        assertTrue(fixture.store.save(expired))
+        assertTrue(fixture.store.markExpired(Origin, expired.token))
+        fixture.controller.bind(Session)
+        fixture.await { it.canPair }
+        assertEquals(R.string.hestia_pairing_pair_again, fixture.current.ui?.message)
+
+        fixture.controller.pair()
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired && it.ui?.isBusy == false }
+
+        val installed = fixture.saved()
+        assertEquals("device-synthetic-fresh", installed.token)
+        assertFalse(installed.expired)
+        assertTrue(fixture.current.canSubmitReceipt)
+        val retired = (fixture.store.readRetiredSlot() as HestiaDeviceCredentialRead.Found).credential
+        assertEquals(expired.token, retired.token)
+        assertTrue(retired.expired)
+        assertEquals(1, fixture.posts.count { it.path == ExchangePath })
+        assertTrue(fixture.posts.none { it.path == RevokePath })
+    }
+
+    @Test
+    fun anExpiredTokenLeftBySignOutDoesNotBlockTheNextAccount() = runTest {
+        val fixture = Fixture(backgroundScope)
+        val expired = credential(HestiaSession(OtherOrigin, Actor, "installer-other"))
+        assertTrue(fixture.store.save(expired))
+        assertTrue(fixture.store.markExpired(OtherOrigin, expired.token))
+        fixture.controller.beginSignOut()
+        // An expired token holds no presence enrollment worth revoking, so sign-out leaves it.
+        assertTrue(fixture.controller.queueSignOutRevocation())
+        assertEquals(0, fixture.scheduledRevocations)
+
+        fixture.controller.bind(Session)
+        fixture.await { it.canPair }
+        assertNull(fixture.current.problem)
+        fixture.controller.pair()
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired && it.ui?.isBusy == false }
+        assertEquals(Origin, fixture.saved().origin)
+        assertEquals(HestiaDeviceCredentialRead.Missing, fixture.store.read(OtherOrigin, Actor))
+        assertEquals(expired.tokenId, (fixture.store.readRetiredSlot() as HestiaDeviceCredentialRead.Found).credential.tokenId)
+    }
+
+    @Test
+    fun anExpiryTheReporterRecordedIsPickedUpByRefreshAndOffersPair() = runTest {
+        val fixture = Fixture(backgroundScope, capabilitiesReply = { presenceCapabilities(true) })
+        val installed = credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))
+        assertTrue(fixture.store.save(installed))
+        fixture.controller.bind(Session)
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired }
+        assertTrue(fixture.controller.presenceCredential() != null)
+
+        // The alarm reporter marks the token expired in the store; the coordinator then asks for a refresh.
+        assertTrue(fixture.store.markExpired(Origin, installed.token))
+        fixture.controller.refresh()
+        fixture.await { it.canPair }
+        assertTrue(fixture.controller.hasExpiredDevice())
+        assertNull(fixture.controller.presenceCredential())
+        assertEquals(HestiaDevicePairingStatus.NotPaired, fixture.current.ui?.status)
+    }
+
+    @Test
+    fun aCorruptCredentialHasNothingToRevokeAndDoesNotBlockSignOut() = runTest {
+        val fixture = Fixture(backgroundScope)
+        assertTrue(fixture.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
+        val record = fixture.credentialFile()
+        record.writeBytes(record.readBytes().copyOf(10))
+
+        fixture.controller.beginSignOut()
+        assertTrue(fixture.controller.queueSignOutRevocation())
+        assertFalse(record.exists())
+        assertEquals(0, fixture.scheduledRevocations)
+        assertTrue(fixture.posts.isEmpty())
+
+        // A locked key is not corruption: the record stays and sign-out reports that it could not queue.
+        assertTrue(fixture.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
+        fixture.keys.locked = true
+        assertFalse(fixture.controller.queueSignOutRevocation())
+        assertTrue(record.exists())
+    }
+
+    @Test
+    fun aTokenQueuedBySignOutIsNoLongerUsedBeforeTheWorkerRuns() = runTest {
+        val fixture = Fixture(backgroundScope, revoke = { HestiaResponse(503) })
+        val installed = credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))
+        assertTrue(fixture.store.save(installed))
+        fixture.controller.beginSignOut()
+        assertTrue(fixture.controller.queueSignOutRevocation())
+
+        assertEquals(HestiaDeviceCredentialRead.Missing, fixture.store.readInstalled())
+        assertNull(storedPresenceCredential(fixture.store.readInstalled()))
+        fixture.controller.bind(Session)
+        fixture.await { it.canPair }
+        assertFalse(fixture.controller.hasPairedDevice())
     }
 
     @Test
@@ -338,7 +438,9 @@ class HestiaDevicePairingControllerTest {
         assertTrue(fixture.pendingFiles().none { it.readBytes().decodeToString().contains(installed.token) })
 
         assertFalse(fixture.drainRevocations(restarted))
-        assertEquals(installed.tokenId, fixture.saved(origin).tokenId)
+        // Queued for revocation, the token is no longer used, though its record stays until hestia confirms.
+        assertEquals(HestiaDeviceCredentialRead.Missing, restarted.readInstalled())
+        assertTrue(fixture.credentialFile().exists())
         assertEquals(1, restarted.readRevocations()?.size)
 
         offline = false
@@ -1300,6 +1402,8 @@ class HestiaDevicePairingControllerTest {
         fun reopenStore() = HestiaDeviceCredentialStore(storage, keys)
 
         fun pendingFiles() = storage.walkTopDown().filter { it.extension == "revoke" }
+
+        fun credentialFile() = java.io.File(storage, "hestia-device-credential.v1")
 
         suspend fun drainRevocations(vault: HestiaDeviceCredentialStore = store): Boolean =
             drainHestiaDeviceRevocations(vault, api)

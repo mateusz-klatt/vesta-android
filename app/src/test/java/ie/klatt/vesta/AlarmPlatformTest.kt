@@ -46,6 +46,27 @@ class AlarmPlatformTest {
     }
 
     @Test
+    fun aLostFenceQueuesOneUnconstrainedReconcileThatSignOutCancels() {
+        val scheduler = WorkAlarmRefreshScheduler(app)
+        scheduler.reconcileSoon()
+        scheduler.reconcileSoon()
+        val manager = WorkManager.getInstance(app)
+        val reconciles = manager.getWorkInfosForUniqueWork("alarm-geofence-reconcile").get()
+        assertEquals(1, reconciles.count { !it.state.isFinished })
+        // Registering a fence needs no network, so it does not wait for one.
+        assertEquals(androidx.work.NetworkType.NOT_REQUIRED, alarmReconcileRequest().workSpec.constraints.requiredNetworkType)
+        scheduler.cancel()
+        assertTrue(manager.getWorkInfosForUniqueWork("alarm-geofence-reconcile").get().all { it.state.isFinished })
+    }
+
+    @Test
+    fun theReconcileWorkerSucceedsWithoutAnEnrollment() {
+        val worker = TestListenableWorkerBuilder<AlarmGeofenceReconcileWorker>(app).build()
+        assertEquals(ListenableWorker.Result.success(), runBlocking { worker.doWork() })
+        assertEquals(AlarmEnrollment(), AlarmHomeVault.open(app).read())
+    }
+
+    @Test
     fun theWorkerRunsTheRefreshAndSucceedsWithoutAnEnrollment() {
         val worker = TestListenableWorkerBuilder<AlarmPresenceRefreshWorker>(app).build()
         assertEquals(ListenableWorker.Result.success(), runBlocking { worker.doWork() })

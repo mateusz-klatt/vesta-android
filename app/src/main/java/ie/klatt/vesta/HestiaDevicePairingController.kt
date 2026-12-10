@@ -139,7 +139,9 @@ internal class HestiaDevicePairingController(
         val credential = when (val installed = store.readInstalled()) {
             is HestiaDeviceCredentialRead.Found -> installed.credential
             HestiaDeviceCredentialRead.Missing -> return true
-            HestiaDeviceCredentialRead.Corrupt, HestiaDeviceCredentialRead.Unavailable -> return false
+            // A record that cannot be decoded holds no bearer to revoke; it is removed so sign-out can finish.
+            HestiaDeviceCredentialRead.Corrupt -> return store.discardCorrupt()
+            HestiaDeviceCredentialRead.Unavailable -> return false
         }
         // Installation logout only revokes the session. A presence token also holds a slot in the alarm quorum.
         return !credential.needsPresenceRevocation || queueDurableRevoke(credential)
@@ -653,7 +655,8 @@ internal class HestiaDevicePairingController(
     private fun publish(current: Binding) {
         if (binding !== current) return
         val authorization = current.authorization ?: return
-        val paired = current.ownedCredential != null
+        // An expired token no longer holds a usable slot: the user pairs again, which replaces it.
+        val paired = current.ownedCredential?.expired == false
         if (!paired && !authorization.canPairDevice) {
             mutableState.value = HestiaDevicePairingState()
             return

@@ -159,6 +159,8 @@ internal class HestiaConnectionViewModel(
         if (pairing != null && presence != null) {
             pairing.onUnpaired = { presence.onUnpaired() }
             pairing.onSignedOut = { presence.clearEnrollment() }
+            // The reporter marked the stored token expired; re-read it so Settings offers Pair again.
+            presence.onCredentialExpired = { pairing.refresh() }
             presence.withdrawPresence = {
                 pairing.rotatePresence().also {
                     // The rotated token may lack presence.report while the published state is unchanged.
@@ -698,6 +700,8 @@ internal class HestiaConnectionViewModel(
         val current = state.value
         if (current.isRestoring || current.page is HestiaConnectionPage.SigningOut) return
         val previous = session
+        // Explicit sign-out or server change: presence stops now, not once a pending cleanup lets sign-out start.
+        devicePairing?.beginSignOut()
         stopRequest()
         session = null
         if (devicePairing == null && (previous == null || installationSessions == null)) {
@@ -726,7 +730,11 @@ internal class HestiaConnectionViewModel(
             val pending = Outcome(page, message = R.string.hestia_sign_out_pending)
             if (store != null) withStorage(false) { store.beginSignOut(page.destination) }
             requireCurrent(revision)
-            if (!withStorage(false) { devicePairing?.queueSignOutRevocation() != false }) return@startRequest pending
+            // Like the session store, the first attempt that cannot queue the device revoke waits; an explicit
+            // retry goes on, and a presence token left installed is revoked by the next account's binding.
+            if (!withStorage(false) { devicePairing?.queueSignOutRevocation() != false } && failedSignOuts++ == 0) {
+                return@startRequest pending
+            }
             requireCurrent(revision)
             if (store == null) {
                 val previous = signingOutSession

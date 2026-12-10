@@ -34,7 +34,12 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 
 @Composable
-internal fun HestiaAwayAlarmSection(alarm: AlarmPresenceCoordinator, modifier: Modifier = Modifier) {
+internal fun HestiaAwayAlarmSection(
+    alarm: AlarmPresenceCoordinator,
+    modifier: Modifier = Modifier,
+    /** Opens device pairing, so an expired presence token can be replaced from here. */
+    onPair: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val ui by alarm.ui.collectAsState()
     if (!ui.visible) return
@@ -121,10 +126,16 @@ internal fun HestiaAwayAlarmSection(alarm: AlarmPresenceCoordinator, modifier: M
             text = stringResource(R.string.hestia_alarm_repair_to_report),
             modifier = Modifier.padding(horizontal = 24.dp),
         )
-        AlarmRepair.Expired -> Text(
-            text = stringResource(R.string.hestia_pairing_pair_again),
-            modifier = Modifier.padding(horizontal = 24.dp),
-        )
+        AlarmRepair.Expired -> if (onPair != null) {
+            TextButton(onClick = onPair, modifier = Modifier.padding(horizontal = 16.dp)) {
+                Text(stringResource(R.string.hestia_pairing_pair_again))
+            }
+        } else {
+            Text(
+                text = stringResource(R.string.hestia_pairing_pair_again),
+                modifier = Modifier.padding(horizontal = 24.dp),
+            )
+        }
         AlarmRepair.None -> Unit
     }
     val rationale = when (ui.phase) {

@@ -35,6 +35,10 @@ internal fun alarmDeliveryRequest(): OneTimeWorkRequest =
         .setConstraints(alarmNetwork)
         .build()
 
+/** Registering a geofence needs no network, so the reconcile after a lost fence runs without constraints. */
+internal fun alarmReconcileRequest(): OneTimeWorkRequest =
+    OneTimeWorkRequestBuilder<AlarmGeofenceReconcileWorker>().build()
+
 internal class WorkAlarmRefreshScheduler(private val context: Context) : AlarmRefreshScheduler {
     override fun ensure() {
         manager().enqueueUniquePeriodicWork(
@@ -47,10 +51,15 @@ internal class WorkAlarmRefreshScheduler(private val context: Context) : AlarmRe
     override fun cancel() {
         manager().cancelUniqueWork(UNIQUE_WORK)
         manager().cancelUniqueWork(DELIVERY_WORK)
+        manager().cancelUniqueWork(RECONCILE_WORK)
     }
 
     override fun deliverSoon() {
         manager().enqueueUniqueWork(DELIVERY_WORK, ExistingWorkPolicy.REPLACE, alarmDeliveryRequest())
+    }
+
+    override fun reconcileSoon() {
+        manager().enqueueUniqueWork(RECONCILE_WORK, ExistingWorkPolicy.REPLACE, alarmReconcileRequest())
     }
 
     // The application is a Configuration.Provider, so this initializes WorkManager on demand.
@@ -59,6 +68,7 @@ internal class WorkAlarmRefreshScheduler(private val context: Context) : AlarmRe
     private companion object {
         const val UNIQUE_WORK = "alarm-presence-refresh"
         const val DELIVERY_WORK = "alarm-presence-delivery"
+        const val RECONCILE_WORK = "alarm-geofence-reconcile"
     }
 }
 
@@ -72,6 +82,18 @@ class AlarmPresenceRefreshWorker(
         val settled = withContext(Dispatchers.Main.immediate) { host.alarm.refreshFromWorker() }
         // onAccess schedules another delivery when access returns, so a long-blocked place need not retry forever.
         return if (settled || runAttemptCount >= MaxDeliveryAttempts) Result.success() else Result.retry()
+    }
+}
+
+/** Re-registers a fence Play services dropped while the process was dead, if monitoring still holds. */
+class AlarmGeofenceReconcileWorker(
+    context: Context,
+    params: WorkerParameters,
+) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val host = applicationContext as? AlarmPresenceHost ?: return Result.success()
+        withContext(Dispatchers.Main.immediate) { host.alarm.recoverGeofence(replace = false) }
+        return Result.success()
     }
 }
 

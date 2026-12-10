@@ -301,6 +301,87 @@ class HestiaDeviceCredentialStoreTest {
         assertEquals(1, keys.creations)
     }
 
+    @Test
+    fun oneCorruptRevocationIsSetAsideAndTheReadableOnesStillGo() = runTest {
+        val store = store()
+        val first = credential(5)
+        val second = credential(6)
+        assertTrue(store.queueRevocation(first))
+        assertTrue(store.queueRevocation(second))
+        val queue = File(folder.root, "hestia-device-revocations.v1")
+        val entries = checkNotNull(queue.listFiles()).sortedBy { it.name }
+        // The first entry by name is damaged; the second stays readable.
+        entries.first().writeBytes(entries.first().readBytes().copyOf(10))
+
+        val pending = checkNotNull(store.readRevocations())
+        assertEquals(1, pending.size)
+        assertTrue(pending.single().token == first.token || pending.single().token == second.token)
+        assertTrue(entries.last().exists())
+        // The damaged entry is quarantined, so later runs neither read nor retry it.
+        assertFalse(entries.first().exists())
+        assertEquals(1, checkNotNull(queue.listFiles()).count { it.name.endsWith(".corrupt") })
+        assertEquals(pending, store.readRevocations())
+
+        keys.unavailable = true
+        assertNull(store.readRevocations())
+    }
+
+    @Test
+    fun anExpiredRecordFreesTheSlotAndAFreshPairKeepsItsIdentityForTheOwner() = runTest {
+        val store = store()
+        val expired = credential(2)
+        assertTrue(store.save(expired))
+        assertEquals(HestiaDeviceCredentialAvailability.Present, store.availability())
+        assertTrue(store.markExpired(origin, expired.token))
+        assertEquals(HestiaDeviceCredentialAvailability.Empty, store.availability(verifyWritable = true))
+
+        val replacement = credential(3)
+        assertEquals(HestiaDeviceCredentialSave.Saved, store.saveIfEmpty(replacement))
+        val installed = (store.read(origin, actor) as HestiaDeviceCredentialRead.Found).credential
+        assertEquals(replacement.token, installed.token)
+        assertFalse(installed.expired)
+        val retired = (store.readRetiredSlot() as HestiaDeviceCredentialRead.Found).credential
+        assertEquals(expired.tokenId, retired.tokenId)
+        assertTrue(retired.expired)
+        assertEquals(HestiaDeviceCredentialAvailability.Present, store.availability())
+    }
+
+    @Test
+    fun aRecordQueuedForRevocationIsNoLongerUsedAndCanBeReplaced() = runTest {
+        val store = store()
+        val leaving = credential(2)
+        assertTrue(store.save(leaving))
+        assertTrue(store.queueRevocation(leaving))
+        assertEquals(HestiaDeviceCredentialRead.Missing, store.read(origin, actor))
+        assertEquals(HestiaDeviceCredentialRead.Missing, store.readInstalled())
+        assertEquals(HestiaDeviceCredentialAvailability.Empty, store.availability())
+
+        val next = credential(3)
+        assertEquals(HestiaDeviceCredentialSave.Saved, store.saveIfEmpty(next))
+        assertEquals(next.token, (store.readInstalled() as HestiaDeviceCredentialRead.Found).credential.token)
+        // The worker's confirmation for the old bearer cannot remove its successor.
+        assertEquals(HestiaDeviceCredentialRemoval.DifferentCredential, store.clearIfCurrent(leaving))
+    }
+
+    @Test
+    fun aCorruptRecordIsDiscardedButAReadableOrLockedOneIsKept() = runTest {
+        val store = store()
+        assertTrue(store.discardCorrupt())
+        assertTrue(store.save(credential()))
+        assertFalse(store.discardCorrupt())
+        assertTrue(file.exists())
+
+        keys.unavailable = true
+        assertFalse(store.discardCorrupt())
+        assertTrue(file.exists())
+        keys.unavailable = false
+
+        file.writeBytes(file.readBytes().copyOf(10))
+        assertTrue(store.discardCorrupt())
+        assertFalse(file.exists())
+        assertEquals(HestiaDeviceCredentialRead.Missing, store.readInstalled())
+    }
+
     private fun store(directory: File = folder.root) = HestiaDeviceCredentialStore(directory, keys)
 
     private fun credential(tokenByte: Byte = 2): HestiaDeviceCredential =

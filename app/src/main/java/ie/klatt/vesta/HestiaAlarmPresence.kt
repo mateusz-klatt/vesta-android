@@ -116,6 +116,12 @@ internal interface AlarmRefreshScheduler {
 
     /** One delivery for a transition that woke the process before the app resolved its access. */
     fun deliverSoon()
+
+    /**
+     * One reconcile, without waiting for the periodic refresh, after Play services dropped the fence while no
+     * Activity was running. It registers again only while monitoring still holds.
+     */
+    fun reconcileSoon() {}
 }
 
 internal fun interface AlarmLocator {
@@ -197,6 +203,9 @@ internal class AlarmPresenceCoordinator(
     /** The signed-in account, from the app; null until it is known. */
     private var account: String? = null
     private var refreshScheduled = false
+
+    /** A report found the token expired; the pairing controller re-reads it so Pair again is offered. */
+    var onCredentialExpired: () -> Unit = {}
 
     /** Rotates the device token without presence_opt_in. @return true once hestia has dropped presence. */
     var withdrawPresence: (suspend () -> Boolean)? = null
@@ -387,9 +396,14 @@ internal class AlarmPresenceCoordinator(
         scheduler.deliverSoon()
     }
 
-    /** Play services lost the fence; a delayed transition for that registration is no longer usable. */
+    /**
+     * Play services reported the fence lost; a delayed transition for that registration is no longer usable. The
+     * process may have no Activity to reconcile it, so a one-time job registers the fence again if it still should.
+     */
     fun onGeofenceLost() {
         invalidateFence()
+        val enrollment = store.read()
+        if (enrollment.reporting && enrollment.home != null) scheduler.reconcileSoon()
     }
 
     /** Boot, package replacement, or a location provider change can wake this without an Activity. */
@@ -598,6 +612,7 @@ internal class AlarmPresenceCoordinator(
                     reconcile()
                     invalidateFence()
                     withContext(NonCancellable) { markCredentialExpired(current) }
+                    onCredentialExpired()
                     return true
                 }
                 AlarmReportResult.Unavailable -> {
@@ -632,10 +647,12 @@ internal class AlarmPresenceCoordinator(
             val homeId = checkNotNull(enrollment.homeId)
             if (homeId != installedHomeId) {
                 installedHomeId = homeId
+                // A registration that fails here waits for the next reconcile rather than scheduling one, which
+                // would retry at once, and fail again, while Play services or location stays unavailable.
                 val registered = geofence.replace(home, homeId) {
-                    if (installedHomeId == homeId) onGeofenceLost()
+                    if (installedHomeId == homeId) invalidateFence()
                 }
-                if (!registered && installedHomeId == homeId) onGeofenceLost()
+                if (!registered && installedHomeId == homeId) invalidateFence()
             }
             if (!refreshScheduled) {
                 scheduler.ensure()

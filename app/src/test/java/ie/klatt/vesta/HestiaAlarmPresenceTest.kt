@@ -534,6 +534,60 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
+    fun aReporterExpiryIsRecordedThenTellsThePairingController() = runTest {
+        val events = mutableListOf<String>()
+        val api = HestiaAlarmPresenceApi(HestiaTransport {
+            HestiaResponse(401, """{"error":{"code":"device_token_expired"}}""")
+        })
+        val harness = harness(reporter = api, markExpired = { events += "marked:${it.token}" })
+        harness.coordinator.onCredentialExpired = { events += "notified" }
+        harness.arm()
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(listOf("marked:${credential.token}", "notified"), events)
+    }
+
+    @Test
+    fun aFenceLostWithoutAnActivitySchedulesAReconcileThatRegistersItAgain() = runTest {
+        val store = enrolledStore(AlarmPlace.Away)
+        val live = harness(store, headless = { credential })
+        live.arm()
+        val lostId = checkNotNull(store.read().homeId)
+
+        // Play services reports the loss to a process that has no Activity to reconcile it.
+        val cold = harness(store, headless = { credential })
+        cold.coordinator.onGeofenceLost()
+        assertEquals(1, cold.scheduler.reconciles)
+        assertNull(store.read().lastPlace)
+        assertEquals(0, cold.geofence.replacements)
+
+        // The one-time job runs the reconcile, which registers the new fence id now rather than at the periodic refresh.
+        cold.coordinator.recoverGeofence(replace = false)
+        assertEquals(1, cold.geofence.replacements)
+        assertEquals(home, cold.geofence.installed)
+        assertTrue(cold.geofence.requestId != lostId)
+        assertEquals(store.read().homeId, cold.geofence.requestId)
+
+        // A registration that fails in-process waits for the next reconcile instead of rescheduling at once.
+        checkNotNull(cold.geofence.lateFailure).invoke()
+        assertEquals(1, cold.scheduler.reconciles)
+    }
+
+    @Test
+    fun aLostFenceWithoutAnEnrollmentSchedulesNothingAndItsReconcileRegistersNothing() = runTest {
+        val noIntent = enrolledStore().apply { update { it.copy(reporting = false) } }
+        val harness = harness(noIntent, headless = { credential })
+        harness.coordinator.onGeofenceLost()
+        assertEquals(0, harness.scheduler.reconciles)
+
+        val noLocation = harness(enrolledStore(), headless = { credential }, granted = false)
+        noLocation.coordinator.onGeofenceLost()
+        assertEquals(1, noLocation.scheduler.reconciles)
+        noLocation.coordinator.recoverGeofence(replace = false)
+        assertEquals(0, noLocation.geofence.replacements)
+    }
+
+    @Test
     fun fenceLossCancelsPendingAwayAndRecoveryWaitsForANewTransition() = runTest {
         val harness = harness()
         harness.arm()
@@ -811,9 +865,10 @@ class HestiaAlarmPresenceTest {
         granted: Boolean = true,
         reporter: AlarmPresenceReporter? = null,
         bootCount: () -> Int? = { null },
+        markExpired: suspend (AlarmReporterCredential) -> Unit = {},
     ): Harness {
         val scope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(testScheduler))
-        return Harness(scope, store, headless, granted, reporter, bootCount)
+        return Harness(scope, store, headless, granted, reporter, bootCount, markExpired)
     }
 
     /** A store whose next write can be refused, like a Keystore or disk failure in [AlarmHomeVault]. */
@@ -856,6 +911,7 @@ class HestiaAlarmPresenceTest {
         granted: Boolean = true,
         reporter: AlarmPresenceReporter? = null,
         bootCount: () -> Int? = { null },
+        markExpired: suspend (AlarmReporterCredential) -> Unit = {},
     ) {
         val requests = mutableListOf<HestiaRequest>()
         val statuses = ArrayDeque<Int>()
@@ -879,6 +935,7 @@ class HestiaAlarmPresenceTest {
             headlessCredential = headless,
             locationGranted = { granted },
             bootCount = bootCount,
+            markCredentialExpired = markExpired,
         )
 
         fun arm() {
@@ -918,8 +975,10 @@ class HestiaAlarmPresenceTest {
         var ensured = 0
         var cancelled = 0
         var delivered = 0
+        var reconciles = 0
         override fun ensure() { ensured++ }
         override fun cancel() { cancelled++ }
         override fun deliverSoon() { delivered++ }
+        override fun reconcileSoon() { reconciles++ }
     }
 }
