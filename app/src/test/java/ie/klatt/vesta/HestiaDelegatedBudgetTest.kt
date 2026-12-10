@@ -752,6 +752,7 @@ class HestiaDelegatedBudgetTest {
                 requests += request
                 reply(request)
             }),
+            scheduleRevocations = {},
         )
     }
 

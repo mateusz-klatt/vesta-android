@@ -19,6 +19,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
 internal interface AlarmHomeCipher {
@@ -86,6 +87,7 @@ internal fun encodeAlarmEnrollment(enrollment: AlarmEnrollment): String = buildJ
     if (enrollment.withdrawPending) put("withdraw", true)
     enrollment.homeId?.let { put("home_id", it) }
     enrollment.account?.let { put("account", it) }
+    enrollment.fenceBoot?.let { put("fence_boot", it) }
 }.toString()
 
 internal fun decodeAlarmEnrollment(body: String): AlarmEnrollment? {
@@ -109,7 +111,8 @@ internal fun decodeAlarmEnrollment(body: String): AlarmEnrollment? {
     val withdraw = (root["withdraw"] as? JsonPrimitive)?.booleanOrNull == true
     val homeId = (root["home_id"] as? JsonPrimitive)?.takeIf { it.isString }?.content
     val account = (root["account"] as? JsonPrimitive)?.takeIf { it.isString }?.content
-    return AlarmEnrollment(reporting, home, last, withdraw, homeId, account)
+    val fenceBoot = (root["fence_boot"] as? JsonPrimitive)?.intOrNull
+    return AlarmEnrollment(reporting, home, last, withdraw, homeId, account, fenceBoot)
 }
 
 /**
@@ -146,7 +149,10 @@ internal class AlarmHomeVault(
             }
             return try {
                 staging.parentFile?.mkdirs()
-                FileOutputStream(staging).use { it.write(sealed) }
+                FileOutputStream(staging).use {
+                    it.write(sealed)
+                    it.fd.sync()
+                }
                 Files.move(staging.toPath(), file.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
                 cached = next
                 true

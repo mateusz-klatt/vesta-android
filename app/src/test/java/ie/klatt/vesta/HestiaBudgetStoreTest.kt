@@ -47,6 +47,7 @@ class HestiaBudgetStoreTest {
                     else -> error("Unexpected route")
                 }
             }),
+            scheduleRevocations = {},
         )
         pairing.bind(Session)
         assertTrue(pairing.state.first { it.canPair }.ui?.budgetOnly == true)

@@ -515,6 +515,56 @@ class HestiaQrLoginViewModelTest {
     }
 
     @Test
+    fun leavingStopsAwayPresenceBeforeWaitingForTheCleanupOfALeftSignIn() = runTest {
+        val storage = HestiaInstallationSessionStore(folder.newFolder(), SessionKeys())
+        serve(Target)
+        routes["/api/logout"] = { HestiaResponse(200, """{"ok":true}""") }
+        val enrollment = MemoryAlarmEnrollmentStore().apply {
+            update { AlarmEnrollment(reporting = true, home = AlarmHome.of(10.0, 20.0), homeId = "synthetic-home") }
+        }
+        var fenceClears = 0
+        val presence = AlarmPresenceCoordinator(
+            store = enrollment,
+            geofence = object : AlarmGeofenceMonitor {
+                override fun replace(home: AlarmHome, requestId: String, onFailed: () -> Unit) = true
+                override fun clear() { fenceClears++ }
+            },
+            scheduler = object : AlarmRefreshScheduler {
+                override fun ensure() = Unit
+                override fun cancel() = Unit
+                override fun deliverSoon() = Unit
+            },
+            locator = AlarmLocator { null },
+            reporter = AlarmPresenceReporter { _, _, _ -> AlarmReportResult.Recorded },
+            scope = backgroundScope,
+        )
+        val devices = HestiaDeviceCredentialStore(folder.newFolder(), object : HestiaDeviceCredentialKeys {
+            private val key = SecretKeySpec(ByteArray(32) { 3 }, "AES")
+            override fun current(): SecretKey = key
+            override fun getOrCreate(): SecretKey = key
+        })
+        val attempts = FileHestiaDevicePairingAttemptStore(folder.newFolder())
+        val model = HestiaConnectionViewModel(api(), backgroundScope, storage, presence) { scope, exchange ->
+            HestiaDevicePairingController(scope, devices, attempts, exchange, scheduleRevocations = {})
+        }
+        model.ui.first { !it.isBusy }
+        val release = holdCommit(storage)
+        model.receiveQrScan(scan(Target))
+        model.confirmQrLogin()
+        awaitCommit(release)
+
+        model.changeServer()
+        // The superseded record still holds the leave, yet the away alarm has already stopped.
+        assertTrue(model.ui.value.isBusy)
+        assertFalse(model.ui.value.page is HestiaConnectionPage.SigningOut)
+        assertEquals(AlarmEnrollment(), enrollment.read())
+        assertTrue(fenceClears > 0)
+
+        release.second.countDown()
+        assertEquals(HestiaConnectionPage.Address, model.ui.first { !it.isBusy && it.page !is HestiaConnectionPage.SigningOut }.page)
+    }
+
+    @Test
     fun aCleanupThatKeepsFailingShowsAnErrorAndARetryThatCompletesTheLatestEdit() = runTest {
         val directory = folder.newFolder()
         val storage = HestiaInstallationSessionStore(directory, SessionKeys())

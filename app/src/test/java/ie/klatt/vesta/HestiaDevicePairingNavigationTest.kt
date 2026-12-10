@@ -131,6 +131,7 @@ class HestiaDevicePairingNavigationTest {
             assertEquals(2, requests.count { it.path == DetailReceipt })
             viewModel.signOut()
         }
+        awaitText("Username")
         compose.onNodeWithText("Username").assertIsDisplayed()
     }
 
@@ -247,6 +248,8 @@ class HestiaDevicePairingNavigationTest {
         awaitText("Sign-in required")
         compose.runOnIdle { assertTrue(viewModel.devicePairingScreen.value) }
         compose.onNodeWithText("Sign in").performClick()
+        // Signing out first settles the device token on disk, which Compose does not wait for.
+        awaitText("Username")
         compose.onNodeWithText("Username").assertIsDisplayed()
         compose.runOnIdle {
             assertFalse(viewModel.devicePairingScreen.value)
@@ -328,7 +331,7 @@ class HestiaDevicePairingNavigationTest {
         val attempts = FileHestiaDevicePairingAttemptStore(files.newFolder())
         val api = HestiaApi(HestiaTransport { reply(it) }, HestiaEventSource { _, _ -> flow { awaitCancellation() } })
         val viewModel = HestiaConnectionViewModel(api, requestScope) { scope, exchange ->
-            HestiaDevicePairingController(scope, storage, attempts, exchange)
+            HestiaDevicePairingController(scope, storage, attempts, exchange, scheduleRevocations = {})
         }
 
         compose.setContent {

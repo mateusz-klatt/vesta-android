@@ -1,6 +1,8 @@
 package ie.klatt.vesta
 
 import android.app.Application
+import android.content.Intent
+import android.location.LocationManager
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
@@ -11,6 +13,8 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
+import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,6 +30,7 @@ import org.robolectric.annotation.Config
 internal class AlarmHostTestApplication : Application(), AlarmPresenceHost {
     val requests = mutableListOf<HestiaRequest>()
     val store = MemoryAlarmEnrollmentStore()
+    var vaultLocked = false
     override val alarm: AlarmPresenceCoordinator by lazy {
         AlarmPresenceCoordinator(
             store = store,
@@ -44,6 +49,7 @@ internal class AlarmHostTestApplication : Application(), AlarmPresenceHost {
             }),
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
             locationGranted = { true },
+            headlessCredential = { if (vaultLocked) throw IOException("Synthetic locked vault") else null },
         )
     }
 }
@@ -81,6 +87,94 @@ class AlarmWorkerPathTest {
         assertEquals(listOf("""{"state":"away"}"""), sent.map { it.body })
         assertTrue(sent.all { it.path == HestiaAlarmPresencePath && it.contractVersion == null })
     }
+
+    @Test
+    fun aReconcileThatFindsTheVaultLockedRetriesAFewTimes() {
+        val app = enrolledApp()
+        app.vaultLocked = true
+        fun run(attempts: Int) = runBlocking {
+            TestListenableWorkerBuilder<AlarmGeofenceReconcileWorker>(app).setRunAttemptCount(attempts).build().doWork()
+        }
+        assertEquals(ListenableWorker.Result.retry(), run(0))
+        assertEquals(ListenableWorker.Result.success(), run(8))
+        app.vaultLocked = false
+        assertEquals(ListenableWorker.Result.success(), run(0))
+    }
+
+    @Test
+    fun aFenceErrorFromPlayServicesForgetsThePlaceAndQueuesAReconcile() {
+        val app = enrolledApp()
+        AlarmGeofenceReceiver().onReceive(app, Intent().putExtra("gms_error_code", 1000))
+        assertFenceReplaced(app)
+        assertEquals(1, reconciles(app))
+    }
+
+    @Test
+    fun recoveryReplacesTheFenceUnlessOnlyTheBootCompleted() {
+        val app = enrolledApp()
+        val receiver = AlarmGeofenceRecoveryReceiver()
+        receiver.onReceive(app, Intent(Intent.ACTION_TIME_CHANGED))
+        // This store already belongs to the current boot, so its fence and place stand.
+        receiver.onReceive(app, Intent(Intent.ACTION_BOOT_COMPLETED))
+        assertEquals("synthetic-home", app.store.read().homeId)
+        receiver.onReceive(app, Intent(Intent.ACTION_MY_PACKAGE_REPLACED))
+        assertFenceReplaced(app)
+        assertEquals(0, reconciles(app))
+    }
+
+    @Test
+    fun aBroadcastFinishesOnlyAfterItsWork() {
+        val work = CompletableDeferred<Unit>()
+        var finished = false
+        finishAfter(finish = { finished = true }) { work.await() }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(false, finished)
+        work.complete(Unit)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(finished)
+    }
+
+    @Test
+    fun aBootThatFindsTheVaultLockedQueuesAReconcile() {
+        val app = enrolledApp()
+        app.vaultLocked = true
+        AlarmGeofenceRecoveryReceiver().onReceive(app, Intent(Intent.ACTION_BOOT_COMPLETED))
+        assertEquals(1, reconciles(app))
+    }
+
+    @Test
+    fun switchingLocationOffLosesTheFenceAndSwitchingItOnRecoversIt() {
+        val app = enrolledApp()
+        val location = shadowOf(app.getSystemService(LocationManager::class.java))
+        location.setLocationEnabled(false)
+        AlarmGeofenceRecoveryReceiver().onReceive(app, Intent(LocationManager.PROVIDERS_CHANGED_ACTION))
+        assertFenceReplaced(app)
+        assertEquals(1, reconciles(app))
+
+        val lost = app.store.read().homeId
+        location.setLocationEnabled(true)
+        AlarmGeofenceRecoveryReceiver().onReceive(app, Intent(LocationManager.PROVIDERS_CHANGED_ACTION))
+        assertTrue(app.store.read().homeId != lost)
+    }
+
+    private fun enrolledApp(): AlarmHostTestApplication {
+        val app = ApplicationProvider.getApplicationContext<AlarmHostTestApplication>()
+        // Never runs a job, so the tests see only what was queued.
+        WorkManagerTestInitHelper.initializeTestWorkManager(app, Configuration.Builder().setExecutor { }.build())
+        app.store.update {
+            AlarmEnrollment(reporting = true, home = AlarmHome.of(10.0, 20.0), homeId = "synthetic-home", lastPlace = AlarmPlace.Away)
+        }
+        return app
+    }
+
+    private fun assertFenceReplaced(app: AlarmHostTestApplication) {
+        assertTrue(app.store.read().homeId != "synthetic-home")
+        assertEquals(null, app.store.read().lastPlace)
+        assertTrue(app.store.read().reporting)
+    }
+
+    private fun reconciles(app: AlarmHostTestApplication): Int =
+        WorkManager.getInstance(app).getWorkInfosForUniqueWork("alarm-geofence-reconcile").get().size
 
     @Test
     fun aBlockedDeliveryRetriesAFewTimesThenLeavesItToTheNextAccess() {

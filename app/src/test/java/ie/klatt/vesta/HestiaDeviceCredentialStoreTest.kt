@@ -301,6 +301,167 @@ class HestiaDeviceCredentialStoreTest {
         assertEquals(1, keys.creations)
     }
 
+    @Test
+    fun oneCorruptRevocationIsSetAsideAndTheReadableOnesStillGo() = runTest {
+        val store = store()
+        val first = credential(5)
+        val second = credential(6)
+        val queue = File(folder.root, "hestia-device-revocations.v1")
+        assertTrue(store.queueRevocation(first))
+        val damaged = checkNotNull(queue.listFiles()).single()
+        assertTrue(store.queueRevocation(second))
+        damaged.writeBytes(damaged.readBytes().copyOf(10))
+
+        val pending = store.readRevocations()
+        assertTrue(pending.complete)
+        assertEquals(listOf(second.token), pending.credentials.map { it.token })
+        // The damaged entry is quarantined, so later runs neither read nor retry it.
+        assertFalse(damaged.exists())
+        assertEquals(1, checkNotNull(queue.listFiles()).count { it.name.endsWith(".corrupt") })
+        assertEquals(listOf(second.token), store.readRevocations().credentials.map { it.token })
+
+        keys.unavailable = true
+        assertFalse(store.readRevocations().complete)
+    }
+
+    @Test
+    fun anExpiredRecordFreesTheSlotAndAFreshPairKeepsItsIdentityForTheOwner() = runTest {
+        val store = store()
+        val expired = credential(2)
+        assertTrue(store.save(expired))
+        assertEquals(HestiaDeviceCredentialAvailability.Present, store.availability())
+        assertTrue(store.markExpired(origin, expired.token))
+        assertEquals(HestiaDeviceCredentialAvailability.Empty, store.availability(verifyWritable = true))
+
+        val replacement = credential(3)
+        assertEquals(HestiaDeviceCredentialSave.Saved, store.saveIfEmpty(replacement))
+        val installed = (store.read(origin, actor) as HestiaDeviceCredentialRead.Found).credential
+        assertEquals(replacement.token, installed.token)
+        assertFalse(installed.expired)
+        val retired = store.readExpiredSlots().single()
+        assertEquals(expired.tokenId, retired.tokenId)
+        assertTrue(retired.expired)
+        assertEquals(HestiaDeviceCredentialAvailability.Present, store.availability())
+    }
+
+    @Test
+    fun aRecordQueuedForRevocationIsNoLongerUsedAndCanBeReplaced() = runTest {
+        val store = store()
+        val leaving = credential(2)
+        assertTrue(store.save(leaving))
+        assertTrue(store.queueRevocation(leaving))
+        assertEquals(HestiaDeviceCredentialRead.Missing, store.read(origin, actor))
+        assertEquals(HestiaDeviceCredentialRead.Missing, store.readInstalled())
+        assertEquals(HestiaDeviceCredentialAvailability.Empty, store.availability())
+
+        val next = credential(3)
+        assertEquals(HestiaDeviceCredentialSave.Saved, store.saveIfEmpty(next))
+        assertEquals(next.token, (store.readInstalled() as HestiaDeviceCredentialRead.Found).credential.token)
+        // The worker's confirmation for the old bearer cannot remove its successor.
+        assertEquals(HestiaDeviceCredentialRemoval.DifferentCredential, store.clearIfCurrent(leaving))
+    }
+
+    @Test
+    fun theSignedOutTokenStaysHiddenAndQueuedWhateverHappensToOtherQueueFiles() = runTest {
+        val store = store()
+        val leaving = credential(2)
+        val stranded = credential(3)
+        val queue = File(folder.root, "hestia-device-revocations.v1")
+        assertTrue(store.queueRevocation(stranded))
+        val damaged = checkNotNull(queue.listFiles()).single()
+        assertTrue(store.save(leaving))
+        assertTrue(store.queueRevocation(leaving))
+        damaged.writeBytes(ByteArray(10))
+
+        // The installed record is its own queue entry, so a lost queue file can neither revive nor forget it.
+        repeat(2) {
+            val pending = store.readRevocations()
+            assertEquals(listOf(leaving.token), pending.credentials.map { it.token })
+            assertEquals(HestiaDeviceCredentialRead.Missing, store.readInstalled())
+        }
+        assertTrue(queue.deleteRecursively())
+        assertEquals(HestiaDeviceCredentialRead.Missing, store().readInstalled())
+        assertEquals(listOf(leaving.token), store().readRevocations().credentials.map { it.token })
+        // A rotation that settles late cannot bring it back either.
+        assertFalse(store.replaceIfCurrent(leaving, credential(4)))
+
+        assertEquals(HestiaDeviceCredentialSave.Saved, store.saveIfEmpty(credential(5)))
+        assertEquals(listOf(leaving.token), store.readRevocations().credentials.map { it.token })
+    }
+
+    @Test
+    fun anUnreadableQueueEntryLeavesTheRestToDrainAndTheQueueIncomplete() = runTest {
+        val store = store()
+        val queued = credential(2)
+        assertTrue(store.queueRevocation(queued))
+        val queue = File(folder.root, "hestia-device-revocations.v1")
+        // Opening a directory as a record is a deterministic IOException.
+        val unreadable = File(queue, "0".repeat(64) + ".revoke")
+        assertTrue(unreadable.mkdir())
+
+        val pending = store.readRevocations()
+        assertEquals(listOf(queued.token), pending.credentials.map { it.token })
+        assertFalse(pending.complete)
+        assertTrue(unreadable.exists())
+
+        assertTrue(unreadable.delete())
+        assertTrue(store.readRevocations().complete)
+        assertTrue(queue.deleteRecursively())
+        assertTrue(queue.createNewFile())
+        assertFalse(store.readRevocations().complete)
+    }
+
+    @Test
+    fun everyExpiredSlotIsKeptByOriginOwnerAndSlot() = runTest {
+        val store = store()
+        val elsewhere = checkNotNull(
+            HestiaDeviceCredential.fromExchange(HestiaSession(otherOrigin, actor, session.bearerToken), reply()),
+        )
+        val here = credential(3)
+        val nowhere = checkNotNull(
+            HestiaDeviceCredential.fromExchange(session, JsonObject(reply() + ("token_id" to JsonPrimitive("slot-two")))),
+        )
+        // Two replacements in a row keep both slots.
+        for (expiring in listOf(elsewhere, here)) {
+            assertEquals(HestiaDeviceCredentialSave.Saved, store.saveIfEmpty(expiring))
+            assertTrue(store.expire(expiring))
+        }
+        assertEquals(HestiaDeviceCredentialSave.Saved, store.saveIfEmpty(credential(5)))
+        // One that is not the installed record is kept as well.
+        assertTrue(store.expire(nowhere))
+        assertTrue(store.expire(nowhere))
+        val slots = store.readExpiredSlots()
+        assertEquals(
+            setOf(otherOrigin to tokenId, origin to tokenId, origin to "slot-two"),
+            slots.map { it.origin to it.tokenId }.toSet(),
+        )
+        assertEquals(3, slots.size)
+        assertTrue(slots.all { it.expired })
+        assertTrue(store.readInstalled() is HestiaDeviceCredentialRead.Found)
+
+        keys.unavailable = true
+        assertFalse(store.expire(here))
+    }
+
+    @Test
+    fun aCorruptRecordIsDiscardedButAReadableOrLockedOneIsKept() = runTest {
+        val store = store()
+        assertTrue(store.discardCorrupt())
+        assertTrue(store.save(credential()))
+        assertFalse(store.discardCorrupt())
+        assertTrue(file.exists())
+
+        keys.unavailable = true
+        assertFalse(store.discardCorrupt())
+        assertTrue(file.exists())
+        keys.unavailable = false
+
+        file.writeBytes(file.readBytes().copyOf(10))
+        assertTrue(store.discardCorrupt())
+        assertFalse(file.exists())
+        assertEquals(HestiaDeviceCredentialRead.Missing, store.readInstalled())
+    }
+
     private fun store(directory: File = folder.root) = HestiaDeviceCredentialStore(directory, keys)
 
     private fun credential(tokenByte: Byte = 2): HestiaDeviceCredential =

@@ -400,7 +400,7 @@ class HestiaDeviceExchangeApiTest {
     }
 
     @Test
-    fun explicitDeviceDenialsFromTheSameJsonEndpointSettleUnpair() = runBlocking {
+    fun expiryIsDistinctFromRevokedAndInvalidAtTheSelfRevokeEndpoint() = runBlocking {
         val device = credential()
         val denied = listOf(
             """{"ok":false,"error":"device_token_expired"}""",
@@ -408,7 +408,7 @@ class HestiaDeviceExchangeApiTest {
             """{"ok":false,"error":"device_token_invalid"}""",
             """{"error":{"code":"device_token_invalid"}}""",
         )
-        denied.forEach { payload ->
+        denied.forEachIndexed { index, payload ->
             val transport = revocationTransport(401, payload.toResponseBody(JsonMediaType)) { request ->
                 assertEquals("POST", request.method)
                 assertEquals("https://hestia.example/api/budget/receipts/device-token/revoke", request.url.toString())
@@ -418,7 +418,8 @@ class HestiaDeviceExchangeApiTest {
                 assertEquals(Json.parseToJsonElement("""{"token_id":"$tokenId"}"""), request.jsonBody())
                 request
             }
-            HestiaDeviceExchangeApi(transport).revoke(device)
+            val expected = if (index == 0) HestiaDeviceRevocation.Expired else HestiaDeviceRevocation.Done
+            assertEquals(expected, HestiaDeviceExchangeApi(transport).revoke(device))
         }
     }
 

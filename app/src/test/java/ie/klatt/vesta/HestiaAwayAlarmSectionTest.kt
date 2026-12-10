@@ -8,6 +8,8 @@ import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.core.app.ActivityOptionsCompat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -67,6 +69,25 @@ class HestiaAwayAlarmSectionTest {
         }
         compose.onNodeWithText("pair it again", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Pair this phone", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun anExpiredTokenOffersPairAgainWhereverPairingCanBeOpened() {
+        val coordinator = coordinator()
+        var opened = 0
+        var pairing by androidx.compose.runtime.mutableStateOf<(() -> Unit)?>(null)
+        compose.setContent { MaterialTheme { HestiaAwayAlarmSection(coordinator, onPair = pairing) } }
+        compose.runOnIdle {
+            coordinator.onAccess(allowed = true, credential = null, paired = true, deviceExpired = true)
+            coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+        }
+        // Without anything to open, the text alone explains what is wrong.
+        compose.onNodeWithText("Pair again").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(0, opened) }
+
+        compose.runOnIdle { pairing = { opened++ } }
+        compose.onNodeWithText("Pair again").performClick()
+        compose.runOnIdle { assertEquals(1, opened) }
     }
 
     @Test
