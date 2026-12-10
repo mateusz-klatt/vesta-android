@@ -226,7 +226,7 @@ class HestiaDevicePairingControllerTest {
             // Losing the session is not a sign-out.
             fixture.controller.bind(null)
             assertEquals(1 to 0, unpaired to signedOut)
-            fixture.controller.signOut()
+            fixture.controller.beginSignOut()
             assertEquals(1 to 1, unpaired to signedOut)
         }
     }
@@ -317,33 +317,38 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
-    fun anExplicitSignOutRevokesAPresenceTokenAndRetriesAFailedRevoke() = runTest {
-        var failRevoke = true
+    fun offlineSignOutPersistsTheRevokeForAWorkerInANewProcess() = runTest {
+        var offline = true
         val fixture = Fixture(backgroundScope, revoke = {
-            if (failRevoke) HestiaResponse(503) else Revoked
+            if (offline) HestiaResponse(503) else Revoked
         })
-        assertTrue(fixture.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
-        fixture.bindReady()
-        var signedOut = 0
-        fixture.controller.onSignedOut = { signedOut++ }
-        fixture.controller.signOut()
-        fixture.controller.bind(null)
-        runCurrent()
-        assertEquals(1, signedOut)
-        assertEquals(OneDevice, fixture.posts.single { it.path == RevokePath }.bearerToken)
-        assertEquals(OneDevice, fixture.saved().token)
+        val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example"))
+        val session = HestiaSession(origin, Actor, "installer-synthetic")
+        val installed = credential(session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))
+        assertTrue(fixture.store.save(installed))
 
-        failRevoke = false
-        fixture.controller.retryPendingRevokes()
-        realTimeout { fixture.revoked.await() }
-        realTimeout {
-            while (fixture.store.read(Origin, Actor) != HestiaDeviceCredentialRead.Missing) kotlinx.coroutines.delay(10)
-        }
-        runCurrent()
-        assertEquals(2, fixture.posts.count { it.path == RevokePath })
-        fixture.controller.retryPendingRevokes()
-        runCurrent()
-        assertEquals(2, fixture.posts.count { it.path == RevokePath })
+        fixture.controller.beginSignOut()
+        assertTrue(fixture.controller.queueSignOutRevocation())
+        assertEquals(1, fixture.scheduledRevocations)
+        assertTrue(fixture.posts.isEmpty())
+        val restarted = fixture.reopenStore()
+        val persisted = checkNotNull(restarted.readRevocations()).single()
+        assertEquals(origin, persisted.origin)
+        assertEquals(installed.tokenId, persisted.tokenId)
+        assertTrue(fixture.pendingFiles().none { it.readBytes().decodeToString().contains(installed.token) })
+
+        assertFalse(fixture.drainRevocations(restarted))
+        assertEquals(installed.tokenId, fixture.saved(origin).tokenId)
+        assertEquals(1, restarted.readRevocations()?.size)
+
+        offline = false
+        assertTrue(fixture.drainRevocations(fixture.reopenStore()))
+        assertEquals(HestiaDeviceCredentialRead.Missing, restarted.readInstalled())
+        assertTrue(checkNotNull(restarted.readRevocations()).isEmpty())
+        assertTrue(fixture.drainRevocations(restarted))
+        val revokes = fixture.posts.filter { it.path == RevokePath }
+        assertEquals(listOf(origin, origin), revokes.map { it.origin })
+        assertTrue(revokes.all { it.bearerToken == installed.token })
     }
 
     @Test
@@ -353,11 +358,11 @@ class HestiaDevicePairingControllerTest {
         assertTrue(fixture.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
         var signedOut = 0
         fixture.controller.onSignedOut = { signedOut++ }
-        fixture.controller.signOut()
-        assertEquals(OneDevice, realTimeout { revoked.await() })
-        realTimeout {
-            while (fixture.store.read(Origin, Actor) != HestiaDeviceCredentialRead.Missing) kotlinx.coroutines.delay(10)
-        }
+        fixture.controller.beginSignOut()
+        assertTrue(fixture.controller.queueSignOutRevocation())
+        assertTrue(fixture.drainRevocations())
+        assertEquals(OneDevice, revoked.await())
+        assertEquals(HestiaDeviceCredentialRead.Missing, fixture.store.readInstalled())
         assertEquals(1, signedOut)
     }
 
@@ -372,11 +377,11 @@ class HestiaDevicePairingControllerTest {
         runCurrent()
         assertEquals(OneDevice, fixture.saved().token)
         // ...and Change server then leaves the installation.
-        fixture.controller.signOut()
-        assertEquals(OneDevice, realTimeout { revoked.await() })
-        realTimeout {
-            while (fixture.store.read(Origin, Actor) != HestiaDeviceCredentialRead.Missing) kotlinx.coroutines.delay(10)
-        }
+        fixture.controller.beginSignOut()
+        assertTrue(fixture.controller.queueSignOutRevocation())
+        assertTrue(fixture.drainRevocations())
+        assertEquals(OneDevice, revoked.await())
+        assertEquals(HestiaDeviceCredentialRead.Missing, fixture.store.readInstalled())
     }
 
     @Test
@@ -411,8 +416,10 @@ class HestiaDevicePairingControllerTest {
         val fixture = Fixture(backgroundScope)
         assertTrue(fixture.store.save(credential(Session)))
         fixture.bindReady()
-        fixture.controller.signOut()
+        fixture.controller.beginSignOut()
         fixture.controller.bind(null)
+        assertTrue(fixture.controller.queueSignOutRevocation())
+        assertEquals(0, fixture.scheduledRevocations)
         runCurrent()
         assertTrue(fixture.posts.none { it.path == RevokePath })
         assertEquals(OneDevice, fixture.saved().token)
@@ -462,7 +469,7 @@ class HestiaDevicePairingControllerTest {
 
         presence.onToggle(false, fineGranted = true, backgroundGranted = true)
         realTimeout { entered.await() }
-        fixture.controller.signOut()
+        fixture.controller.beginSignOut()
         fixture.controller.bind(null)
         release.complete(Unit)
         realTimeout { replacementRevoked.await() }
@@ -1248,13 +1255,26 @@ class HestiaDevicePairingControllerTest {
                     else -> error("Unexpected request")
                 }
         })
+        var scheduledRevocations = 0
+
+        fun reopenStore() = HestiaDeviceCredentialStore(storage, keys)
+
+        fun pendingFiles() = storage.walkTopDown().filter { it.extension == "revoke" }
+
+        suspend fun drainRevocations(vault: HestiaDeviceCredentialStore = store): Boolean =
+            drainHestiaDeviceRevocations(vault, api)
+
         val controller = newController(scope)
         val current: HestiaDevicePairingState get() = controller.state.value
 
         fun newController(
             scope: CoroutineScope,
             attemptStore: HestiaDevicePairingAttemptStore = FileHestiaDevicePairingAttemptStore(storage),
-        ) = HestiaDevicePairingController(scope, store, attemptStore, api, presenceIntent = { intentSource() })
+        ) = HestiaDevicePairingController(
+            scope, store, attemptStore, api,
+            presenceIntent = { intentSource() },
+            scheduleRevocations = { scheduledRevocations++ },
+        )
 
         var intent = false
         var intentSource: () -> Boolean = { intent }

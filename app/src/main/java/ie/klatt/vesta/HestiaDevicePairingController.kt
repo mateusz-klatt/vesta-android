@@ -76,6 +76,7 @@ internal class HestiaDevicePairingController(
      * in the household quorum, so the opt-in is requested only while the person wants to report.
      */
     private val presenceIntent: () -> Boolean = { false },
+    private val scheduleRevocations: suspend () -> Unit,
 ) {
     /** The server revoked this device's token; the device-only home goes, the opt-in intent stays. */
     var onUnpaired: () -> Unit = {}
@@ -127,17 +128,23 @@ internal class HestiaDevicePairingController(
      * session, and expiry does not unenroll a device, so a token carrying presence.report is revoked here
      * the way Unpair revokes it; otherwise it would keep this device in the household quorum, unreporting.
      */
-    fun signOut() {
-        val bound = binding?.ownedCredential
-        onSignedOut()
-        scope.launch {
-            // No credential may be loaded (a session 401 then Change server, a failed first probe, or a sign-out
-            // before the first read), so the stored slot is read too: it is this device's token either way.
-            val credential = bound ?: (store.readInstalled() as? HestiaDeviceCredentialRead.Found)?.credential
-            if (credential == null || HestiaPresenceReportPermission !in credential.issuedPermissions) return@launch
-            queueRevoke(credential, clearStored = true)
-            drainRevokes()
+    fun beginSignOut() = onSignedOut()
+
+    /** Logout can complete once the encrypted credential and its worker have both been committed. */
+    suspend fun queueSignOutRevocation(): Boolean {
+        val credential = when (val installed = store.readInstalled()) {
+            is HestiaDeviceCredentialRead.Found -> installed.credential
+            HestiaDeviceCredentialRead.Missing -> return true
+            HestiaDeviceCredentialRead.Corrupt, HestiaDeviceCredentialRead.Unavailable -> return false
         }
+        if (credential.expired || HestiaPresenceReportPermission !in credential.issuedPermissions) return true
+        return queueDurableRevoke(credential)
+    }
+
+    private suspend fun queueDurableRevoke(credential: HestiaDeviceCredential): Boolean {
+        if (!store.queueRevocation(credential)) return false
+        scheduleRevocations()
+        return true
     }
 
     /**

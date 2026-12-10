@@ -698,31 +698,41 @@ internal class HestiaConnectionViewModel(
         val current = state.value
         if (current.isRestoring || current.page is HestiaConnectionPage.SigningOut) return
         val previous = session
-        // Explicit sign-out or server change: revoke a presence token before the binding goes.
-        devicePairing?.signOut()
         stopRequest()
         session = null
-        if (previous == null || installationSessions == null) {
+        if (devicePairing == null && (previous == null || installationSessions == null)) {
             logOutRemotely(previous)
             afterCleanup(current) {
                 state.value = HestiaConnectionUi(address = current.address, page = signedOutPage(destination, previous))
             }
             return
         }
-        signingOutSession = previous
-        failedSignOuts = 0
-        revokedSignOuts.clear()
-        state.value = HestiaConnectionUi(address = current.address, page = HestiaConnectionPage.SigningOut(destination))
-        retrySignOut()
+        afterCleanup(current) {
+            signingOutSession = previous
+            failedSignOuts = 0
+            revokedSignOuts.clear()
+            state.value = HestiaConnectionUi(address = current.address, page = HestiaConnectionPage.SigningOut(destination))
+            retrySignOut()
+        }
     }
 
     fun retrySignOut() {
         val current = state.value
         val page = current.page as? HestiaConnectionPage.SigningOut ?: return
-        val store = installationSessions ?: return
+        val store = installationSessions
         if (current.isBusy) return
+        devicePairing?.beginSignOut()
         startRequest { revision ->
             val pending = Outcome(page, message = R.string.hestia_sign_out_pending)
+            if (store != null) withStorage(false) { store.beginSignOut(page.destination) }
+            requireCurrent(revision)
+            if (!withStorage(false) { devicePairing?.queueSignOutRevocation() != false }) return@startRequest pending
+            requireCurrent(revision)
+            if (store == null) {
+                val previous = signingOutSession
+                logOutRemotely(previous)
+                return@startRequest signedOut(page.destination, previous)
+            }
             try {
                 attemptSignOut(store, page.destination, revision, pending)
             } catch (cancelled: CancellationException) {
@@ -740,9 +750,6 @@ internal class HestiaConnectionViewModel(
         revision: Long,
         pending: Outcome,
     ): Outcome {
-        // A marker that cannot be written leaves the sign-out to this attempt; finishSignOut still decides.
-        withStorage(false) { store.beginSignOut(destination) }
-        requireCurrent(revision)
         val previous = signingOutSession ?: when (val stored = store.readForSignOut()) {
             is HestiaInstallationSessionRead.Found -> stored.session
             HestiaInstallationSessionRead.Missing, HestiaInstallationSessionRead.Corrupt -> null

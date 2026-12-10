@@ -328,7 +328,7 @@ class HestiaDevicePairingNavigationTest {
         val attempts = FileHestiaDevicePairingAttemptStore(files.newFolder())
         val api = HestiaApi(HestiaTransport { reply(it) }, HestiaEventSource { _, _ -> flow { awaitCancellation() } })
         val viewModel = HestiaConnectionViewModel(api, requestScope) { scope, exchange ->
-            HestiaDevicePairingController(scope, storage, attempts, exchange)
+            HestiaDevicePairingController(scope, storage, attempts, exchange, scheduleRevocations = {})
         }
 
         compose.setContent {

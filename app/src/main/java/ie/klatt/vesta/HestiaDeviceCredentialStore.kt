@@ -13,6 +13,7 @@ import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.security.GeneralSecurityException
 import java.security.KeyStore
 import java.security.KeyStoreException
+import java.security.MessageDigest
 import java.security.ProviderException
 import java.time.Instant
 import java.time.format.DateTimeParseException
@@ -131,7 +132,7 @@ internal open class HestiaDeviceCredentialStore(
     constructor(context: Context) : this(context.noBackupFilesDir, AndroidHestiaDeviceCredentialKeys)
 
     private val file = File(noBackupDirectory, "hestia-device-credential.v1")
-    private val staging = File(noBackupDirectory, "hestia-device-credential.v1.tmp")
+    private val pendingRevocations = File(noBackupDirectory, "hestia-device-revocations.v1")
 
     open suspend fun read(origin: HestiaOrigin, actor: String): HestiaDeviceCredentialRead =
         storageOperation(HestiaDeviceCredentialRead.Unavailable) {
@@ -219,6 +220,34 @@ internal open class HestiaDeviceCredentialStore(
         }
     }
 
+    /** Each pending bearer uses the credential vault envelope in a separate no-backup record. */
+    suspend fun queueRevocation(credential: HestiaDeviceCredential): Boolean = storageOperation(false) {
+        Files.createDirectories(pendingRevocations.toPath())
+        writeRecord(credential, revocationFile(credential))
+    }
+
+    /** Null means the worker could not read the vault and must retry. */
+    suspend fun readRevocations(): List<HestiaDeviceCredential>? = storageOperation(null) {
+        if (Files.notExists(pendingRevocations.toPath())) return@storageOperation emptyList()
+        val files = pendingRevocations.listFiles { _, name -> name.endsWith(".revoke") }
+            ?: return@storageOperation null
+        files.sortedBy { it.name }.map { pending ->
+            val record = readRecord(pending) as? HestiaDeviceCredentialRead.Found ?: return@storageOperation null
+            record.credential
+        }
+    }
+
+    suspend fun dropRevocation(credential: HestiaDeviceCredential): Boolean = storageOperation(false) {
+        Files.deleteIfExists(revocationFile(credential).toPath())
+        true
+    }
+
+    private fun revocationFile(credential: HestiaDeviceCredential): File {
+        val key = "${credential.origin.address}\n${credential.token}".encodeToByteArray()
+        val digest = MessageDigest.getInstance("SHA-256").digest(key)
+        return File(pendingRevocations, digest.joinToString("") { "%02x".format(it) } + ".revoke")
+    }
+
     suspend fun save(credential: HestiaDeviceCredential): Boolean = storageOperation(false) {
         writeRecord(credential)
     }
@@ -228,7 +257,8 @@ internal open class HestiaDeviceCredentialStore(
         true
     }
 
-    private fun writeRecord(credential: HestiaDeviceCredential): Boolean {
+    private fun writeRecord(credential: HestiaDeviceCredential, destination: File = file): Boolean {
+        val staging = stagingFor(destination)
         val cipher = encryptionCipher()
         val iv = cipher.iv
         val plain = credential.encodeRecord().toString().toByteArray(Charsets.UTF_8)
@@ -247,7 +277,7 @@ internal open class HestiaDeviceCredentialStore(
                 output.write(encrypted)
                 output.fd.sync()
             }
-            Files.move(staging.toPath(), file.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+            Files.move(staging.toPath(), destination.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
         } finally {
             Files.deleteIfExists(staging.toPath())
         }
@@ -259,17 +289,19 @@ internal open class HestiaDeviceCredentialStore(
         updateAAD(AssociatedData)
     }
 
+    private fun stagingFor(destination: File): File = File(destination.parentFile, "${destination.name}.tmp")
+
     private fun deleteFiles() {
         try {
-            Files.deleteIfExists(staging.toPath())
+            Files.deleteIfExists(stagingFor(file).toPath())
         } finally {
             Files.deleteIfExists(file.toPath())
         }
     }
 
-    private fun readRecord(): HestiaDeviceCredentialRead {
+    private fun readRecord(source: File = file): HestiaDeviceCredentialRead {
         val envelope = try {
-            Files.newInputStream(file.toPath()).use { it.readNBytes(MaxEnvelopeBytes + 1) }
+            Files.newInputStream(source.toPath()).use { it.readNBytes(MaxEnvelopeBytes + 1) }
         } catch (_: NoSuchFileException) {
             return HestiaDeviceCredentialRead.Missing
         }
