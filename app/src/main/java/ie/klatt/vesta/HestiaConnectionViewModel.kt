@@ -168,7 +168,7 @@ internal class HestiaConnectionViewModel(
         onDenied = { devicePairing?.refresh() },
         onSessionExpired = { expireSession(it.origin, it) },
         // This phone may remove itself. Removed elsewhere, it learns that from its next report.
-        onDeviceRemoved = { if (devicePairing?.isPairedDevice(it) == true) alarmPresence?.onReportingWithdrawn() },
+        onDeviceRemoved = { id -> devicePairing?.presenceCredential(id)?.let { alarmPresence?.onReportingWithdrawn(it) } },
     )
 
     /** A notification tap asked for the alarm screen; it opens once the session's access allows it. */

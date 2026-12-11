@@ -151,8 +151,11 @@ internal fun interface AlarmLocator {
 /**
  * [Refused] is hestia's own code for a token it takes no more reports from: a manager removed the device from alarm
  * presence, or the token was revoked. A 401 or 403 without such a code, from a proxy say, is only [Rejected].
+ * [Unrecognized] is a token hestia says it does not know, which it also says while it is misconfigured.
  */
-internal enum class AlarmReportResult { Recorded, Degraded, Unavailable, Rejected, Refused, DeviceExpired, Retry, Skipped }
+internal enum class AlarmReportResult {
+    Recorded, Degraded, Unavailable, Rejected, Refused, Unrecognized, DeviceExpired, Retry, Skipped
+}
 
 internal fun interface AlarmPresenceReporter {
     suspend fun report(
@@ -178,7 +181,9 @@ internal enum class AlarmRepair { None, Pair, PairAgain, Expired }
 
 internal data class AlarmPresenceUi(
     val visible: Boolean = false,
-    /** The opt-in is on and hestia has not refused this device's token. */
+    /** The saved opt-in, which a fresh pairing uses. It stays on while this device cannot report, so it can be turned off. */
+    val optedIn: Boolean = false,
+    /** Opted in, and hestia has not refused this device's token. */
     val reporting: Boolean = false,
     val homeSaved: Boolean = false,
     val phase: AlarmPermissionPhase = AlarmPermissionPhase.Idle,
@@ -218,6 +223,11 @@ internal class AlarmPresenceCoordinator(
     private var expiredCredential: AlarmReporterCredential? = null
     /** The token hestia last refused a report from. Until another replaces it, this device counts as unable to report. */
     private var refusedCredential: AlarmReporterCredential? = null
+    /**
+     * A token hestia did not recognize. Only opening the app tries it again, until hestia accepts it; it may be
+     * hestia that is misconfigured, so this is never stored.
+     */
+    private var unrecognizedCredential: AlarmReporterCredential? = null
     private var deviceExpired = false
     private var reportGeneration = 0L
     private var homeGeneration = 0L
@@ -511,6 +521,7 @@ internal class AlarmPresenceCoordinator(
         if (serverAbsent) return true
         reconcile()
         val place = currentPlace() ?: return true
+        if (unrecognized()) return true
         // Not yet able to send (access unresolved or no presence token) is worth a retry; an opt-out is not.
         if (!canSend()) return !awaitingAccess()
         val report = enqueue(place)
@@ -667,8 +678,17 @@ internal class AlarmPresenceCoordinator(
                 continue
             }
             when (result) {
-                AlarmReportResult.Recorded, AlarmReportResult.Degraded, AlarmReportResult.Skipped,
-                AlarmReportResult.Rejected -> return true
+                AlarmReportResult.Recorded, AlarmReportResult.Degraded -> {
+                    unrecognizedCredential = null
+                    publish()
+                    return true
+                }
+                AlarmReportResult.Skipped, AlarmReportResult.Rejected -> return true
+                AlarmReportResult.Unrecognized -> {
+                    unrecognizedCredential = current
+                    publish()
+                    return true
+                }
                 AlarmReportResult.DeviceExpired -> {
                     expiredCredential = current
                     deviceExpired = true
@@ -699,11 +719,13 @@ internal class AlarmPresenceCoordinator(
         }
     }
 
-    /** A manager removed this device from alarm presence, so hestia takes no more reports from its token. */
-    fun onReportingWithdrawn() {
+    /** A manager removed this device from alarm presence, so hestia takes no more reports from its token, expired or not. */
+    fun onReportingWithdrawn(bearer: AlarmReporterCredential) {
         supersedeReport()
-        credential?.let(::refuse)
+        refuse(bearer)
     }
+
+    private fun unrecognized(): Boolean = credential != null && credential == unrecognizedCredential
 
     /** Without a usable token Settings asks to pair again, as for one issued without presence.report. */
     private fun refuse(bearer: AlarmReporterCredential) {
@@ -790,14 +812,16 @@ internal class AlarmPresenceCoordinator(
     ) {
         val enrollment = currentEnrollment()
         val repair = when {
-            !visible() || !enrollment.reporting || credential != null -> AlarmRepair.None
+            !visible() || !enrollment.reporting || credential != null && !unrecognized() -> AlarmRepair.None
             deviceExpired -> AlarmRepair.Expired
             paired -> AlarmRepair.PairAgain
             else -> AlarmRepair.Pair
         }
         mutableUi.value = AlarmPresenceUi(
             visible = visible(),
-            reporting = enrollment.reporting && refusedCredential == null,
+            optedIn = enrollment.reporting,
+            reporting = enrollment.reporting && !unrecognized() && refusedCredential == null &&
+                enrollment.refusedToken == null,
             homeSaved = enrollment.home != null,
             phase = phase,
             repair = repair,

@@ -3,7 +3,6 @@ package ie.klatt.vesta
 import androidx.annotation.MainThread
 import androidx.annotation.StringRes
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -38,7 +37,7 @@ internal data class HestiaAlarmDevicesUi(
  * screen for an account that may control the alarm. It reads on open and when asked, never on a timer, and removes
  * one device at a time.
  *
- * Every request captures [generation] and the session before it suspends. A reply for a closed screen, another
+ * Every request captures the session before it suspends. A reply for a closed screen, another
  * login or a withdrawn grant changes nothing.
  */
 @MainThread
@@ -59,17 +58,14 @@ internal class HestiaAlarmDevicesStore(
     /** Null while the screen is closed. */
     val ui = state.asStateFlow()
 
-    private var generation = 0L
     private var loadRevision = 0L
     private var session: HestiaSession? = null
-    private var load: Job? = null
     /** The removal in flight. It belongs to its login rather than to the screen, so reopening does not allow a second. */
     private var removal: Removal? = null
 
     fun open() {
         val access = currentAccess()?.takeIf { it.canControl } ?: return
         if (state.value != null && session === access.session) return
-        generation++
         session = access.session
         state.value = HestiaAlarmDevicesUi(removing = removing())
         reload()
@@ -77,9 +73,6 @@ internal class HestiaAlarmDevicesStore(
 
     /** The screen closed or the session changed: nothing loads or changes any more. */
     fun close() {
-        generation++
-        load?.cancel()
-        load = null
         session = null
         state.value = null
     }
@@ -122,7 +115,7 @@ internal class HestiaAlarmDevicesStore(
             val reply = api.unenroll(held, device.id)
             if (removal === mine) removal = null
             if (reply is AlarmDevicesReply.Done) onRemoved(held, device.id)
-            if (session !== held || !stillAllowed()) return@launch
+            if (lostAccess(held, reply) || session !== held || !stillAllowed()) return@launch
             val settled = state.value?.copy(removing = null) ?: return@launch
             when {
                 reply is AlarmDevicesReply.Done -> {
@@ -136,7 +129,7 @@ internal class HestiaAlarmDevicesStore(
                 }
                 reply is AlarmDevicesReply.Refused -> {
                     state.value = settled
-                    refuse(held, reply.reason, HestiaAlarmDevicesFailure.Remove)
+                    fail(reply.reason, HestiaAlarmDevicesFailure.Remove)
                 }
             }
         }
@@ -146,13 +139,12 @@ internal class HestiaAlarmDevicesStore(
     private fun reload() {
         val current = state.value ?: return
         val held = session ?: return
-        val ticket = generation
         val revision = ++loadRevision
-        load?.cancel()
         state.value = current.copy(isLoading = true)
-        load = scope.launch {
+        scope.launch {
             val reply = api.list(held)
-            if (ticket != generation || revision != loadRevision || !stillAllowed()) return@launch
+            // Even a superseded read's refusal counts; only its rows do not.
+            if (lostAccess(held, reply) || session !== held || revision != loadRevision || !stillAllowed()) return@launch
             val settled = state.value?.copy(isLoading = false) ?: return@launch
             when (reply) {
                 is AlarmDevicesReply.Done -> state.value = settled.copy(
@@ -161,23 +153,31 @@ internal class HestiaAlarmDevicesStore(
                 )
                 is AlarmDevicesReply.Refused -> {
                     state.value = settled
-                    refuse(held, reply.reason, HestiaAlarmDevicesFailure.Load)
+                    fail(reply.reason, HestiaAlarmDevicesFailure.Load)
                 }
             }
         }
     }
 
-    /** Shows why hestia refused. [retryable] names the action for a failure that another try may get past. */
-    private fun refuse(held: HestiaSession, reason: AlarmDevicesRefusal, retryable: HestiaAlarmDevicesFailure) {
-        if (reason == AlarmDevicesRefusal.Unauthorized) {
-            onUnauthorized(held)
-            return
+    /**
+     * Acts on a refusal of the login or the grant, whichever request brought it: a refused login expires even after
+     * the screen closed, and a refused grant clears the open one's rows.
+     * @return whether [reply] was such a refusal.
+     */
+    private fun lostAccess(held: HestiaSession, reply: AlarmDevicesReply<*>): Boolean {
+        when ((reply as? AlarmDevicesReply.Refused)?.reason) {
+            AlarmDevicesRefusal.Unauthorized -> onUnauthorized(held)
+            AlarmDevicesRefusal.Forbidden -> if (session === held) {
+                forbid()
+                onForbidden()
+            }
+            else -> return false
         }
-        if (reason == AlarmDevicesRefusal.Forbidden) {
-            forbid()
-            onForbidden()
-            return
-        }
+        return true
+    }
+
+    /** Shows why a request failed. [retryable] names the action for a failure that another try may get past. */
+    private fun fail(reason: AlarmDevicesRefusal, retryable: HestiaAlarmDevicesFailure) {
         val failure = when (reason) {
             AlarmDevicesRefusal.Unsupported -> HestiaAlarmDevicesFailure.Unsupported
             AlarmDevicesRefusal.RateLimited -> HestiaAlarmDevicesFailure.RateLimited
@@ -202,11 +202,9 @@ internal class HestiaAlarmDevicesStore(
         return false
     }
 
-    /** Says that there is no access, with nothing left to see or act on until hestia allows the list again. */
+    /** Says that there is no access, with nothing left to see or act on. Only a read that starts after this brings rows back. */
     private fun forbid() {
-        generation++
-        load?.cancel()
-        load = null
+        loadRevision++
         state.value = HestiaAlarmDevicesUi(removing = removing(), failure = HestiaAlarmDevicesFailure.Forbidden)
     }
 

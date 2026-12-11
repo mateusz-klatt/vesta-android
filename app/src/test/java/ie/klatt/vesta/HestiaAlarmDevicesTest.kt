@@ -427,6 +427,66 @@ class HestiaAlarmDevicesTest {
     }
 
     @Test
+    fun aRemovalRefusedAfterItsScreenClosedStillExpiresTheLogin() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.open()
+        runCurrent()
+        val late = CompletableDeferred<HestiaResponse>()
+        fixture.held[HestiaAlarmDevicesUnenrollPath] = late
+        fixture.confirm("d1")
+        runCurrent()
+        fixture.store.close()
+        late.complete(HestiaResponse(401))
+        runCurrent()
+        assertEquals(listOf(session), fixture.expired)
+        assertNull(fixture.alarm.ui.value)
+
+        // An earlier login's refusal names that login, and leaves the new one's screens open.
+        fixture.open()
+        runCurrent()
+        val stale = CompletableDeferred<HestiaResponse>()
+        fixture.held[HestiaAlarmDevicesUnenrollPath] = stale
+        fixture.confirm("d1")
+        runCurrent()
+        fixture.access = HestiaAlarmAccess(HestiaSession(origin, "fixture-other", "fixture-other-session"), true)
+        fixture.alarm.bind()
+        fixture.open()
+        runCurrent()
+        stale.complete(HestiaResponse(401))
+        runCurrent()
+        assertEquals(listOf(session, session), fixture.expired)
+        assertEquals(listOf("d1", "d2"), fixture.ids())
+    }
+
+    @Test
+    fun anOlderReadsRefusalClearsTheRowsUntilAReadThatStartsAfterIt() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.open()
+        runCurrent()
+        val older = CompletableDeferred<HestiaResponse>()
+        fixture.held[HestiaAlarmDevicesPath] = older
+        fixture.store.refresh()
+        runCurrent()
+        val newer = CompletableDeferred<HestiaResponse>()
+        fixture.held[HestiaAlarmDevicesPath] = newer
+        fixture.store.refresh()
+        runCurrent()
+        older.complete(HestiaResponse(403))
+        runCurrent()
+        assertEquals(HestiaAlarmDevicesUi(failure = HestiaAlarmDevicesFailure.Forbidden), fixture.ui)
+        assertEquals(1, fixture.denied)
+        newer.complete(HestiaResponse(200, devices(Phone)))
+        runCurrent()
+        assertNull(fixture.ui.devices)
+        assertEquals(HestiaAlarmDevicesFailure.Forbidden, fixture.ui.failure)
+
+        fixture.store.refresh()
+        runCurrent()
+        assertEquals(listOf("d1", "d2"), fixture.ids())
+        assertNull(fixture.ui.failure)
+    }
+
+    @Test
     fun aReadStartedBeforeARemovalCannotBringTheDeviceBack() = runTest {
         val fixture = Fixture(backgroundScope)
         fixture.open()

@@ -81,7 +81,8 @@ internal class HestiaAlarmStore(
         api.devices,
         currentAccess = { currentAccess()?.takeIf { state.value != null && it.session === session } },
         onUnauthorized = { expired ->
-            close()
+            // A late refusal of an earlier login leaves this one's screens open.
+            if (expired === session) close()
             onSessionExpired(expired)
         },
         onForbidden = onDenied,

@@ -129,7 +129,7 @@ class AlarmPresenceEdgesTest {
         // Only hestia's own codes say that it takes no more reports from this token.
         val refusals = listOf(
             Triple(401, "device_token_revoked", AlarmReportResult.Refused),
-            Triple(401, "device_token_invalid", AlarmReportResult.Rejected),
+            Triple(401, "device_token_invalid", AlarmReportResult.Unrecognized),
             Triple(401, "budget_forbidden", AlarmReportResult.Rejected),
             Triple(401, "device_token_expired", AlarmReportResult.DeviceExpired),
             Triple(403, "budget_forbidden", AlarmReportResult.Refused),

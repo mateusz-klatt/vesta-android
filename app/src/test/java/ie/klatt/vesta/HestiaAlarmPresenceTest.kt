@@ -331,8 +331,8 @@ class HestiaAlarmPresenceTest {
         harness.arm()
         harness.coordinator.onPlace(AlarmPlace.Away)
         assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
-        harness.coordinator.onReportingWithdrawn()
-        harness.coordinator.onReportingWithdrawn()
+        harness.coordinator.onReportingWithdrawn(credential)
+        harness.coordinator.onReportingWithdrawn(credential)
         assertEquals(AlarmRepair.PairAgain, harness.coordinator.ui.value.repair)
         assertTrue(harness.coordinator.refreshFromWorker())
         harness.coordinator.onForeground()
@@ -358,7 +358,7 @@ class HestiaAlarmPresenceTest {
         val before = harness(store)
         before.arm()
         before.coordinator.onPlace(AlarmPlace.Away)
-        before.coordinator.onReportingWithdrawn()
+        before.coordinator.onReportingWithdrawn(credential)
         assertFalse(before.coordinator.ui.value.reporting)
         assertTrue(before.coordinator.reportingIntent)
         val record = checkNotNull(decodeAlarmEnrollment(encodeAlarmEnrollment(store.read())))
@@ -372,8 +372,15 @@ class HestiaAlarmPresenceTest {
         assertTrue(after.coordinator.refreshFromWorker())
         assertTrue(after.requests.isEmpty())
 
+        // The opt-in is kept for a fresh pairing, and can be turned off; hestia already unenrolled this token.
+        assertTrue(after.coordinator.ui.value.optedIn)
+        var rotations = 0
+        after.coordinator.withdrawPresence = { rotations++; true }
         // Off and on again does not bring hestia's permission back.
         after.coordinator.onToggle(false, fineGranted = true, backgroundGranted = true)
+        assertFalse(after.coordinator.ui.value.optedIn)
+        assertFalse(after.coordinator.reportingIntent)
+        assertEquals(0, rotations)
         after.coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
         assertFalse(after.coordinator.ui.value.reporting)
         val later = harness(store)
@@ -386,11 +393,67 @@ class HestiaAlarmPresenceTest {
         assertTrue(later.coordinator.ui.value.reporting)
         assertEquals(AlarmRepair.None, later.coordinator.ui.value.repair)
         assertNull(store.read().refusedToken)
-        later.coordinator.onReportingWithdrawn()
+        later.coordinator.onReportingWithdrawn(rotated)
         later.coordinator.onUnpaired()
         assertTrue(later.coordinator.ui.value.reporting)
         assertEquals(AlarmRepair.Pair, later.coordinator.ui.value.repair)
         assertNull(store.read().refusedToken)
+    }
+
+    @Test
+    fun anUnrecognizedTokenIsTriedOnlyWhenTheAppOpensUntilHestiaTakesIt() = runTest {
+        val store = MemoryAlarmEnrollmentStore()
+        val harness = harness(store)
+        harness.errorCode = "device_token_invalid"
+        harness.arm()
+        harness.coordinator.onPlace(AlarmPlace.Home)
+        harness.statuses.add(401)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(AlarmRepair.PairAgain, harness.coordinator.ui.value.repair)
+        assertFalse(harness.coordinator.ui.value.reporting)
+
+        // A new place is kept, but background work sends nothing.
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(1, harness.requests.size)
+
+        harness.statuses.add(401)
+        harness.coordinator.onForeground()
+        advanceUntilIdle()
+        assertEquals(2, harness.requests.size)
+        assertEquals(AlarmRepair.PairAgain, harness.coordinator.ui.value.repair)
+
+        // Nothing about it is stored: another start tries the token as usual.
+        assertNull(store.read().refusedToken)
+        val restarted = harness(store)
+        restarted.coordinator.onAccess(true, credential, paired = true)
+        assertTrue(restarted.coordinator.ui.value.reporting)
+
+        harness.coordinator.onForeground()
+        advanceUntilIdle()
+        assertEquals("""{"state":"away"}""", harness.bodies().last())
+        assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
+        assertTrue(harness.coordinator.ui.value.reporting)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(4, harness.requests.size)
+    }
+
+    @Test
+    fun removingAnExpiredEnrollmentIsRememberedToo() = runTest {
+        val store = enrolledStore()
+        val harness = harness(store)
+        harness.coordinator.onAccess(true, null, paired = false, account = account, deviceExpired = true)
+        harness.coordinator.onReportingWithdrawn(credential)
+        assertFalse(harness.coordinator.ui.value.reporting)
+
+        val restarted = harness(store)
+        restarted.coordinator.onAccess(true, null, paired = false, account = account, deviceExpired = true)
+        assertFalse(restarted.coordinator.ui.value.reporting)
+        assertTrue(restarted.coordinator.ui.value.optedIn)
+        assertEquals(AlarmRepair.Expired, restarted.coordinator.ui.value.repair)
+        val fresh = AlarmReporterCredential(origin, "hdt1.synthetic-fresh", account)
+        restarted.coordinator.onAccess(true, fresh, paired = true, account = account)
+        assertTrue(restarted.coordinator.ui.value.reporting)
     }
 
     @Test
