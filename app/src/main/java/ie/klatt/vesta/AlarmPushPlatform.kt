@@ -185,13 +185,13 @@ class VestaMessagingService : FirebaseMessagingService() {
             // The token still belongs to an account that left this phone, so the alert is not for whoever uses it now.
             if (SharedAlarmPushPreferences(app).invalidationPending) return@onMainLooper
             val notification = message.notification
-            // hestia sends the text as data from hestia#474 on, and as a notification before it. Its collapse key
-            // names the kind of alert, so one about Auto mode does not replace one about activity at home.
+            // hestia sends the text as data from hestia#474 on, and as a notification before it. The kind keeps
+            // alerts apart (a fired alarm if hestia names none), so one about Auto mode does not replace one about activity at home.
             showAlarmNotification(
                 app,
                 notification?.title ?: message.data["title"],
                 notification?.body ?: message.data["body"],
-                message.collapseKey,
+                message.data["kind"] ?: "fired",
             )
             (app as? AlarmPushHost)?.alarmPush?.onMessageReceived()
         }

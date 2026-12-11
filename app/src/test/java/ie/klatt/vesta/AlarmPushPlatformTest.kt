@@ -115,9 +115,9 @@ class AlarmPushPlatformTest {
         val service = Robolectric.buildService(VestaMessagingService::class.java).create().get()
         val activity = "Alarm: activity at home"
         val idle = "Alarm: Auto mode cannot arm. There is no active presence device."
-        for ((key, body) in listOf("hestia-alarm" to activity, "hestia-alarm-auto-idle" to idle, "hestia-alarm" to activity)) {
+        for ((kind, body) in listOf("fired" to activity, "auto_idle" to idle, null to activity)) {
             service.onMessageReceived(RemoteMessage(Bundle().apply {
-                putString("collapse_key", key)
+                kind?.let { putString("kind", it) }
                 putString("title", "Hestia")
                 putString("body", body)
             }))
