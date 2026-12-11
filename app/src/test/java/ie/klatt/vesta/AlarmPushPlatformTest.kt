@@ -110,6 +110,26 @@ class AlarmPushPlatformTest {
     }
 
     @Test
+    fun dataOnlyPushesShowHestiasCopyAndOnlyTheSameKindIsReplaced() {
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val service = Robolectric.buildService(VestaMessagingService::class.java).create().get()
+        val activity = "Alarm: activity at home"
+        val idle = "Alarm: Auto mode cannot arm. There is no active presence device."
+        for ((key, body) in listOf("hestia-alarm" to activity, "hestia-alarm-auto-idle" to idle, "hestia-alarm" to activity)) {
+            service.onMessageReceived(RemoteMessage(Bundle().apply {
+                putString("collapse_key", key)
+                putString("title", "Hestia")
+                putString("body", body)
+            }))
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+        val posted = shadowOf(notifications).allNotifications
+        assertTrue(posted.all { it.extras.getString("android.title") == "Hestia" })
+        assertEquals(setOf(activity, idle), posted.map { it.extras.getString("android.text") }.toSet())
+        assertEquals(2, posted.size)
+    }
+
+    @Test
     fun anAlertForAnAccountThatLeftIsNotShown() {
         shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val service = Robolectric.buildService(VestaMessagingService::class.java).create().get()

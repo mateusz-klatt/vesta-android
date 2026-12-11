@@ -126,9 +126,9 @@ internal fun isAlarmNotificationLaunch(action: String?, extras: Set<String>): Bo
 
 /**
  * Shows hestia's generic alert. The copy comes from hestia; Vesta adds no sensor names. Without the
- * notification permission nothing is shown.
+ * notification permission nothing is shown. A later alert replaces only one with the same [tag].
  */
-internal fun showAlarmNotification(context: Context, title: String?, body: String?): Boolean {
+internal fun showAlarmNotification(context: Context, title: String?, body: String?, tag: String? = null): Boolean {
     if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
         PackageManager.PERMISSION_GRANTED
     ) {
@@ -151,7 +151,7 @@ internal fun showAlarmNotification(context: Context, title: String?, body: Strin
         .setContentIntent(tap)
         .build()
     return try {
-        NotificationManagerCompat.from(context).notify(AlarmNotificationId, notification)
+        NotificationManagerCompat.from(context).notify(tag, AlarmNotificationId, notification)
         true
     } catch (_: SecurityException) {
         false
@@ -185,7 +185,14 @@ class VestaMessagingService : FirebaseMessagingService() {
             // The token still belongs to an account that left this phone, so the alert is not for whoever uses it now.
             if (SharedAlarmPushPreferences(app).invalidationPending) return@onMainLooper
             val notification = message.notification
-            showAlarmNotification(app, notification?.title, notification?.body)
+            // hestia sends the text as data from hestia#474 on, and as a notification before it. Its collapse key
+            // names the kind of alert, so one about Auto mode does not replace one about activity at home.
+            showAlarmNotification(
+                app,
+                notification?.title ?: message.data["title"],
+                notification?.body ?: message.data["body"],
+                message.collapseKey,
+            )
             (app as? AlarmPushHost)?.alarmPush?.onMessageReceived()
         }
     }
