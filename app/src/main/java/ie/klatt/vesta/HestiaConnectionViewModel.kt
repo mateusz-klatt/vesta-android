@@ -166,6 +166,8 @@ internal class HestiaConnectionViewModel(
         currentAccess = { devicePairing?.alarmAccess() },
         events = api.alarmEvents,
         onDenied = { devicePairing?.refresh() },
+        // This phone may remove itself. Removed elsewhere, it learns that from its next report.
+        onDeviceRemoved = { if (devicePairing?.isPairedDevice(it) == true) alarmPresence?.onReportingWithdrawn() },
     )
 
     /** A notification tap asked for the alarm screen; it opens once the session's access allows it. */

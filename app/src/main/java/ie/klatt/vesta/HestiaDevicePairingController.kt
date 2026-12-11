@@ -130,6 +130,9 @@ internal class HestiaDevicePairingController(
         )
     }
 
+    /** hestia lists a device in alarm presence under the id of its token. */
+    fun isPairedDevice(tokenId: String): Boolean = binding?.ownedCredential?.tokenId == tokenId
+
     fun hasPairedDevice(): Boolean = binding?.ownedCredential != null
 
     /** The bound login, for the session-authorized alarm routes. */

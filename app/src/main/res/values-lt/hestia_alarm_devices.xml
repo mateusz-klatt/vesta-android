@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">Buvimo įrenginiai</string>
+    <string name="hestia_alarm_devices_empty">Kol kas joks įrenginys nepraneša apie buvimą.</string>
+    <string name="hestia_alarm_devices_not_reported">Dar nepranešta</string>
+    <string name="hestia_alarm_devices_last_seen">Paskutinį kartą matytas: %1$s</string>
+    <string name="hestia_alarm_devices_silent">Tyli</string>
+    <string name="hestia_alarm_devices_remove">Pašalinti</string>
+    <string name="hestia_alarm_devices_remove_title">Pašalinti šį įrenginį?</string>
+    <string name="hestia_alarm_devices_remove_confirm">Automatiniu režimu signalizacija gali iškart įsijungti. Kad įrenginys vėl praneštų apie buvimą, tai reikia vėl įjungti jame.</string>
+    <string name="hestia_alarm_devices_armed">Signalizacija dabar įjungta.</string>
+    <string name="hestia_alarm_devices_load_failed">Nepavyko įkelti buvimo įrenginių. Bandykite dar kartą.</string>
+    <string name="hestia_alarm_devices_remove_failed">Nepavyko pašalinti įrenginio. Bandykite dar kartą.</string>
+    <string name="hestia_alarm_devices_unsupported">Jūsų serveris to dar nepalaiko.</string>
+    <string name="hestia_alarm_devices_forbidden">Neturite prieigos prie buvimo įrenginių.</string>
+    <string name="hestia_alarm_devices_rate_limited">Per daug užklausų. Bandykite vėliau.</string>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">Viðverutæki</string>
+    <string name="hestia_alarm_devices_empty">Engin tæki tilkynna viðveru enn.</string>
+    <string name="hestia_alarm_devices_not_reported">Ekkert tilkynnt enn</string>
+    <string name="hestia_alarm_devices_last_seen">Sást síðast: %1$s</string>
+    <string name="hestia_alarm_devices_silent">Þögult</string>
+    <string name="hestia_alarm_devices_remove">Fjarlægja</string>
+    <string name="hestia_alarm_devices_remove_title">Fjarlægja þetta tæki?</string>
+    <string name="hestia_alarm_devices_remove_confirm">Í sjálfvirkri stillingu getur viðvörunarkerfið orðið virkt strax. Til að tilkynna viðveru aftur þarf að kveikja á því á ný í tækinu.</string>
+    <string name="hestia_alarm_devices_armed">Viðvörunarkerfið er nú virkt.</string>
+    <string name="hestia_alarm_devices_load_failed">Ekki tókst að hlaða viðverutækjum. Reyndu aftur.</string>
+    <string name="hestia_alarm_devices_remove_failed">Ekki tókst að fjarlægja tækið. Reyndu aftur.</string>
+    <string name="hestia_alarm_devices_unsupported">Netþjónninn þinn styður þetta ekki enn.</string>
+    <string name="hestia_alarm_devices_forbidden">Þú hefur ekki aðgang að viðverutækjum.</string>
+    <string name="hestia_alarm_devices_rate_limited">Of margar beiðnir. Reyndu aftur síðar.</string>
+</resources>

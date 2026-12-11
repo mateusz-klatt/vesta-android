@@ -116,7 +116,9 @@ class AlarmPresenceEdgesTest {
 
         val outcomes = mapOf(
             200 to AlarmReportResult.Rejected,
-            401 to AlarmReportResult.Rejected,
+            400 to AlarmReportResult.Rejected,
+            401 to AlarmReportResult.Refused,
+            403 to AlarmReportResult.Refused,
             410 to AlarmReportResult.Unavailable,
             429 to AlarmReportResult.Retry,
         )

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">Urządzenia zgłaszające obecność</string>
+    <string name="hestia_alarm_devices_empty">Żadne urządzenie nie zgłasza jeszcze obecności.</string>
+    <string name="hestia_alarm_devices_not_reported">Jeszcze bez zgłoszeń</string>
+    <string name="hestia_alarm_devices_last_seen">Ostatnie zgłoszenie: %1$s</string>
+    <string name="hestia_alarm_devices_silent">Milczy</string>
+    <string name="hestia_alarm_devices_remove">Usuń</string>
+    <string name="hestia_alarm_devices_remove_title">Usunąć to urządzenie?</string>
+    <string name="hestia_alarm_devices_remove_confirm">W trybie automatycznym alarm może od razu się uzbroić. Aby urządzenie znów zgłaszało obecność, trzeba będzie ponownie włączyć na nim zgłaszanie.</string>
+    <string name="hestia_alarm_devices_armed">Alarm jest teraz uzbrojony.</string>
+    <string name="hestia_alarm_devices_load_failed">Nie udało się wczytać urządzeń. Spróbuj ponownie.</string>
+    <string name="hestia_alarm_devices_remove_failed">Nie udało się usunąć urządzenia. Spróbuj ponownie.</string>
+    <string name="hestia_alarm_devices_unsupported">Twój serwer jeszcze tego nie obsługuje.</string>
+    <string name="hestia_alarm_devices_forbidden">Nie masz dostępu do urządzeń zgłaszających obecność.</string>
+    <string name="hestia_alarm_devices_rate_limited">Zbyt wiele prób. Spróbuj ponownie później.</string>
+</resources>

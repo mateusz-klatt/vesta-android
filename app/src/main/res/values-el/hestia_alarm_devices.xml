@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">Συσκευές παρουσίας</string>
+    <string name="hestia_alarm_devices_empty">Καμία συσκευή δεν αναφέρει ακόμη παρουσία.</string>
+    <string name="hestia_alarm_devices_not_reported">Δεν έχει αναφερθεί ακόμη</string>
+    <string name="hestia_alarm_devices_last_seen">Τελευταία εμφάνιση: %1$s</string>
+    <string name="hestia_alarm_devices_silent">Σιωπηλή</string>
+    <string name="hestia_alarm_devices_remove">Αφαίρεση</string>
+    <string name="hestia_alarm_devices_remove_title">Αφαίρεση αυτής της συσκευής;</string>
+    <string name="hestia_alarm_devices_remove_confirm">Στην αυτόματη λειτουργία, ο συναγερμός μπορεί να οπλιστεί αμέσως. Για να αναφέρει ξανά παρουσία, η επιλογή πρέπει να ενεργοποιηθεί ξανά στη συσκευή.</string>
+    <string name="hestia_alarm_devices_armed">Ο συναγερμός είναι τώρα οπλισμένος.</string>
+    <string name="hestia_alarm_devices_load_failed">Δεν ήταν δυνατή η φόρτωση των συσκευών παρουσίας. Δοκιμάστε ξανά.</string>
+    <string name="hestia_alarm_devices_remove_failed">Δεν ήταν δυνατή η αφαίρεση της συσκευής. Δοκιμάστε ξανά.</string>
+    <string name="hestia_alarm_devices_unsupported">Ο διακομιστής σας δεν το υποστηρίζει ακόμη.</string>
+    <string name="hestia_alarm_devices_forbidden">Δεν έχετε πρόσβαση στις συσκευές παρουσίας.</string>
+    <string name="hestia_alarm_devices_rate_limited">Πάρα πολλά αιτήματα. Δοκιμάστε ξανά αργότερα.</string>
+</resources>

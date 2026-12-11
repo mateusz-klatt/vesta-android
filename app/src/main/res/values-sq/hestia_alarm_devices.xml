@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">Pajisjet e pranisë</string>
+    <string name="hestia_alarm_devices_empty">Asnjë pajisje nuk njofton ende praninë.</string>
+    <string name="hestia_alarm_devices_not_reported">Ende pa njoftim</string>
+    <string name="hestia_alarm_devices_last_seen">Parë së fundi: %1$s</string>
+    <string name="hestia_alarm_devices_silent">E heshtur</string>
+    <string name="hestia_alarm_devices_remove">Hiq</string>
+    <string name="hestia_alarm_devices_remove_title">Të hiqet kjo pajisje?</string>
+    <string name="hestia_alarm_devices_remove_confirm">Në modalitetin automatik, alarmi mund të aktivizohet menjëherë. Që pajisja të njoftojë sërish praninë, kjo duhet aktivizuar përsëri në të.</string>
+    <string name="hestia_alarm_devices_armed">Alarmi tani është aktiv.</string>
+    <string name="hestia_alarm_devices_load_failed">Pajisjet e pranisë nuk u ngarkuan. Provo përsëri.</string>
+    <string name="hestia_alarm_devices_remove_failed">Pajisja nuk u hoq. Provo përsëri.</string>
+    <string name="hestia_alarm_devices_unsupported">Serveri yt nuk e mbështet ende këtë.</string>
+    <string name="hestia_alarm_devices_forbidden">Nuk ke qasje te pajisjet e pranisë.</string>
+    <string name="hestia_alarm_devices_rate_limited">Shumë kërkesa. Provo sërish më vonë.</string>
+</resources>

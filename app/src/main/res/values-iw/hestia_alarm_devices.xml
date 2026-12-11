@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">מכשירי נוכחות</string>
+    <string name="hestia_alarm_devices_empty">אף מכשיר עדיין לא מדווח על נוכחות.</string>
+    <string name="hestia_alarm_devices_not_reported">עדיין לא דיווח</string>
+    <string name="hestia_alarm_devices_last_seen">נראה לאחרונה: %1$s</string>
+    <string name="hestia_alarm_devices_silent">שקט</string>
+    <string name="hestia_alarm_devices_remove">הסרה</string>
+    <string name="hestia_alarm_devices_remove_title">להסיר את המכשיר הזה?</string>
+    <string name="hestia_alarm_devices_remove_confirm">במצב אוטומטי האזעקה עשויה להידרך מייד. כדי שהמכשיר ידווח שוב על נוכחות, יש להפעיל זאת בו מחדש.</string>
+    <string name="hestia_alarm_devices_armed">האזעקה דרוכה כעת.</string>
+    <string name="hestia_alarm_devices_load_failed">לא ניתן היה לטעון את מכשירי הנוכחות. נסו שוב.</string>
+    <string name="hestia_alarm_devices_remove_failed">לא ניתן היה להסיר את המכשיר. נסו שוב.</string>
+    <string name="hestia_alarm_devices_unsupported">השרת שלך עדיין לא תומך בזה.</string>
+    <string name="hestia_alarm_devices_forbidden">אין לך גישה למכשירי הנוכחות.</string>
+    <string name="hestia_alarm_devices_rate_limited">יותר מדי בקשות. כדאי לנסות שוב מאוחר יותר.</string>
+</resources>

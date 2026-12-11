@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">Aanwezigheidsapparaten</string>
+    <string name="hestia_alarm_devices_empty">Nog geen apparaat meldt aanwezigheid.</string>
+    <string name="hestia_alarm_devices_not_reported">Nog niet gemeld</string>
+    <string name="hestia_alarm_devices_last_seen">Laatst gezien: %1$s</string>
+    <string name="hestia_alarm_devices_silent">Stil</string>
+    <string name="hestia_alarm_devices_remove">Verwijderen</string>
+    <string name="hestia_alarm_devices_remove_title">Dit apparaat verwijderen?</string>
+    <string name="hestia_alarm_devices_remove_confirm">In de automatische modus kan het alarm direct worden ingeschakeld. Om weer aanwezigheid te melden, moet dit op het apparaat opnieuw worden aangezet.</string>
+    <string name="hestia_alarm_devices_armed">Het alarm is nu ingeschakeld.</string>
+    <string name="hestia_alarm_devices_load_failed">De aanwezigheidsapparaten konden niet worden geladen. Probeer het opnieuw.</string>
+    <string name="hestia_alarm_devices_remove_failed">Het apparaat kon niet worden verwijderd. Probeer het opnieuw.</string>
+    <string name="hestia_alarm_devices_unsupported">Je server ondersteunt dit nog niet.</string>
+    <string name="hestia_alarm_devices_forbidden">Je hebt geen toegang tot aanwezigheidsapparaten.</string>
+    <string name="hestia_alarm_devices_rate_limited">Te veel verzoeken. Probeer het later opnieuw.</string>
+</resources>

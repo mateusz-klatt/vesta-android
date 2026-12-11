@@ -146,7 +146,11 @@ internal fun interface AlarmLocator {
     suspend fun current(): AlarmHome?
 }
 
-internal enum class AlarmReportResult { Recorded, Degraded, Unavailable, Rejected, DeviceExpired, Retry, Skipped }
+/**
+ * [Refused] is a 401 or 403 that is not an expiry: hestia no longer takes reports from this token, because a manager
+ * removed the device from alarm presence or the token was revoked.
+ */
+internal enum class AlarmReportResult { Recorded, Degraded, Unavailable, Rejected, Refused, DeviceExpired, Retry, Skipped }
 
 internal fun interface AlarmPresenceReporter {
     suspend fun report(
@@ -209,6 +213,8 @@ internal class AlarmPresenceCoordinator(
     private var locationReady = false
     private var credential: AlarmReporterCredential? = null
     private var expiredCredential: AlarmReporterCredential? = null
+    /** The token hestia last refused a report from. Until another replaces it, this device counts as unable to report. */
+    private var refusedCredential: AlarmReporterCredential? = null
     private var deviceExpired = false
     private var reportGeneration = 0L
     private var homeGeneration = 0L
@@ -276,9 +282,10 @@ internal class AlarmPresenceCoordinator(
         }
         val couldSend = accessKnown && canSend()
         accessKnown = true
+        if (credential != null && credential != refusedCredential) refusedCredential = null
         this.allowed = allowed
         this.deviceExpired = deviceExpired || (credential != null && credential == expiredCredential)
-        this.credential = credential.takeUnless { this.deviceExpired }
+        this.credential = credential.takeUnless { this.deviceExpired || it == refusedCredential }
         this.paired = paired
         // The app can resolve access without Settings ever opening, while an earlier process's geofence
         // is still live, so the location grant is read here rather than only on the Settings screen.
@@ -513,7 +520,9 @@ internal class AlarmPresenceCoordinator(
         }
     }
 
-    private fun awaitingAccess(): Boolean = !deviceExpired && credential == null && (!accessKnown || visible())
+    /** A refused token is not worth a retry: only pairing again brings another. */
+    private fun awaitingAccess(): Boolean =
+        !deviceExpired && refusedCredential == null && credential == null && (!accessKnown || visible())
 
     private fun deliverPendingIfNowSendable(couldSend: Boolean) {
         if (!couldSend && canSend() && currentPlace() != null) scheduler.deliverSoon()
@@ -535,7 +544,8 @@ internal class AlarmPresenceCoordinator(
         // A token for another account on this phone never reports for this one's home.
         val owner = currentEnrollment().account
         if (accessKnown || !currentEnrollment().reporting || owner == null || stored.account != owner) return true
-        if (stored == expiredCredential) return true
+        if (stored == expiredCredential || stored == refusedCredential) return true
+        refusedCredential = null
         allowed = true
         paired = true
         deviceExpired = false
@@ -661,6 +671,10 @@ internal class AlarmPresenceCoordinator(
                     onCredentialExpired()
                     return true
                 }
+                AlarmReportResult.Refused -> {
+                    refuse(current)
+                    return true
+                }
                 AlarmReportResult.Unavailable -> {
                     serverAbsent = true
                     stopReports(currentCoroutineContext()[Job])
@@ -674,6 +688,19 @@ internal class AlarmPresenceCoordinator(
                 }
             }
         }
+    }
+
+    /** A manager removed this device from alarm presence, so hestia takes no more reports from its token. */
+    fun onReportingWithdrawn() {
+        supersedeReport()
+        credential?.let(::refuse)
+    }
+
+    /** Without a usable token Settings asks to pair again, as for one issued without presence.report. */
+    private fun refuse(bearer: AlarmReporterCredential) {
+        refusedCredential = bearer
+        credential = null
+        publish()
     }
 
     private fun stopReports(keep: Job? = null) {

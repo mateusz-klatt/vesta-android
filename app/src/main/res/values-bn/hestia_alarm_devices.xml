@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">উপস্থিতি জানানো ডিভাইস</string>
+    <string name="hestia_alarm_devices_empty">এখনো কোনো ডিভাইস উপস্থিতি জানাচ্ছে না।</string>
+    <string name="hestia_alarm_devices_not_reported">এখনো জানানো হয়নি</string>
+    <string name="hestia_alarm_devices_last_seen">শেষ দেখা গেছে: %1$s</string>
+    <string name="hestia_alarm_devices_silent">নীরব</string>
+    <string name="hestia_alarm_devices_remove">সরান</string>
+    <string name="hestia_alarm_devices_remove_title">এই ডিভাইসটি সরাবেন?</string>
+    <string name="hestia_alarm_devices_remove_confirm">স্বয়ংক্রিয় মোডে অ্যালার্ম সঙ্গে সঙ্গে সক্রিয় হতে পারে। আবার উপস্থিতি জানাতে হলে ডিভাইসে এটি আবার চালু করতে হবে।</string>
+    <string name="hestia_alarm_devices_armed">অ্যালার্ম এখন সক্রিয় আছে।</string>
+    <string name="hestia_alarm_devices_load_failed">উপস্থিতি জানানো ডিভাইস লোড করা যায়নি। আবার চেষ্টা করুন।</string>
+    <string name="hestia_alarm_devices_remove_failed">ডিভাইসটি সরানো যায়নি। আবার চেষ্টা করুন।</string>
+    <string name="hestia_alarm_devices_unsupported">আপনার সার্ভারে এটি এখনো সমর্থিত নয়।</string>
+    <string name="hestia_alarm_devices_forbidden">উপস্থিতি জানানো ডিভাইসে আপনার প্রবেশাধিকার নেই।</string>
+    <string name="hestia_alarm_devices_rate_limited">অনেক বেশি অনুরোধ। পরে আবার চেষ্টা করুন।</string>
+</resources>

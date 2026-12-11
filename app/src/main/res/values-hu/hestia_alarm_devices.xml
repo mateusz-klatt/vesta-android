@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">Jelenléti eszközök</string>
+    <string name="hestia_alarm_devices_empty">Még egyetlen eszköz sem jelent jelenlétet.</string>
+    <string name="hestia_alarm_devices_not_reported">Még nem jelentett</string>
+    <string name="hestia_alarm_devices_last_seen">Utoljára látva: %1$s</string>
+    <string name="hestia_alarm_devices_silent">Néma</string>
+    <string name="hestia_alarm_devices_remove">Eltávolítás</string>
+    <string name="hestia_alarm_devices_remove_title">Eltávolítod ezt az eszközt?</string>
+    <string name="hestia_alarm_devices_remove_confirm">Automatikus módban a riasztó azonnal élesedhet. Ahhoz, hogy az eszköz újra jelentse a jelenlétet, ezt újra be kell kapcsolni rajta.</string>
+    <string name="hestia_alarm_devices_armed">A riasztó most élesítve van.</string>
+    <string name="hestia_alarm_devices_load_failed">Nem sikerült betölteni a jelenléti eszközöket. Próbáld újra.</string>
+    <string name="hestia_alarm_devices_remove_failed">Nem sikerült eltávolítani az eszközt. Próbáld újra.</string>
+    <string name="hestia_alarm_devices_unsupported">A szervered ezt még nem támogatja.</string>
+    <string name="hestia_alarm_devices_forbidden">Nincs hozzáférésed a jelenléti eszközökhöz.</string>
+    <string name="hestia_alarm_devices_rate_limited">Túl sok kérés. Próbáld újra később.</string>
+</resources>

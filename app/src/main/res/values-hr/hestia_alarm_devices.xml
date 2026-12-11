@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">Uređaji za prisutnost</string>
+    <string name="hestia_alarm_devices_empty">Nijedan uređaj još ne javlja prisutnost.</string>
+    <string name="hestia_alarm_devices_not_reported">Još nije javljeno</string>
+    <string name="hestia_alarm_devices_last_seen">Zadnji put viđen: %1$s</string>
+    <string name="hestia_alarm_devices_silent">Tih</string>
+    <string name="hestia_alarm_devices_remove">Ukloni</string>
+    <string name="hestia_alarm_devices_remove_title">Ukloniti ovaj uređaj?</string>
+    <string name="hestia_alarm_devices_remove_confirm">U automatskom načinu rada alarm se može odmah uključiti. Da bi uređaj ponovno javljao prisutnost, to se na njemu mora ponovno uključiti.</string>
+    <string name="hestia_alarm_devices_armed">Alarm je sada uključen.</string>
+    <string name="hestia_alarm_devices_load_failed">Nije moguće učitati uređaje za prisutnost. Pokušajte ponovno.</string>
+    <string name="hestia_alarm_devices_remove_failed">Nije moguće ukloniti uređaj. Pokušajte ponovno.</string>
+    <string name="hestia_alarm_devices_unsupported">Vaš poslužitelj to još ne podržava.</string>
+    <string name="hestia_alarm_devices_forbidden">Nemate pristup uređajima za prisutnost.</string>
+    <string name="hestia_alarm_devices_rate_limited">Previše zahtjeva. Pokušajte ponovno kasnije.</string>
+</resources>

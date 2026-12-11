@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">Vifaa vya uwepo</string>
+    <string name="hestia_alarm_devices_empty">Bado hakuna kifaa kinachoripoti uwepo.</string>
+    <string name="hestia_alarm_devices_not_reported">Bado hakijaripoti</string>
+    <string name="hestia_alarm_devices_last_seen">Kilionekana mara ya mwisho: %1$s</string>
+    <string name="hestia_alarm_devices_silent">Kimya</string>
+    <string name="hestia_alarm_devices_remove">Ondoa</string>
+    <string name="hestia_alarm_devices_remove_title">Uondoe kifaa hiki?</string>
+    <string name="hestia_alarm_devices_remove_confirm">Katika hali ya kiotomatiki, kengele inaweza kuwashwa mara moja. Ili kuripoti uwepo tena, ni lazima kipengele hiki kiwashwe tena kwenye kifaa.</string>
+    <string name="hestia_alarm_devices_armed">Kengele sasa imewashwa.</string>
+    <string name="hestia_alarm_devices_load_failed">Imeshindikana kupakia vifaa vya uwepo. Jaribu tena.</string>
+    <string name="hestia_alarm_devices_remove_failed">Imeshindikana kuondoa kifaa. Jaribu tena.</string>
+    <string name="hestia_alarm_devices_unsupported">Seva yako bado haitumii kipengele hiki.</string>
+    <string name="hestia_alarm_devices_forbidden">Huna ruhusa ya kufikia vifaa vya uwepo.</string>
+    <string name="hestia_alarm_devices_rate_limited">Maombi mengi mno. Jaribu tena baadaye.</string>
+</resources>

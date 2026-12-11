@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">Zariadenia hlásiace prítomnosť</string>
+    <string name="hestia_alarm_devices_empty">Prítomnosť zatiaľ nehlási žiadne zariadenie.</string>
+    <string name="hestia_alarm_devices_not_reported">Zatiaľ bez hlásenia</string>
+    <string name="hestia_alarm_devices_last_seen">Naposledy videné: %1$s</string>
+    <string name="hestia_alarm_devices_silent">Mlčí</string>
+    <string name="hestia_alarm_devices_remove">Odobrať</string>
+    <string name="hestia_alarm_devices_remove_title">Odobrať toto zariadenie?</string>
+    <string name="hestia_alarm_devices_remove_confirm">V automatickom režime sa alarm môže ihneď zapnúť. Aby zariadenie znova hlásilo prítomnosť, treba na ňom hlásenie znova zapnúť.</string>
+    <string name="hestia_alarm_devices_armed">Alarm je teraz zapnutý.</string>
+    <string name="hestia_alarm_devices_load_failed">Zariadenia sa nepodarilo načítať. Skúste to znova.</string>
+    <string name="hestia_alarm_devices_remove_failed">Zariadenie sa nepodarilo odobrať. Skúste to znova.</string>
+    <string name="hestia_alarm_devices_unsupported">Váš server to zatiaľ nepodporuje.</string>
+    <string name="hestia_alarm_devices_forbidden">Nemáte prístup k zariadeniam hlásiacim prítomnosť.</string>
+    <string name="hestia_alarm_devices_rate_limited">Príliš veľa požiadaviek. Skúste to neskôr.</string>
+</resources>

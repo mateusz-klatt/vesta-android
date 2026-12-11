@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">أجهزة الحضور</string>
+    <string name="hestia_alarm_devices_empty">لا يوجد جهاز يبلّغ عن الحضور بعد.</string>
+    <string name="hestia_alarm_devices_not_reported">لم يبلّغ بعد</string>
+    <string name="hestia_alarm_devices_last_seen">آخر ظهور: %1$s</string>
+    <string name="hestia_alarm_devices_silent">صامت</string>
+    <string name="hestia_alarm_devices_remove">إزالة</string>
+    <string name="hestia_alarm_devices_remove_title">هل تريد إزالة هذا الجهاز؟</string>
+    <string name="hestia_alarm_devices_remove_confirm">في الوضع التلقائي، قد يُفعَّل الإنذار فورًا. ليبلّغ الجهاز عن الحضور مجددًا، يجب تفعيل ذلك عليه من جديد.</string>
+    <string name="hestia_alarm_devices_armed">الإنذار مُفعَّل الآن.</string>
+    <string name="hestia_alarm_devices_load_failed">تعذّر تحميل أجهزة الحضور. حاول مرة أخرى.</string>
+    <string name="hestia_alarm_devices_remove_failed">تعذّرت إزالة الجهاز. حاول مرة أخرى.</string>
+    <string name="hestia_alarm_devices_unsupported">خادمك لا يدعم هذا بعد.</string>
+    <string name="hestia_alarm_devices_forbidden">لا يمكنك الوصول إلى أجهزة الحضور.</string>
+    <string name="hestia_alarm_devices_rate_limited">طلبات كثيرة جدًا. حاول مجددًا لاحقًا.</string>
+</resources>

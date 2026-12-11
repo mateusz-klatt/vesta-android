@@ -89,9 +89,10 @@ internal class HestiaAlarmPresenceApi(
             401 -> if (response.deviceDenialCode() == HestiaDeviceTokenExpired) {
                 AlarmReportResult.DeviceExpired
             } else {
-                AlarmReportResult.Rejected
+                AlarmReportResult.Refused
             }
-            400, 403 -> AlarmReportResult.Rejected
+            403 -> AlarmReportResult.Refused
+            400 -> AlarmReportResult.Rejected
             else -> AlarmReportResult.Retry
         }
     }

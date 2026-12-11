@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">Dispositivos de presencia</string>
+    <string name="hestia_alarm_devices_empty">Ningún dispositivo informa de la presencia todavía.</string>
+    <string name="hestia_alarm_devices_not_reported">Aún sin informar</string>
+    <string name="hestia_alarm_devices_last_seen">Visto por última vez: %1$s</string>
+    <string name="hestia_alarm_devices_silent">Silencioso</string>
+    <string name="hestia_alarm_devices_remove">Quitar</string>
+    <string name="hestia_alarm_devices_remove_title">¿Quitar este dispositivo?</string>
+    <string name="hestia_alarm_devices_remove_confirm">En modo automático, la alarma puede armarse de inmediato. Para volver a informar de la presencia, habrá que activarlo de nuevo en el dispositivo.</string>
+    <string name="hestia_alarm_devices_armed">La alarma está armada ahora.</string>
+    <string name="hestia_alarm_devices_load_failed">No se pudieron cargar los dispositivos de presencia. Inténtalo de nuevo.</string>
+    <string name="hestia_alarm_devices_remove_failed">No se pudo quitar el dispositivo. Inténtalo de nuevo.</string>
+    <string name="hestia_alarm_devices_unsupported">Tu servidor aún no admite esto.</string>
+    <string name="hestia_alarm_devices_forbidden">No tienes acceso a los dispositivos de presencia.</string>
+    <string name="hestia_alarm_devices_rate_limited">Demasiadas solicitudes. Inténtalo más tarde.</string>
+</resources>

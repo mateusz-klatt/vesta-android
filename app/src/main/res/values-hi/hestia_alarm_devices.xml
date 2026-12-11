@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">मौजूदगी बताने वाले डिवाइस</string>
+    <string name="hestia_alarm_devices_empty">अभी कोई डिवाइस मौजूदगी नहीं बता रहा है।</string>
+    <string name="hestia_alarm_devices_not_reported">अभी तक रिपोर्ट नहीं किया</string>
+    <string name="hestia_alarm_devices_last_seen">पिछली बार देखा गया: %1$s</string>
+    <string name="hestia_alarm_devices_silent">निष्क्रिय</string>
+    <string name="hestia_alarm_devices_remove">हटाएँ</string>
+    <string name="hestia_alarm_devices_remove_title">यह डिवाइस हटाएँ?</string>
+    <string name="hestia_alarm_devices_remove_confirm">स्वचालित मोड में अलार्म तुरंत सक्रिय हो सकता है। दोबारा मौजूदगी बताने के लिए, डिवाइस पर इसे फिर से चालू करना होगा।</string>
+    <string name="hestia_alarm_devices_armed">अलार्म अब सक्रिय है।</string>
+    <string name="hestia_alarm_devices_load_failed">मौजूदगी बताने वाले डिवाइस लोड नहीं हो सके। फिर से कोशिश करें।</string>
+    <string name="hestia_alarm_devices_remove_failed">डिवाइस हटाया नहीं जा सका। फिर से कोशिश करें।</string>
+    <string name="hestia_alarm_devices_unsupported">आपका सर्वर अभी इसे सपोर्ट नहीं करता।</string>
+    <string name="hestia_alarm_devices_forbidden">आपको मौजूदगी बताने वाले डिवाइस का एक्सेस नहीं है।</string>
+    <string name="hestia_alarm_devices_rate_limited">बहुत ज़्यादा अनुरोध। बाद में फिर कोशिश करें।</string>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">Thiết bị báo có mặt</string>
+    <string name="hestia_alarm_devices_empty">Chưa có thiết bị nào báo có mặt.</string>
+    <string name="hestia_alarm_devices_not_reported">Chưa báo lần nào</string>
+    <string name="hestia_alarm_devices_last_seen">Lần cuối thấy: %1$s</string>
+    <string name="hestia_alarm_devices_silent">Im lặng</string>
+    <string name="hestia_alarm_devices_remove">Xóa</string>
+    <string name="hestia_alarm_devices_remove_title">Xóa thiết bị này?</string>
+    <string name="hestia_alarm_devices_remove_confirm">Ở chế độ tự động, báo động có thể bật ngay. Để báo có mặt trở lại, cần bật lại tính năng này trên thiết bị.</string>
+    <string name="hestia_alarm_devices_armed">Báo động hiện đang bật.</string>
+    <string name="hestia_alarm_devices_load_failed">Không thể tải các thiết bị báo có mặt. Hãy thử lại.</string>
+    <string name="hestia_alarm_devices_remove_failed">Không thể xóa thiết bị. Hãy thử lại.</string>
+    <string name="hestia_alarm_devices_unsupported">Máy chủ của bạn chưa hỗ trợ tính năng này.</string>
+    <string name="hestia_alarm_devices_forbidden">Bạn không có quyền truy cập các thiết bị báo có mặt.</string>
+    <string name="hestia_alarm_devices_rate_limited">Quá nhiều yêu cầu. Hãy thử lại sau.</string>
+</resources>

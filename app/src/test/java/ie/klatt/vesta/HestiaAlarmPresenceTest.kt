@@ -285,6 +285,59 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
+    fun aTokenHestiaRefusesAsksToPairAgainUntilAnotherReplacesIt() = runTest {
+        val rotated = AlarmReporterCredential(origin, "hdt1.synthetic-rotated", account)
+        for (status in listOf(401, 403)) {
+            val harness = harness()
+            harness.arm()
+            harness.coordinator.onPlace(AlarmPlace.Away)
+            harness.statuses.add(status)
+            assertTrue(harness.coordinator.refreshFromWorker())
+            assertEquals(AlarmRepair.PairAgain, harness.coordinator.ui.value.repair)
+            assertTrue(harness.coordinator.reportingIntent)
+
+            // The same token is not tried again, and no worker keeps retrying it.
+            harness.coordinator.onAccess(true, credential, paired = true)
+            harness.coordinator.onForeground()
+            assertTrue(harness.coordinator.refreshFromWorker())
+            assertEquals(1, harness.requests.size)
+            assertEquals(AlarmRepair.PairAgain, harness.coordinator.ui.value.repair)
+
+            harness.coordinator.onAccess(true, rotated, paired = true)
+            assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
+            assertTrue(harness.coordinator.refreshFromWorker())
+            assertEquals(rotated.token, harness.requests.last().bearerToken)
+        }
+    }
+
+    @Test
+    fun aRefusedStoredTokenIsNotTriedAgainInTheBackground() = runTest {
+        var stored = credential
+        val harness = harness(enrolledStore(AlarmPlace.Away), headless = { stored })
+        harness.statuses.add(403)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(1, harness.requests.size)
+        stored = AlarmReporterCredential(origin, "hdt1.synthetic-rotated", account)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(stored.token, harness.requests.last().bearerToken)
+    }
+
+    @Test
+    fun removingThisPhonesEnrollmentStopsClaimingThatItReports() = runTest {
+        val harness = harness()
+        harness.arm()
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
+        harness.coordinator.onReportingWithdrawn()
+        harness.coordinator.onReportingWithdrawn()
+        assertEquals(AlarmRepair.PairAgain, harness.coordinator.ui.value.repair)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        harness.coordinator.onForeground()
+        assertTrue(harness.requests.isEmpty())
+    }
+
+    @Test
     fun aLostSessionKeepsTheGeofenceAndReportsWithTheDeviceToken() = runTest {
         val harness = harness(enrolledStore(), headless = { credential })
         harness.coordinator.onAccess(true, credential, paired = true, account = account)

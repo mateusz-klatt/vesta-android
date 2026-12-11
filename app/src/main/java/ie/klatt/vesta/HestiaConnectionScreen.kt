@@ -81,6 +81,7 @@ internal fun HestiaConnectionScreen(
     val budgetTransactions by viewModel.budget.transactions.ui.collectAsState()
     val budgetCategory by viewModel.budget.categoryTransactions.ui.collectAsState()
     val alarm by viewModel.alarm.ui.collectAsState()
+    val alarmDevices by viewModel.alarm.devices.ui.collectAsState()
     LaunchedEffect(pairing) {
         bindObservedPairing(viewModel.receiptInbox, viewModel.budget)
     }
@@ -102,6 +103,13 @@ internal fun HestiaConnectionScreen(
         alarm?.takeIf { pairing?.canViewAlarm == true }?.let { screen ->
             LaunchedEffect(lifecycle, viewModel.alarm) {
                 lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.alarm.watch() }
+            }
+            alarmDevices?.let { devices ->
+                HestiaAlarmDevicesScreen(
+                    devices,
+                    remember(viewModel.alarm) { HestiaAlarmDevicesActions.of(viewModel.alarm.devices) },
+                )
+                return
             }
             HestiaAlarmScreen(screen, remember(viewModel.alarm) { HestiaAlarmActions.of(viewModel.alarm) })
             return

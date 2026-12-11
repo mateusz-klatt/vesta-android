@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">Peranti kehadiran</string>
+    <string name="hestia_alarm_devices_empty">Belum ada peranti yang melaporkan kehadiran.</string>
+    <string name="hestia_alarm_devices_not_reported">Belum dilaporkan</string>
+    <string name="hestia_alarm_devices_last_seen">Kali terakhir dilihat: %1$s</string>
+    <string name="hestia_alarm_devices_silent">Senyap</string>
+    <string name="hestia_alarm_devices_remove">Alih keluar</string>
+    <string name="hestia_alarm_devices_remove_title">Alih keluar peranti ini?</string>
+    <string name="hestia_alarm_devices_remove_confirm">Dalam mod automatik, penggera mungkin diaktifkan serta-merta. Untuk melaporkan kehadiran semula, ciri ini mesti dihidupkan semula pada peranti itu.</string>
+    <string name="hestia_alarm_devices_armed">Penggera kini diaktifkan.</string>
+    <string name="hestia_alarm_devices_load_failed">Tidak dapat memuatkan peranti kehadiran. Cuba lagi.</string>
+    <string name="hestia_alarm_devices_remove_failed">Tidak dapat mengalih keluar peranti. Cuba lagi.</string>
+    <string name="hestia_alarm_devices_unsupported">Pelayan anda belum menyokong ciri ini.</string>
+    <string name="hestia_alarm_devices_forbidden">Anda tidak mempunyai akses kepada peranti kehadiran.</string>
+    <string name="hestia_alarm_devices_rate_limited">Terlalu banyak permintaan. Cuba lagi kemudian.</string>
+</resources>

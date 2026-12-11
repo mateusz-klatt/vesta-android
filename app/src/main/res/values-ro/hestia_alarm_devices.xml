@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">Dispozitive de prezență</string>
+    <string name="hestia_alarm_devices_empty">Niciun dispozitiv nu raportează încă prezența.</string>
+    <string name="hestia_alarm_devices_not_reported">Încă neraportat</string>
+    <string name="hestia_alarm_devices_last_seen">Văzut ultima dată: %1$s</string>
+    <string name="hestia_alarm_devices_silent">Silențios</string>
+    <string name="hestia_alarm_devices_remove">Elimină</string>
+    <string name="hestia_alarm_devices_remove_title">Elimini acest dispozitiv?</string>
+    <string name="hestia_alarm_devices_remove_confirm">În modul automat, alarma se poate arma imediat. Pentru a raporta din nou prezența, opțiunea trebuie activată din nou pe dispozitiv.</string>
+    <string name="hestia_alarm_devices_armed">Alarma este acum armată.</string>
+    <string name="hestia_alarm_devices_load_failed">Dispozitivele de prezență nu au putut fi încărcate. Încearcă din nou.</string>
+    <string name="hestia_alarm_devices_remove_failed">Dispozitivul nu a putut fi eliminat. Încearcă din nou.</string>
+    <string name="hestia_alarm_devices_unsupported">Serverul tău nu acceptă încă această funcție.</string>
+    <string name="hestia_alarm_devices_forbidden">Nu ai acces la dispozitivele de prezență.</string>
+    <string name="hestia_alarm_devices_rate_limited">Prea multe solicitări. Încearcă mai târziu.</string>
+</resources>

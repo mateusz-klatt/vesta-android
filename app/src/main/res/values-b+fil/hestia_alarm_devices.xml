@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">Mga device ng presensya</string>
+    <string name="hestia_alarm_devices_empty">Wala pang device na nag-uulat ng presensya.</string>
+    <string name="hestia_alarm_devices_not_reported">Hindi pa nag-uulat</string>
+    <string name="hestia_alarm_devices_last_seen">Huling nakita: %1$s</string>
+    <string name="hestia_alarm_devices_silent">Tahimik</string>
+    <string name="hestia_alarm_devices_remove">Alisin</string>
+    <string name="hestia_alarm_devices_remove_title">Alisin ang device na ito?</string>
+    <string name="hestia_alarm_devices_remove_confirm">Sa awtomatikong mode, puwedeng ma-arm agad ang alarm. Para makapag-ulat ulit ng presensya, kailangan itong i-on ulit sa device.</string>
+    <string name="hestia_alarm_devices_armed">Naka-arm na ngayon ang alarm.</string>
+    <string name="hestia_alarm_devices_load_failed">Hindi ma-load ang mga device ng presensya. Subukang muli.</string>
+    <string name="hestia_alarm_devices_remove_failed">Hindi maalis ang device. Subukang muli.</string>
+    <string name="hestia_alarm_devices_unsupported">Hindi pa ito sinusuportahan ng server mo.</string>
+    <string name="hestia_alarm_devices_forbidden">Wala kang access sa mga device ng presensya.</string>
+    <string name="hestia_alarm_devices_rate_limited">Masyadong maraming request. Subukan ulit mamaya.</string>
+</resources>
