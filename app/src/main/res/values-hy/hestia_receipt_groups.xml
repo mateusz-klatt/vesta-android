@@ -9,5 +9,6 @@
     <string name="hestia_receipt_group_no_access">Դուք կտրոնների այս խմբին հասանելիություն չունեք։</string>
     <string name="hestia_receipt_group_empty">Այս խումբը դատարկ է կամ այլևս գոյություն չունի։</string>
     <string name="hestia_receipt_group_changed">Այս խումբը փոխվել է։ Թարմացրեք կտրոնների ցանկը և կրկին բացեք այն։</string>
+    <string name="hestia_receipt_group_disabled">Սերվերի սեփականատերը դեռ չի միացրել անդորրագրերը։</string>
     <string name="hestia_receipt_group_rate_limited">Չափազանց շատ հարցումներ։ Նորից փորձեք ավելի ուշ։</string>
 </resources>

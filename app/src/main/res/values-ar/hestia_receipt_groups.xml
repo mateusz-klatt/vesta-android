@@ -9,5 +9,6 @@
     <string name="hestia_receipt_group_no_access">ليس لديك إذن بالوصول إلى مجموعة الإيصالات هذه.</string>
     <string name="hestia_receipt_group_empty">هذه المجموعة فارغة أو لم تعد موجودة.</string>
     <string name="hestia_receipt_group_changed">تغيّرت هذه المجموعة. حدّث قائمة الإيصالات، ثم افتحها مرة أخرى.</string>
+    <string name="hestia_receipt_group_disabled">لم يفعّل مالك الخادم الإيصالات بعد.</string>
     <string name="hestia_receipt_group_rate_limited">طلبات كثيرة جدًا. حاول مجددًا لاحقًا.</string>
 </resources>

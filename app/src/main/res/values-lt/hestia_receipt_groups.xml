@@ -9,5 +9,6 @@
     <string name="hestia_receipt_group_no_access">Neturite prieigos prie šios kvitų grupės.</string>
     <string name="hestia_receipt_group_empty">Ši grupė tuščia arba nebeegzistuoja.</string>
     <string name="hestia_receipt_group_changed">Ši grupė pasikeitė. Atnaujinkite kvitų sąrašą ir atidarykite ją dar kartą.</string>
+    <string name="hestia_receipt_group_disabled">Serverio savininkas dar neįjungė kvitų.</string>
     <string name="hestia_receipt_group_rate_limited">Per daug užklausų. Bandykite vėliau.</string>
 </resources>

@@ -9,5 +9,6 @@
     <string name="hestia_receipt_group_no_access">K této skupině účtenek nemáte přístup.</string>
     <string name="hestia_receipt_group_empty">Tato skupina je prázdná nebo už neexistuje.</string>
     <string name="hestia_receipt_group_changed">Tato skupina se změnila. Obnovte seznam účtenek a otevřete ji znovu.</string>
+    <string name="hestia_receipt_group_disabled">Vlastník serveru zatím nepovolil účtenky.</string>
     <string name="hestia_receipt_group_rate_limited">Příliš mnoho požadavků. Zkuste to později.</string>
 </resources>

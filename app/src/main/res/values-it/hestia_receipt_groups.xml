@@ -9,5 +9,6 @@
     <string name="hestia_receipt_group_no_access">Non hai accesso a questo gruppo di ricevute.</string>
     <string name="hestia_receipt_group_empty">Questo gruppo è vuoto o non esiste più.</string>
     <string name="hestia_receipt_group_changed">Questo gruppo è cambiato. Aggiorna l’elenco delle ricevute, poi riaprilo.</string>
+    <string name="hestia_receipt_group_disabled">Il proprietario del server non ha ancora attivato gli scontrini.</string>
     <string name="hestia_receipt_group_rate_limited">Troppe richieste. Riprova più tardi.</string>
 </resources>

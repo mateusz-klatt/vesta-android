@@ -9,5 +9,6 @@
     <string name="hestia_receipt_group_no_access">Bu fiş grubuna erişim izniniz yok.</string>
     <string name="hestia_receipt_group_empty">Bu grup boş veya artık yok.</string>
     <string name="hestia_receipt_group_changed">Bu grup değişti. Fiş listesini yenileyip grubu tekrar açın.</string>
+    <string name="hestia_receipt_group_disabled">Sunucu sahibi henüz fişleri etkinleştirmedi.</string>
     <string name="hestia_receipt_group_rate_limited">Çok fazla istek. Daha sonra tekrar deneyin.</string>
 </resources>

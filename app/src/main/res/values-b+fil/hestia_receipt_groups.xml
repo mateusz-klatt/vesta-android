@@ -9,5 +9,6 @@
     <string name="hestia_receipt_group_no_access">Wala kang access sa grupong ito ng mga resibo.</string>
     <string name="hestia_receipt_group_empty">Walang laman ang grupong ito o wala na ito.</string>
     <string name="hestia_receipt_group_changed">Nagbago ang grupong ito. I-refresh ang listahan ng mga resibo, saka ito buksan muli.</string>
+    <string name="hestia_receipt_group_disabled">Hindi pa pinapagana ng may-ari ng server ang mga resibo.</string>
     <string name="hestia_receipt_group_rate_limited">Masyadong maraming request. Subukan ulit mamaya.</string>
 </resources>

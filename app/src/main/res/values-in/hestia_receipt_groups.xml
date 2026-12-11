@@ -9,5 +9,6 @@
     <string name="hestia_receipt_group_no_access">Anda tidak memiliki akses ke grup struk ini.</string>
     <string name="hestia_receipt_group_empty">Grup ini kosong atau sudah tidak ada.</string>
     <string name="hestia_receipt_group_changed">Grup ini telah berubah. Segarkan daftar struk, lalu buka lagi.</string>
+    <string name="hestia_receipt_group_disabled">Pemilik server belum mengaktifkan struk.</string>
     <string name="hestia_receipt_group_rate_limited">Terlalu banyak permintaan. Coba lagi nanti.</string>
 </resources>

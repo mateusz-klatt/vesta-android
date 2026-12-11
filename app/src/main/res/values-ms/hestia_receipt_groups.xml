@@ -9,5 +9,6 @@
     <string name="hestia_receipt_group_no_access">Anda tidak mempunyai akses kepada kumpulan resit ini.</string>
     <string name="hestia_receipt_group_empty">Kumpulan ini kosong atau tidak lagi wujud.</string>
     <string name="hestia_receipt_group_changed">Kumpulan ini telah berubah. Muat semula senarai resit, kemudian buka semula.</string>
+    <string name="hestia_receipt_group_disabled">Pemilik pelayan belum mendayakan resit lagi.</string>
     <string name="hestia_receipt_group_rate_limited">Terlalu banyak permintaan. Cuba lagi kemudian.</string>
 </resources>

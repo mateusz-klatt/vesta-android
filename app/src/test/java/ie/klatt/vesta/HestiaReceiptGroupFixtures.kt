@@ -6,10 +6,16 @@ import ie.klatt.vesta.ReceiptReviewFixtures.SecondId
 import ie.klatt.vesta.ReceiptReviewFixtures.Session
 import ie.klatt.vesta.ReceiptReviewFixtures.receiptJson
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
 
 /** Synthetic Hestia receipt-group replies. */
 internal object ReceiptGroupFixtures {
@@ -80,7 +86,9 @@ internal object ReceiptGroupFixtures {
         /** Holds the next group list or group read until completed. */
         var gate: CompletableDeferred<Unit>? = null
 
-        val groupRequests get() = requests.filter { it.contractVersion == HestiaReceiptGroupContract }
+        val groupRequests get() = requests.filter { it.contractVersion == HestiaReceiptGroupContract || it.listsGroups }
+
+        private val HestiaRequest.listsGroups get() = body.orEmpty().contains("\"linked\":true")
 
         override suspend fun execute(request: HestiaRequest): HestiaResponse {
             requests += request
@@ -89,9 +97,27 @@ internal object ReceiptGroupFixtures {
                     if (request.contractVersion == HestiaReceiptGroupContract) features else HestiaResponse(404)
                 request.path == HestiaReceiptGroupDetailPath -> detail.also { gate?.await() }
                 request.path == ReceiptReviewFixtures.DetailPath -> ReceiptReviewFixtures.detailReply(queue, emptyList())
-                request.contractVersion == HestiaReceiptGroupContract -> pages.removeAt(0).also { gate?.await() }
+                request.listsGroups -> pages.removeAt(0).also { gate?.await() }
                 else -> page(queue)
             }
         }
     }
+
+    /** [routes] behind the production transport, which decides which error bodies the app gets to read. */
+    fun overHttp(routes: Routes): HestiaTransport = HttpsHestiaTransport(
+        HttpsHestiaTransport.defaultClient.newBuilder().addInterceptor { chain ->
+            val request = chain.request()
+            val sent = HestiaRequest(
+                ReceiptReviewFixtures.Origin,
+                request.method,
+                request.url.encodedPath,
+                request.header("Authorization")?.removePrefix("Bearer "),
+                request.body?.let { body -> Buffer().also(body::writeTo).readUtf8() },
+                contractVersion = request.header("X-Hestia-Contract-Version"),
+            )
+            val reply = runBlocking { routes.execute(sent) }
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(reply.status).message("Synthetic response")
+                .body(reply.body.toResponseBody("application/json".toMediaType())).build()
+        }.build(),
+    )
 }

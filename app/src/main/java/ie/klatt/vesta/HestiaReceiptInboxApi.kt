@@ -657,7 +657,7 @@ private fun HestiaResponse.inboxFailure(): HestiaReceiptInboxFailure {
 }
 
 /** Hestia expires search cursors after 15 minutes and refuses them as an invalid request. */
-private fun HestiaResponse.searchFailure(paging: Boolean): HestiaReceiptInboxFailure =
+internal fun HestiaResponse.searchFailure(paging: Boolean): HestiaReceiptInboxFailure =
     if (paging && status == HttpURLConnection.HTTP_BAD_REQUEST && receiptErrorCode(body) == InvalidRequest) {
         HestiaReceiptInboxFailure(HestiaReceiptInboxFailureKind.CursorExpired)
     } else {

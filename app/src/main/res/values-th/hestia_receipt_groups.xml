@@ -9,5 +9,6 @@
     <string name="hestia_receipt_group_no_access">คุณไม่มีสิทธิ์เข้าถึงกลุ่มใบเสร็จนี้</string>
     <string name="hestia_receipt_group_empty">กลุ่มนี้ว่างเปล่าหรือไม่มีอยู่แล้ว</string>
     <string name="hestia_receipt_group_changed">กลุ่มนี้มีการเปลี่ยนแปลง รีเฟรชรายการใบเสร็จแล้วเปิดอีกครั้ง</string>
+    <string name="hestia_receipt_group_disabled">เจ้าของเซิร์ฟเวอร์ยังไม่ได้เปิดใช้งานใบเสร็จ</string>
     <string name="hestia_receipt_group_rate_limited">มีคำขอมากเกินไป โปรดลองอีกครั้งในภายหลัง</string>
 </resources>

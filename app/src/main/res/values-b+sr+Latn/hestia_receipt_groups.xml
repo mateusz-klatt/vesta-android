@@ -9,5 +9,6 @@
     <string name="hestia_receipt_group_no_access">Nemate pristup ovoj grupi računa.</string>
     <string name="hestia_receipt_group_empty">Ova grupa je prazna ili više ne postoji.</string>
     <string name="hestia_receipt_group_changed">Ova grupa se promenila. Osvežite listu računa, pa je ponovo otvorite.</string>
+    <string name="hestia_receipt_group_disabled">Vlasnik servera još nije omogućio račune.</string>
     <string name="hestia_receipt_group_rate_limited">Previše zahteva. Pokušajte ponovo kasnije.</string>
 </resources>

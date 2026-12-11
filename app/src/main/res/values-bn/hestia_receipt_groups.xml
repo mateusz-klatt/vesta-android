@@ -9,5 +9,6 @@
     <string name="hestia_receipt_group_no_access">রসিদের এই গ্রুপে আপনার প্রবেশাধিকার নেই।</string>
     <string name="hestia_receipt_group_empty">এই গ্রুপটি খালি অথবা আর নেই।</string>
     <string name="hestia_receipt_group_changed">এই গ্রুপটি বদলে গেছে। রসিদের তালিকা রিফ্রেশ করে গ্রুপটি আবার খুলুন।</string>
+    <string name="hestia_receipt_group_disabled">সার্ভারের মালিক এখনও রসিদের সুবিধাটি চালু করেননি।</string>
     <string name="hestia_receipt_group_rate_limited">অনেক বেশি অনুরোধ। পরে আবার চেষ্টা করুন।</string>
 </resources>

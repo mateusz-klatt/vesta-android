@@ -125,6 +125,7 @@ class HestiaReceiptGroupsScreenTest {
             HestiaReceiptGroupFailure.NoAccess to "You don’t have access to this receipt group.",
             HestiaReceiptGroupFailure.Empty to "This group is empty or no longer exists.",
             HestiaReceiptGroupFailure.Changed to "This group changed. Refresh the receipt list, then open it again.",
+            HestiaReceiptGroupFailure.Disabled to "The server owner has not enabled receipts yet.",
             HestiaReceiptGroupFailure.RateLimited to "Too many requests. Try again later.",
             HestiaReceiptGroupFailure.Unavailable to null,
         )
@@ -157,6 +158,13 @@ class HestiaReceiptGroupsScreenTest {
         change(list(HestiaReceiptGroupList(status = HestiaReceiptGroupListStatus.Unavailable)))
         compose.onNodeWithText("Receipt group unavailable").assertIsDisplayed()
         compose.onNodeWithText("Try again").performClick()
+        val denied = HestiaReceiptGroupList(status = HestiaReceiptGroupListStatus.Unavailable, failure = HestiaReceiptGroupFailure.NoAccess)
+        change(list(denied))
+        compose.onNodeWithText("You don’t have access to this receipt group.").assertIsDisplayed()
+        compose.onNodeWithText("Try again").assertDoesNotExist()
+        change(list(denied.copy(failure = HestiaReceiptGroupFailure.Disabled)))
+        compose.onNodeWithText("The server owner has not enabled receipts yet.").assertIsDisplayed()
+        compose.onNodeWithText("Try again").assertDoesNotExist()
         change(list(HestiaReceiptGroupList(status = HestiaReceiptGroupListStatus.Loaded)))
         compose.onNodeWithText("No receipt groups found").assertIsDisplayed()
 

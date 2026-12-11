@@ -9,5 +9,6 @@
     <string name="hestia_receipt_group_no_access">Du har inte tillgång till den här kvittogruppen.</string>
     <string name="hestia_receipt_group_empty">Den här gruppen är tom eller finns inte längre.</string>
     <string name="hestia_receipt_group_changed">Den här gruppen har ändrats. Uppdatera kvittolistan och öppna den igen.</string>
+    <string name="hestia_receipt_group_disabled">Serverägaren har inte aktiverat kvitton än.</string>
     <string name="hestia_receipt_group_rate_limited">För många förfrågningar. Försök igen senare.</string>
 </resources>

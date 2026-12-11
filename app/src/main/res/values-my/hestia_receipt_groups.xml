@@ -9,5 +9,6 @@
     <string name="hestia_receipt_group_no_access">ဤပြေစာအုပ်စုကို ဝင်ရောက်ကြည့်ရှုခွင့်မရှိပါ။</string>
     <string name="hestia_receipt_group_empty">ဤအုပ်စုသည် ဗလာဖြစ်နေသည် သို့မဟုတ် မရှိတော့ပါ။</string>
     <string name="hestia_receipt_group_changed">ဤအုပ်စု ပြောင်းလဲသွားပါသည်။ ပြေစာစာရင်းကို ပြန်လည်ဆန်းသစ်ပြီး ထပ်ဖွင့်ပါ။</string>
+    <string name="hestia_receipt_group_disabled">ဆာဗာပိုင်ရှင်သည် ပြေစာအသုံးပြုမှုကို မဖွင့်ရသေးပါ။</string>
     <string name="hestia_receipt_group_rate_limited">တောင်းဆိုမှု များလွန်းသည်။ နောက်မှ ထပ်ကြိုးစားပါ။</string>
 </resources>

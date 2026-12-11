@@ -9,5 +9,6 @@
     <string name="hestia_receipt_group_no_access">Þú hefur ekki aðgang að þessum kvittanahópi.</string>
     <string name="hestia_receipt_group_empty">Þessi hópur er tómur eða ekki lengur til.</string>
     <string name="hestia_receipt_group_changed">Þessi hópur hefur breyst. Endurnýjaðu kvittanalistann og opnaðu hann aftur.</string>
+    <string name="hestia_receipt_group_disabled">Eigandi þjónsins hefur enn ekki virkjað kvittanir.</string>
     <string name="hestia_receipt_group_rate_limited">Of margar beiðnir. Reyndu aftur síðar.</string>
 </resources>

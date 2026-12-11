@@ -9,5 +9,6 @@
     <string name="hestia_receipt_group_no_access">No tienes acceso a este grupo de recibos.</string>
     <string name="hestia_receipt_group_empty">Este grupo está vacío o ya no existe.</string>
     <string name="hestia_receipt_group_changed">Este grupo ha cambiado. Actualiza la lista de recibos y ábrelo de nuevo.</string>
+    <string name="hestia_receipt_group_disabled">El propietario del servidor aún no ha activado los tickets.</string>
     <string name="hestia_receipt_group_rate_limited">Demasiadas solicitudes. Inténtalo más tarde.</string>
 </resources>

@@ -19,6 +19,8 @@ internal enum class HestiaReceiptGroupListStatus { Loading, Loaded, Unavailable,
 internal data class HestiaReceiptGroupList(
     val receipts: List<HestiaReceiptInboxSummary> = emptyList(),
     val status: HestiaReceiptGroupListStatus = HestiaReceiptGroupListStatus.Loading,
+    /** Why the list is [HestiaReceiptGroupListStatus.Unavailable]. */
+    val failure: HestiaReceiptGroupFailure = HestiaReceiptGroupFailure.Unavailable,
     val refreshing: Boolean = false,
     val loadingMore: Boolean = false,
     val nextCursor: String? = null,
@@ -39,6 +41,7 @@ internal enum class HestiaReceiptGroupFailure(@param:StringRes val message: Int?
     NoAccess(R.string.hestia_receipt_group_no_access),
     Empty(R.string.hestia_receipt_group_empty),
     Changed(R.string.hestia_receipt_group_changed),
+    Disabled(R.string.hestia_receipt_group_disabled),
     RateLimited(R.string.hestia_receipt_group_rate_limited, retryable = true),
     Unavailable(null, retryable = true),
     ;
@@ -46,6 +49,7 @@ internal enum class HestiaReceiptGroupFailure(@param:StringRes val message: Int?
     companion object {
         fun of(kind: HestiaReceiptInboxFailureKind): HestiaReceiptGroupFailure = when (kind) {
             HestiaReceiptInboxFailureKind.Forbidden -> NoAccess
+            HestiaReceiptInboxFailureKind.Disabled -> Disabled
             HestiaReceiptInboxFailureKind.NotFound, HestiaReceiptInboxFailureKind.ReceiptGone -> Empty
             HestiaReceiptInboxFailureKind.RateLimited -> RateLimited
             else -> Unavailable
@@ -153,11 +157,12 @@ internal class HestiaReceiptGroupsStore(
                 }
             } catch (failure: HestiaReceiptInboxFailure) {
                 if (endsReview(opened, failure)) return@launch
-                val forbidden = failure.kind == HestiaReceiptInboxFailureKind.Forbidden
-                if (forbidden && state()?.list?.selected != null) return@launch denyList()
-                HestiaReceiptGroupSheet(receipt, failure = HestiaReceiptGroupFailure.of(failure.kind))
+                val reason = HestiaReceiptGroupFailure.of(failure.kind)
+                if (reason in Denials && state()?.list?.selected?.id == receipt.id) return@launch denyList(reason)
+                HestiaReceiptGroupSheet(receipt, failure = reason)
             }
-            state()?.let { publish(it.copy(sheet = sheet)) }
+            // Only the receipt whose group is still open shows it.
+            state()?.takeIf { it.sheet?.receipt?.id == receipt.id }?.let { publish(it.copy(sheet = sheet)) }
         }
     }
 
@@ -177,10 +182,13 @@ internal class HestiaReceiptGroupsStore(
                 showPage(page, cursor)
             } catch (failure: HestiaReceiptInboxFailure) {
                 if (endsReview(opened, failure)) return@launch
-                if (failure.kind == HestiaReceiptInboxFailureKind.Forbidden) return@launch denyList()
+                // Hestia no longer takes this cursor, so only the first page can be read.
+                if (failure.kind == HestiaReceiptInboxFailureKind.CursorExpired) return@launch loadList(null)
+                val reason = listFailure(failure.kind)
+                if (reason in Denials) return@launch denyList(reason)
                 updateList {
                     val status = if (cursor == null) HestiaReceiptGroupListStatus.Unavailable else HestiaReceiptGroupListStatus.PageFailed
-                    it.copy(status = status, refreshing = false, loadingMore = false)
+                    it.copy(status = status, failure = reason, refreshing = false, loadingMore = false)
                 }
             }
         }
@@ -201,20 +209,30 @@ internal class HestiaReceiptGroupsStore(
         }
     }
 
-    /** Like iOS, a refusal clears the list and closes the receipt opened from it. */
-    private fun denyList() {
+    /** Like iOS, a refusal clears the list and closes the receipt opened from it, along with any group being read. */
+    private fun denyList(reason: HestiaReceiptGroupFailure) {
         listJob?.cancel()
-        val denied = HestiaReceiptGroupList(status = HestiaReceiptGroupListStatus.Unavailable)
+        groupJob?.cancel()
+        val denied = HestiaReceiptGroupList(status = HestiaReceiptGroupListStatus.Unavailable, failure = reason)
         state()?.let { publish(it.copy(list = denied, sheet = null)) }
     }
 
-    /** A 403 concerns only the groups; any other lost access ends the whole review. */
+    /** A refusal of the groups says why in their place; any other lost access ends the whole review. */
     private fun endsReview(opened: HestiaReceiptGroupsReview, failure: HestiaReceiptInboxFailure): Boolean =
-        failure.kind != HestiaReceiptInboxFailureKind.Forbidden && opened.onDenied(failure)
+        HestiaReceiptGroupFailure.of(failure.kind) !in Denials && opened.onDenied(failure)
+
+    /** A refused list says why. Any other failure of it shows as on iOS, without naming a single group. */
+    private fun listFailure(kind: HestiaReceiptInboxFailureKind): HestiaReceiptGroupFailure =
+        HestiaReceiptGroupFailure.of(kind).takeIf { it in Denials } ?: HestiaReceiptGroupFailure.Unavailable
 
     private fun updateList(change: (HestiaReceiptGroupList) -> HestiaReceiptGroupList) {
         val shown = state() ?: return
         shown.list?.let { publish(shown.copy(list = change(it))) }
+    }
+
+    private companion object {
+        /** Reading again cannot get past these, and nothing already read may stay on screen. */
+        val Denials = setOf(HestiaReceiptGroupFailure.NoAccess, HestiaReceiptGroupFailure.Disabled)
     }
 }
 

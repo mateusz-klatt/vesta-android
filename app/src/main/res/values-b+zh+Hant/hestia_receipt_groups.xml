@@ -9,5 +9,6 @@
     <string name="hestia_receipt_group_no_access">你沒有存取此收據群組的權限。</string>
     <string name="hestia_receipt_group_empty">此群組是空的或已不存在。</string>
     <string name="hestia_receipt_group_changed">此群組已變更。請重新整理收據清單，然後再次開啟。</string>
+    <string name="hestia_receipt_group_disabled">伺服器擁有者尚未啟用收據功能。</string>
     <string name="hestia_receipt_group_rate_limited">要求過多。請稍後再試。</string>
 </resources>

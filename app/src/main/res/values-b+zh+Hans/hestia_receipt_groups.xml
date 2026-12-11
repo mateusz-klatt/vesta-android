@@ -9,5 +9,6 @@
     <string name="hestia_receipt_group_no_access">你没有访问此收据组的权限。</string>
     <string name="hestia_receipt_group_empty">此组为空或已不存在。</string>
     <string name="hestia_receipt_group_changed">此组已变更。请刷新收据列表，然后重新打开。</string>
+    <string name="hestia_receipt_group_disabled">服务器所有者尚未启用收据功能。</string>
     <string name="hestia_receipt_group_rate_limited">请求过多。请稍后重试。</string>
 </resources>

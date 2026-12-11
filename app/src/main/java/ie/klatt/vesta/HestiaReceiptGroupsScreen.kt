@@ -159,7 +159,7 @@ private fun HestiaReceiptGroupListScreen(list: HestiaReceiptGroupList, actions: 
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (list.status == HestiaReceiptGroupListStatus.Unavailable && !list.refreshing) {
-                    item { GroupUnavailable(null, actions.onRefresh) }
+                    item { GroupFailure(list.failure, actions.onRefresh) }
                 }
                 if (list.status == HestiaReceiptGroupListStatus.Loaded && list.receipts.isEmpty() && list.nextCursor == null) {
                     item { GroupNotice(stringResource(R.string.hestia_receipt_groups_empty)) }
@@ -177,7 +177,7 @@ private fun HestiaReceiptGroupListScreen(list: HestiaReceiptGroupList, actions: 
 private fun GroupListPage(list: HestiaReceiptGroupList, onLoadMore: () -> Unit) {
     when {
         list.loadingMore -> CircularProgressIndicator(Modifier.size(24.dp))
-        list.status == HestiaReceiptGroupListStatus.PageFailed -> GroupUnavailable(null, onLoadMore)
+        list.status == HestiaReceiptGroupListStatus.PageFailed -> GroupFailure(HestiaReceiptGroupFailure.Unavailable, onLoadMore)
         else -> TextButton(onClick = onLoadMore) { Text(stringResource(R.string.hestia_receipt_picker_load_more)) }
     }
 }
@@ -207,10 +207,7 @@ private fun HestiaReceiptGroupScreen(sheet: HestiaReceiptGroupSheet, actions: He
         Box(modifier, contentAlignment = Alignment.Center) {
             when {
                 group != null -> GroupContents(group)
-                failure != null -> GroupUnavailable(
-                    failure.message?.let { stringResource(it) },
-                    if (failure.retryable) ({ actions.onOpenGroup(sheet.receipt) }) else null,
-                )
+                failure != null -> GroupFailure(failure) { actions.onOpenGroup(sheet.receipt) }
                 else -> CircularProgressIndicator()
             }
         }
@@ -285,15 +282,15 @@ private fun GroupNotice(message: String) {
 }
 
 @Composable
-private fun GroupUnavailable(reason: String?, onRetry: (() -> Unit)?) {
+private fun GroupFailure(failure: HestiaReceiptGroupFailure, onRetry: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(24.dp).semantics { liveRegion = LiveRegionMode.Polite },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(stringResource(R.string.hestia_receipt_group_unavailable), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-        reason?.let { Text(it, textAlign = TextAlign.Center) }
-        onRetry?.let { TextButton(onClick = it) { Text(stringResource(R.string.hestia_receipt_inbox_retry)) } }
+        failure.message?.let { Text(stringResource(it), textAlign = TextAlign.Center) }
+        if (failure.retryable) TextButton(onClick = onRetry) { Text(stringResource(R.string.hestia_receipt_inbox_retry)) }
     }
 }
 

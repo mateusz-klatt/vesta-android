@@ -9,5 +9,6 @@
     <string name="hestia_receipt_group_no_access">Huna ruhusa ya kufikia kikundi hiki cha risiti.</string>
     <string name="hestia_receipt_group_empty">Kikundi hiki ni tupu au hakipo tena.</string>
     <string name="hestia_receipt_group_changed">Kikundi hiki kimebadilika. Onyesha upya orodha ya risiti, kisha ukifungue tena.</string>
+    <string name="hestia_receipt_group_disabled">Mmiliki wa seva bado hajawezesha risiti.</string>
     <string name="hestia_receipt_group_rate_limited">Maombi mengi mno. Jaribu tena baadaye.</string>
 </resources>

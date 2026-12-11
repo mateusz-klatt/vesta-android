@@ -9,5 +9,6 @@
     <string name="hestia_receipt_group_no_access">Du har ikke adgang til denne kvitteringsgruppe.</string>
     <string name="hestia_receipt_group_empty">Denne gruppe er tom eller findes ikke længere.</string>
     <string name="hestia_receipt_group_changed">Denne gruppe er ændret. Opdater kvitteringslisten, og åbn den igen.</string>
+    <string name="hestia_receipt_group_disabled">Serverens ejer har endnu ikke aktiveret kvitteringer.</string>
     <string name="hestia_receipt_group_rate_limited">For mange anmodninger. Prøv igen senere.</string>
 </resources>

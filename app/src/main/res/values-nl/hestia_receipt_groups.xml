@@ -9,5 +9,6 @@
     <string name="hestia_receipt_group_no_access">Je hebt geen toegang tot deze bonnengroep.</string>
     <string name="hestia_receipt_group_empty">Deze groep is leeg of bestaat niet meer.</string>
     <string name="hestia_receipt_group_changed">Deze groep is gewijzigd. Vernieuw de bonnenlijst en open de groep opnieuw.</string>
+    <string name="hestia_receipt_group_disabled">De eigenaar van de server heeft bonnen nog niet ingeschakeld.</string>
     <string name="hestia_receipt_group_rate_limited">Te veel verzoeken. Probeer het later opnieuw.</string>
 </resources>

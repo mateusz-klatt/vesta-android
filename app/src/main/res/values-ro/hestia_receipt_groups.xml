@@ -9,5 +9,6 @@
     <string name="hestia_receipt_group_no_access">Nu ai acces la acest grup de bonuri.</string>
     <string name="hestia_receipt_group_empty">Acest grup este gol sau nu mai există.</string>
     <string name="hestia_receipt_group_changed">Acest grup s-a schimbat. Reîmprospătează lista de bonuri, apoi deschide-l din nou.</string>
+    <string name="hestia_receipt_group_disabled">Proprietarul serverului nu a activat încă bonurile.</string>
     <string name="hestia_receipt_group_rate_limited">Prea multe solicitări. Încearcă mai târziu.</string>
 </resources>

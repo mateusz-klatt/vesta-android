@@ -9,5 +9,6 @@
     <string name="hestia_receipt_group_no_access">به این گروه رسیدها دسترسی ندارید.</string>
     <string name="hestia_receipt_group_empty">این گروه خالی است یا دیگر وجود ندارد.</string>
     <string name="hestia_receipt_group_changed">این گروه تغییر کرده است. فهرست رسیدها را تازه کنید و دوباره آن را باز کنید.</string>
+    <string name="hestia_receipt_group_disabled">مالک سرور هنوز رسیدها را فعال نکرده است.</string>
     <string name="hestia_receipt_group_rate_limited">تعداد درخواست‌ها زیاد است. بعداً دوباره امتحان کنید.</string>
 </resources>

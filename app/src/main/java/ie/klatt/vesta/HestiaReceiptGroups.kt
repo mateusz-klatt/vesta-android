@@ -10,10 +10,13 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
 /**
- * Hestia contract of the device group read. Only the receipt group requests send it, so every other receipt request
- * keeps its own.
+ * Hestia contract of the device group read. Only that read and the check that Hestia offers it send this, so every
+ * other receipt request keeps its own.
  */
 internal const val HestiaReceiptGroupContract = "0.81.0"
+
+/** Like iOS, the list of grouped receipts asks for no more than the review queue does. */
+internal const val HestiaReceiptGroupListContract = "0.65.0"
 internal const val HestiaReceiptGroupDetailPath = "/api/budget/receipts/device-token/group-detail"
 
 /** The group a receipt says it is in. */
@@ -88,10 +91,10 @@ internal class HestiaReceiptGroupsApi(private val inbox: HestiaReceiptInboxApi) 
                 path = ReceiptListPath,
                 bearerToken = scope.deviceBearer,
                 body = body.toString(),
-                contractVersion = HestiaReceiptGroupContract,
+                contractVersion = HestiaReceiptGroupListContract,
             ),
             isCurrent,
-        )
+        ) { searchFailure(cursor != null) }
         val rows = document["receipts"] as? JsonArray
             ?: throw HestiaReceiptInboxFailure(HestiaReceiptInboxFailureKind.InvalidResponse)
         return HestiaReceiptGroupPage(

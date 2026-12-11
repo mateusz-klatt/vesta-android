@@ -9,5 +9,6 @@
     <string name="hestia_receipt_group_no_access">Jums nav piekļuves šai čeku grupai.</string>
     <string name="hestia_receipt_group_empty">Šī grupa ir tukša vai vairs neeksistē.</string>
     <string name="hestia_receipt_group_changed">Šī grupa ir mainījusies. Atsvaidziniet čeku sarakstu un atveriet to vēlreiz.</string>
+    <string name="hestia_receipt_group_disabled">Servera īpašnieks vēl nav iespējojis čekus.</string>
     <string name="hestia_receipt_group_rate_limited">Pārāk daudz pieprasījumu. Mēģiniet vēlāk.</string>
 </resources>

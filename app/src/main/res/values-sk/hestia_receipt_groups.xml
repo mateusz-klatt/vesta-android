@@ -9,5 +9,6 @@
     <string name="hestia_receipt_group_no_access">Nemáte prístup k tejto skupine bločkov.</string>
     <string name="hestia_receipt_group_empty">Táto skupina je prázdna alebo už neexistuje.</string>
     <string name="hestia_receipt_group_changed">Táto skupina sa zmenila. Obnovte zoznam bločkov a otvorte ju znova.</string>
+    <string name="hestia_receipt_group_disabled">Vlastník servera zatiaľ nepovolil účtenky.</string>
     <string name="hestia_receipt_group_rate_limited">Príliš veľa požiadaviek. Skúste to neskôr.</string>
 </resources>

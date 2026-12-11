@@ -21,6 +21,7 @@ import ie.klatt.vesta.ReceiptReviewFixtures.scope
 import java.math.BigDecimal
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -33,7 +34,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class HestiaReceiptGroupsTest {
     @Test
-    fun onlyTheGroupRequestsSendTheGroupContract() = runTest {
+    fun onlyTheProbeAndTheGroupReadSendTheGroupContract() = runTest {
         val harness = Harness(this)
         harness.openReceipt()
         harness.openGroup()
@@ -47,6 +48,7 @@ class HestiaReceiptGroupsTest {
         assertEquals(listOf("GET", DeviceBearer, mapOf("group_id" to GroupId)), listOf(read.method, read.bearerToken, read.query))
         assertEquals(listOf("POST", DeviceBearer), listOf(list.method, list.bearerToken))
         assertEquals(json("""{"status":"confirmed","linked":true}"""), json(requireNotNull(list.body)))
+        assertEquals(listOf("0.81.0", "0.81.0", "0.65.0"), sent.map { it.contractVersion })
         assertEquals("0.65.0", harness.routes.requests.first { it.path == ListPath }.contractVersion)
     }
 
@@ -342,7 +344,7 @@ class HestiaReceiptGroupsTest {
         harness.routes.detail = HestiaResponse(403)
         groups.openGroup(requireNotNull(harness.list?.selected))
         runCurrent()
-        val denied = HestiaReceiptGroupList(status = HestiaReceiptGroupListStatus.Unavailable)
+        val denied = denied(HestiaReceiptGroupFailure.NoAccess)
         assertEquals(HestiaReceiptGroupsUi(list = denied), harness.ui?.groups)
         groups.refreshList()
         runCurrent()
@@ -351,7 +353,112 @@ class HestiaReceiptGroupsTest {
         harness.routes.pages.add(HestiaResponse(503))
         groups.refreshList()
         runCurrent()
-        assertEquals(denied, harness.list)
+        assertEquals(denied(HestiaReceiptGroupFailure.Unavailable), harness.list)
+    }
+
+    @Test
+    fun aReplyThatArrivesAfterTheListWasDeniedIsDropped() = runTest {
+        val harness = Harness(this)
+        harness.routes.pages = mutableListOf(page(grouped(), next = "more"), HestiaResponse(403))
+        harness.openReceipt()
+        harness.openList()
+        val groups = requireNotNull(harness.store.groups)
+        groups.selectListed(FirstId)
+        val gate = CompletableDeferred<Unit>()
+        harness.routes.gate = gate
+        groups.openGroup(requireNotNull(harness.list?.selected))
+        runCurrent()
+        // The next page is refused while the group is still being read.
+        harness.routes.gate = null
+        groups.loadMore()
+        runCurrent()
+        val refused = HestiaReceiptGroupsUi(list = denied(HestiaReceiptGroupFailure.NoAccess))
+        assertEquals(refused, harness.ui?.groups)
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(refused, harness.ui?.groups)
+    }
+
+    @Test
+    fun refusalsKeepTheirReasonThroughTheProductionTransport() = runBlocking {
+        val disabled = HestiaResponse(404, """{"ok":false,"error":"budget_receipts_disabled"}""")
+        val missing = HestiaResponse(404, """{"ok":false,"error":"budget_receipt_not_found"}""")
+        val cases = listOf(
+            disabled to HestiaReceiptGroupFailure.Disabled,
+            missing to HestiaReceiptGroupFailure.Empty,
+            HestiaResponse(404) to HestiaReceiptGroupFailure.Empty,
+            HestiaResponse(403, """{"ok":false,"error":"budget_forbidden"}""") to HestiaReceiptGroupFailure.NoAccess,
+        )
+        for ((reply, failure) in cases) {
+            val routes = Routes().apply { detail = reply; pages = mutableListOf(reply) }
+            val api = HestiaReceiptGroupsApi(HestiaReceiptInboxApi(ReceiptGroupFixtures.overHttp(routes)))
+            assertEquals(failure, failureOf { api.read(scope(), Reference, FirstId) { true } })
+            assertEquals(failure, failureOf { api.list(scope(), null) { true } })
+        }
+        assertEquals(listOf("0.81.0", "0.65.0"), Routes().run {
+            val api = HestiaReceiptGroupsApi(HestiaReceiptInboxApi(ReceiptGroupFixtures.overHttp(this)))
+            api.read(scope(), Reference, FirstId) { true }
+            api.list(scope(), null) { true }
+            requests.map { it.contractVersion }
+        })
+    }
+
+    @Test
+    fun anExpiredCursorIsToldApartThroughTheProductionTransport() = runBlocking {
+        val routes = Routes().apply { pages = mutableListOf(ExpiredCursor, ExpiredCursor) }
+        val api = HestiaReceiptGroupsApi(HestiaReceiptInboxApi(ReceiptGroupFixtures.overHttp(routes)))
+        val kinds = listOf("more", null).map { cursor ->
+            (runCatching { api.list(scope(), cursor) { true } }.exceptionOrNull() as HestiaReceiptInboxFailure).kind
+        }
+        assertEquals(listOf(HestiaReceiptInboxFailureKind.CursorExpired, HestiaReceiptInboxFailureKind.InvalidResponse), kinds)
+    }
+
+    @Test
+    fun anExpiredCursorRestartsFromTheFirstPage() = runTest {
+        val harness = Harness(this)
+        harness.routes.pages = mutableListOf(page(grouped(), next = "old"), ExpiredCursor, page(grouped(SecondId), next = "new"))
+        harness.openReceipt()
+        harness.openList()
+        harness.store.groups?.loadMore()
+        runCurrent()
+        assertEquals(listOf(SecondId), harness.list?.receipts?.map { it.id })
+        assertEquals(HestiaReceiptGroupListStatus.Loaded, harness.list?.status)
+        assertEquals("new", harness.list?.nextCursor)
+        val bodies = harness.routes.groupRequests.filter { it.path == ListPath }.map { it.body.orEmpty() }
+        assertEquals(listOf(false, true, false), bodies.map { "cursor" in it })
+    }
+
+    @Test
+    fun disabledReceiptsSaySoWithoutClosingTheReview() = runTest {
+        val disabled = HestiaResponse(404, """{"ok":false,"error":"budget_receipts_disabled"}""")
+        val harness = Harness(this)
+        harness.routes.pages.add(disabled)
+        harness.openReceipt()
+        harness.routes.detail = disabled
+        harness.openGroup()
+        assertEquals(HestiaReceiptGroupFailure.Disabled, harness.sheet?.failure)
+        harness.store.groups?.closeGroup()
+
+        val expected = denied(HestiaReceiptGroupFailure.Disabled)
+        harness.openList()
+        harness.store.groups?.selectListed(FirstId)
+        harness.store.groups?.openGroup(requireNotNull(harness.list?.selected))
+        runCurrent()
+        assertEquals(HestiaReceiptGroupsUi(list = expected), harness.ui?.groups)
+        harness.store.groups?.refreshList()
+        runCurrent()
+        assertEquals(expected, harness.list)
+        assertEquals(0, harness.denials)
+    }
+
+    private fun denied(reason: HestiaReceiptGroupFailure) =
+        HestiaReceiptGroupList(status = HestiaReceiptGroupListStatus.Unavailable, failure = reason)
+
+    private suspend fun failureOf(read: suspend () -> Unit): HestiaReceiptGroupFailure? = try {
+        read()
+        null
+    } catch (failure: HestiaReceiptInboxFailure) {
+        HestiaReceiptGroupFailure.of(failure.kind)
     }
 
     private suspend fun read(reply: HestiaResponse, receiptId: String = FirstId): HestiaReceiptGroupRead {
@@ -360,6 +467,8 @@ class HestiaReceiptGroupsTest {
     }
 
     private suspend fun load(reply: HestiaResponse) = (read(reply) as HestiaReceiptGroupRead.Loaded).group
+
+    private val ExpiredCursor = HestiaResponse(400, """{"ok":false,"error":"budget_receipt_invalid_request"}""")
 
     private class Harness(private val test: TestScope, val routes: Routes = Routes()) {
         var denials = 0

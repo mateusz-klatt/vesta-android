@@ -9,5 +9,6 @@
     <string name="hestia_receipt_group_no_access">आपको रसीदों के इस समूह का एक्सेस नहीं है।</string>
     <string name="hestia_receipt_group_empty">यह समूह खाली है या अब मौजूद नहीं है।</string>
     <string name="hestia_receipt_group_changed">यह समूह बदल गया है। रसीदों की सूची रीफ़्रेश करें, फिर इसे दोबारा खोलें।</string>
+    <string name="hestia_receipt_group_disabled">सर्वर के मालिक ने अभी तक रसीदें सक्षम नहीं की हैं।</string>
     <string name="hestia_receipt_group_rate_limited">बहुत ज़्यादा अनुरोध। बाद में फिर कोशिश करें।</string>
 </resources>

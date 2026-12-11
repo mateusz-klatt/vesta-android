@@ -9,5 +9,6 @@
     <string name="hestia_receipt_group_no_access">אין לך גישה לקבוצת הקבלות הזו.</string>
     <string name="hestia_receipt_group_empty">הקבוצה הזו ריקה או שהיא כבר לא קיימת.</string>
     <string name="hestia_receipt_group_changed">הקבוצה הזו השתנתה. יש לרענן את רשימת הקבלות ולפתוח אותה שוב.</string>
+    <string name="hestia_receipt_group_disabled">בעל השרת עדיין לא הפעיל את הקבלות.</string>
     <string name="hestia_receipt_group_rate_limited">יותר מדי בקשות. כדאי לנסות שוב מאוחר יותר.</string>
 </resources>

@@ -89,6 +89,7 @@ internal class HttpsHestiaTransport(
         val captureReceiptReadError = request.bearerToken != null && request.contractVersion != null &&
             (request.method == "POST" && request.path == "/api/budget/receipts/list" ||
                 request.method == "GET" && request.path == "/api/budget/receipts/detail" ||
+                request.method == "GET" && request.path == HestiaReceiptGroupDetailPath ||
                 request.method == "POST" && request.path == HestiaReceiptTransactionSearchPath)
         val receiptWrite = request.method == "POST" && request.query.isEmpty() && request.bearerToken != null &&
             request.body != null
