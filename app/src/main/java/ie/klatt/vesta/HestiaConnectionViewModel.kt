@@ -1460,6 +1460,7 @@ internal fun AlarmPresenceCoordinator.follow(pairing: HestiaDevicePairingControl
             grantKnown = snapshot.presenceKnown,
             account = account,
             deviceExpired = pairing.hasExpiredDevice(),
+            credentialMissing = pairing.credentialMissing(),
         )
         return
     }

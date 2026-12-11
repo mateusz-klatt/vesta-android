@@ -1215,6 +1215,7 @@ class HestiaDevicePairingControllerTest {
         fixture.controller.hasPairedDevice(),
         grantKnown = fixture.current.presenceKnown,
         account = fixture.controller.accountKey(),
+        credentialMissing = fixture.controller.credentialMissing(),
     )
 
     @Test
@@ -1342,6 +1343,52 @@ class HestiaDevicePairingControllerTest {
 
         // The next pairing finds no place, and Home is kept for it.
         assertEquals(AlarmHome.of(10.0, 20.0), store.read().home)
+    }
+
+    @Test
+    fun aFreshTokenNobodyUsesStaysUnsettledUntilItsRevokeIsOnDiskOrDone() = runTest {
+        val fixture = Fixture(
+            backgroundScope,
+            capabilitiesReply = { presenceCapabilities(true) },
+            // Issued without presence.report, so this phone does not take it.
+            exchange = { freshReply(listOf(ReceiptAdd)) },
+            revoke = { HestiaResponse(503) },
+        )
+        fixture.intent = true
+        fixture.failSchedule = true
+        assertTrue(fixture.store.save(credential(Session)))
+        fixture.bindReady()
+        assertEquals(AlarmEnrollOutcome.Unknown, fixture.controller.enrollPresence(AlarmEnrollmentGate { _, _ -> true }))
+        assertEquals(OneDevice, fixture.saved().token)
+        // Once the revoke can go on disk, the same refusal settles.
+        fixture.failSchedule = false
+        assertEquals(AlarmEnrollOutcome.Refused, fixture.controller.enrollPresence(AlarmEnrollmentGate { _, _ -> true }))
+        assertTrue(fixture.reopenStore().readRevocations().credentials.isNotEmpty())
+    }
+
+    @Test
+    fun anUnreadableVaultDoesNotFinishAnInterruptedUnpair() = runTest {
+        val fixture = Fixture(backgroundScope, capabilitiesReply = { presenceCapabilities(true) })
+        assertTrue(fixture.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
+        val (presence, store) = wiredPresence(fixture)
+        store.update {
+            AlarmEnrollment(true, AlarmHome.of(10.0, 20.0), homeId = "synthetic-home", account = fixture.controller.accountKey(), unpairing = true)
+        }
+        fixture.keys.locked = true
+        fixture.bindReady()
+        assertFalse(fixture.controller.hasPairedDevice())
+        presence.sync(fixture)
+        assertTrue(store.read().unpairing)
+
+        val gone = Fixture(backgroundScope, capabilitiesReply = { presenceCapabilities(true) })
+        val (after, record) = wiredPresence(gone)
+        gone.bindReady()
+        record.update {
+            AlarmEnrollment(true, AlarmHome.of(10.0, 20.0), homeId = "synthetic-home", account = gone.controller.accountKey(), unpairing = true)
+        }
+        after.sync(gone)
+        assertFalse(record.read().unpairing)
+        assertEquals(AlarmHome.of(10.0, 20.0), record.read().home)
     }
 
     @Test

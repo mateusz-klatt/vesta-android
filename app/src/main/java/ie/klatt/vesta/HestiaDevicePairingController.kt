@@ -145,6 +145,9 @@ internal class HestiaDevicePairingController(
 
     fun hasPairedDevice(): Boolean = binding?.ownedCredential != null
 
+    /** The bound account's credential was read and is not there: not a vault that could not be read. */
+    fun credentialMissing(): Boolean = binding?.let { it.ownedCredential == null && it.credentialMissing } == true
+
     /** The bound login, for the session-authorized alarm routes. */
     fun boundSession(): HestiaSession? = binding?.session
 
@@ -404,14 +407,13 @@ internal class HestiaDevicePairingController(
         }
         val fresh = when (result) {
             is HestiaDeviceExchangeResult.Issued -> result.credential
-            is HestiaDeviceExchangeResult.Superseded -> return@withContext keepOld(refused).also { revokeStranded(result.credential) }
-            is HestiaDeviceExchangeResult.RejectedIssuance ->
-                return@withContext keepOld(refused).also { revokeStranded(result.credential) }
+            is HestiaDeviceExchangeResult.Superseded -> return@withContext keepOld(discard(result.credential))
+            is HestiaDeviceExchangeResult.RejectedIssuance -> return@withContext keepOld(discard(result.credential))
         }
         // The person may have opted out meanwhile, and a token that cannot report is no better than the old one.
         val wanted = binding === current && presenceIntent() && current.permits(fresh) &&
             HestiaPresenceReportPermission in fresh.issuedPermissions
-        if (!wanted || !store.replaceIfCurrent(old, fresh)) return@withContext keepOld(refused).also { revokeStranded(fresh) }
+        if (!wanted || !store.replaceIfCurrent(old, fresh)) return@withContext keepOld(discard(fresh))
         if (binding === current) {
             current.ownedCredential = fresh
             // What is open now holds the old token, so it binds again.
@@ -433,6 +435,15 @@ internal class HestiaDevicePairingController(
         drainRevokes()
         return credential.token !in pendingRevokes
     }
+
+    /**
+     * A fresh token from an enrollment that this phone will not use. With or without presence, hestia may count it,
+     * so its revoke goes on disk first.
+     * @return Refused once the revoke is on disk or done; Unknown while it lives only in memory, so the attempt stays
+     *   unsettled.
+     */
+    private suspend fun discard(credential: HestiaDeviceCredential): AlarmEnrollOutcome =
+        if (retire(credential)) AlarmEnrollOutcome.Refused else AlarmEnrollOutcome.Unknown
 
     /**
      * Expiry does not unenroll a device, so a replacement nobody can use is revoked now, and a failed revoke
@@ -539,6 +550,7 @@ internal class HestiaDevicePairingController(
             current.grantsStale = false
             current.message = null
             current.ownedCredential = stored.credential
+            current.credentialMissing = stored.missing
             current.problem = stored.problem
             current.attempt = stored.attempt
             publish(current)
@@ -797,6 +809,7 @@ internal class HestiaDevicePairingController(
         val stored = readInstalled(current)
         if (binding !== current) return
         current.ownedCredential = stored.credential
+        current.credentialMissing = stored.missing
         current.problem = stored.problem
         current.attempt = stored.attempt
     }
@@ -807,6 +820,7 @@ internal class HestiaDevicePairingController(
      */
     private suspend fun readInstalled(current: Binding): InstalledCredential {
         var credential: HestiaDeviceCredential? = null
+        var missing = false
         val problem = when (val record = store.read(current.session.origin, current.session.user)) {
             is HestiaDeviceCredentialRead.Found -> if (current.owns(record.credential)) {
                 // Receipt grants govern use and issuance. This record remains revocable by its owner.
@@ -817,7 +831,7 @@ internal class HestiaDevicePairingController(
             }
             HestiaDeviceCredentialRead.Missing -> {
                 revokeForeignPresence(current)
-                store.availability().problem()
+                store.availability().problem().also { missing = it == null }
             }
             HestiaDeviceCredentialRead.Corrupt, HestiaDeviceCredentialRead.Unavailable ->
                 HestiaDevicePairingProblem.Storage
@@ -828,7 +842,7 @@ internal class HestiaDevicePairingController(
             attemptStore.clearIfIdle(current.session.origin, current.session.user, marker)
             attempt = readAttempt(current)
         }
-        return InstalledCredential(credential, problem, attempt)
+        return InstalledCredential(credential, problem, attempt, missing)
     }
 
     private fun beginMutation(key: CredentialScope): Boolean =
@@ -937,6 +951,7 @@ internal class HestiaDevicePairingController(
         val credential: HestiaDeviceCredential?,
         val problem: HestiaDevicePairingProblem?,
         val attempt: HestiaPairingAttemptRead,
+        val missing: Boolean,
     )
 
     private class Binding(val session: HestiaSession, var generation: Long) {
@@ -945,6 +960,8 @@ internal class HestiaDevicePairingController(
         val key = CredentialScope(session.origin, session.user)
         var authorization: HestiaDeviceAuthorization? = null
         var ownedCredential: HestiaDeviceCredential? = null
+        /** The last read found no credential, rather than a vault it could not read. */
+        var credentialMissing = false
         var attempt: HestiaPairingAttemptRead = HestiaPairingAttemptRead.Unavailable
         var problem: HestiaDevicePairingProblem? = null
         var needsSignIn = false

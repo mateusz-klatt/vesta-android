@@ -331,6 +331,7 @@ internal class AlarmPresenceCoordinator(
         grantKnown: Boolean = false,
         account: String? = null,
         deviceExpired: Boolean = false,
+        credentialMissing: Boolean = false,
     ) {
         if (clearPending) clearEnrollment()
         if (account != null) {
@@ -356,8 +357,8 @@ internal class AlarmPresenceCoordinator(
         locationReady = locationGranted()
         if (allowed) serverAbsent = false
         if (!allowed || this.deviceExpired) stopReports()
-        // An unpair that revoked the token and then died: finish it.
-        if (currentEnrollment().unpairing && !paired) {
+        // An unpair that revoked the token and then died: finish it, once the token is known to be gone.
+        if (currentEnrollment().unpairing && !paired && credentialMissing) {
             onUnpaired()
             return
         }
@@ -695,9 +696,12 @@ internal class AlarmPresenceCoordinator(
         // A running withdrawal is left to finish: its exchange must settle so a late token is revoked.
         stopReports()
         homeJob?.cancel()
+        // A replacement whose outcome is unknown belongs to the pairing, not to the home or the intent: only an
+        // unpair, or its settling, clears it. Read from the store itself, since a clear still owed hides the record.
+        val unsettled = store.read().enrollUnsettled
         clearPending = true
         clearGate.record(true)
-        updateEnrollment { AlarmEnrollment() }
+        updateEnrollment { AlarmEnrollment(enrollUnsettled = unsettled) }
         // Unconditional: a fresh process has no record of what an earlier one registered.
         geofence.clear()
         scheduler.cancel()
@@ -958,6 +962,19 @@ internal class AlarmPresenceCoordinator(
 
     private fun reconcile(homeFailed: Boolean = mutableUi.value.homeFailed) {
         ensureCurrentBoot()
+        val unseen = currentEnrollment()
+        // This process cannot show that the fence stayed registered, or that location access did not lapse, since
+        // the place was stored. Its registration observes the place again. If the place cannot be erased, the fence
+        // is invalidated, which in memory at least keeps it from being sent.
+        if (installedHomeId == null && unseen.homeId != null && observedFence != unseen.homeId &&
+            unseen.lastPlace != null && monitoring()
+        ) {
+            val homeId = unseen.homeId
+            val erased = updateEnrollment {
+                if (it.homeId == homeId) it.copy(lastPlace = null, undelivered = false) else it
+            }
+            if (!erased) invalidateFence()
+        }
         val stopped = currentEnrollment()
         if (interrupted(stopped) && (stopped.lastPlace != null || installedHomeId != null)) {
             // What the fence observed before is not sent once monitoring resumes; its new fence observes again.
@@ -970,11 +987,6 @@ internal class AlarmPresenceCoordinator(
             // Register only when the home or the monitoring state changes, not on every refresh.
             val homeId = checkNotNull(enrollment.homeId)
             if (homeId != installedHomeId) {
-                // This process cannot show that the fence stayed registered, or that location access did not lapse,
-                // since the place was stored. Its registration observes the place again.
-                if (installedHomeId == null && observedFence != homeId && enrollment.lastPlace != null) {
-                    updateEnrollment { if (it.homeId == homeId) it.copy(lastPlace = null, undelivered = false) else it }
-                }
                 installedHomeId = homeId
                 // A registration that fails here waits for the next reconcile rather than scheduling one, which
                 // would retry at once, and fail again, while Play services or location stays unavailable.

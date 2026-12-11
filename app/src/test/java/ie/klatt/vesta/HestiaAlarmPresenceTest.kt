@@ -1492,6 +1492,39 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
+    fun aPlaceANewProcessCannotEraseIsNotSent() = runTest {
+        val store = RefusingStore(enrolledStore(AlarmPlace.Away))
+        store.update { it.copy(undelivered = true) }
+        store.refuse = true
+        val worker = harness(store, headless = { credential })
+        assertTrue(worker.coordinator.refreshFromWorker())
+        assertTrue(worker.requests.isEmpty())
+        worker.coordinator.onAccess(true, credential, paired = true, account = account)
+        worker.coordinator.onForeground()
+        assertTrue(worker.coordinator.refreshFromWorker())
+        assertTrue(worker.requests.isEmpty())
+    }
+
+    @Test
+    fun turningReportingOffKeepsAnUnknownReplacementUnsettled() = runTest {
+        val store = enrolledStore()
+        val harness = harness(store)
+        val begun = mutableListOf<Boolean>()
+        harness.coordinator.enrollPresence = { begin -> begun += (begin.allows(credential) && begin.commit(credential)); AlarmEnrollOutcome.Unknown }
+        harness.coordinator.onAccess(true, null, paired = true, account = account)
+        assertEquals(listOf(true), begun)
+        harness.coordinator.onToggle(false, fineGranted = true, backgroundGranted = true)
+        assertTrue(store.read().enrollUnsettled)
+        harness.coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+        harness.coordinator.setHomeHere()
+        advanceUntilIdle()
+        assertEquals(home, store.read().home)
+        harness.coordinator.onAccess(true, null, paired = true, account = account)
+        assertTrue(begun.drop(1).none { it })
+        assertTrue(store.read().enrollUnsettled)
+    }
+
+    @Test
     fun aRequestToEnrollOutlivesTheProcessUntilAReplacementIsSent() = runTest {
         val store = enrolledStore()
         val gate = mutableListOf<AlarmEnrollmentGate>()
@@ -1551,7 +1584,10 @@ class HestiaAlarmPresenceTest {
         val next = harness(store, headless = { credential })
         assertTrue(next.coordinator.refreshFromWorker())
         assertTrue(next.requests.isEmpty())
+        // Not paired, but the vault was not shown to be empty: the unpair stays.
         next.coordinator.onAccess(true, null, paired = false, account = account)
+        assertTrue(store.read().unpairing)
+        next.coordinator.onAccess(true, null, paired = false, account = account, credentialMissing = true)
         assertFalse(store.read().unpairing)
         assertEquals(home, store.read().home)
         assertNull(store.read().lastPlace)
