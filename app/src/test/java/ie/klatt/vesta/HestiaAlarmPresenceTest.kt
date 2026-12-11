@@ -418,6 +418,29 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
+    fun aWithdrawalLearnedAfterTheLoginExpiredHoldsForThatTokenOnly() = runTest {
+        val harness = harness(enrolledStore())
+        harness.coordinator.onAccess(true, credential, paired = true, account = account)
+        harness.coordinator.onSessionEnded()
+        harness.coordinator.onReportingWithdrawn(credential)
+        harness.coordinator.onAccess(true, credential, paired = true, account = account)
+        assertFalse(harness.coordinator.ui.value.reporting)
+        assertEquals(AlarmRepair.PairAgain, harness.coordinator.ui.value.repair)
+
+        val rotated = AlarmReporterCredential(origin, "hdt1.synthetic-rotated", account)
+        harness.coordinator.onAccess(true, rotated, paired = true, account = account)
+        harness.coordinator.onReportingWithdrawn(credential)
+        assertTrue(harness.coordinator.ui.value.reporting)
+        assertNull(harness.store.read().refusedToken)
+
+        // Nor does it reach another account that has no token yet.
+        val other = harness(enrolledStore())
+        other.coordinator.onAccess(true, null, paired = false, account = alarmAccountKey(origin, "synthetic-other"))
+        other.coordinator.onReportingWithdrawn(credential)
+        assertNull(other.store.read().refusedToken)
+    }
+
+    @Test
     fun removingAnExpiredEnrollmentIsRememberedToo() = runTest {
         val store = enrolledStore()
         val harness = harness(store)
@@ -430,6 +453,11 @@ class HestiaAlarmPresenceTest {
         assertFalse(restarted.coordinator.ui.value.reporting)
         assertTrue(restarted.coordinator.ui.value.optedIn)
         assertEquals(AlarmRepair.Expired, restarted.coordinator.ui.value.repair)
+        // Off and on again does not forget it.
+        restarted.coordinator.onToggle(false, fineGranted = true, backgroundGranted = true)
+        restarted.coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+        assertFalse(restarted.coordinator.ui.value.reporting)
+        assertTrue(restarted.coordinator.ui.value.optedIn)
         val fresh = AlarmReporterCredential(origin, "hdt1.synthetic-fresh", account)
         restarted.coordinator.onAccess(true, fresh, paired = true, account = account)
         assertTrue(restarted.coordinator.ui.value.reporting)

@@ -53,7 +53,7 @@ class HestiaAlarmDevicesTest {
             events = HestiaAlarmEventSource { _, _ -> flow { awaitCancellation() } },
             onDenied = { denied++ },
             onSessionExpired = { expired += it },
-            onDeviceRemoved = { removedIds += it },
+            onRemovingDevice = { id -> { removedIds += id } },
         )
         val store: HestiaAlarmDevicesStore get() = alarm.devices
         val ui: HestiaAlarmDevicesUi get() = checkNotNull(store.ui.value)
@@ -397,7 +397,8 @@ class HestiaAlarmDevicesTest {
         stale.complete(HestiaResponse(200, removal(armed = true)))
         runCurrent()
         assertNull(fixture.store.ui.value)
-        assertEquals(2, fixture.removed)
+        // hestia did remove it, so the token held for it is still told.
+        assertEquals(3, fixture.removed)
         fixture.alarm.bind()
         assertNull(fixture.alarm.ui.value)
 
@@ -456,6 +457,43 @@ class HestiaAlarmDevicesTest {
         runCurrent()
         assertEquals(listOf(session, session), fixture.expired)
         assertEquals(listOf("d1", "d2"), fixture.ids())
+    }
+
+    @Test
+    fun aRemovalThatSucceedsAfterTheLoginExpiredIsNotLost() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.open()
+        runCurrent()
+        val late = CompletableDeferred<HestiaResponse>()
+        fixture.held[HestiaAlarmDevicesUnenrollPath] = late
+        fixture.confirm("d1")
+        fixture.replies[HestiaAlarmDevicesPath] = { HestiaResponse(401) }
+        fixture.store.refresh()
+        runCurrent()
+        assertEquals(listOf(session), fixture.expired)
+        fixture.access = null
+        late.complete(HestiaResponse(200, removal(armed = true)))
+        runCurrent()
+        assertEquals(listOf("d1"), fixture.removedIds)
+        assertNull(fixture.store.ui.value)
+        assertNull(fixture.alarm.ui.value)
+    }
+
+    @Test
+    fun aRemovedDeviceLeavesTheListEvenIfTheReloadFails() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.open()
+        runCurrent()
+        fixture.replies[HestiaAlarmDevicesPath] = { HestiaResponse(503) }
+        fixture.confirm("d1")
+        runCurrent()
+        assertEquals(listOf("d2"), fixture.ids())
+        assertEquals(HestiaAlarmDevicesFailure.Load, fixture.ui.failure)
+
+        fixture.replies[HestiaAlarmDevicesUnenrollPath] = { HestiaResponse(404, """{"ok":false,"error":"alarm_device_missing"}""") }
+        fixture.confirm("d2")
+        runCurrent()
+        assertEquals(emptyList<String>(), fixture.ids())
     }
 
     @Test

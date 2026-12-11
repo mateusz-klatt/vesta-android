@@ -50,8 +50,10 @@ internal class HestiaAlarmDevicesStore(
     private val onUnauthorized: (HestiaSession) -> Unit,
     /** hestia refused the grant: the capability check runs again. */
     private val onForbidden: () -> Unit,
-    /** The device with this id left the quorum, so the alarm may have armed. */
-    private val onRemoved: (HestiaSession, String) -> Unit,
+    /** The removal of the device with this id is about to be sent. The result runs once hestia confirms it. */
+    private val onRemoving: (String) -> () -> Unit,
+    /** A device left this login's quorum, so the alarm may have armed. */
+    private val onRemoved: (HestiaSession) -> Unit,
 ) {
     private val state = MutableStateFlow<HestiaAlarmDevicesUi?>(null)
 
@@ -110,21 +112,25 @@ internal class HestiaAlarmDevicesStore(
         if (removing() != null) return
         val mine = Removal(held, device.id)
         removal = mine
+        val confirmed = onRemoving(device.id)
         state.value = current.copy(pendingRemoval = null, removing = device.id, nowArmed = false, failure = null)
         scope.launch {
             val reply = api.unenroll(held, device.id)
             if (removal === mine) removal = null
-            if (reply is AlarmDevicesReply.Done) onRemoved(held, device.id)
+            if (reply is AlarmDevicesReply.Done) {
+                confirmed()
+                onRemoved(held)
+            }
             if (lostAccess(held, reply) || session !== held || !stillAllowed()) return@launch
             val settled = state.value?.copy(removing = null) ?: return@launch
             when {
                 reply is AlarmDevicesReply.Done -> {
-                    state.value = settled.copy(nowArmed = reply.value.effectiveArmed)
+                    state.value = settled.without(device).copy(nowArmed = reply.value.effectiveArmed)
                     reload()
                 }
                 reply is AlarmDevicesReply.Refused && reply.reason == AlarmDevicesRefusal.Missing -> {
                     // Somebody else removed it first: show hestia's current list.
-                    state.value = settled
+                    state.value = settled.without(device)
                     reload()
                 }
                 reply is AlarmDevicesReply.Refused -> {
@@ -134,6 +140,8 @@ internal class HestiaAlarmDevicesStore(
             }
         }
     }
+
+    private fun HestiaAlarmDevicesUi.without(device: AlarmDevice) = copy(devices = devices?.filterNot { it.id == device.id })
 
     /** Reads the list. The newest read wins, so one that started before a removal cannot bring the device back. */
     private fun reload() {

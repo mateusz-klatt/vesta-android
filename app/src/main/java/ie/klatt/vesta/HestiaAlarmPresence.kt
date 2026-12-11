@@ -603,9 +603,11 @@ internal class AlarmPresenceCoordinator(
     private fun disable() {
         val enrolled = credential != null
         val refused = refusedCredential
+        val refusedToken = currentEnrollment().refusedToken
         clearEnrollment()
         // Turning reporting off and on again does not make hestia take this token's reports.
-        refused?.let(::refuse)
+        refusedCredential = refused
+        if (refusedToken != null) updateEnrollment { it.copy(refusedToken = refusedToken) }
         if (!enrolled) return
         updateEnrollment { it.copy(withdrawPending = true) }
         withdraw()
@@ -703,6 +705,8 @@ internal class AlarmPresenceCoordinator(
 
     /** A manager removed this device from alarm presence, so hestia takes no more reports from its token, expired or not. */
     fun onReportingWithdrawn(bearer: AlarmReporterCredential) {
+        // A token that replaced it meanwhile, or another account, is unaffected.
+        if (credential != null && credential != bearer || account != null && account != bearer.account) return
         supersedeReport()
         refuse(bearer)
     }

@@ -168,7 +168,12 @@ internal class HestiaConnectionViewModel(
         onDenied = { devicePairing?.refresh() },
         onSessionExpired = { expireSession(it.origin, it) },
         // This phone may remove itself. Removed elsewhere, it learns that from its next report.
-        onDeviceRemoved = { id -> devicePairing?.presenceCredential(id)?.let { alarmPresence?.onReportingWithdrawn(it) } },
+        onRemovingDevice = { id ->
+            // Held now: an expired login no longer tells which token is this phone's.
+            val bearer = devicePairing?.presenceCredential(id)
+            val confirmed: () -> Unit = { if (bearer != null) alarmPresence?.onReportingWithdrawn(bearer) }
+            confirmed
+        },
     )
 
     /** A notification tap asked for the alarm screen; it opens once the session's access allows it. */

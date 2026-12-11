@@ -57,8 +57,11 @@ internal class HestiaAlarmStore(
     private val onDenied: () -> Unit = {},
     /** hestia no longer accepts this session: the usual expiry, which is not a sign-out. */
     private val onSessionExpired: (HestiaSession) -> Unit = {},
-    /** The manager removed the device with this id from alarm presence. It may be this phone. */
-    private val onDeviceRemoved: (String) -> Unit = {},
+    /**
+     * The manager confirmed removing the device with this id, which may be this phone. The result runs once hestia
+     * has done it, even if the login expired meanwhile.
+     */
+    private val onRemovingDevice: (String) -> () -> Unit = { {} },
 ) {
     private val state = MutableStateFlow<HestiaAlarmUi?>(null)
 
@@ -86,13 +89,10 @@ internal class HestiaAlarmStore(
             onSessionExpired(expired)
         },
         onForbidden = onDenied,
-        onRemoved = { owner, deviceId ->
-            // The removal stands even if the screens closed meanwhile, but it means nothing to another login.
-            if (currentAccess()?.session === owner) {
-                // hestia's status says whether the alarm armed, and for whom.
-                refreshLive()
-                onDeviceRemoved(deviceId)
-            }
+        onRemoving = onRemovingDevice,
+        onRemoved = { owner ->
+            // hestia's status says whether the alarm armed, and for whom.
+            if (currentAccess()?.session === owner) refreshLive()
         },
     )
 
