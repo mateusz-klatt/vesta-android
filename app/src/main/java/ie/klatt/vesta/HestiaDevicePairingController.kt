@@ -105,6 +105,7 @@ internal class HestiaDevicePairingController(
 
     fun bind(session: HestiaSession?): Boolean {
         if (binding?.session === session) return false
+        binding?.alarmRecheckQueued = false
         probe?.cancel()
         // Sign-out and a new login start without the old session's cooldowns.
         evidenceDetailCooldown.clear()
@@ -358,11 +359,14 @@ internal class HestiaDevicePairingController(
             onUnavailable?.invoke()
             return
         }
-        probe?.cancel()
         // This check answers every refusal so far.
         val refusals = current.alarmRefusals
         current.probedRefusals = refusals
+        // Cancelling can run the old check's completion at once, which must find nothing queued to start.
         current.alarmRecheckQueued = false
+        val superseded = probe
+        probe = null
+        superseded?.cancel()
         // An unchanged probe keeps the last verified authorization through the credential read.
         // Compose binds Budget from this state, and that gap must not close an owner sheet the
         // completed refresh leaves alone. A resolved-access change is published before the read.
@@ -373,7 +377,8 @@ internal class HestiaDevicePairingController(
         val keepAlarm = mutableState.value.canViewAlarm
         val keepAlarmControl = mutableState.value.canControlAlarm
         val keepAlarmKnown = mutableState.value.alarmKnown
-        current.generation = ++generation
+        val revision = ++generation
+        current.generation = revision
         if (!keepBudget) current.authorization = null
         mutableState.value = HestiaDevicePairingState(
             isChecking = true,
@@ -403,7 +408,7 @@ internal class HestiaDevicePairingController(
                 }
                 null
             }
-            if (binding !== current) return@launch
+            if (binding !== current || current.generation != revision) return@launch
             if (authorization == null) {
                 current.authorization = null
                 // After a refused alarm request, a check that could not be made leaves the screen open to say so.
@@ -434,7 +439,7 @@ internal class HestiaDevicePairingController(
             val heldCredential = current.ownedCredential
             val stored = readInstalled(current)
             // A credential cleared or replaced while this read was in flight must not be republished.
-            if (binding !== current || current.ownedCredential !== heldCredential) return@launch
+            if (binding !== current || current.generation != revision || current.ownedCredential !== heldCredential) return@launch
             current.authorization = authorization
             current.confirmedRefusals = refusals
             current.needsSignIn = false

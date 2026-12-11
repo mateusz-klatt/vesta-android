@@ -15,6 +15,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.plus
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -77,6 +79,39 @@ class HestiaDevicePairingControllerTest {
         modern.bindReady()
         assertFalse(modern.current.requiresUpdate)
         assertFalse(modern.current.isChecking)
+    }
+
+    @Test
+    fun aRefreshReplacesTheRunningCheckAndTheOneQueuedBehindIt() = runTest {
+        var checks = 0
+        val gates = mutableMapOf<Int, CompletableDeferred<HestiaResponse>>()
+        // As Main.immediate: cancelling a check runs its completion before cancel returns.
+        val fixture = Fixture(backgroundScope + UnconfinedTestDispatcher(testScheduler), features = {
+            checks++
+            gates[checks]?.await() ?: Modern
+        })
+        fixture.bindReady()
+        assertEquals(1, checks)
+        for (check in 2..4) gates[check] = CompletableDeferred()
+        fixture.controller.refresh()
+        fixture.controller.onAlarmRefused()
+        fixture.controller.recheckAlarm()
+        assertEquals(2, checks)
+
+        fixture.controller.refresh()
+        runCurrent()
+        assertEquals(3, checks)
+        // Answers of the replaced check, and of one that must not have started, would say that an update is needed.
+        gates.getValue(2).complete(HestiaResponse(404))
+        gates.getValue(4).complete(HestiaResponse(404))
+        runCurrent()
+        assertTrue(fixture.current.isChecking)
+        gates.getValue(3).complete(Modern)
+        fixture.await { !it.isChecking }
+        runCurrent()
+        assertFalse(fixture.current.requiresUpdate)
+        assertEquals(HestiaDevicePairingStatus.NotPaired, fixture.current.ui?.status)
+        assertEquals(3, checks)
     }
 
     @Test
