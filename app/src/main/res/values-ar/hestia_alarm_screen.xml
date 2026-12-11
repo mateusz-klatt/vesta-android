@@ -38,6 +38,7 @@
     <string name="hestia_alarm_ack_failed">تعذّر تأكيد الحدث. حاول مرة أخرى.</string>
     <string name="hestia_alarm_rate_limited">تغييرات كثيرة جدًا. انتظر قليلًا ثم حاول مرة أخرى.</string>
     <string name="hestia_alarm_unavailable">الإنذار غير متاح على هذا الخادم.</string>
+    <string name="hestia_alarm_refused">رفض الخادم التغيير.</string>
     <string name="hestia_alarm_retry">حاول مرة أخرى</string>
     <string name="hestia_alarm_notifications">إشعارات الإنذار</string>
     <string name="hestia_alarm_notifications_denied">لتلقي إشعارات التنبيه، اسمح بالإشعارات لتطبيق Vesta في إعدادات Android.</string>

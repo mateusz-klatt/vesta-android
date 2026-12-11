@@ -38,6 +38,7 @@
     <string name="hestia_alarm_ack_failed">No se pudo confirmar el evento. Inténtalo de nuevo.</string>
     <string name="hestia_alarm_rate_limited">Demasiados cambios. Espera un momento e inténtalo de nuevo.</string>
     <string name="hestia_alarm_unavailable">La alarma no está disponible en este servidor.</string>
+    <string name="hestia_alarm_refused">El servidor rechazó el cambio.</string>
     <string name="hestia_alarm_retry">Intentar de nuevo</string>
     <string name="hestia_alarm_notifications">Notificaciones de la alarma</string>
     <string name="hestia_alarm_notifications_denied">Para recibir notificaciones de alarma, permite las notificaciones de Vesta en los Ajustes de Android.</string>

@@ -38,6 +38,7 @@
     <string name="hestia_alarm_ack_failed">Det gick inte att kvittera händelsen. Försök igen.</string>
     <string name="hestia_alarm_rate_limited">För många ändringar. Vänta en stund och försök igen.</string>
     <string name="hestia_alarm_unavailable">Larmet är inte tillgängligt på den här servern.</string>
+    <string name="hestia_alarm_refused">Servern avvisade ändringen.</string>
     <string name="hestia_alarm_retry">Försök igen</string>
     <string name="hestia_alarm_notifications">Larmnotiser</string>
     <string name="hestia_alarm_notifications_denied">Tillåt aviseringar för Vesta i Android-inställningarna för att få larmaviseringar.</string>

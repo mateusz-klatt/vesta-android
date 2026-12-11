@@ -38,6 +38,7 @@
     <string name="hestia_alarm_ack_failed">ဖြစ်ရပ်ကို အတည်ပြု၍ မရပါ။ ထပ်စမ်းကြည့်ပါ။</string>
     <string name="hestia_alarm_rate_limited">ပြောင်းလဲမှု များလွန်းနေသည်။ ခဏစောင့်ပြီး ထပ်စမ်းကြည့်ပါ။</string>
     <string name="hestia_alarm_unavailable">ဤဆာဗာတွင် အချက်ပေးစနစ် မရနိုင်ပါ။</string>
+    <string name="hestia_alarm_refused">ဆာဗာက ပြောင်းလဲမှုကို ငြင်းပယ်ခဲ့သည်။</string>
     <string name="hestia_alarm_retry">ထပ်မံကြိုးစားပါ</string>
     <string name="hestia_alarm_notifications">အချက်ပေးသံ အသိပေးချက်များ</string>
     <string name="hestia_alarm_notifications_denied">သတိပေးချက် အကြောင်းကြားချက်များ ရရန် Android ဆက်တင်များတွင် Vesta အတွက် အကြောင်းကြားချက်များကို ခွင့်ပြုပါ။</string>

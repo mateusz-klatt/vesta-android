@@ -38,6 +38,7 @@
     <string name="hestia_alarm_ack_failed">घटना की पुष्टि नहीं हो सकी। फिर से कोशिश करें।</string>
     <string name="hestia_alarm_rate_limited">बहुत ज़्यादा बदलाव। थोड़ी देर रुककर फिर से कोशिश करें।</string>
     <string name="hestia_alarm_unavailable">इस सर्वर पर अलार्म उपलब्ध नहीं है।</string>
+    <string name="hestia_alarm_refused">सर्वर ने बदलाव अस्वीकार कर दिया।</string>
     <string name="hestia_alarm_retry">फिर कोशिश करें</string>
     <string name="hestia_alarm_notifications">अलार्म सूचनाएँ</string>
     <string name="hestia_alarm_notifications_denied">अलार्म सूचनाएं पाने के लिए, Android सेटिंग में Vesta के लिए सूचनाएं चालू करें।</string>

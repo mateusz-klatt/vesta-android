@@ -38,6 +38,7 @@
     <string name="hestia_alarm_ack_failed">Չհաջողվեց հաստատել իրադարձությունը։ Կրկին փորձեք։</string>
     <string name="hestia_alarm_rate_limited">Չափազանց շատ փոփոխություններ։ Մի պահ սպասեք և կրկին փորձեք։</string>
     <string name="hestia_alarm_unavailable">Ահազանգը հասանելի չէ այս սերվերում։</string>
+    <string name="hestia_alarm_refused">Սերվերը մերժեց փոփոխությունը։</string>
     <string name="hestia_alarm_retry">Կրկին փորձել</string>
     <string name="hestia_alarm_notifications">Ահազանգի ծանուցումներ</string>
     <string name="hestia_alarm_notifications_denied">Ազդանշանի ծանուցումներ ստանալու համար Android-ի կարգավորումներում թույլատրեք Vesta-ի ծանուցումները։</string>

@@ -165,7 +165,7 @@ internal class HestiaConnectionViewModel(
         api.alarm,
         currentAccess = { devicePairing?.alarmAccess() },
         events = api.alarmEvents,
-        onDenied = { devicePairing?.refresh() },
+        onDenied = { devicePairing?.onAlarmRefused() },
         onSessionExpired = { expireSession(it.origin, it) },
         // This phone may remove itself. Removed elsewhere, it learns that from its next report.
         onRemovingDevice = { id ->
@@ -174,7 +174,18 @@ internal class HestiaConnectionViewModel(
             val confirmed: () -> Unit = { if (bearer != null) alarmPresence?.onReportingWithdrawn(bearer) }
             confirmed
         },
+        onAccessLost = ::explainLostAlarm,
     )
+
+    /** The alarm screen does not just disappear when hestia takes its access away: Home says why. */
+    private fun explainLostAlarm() {
+        val access = devicePairing?.state?.value ?: return
+        val refused = access.alarmKnown && !access.canViewAlarm ||
+            access.denial == HestiaDevicePairingDenial.Forbidden || access.requiresUpdate
+        if (refused && state.value.page is HestiaConnectionPage.Home) {
+            state.value = state.value.copy(message = R.string.hestia_control_forbidden)
+        }
+    }
 
     /** A notification tap asked for the alarm screen; it opens once the session's access allows it. */
     private var pendingAlarmScreen = false

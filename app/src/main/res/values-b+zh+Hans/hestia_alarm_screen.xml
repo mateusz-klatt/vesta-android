@@ -38,6 +38,7 @@
     <string name="hestia_alarm_ack_failed">无法确认该事件。请重试。</string>
     <string name="hestia_alarm_rate_limited">更改过于频繁。请稍候再试。</string>
     <string name="hestia_alarm_unavailable">此服务器不支持警报。</string>
+    <string name="hestia_alarm_refused">服务器拒绝了此更改。</string>
     <string name="hestia_alarm_retry">重试</string>
     <string name="hestia_alarm_notifications">警报通知</string>
     <string name="hestia_alarm_notifications_denied">要接收警报通知，请在 Android 设置中允许 Vesta 发送通知。</string>

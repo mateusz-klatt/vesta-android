@@ -38,6 +38,7 @@
     <string name="hestia_alarm_ack_failed">Kunne ikke kvittere for hendelsen. Prøv igjen.</string>
     <string name="hestia_alarm_rate_limited">For mange endringer. Vent litt og prøv igjen.</string>
     <string name="hestia_alarm_unavailable">Alarmen er ikke tilgjengelig på denne serveren.</string>
+    <string name="hestia_alarm_refused">Serveren avviste endringen.</string>
     <string name="hestia_alarm_retry">Prøv igjen</string>
     <string name="hestia_alarm_notifications">Alarmvarsler</string>
     <string name="hestia_alarm_notifications_denied">For å få alarmvarsler må du tillate varsler for Vesta i Android-innstillingene.</string>

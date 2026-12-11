@@ -38,6 +38,7 @@
     <string name="hestia_alarm_ack_failed">Udalosť sa nepodarilo potvrdiť. Skúste to znova.</string>
     <string name="hestia_alarm_rate_limited">Príliš veľa zmien. Chvíľu počkajte a skúste to znova.</string>
     <string name="hestia_alarm_unavailable">Alarm nie je na tomto serveri dostupný.</string>
+    <string name="hestia_alarm_refused">Server zmenu odmietol.</string>
     <string name="hestia_alarm_retry">Skúsiť znova</string>
     <string name="hestia_alarm_notifications">Upozornenia alarmu</string>
     <string name="hestia_alarm_notifications_denied">Ak chcete dostávať upozornenia alarmu, povoľte upozornenia pre Vesta v Nastaveniach Androidu.</string>

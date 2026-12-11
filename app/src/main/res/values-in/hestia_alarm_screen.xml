@@ -38,6 +38,7 @@
     <string name="hestia_alarm_ack_failed">Tidak dapat mengonfirmasi peristiwa. Coba lagi.</string>
     <string name="hestia_alarm_rate_limited">Terlalu banyak perubahan. Tunggu sebentar lalu coba lagi.</string>
     <string name="hestia_alarm_unavailable">Alarm tidak tersedia di server ini.</string>
+    <string name="hestia_alarm_refused">Server menolak perubahan tersebut.</string>
     <string name="hestia_alarm_retry">Coba lagi</string>
     <string name="hestia_alarm_notifications">Notifikasi alarm</string>
     <string name="hestia_alarm_notifications_denied">Untuk mendapatkan notifikasi alarm, izinkan notifikasi untuk Vesta di Setelan Android.</string>

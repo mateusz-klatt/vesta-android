@@ -38,6 +38,7 @@
     <string name="hestia_alarm_ack_failed">Impossible d’acquitter l’événement. Réessayez.</string>
     <string name="hestia_alarm_rate_limited">Trop de modifications. Patientez un instant, puis réessayez.</string>
     <string name="hestia_alarm_unavailable">L’alarme n’est pas disponible sur ce serveur.</string>
+    <string name="hestia_alarm_refused">Le serveur a refusé la modification.</string>
     <string name="hestia_alarm_retry">Réessayer</string>
     <string name="hestia_alarm_notifications">Notifications d’alarme</string>
     <string name="hestia_alarm_notifications_denied">Pour recevoir les notifications d’alarme, autorisez les notifications pour Vesta dans les Paramètres Android.</string>

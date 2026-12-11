@@ -38,6 +38,7 @@
     <string name="hestia_alarm_ack_failed">Níorbh fhéidir an teagmhas a admháil. Bain triail eile as.</string>
     <string name="hestia_alarm_rate_limited">An iomarca athruithe. Fan nóiméad agus bain triail eile as.</string>
     <string name="hestia_alarm_unavailable">Níl an t-aláram ar fáil ar an bhfreastalaí seo.</string>
+    <string name="hestia_alarm_refused">Dhiúltaigh an freastalaí don athrú.</string>
     <string name="hestia_alarm_retry">Bain triail eile as</string>
     <string name="hestia_alarm_notifications">Fógraí aláraim</string>
     <string name="hestia_alarm_notifications_denied">Chun fógraí aláraim a fháil, ceadaigh fógraí do Vesta i Socruithe Android.</string>

@@ -38,6 +38,7 @@
     <string name="hestia_alarm_ack_failed">Tidak dapat mengakui peristiwa. Cuba lagi.</string>
     <string name="hestia_alarm_rate_limited">Terlalu banyak perubahan. Tunggu sebentar dan cuba lagi.</string>
     <string name="hestia_alarm_unavailable">Penggera tidak tersedia pada pelayan ini.</string>
+    <string name="hestia_alarm_refused">Pelayan menolak perubahan itu.</string>
     <string name="hestia_alarm_retry">Cuba lagi</string>
     <string name="hestia_alarm_notifications">Pemberitahuan penggera</string>
     <string name="hestia_alarm_notifications_denied">Untuk mendapatkan pemberitahuan penggera, benarkan pemberitahuan untuk Vesta dalam Tetapan Android.</string>

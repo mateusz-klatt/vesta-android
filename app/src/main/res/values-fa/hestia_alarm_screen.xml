@@ -38,6 +38,7 @@
     <string name="hestia_alarm_ack_failed">تأیید رویداد ممکن نشد. دوباره امتحان کنید.</string>
     <string name="hestia_alarm_rate_limited">تغییرات زیادی انجام شده است. کمی صبر کنید و دوباره امتحان کنید.</string>
     <string name="hestia_alarm_unavailable">هشدار در این سرور در دسترس نیست.</string>
+    <string name="hestia_alarm_refused">سرور این تغییر را رد کرد.</string>
     <string name="hestia_alarm_retry">دوباره تلاش کنید</string>
     <string name="hestia_alarm_notifications">اعلان‌های هشدار</string>
     <string name="hestia_alarm_notifications_denied">برای دریافت اعلان‌های هشدار، در تنظیمات Android اعلان‌های Vesta را مجاز کنید.</string>
