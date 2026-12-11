@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">ရှိ/မရှိ အသိပေးသည့် စက်များ</string>
+    <string name="hestia_alarm_devices_empty">ရှိ/မရှိ အသိပေးသည့် စက် မရှိသေးပါ။</string>
+    <string name="hestia_alarm_devices_not_reported">အသိမပေးရသေးပါ</string>
+    <string name="hestia_alarm_devices_last_seen">နောက်ဆုံးတွေ့ရှိချိန်: %1$s</string>
+    <string name="hestia_alarm_devices_silent">တိတ်ဆိတ်နေသည်</string>
+    <string name="hestia_alarm_devices_remove">ဖယ်ရှားရန်</string>
+    <string name="hestia_alarm_devices_remove_title">ဤစက်ကို ဖယ်ရှားမလား။</string>
+    <string name="hestia_alarm_devices_remove_confirm">အလိုအလျောက်မုဒ်တွင် အချက်ပေးစနစ် ချက်ချင်း အသက်ဝင်နိုင်သည်။ ရှိ/မရှိ ထပ်မံအသိပေးရန် စက်တွင် ပြန်ဖွင့်ရပါမည်။</string>
+    <string name="hestia_alarm_devices_armed">အချက်ပေးစနစ် ယခု အသက်ဝင်နေပါပြီ။</string>
+    <string name="hestia_alarm_devices_load_failed">ရှိ/မရှိ အသိပေးသည့် စက်များကို ဖွင့်၍ မရပါ။ ထပ်စမ်းကြည့်ပါ။</string>
+    <string name="hestia_alarm_devices_remove_failed">စက်ကို ဖယ်ရှား၍ မရပါ။ ထပ်စမ်းကြည့်ပါ။</string>
+    <string name="hestia_alarm_devices_unsupported">သင့်ဆာဗာက ဤအရာကို မပံ့ပိုးသေးပါ။</string>
+    <string name="hestia_alarm_devices_forbidden">ရှိ/မရှိ အသိပေးသည့် စက်များကို ဝင်ရောက်ကြည့်ရှုခွင့်မရှိပါ။</string>
+    <string name="hestia_alarm_devices_rate_limited">တောင်းဆိုမှု များလွန်းသည်။ နောက်မှ ထပ်ကြိုးစားပါ။</string>
+</resources>

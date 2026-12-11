@@ -4,6 +4,7 @@ import java.util.UUID
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -21,6 +22,14 @@ internal const val HestiaAlarmEventsPath = "/api/alarm/events"
 internal const val HestiaAlarmModePath = "/api/alarm/mode"
 internal const val HestiaAlarmAckPath = "/api/alarm/events/ack"
 internal const val HestiaAlarmPushTokenPath = "/api/alarm/push-token"
+
+/**
+ * Hestia contract of the presence-device routes. Only those two calls send it: hestia refuses them without it, and
+ * every other route keeps its own.
+ */
+internal const val HestiaAlarmDevicesContract = "0.94.0"
+internal const val HestiaAlarmDevicesPath = "/api/alarm/devices"
+internal const val HestiaAlarmDevicesUnenrollPath = "/api/alarm/devices/unenroll"
 
 internal const val HestiaAlarmViewPermission = "alarm.view"
 /** hestia gates every alarm route on this too, while the capabilities list each grant alone. */
@@ -80,6 +89,51 @@ internal const val AlarmEventsPageSize = 50
 
 internal data class AlarmModeChange(val mode: AlarmMode, val effectiveArmed: Boolean, val household: AlarmHousehold)
 
+/** [Unknown] is a platform this app does not know, or none: hestia sends null without a matching push registration. */
+internal enum class AlarmDevicePlatform(val label: String?) { Ios("iOS"), Android("Android"), Unknown(null) }
+
+/** [NotReported] is a device that has not reported since it enrolled; an unknown future value is [Unknown]. */
+internal enum class AlarmDevicePlace { Home, Away, NotReported, Unknown }
+
+internal data class AlarmDevice(
+    val id: String,
+    val username: String,
+    val name: String,
+    val platform: AlarmDevicePlatform,
+    val place: AlarmDevicePlace,
+    val lastSeenAt: Double?,
+    /** hestia has not heard from it for the household's silence threshold, so it no longer counts. */
+    val silent: Boolean,
+) {
+    /** What the list and the confirmation call this device. */
+    val title: String get() = name.ifBlank { username }.ifBlank { id }
+
+    /** The person it reports for and, when known, its platform. */
+    val owner: String get() = listOfNotNull(username.takeIf { it.isNotBlank() }, platform.label).joinToString(" · ")
+}
+
+internal data class AlarmDeviceRemoval(val effectiveArmed: Boolean)
+
+/** Why a presence-device call brought no result. */
+internal enum class AlarmDevicesRefusal {
+    /** 404 `alarm_device_missing`: the device is already gone. */
+    Missing,
+
+    /** A hestia without these routes or this contract. */
+    Unsupported,
+    Unauthorized,
+    Forbidden,
+    RateLimited,
+
+    /** A 503, a network error, or a reply this app cannot read: worth another try. */
+    Failed,
+}
+
+internal sealed interface AlarmDevicesReply<out T> {
+    data class Done<T>(val value: T) : AlarmDevicesReply<T>
+    data class Refused(val reason: AlarmDevicesRefusal) : AlarmDevicesReply<Nothing>
+}
+
 /** A read of an alarm route. [Unavailable] is an older hestia without it, which hides the screen. */
 internal sealed interface HestiaAlarmRead<out T> {
     data class Loaded<T>(val value: T) : HestiaAlarmRead<T>
@@ -100,6 +154,8 @@ internal sealed interface HestiaAlarmWrite<out T> {
  * 401 and 403 are thrown as [HestiaFailure]; a route an older server lacks reads as [HestiaAlarmRead.Unavailable].
  */
 internal class HestiaAlarmApi(private val transport: HestiaTransport = HttpsHestiaTransport()) {
+    val devices = HestiaAlarmDevicesApi(transport)
+
     suspend fun status(session: HestiaSession): HestiaAlarmRead<AlarmStatus> {
         val response = transport.execute(HestiaRequest(session.origin, "GET", HestiaAlarmStatusPath, session.bearerToken))
         if (response.status in MissingRouteStatuses) return HestiaAlarmRead.Unavailable
@@ -150,6 +206,54 @@ internal class HestiaAlarmApi(private val transport: HestiaTransport = HttpsHest
 
     private companion object {
         val MissingRouteStatuses = setOf(404, 405, 410, 501)
+    }
+}
+
+/**
+ * The presence-device routes of hestia #453, written by hand: the pinned contract does not include them. Every outcome
+ * is a value, so a refusal here is never taken for one of the alarm screen's own.
+ */
+internal class HestiaAlarmDevicesApi(private val transport: HestiaTransport = HttpsHestiaTransport()) {
+    suspend fun list(session: HestiaSession): AlarmDevicesReply<List<AlarmDevice>> =
+        send(session, "GET", HestiaAlarmDevicesPath, null, ::decodeAlarmDevices)
+
+    suspend fun unenroll(session: HestiaSession, deviceId: String): AlarmDevicesReply<AlarmDeviceRemoval> {
+        val body = buildJsonObject { put("device_id", deviceId) }.toString()
+        return send(session, "POST", HestiaAlarmDevicesUnenrollPath, body, ::decodeAlarmDeviceRemoval)
+    }
+
+    private suspend fun <T : Any> send(
+        session: HestiaSession,
+        method: String,
+        path: String,
+        body: String?,
+        decode: (JsonObject) -> T?,
+    ): AlarmDevicesReply<T> {
+        val request = HestiaRequest(
+            session.origin, method, path, session.bearerToken, body, contractVersion = HestiaAlarmDevicesContract,
+        )
+        val response = try {
+            transport.execute(request)
+        } catch (_: HestiaFailure) {
+            return AlarmDevicesReply.Refused(AlarmDevicesRefusal.Failed)
+        }
+        val reply = response.body.jsonObjectOrNull()
+        if (response.status == 200) {
+            val value = reply?.let(decode) ?: return AlarmDevicesReply.Refused(AlarmDevicesRefusal.Failed)
+            return AlarmDevicesReply.Done(value)
+        }
+        val code = reply?.string("error")
+        return AlarmDevicesReply.Refused(
+            when (response.status) {
+                400 -> if (code == "contract_version_invalid") AlarmDevicesRefusal.Unsupported else AlarmDevicesRefusal.Failed
+                404 -> if (code == "alarm_device_missing") AlarmDevicesRefusal.Missing else AlarmDevicesRefusal.Unsupported
+                405, 410, 501 -> AlarmDevicesRefusal.Unsupported
+                401 -> AlarmDevicesRefusal.Unauthorized
+                403 -> AlarmDevicesRefusal.Forbidden
+                429 -> AlarmDevicesRefusal.RateLimited
+                else -> AlarmDevicesRefusal.Failed
+            },
+        )
     }
 }
 
@@ -259,14 +363,48 @@ private fun decodeAlarmEventOrNull(root: JsonObject): AlarmEvent? {
     )
 }
 
+/** Null without a `devices` list. Keys this app does not know are ignored, and one malformed record does not hide the others. */
+internal fun decodeAlarmDevices(root: JsonObject): List<AlarmDevice>? =
+    (root["devices"] as? JsonArray)?.mapNotNull { (it as? JsonObject)?.let(::decodeAlarmDevice) }
+
+private fun decodeAlarmDevice(root: JsonObject): AlarmDevice? {
+    val id = root.string("device_id") ?: return null
+    val platform = when (root.string("platform")) {
+        "ios" -> AlarmDevicePlatform.Ios
+        "android" -> AlarmDevicePlatform.Android
+        else -> AlarmDevicePlatform.Unknown
+    }
+    return AlarmDevice(
+        id = id,
+        username = root.string("username").orEmpty(),
+        name = root.string("device_name").orEmpty(),
+        platform = platform,
+        place = devicePlace(root["state"]),
+        lastSeenAt = root.number("last_seen_at"),
+        silent = root.boolean("silent") ?: false,
+    )
+}
+
+private fun devicePlace(state: JsonElement?): AlarmDevicePlace = when (state) {
+    null, JsonNull -> AlarmDevicePlace.NotReported
+    JsonPrimitive("home") -> AlarmDevicePlace.Home
+    JsonPrimitive("away") -> AlarmDevicePlace.Away
+    else -> AlarmDevicePlace.Unknown
+}
+
+/** Null unless hestia confirmed the removal. Its status tells whether the alarm armed if this reply does not. */
+internal fun decodeAlarmDeviceRemoval(root: JsonObject): AlarmDeviceRemoval? {
+    if (root["ok"] != JsonPrimitive(true)) return null
+    return AlarmDeviceRemoval(root.boolean("effective_armed") ?: false)
+}
+
 /** Whether an `/api/events` data frame is an `alarm` live event. */
-internal fun isAlarmLiveEvent(data: String): Boolean {
-    val root = try {
-        Json.parseToJsonElement(data) as? JsonObject
-    } catch (_: SerializationException) {
-        null
-    } ?: return false
-    return root.string("type") == "alarm"
+internal fun isAlarmLiveEvent(data: String): Boolean = data.jsonObjectOrNull()?.string("type") == "alarm"
+
+private fun String.jsonObjectOrNull(): JsonObject? = try {
+    Json.parseToJsonElement(this) as? JsonObject
+} catch (_: SerializationException) {
+    null
 }
 
 private fun household(value: String?): AlarmHousehold = when (value) {

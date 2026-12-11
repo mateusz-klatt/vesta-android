@@ -311,6 +311,9 @@ class HestiaDevicePairingControllerTest {
         assertEquals(installed.tokenId, retained.tokenId)
         assertTrue(retained.expired)
         assertNull(fixture.controller.presenceCredential())
+        // It can still be enrolled, so a manager who removes it here removes this phone.
+        assertEquals(installed.token, fixture.controller.presenceCredential(installed.tokenId)?.token)
+        assertNull(fixture.controller.presenceCredential("other-slot"))
         assertNull(storedPresenceCredential(HestiaDeviceCredentialRead.Found(retained)))
         // The expired slot is no longer paired: Pair replaces it rather than leaving the user stuck.
         assertEquals(HestiaDevicePairingStatus.NotPaired, fixture.current.ui?.status)

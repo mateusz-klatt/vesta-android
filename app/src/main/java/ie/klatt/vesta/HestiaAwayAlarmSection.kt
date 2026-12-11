@@ -80,9 +80,9 @@ internal fun HestiaAwayAlarmSection(
     )
     ListItem(
         supportingContent = { Text(stringResource(R.string.hestia_alarm_report_summary)) },
-        trailingContent = { Switch(checked = ui.reporting, onCheckedChange = null) },
+        trailingContent = { Switch(checked = ui.optedIn, onCheckedChange = null) },
         modifier = Modifier.toggleable(
-            value = ui.reporting,
+            value = ui.optedIn,
             role = Role.Switch,
             onValueChange = { enabled -> alarm.onToggle(enabled, fine(), background()) },
         ),
@@ -116,6 +116,13 @@ internal fun HestiaAwayAlarmSection(
             onClick = { context.openLocationSettings() },
             modifier = Modifier.padding(horizontal = 16.dp),
         ) { Text(stringResource(R.string.hestia_alarm_open_settings)) }
+    }
+    if (ui.repair == AlarmRepair.Expired && !ui.reporting) {
+        // A removed phone: pairing again is more than a renewal.
+        Text(
+            text = stringResource(R.string.hestia_alarm_pair_to_report),
+            modifier = Modifier.padding(horizontal = 24.dp),
+        )
     }
     when (ui.repair) {
         AlarmRepair.Pair -> Text(

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">Durum bildiren cihazlar</string>
+    <string name="hestia_alarm_devices_empty">Henüz hiçbir cihaz durum bildirmiyor.</string>
+    <string name="hestia_alarm_devices_not_reported">Henüz bildirilmedi</string>
+    <string name="hestia_alarm_devices_last_seen">Son görülme: %1$s</string>
+    <string name="hestia_alarm_devices_silent">Sessiz</string>
+    <string name="hestia_alarm_devices_remove">Kaldır</string>
+    <string name="hestia_alarm_devices_remove_title">Bu cihaz kaldırılsın mı?</string>
+    <string name="hestia_alarm_devices_remove_confirm">Otomatik modda alarm hemen kurulabilir. Cihazın yeniden durum bildirmesi için bu özelliğin cihazda tekrar açılması gerekir.</string>
+    <string name="hestia_alarm_devices_armed">Alarm şimdi kurulu.</string>
+    <string name="hestia_alarm_devices_load_failed">Durum bildiren cihazlar yüklenemedi. Tekrar deneyin.</string>
+    <string name="hestia_alarm_devices_remove_failed">Cihaz kaldırılamadı. Tekrar deneyin.</string>
+    <string name="hestia_alarm_devices_unsupported">Sunucunuz bunu henüz desteklemiyor.</string>
+    <string name="hestia_alarm_devices_forbidden">Durum bildiren cihazlara erişim izniniz yok.</string>
+    <string name="hestia_alarm_devices_rate_limited">Çok fazla istek. Daha sonra tekrar deneyin.</string>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">Presence devices</string>
+    <string name="hestia_alarm_devices_empty">No devices report presence yet.</string>
+    <string name="hestia_alarm_devices_not_reported">Not reported yet</string>
+    <string name="hestia_alarm_devices_last_seen">Last seen %1$s</string>
+    <string name="hestia_alarm_devices_silent">Silent</string>
+    <string name="hestia_alarm_devices_remove">Remove</string>
+    <string name="hestia_alarm_devices_remove_title">Remove this device?</string>
+    <string name="hestia_alarm_devices_remove_confirm">In automatic mode, the alarm may arm right away. To report presence again, reporting must be turned on again on the device.</string>
+    <string name="hestia_alarm_devices_armed">The alarm is now armed.</string>
+    <string name="hestia_alarm_devices_load_failed">Couldn’t load presence devices. Try again.</string>
+    <string name="hestia_alarm_devices_remove_failed">Couldn’t remove the device. Try again.</string>
+    <string name="hestia_alarm_devices_unsupported">Your server doesn’t support this yet.</string>
+    <string name="hestia_alarm_devices_forbidden">You don’t have access to presence devices.</string>
+    <string name="hestia_alarm_devices_rate_limited">Too many requests. Try again later.</string>
+</resources>

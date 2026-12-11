@@ -72,6 +72,29 @@ class HestiaAwayAlarmSectionTest {
     }
 
     @Test
+    fun aRemovedPhoneAsksToPairAgainAndItsOptInCanBeTurnedOff() {
+        val coordinator = coordinator()
+        val token = AlarmReporterCredential(checkNotNull(HestiaOrigin.parse("https://hestia.example")), "hdt1.synthetic")
+        var rotations = 0
+        show(coordinator)
+        compose.runOnIdle {
+            coordinator.withdrawPresence = { rotations++; true }
+            coordinator.onAccess(allowed = true, credential = token, paired = true)
+            coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+            coordinator.onReportingWithdrawn(token)
+            rotations = 0
+        }
+        compose.onNodeWithText("Unpair this phone and pair it again", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Report when I’m away").performClick()
+        compose.onNodeWithText("Unpair this phone and pair it again", substring = true).assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(false, coordinator.reportingIntent)
+            // The device token, which may still serve the budget, is left alone.
+            assertEquals(0, rotations)
+        }
+    }
+
+    @Test
     fun anExpiredTokenOffersPairAgainWhereverPairingCanBeOpened() {
         val coordinator = coordinator()
         var opened = 0
@@ -88,6 +111,21 @@ class HestiaAwayAlarmSectionTest {
         compose.runOnIdle { pairing = { opened++ } }
         compose.onNodeWithText("Pair again").performClick()
         compose.runOnIdle { assertEquals(1, opened) }
+    }
+
+    @Test
+    fun aRemovedPhoneWhoseTokenExpiredIsToldThatItDoesNotReport() {
+        val coordinator = coordinator()
+        val token = AlarmReporterCredential(checkNotNull(HestiaOrigin.parse("https://hestia.example")), "hdt1.synthetic")
+        show(coordinator)
+        compose.runOnIdle {
+            coordinator.onAccess(allowed = true, credential = null, paired = false, deviceExpired = true)
+            coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+        }
+        compose.onNodeWithText("Pair this phone so it can report presence.").assertDoesNotExist()
+        compose.runOnIdle { coordinator.onReportingWithdrawn(token) }
+        compose.onNodeWithText("Pair this phone so it can report presence.").assertIsDisplayed()
+        compose.onNodeWithText("Pair again").assertIsDisplayed()
     }
 
     @Test

@@ -55,6 +55,13 @@ internal class HestiaAlarmStore(
     private val events: HestiaAlarmEventSource = HttpsHestiaEventSource(),
     /** hestia refused the session or grant: the capability check runs again. */
     private val onDenied: () -> Unit = {},
+    /** hestia no longer accepts this session: the usual expiry, which is not a sign-out. */
+    private val onSessionExpired: (HestiaSession) -> Unit = {},
+    /**
+     * The manager confirmed removing the device with this id, which may be this phone. The result runs once hestia
+     * has done it, even if the login expired meanwhile.
+     */
+    private val onRemovingDevice: (String) -> () -> Unit = { {} },
 ) {
     private val state = MutableStateFlow<HestiaAlarmUi?>(null)
 
@@ -71,9 +78,28 @@ internal class HestiaAlarmStore(
     /** A live update arrived during a read; one reload runs once that ends. */
     private var refreshAgain = false
 
+    /** The presence devices screen, opened over this one by an account that may control the alarm. */
+    val devices = HestiaAlarmDevicesStore(
+        scope,
+        api.devices,
+        currentAccess = { currentAccess()?.takeIf { state.value != null && it.session === session } },
+        onUnauthorized = { expired ->
+            // A late refusal of an earlier login leaves this one's screens open.
+            if (expired === session) close()
+            onSessionExpired(expired)
+        },
+        onForbidden = onDenied,
+        onRemoving = onRemovingDevice,
+        onRemoved = { owner ->
+            // hestia's status says whether the alarm armed, and for whom.
+            if (currentAccess()?.session === owner) refreshLive()
+        },
+    )
+
     fun open() {
         val access = currentAccess() ?: return
         if (state.value != null && session === access.session) return
+        devices.close()
         generation++
         session = access.session
         state.value = HestiaAlarmUi(canControl = access.canControl)
@@ -91,6 +117,7 @@ internal class HestiaAlarmStore(
         refreshAgain = false
         session = null
         state.value = null
+        devices.close()
     }
 
     /** The user asked: the list starts over from page one. */
@@ -123,6 +150,7 @@ internal class HestiaAlarmStore(
                 pendingConfirmation = current.pendingConfirmation.takeIf { access.canControl },
             )
         }
+        devices.bind()
     }
 
     /** A mode tap. Auto applies at once; arming and disarming ask for confirmation first. */
@@ -368,15 +396,18 @@ internal class HestiaAlarmStore(
         } catch (refused: HestiaFailure) {
             if (ticket != generation) return null
             when (refused.kind) {
-                HestiaFailureKind.Unauthorized, HestiaFailureKind.Forbidden -> {
-                    close()
-                    onDenied()
-                }
+                HestiaFailureKind.Unauthorized, HestiaFailureKind.Forbidden -> deny()
                 else -> state.value?.let { state.value = settle(it).copy(failure = failure) }
             }
             return null
         }
         return result.takeIf { ticket == generation && stillAllowed() }
+    }
+
+    /** hestia refused the session or grant: both screens close and the capability check runs again. */
+    private fun deny() {
+        close()
+        onDenied()
     }
 
     private fun HestiaAlarmUi.replacing(event: AlarmEvent): HestiaAlarmUi = copy(

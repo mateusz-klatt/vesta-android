@@ -9,6 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -59,6 +60,7 @@ internal class HestiaAlarmActions(
     val onAcknowledge: (String) -> Unit,
     val onLoadMore: () -> Unit,
     val onClose: () -> Unit,
+    val onOpenDevices: () -> Unit = {},
 ) {
     companion object {
         fun of(store: HestiaAlarmStore) = HestiaAlarmActions(
@@ -69,6 +71,7 @@ internal class HestiaAlarmActions(
             onAcknowledge = store::acknowledge,
             onLoadMore = store::loadMore,
             onClose = store::close,
+            onOpenDevices = store.devices::open,
         )
     }
 }
@@ -109,6 +112,7 @@ internal fun HestiaAlarmScreen(state: HestiaAlarmUi, actions: HestiaAlarmActions
                         if (failure != HestiaAlarmFailure.Unavailable) {
                             OutlinedButton(onClick = actions.onRefresh) { Text(stringResource(R.string.hestia_alarm_retry)) }
                         }
+                        if (state.canControl) AlarmDevicesLink(actions.onOpenDevices)
                     }
                 }
             } else {
@@ -117,6 +121,7 @@ internal fun HestiaAlarmScreen(state: HestiaAlarmUi, actions: HestiaAlarmActions
                     item { AlarmStatusSection(status) }
                     item { AlarmModeSection(state, actions.onRequestMode) }
                     if (status.members.isNotEmpty()) item { AlarmMembersSection(status.members) }
+                    if (state.canControl) item { AlarmDevicesLink(actions.onOpenDevices) }
                     item { AlarmHeading(R.string.hestia_alarm_events_heading) }
                     if (state.events.isEmpty()) {
                         item { Text(stringResource(R.string.hestia_alarm_events_empty), Modifier.padding(horizontal = 16.dp)) }
@@ -347,4 +352,11 @@ internal fun AlarmEventState.label(): Int = when (this) {
     AlarmEventState.Fired -> R.string.hestia_alarm_event_fired
     AlarmEventState.Cancelled -> R.string.hestia_alarm_event_cancelled
     AlarmEventState.Unknown -> R.string.hestia_alarm_event_unknown
+}
+
+@Composable
+private fun AlarmDevicesLink(onOpen: () -> Unit) {
+    ListItem(
+        modifier = Modifier.clickable(role = Role.Button, onClick = onOpen),
+    ) { Text(stringResource(R.string.hestia_alarm_devices_title)) }
 }

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">Närvaroenheter</string>
+    <string name="hestia_alarm_devices_empty">Inga enheter rapporterar närvaro ännu.</string>
+    <string name="hestia_alarm_devices_not_reported">Inte rapporterat ännu</string>
+    <string name="hestia_alarm_devices_last_seen">Senast sedd: %1$s</string>
+    <string name="hestia_alarm_devices_silent">Tyst</string>
+    <string name="hestia_alarm_devices_remove">Ta bort</string>
+    <string name="hestia_alarm_devices_remove_title">Ta bort den här enheten?</string>
+    <string name="hestia_alarm_devices_remove_confirm">I automatiskt läge kan larmet slås på direkt. För att rapportera närvaro igen måste det aktiveras på nytt på enheten.</string>
+    <string name="hestia_alarm_devices_armed">Larmet är nu på.</string>
+    <string name="hestia_alarm_devices_load_failed">Det gick inte att läsa in närvaroenheterna. Försök igen.</string>
+    <string name="hestia_alarm_devices_remove_failed">Det gick inte att ta bort enheten. Försök igen.</string>
+    <string name="hestia_alarm_devices_unsupported">Din server stöder inte detta ännu.</string>
+    <string name="hestia_alarm_devices_forbidden">Du har inte tillgång till närvaroenheter.</string>
+    <string name="hestia_alarm_devices_rate_limited">För många förfrågningar. Försök igen senare.</string>
+</resources>

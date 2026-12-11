@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">Ներկայության սարքեր</string>
+    <string name="hestia_alarm_devices_empty">Դեռ ոչ մի սարք չի հայտնում ներկայության մասին։</string>
+    <string name="hestia_alarm_devices_not_reported">Դեռ չի հայտնել</string>
+    <string name="hestia_alarm_devices_last_seen">Վերջին անգամ երևացել է՝ %1$s</string>
+    <string name="hestia_alarm_devices_silent">Լուռ</string>
+    <string name="hestia_alarm_devices_remove">Հեռացնել</string>
+    <string name="hestia_alarm_devices_remove_title">Հեռացնե՞լ այս սարքը</string>
+    <string name="hestia_alarm_devices_remove_confirm">Ավտոմատ ռեժիմում ահազանգը կարող է անմիջապես զինվել։ Որպեսզի սարքը նորից հայտնի ներկայության մասին, դա պետք է կրկին միացնել սարքում։</string>
+    <string name="hestia_alarm_devices_armed">Ահազանգն այժմ զինված է։</string>
+    <string name="hestia_alarm_devices_load_failed">Չհաջողվեց բեռնել ներկայության սարքերը։ Կրկին փորձեք։</string>
+    <string name="hestia_alarm_devices_remove_failed">Չհաջողվեց հեռացնել սարքը։ Կրկին փորձեք։</string>
+    <string name="hestia_alarm_devices_unsupported">Ձեր սերվերը դեռ չի աջակցում սա։</string>
+    <string name="hestia_alarm_devices_forbidden">Դուք ներկայության սարքերին հասանելիություն չունեք։</string>
+    <string name="hestia_alarm_devices_rate_limited">Չափազանց շատ հարցումներ։ Նորից փորձեք ավելի ուշ։</string>
+</resources>

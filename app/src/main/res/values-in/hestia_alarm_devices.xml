@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">Perangkat kehadiran</string>
+    <string name="hestia_alarm_devices_empty">Belum ada perangkat yang melaporkan kehadiran.</string>
+    <string name="hestia_alarm_devices_not_reported">Belum melapor</string>
+    <string name="hestia_alarm_devices_last_seen">Terakhir terlihat: %1$s</string>
+    <string name="hestia_alarm_devices_silent">Diam</string>
+    <string name="hestia_alarm_devices_remove">Hapus</string>
+    <string name="hestia_alarm_devices_remove_title">Hapus perangkat ini?</string>
+    <string name="hestia_alarm_devices_remove_confirm">Dalam mode otomatis, alarm dapat langsung aktif. Untuk melaporkan kehadiran lagi, fitur ini harus diaktifkan lagi di perangkat tersebut.</string>
+    <string name="hestia_alarm_devices_armed">Alarm sekarang aktif.</string>
+    <string name="hestia_alarm_devices_load_failed">Tidak dapat memuat perangkat kehadiran. Coba lagi.</string>
+    <string name="hestia_alarm_devices_remove_failed">Tidak dapat menghapus perangkat. Coba lagi.</string>
+    <string name="hestia_alarm_devices_unsupported">Server Anda belum mendukung ini.</string>
+    <string name="hestia_alarm_devices_forbidden">Anda tidak memiliki akses ke perangkat kehadiran.</string>
+    <string name="hestia_alarm_devices_rate_limited">Terlalu banyak permintaan. Coba lagi nanti.</string>
+</resources>

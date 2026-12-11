@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">Klātbūtnes ierīces</string>
+    <string name="hestia_alarm_devices_empty">Pagaidām neviena ierīce neziņo par klātbūtni.</string>
+    <string name="hestia_alarm_devices_not_reported">Vēl nav ziņots</string>
+    <string name="hestia_alarm_devices_last_seen">Pēdējoreiz redzēta: %1$s</string>
+    <string name="hestia_alarm_devices_silent">Klusē</string>
+    <string name="hestia_alarm_devices_remove">Noņemt</string>
+    <string name="hestia_alarm_devices_remove_title">Vai noņemt šo ierīci?</string>
+    <string name="hestia_alarm_devices_remove_confirm">Automātiskajā režīmā signalizācija var ieslēgties uzreiz. Lai ierīce atkal ziņotu par klātbūtni, tas tajā jāieslēdz no jauna.</string>
+    <string name="hestia_alarm_devices_armed">Signalizācija tagad ir ieslēgta.</string>
+    <string name="hestia_alarm_devices_load_failed">Neizdevās ielādēt klātbūtnes ierīces. Mēģiniet vēlreiz.</string>
+    <string name="hestia_alarm_devices_remove_failed">Neizdevās noņemt ierīci. Mēģiniet vēlreiz.</string>
+    <string name="hestia_alarm_devices_unsupported">Jūsu serveris to vēl neatbalsta.</string>
+    <string name="hestia_alarm_devices_forbidden">Jums nav piekļuves klātbūtnes ierīcēm.</string>
+    <string name="hestia_alarm_devices_rate_limited">Pārāk daudz pieprasījumu. Mēģiniet vēlāk.</string>
+</resources>

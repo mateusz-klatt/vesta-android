@@ -512,10 +512,12 @@ internal enum class HestiaDeviceRevocation { Done, Expired }
 
 internal const val HestiaDeviceTokenExpired = "device_token_expired"
 
-internal fun HestiaResponse.deviceDenialCode(): String? {
-    if (status != HttpURLConnection.HTTP_UNAUTHORIZED || body.length > HestiaDeviceRevocationDenialMaxBytes) {
-        return null
-    }
+internal fun HestiaResponse.deviceDenialCode(): String? =
+    if (status == HttpURLConnection.HTTP_UNAUTHORIZED) errorCode() else null
+
+/** The code in a hestia error body, or null when the reply does not carry one. */
+internal fun HestiaResponse.errorCode(): String? {
+    if (body.length > HestiaDeviceRevocationDenialMaxBytes) return null
     val reply = try {
         Json.parseToJsonElement(body) as? JsonObject ?: return null
     } catch (_: SerializationException) {

@@ -107,10 +107,15 @@ internal class HttpsHestiaTransport(
         // Only the device-limit conflict is read from a native exchange error; nothing else in it is used.
         val captureExchangeError = request.method == "POST" && request.path == HestiaDeviceExchangePath &&
             request.query.isEmpty() && request.bearerToken != null && request.body != null
+        // A presence-device refusal is told apart by its code: an older hestia names the contract or nothing at all,
+        // and a removal names a device that is already gone.
+        val captureAlarmDevicesError = request.bearerToken != null && request.contractVersion != null &&
+            request.path in AlarmDevicesPaths
         // A logout's outcome is its status alone: its body is never read, so a 2xx that cannot be decoded is still done.
         val discardBody = request.method == "POST" && request.path == HestiaLogoutPath
         val capturedErrors = when {
-            captureDenial || capturePresenceDenial -> DeviceRevocationErrors
+            captureDenial -> DeviceRevocationErrors
+            capturePresenceDenial -> PresenceErrors
             captureExchangeError -> DeviceExchangeErrors
             captureReceiptReadError -> ReceiptReadErrors
             captureReceiptDeleteError -> ReceiptDeleteErrors + HttpURLConnection.HTTP_UNAUTHORIZED
@@ -123,6 +128,7 @@ internal class HttpsHestiaTransport(
             captureBudgetCursorError -> BudgetCursorErrors
             captureReceiptWriteDenial -> setOf(HttpURLConnection.HTTP_UNAUTHORIZED)
             captureQrRedeemError -> QrRedeemErrors
+            captureAlarmDevicesError -> AlarmDevicesErrors
             else -> emptySet()
         }
         return try {
@@ -237,6 +243,7 @@ internal class HttpsHestiaTransport(
             BudgetTransactionsPath,
         )
         private const val MaxJsonErrorBytes = HestiaDeviceRevocationDenialMaxBytes
+        private val PresenceErrors = setOf(HttpURLConnection.HTTP_UNAUTHORIZED, HttpURLConnection.HTTP_FORBIDDEN)
         private val DeviceRevocationErrors = setOf(HttpURLConnection.HTTP_UNAUTHORIZED)
         private val DeviceExchangeErrors = setOf(HttpURLConnection.HTTP_CONFLICT)
         private val ReceiptReadErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_NOT_FOUND)
@@ -251,6 +258,8 @@ internal class HttpsHestiaTransport(
         private val ManualLinkContract = HestiaReceiptTransactionSearchContract.Search.version
         private val BudgetCursorErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_CONFLICT)
         private val QrRedeemErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_UNAUTHORIZED)
+        private val AlarmDevicesPaths = setOf(HestiaAlarmDevicesPath, HestiaAlarmDevicesUnenrollPath)
+        private val AlarmDevicesErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_NOT_FOUND)
         private const val HttpTooManyRequests = 429
         private val JsonMediaType = "application/json".toMediaType()
         private val EmptyRequestBody = OneShotBody(ByteArray(0), null)

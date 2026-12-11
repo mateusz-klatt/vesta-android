@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">在家状态设备</string>
+    <string name="hestia_alarm_devices_empty">还没有设备报告在家状态。</string>
+    <string name="hestia_alarm_devices_not_reported">尚未报告</string>
+    <string name="hestia_alarm_devices_last_seen">上次出现：%1$s</string>
+    <string name="hestia_alarm_devices_silent">静默</string>
+    <string name="hestia_alarm_devices_remove">移除</string>
+    <string name="hestia_alarm_devices_remove_title">要移除此设备吗？</string>
+    <string name="hestia_alarm_devices_remove_confirm">在自动模式下，警报可能会立即布防。要再次报告在家状态，需要在该设备上重新开启。</string>
+    <string name="hestia_alarm_devices_armed">警报现已布防。</string>
+    <string name="hestia_alarm_devices_load_failed">无法加载在家状态设备。请重试。</string>
+    <string name="hestia_alarm_devices_remove_failed">无法移除设备。请重试。</string>
+    <string name="hestia_alarm_devices_unsupported">你的服务器尚不支持此功能。</string>
+    <string name="hestia_alarm_devices_forbidden">你没有访问在家状态设备的权限。</string>
+    <string name="hestia_alarm_devices_rate_limited">请求过多。请稍后重试。</string>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">Tilstedeværelsesenheter</string>
+    <string name="hestia_alarm_devices_empty">Ingen enheter melder tilstedeværelse ennå.</string>
+    <string name="hestia_alarm_devices_not_reported">Ikke meldt ennå</string>
+    <string name="hestia_alarm_devices_last_seen">Sist sett: %1$s</string>
+    <string name="hestia_alarm_devices_silent">Stille</string>
+    <string name="hestia_alarm_devices_remove">Fjern</string>
+    <string name="hestia_alarm_devices_remove_title">Fjerne denne enheten?</string>
+    <string name="hestia_alarm_devices_remove_confirm">I automatisk modus kan alarmen bli aktivert med en gang. For å melde tilstedeværelse igjen må det slås på igjen på enheten.</string>
+    <string name="hestia_alarm_devices_armed">Alarmen er nå aktivert.</string>
+    <string name="hestia_alarm_devices_load_failed">Kunne ikke laste inn tilstedeværelsesenhetene. Prøv igjen.</string>
+    <string name="hestia_alarm_devices_remove_failed">Kunne ikke fjerne enheten. Prøv igjen.</string>
+    <string name="hestia_alarm_devices_unsupported">Serveren din støtter ikke dette ennå.</string>
+    <string name="hestia_alarm_devices_forbidden">Du har ikke tilgang til tilstedeværelsesenheter.</string>
+    <string name="hestia_alarm_devices_rate_limited">For mange forespørsler. Prøv igjen senere.</string>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">Устройства присутствия</string>
+    <string name="hestia_alarm_devices_empty">Пока ни одно устройство не сообщает о присутствии.</string>
+    <string name="hestia_alarm_devices_not_reported">Ещё не сообщало</string>
+    <string name="hestia_alarm_devices_last_seen">Последняя активность: %1$s</string>
+    <string name="hestia_alarm_devices_silent">Молчит</string>
+    <string name="hestia_alarm_devices_remove">Удалить</string>
+    <string name="hestia_alarm_devices_remove_title">Удалить это устройство?</string>
+    <string name="hestia_alarm_devices_remove_confirm">В автоматическом режиме сигнализация может сразу встать на охрану. Чтобы устройство снова сообщало о присутствии, это нужно снова включить на нём.</string>
+    <string name="hestia_alarm_devices_armed">Сигнализация теперь на охране.</string>
+    <string name="hestia_alarm_devices_load_failed">Не удалось загрузить устройства присутствия. Попробуйте ещё раз.</string>
+    <string name="hestia_alarm_devices_remove_failed">Не удалось удалить устройство. Попробуйте ещё раз.</string>
+    <string name="hestia_alarm_devices_unsupported">Ваш сервер пока это не поддерживает.</string>
+    <string name="hestia_alarm_devices_forbidden">У вас нет доступа к устройствам присутствия.</string>
+    <string name="hestia_alarm_devices_rate_limited">Слишком много запросов. Повторите попытку позже.</string>
+</resources>

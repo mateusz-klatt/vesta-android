@@ -57,6 +57,8 @@ class HestiaAlarmNavigationTest {
     private var capabilitiesStatus = 200
     private var heldCapabilities: CompletableDeferred<Unit>? = null
     private var heldDelete: CompletableDeferred<Unit>? = null
+    private var alarmStatusCode = 200
+    private val devicesReplies = ArrayDeque<HestiaResponse>()
     private var heldFcmDelete: CompletableDeferred<Unit>? = null
 
     @Before
@@ -105,6 +107,7 @@ class HestiaAlarmNavigationTest {
         compose.onNodeWithContentDescription("Alarm").performClick()
         awaitText("You can view the alarm but not change it.")
         compose.onNodeWithText("Acknowledge").assertDoesNotExist()
+        compose.onNodeWithText("Presence devices").assertDoesNotExist()
         compose.onNodeWithText("Armed").performClick()
         compose.onNodeWithText("Arm the alarm?").assertDoesNotExist()
         compose.runOnIdle { assertEquals(0, requests.count { it.path == HestiaAlarmModePath }) }
@@ -304,8 +307,101 @@ class HestiaAlarmNavigationTest {
         compose.onNodeWithText("Alarm notifications").assertDoesNotExist()
     }
 
-    private fun presenceCoordinator() = AlarmPresenceCoordinator(
-        store = MemoryAlarmEnrollmentStore(),
+    @Test
+    fun aManagerRemovesThisPhoneAndItStopsClaimingThatItReports() {
+        permissions = """["alarm.view","alarm.control","system.manage_users","presence.report"]"""
+        val enrollment = MemoryAlarmEnrollmentStore()
+        enrollment.update { AlarmEnrollment(reporting = true, account = alarmAccountKey(origin, Actor)) }
+        val presence = presenceCoordinator(enrollment)
+        devicesReplies += HestiaResponse(200, """{"devices":[$ThisPhone,$Tablet]}""")
+        devicesReplies += HestiaResponse(200, """{"devices":[$Tablet]}""")
+        showHome(BudgetToken.replace("[\"budget.view\"]", "[\"budget.view\",\"presence.report\"]"), presence = presence)
+        awaitAction("Alarm")
+        awaitRequest { viewModel.devicePairing?.presenceCredential() != null && presence.ui.value.visible }
+        compose.runOnIdle { assertEquals(AlarmRepair.None, presence.ui.value.repair) }
+        compose.onNodeWithContentDescription("Alarm").performClick()
+        awaitText("Presence devices")
+        compose.onNodeWithText("Presence devices").performClick()
+        awaitText("Synthetic Phone")
+        compose.onNodeWithText("fixture-manager · Android").assertIsDisplayed()
+        compose.onNodeWithText("Last seen", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Silent").assertIsDisplayed()
+        compose.onNodeWithText("Not reported yet").assertIsDisplayed()
+
+        compose.onAllNodesWithText("Remove")[0].performClick()
+        compose.onNodeWithText("Remove this device?").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onAllNodesWithText("Remove")[0].performClick()
+        compose.onNode(hasText("Remove") and hasAnyAncestor(isDialog())).performClick()
+        awaitRequest { devicesReplies.isEmpty() }
+        awaitText("The alarm is now armed.")
+        compose.onNodeWithText("Synthetic Phone").assertDoesNotExist()
+        compose.onNodeWithText("Synthetic Tablet").assertIsDisplayed()
+        compose.runOnIdle {
+            assertEquals(1, requests.count { it.path == HestiaAlarmDevicesUnenrollPath })
+            assertEquals(AlarmRepair.PairAgain, presence.ui.value.repair)
+            assertFalse(presence.ui.value.reporting)
+            assertTrue(presence.reportingIntent)
+        }
+        compose.onNodeWithText("Done").performClick()
+        awaitText("Mode")
+    }
+
+    @Test
+    fun thePresenceDevicesScreenShowsFailuresAndAnEmptyList() {
+        devicesReplies += HestiaResponse(503)
+        devicesReplies += HestiaResponse(200, """{"devices":[]}""")
+        devicesReplies += HestiaResponse(404)
+        showHome()
+        awaitAction("Alarm")
+        compose.onNodeWithContentDescription("Alarm").performClick()
+        awaitText("Presence devices")
+        compose.onNodeWithText("Presence devices").performClick()
+        awaitText("Couldn’t load presence devices. Try again.")
+        compose.onNodeWithText("Try again").performClick()
+        awaitText("No devices report presence yet.")
+        compose.onNodeWithText("Done").performClick()
+        awaitText("Mode")
+        compose.onNodeWithText("Presence devices").performClick()
+        awaitText("Your server doesn’t support this yet.")
+        compose.onNodeWithText("Try again").assertDoesNotExist()
+        compose.onNodeWithText("Done").performClick()
+        awaitText("The alarm is not armed")
+    }
+
+    @Test
+    fun aFailedAlarmReadStillLeadsToThePresenceDevices() {
+        alarmStatusCode = 503
+        devicesReplies += HestiaResponse(200, """{"devices":[$Tablet]}""")
+        showHome()
+        awaitAction("Alarm")
+        compose.onNodeWithContentDescription("Alarm").performClick()
+        awaitText("Presence devices")
+        compose.onNodeWithText("Try again").assertIsDisplayed()
+        compose.onNodeWithText("Presence devices").performClick()
+        awaitText("Synthetic Tablet")
+    }
+
+    @Test
+    fun aRefusedSessionOnThePresenceDevicesExpiresTheLoginAndKeepsTheDeviceToken() {
+        devicesReplies += HestiaResponse(401)
+        showHome(BudgetToken)
+        awaitAction("Alarm")
+        awaitRequest { viewModel.devicePairing?.hasPairedDevice() == true }
+        compose.onNodeWithContentDescription("Alarm").performClick()
+        awaitText("Presence devices")
+        compose.onNodeWithText("Presence devices").performClick()
+        awaitRequest { viewModel.ui.value.page is HestiaConnectionPage.SignIn }
+        compose.runOnIdle {
+            assertTrue(requests.none { it.path == "/api/budget/receipts/device-token/revoke" || it.path == "/api/logout" })
+        }
+        // The device token outlives the session.
+        compose.runOnIdle { viewModel.signIn(Actor, "synthetic-password") }
+        awaitRequest { viewModel.devicePairing?.hasPairedDevice() == true }
+    }
+
+    private fun presenceCoordinator(store: AlarmEnrollmentStore = MemoryAlarmEnrollmentStore()) = AlarmPresenceCoordinator(
+        store = store,
         geofence = object : AlarmGeofenceMonitor {
             override fun replace(home: AlarmHome, requestId: String, onFailed: () -> Unit) = true
             override fun clear() = Unit
@@ -420,12 +516,16 @@ class HestiaAlarmNavigationTest {
                   "delegated_receipts":null}""",
             )
             "/api/budget/receipts/device-token/revoke" -> HestiaResponse(200, """{"ok":true}""")
-            HestiaAlarmStatusPath -> HestiaResponse(200, """{"mode":"auto","mode_set_by":null,"mode_set_at":1,
+            HestiaAlarmStatusPath -> HestiaResponse(alarmStatusCode, """{"mode":"auto","mode_set_by":null,"mode_set_at":1,
                 "effective_armed":false,"household":"occupied","members":[{"username":"$Actor","presence":"home"}],
                 "last_event":null}""")
             HestiaAlarmEventsPath -> HestiaResponse(200, """{"events":[$Fired],"next_cursor":null}""")
             HestiaAlarmAckPath -> HestiaResponse(200, """{"ok":true,"event":$Acked}""")
             HestiaAlarmModePath -> HestiaResponse(200, """{"ok":true,"mode":"armed","effective_armed":true,"household":"occupied"}""")
+            HestiaAlarmDevicesPath -> devicesReplies.removeFirst()
+            HestiaAlarmDevicesUnenrollPath -> HestiaResponse(
+                200, """{"ok":true,"device_id":"view-slot","username":"$Actor","effective_armed":true}""",
+            )
             HestiaAlarmPushTokenPath -> HestiaResponse(200, """{"ok":true}""")
             "/api/logout" -> HestiaResponse(200, """{"ok":true}""")
             else -> error("Unexpected route ${request.path}")
@@ -465,6 +565,10 @@ class HestiaAlarmNavigationTest {
         const val RejectedSession = "fixture-rejected-session"
         const val Fired = """{"id":"e1","node":1,"kind":"door","occurred_at":1700000000,"state":"fired","acked_by":null,"acked_at":null}"""
         const val Acked = """{"id":"e1","node":1,"kind":"door","occurred_at":1700000000,"state":"fired","acked_by":"fixture-manager","acked_at":1700000100}"""
+        const val ThisPhone = """{"device_id":"view-slot","username":"fixture-manager","device_name":"Synthetic Phone",
+            "platform":"android","state":"away","last_seen_at":1800000000,"enrolled_at":1799000000,"silent":true}"""
+        const val Tablet = """{"device_id":"other-slot","username":"fixture-other","device_name":"Synthetic Tablet",
+            "platform":null,"state":null,"last_seen_at":null,"enrolled_at":1799000000,"silent":false}"""
         val BudgetToken = """
             {"token":"hdt1.${"v".repeat(40)}","token_id":"view-slot","scope":"device","actor":"$Actor",
              "owner":"$Actor","owner_key":"${"C".repeat(43)}","issued_permissions":["budget.view"],

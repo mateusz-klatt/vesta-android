@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">在宅状況を通知するデバイス</string>
+    <string name="hestia_alarm_devices_empty">在宅状況を通知しているデバイスはまだありません。</string>
+    <string name="hestia_alarm_devices_not_reported">まだ通知なし</string>
+    <string name="hestia_alarm_devices_last_seen">最終確認: %1$s</string>
+    <string name="hestia_alarm_devices_silent">無応答</string>
+    <string name="hestia_alarm_devices_remove">削除</string>
+    <string name="hestia_alarm_devices_remove_title">このデバイスを削除しますか？</string>
+    <string name="hestia_alarm_devices_remove_confirm">自動モードでは、アラームがすぐに警戒状態になることがあります。在宅状況をもう一度通知するには、デバイスで再度オンにする必要があります。</string>
+    <string name="hestia_alarm_devices_armed">アラームは現在警戒中です。</string>
+    <string name="hestia_alarm_devices_load_failed">デバイスを読み込めませんでした。もう一度お試しください。</string>
+    <string name="hestia_alarm_devices_remove_failed">デバイスを削除できませんでした。もう一度お試しください。</string>
+    <string name="hestia_alarm_devices_unsupported">お使いのサーバーはまだこの機能に対応していません。</string>
+    <string name="hestia_alarm_devices_forbidden">在宅状況を通知するデバイスへのアクセス権がありません。</string>
+    <string name="hestia_alarm_devices_rate_limited">リクエストが多すぎます。しばらくしてから再試行してください。</string>
+</resources>

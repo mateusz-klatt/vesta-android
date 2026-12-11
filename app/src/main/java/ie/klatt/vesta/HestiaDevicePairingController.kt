@@ -123,12 +123,18 @@ internal class HestiaDevicePairingController(
     fun presenceCredential(): AlarmReporterCredential? {
         val credential = binding?.ownedCredential ?: return null
         if (credential.expired || HestiaPresenceReportPermission !in credential.issuedPermissions) return null
-        return AlarmReporterCredential(
-            credential.origin,
-            credential.token,
-            alarmAccountKey(credential.origin, credential.actor),
-        )
+        return credential.asReporter()
     }
+
+    /**
+     * This phone's token, if [tokenId] is its id, under which hestia lists the device in alarm presence. An expired
+     * one counts: it can still be enrolled.
+     */
+    fun presenceCredential(tokenId: String): AlarmReporterCredential? =
+        binding?.ownedCredential?.takeIf { it.tokenId == tokenId }?.asReporter()
+
+    private fun HestiaDeviceCredential.asReporter() =
+        AlarmReporterCredential(origin, token, alarmAccountKey(origin, actor))
 
     fun hasPairedDevice(): Boolean = binding?.ownedCredential != null
 

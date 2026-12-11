@@ -83,6 +83,8 @@ internal data class AlarmEnrollment(
     val account: String? = null,
     /** Android boot on which this fence was registered and its place classified. */
     val fenceBoot: Int? = null,
+    /** Digest of the device token that hestia takes no more reports from, until another token replaces it. */
+    val refusedToken: String? = null,
 )
 
 internal interface AlarmEnrollmentStore {
@@ -146,7 +148,11 @@ internal fun interface AlarmLocator {
     suspend fun current(): AlarmHome?
 }
 
-internal enum class AlarmReportResult { Recorded, Degraded, Unavailable, Rejected, DeviceExpired, Retry, Skipped }
+/**
+ * [Refused] is hestia's own code for a token it takes no more reports from: a manager removed the device from alarm
+ * presence, or the token was revoked. A 401 or 403 without such a code, from a proxy say, is only [Rejected].
+ */
+internal enum class AlarmReportResult { Recorded, Degraded, Unavailable, Rejected, Refused, DeviceExpired, Retry, Skipped }
 
 internal fun interface AlarmPresenceReporter {
     suspend fun report(
@@ -172,6 +178,9 @@ internal enum class AlarmRepair { None, Pair, PairAgain, Expired }
 
 internal data class AlarmPresenceUi(
     val visible: Boolean = false,
+    /** The saved opt-in, which a fresh pairing uses. It stays on while this device cannot report, so it can be turned off. */
+    val optedIn: Boolean = false,
+    /** Opted in, and hestia has not refused this device's token. */
     val reporting: Boolean = false,
     val homeSaved: Boolean = false,
     val phase: AlarmPermissionPhase = AlarmPermissionPhase.Idle,
@@ -209,6 +218,8 @@ internal class AlarmPresenceCoordinator(
     private var locationReady = false
     private var credential: AlarmReporterCredential? = null
     private var expiredCredential: AlarmReporterCredential? = null
+    /** The token hestia last refused a report from. Until another replaces it, this device counts as unable to report. */
+    private var refusedCredential: AlarmReporterCredential? = null
     private var deviceExpired = false
     private var reportGeneration = 0L
     private var homeGeneration = 0L
@@ -276,9 +287,10 @@ internal class AlarmPresenceCoordinator(
         }
         val couldSend = accessKnown && canSend()
         accessKnown = true
+        credential?.let(::noteToken)
         this.allowed = allowed
         this.deviceExpired = deviceExpired || (credential != null && credential == expiredCredential)
-        this.credential = credential.takeUnless { this.deviceExpired }
+        this.credential = credential.takeUnless { this.deviceExpired || it == refusedCredential }
         this.paired = paired
         // The app can resolve access without Settings ever opening, while an earlier process's geofence
         // is still live, so the location grant is read here rather than only on the Settings screen.
@@ -513,7 +525,9 @@ internal class AlarmPresenceCoordinator(
         }
     }
 
-    private fun awaitingAccess(): Boolean = !deviceExpired && credential == null && (!accessKnown || visible())
+    /** A refused token is not worth a retry: only pairing again brings another. */
+    private fun awaitingAccess(): Boolean =
+        !deviceExpired && refusedCredential == null && credential == null && (!accessKnown || visible())
 
     private fun deliverPendingIfNowSendable(couldSend: Boolean) {
         if (!couldSend && canSend() && currentPlace() != null) scheduler.deliverSoon()
@@ -536,6 +550,8 @@ internal class AlarmPresenceCoordinator(
         val owner = currentEnrollment().account
         if (accessKnown || !currentEnrollment().reporting || owner == null || stored.account != owner) return true
         if (stored == expiredCredential) return true
+        noteToken(stored)
+        if (stored == refusedCredential) return true
         allowed = true
         paired = true
         deviceExpired = false
@@ -557,6 +573,7 @@ internal class AlarmPresenceCoordinator(
         scheduler.cancel()
         installedHomeId = null
         refreshScheduled = false
+        refusedCredential = null
         phase(AlarmPermissionPhase.Idle, homeFailed = false)
         reconcile()
     }
@@ -577,6 +594,7 @@ internal class AlarmPresenceCoordinator(
         installedHomeId = null
         refreshScheduled = false
         credential = null
+        refusedCredential = null
         paired = false
         reconcile()
     }
@@ -584,7 +602,12 @@ internal class AlarmPresenceCoordinator(
     /** Toggle off: stop and forget everything, then make hestia unenroll a token that carries presence. */
     private fun disable() {
         val enrolled = credential != null
+        val refused = refusedCredential
+        val refusedToken = currentEnrollment().refusedToken
         clearEnrollment()
+        // Turning reporting off and on again does not make hestia take this token's reports.
+        refusedCredential = refused
+        if (refusedToken != null) updateEnrollment { it.copy(refusedToken = refusedToken) }
         if (!enrolled) return
         updateEnrollment { it.copy(withdrawPending = true) }
         withdraw()
@@ -661,6 +684,10 @@ internal class AlarmPresenceCoordinator(
                     onCredentialExpired()
                     return true
                 }
+                AlarmReportResult.Refused -> {
+                    refuse(current)
+                    return true
+                }
                 AlarmReportResult.Unavailable -> {
                     serverAbsent = true
                     stopReports(currentCoroutineContext()[Job])
@@ -675,6 +702,33 @@ internal class AlarmPresenceCoordinator(
             }
         }
     }
+
+    /** A manager removed this device from alarm presence, so hestia takes no more reports from its token, expired or not. */
+    fun onReportingWithdrawn(bearer: AlarmReporterCredential) {
+        // A token that replaced it meanwhile, or another account, is unaffected.
+        if (credential != null && credential != bearer || account != null && account != bearer.account) return
+        supersedeReport()
+        refuse(bearer)
+    }
+
+    /** Without a usable token Settings asks to pair again, as for one issued without presence.report. */
+    private fun refuse(bearer: AlarmReporterCredential) {
+        refusedCredential = bearer
+        credential = null
+        updateEnrollment { it.copy(refusedToken = tokenKey(bearer)) }
+        publish()
+    }
+
+    /** Recognizes a token that an earlier process saw refused, and forgets a refusal once another token replaces it. */
+    private fun noteToken(token: AlarmReporterCredential) {
+        if (token == refusedCredential) return
+        val refused = currentEnrollment().refusedToken
+        refusedCredential = token.takeIf { refused == tokenKey(it) }
+        if (refused != null && refusedCredential == null) updateEnrollment { it.copy(refusedToken = null) }
+    }
+
+    /** The same digest as an account's, so the record does not hold the token. */
+    private fun tokenKey(token: AlarmReporterCredential): String = alarmAccountKey(token.origin, token.token)
 
     private fun stopReports(keep: Job? = null) {
         reportGeneration++
@@ -749,7 +803,9 @@ internal class AlarmPresenceCoordinator(
         }
         mutableUi.value = AlarmPresenceUi(
             visible = visible(),
-            reporting = enrollment.reporting,
+            optedIn = enrollment.reporting,
+            reporting = enrollment.reporting && refusedCredential == null &&
+                (credential != null || enrollment.refusedToken == null),
             homeSaved = enrollment.home != null,
             phase = phase,
             repair = repair,

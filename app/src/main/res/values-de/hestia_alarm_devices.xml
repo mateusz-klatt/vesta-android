@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">Anwesenheitsgeräte</string>
+    <string name="hestia_alarm_devices_empty">Noch kein Gerät meldet Anwesenheit.</string>
+    <string name="hestia_alarm_devices_not_reported">Noch keine Meldung</string>
+    <string name="hestia_alarm_devices_last_seen">Zuletzt gesehen: %1$s</string>
+    <string name="hestia_alarm_devices_silent">Inaktiv</string>
+    <string name="hestia_alarm_devices_remove">Entfernen</string>
+    <string name="hestia_alarm_devices_remove_title">Dieses Gerät entfernen?</string>
+    <string name="hestia_alarm_devices_remove_confirm">Im automatischen Modus kann die Alarmanlage sofort scharf schalten. Damit das Gerät wieder Anwesenheit meldet, muss das dort erneut eingeschaltet werden.</string>
+    <string name="hestia_alarm_devices_armed">Die Alarmanlage ist jetzt scharf.</string>
+    <string name="hestia_alarm_devices_load_failed">Die Anwesenheitsgeräte konnten nicht geladen werden. Versuche es erneut.</string>
+    <string name="hestia_alarm_devices_remove_failed">Das Gerät konnte nicht entfernt werden. Versuche es erneut.</string>
+    <string name="hestia_alarm_devices_unsupported">Dein Server unterstützt das noch nicht.</string>
+    <string name="hestia_alarm_devices_forbidden">Du hast keinen Zugriff auf die Anwesenheitsgeräte.</string>
+    <string name="hestia_alarm_devices_rate_limited">Zu viele Anfragen. Versuche es später erneut.</string>
+</resources>

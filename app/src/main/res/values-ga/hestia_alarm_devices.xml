@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">Gléasanna láithreachta</string>
+    <string name="hestia_alarm_devices_empty">Níl aon ghléas ag tuairisciú láithreachta fós.</string>
+    <string name="hestia_alarm_devices_not_reported">Gan tuairisc fós</string>
+    <string name="hestia_alarm_devices_last_seen">Feicthe go deireanach: %1$s</string>
+    <string name="hestia_alarm_devices_silent">Ciúin</string>
+    <string name="hestia_alarm_devices_remove">Bain</string>
+    <string name="hestia_alarm_devices_remove_title">An bhfuil tú ag iarraidh an gléas seo a bhaint?</string>
+    <string name="hestia_alarm_devices_remove_confirm">Sa mhód uathoibríoch, d’fhéadfadh an t-aláram armáil láithreach. Chun láithreacht a thuairisciú arís, caithfear é a chur ar siúl arís ar an ngléas.</string>
+    <string name="hestia_alarm_devices_armed">Tá an t-aláram armáilte anois.</string>
+    <string name="hestia_alarm_devices_load_failed">Níorbh fhéidir na gléasanna láithreachta a lódáil. Bain triail eile as.</string>
+    <string name="hestia_alarm_devices_remove_failed">Níorbh fhéidir an gléas a bhaint. Bain triail eile as.</string>
+    <string name="hestia_alarm_devices_unsupported">Ní thacaíonn do fhreastalaí leis seo fós.</string>
+    <string name="hestia_alarm_devices_forbidden">Níl rochtain agat ar na gléasanna láithreachta.</string>
+    <string name="hestia_alarm_devices_rate_limited">An iomarca iarratas. Bain triail eile as ar ball.</string>
+</resources>

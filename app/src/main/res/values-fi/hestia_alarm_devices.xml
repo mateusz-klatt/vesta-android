@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">Läsnäololaitteet</string>
+    <string name="hestia_alarm_devices_empty">Mikään laite ei vielä ilmoita läsnäoloa.</string>
+    <string name="hestia_alarm_devices_not_reported">Ei vielä ilmoitettu</string>
+    <string name="hestia_alarm_devices_last_seen">Viimeksi nähty: %1$s</string>
+    <string name="hestia_alarm_devices_silent">Hiljainen</string>
+    <string name="hestia_alarm_devices_remove">Poista</string>
+    <string name="hestia_alarm_devices_remove_title">Poistetaanko tämä laite?</string>
+    <string name="hestia_alarm_devices_remove_confirm">Automaattitilassa hälytys voi virittyä heti. Jotta laite ilmoittaa läsnäolon uudelleen, ilmoittaminen on otettava siinä uudelleen käyttöön.</string>
+    <string name="hestia_alarm_devices_armed">Hälytys on nyt viritetty.</string>
+    <string name="hestia_alarm_devices_load_failed">Läsnäololaitteita ei voitu ladata. Yritä uudelleen.</string>
+    <string name="hestia_alarm_devices_remove_failed">Laitetta ei voitu poistaa. Yritä uudelleen.</string>
+    <string name="hestia_alarm_devices_unsupported">Palvelimesi ei vielä tue tätä.</string>
+    <string name="hestia_alarm_devices_forbidden">Sinulla ei ole pääsyä läsnäololaitteisiin.</string>
+    <string name="hestia_alarm_devices_rate_limited">Liian monta pyyntöä. Yritä myöhemmin uudelleen.</string>
+</resources>

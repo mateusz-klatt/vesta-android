@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_alarm_devices_title">دستگاه‌های حضور</string>
+    <string name="hestia_alarm_devices_empty">هنوز هیچ دستگاهی حضور را گزارش نمی‌کند.</string>
+    <string name="hestia_alarm_devices_not_reported">هنوز گزارش نشده</string>
+    <string name="hestia_alarm_devices_last_seen">آخرین گزارش: %1$s</string>
+    <string name="hestia_alarm_devices_silent">غیرفعال</string>
+    <string name="hestia_alarm_devices_remove">حذف</string>
+    <string name="hestia_alarm_devices_remove_title">این دستگاه حذف شود؟</string>
+    <string name="hestia_alarm_devices_remove_confirm">در حالت خودکار، ممکن است هشدار فوراً مسلح شود. برای گزارش دوباره حضور، باید این گزینه دوباره در دستگاه فعال شود.</string>
+    <string name="hestia_alarm_devices_armed">هشدار اکنون مسلح است.</string>
+    <string name="hestia_alarm_devices_load_failed">بارگیری دستگاه‌های حضور ممکن نشد. دوباره امتحان کنید.</string>
+    <string name="hestia_alarm_devices_remove_failed">حذف دستگاه ممکن نشد. دوباره امتحان کنید.</string>
+    <string name="hestia_alarm_devices_unsupported">سرور شما هنوز از این پشتیبانی نمی‌کند.</string>
+    <string name="hestia_alarm_devices_forbidden">به دستگاه‌های حضور دسترسی ندارید.</string>
+    <string name="hestia_alarm_devices_rate_limited">تعداد درخواست‌ها زیاد است. بعداً دوباره امتحان کنید.</string>
+</resources>

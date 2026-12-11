@@ -285,6 +285,185 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
+    fun aTokenHestiaRefusesAsksToPairAgainUntilAnotherReplacesIt() = runTest {
+        val rotated = AlarmReporterCredential(origin, "hdt1.synthetic-rotated", account)
+        for ((status, code) in listOf(401 to "device_token_revoked", 403 to "budget_forbidden")) {
+            val harness = harness()
+            harness.errorCode = code
+            harness.arm()
+            harness.coordinator.onPlace(AlarmPlace.Away)
+            harness.statuses.add(status)
+            assertTrue(harness.coordinator.refreshFromWorker())
+            assertEquals(AlarmRepair.PairAgain, harness.coordinator.ui.value.repair)
+            assertTrue(harness.coordinator.reportingIntent)
+
+            // The same token is not tried again, and no worker keeps retrying it.
+            harness.coordinator.onAccess(true, credential, paired = true)
+            harness.coordinator.onForeground()
+            assertTrue(harness.coordinator.refreshFromWorker())
+            assertEquals(1, harness.requests.size)
+            assertEquals(AlarmRepair.PairAgain, harness.coordinator.ui.value.repair)
+
+            harness.coordinator.onAccess(true, rotated, paired = true)
+            assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
+            assertTrue(harness.coordinator.refreshFromWorker())
+            assertEquals(rotated.token, harness.requests.last().bearerToken)
+        }
+    }
+
+    @Test
+    fun aRefusedStoredTokenIsNotTriedAgainInTheBackground() = runTest {
+        var stored = credential
+        val harness = harness(enrolledStore(AlarmPlace.Away), headless = { stored })
+        harness.errorCode = "alarm_device_forbidden"
+        harness.statuses.add(403)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(1, harness.requests.size)
+        stored = AlarmReporterCredential(origin, "hdt1.synthetic-rotated", account)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(stored.token, harness.requests.last().bearerToken)
+    }
+
+    @Test
+    fun removingThisPhonesEnrollmentStopsClaimingThatItReports() = runTest {
+        val harness = harness()
+        harness.arm()
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
+        harness.coordinator.onReportingWithdrawn(credential)
+        harness.coordinator.onReportingWithdrawn(credential)
+        assertEquals(AlarmRepair.PairAgain, harness.coordinator.ui.value.repair)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        harness.coordinator.onForeground()
+        assertTrue(harness.requests.isEmpty())
+    }
+
+    @Test
+    fun aBareRefusalDoesNotStopTheNextReport() = runTest {
+        val harness = harness()
+        harness.arm()
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        harness.statuses.add(403)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
+        assertTrue(harness.coordinator.ui.value.reporting)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(2, harness.requests.size)
+    }
+
+    @Test
+    fun aWithdrawnEnrollmentSurvivesARestartUntilANewTokenReplacesIt() = runTest {
+        val store = MemoryAlarmEnrollmentStore()
+        val before = harness(store)
+        before.arm()
+        before.coordinator.onPlace(AlarmPlace.Away)
+        before.coordinator.onReportingWithdrawn(credential)
+        assertFalse(before.coordinator.ui.value.reporting)
+        assertTrue(before.coordinator.reportingIntent)
+        val record = checkNotNull(decodeAlarmEnrollment(encodeAlarmEnrollment(store.read())))
+        assertEquals(store.read(), record)
+        assertFalse(encodeAlarmEnrollment(record).contains(credential.token))
+
+        val after = harness(store)
+        after.coordinator.onAccess(true, credential, paired = true)
+        assertFalse(after.coordinator.ui.value.reporting)
+        assertEquals(AlarmRepair.PairAgain, after.coordinator.ui.value.repair)
+        assertTrue(after.coordinator.refreshFromWorker())
+        assertTrue(after.requests.isEmpty())
+
+        // The opt-in is kept for a fresh pairing, and can be turned off; hestia already unenrolled this token.
+        assertTrue(after.coordinator.ui.value.optedIn)
+        var rotations = 0
+        after.coordinator.withdrawPresence = { rotations++; true }
+        // Off and on again does not bring hestia's permission back.
+        after.coordinator.onToggle(false, fineGranted = true, backgroundGranted = true)
+        assertFalse(after.coordinator.ui.value.optedIn)
+        assertFalse(after.coordinator.reportingIntent)
+        assertEquals(0, rotations)
+        after.coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+        assertFalse(after.coordinator.ui.value.reporting)
+        val later = harness(store)
+        later.coordinator.onAccess(true, credential, paired = true)
+        assertFalse(later.coordinator.ui.value.reporting)
+
+        // Unpairing drops the refused token with the marker; the fresh pairing reports again.
+        val rotated = AlarmReporterCredential(origin, "hdt1.synthetic-rotated", account)
+        later.coordinator.onAccess(true, rotated, paired = true)
+        assertTrue(later.coordinator.ui.value.reporting)
+        assertEquals(AlarmRepair.None, later.coordinator.ui.value.repair)
+        assertNull(store.read().refusedToken)
+        later.coordinator.onReportingWithdrawn(rotated)
+        later.coordinator.onUnpaired()
+        assertTrue(later.coordinator.ui.value.reporting)
+        assertEquals(AlarmRepair.Pair, later.coordinator.ui.value.repair)
+        assertNull(store.read().refusedToken)
+    }
+
+    @Test
+    fun aMarkerForAnotherTokenSaysNothingAboutItsReplacement() = runTest {
+        val old = alarmAccountKey(origin, "hdt1.synthetic-old")
+        val store = enrolledStore()
+        store.update { it.copy(refusedToken = old) }
+        // Even where storage refuses to drop the marker.
+        val stuck = harness(RefusingStore(store).apply { refuse = true })
+        stuck.coordinator.onAccess(true, credential, paired = true, account = account)
+        assertTrue(stuck.coordinator.ui.value.reporting)
+        assertEquals(AlarmRepair.None, stuck.coordinator.ui.value.repair)
+
+        val harness = harness(store)
+        harness.coordinator.onAccess(true, credential, paired = true, account = account)
+        assertTrue(harness.coordinator.ui.value.reporting)
+        assertNull(store.read().refusedToken)
+    }
+
+    @Test
+    fun aWithdrawalLearnedAfterTheLoginExpiredHoldsForThatTokenOnly() = runTest {
+        val harness = harness(enrolledStore())
+        harness.coordinator.onAccess(true, credential, paired = true, account = account)
+        harness.coordinator.onSessionEnded()
+        harness.coordinator.onReportingWithdrawn(credential)
+        harness.coordinator.onAccess(true, credential, paired = true, account = account)
+        assertFalse(harness.coordinator.ui.value.reporting)
+        assertEquals(AlarmRepair.PairAgain, harness.coordinator.ui.value.repair)
+
+        val rotated = AlarmReporterCredential(origin, "hdt1.synthetic-rotated", account)
+        harness.coordinator.onAccess(true, rotated, paired = true, account = account)
+        harness.coordinator.onReportingWithdrawn(credential)
+        assertTrue(harness.coordinator.ui.value.reporting)
+        assertNull(harness.store.read().refusedToken)
+
+        // Nor does it reach another account that has no token yet.
+        val other = harness(enrolledStore())
+        other.coordinator.onAccess(true, null, paired = false, account = alarmAccountKey(origin, "synthetic-other"))
+        other.coordinator.onReportingWithdrawn(credential)
+        assertNull(other.store.read().refusedToken)
+    }
+
+    @Test
+    fun removingAnExpiredEnrollmentIsRememberedToo() = runTest {
+        val store = enrolledStore()
+        val harness = harness(store)
+        harness.coordinator.onAccess(true, null, paired = false, account = account, deviceExpired = true)
+        harness.coordinator.onReportingWithdrawn(credential)
+        assertFalse(harness.coordinator.ui.value.reporting)
+
+        val restarted = harness(store)
+        restarted.coordinator.onAccess(true, null, paired = false, account = account, deviceExpired = true)
+        assertFalse(restarted.coordinator.ui.value.reporting)
+        assertTrue(restarted.coordinator.ui.value.optedIn)
+        assertEquals(AlarmRepair.Expired, restarted.coordinator.ui.value.repair)
+        // Off and on again does not forget it.
+        restarted.coordinator.onToggle(false, fineGranted = true, backgroundGranted = true)
+        restarted.coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+        assertFalse(restarted.coordinator.ui.value.reporting)
+        assertTrue(restarted.coordinator.ui.value.optedIn)
+        val fresh = AlarmReporterCredential(origin, "hdt1.synthetic-fresh", account)
+        restarted.coordinator.onAccess(true, fresh, paired = true, account = account)
+        assertTrue(restarted.coordinator.ui.value.reporting)
+    }
+
+    @Test
     fun aLostSessionKeepsTheGeofenceAndReportsWithTheDeviceToken() = runTest {
         val harness = harness(enrolledStore(), headless = { credential })
         harness.coordinator.onAccess(true, credential, paired = true, account = account)
@@ -1032,6 +1211,7 @@ class HestiaAlarmPresenceTest {
     ) {
         val requests = mutableListOf<HestiaRequest>()
         val statuses = ArrayDeque<Int>()
+        var errorCode: String? = null
         val geofence = FakeGeofence()
         val scheduler = FakeScheduler()
         val coordinator = AlarmPresenceCoordinator(
@@ -1045,7 +1225,8 @@ class HestiaAlarmPresenceTest {
                 val state = Json.parseToJsonElement(checkNotNull(request.body)).let { (it as kotlinx.serialization.json.JsonObject)["state"] }
                 HestiaResponse(
                     status,
-                    """{"ok":true,"device_id":"synthetic","state":${state},"reported_at":1,"effective_armed":false}""",
+                    errorCode?.takeIf { status != 200 }?.let { """{"ok":false,"error":"$it"}""" }
+                        ?: """{"ok":true,"device_id":"synthetic","state":${state},"reported_at":1,"effective_armed":false}""",
                 )
             }),
             scope = scope,
