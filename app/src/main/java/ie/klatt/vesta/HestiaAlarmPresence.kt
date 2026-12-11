@@ -103,11 +103,20 @@ internal class MemoryAlarmEnrollmentStore : AlarmEnrollmentStore {
 
 /** A clear still owed, kept apart from the record it clears so that it outlives the process. */
 internal interface AlarmClearGate {
-    var pending: Boolean
+    val pending: Boolean
+
+    /** @return whether the next process is sure to read [pending]. */
+    fun record(pending: Boolean): Boolean
 }
 
 internal class MemoryAlarmClearGate : AlarmClearGate {
     override var pending = false
+        private set
+
+    override fun record(pending: Boolean): Boolean {
+        this.pending = pending
+        return true
+    }
 }
 
 internal interface AlarmGeofenceMonitor {
@@ -187,7 +196,7 @@ internal class AlarmPresenceCoordinator(
     private val locationGranted: () -> Boolean = { false },
     private val markCredentialExpired: suspend (AlarmReporterCredential) -> Unit = {},
     private val bootCount: () -> Int? = { null },
-    clearGate: AlarmClearGate = MemoryAlarmClearGate(),
+    private val clearGate: AlarmClearGate = MemoryAlarmClearGate(),
 ) {
     private val mutableUi = MutableStateFlow(AlarmPresenceUi())
     val ui = mutableUi.asStateFlow()
@@ -224,14 +233,15 @@ internal class AlarmPresenceCoordinator(
      * A clear that storage refused, in this process or an earlier one. Until one commits, the stored record counts
      * as empty, so nothing is sent.
      */
-    private var clearPending: Boolean by clearGate::pending
+    private var clearPending = clearGate.pending
 
     private fun currentEnrollment(): AlarmEnrollment = if (clearPending) AlarmEnrollment() else store.read()
 
     private fun updateEnrollment(block: (AlarmEnrollment) -> AlarmEnrollment): Boolean {
         val committed = store.update { block(if (clearPending) AlarmEnrollment() else it) }
-        if (committed && clearPending) clearPending = false
-        return committed
+        // While the next process might still find the clear owed, and so discard this update, it does not count as saved.
+        if (committed && clearPending) clearPending = !clearGate.record(false)
+        return committed && !clearPending
     }
 
     /** Read at pair time: the opt-in is requested only while this is on. */
@@ -540,6 +550,7 @@ internal class AlarmPresenceCoordinator(
         stopReports()
         homeJob?.cancel()
         clearPending = true
+        clearGate.record(true)
         updateEnrollment { AlarmEnrollment() }
         // Unconditional: a fresh process has no record of what an earlier one registered.
         geofence.clear()

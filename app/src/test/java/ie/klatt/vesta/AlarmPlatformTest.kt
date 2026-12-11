@@ -117,9 +117,9 @@ class AlarmPlatformTest {
 
     @Test
     fun aClearStillOwedOutlivesTheGateThatRecordedIt() {
-        SharedAlarmClearGate(app).pending = true
+        assertTrue(SharedAlarmClearGate(app).record(true))
         assertTrue(SharedAlarmClearGate(app).pending)
-        SharedAlarmClearGate(app).pending = false
+        assertTrue(SharedAlarmClearGate(app).record(false))
         assertFalse(SharedAlarmClearGate(app).pending)
     }
 

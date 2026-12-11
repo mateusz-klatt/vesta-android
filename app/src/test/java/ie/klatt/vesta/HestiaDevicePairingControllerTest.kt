@@ -459,20 +459,51 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
-    fun aRefusedRevokeStopsRetryingAndStaysOnDiskButAnUnavailableServerIsRetried() = runTest {
-        var status = 404
-        val fixture = Fixture(backgroundScope, revoke = { HestiaResponse(status) })
-        assertTrue(fixture.store.queueRevocation(credential(Session)))
-        assertFalse(fixture.drainRevocations(attempt = 7))
+    fun aRefusedRevokeStopsAtEightRequestsButAnUnavailableServerIsRetried() = runTest {
         for (refusal in listOf(404, 302, 403)) {
-            status = refusal
-            assertTrue(fixture.drainRevocations(attempt = 8))
+            val fixture = Fixture(backgroundScope, revoke = { HestiaResponse(refusal) })
+            assertTrue(fixture.store.queueRevocation(credential(Session)))
+            repeat(7) { assertFalse(fixture.drainRevocations()) }
+            assertTrue(fixture.drainRevocations())
+            assertEquals(8, fixture.posts.size)
         }
         for (transient in listOf(408, 429, 503)) {
-            status = transient
-            assertFalse(fixture.drainRevocations(attempt = 100))
+            val fixture = Fixture(backgroundScope, revoke = { HestiaResponse(transient) })
+            assertTrue(fixture.store.queueRevocation(credential(Session)))
+            repeat(10) { assertFalse(fixture.drainRevocations()) }
         }
+    }
+
+    @Test
+    fun aRefusedRevokeIsNotSentAgainForAnotherOnesRetriesUntilTheNextForegroundOrStart() = runTest {
+        val busy = "device-busy"
+        var busyReply = HestiaResponse(503)
+        val fixture = Fixture(backgroundScope, revoke = { if (it.bearerToken == busy) busyReply else HestiaResponse(404) })
+        assertTrue(fixture.store.queueRevocation(credential(Session)))
+        assertTrue(fixture.store.queueRevocation(credential(Session, token = busy)))
+        fun sent(token: String) = fixture.posts.count { it.bearerToken == token }
+
+        // Each retry may be a new process.
+        repeat(12) { assertFalse(fixture.drainRevocations(fixture.reopenStore())) }
+        assertEquals(8, sent(OneDevice))
+        assertEquals(12, sent(busy))
+
+        // The foreground lets it try again, though the other revoke keeps the same worker going.
+        val scheduled = CompletableDeferred<Unit>()
+        HestiaDevicePairingController(
+            backgroundScope, fixture.store, fixture.attempts, scheduleRevocations = { scheduled.complete(Unit) },
+        ).retryPendingRevokes()
+        scheduled.await()
+        repeat(12) { assertFalse(fixture.drainRevocations()) }
+        assertEquals(16, sent(OneDevice))
+
+        // The other one goes through, which ends this worker; a later start's worker may try again.
+        busyReply = Revoked
+        assertTrue(fixture.drainRevocations())
+        assertEquals(16, sent(OneDevice))
         assertEquals(listOf(OneDevice), fixture.store.readRevocations().credentials.map { it.token })
+        assertFalse(fixture.drainRevocations())
+        assertEquals(17, sent(OneDevice))
     }
 
     @Test
@@ -1623,8 +1654,8 @@ class HestiaDevicePairingControllerTest {
 
         fun credentialFile() = java.io.File(storage, "hestia-device-credential.v1")
 
-        suspend fun drainRevocations(vault: HestiaDeviceCredentialStore = store, attempt: Int = 0): Boolean =
-            drainHestiaDeviceRevocations(vault, api, attempt)
+        suspend fun drainRevocations(vault: HestiaDeviceCredentialStore = store): Boolean =
+            drainHestiaDeviceRevocations(vault, api)
 
         val controller = newController(scope)
         val current: HestiaDevicePairingState get() = controller.state.value

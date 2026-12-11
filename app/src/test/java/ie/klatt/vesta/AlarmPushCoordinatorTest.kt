@@ -22,6 +22,7 @@ class AlarmPushCoordinatorTest {
         var tokenFailure: Exception? = null
         var deletes = 0
         var deleteFailure: Exception? = null
+        var heldDelete: CompletableDeferred<Unit>? = null
         var onToken: () -> Unit = {}
         override suspend fun token(): String? {
             onToken()
@@ -30,6 +31,7 @@ class AlarmPushCoordinatorTest {
         }
         override suspend fun deleteToken() {
             deleteFailure?.let { throw it }
+            heldDelete?.await()
             deletes++
             token = "fcm-after-$deletes"
         }
@@ -210,6 +212,66 @@ class AlarmPushCoordinatorTest {
         checkNotNull(restarted.resumeUnregister(session)).join()
         assertEquals(listOf("DELETE fixture-session", "DELETE fixture-session"), fixture.registrar.calls)
         assertNull(restarted.resumeUnregister(session))
+    }
+
+    @Test
+    fun anOwedDeleteDoesNotWaitForASlowTokenDeletionButARegistrationWaitsForBoth() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.store.invalidationPending = true
+        fixture.store.unregisterOwed = alarmAccountKey(origin, "fixture-manager")
+        val heldToken = CompletableDeferred<Unit>()
+        fixture.messaging.heldDelete = heldToken
+        val heldDelete = CompletableDeferred<AlarmPushResult>()
+        fixture.registrar.heldDelete = heldDelete
+        fixture.push.refresh()
+        runCurrent()
+
+        val cleanup = checkNotNull(fixture.push.resumeUnregister(session))
+        runCurrent()
+        assertEquals(listOf("DELETE fixture-session"), fixture.registrar.calls)
+        // The sign-out's bound covers the token deletion as well.
+        heldDelete.complete(AlarmPushResult.Done)
+        runCurrent()
+        assertNull(fixture.store.unregisterOwed)
+        assertFalse(cleanup.isCompleted)
+
+        fixture.push.signIn(session, allowed = true, known = true)
+        fixture.push.setEnabled(true)
+        runCurrent()
+        assertEquals(1, fixture.registrar.calls.size)
+        heldToken.complete(Unit)
+        runCurrent()
+        assertTrue(cleanup.isCompleted)
+        assertEquals(1, fixture.messaging.deletes)
+        assertEquals(listOf("DELETE fixture-session", "POST fcm-after-1 fixture-session"), fixture.registrar.calls)
+    }
+
+    @Test
+    fun anOwedDeleteKeepsItsPlaceBetweenRegistrations() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.store.unregisterOwed = alarmAccountKey(origin, "fixture-manager")
+        val heldPost = CompletableDeferred<AlarmPushResult>()
+        fixture.registrar.held = heldPost
+        fixture.push.signIn(session, allowed = true, known = true)
+        fixture.push.setEnabled(true)
+        runCurrent()
+        val heldDelete = CompletableDeferred<AlarmPushResult>()
+        fixture.registrar.heldDelete = heldDelete
+        fixture.push.resumeUnregister(session)
+        runCurrent()
+        assertEquals(listOf("POST fcm-1 fixture-session"), fixture.registrar.calls)
+
+        fixture.registrar.held = null
+        heldPost.complete(AlarmPushResult.Done)
+        runCurrent()
+        fixture.messaging.token = "fcm-2"
+        fixture.push.refresh()
+        runCurrent()
+        assertEquals(listOf("POST fcm-1 fixture-session", "DELETE fixture-session"), fixture.registrar.calls)
+        heldDelete.complete(AlarmPushResult.Done)
+        runCurrent()
+        assertEquals("POST fcm-2 fixture-session", fixture.registrar.calls.last())
+        assertEquals(3, fixture.registrar.calls.size)
     }
 
     @Test

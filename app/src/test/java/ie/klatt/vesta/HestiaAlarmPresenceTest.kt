@@ -630,6 +630,37 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
+    fun anOptInDoesNotCountUntilTheNextProcessCannotDiscardIt() = runTest {
+        val store = MemoryAlarmEnrollmentStore()
+        var onDisk = false
+        var resetFails = true
+        val gate = object : AlarmClearGate {
+            override val pending get() = onDisk
+            override fun record(pending: Boolean): Boolean {
+                if (!pending && resetFails) return false
+                onDisk = pending
+                return true
+            }
+        }
+        val harness = harness(store, gate = gate)
+        harness.arm()
+        harness.coordinator.clearEnrollment()
+        harness.arm()
+        assertTrue(onDisk)
+        assertFalse(harness.coordinator.reportingIntent)
+        assertFalse(harness.coordinator.ui.value.reporting)
+        assertNull(harness.geofence.installed)
+
+        resetFails = false
+        harness.arm()
+        assertFalse(onDisk)
+        val restarted = harness(store, gate = gate)
+        restarted.coordinator.onAccess(true, credential, paired = true)
+        assertTrue(restarted.coordinator.reportingIntent)
+        assertEquals(home, store.read().home)
+    }
+
+    @Test
     fun aLockedVaultLeavesTheFenceRecoveryUnsettledUntilItOpens() = runTest {
         var locked = true
         val harness = harness(enrolledStore(), headless = {

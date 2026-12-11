@@ -10,6 +10,8 @@ import java.nio.file.Files
 import java.nio.file.NoSuchFileException
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import java.nio.file.StandardOpenOption.APPEND
+import java.nio.file.StandardOpenOption.CREATE
 import java.security.GeneralSecurityException
 import java.security.KeyStore
 import java.security.KeyStoreException
@@ -356,11 +358,30 @@ internal open class HestiaDeviceCredentialStore(
 
     suspend fun dropRevocation(credential: HestiaDeviceCredential): Boolean = storageOperation(false) {
         Files.deleteIfExists(revocationFile(credential).toPath())
+        Files.deleteIfExists(revocationFile(credential, RefusalSuffix).toPath())
         true
     }
 
-    private fun revocationFile(credential: HestiaDeviceCredential): File {
-        return File(pendingRevocations, digest("${credential.origin.address}\n${credential.token}") + RevocationSuffix)
+    /** How often hestia has refused to revoke [credential] since [resetRefusals]. */
+    suspend fun refusals(credential: HestiaDeviceCredential): Int = storageOperation(0) {
+        revocationFile(credential, RefusalSuffix).length().toInt()
+    }
+
+    /** The count is the length of a file, so that it outlives the process. @return the new count, or 0 if unrecorded. */
+    suspend fun recordRefusal(credential: HestiaDeviceCredential): Int = storageOperation(0) {
+        val count = revocationFile(credential, RefusalSuffix)
+        Files.createDirectories(pendingRevocations.toPath())
+        Files.write(count.toPath(), byteArrayOf(0), CREATE, APPEND)
+        count.length().toInt()
+    }
+
+    suspend fun resetRefusals() = storageOperation(Unit) {
+        pendingRevocations.listFiles { _, name -> name.endsWith(RefusalSuffix) }.orEmpty()
+            .forEach { Files.deleteIfExists(it.toPath()) }
+    }
+
+    private fun revocationFile(credential: HestiaDeviceCredential, suffix: String = RevocationSuffix): File {
+        return File(pendingRevocations, digest("${credential.origin.address}\n${credential.token}") + suffix)
     }
 
     private fun digest(key: String): String = MessageDigest.getInstance("SHA-256")
@@ -486,6 +507,7 @@ internal open class HestiaDeviceCredentialStore(
         private const val TagBytes = 16
         private const val MaxEnvelopeBytes = 16 * 1024
         private const val RevocationSuffix = ".revoke"
+        private const val RefusalSuffix = ".refused"
         private const val SlotSuffix = ".slot"
         private const val QuarantineSuffix = ".corrupt"
         private val AssociatedData = "Vesta Hestia device credential v1".toByteArray(Charsets.UTF_8)

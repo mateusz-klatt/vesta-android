@@ -42,8 +42,8 @@ internal open class VestaApplication : Application(), AlarmPresenceHost, AlarmPu
         CoroutineScope(startupDispatcher).launch {
             try {
                 resumeHestiaDeviceRevocations(HestiaDeviceCredentialStore(this@VestaApplication)) {
-                    // A worker running in a process this new has read every record. Appending one here would start its
-                    // attempts again each time WorkManager wakes the app for a retry.
+                    // A worker running in a process this new has read every record. Appending one here would send refused
+                    // revokes again each time WorkManager wakes the app for a retry.
                     scheduleHestiaDeviceRevocations(this@VestaApplication, ExistingWorkPolicy.KEEP)
                 }
             } catch (cancelled: CancellationException) {
