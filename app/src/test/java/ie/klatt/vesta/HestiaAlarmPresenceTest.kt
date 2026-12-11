@@ -606,6 +606,30 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
+    fun aHomeThatCouldNotBeClearedIsNotUsedByTheNextProcess() = runTest {
+        val store = RefusingStore(enrolledStore(AlarmPlace.Away))
+        val gate = MemoryAlarmClearGate()
+        store.refuse = true
+        harness(store, gate = gate).coordinator.clearEnrollment()
+        assertTrue(store.read().reporting)
+
+        // The process died before the device token was queued for revocation, so it can still be read.
+        store.refuse = false
+        val cold = harness(store, headless = { credential }, gate = gate)
+        cold.coordinator.onPlace(AlarmPlace.Away)
+        assertTrue(cold.coordinator.recoverGeofence(replace = false))
+        assertTrue(cold.coordinator.refreshFromWorker())
+        advanceUntilIdle()
+        assertTrue(cold.requests.isEmpty())
+        assertNull(cold.geofence.installed)
+        assertFalse(cold.coordinator.reportingIntent)
+
+        cold.coordinator.onAccess(true, credential, paired = true)
+        assertFalse(gate.pending)
+        assertNull(store.read().home)
+    }
+
+    @Test
     fun aLockedVaultLeavesTheFenceRecoveryUnsettledUntilItOpens() = runTest {
         var locked = true
         val harness = harness(enrolledStore(), headless = {
@@ -926,9 +950,10 @@ class HestiaAlarmPresenceTest {
         reporter: AlarmPresenceReporter? = null,
         bootCount: () -> Int? = { null },
         markExpired: suspend (AlarmReporterCredential) -> Unit = {},
+        gate: AlarmClearGate = MemoryAlarmClearGate(),
     ): Harness {
         val scope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(testScheduler))
-        return Harness(scope, store, headless, granted, reporter, bootCount, markExpired)
+        return Harness(scope, store, headless, granted, reporter, bootCount, markExpired, gate)
     }
 
     /** A store whose next write can be refused, like a Keystore or disk failure in [AlarmHomeVault]. */
@@ -972,6 +997,7 @@ class HestiaAlarmPresenceTest {
         reporter: AlarmPresenceReporter? = null,
         bootCount: () -> Int? = { null },
         markExpired: suspend (AlarmReporterCredential) -> Unit = {},
+        gate: AlarmClearGate = MemoryAlarmClearGate(),
     ) {
         val requests = mutableListOf<HestiaRequest>()
         val statuses = ArrayDeque<Int>()
@@ -996,6 +1022,7 @@ class HestiaAlarmPresenceTest {
             locationGranted = { granted },
             bootCount = bootCount,
             markCredentialExpired = markExpired,
+            clearGate = gate,
         )
 
         fun arm() {

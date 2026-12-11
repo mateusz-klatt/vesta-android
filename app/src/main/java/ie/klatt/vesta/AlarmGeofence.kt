@@ -13,8 +13,10 @@ import com.google.android.gms.location.Geofence
 import com.google.android.gms.location.GeofencingEvent
 import com.google.android.gms.location.GeofencingRequest
 import com.google.android.gms.location.LocationServices
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal fun homeGeofenceRequest(home: AlarmHome, requestId: String): GeofencingRequest = GeofencingRequest.Builder()
@@ -104,18 +106,31 @@ class AlarmGeofenceRecoveryReceiver : BroadcastReceiver() {
     }
 }
 
-/** Keeps the broadcast, and so the process, alive until [work] is done. */
+/** Keeps the broadcast, and so the process, alive until [work] is done, within its deadline. */
 private fun BroadcastReceiver.settle(work: suspend () -> Unit) {
     val pending: BroadcastReceiver.PendingResult? = goAsync()
-    finishAfter(finish = { pending?.finish() }, work)
+    finishAfter(finish = { pending?.finish() }, work = work)
 }
 
-internal fun finishAfter(finish: () -> Unit, work: suspend () -> Unit) {
+/** Calls [finish] once: when [work] is done, or at the deadline if it stalls. */
+internal fun finishAfter(
+    finish: () -> Unit,
+    deadlineMillis: Long = BroadcastDeadlineMillis,
+    work: suspend () -> Unit,
+) {
+    val finished = AtomicBoolean()
+    val finishOnce = { if (finished.compareAndSet(false, true)) finish() }
+    // Off the main thread, which a vault write or WorkManager's initialization may be holding.
+    val deadline = CoroutineScope(Dispatchers.Default).launch {
+        delay(deadlineMillis)
+        finishOnce()
+    }
     CoroutineScope(Dispatchers.Main.immediate).launch {
         try {
             work()
         } finally {
-            finish()
+            deadline.cancel()
+            finishOnce()
         }
     }
 }
@@ -133,3 +148,6 @@ internal fun currentBootCount(context: Context): Int =
     Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
 
 private const val GEOFENCE_RESPONSIVENESS_MS = 60_000
+
+/** Inside the ten seconds Android gives a foreground broadcast. */
+private const val BroadcastDeadlineMillis = 8_000L

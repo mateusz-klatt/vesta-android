@@ -101,6 +101,15 @@ internal class MemoryAlarmEnrollmentStore : AlarmEnrollmentStore {
     }
 }
 
+/** A clear still owed, kept apart from the record it clears so that it outlives the process. */
+internal interface AlarmClearGate {
+    var pending: Boolean
+}
+
+internal class MemoryAlarmClearGate : AlarmClearGate {
+    override var pending = false
+}
+
 internal interface AlarmGeofenceMonitor {
     /**
      * @return false when registration failed at once. [onFailed] runs, on the main thread, when it fails
@@ -178,6 +187,7 @@ internal class AlarmPresenceCoordinator(
     private val locationGranted: () -> Boolean = { false },
     private val markCredentialExpired: suspend (AlarmReporterCredential) -> Unit = {},
     private val bootCount: () -> Int? = { null },
+    clearGate: AlarmClearGate = MemoryAlarmClearGate(),
 ) {
     private val mutableUi = MutableStateFlow(AlarmPresenceUi())
     val ui = mutableUi.asStateFlow()
@@ -210,14 +220,17 @@ internal class AlarmPresenceCoordinator(
     /** Rotates the device token without presence_opt_in. @return true once hestia has dropped presence. */
     var withdrawPresence: (suspend () -> Boolean)? = null
 
-    /** A clear that storage refused. Until one commits, the stored record counts as empty, so nothing is sent. */
-    private var clearPending = false
+    /**
+     * A clear that storage refused, in this process or an earlier one. Until one commits, the stored record counts
+     * as empty, so nothing is sent.
+     */
+    private var clearPending: Boolean by clearGate::pending
 
     private fun currentEnrollment(): AlarmEnrollment = if (clearPending) AlarmEnrollment() else store.read()
 
     private fun updateEnrollment(block: (AlarmEnrollment) -> AlarmEnrollment): Boolean {
         val committed = store.update { block(if (clearPending) AlarmEnrollment() else it) }
-        if (committed) clearPending = false
+        if (committed && clearPending) clearPending = false
         return committed
     }
 

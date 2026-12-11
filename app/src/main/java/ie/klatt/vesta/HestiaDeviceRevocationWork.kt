@@ -15,6 +15,11 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
 
 private const val RevocationWork = "hestia-device-revocations"
+private const val MaxRefusedAttempts = 8
+
+/** An answer that trying again is unlikely to change, such as a 404 or a redirect. */
+private val HestiaDeviceRequestFailure.isRefusal: Boolean
+    get() = status in 300..499 && status != 408 && status != 429
 
 /**
  * No network constraint: WorkManager's needs validated internet, which a hestia on the local network does not.
@@ -25,13 +30,17 @@ internal fun hestiaDeviceRevocationRequest(): OneTimeWorkRequest =
         .setBackoffCriteria(BackoffPolicy.LINEAR, WorkRequest.DEFAULT_BACKOFF_DELAY_MILLIS, TimeUnit.MILLISECONDS)
         .build()
 
-internal suspend fun scheduleHestiaDeviceRevocations(context: Context) {
+/** @param policy for a worker already running. */
+internal suspend fun scheduleHestiaDeviceRevocations(
+    context: Context,
+    // It might be draining a snapshot that misses a record just written by sign-out.
+    policy: ExistingWorkPolicy = ExistingWorkPolicy.APPEND_OR_REPLACE,
+) {
     val manager = WorkManager.getInstance(context)
     // A worker that has yet to start reads every record committed so far, so reconciling again adds no other.
     val waiting = setOf(WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED)
     if (manager.getWorkInfosForUniqueWorkFlow(RevocationWork).first().any { it.state in waiting }) return
-    // A worker already draining its snapshot might miss a record just written by sign-out.
-    manager.enqueueUniqueWork(RevocationWork, ExistingWorkPolicy.APPEND_OR_REPLACE, hestiaDeviceRevocationRequest()).await()
+    manager.enqueueUniqueWork(RevocationWork, policy, hestiaDeviceRevocationRequest()).await()
 }
 
 /** Schedules the worker for revokes already on disk, left by an enqueue that failed or never ran. */
@@ -41,17 +50,25 @@ internal suspend fun resumeHestiaDeviceRevocations(store: HestiaDeviceCredential
 }
 
 class HestiaDeviceRevocationWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result =
-        if (drainHestiaDeviceRevocations(HestiaDeviceCredentialStore(applicationContext), HestiaDeviceExchangeApi())) {
+    override suspend fun doWork(): Result {
+        val store = HestiaDeviceCredentialStore(applicationContext)
+        return if (drainHestiaDeviceRevocations(store, HestiaDeviceExchangeApi(), runAttemptCount)) {
             Result.success()
         } else {
             Result.retry()
         }
+    }
 }
 
+/**
+ * @param attempt how often this worker has already tried. After [MaxRefusedAttempts], a revoke hestia refuses stays on
+ *   disk for the next start or foreground; an unreachable server is still retried.
+ * @return false when the worker should try again.
+ */
 internal suspend fun drainHestiaDeviceRevocations(
     store: HestiaDeviceCredentialStore,
     api: HestiaDeviceExchangeApi,
+    attempt: Int = 0,
 ): Boolean {
     val pending = store.readRevocations()
     var settled = pending.complete
@@ -61,8 +78,8 @@ internal suspend fun drainHestiaDeviceRevocations(
         } catch (_: HestiaFailure) {
             settled = false
             continue
-        } catch (_: HestiaDeviceRequestFailure) {
-            settled = false
+        } catch (failure: HestiaDeviceRequestFailure) {
+            if (attempt < MaxRefusedAttempts || !failure.isRefusal) settled = false
             continue
         }
         val recorded = when (outcome) {

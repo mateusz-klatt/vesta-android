@@ -191,6 +191,28 @@ class AlarmPushCoordinatorTest {
     }
 
     @Test
+    fun aDeleteThatDidNotFinishIsSentAgainByASignOutInANewProcess() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.push.signIn(session, allowed = true, known = true)
+        fixture.push.setEnabled(true)
+        runCurrent()
+        fixture.registrar.heldDelete = CompletableDeferred()
+        fixture.push.stop(session)
+        runCurrent()
+
+        // The process dies with the DELETE unanswered.
+        val restarted = AlarmPushCoordinator(fixture.store, fixture.messaging, fixture.registrar, backgroundScope) { true }
+        fixture.registrar.calls.clear()
+        assertNull(restarted.resumeUnregister(HestiaSession(origin, "other-manager", "other-session")))
+        fixture.registrar.heldDelete = CompletableDeferred(AlarmPushResult.Retry)
+        checkNotNull(restarted.resumeUnregister(session)).join()
+        fixture.registrar.heldDelete = null
+        checkNotNull(restarted.resumeUnregister(session)).join()
+        assertEquals(listOf("DELETE fixture-session", "DELETE fixture-session"), fixture.registrar.calls)
+        assertNull(restarted.resumeUnregister(session))
+    }
+
+    @Test
     fun aLostGrantOrAnotherAccountStopsPushLocally() = runTest {
         val fixture = Fixture(backgroundScope)
         fixture.push.signIn(session, allowed = true, known = true)

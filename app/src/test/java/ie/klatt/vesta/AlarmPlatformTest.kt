@@ -1,14 +1,20 @@
 package ie.klatt.vesta
 
+import android.content.Context
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.CoroutineWorker
 import androidx.work.ListenableWorker
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import androidx.work.WorkerParameters
 import androidx.work.impl.background.systemjob.SystemJobService
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.testing.WorkManagerTestInitHelper
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -18,6 +24,18 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+
+/** Starts, then never ends. */
+class HeldWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        entered.complete(Unit)
+        awaitCancellation()
+    }
+
+    companion object {
+        val entered = CompletableDeferred<Unit>()
+    }
+}
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [37], application = VestaApplication::class)
@@ -81,6 +99,28 @@ class AlarmPlatformTest {
         scheduleHestiaDeviceRevocations(app)
         val work = manager.getWorkInfosForUniqueWork("hestia-device-revocations").get().single()
         assertEquals(waiting.id, work.id)
+    }
+
+    @Test
+    fun aStartKeepsARevokeWorkerThatIsAlreadyRunning() {
+        runBlocking {
+            val manager = WorkManager.getInstance(app)
+            val running = androidx.work.OneTimeWorkRequestBuilder<HeldWorker>().build()
+            manager.enqueueUniqueWork("hestia-device-revocations", androidx.work.ExistingWorkPolicy.KEEP, running).result.get()
+            withTimeout(10_000) { HeldWorker.entered.await() }
+            scheduleHestiaDeviceRevocations(app, androidx.work.ExistingWorkPolicy.KEEP)
+            val work = manager.getWorkInfosForUniqueWork("hestia-device-revocations").get().single()
+            assertEquals(running.id, work.id)
+            assertEquals(WorkInfo.State.RUNNING, work.state)
+        }
+    }
+
+    @Test
+    fun aClearStillOwedOutlivesTheGateThatRecordedIt() {
+        SharedAlarmClearGate(app).pending = true
+        assertTrue(SharedAlarmClearGate(app).pending)
+        SharedAlarmClearGate(app).pending = false
+        assertFalse(SharedAlarmClearGate(app).pending)
     }
 
     @Test

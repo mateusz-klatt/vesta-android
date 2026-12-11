@@ -19,6 +19,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -159,17 +161,24 @@ class AlarmPushWorkTest {
     }
 }
 
+/** Its starts resume nothing until the test runs [startupDispatcher]. */
+internal class AlarmPushStartApplication : VestaApplication() {
+    override val startupDispatcher: TestDispatcher = StandardTestDispatcher()
+}
+
 /** The process died after it recorded the deletion it owes and before WorkManager stored the job. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [37], application = VestaApplication::class)
+@Config(sdk = [37], application = AlarmPushStartApplication::class)
 class AlarmPushStartTest {
-    private val app: VestaApplication = ApplicationProvider.getApplicationContext()
+    private val app: AlarmPushStartApplication = ApplicationProvider.getApplicationContext()
 
     private fun work() = WorkManager.getInstance(app).getWorkInfosForUniqueWork(AlarmTokenInvalidationWork).get()
 
     @Before
     fun setUp() {
         WorkManagerTestInitHelper.initializeTestWorkManager(app)
+        // Robolectric has already started the app once; that start ends here, with nothing owed.
+        app.startupDispatcher.scheduler.runCurrent()
     }
 
     @Test
@@ -177,12 +186,7 @@ class AlarmPushStartTest {
         SharedAlarmPushPreferences(app).invalidationPending = true
         assertTrue(work().isEmpty())
         app.onCreate()
-        var rounds = 0
-        while (work().isEmpty() && rounds < 200) {
-            shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(10)
-            rounds++
-        }
+        app.startupDispatcher.scheduler.runCurrent()
         assertEquals(WorkInfo.State.ENQUEUED, work().single().state)
     }
 

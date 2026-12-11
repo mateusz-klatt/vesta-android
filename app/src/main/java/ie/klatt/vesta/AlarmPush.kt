@@ -36,6 +36,8 @@ internal interface AlarmPushPreferences {
     var registeredFingerprint: String?
     /** hestia may still hold a token this phone gave up: FCM must delete it before any token is registered again. */
     var invalidationPending: Boolean
+    /** [alarmAccountKey] of the account whose registration hestia has not yet confirmed deleting. */
+    var unregisterOwed: String?
     /** A random per-installation id, created on first use. */
     val installId: String
 }
@@ -45,6 +47,7 @@ internal class MemoryAlarmPushPreferences(override val installId: String = newAl
     override var account: String? = null
     override var registeredFingerprint: String? = null
     override var invalidationPending = false
+    override var unregisterOwed: String? = null
 }
 
 /** As iOS AlarmPushRegistrar.Notice. */
@@ -212,24 +215,38 @@ internal class AlarmPushCoordinator(
         mutableUi.value = mutableUi.value.copy(enabled = false, notice = null, requestPermission = false, busy = false)
         if (!messaging.available) return null
         if (store.invalidationPending) {
-            // Scheduled before the attempt, which this process may not live to finish.
+            // Recorded before the attempt, which this process may not live to finish.
+            if (deleting && target != null) store.unregisterOwed = alarmAccountKey(target.origin, target.user)
             scheduleInvalidation()
-            val installId = store.installId
             newWrite {
-                if (deleting && target != null) {
-                    try {
-                        registrar.unregister(target, installId)
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        // Deleting the FCM token below still ends delivery: hestia revokes a refused token.
-                    }
-                }
+                // If this fails, deleting the FCM token still ends delivery: hestia revokes a refused token.
+                if (deleting && target != null) unregister(target)
                 invalidateOrSchedule()
             }.start()
         }
         return lastWrite?.takeIf { it.isActive }
     }
+
+    /** For a sign-out retried in a new process: sends the delete [target]'s account still owes, if any. */
+    fun resumeUnregister(target: HestiaSession): Job? {
+        if (!owesUnregister(target)) return null
+        return newWrite { unregister(target) }.also { it.start() }
+    }
+
+    /** Deletes [target]'s registration on hestia. A delete that did not get through stays owed. */
+    private suspend fun unregister(target: HestiaSession) {
+        val result = try {
+            registrar.unregister(target, store.installId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            AlarmPushResult.Retry
+        }
+        if (result != AlarmPushResult.Retry && owesUnregister(target)) store.unregisterOwed = null
+    }
+
+    private fun owesUnregister(target: HestiaSession) =
+        store.unregisterOwed == alarmAccountKey(target.origin, target.user)
 
     /** Deletes the FCM token if a deletion is still owed. @return whether none is owed any more. */
     private suspend fun invalidateToken(): Boolean {

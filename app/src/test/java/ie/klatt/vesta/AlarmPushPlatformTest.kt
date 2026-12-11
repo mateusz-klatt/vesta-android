@@ -46,12 +46,14 @@ class AlarmPushPlatformTest {
         first.account = "account-key"
         first.registeredFingerprint = "fingerprint"
         first.invalidationPending = true
+        first.unregisterOwed = "account-key"
         val id = first.installId
         val again = SharedAlarmPushPreferences(context)
         assertTrue(again.enabled)
         assertEquals("account-key", again.account)
         assertEquals("fingerprint", again.registeredFingerprint)
         assertTrue(again.invalidationPending)
+        assertEquals("account-key", again.unregisterOwed)
         assertEquals(id, again.installId)
         again.account = null
         assertNull(SharedAlarmPushPreferences(context).account)
@@ -124,6 +126,22 @@ class AlarmPushPlatformTest {
         service.onMessageReceived(message)
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(1, shadowOf(notifications).allNotifications.size)
+    }
+
+    @Test
+    fun anAlertThatArrivedBeforeTheDeletionEndedIsNotShownAfterIt() {
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val service = Robolectric.buildService(VestaMessagingService::class.java).create().get()
+        val prefs = SharedAlarmPushPreferences(context)
+        prefs.invalidationPending = true
+        service.onMessageReceived(RemoteMessage(Bundle().apply {
+            putString("gcm.n.e", "1")
+            putString("gcm.n.title", "Hestia")
+        }))
+        // The deletion ends before the main thread gets to the alert.
+        prefs.invalidationPending = false
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(shadowOf(notifications).allNotifications.isEmpty())
     }
 
     @Test

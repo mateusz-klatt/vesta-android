@@ -443,6 +443,39 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
+    fun aRecordThatCorruptsAfterASession401StillRevokesItsTokenOnChangeServer() = runTest {
+        val fixture = Fixture(backgroundScope)
+        assertTrue(fixture.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
+        fixture.controller.bind(Session)
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired }
+        // The 401 unbinds without a sign-out; the record corrupts before Change server.
+        fixture.controller.bind(null)
+        fixture.credentialFile().writeBytes(ByteArray(10))
+
+        fixture.controller.beginSignOut()
+        assertTrue(fixture.controller.queueSignOutRevocation())
+        assertEquals(listOf(OneDevice), fixture.store.readRevocations().credentials.map { it.token })
+        assertEquals(1, fixture.scheduledRevocations)
+    }
+
+    @Test
+    fun aRefusedRevokeStopsRetryingAndStaysOnDiskButAnUnavailableServerIsRetried() = runTest {
+        var status = 404
+        val fixture = Fixture(backgroundScope, revoke = { HestiaResponse(status) })
+        assertTrue(fixture.store.queueRevocation(credential(Session)))
+        assertFalse(fixture.drainRevocations(attempt = 7))
+        for (refusal in listOf(404, 302, 403)) {
+            status = refusal
+            assertTrue(fixture.drainRevocations(attempt = 8))
+        }
+        for (transient in listOf(408, 429, 503)) {
+            status = transient
+            assertFalse(fixture.drainRevocations(attempt = 100))
+        }
+        assertEquals(listOf(OneDevice), fixture.store.readRevocations().credentials.map { it.token })
+    }
+
+    @Test
     fun theWorkerDrainsReadableRevokesRetriesForTheRestAndKeepsAnExpiredSlot() = runTest {
         val fixture = Fixture(backgroundScope, revoke = {
             HestiaResponse(401, """{"ok":false,"error":"device_token_expired"}""")
@@ -1590,8 +1623,8 @@ class HestiaDevicePairingControllerTest {
 
         fun credentialFile() = java.io.File(storage, "hestia-device-credential.v1")
 
-        suspend fun drainRevocations(vault: HestiaDeviceCredentialStore = store): Boolean =
-            drainHestiaDeviceRevocations(vault, api)
+        suspend fun drainRevocations(vault: HestiaDeviceCredentialStore = store, attempt: Int = 0): Boolean =
+            drainHestiaDeviceRevocations(vault, api, attempt)
 
         val controller = newController(scope)
         val current: HestiaDevicePairingState get() = controller.state.value

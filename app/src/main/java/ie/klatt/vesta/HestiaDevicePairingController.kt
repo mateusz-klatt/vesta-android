@@ -108,6 +108,8 @@ internal class HestiaDevicePairingController(
         probe?.cancel()
         // Sign-out and a new login start without the old session's cooldowns.
         evidenceDetailCooldown.clear()
+        // A lost session keeps its bearer in hand: a server change may have to revoke it after its record corrupts.
+        binding?.ownedCredential?.let { departing = it }
         binding = session?.let { Binding(it, ++generation) }
         if (session != null) departing = null
         mutableState.value = HestiaDevicePairingState()
@@ -142,7 +144,7 @@ internal class HestiaDevicePairingController(
 
     fun hasExpiredDevice(): Boolean = binding?.ownedCredential?.expired == true
 
-    /** The credential in use when sign-out began, for a record that turns out to be unreadable. */
+    /** The last credential in use, for a record that turns out to be unreadable at sign-out. */
     private var departing: HestiaDeviceCredential? = null
 
     /** Stop reporting as soon as the user leaves the installation, and keep hold of the bearer to revoke. */

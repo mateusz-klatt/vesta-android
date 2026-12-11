@@ -87,6 +87,13 @@ internal class SharedAlarmPushPreferences(context: Context) : AlarmPushPreferenc
             prefs.edit().putBoolean("invalidation_pending", value).commit()
         }
 
+    // Written at once: a sign-out retried in a new process must still find it.
+    override var unregisterOwed: String?
+        get() = prefs.getString("unregister_owed", null)
+        set(value) {
+            prefs.edit().putString("unregister_owed", value).commit()
+        }
+
     override val installId: String
         @Synchronized get() = prefs.getString("install_id", null) ?: newAlarmInstallId().also {
             prefs.edit().putString("install_id", it).apply()
@@ -171,6 +178,8 @@ class VestaMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         val app = application
+        // Also checked on arrival, as the token deletion may finish before the main thread gets to it.
+        if (SharedAlarmPushPreferences(app).invalidationPending) return
         // Checked and shown on the main thread, so an account change there comes wholly before or after.
         onMainLooper {
             // The token still belongs to an account that left this phone, so the alert is not for whoever uses it now.
