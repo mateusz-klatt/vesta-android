@@ -117,6 +117,13 @@ internal fun HestiaAwayAlarmSection(
             modifier = Modifier.padding(horizontal = 16.dp),
         ) { Text(stringResource(R.string.hestia_alarm_open_settings)) }
     }
+    if (ui.repair == AlarmRepair.Expired && !ui.reporting) {
+        // A removed phone: pairing again is more than a renewal.
+        Text(
+            text = stringResource(R.string.hestia_alarm_pair_to_report),
+            modifier = Modifier.padding(horizontal = 24.dp),
+        )
+    }
     when (ui.repair) {
         AlarmRepair.Pair -> Text(
             text = stringResource(R.string.hestia_alarm_pair_to_report),

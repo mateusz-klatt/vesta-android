@@ -32,9 +32,13 @@ internal fun alarmRefreshRequest(): PeriodicWorkRequest =
         .setConstraints(alarmNetwork)
         .build()
 
+/** Tells a transition's delivery from the periodic refresh, which the same worker runs. */
+internal const val AlarmDeliveryTag = "alarm-presence-transition"
+
 /** The worker reads the latest stored place when it runs, so a replaced request never sends an older one. */
 internal fun alarmDeliveryRequest(): OneTimeWorkRequest =
     OneTimeWorkRequestBuilder<AlarmPresenceRefreshWorker>()
+        .addTag(AlarmDeliveryTag)
         .setConstraints(alarmNetwork)
         .build()
 
@@ -91,7 +95,7 @@ class AlarmPresenceRefreshWorker(
     override suspend fun doWork(): Result {
         val host = applicationContext as? AlarmPresenceHost ?: return Result.success()
         // The coordinator's state is confined to the main thread, like the receiver and the UI.
-        val settled = withContext(Dispatchers.Main.immediate) { host.alarm.refreshFromWorker() }
+        val settled = withContext(Dispatchers.Main.immediate) { host.alarm.refreshFromWorker(AlarmDeliveryTag in tags) }
         // onAccess schedules another delivery when access returns, so a long-blocked place need not retry forever.
         return if (settled || runAttemptCount >= MaxDeliveryAttempts) Result.success() else Result.retry()
     }

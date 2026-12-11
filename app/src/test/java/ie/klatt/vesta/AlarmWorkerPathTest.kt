@@ -76,6 +76,8 @@ class AlarmWorkerPathTest {
 
         val manager = WorkManager.getInstance(app)
         val delivery = manager.getWorkInfosForUniqueWork("alarm-presence-delivery").get().single()
+        assertTrue(AlarmDeliveryTag in delivery.tags)
+        assertTrue(manager.getWorkInfosForUniqueWork("alarm-presence-refresh").get().none { AlarmDeliveryTag in it.tags })
         checkNotNull(WorkManagerTestInitHelper.getTestDriver(app)).setAllConstraintsMet(delivery.id)
         var state = manager.getWorkInfoById(delivery.id).get()?.state
         var rounds = 0

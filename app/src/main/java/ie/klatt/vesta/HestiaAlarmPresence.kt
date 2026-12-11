@@ -85,6 +85,8 @@ internal data class AlarmEnrollment(
     val fenceBoot: Int? = null,
     /** Digest of the device token that hestia takes no more reports from, until another token replaces it. */
     val refusedToken: String? = null,
+    /** Digest of a token hestia last did not recognize. It is still tried; Settings asks to pair again meanwhile. */
+    val unrecognizedToken: String? = null,
 )
 
 internal interface AlarmEnrollmentStore {
@@ -223,11 +225,6 @@ internal class AlarmPresenceCoordinator(
     private var expiredCredential: AlarmReporterCredential? = null
     /** The token hestia last refused a report from. Until another replaces it, this device counts as unable to report. */
     private var refusedCredential: AlarmReporterCredential? = null
-    /**
-     * A token hestia did not recognize. Only opening the app tries it again, until hestia accepts it; it may be
-     * hestia that is misconfigured, so this is never stored.
-     */
-    private var unrecognizedCredential: AlarmReporterCredential? = null
     private var deviceExpired = false
     private var reportGeneration = 0L
     private var homeGeneration = 0L
@@ -514,14 +511,16 @@ internal class AlarmPresenceCoordinator(
     /**
      * Periodic refresh and background deliveries. Sends the latest stored place, never an older one.
      *
+     * @param delivery a transition's own delivery. It skips a token hestia does not recognize, which the periodic
+     *   refresh and the app in the foreground go on trying.
      * @return false when the latest place still needs sending, so WorkManager retries with its own backoff.
      */
-    suspend fun refreshFromWorker(): Boolean {
+    suspend fun refreshFromWorker(delivery: Boolean = false): Boolean {
         if (!accessKnown) adoptStoredCredential()
         if (serverAbsent) return true
         reconcile()
         val place = currentPlace() ?: return true
-        if (unrecognized()) return true
+        if (delivery && unrecognized()) return true
         // Not yet able to send (access unresolved or no presence token) is worth a retry; an opt-out is not.
         if (!canSend()) return !awaitingAccess()
         val report = enqueue(place)
@@ -539,7 +538,10 @@ internal class AlarmPresenceCoordinator(
         !deviceExpired && refusedCredential == null && credential == null && (!accessKnown || visible())
 
     private fun deliverPendingIfNowSendable(couldSend: Boolean) {
-        if (!couldSend && canSend() && currentPlace() != null) scheduler.deliverSoon()
+        if (couldSend || !canSend()) return
+        val place = currentPlace() ?: return
+        // The app just opened, which a delivery alone would not count as.
+        if (unrecognized()) enqueue(place) else scheduler.deliverSoon()
     }
 
     /** @return false when the vault could not be read. */
@@ -612,9 +614,11 @@ internal class AlarmPresenceCoordinator(
     private fun disable() {
         val enrolled = credential != null
         val refused = refusedCredential
+        val unrecognized = currentEnrollment().unrecognizedToken
         clearEnrollment()
         // Turning reporting off and on again does not make hestia take this token's reports.
         refused?.let(::refuse)
+        if (unrecognized != null) updateEnrollment { it.copy(unrecognizedToken = unrecognized) }
         if (!enrolled) return
         updateEnrollment { it.copy(withdrawPending = true) }
         withdraw()
@@ -679,13 +683,15 @@ internal class AlarmPresenceCoordinator(
             }
             when (result) {
                 AlarmReportResult.Recorded, AlarmReportResult.Degraded -> {
-                    unrecognizedCredential = null
-                    publish()
+                    if (currentEnrollment().unrecognizedToken != null) {
+                        updateEnrollment { it.copy(unrecognizedToken = null) }
+                        publish()
+                    }
                     return true
                 }
                 AlarmReportResult.Skipped, AlarmReportResult.Rejected -> return true
                 AlarmReportResult.Unrecognized -> {
-                    unrecognizedCredential = current
+                    if (!unrecognized()) updateEnrollment { it.copy(unrecognizedToken = tokenKey(current)) }
                     publish()
                     return true
                 }
@@ -725,7 +731,8 @@ internal class AlarmPresenceCoordinator(
         refuse(bearer)
     }
 
-    private fun unrecognized(): Boolean = credential != null && credential == unrecognizedCredential
+    private fun unrecognized(): Boolean =
+        credential?.let { currentEnrollment().unrecognizedToken == tokenKey(it) } == true
 
     /** Without a usable token Settings asks to pair again, as for one issued without presence.report. */
     private fun refuse(bearer: AlarmReporterCredential) {
@@ -738,9 +745,19 @@ internal class AlarmPresenceCoordinator(
     /** Recognizes a token that an earlier process saw refused, and forgets a refusal once another token replaces it. */
     private fun noteToken(token: AlarmReporterCredential) {
         if (token == refusedCredential) return
-        val refused = currentEnrollment().refusedToken
+        val enrollment = currentEnrollment()
+        val refused = enrollment.refusedToken
         refusedCredential = token.takeIf { refused == tokenKey(it) }
-        if (refused != null && refusedCredential == null) updateEnrollment { it.copy(refusedToken = null) }
+        val staleRefusal = refused != null && refusedCredential == null
+        val staleUnrecognized = enrollment.unrecognizedToken.let { it != null && it != tokenKey(token) }
+        if (staleRefusal || staleUnrecognized) {
+            updateEnrollment {
+                it.copy(
+                    refusedToken = it.refusedToken.takeUnless { staleRefusal },
+                    unrecognizedToken = it.unrecognizedToken.takeUnless { staleUnrecognized },
+                )
+            }
+        }
     }
 
     /** The same digest as an account's, so the record does not hold the token. */
@@ -821,7 +838,7 @@ internal class AlarmPresenceCoordinator(
             visible = visible(),
             optedIn = enrollment.reporting,
             reporting = enrollment.reporting && !unrecognized() && refusedCredential == null &&
-                enrollment.refusedToken == null,
+                (credential != null || enrollment.refusedToken == null),
             homeSaved = enrollment.home != null,
             phase = phase,
             repair = repair,

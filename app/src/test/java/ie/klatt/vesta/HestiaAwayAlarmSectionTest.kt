@@ -114,6 +114,21 @@ class HestiaAwayAlarmSectionTest {
     }
 
     @Test
+    fun aRemovedPhoneWhoseTokenExpiredIsToldThatItDoesNotReport() {
+        val coordinator = coordinator()
+        val token = AlarmReporterCredential(checkNotNull(HestiaOrigin.parse("https://hestia.example")), "hdt1.synthetic")
+        show(coordinator)
+        compose.runOnIdle {
+            coordinator.onAccess(allowed = true, credential = null, paired = false, deviceExpired = true)
+            coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+        }
+        compose.onNodeWithText("Pair this phone so it can report presence.").assertDoesNotExist()
+        compose.runOnIdle { coordinator.onReportingWithdrawn(token) }
+        compose.onNodeWithText("Pair this phone so it can report presence.").assertIsDisplayed()
+        compose.onNodeWithText("Pair again").assertIsDisplayed()
+    }
+
+    @Test
     fun withLocationAllowedHomeCanBeSetAndADenialPointsToSettings() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         shadowOf(app).grantPermissions(
