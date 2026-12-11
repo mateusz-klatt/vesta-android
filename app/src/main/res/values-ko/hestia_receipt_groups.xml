@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">영수증 그룹</string>
+    <string name="hestia_receipt_groups_empty">영수증 그룹을 찾을 수 없습니다</string>
+    <string name="hestia_receipt_group">그룹</string>
+    <string name="hestia_receipt_group_badge">그룹에 포함됨</string>
+    <string name="hestia_receipt_group_evidence">결제 증빙</string>
+    <string name="hestia_receipt_group_unavailable">영수증 그룹을 사용할 수 없습니다</string>
+    <string name="hestia_receipt_group_no_access">이 영수증 그룹에 접근할 권한이 없습니다.</string>
+    <string name="hestia_receipt_group_empty">이 그룹은 비어 있거나 더 이상 존재하지 않습니다.</string>
+    <string name="hestia_receipt_group_changed">이 그룹이 변경되었습니다. 영수증 목록을 새로 고친 후 다시 여세요.</string>
+    <string name="hestia_receipt_group_disabled">서버 소유자가 아직 영수증 기능을 활성화하지 않았습니다.</string>
+    <string name="hestia_receipt_group_rate_limited">요청이 너무 많습니다. 나중에 다시 시도하세요.</string>
+</resources>

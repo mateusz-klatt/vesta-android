@@ -86,6 +86,7 @@ internal class HestiaApi(
     val alarm = HestiaAlarmApi(transport)
     val deviceExchange = HestiaDeviceExchangeApi(transport)
     val receiptInbox = HestiaReceiptInboxApi(transport)
+    val receiptGroups = HestiaReceiptGroupsApi(receiptInbox)
     val budget = HestiaBudgetApi(transport)
     val budgetTransactions = HestiaBudgetTransactionsApi(transport)
     val qrLogin = HestiaQrLoginApi(transport)

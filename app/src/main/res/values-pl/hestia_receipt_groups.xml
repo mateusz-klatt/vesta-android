@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">Grupy paragonów</string>
+    <string name="hestia_receipt_groups_empty">Nie znaleziono żadnych grup paragonów</string>
+    <string name="hestia_receipt_group">Grupa</string>
+    <string name="hestia_receipt_group_badge">W grupie</string>
+    <string name="hestia_receipt_group_evidence">Potwierdzenie płatności</string>
+    <string name="hestia_receipt_group_unavailable">Grupa paragonów jest niedostępna</string>
+    <string name="hestia_receipt_group_no_access">Nie masz dostępu do tej grupy paragonów.</string>
+    <string name="hestia_receipt_group_empty">Ta grupa jest pusta albo już nie istnieje.</string>
+    <string name="hestia_receipt_group_changed">Ta grupa się zmieniła. Odśwież listę paragonów, a potem ponownie otwórz grupę.</string>
+    <string name="hestia_receipt_group_disabled">Właściciel serwera jeszcze nie włączył paragonów.</string>
+    <string name="hestia_receipt_group_rate_limited">Zbyt wiele prób. Spróbuj ponownie później.</string>
+</resources>

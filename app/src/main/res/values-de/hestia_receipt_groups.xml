@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">Beleggruppen</string>
+    <string name="hestia_receipt_groups_empty">Keine Beleggruppen gefunden</string>
+    <string name="hestia_receipt_group">Gruppe</string>
+    <string name="hestia_receipt_group_badge">In Gruppe</string>
+    <string name="hestia_receipt_group_evidence">Zahlungsnachweis</string>
+    <string name="hestia_receipt_group_unavailable">Die Beleggruppe ist nicht verfügbar</string>
+    <string name="hestia_receipt_group_no_access">Du hast keinen Zugriff auf diese Beleggruppe.</string>
+    <string name="hestia_receipt_group_empty">Diese Gruppe ist leer oder nicht mehr vorhanden.</string>
+    <string name="hestia_receipt_group_changed">Diese Gruppe hat sich geändert. Aktualisiere die Belegliste und öffne sie erneut.</string>
+    <string name="hestia_receipt_group_disabled">Der Besitzer des Servers hat Belege noch nicht aktiviert.</string>
+    <string name="hestia_receipt_group_rate_limited">Zu viele Anfragen. Versuche es später erneut.</string>
+</resources>

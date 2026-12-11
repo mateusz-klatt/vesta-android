@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">Nyugtacsoportok</string>
+    <string name="hestia_receipt_groups_empty">Nem található nyugtacsoport</string>
+    <string name="hestia_receipt_group">Csoport</string>
+    <string name="hestia_receipt_group_badge">Csoportban</string>
+    <string name="hestia_receipt_group_evidence">Fizetési bizonylat</string>
+    <string name="hestia_receipt_group_unavailable">A nyugtacsoport nem érhető el</string>
+    <string name="hestia_receipt_group_no_access">Nincs hozzáférésed ehhez a nyugtacsoporthoz.</string>
+    <string name="hestia_receipt_group_empty">Ez a csoport üres, vagy már nem létezik.</string>
+    <string name="hestia_receipt_group_changed">Ez a csoport megváltozott. Frissítsd a nyugták listáját, majd nyisd meg újra.</string>
+    <string name="hestia_receipt_group_disabled">A szerver tulajdonosa még nem engedélyezte a nyugtákat.</string>
+    <string name="hestia_receipt_group_rate_limited">Túl sok kérés. Próbáld újra később.</string>
+</resources>

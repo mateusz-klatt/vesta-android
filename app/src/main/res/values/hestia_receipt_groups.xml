@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">Receipt groups</string>
+    <string name="hestia_receipt_groups_empty">No receipt groups found</string>
+    <string name="hestia_receipt_group">Group</string>
+    <string name="hestia_receipt_group_badge">In group</string>
+    <string name="hestia_receipt_group_evidence">Payment evidence</string>
+    <string name="hestia_receipt_group_unavailable">Receipt group unavailable</string>
+    <string name="hestia_receipt_group_no_access">You don’t have access to this receipt group.</string>
+    <string name="hestia_receipt_group_empty">This group is empty or no longer exists.</string>
+    <string name="hestia_receipt_group_changed">This group changed. Refresh the receipt list, then open it again.</string>
+    <string name="hestia_receipt_group_disabled">The server owner has not enabled receipts yet.</string>
+    <string name="hestia_receipt_group_rate_limited">Too many requests. Try again later.</string>
+</resources>

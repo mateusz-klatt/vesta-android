@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">Kvittogrupper</string>
+    <string name="hestia_receipt_groups_empty">Inga kvittogrupper hittades</string>
+    <string name="hestia_receipt_group">Grupp</string>
+    <string name="hestia_receipt_group_badge">I grupp</string>
+    <string name="hestia_receipt_group_evidence">Betalningsbevis</string>
+    <string name="hestia_receipt_group_unavailable">Kvittogruppen är inte tillgänglig</string>
+    <string name="hestia_receipt_group_no_access">Du har inte tillgång till den här kvittogruppen.</string>
+    <string name="hestia_receipt_group_empty">Den här gruppen är tom eller finns inte längre.</string>
+    <string name="hestia_receipt_group_changed">Den här gruppen har ändrats. Uppdatera kvittolistan och öppna den igen.</string>
+    <string name="hestia_receipt_group_disabled">Serverägaren har inte aktiverat kvitton än.</string>
+    <string name="hestia_receipt_group_rate_limited">För många förfrågningar. Försök igen senare.</string>
+</resources>

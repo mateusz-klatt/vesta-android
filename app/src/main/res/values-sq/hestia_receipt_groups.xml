@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">Grupe kuponësh</string>
+    <string name="hestia_receipt_groups_empty">Nuk u gjet asnjë grup kuponësh</string>
+    <string name="hestia_receipt_group">Grupi</string>
+    <string name="hestia_receipt_group_badge">Në grup</string>
+    <string name="hestia_receipt_group_evidence">Dëshmi pagese</string>
+    <string name="hestia_receipt_group_unavailable">Grupi i faturave nuk është i disponueshëm</string>
+    <string name="hestia_receipt_group_no_access">Nuk ke qasje te ky grup faturash.</string>
+    <string name="hestia_receipt_group_empty">Ky grup është bosh ose nuk ekziston më.</string>
+    <string name="hestia_receipt_group_changed">Ky grup ka ndryshuar. Rifresko listën e faturave, pastaj hape përsëri.</string>
+    <string name="hestia_receipt_group_disabled">Pronari i serverit ende nuk i ka aktivizuar faturat.</string>
+    <string name="hestia_receipt_group_rate_limited">Shumë kërkesa. Provo sërish më vonë.</string>
+</resources>

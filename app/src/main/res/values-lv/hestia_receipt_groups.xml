@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">Čeku grupas</string>
+    <string name="hestia_receipt_groups_empty">Čeku grupas nav atrastas</string>
+    <string name="hestia_receipt_group">Grupa</string>
+    <string name="hestia_receipt_group_badge">Grupā</string>
+    <string name="hestia_receipt_group_evidence">Maksājuma apliecinājums</string>
+    <string name="hestia_receipt_group_unavailable">Čeku grupa nav pieejama</string>
+    <string name="hestia_receipt_group_no_access">Jums nav piekļuves šai čeku grupai.</string>
+    <string name="hestia_receipt_group_empty">Šī grupa ir tukša vai vairs neeksistē.</string>
+    <string name="hestia_receipt_group_changed">Šī grupa ir mainījusies. Atsvaidziniet čeku sarakstu un atveriet to vēlreiz.</string>
+    <string name="hestia_receipt_group_disabled">Servera īpašnieks vēl nav iespējojis čekus.</string>
+    <string name="hestia_receipt_group_rate_limited">Pārāk daudz pieprasījumu. Mēģiniet vēlāk.</string>
+</resources>

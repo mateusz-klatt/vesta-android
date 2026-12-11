@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">Fiş grupları</string>
+    <string name="hestia_receipt_groups_empty">Fiş grubu bulunamadı</string>
+    <string name="hestia_receipt_group">Grup</string>
+    <string name="hestia_receipt_group_badge">Grupta</string>
+    <string name="hestia_receipt_group_evidence">Ödeme kanıtı</string>
+    <string name="hestia_receipt_group_unavailable">Fiş grubu kullanılamıyor</string>
+    <string name="hestia_receipt_group_no_access">Bu fiş grubuna erişim izniniz yok.</string>
+    <string name="hestia_receipt_group_empty">Bu grup boş veya artık yok.</string>
+    <string name="hestia_receipt_group_changed">Bu grup değişti. Fiş listesini yenileyip grubu tekrar açın.</string>
+    <string name="hestia_receipt_group_disabled">Sunucu sahibi henüz fişleri etkinleştirmedi.</string>
+    <string name="hestia_receipt_group_rate_limited">Çok fazla istek. Daha sonra tekrar deneyin.</string>
+</resources>

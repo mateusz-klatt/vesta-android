@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">レシートグループ</string>
+    <string name="hestia_receipt_groups_empty">レシートグループが見つかりませんでした</string>
+    <string name="hestia_receipt_group">グループ</string>
+    <string name="hestia_receipt_group_badge">グループ内</string>
+    <string name="hestia_receipt_group_evidence">支払い証明</string>
+    <string name="hestia_receipt_group_unavailable">レシートのグループを表示できません</string>
+    <string name="hestia_receipt_group_no_access">このレシートグループへのアクセス権がありません。</string>
+    <string name="hestia_receipt_group_empty">このグループは空か、もう存在しません。</string>
+    <string name="hestia_receipt_group_changed">このグループは変更されました。レシートの一覧を更新してから、開き直してください。</string>
+    <string name="hestia_receipt_group_disabled">サーバーの所有者はまだレシート機能を有効にしていません。</string>
+    <string name="hestia_receipt_group_rate_limited">リクエストが多すぎます。しばらくしてから再試行してください。</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">گروه‌های رسید</string>
+    <string name="hestia_receipt_groups_empty">هیچ گروه رسیدی پیدا نشد</string>
+    <string name="hestia_receipt_group">گروه</string>
+    <string name="hestia_receipt_group_badge">در گروه</string>
+    <string name="hestia_receipt_group_evidence">مدرک پرداخت</string>
+    <string name="hestia_receipt_group_unavailable">گروه رسیدها در دسترس نیست</string>
+    <string name="hestia_receipt_group_no_access">به این گروه رسیدها دسترسی ندارید.</string>
+    <string name="hestia_receipt_group_empty">این گروه خالی است یا دیگر وجود ندارد.</string>
+    <string name="hestia_receipt_group_changed">این گروه تغییر کرده است. فهرست رسیدها را تازه کنید و دوباره آن را باز کنید.</string>
+    <string name="hestia_receipt_group_disabled">مالک سرور هنوز رسیدها را فعال نکرده است.</string>
+    <string name="hestia_receipt_group_rate_limited">تعداد درخواست‌ها زیاد است. بعداً دوباره امتحان کنید.</string>
+</resources>

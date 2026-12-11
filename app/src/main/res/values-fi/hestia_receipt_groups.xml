@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">Kuittiryhmät</string>
+    <string name="hestia_receipt_groups_empty">Kuittiryhmiä ei löytynyt</string>
+    <string name="hestia_receipt_group">Ryhmä</string>
+    <string name="hestia_receipt_group_badge">Ryhmässä</string>
+    <string name="hestia_receipt_group_evidence">Maksutosite</string>
+    <string name="hestia_receipt_group_unavailable">Kuittiryhmä ei ole saatavilla</string>
+    <string name="hestia_receipt_group_no_access">Sinulla ei ole pääsyä tähän kuittiryhmään.</string>
+    <string name="hestia_receipt_group_empty">Tämä ryhmä on tyhjä tai sitä ei enää ole.</string>
+    <string name="hestia_receipt_group_changed">Tämä ryhmä on muuttunut. Päivitä kuittiluettelo ja avaa ryhmä uudelleen.</string>
+    <string name="hestia_receipt_group_disabled">Palvelimen omistaja ei ole vielä ottanut kuitteja käyttöön.</string>
+    <string name="hestia_receipt_group_rate_limited">Liian monta pyyntöä. Yritä myöhemmin uudelleen.</string>
+</resources>

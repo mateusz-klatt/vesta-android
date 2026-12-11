@@ -42,6 +42,8 @@ internal data class HestiaReceiptInboxSummary(
     val receiptTime: String? = null,
     val documentKind: String? = null,
     val hasLinkedTransaction: Boolean = false,
+    /** The receipt group it is in, when it is one this app can open. */
+    val group: HestiaReceiptGroupReference? = null,
     /** Whether every review enum Hestia sent is one Vesta knows. Unknown values rule out a preselected match. */
     val knownReviewMetadata: Boolean = false,
 ) {

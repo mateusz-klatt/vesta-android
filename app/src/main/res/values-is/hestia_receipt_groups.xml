@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">Kvittanahópar</string>
+    <string name="hestia_receipt_groups_empty">Engir kvittanahópar fundust</string>
+    <string name="hestia_receipt_group">Hópur</string>
+    <string name="hestia_receipt_group_badge">Í hópi</string>
+    <string name="hestia_receipt_group_evidence">Greiðslustaðfesting</string>
+    <string name="hestia_receipt_group_unavailable">Kvittanahópurinn er ekki tiltækur</string>
+    <string name="hestia_receipt_group_no_access">Þú hefur ekki aðgang að þessum kvittanahópi.</string>
+    <string name="hestia_receipt_group_empty">Þessi hópur er tómur eða ekki lengur til.</string>
+    <string name="hestia_receipt_group_changed">Þessi hópur hefur breyst. Endurnýjaðu kvittanalistann og opnaðu hann aftur.</string>
+    <string name="hestia_receipt_group_disabled">Eigandi þjónsins hefur enn ekki virkjað kvittanir.</string>
+    <string name="hestia_receipt_group_rate_limited">Of margar beiðnir. Reyndu aftur síðar.</string>
+</resources>

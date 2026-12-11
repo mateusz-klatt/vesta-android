@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">Vikundi vya risiti</string>
+    <string name="hestia_receipt_groups_empty">Hakuna vikundi vya risiti vilivyopatikana</string>
+    <string name="hestia_receipt_group">Kikundi</string>
+    <string name="hestia_receipt_group_badge">Katika kikundi</string>
+    <string name="hestia_receipt_group_evidence">Uthibitisho wa malipo</string>
+    <string name="hestia_receipt_group_unavailable">Kikundi cha risiti hakipatikani</string>
+    <string name="hestia_receipt_group_no_access">Huna ruhusa ya kufikia kikundi hiki cha risiti.</string>
+    <string name="hestia_receipt_group_empty">Kikundi hiki ni tupu au hakipo tena.</string>
+    <string name="hestia_receipt_group_changed">Kikundi hiki kimebadilika. Onyesha upya orodha ya risiti, kisha ukifungue tena.</string>
+    <string name="hestia_receipt_group_disabled">Mmiliki wa seva bado hajawezesha risiti.</string>
+    <string name="hestia_receipt_group_rate_limited">Maombi mengi mno. Jaribu tena baadaye.</string>
+</resources>

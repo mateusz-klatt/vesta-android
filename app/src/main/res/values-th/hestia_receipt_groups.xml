@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">กลุ่มใบเสร็จ</string>
+    <string name="hestia_receipt_groups_empty">ไม่พบกลุ่มใบเสร็จ</string>
+    <string name="hestia_receipt_group">กลุ่ม</string>
+    <string name="hestia_receipt_group_badge">อยู่ในกลุ่ม</string>
+    <string name="hestia_receipt_group_evidence">หลักฐานการชำระเงิน</string>
+    <string name="hestia_receipt_group_unavailable">ไม่สามารถเปิดกลุ่มใบเสร็จได้</string>
+    <string name="hestia_receipt_group_no_access">คุณไม่มีสิทธิ์เข้าถึงกลุ่มใบเสร็จนี้</string>
+    <string name="hestia_receipt_group_empty">กลุ่มนี้ว่างเปล่าหรือไม่มีอยู่แล้ว</string>
+    <string name="hestia_receipt_group_changed">กลุ่มนี้มีการเปลี่ยนแปลง รีเฟรชรายการใบเสร็จแล้วเปิดอีกครั้ง</string>
+    <string name="hestia_receipt_group_disabled">เจ้าของเซิร์ฟเวอร์ยังไม่ได้เปิดใช้งานใบเสร็จ</string>
+    <string name="hestia_receipt_group_rate_limited">มีคำขอมากเกินไป โปรดลองอีกครั้งในภายหลัง</string>
+</resources>

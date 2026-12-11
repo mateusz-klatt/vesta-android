@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">Skupiny účtenek</string>
+    <string name="hestia_receipt_groups_empty">Nebyly nalezeny žádné skupiny účtenek</string>
+    <string name="hestia_receipt_group">Skupina</string>
+    <string name="hestia_receipt_group_badge">Ve skupině</string>
+    <string name="hestia_receipt_group_evidence">Doklad o platbě</string>
+    <string name="hestia_receipt_group_unavailable">Skupina účtenek není dostupná</string>
+    <string name="hestia_receipt_group_no_access">K této skupině účtenek nemáte přístup.</string>
+    <string name="hestia_receipt_group_empty">Tato skupina je prázdná nebo už neexistuje.</string>
+    <string name="hestia_receipt_group_changed">Tato skupina se změnila. Obnovte seznam účtenek a otevřete ji znovu.</string>
+    <string name="hestia_receipt_group_disabled">Vlastník serveru zatím nepovolil účtenky.</string>
+    <string name="hestia_receipt_group_rate_limited">Příliš mnoho požadavků. Zkuste to později.</string>
+</resources>

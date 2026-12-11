@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">Grupe računa</string>
+    <string name="hestia_receipt_groups_empty">Nema grupa računa</string>
+    <string name="hestia_receipt_group">Grupa</string>
+    <string name="hestia_receipt_group_badge">U grupi</string>
+    <string name="hestia_receipt_group_evidence">Potvrda o plaćanju</string>
+    <string name="hestia_receipt_group_unavailable">Grupa računa nije dostupna</string>
+    <string name="hestia_receipt_group_no_access">Nemate pristup ovoj grupi računa.</string>
+    <string name="hestia_receipt_group_empty">Ova je grupa prazna ili više ne postoji.</string>
+    <string name="hestia_receipt_group_changed">Ova se grupa promijenila. Osvježite popis računa pa je ponovno otvorite.</string>
+    <string name="hestia_receipt_group_disabled">Vlasnik poslužitelja još nije omogućio račune.</string>
+    <string name="hestia_receipt_group_rate_limited">Previše zahtjeva. Pokušajte ponovno kasnije.</string>
+</resources>

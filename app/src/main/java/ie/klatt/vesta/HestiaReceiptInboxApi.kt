@@ -193,18 +193,7 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
         val none = HestiaReceiptInboxFeatures()
         if (!scope.canReview || !scope.canMatch) return none
         for (probe in FeatureProbes) {
-            requireCurrent(isCurrent)
-            val response = try {
-                transport.execute(HestiaRequest(scope.origin, "GET", FeaturesPath, contractVersion = probe.version))
-            } catch (_: HestiaFailure) {
-                null
-            }
-            requireCurrent(isCurrent)
-            val document = try {
-                response?.json()
-            } catch (_: HestiaFailure) {
-                null
-            } ?: return none
+            val document = featureDocument(scope, probe.version, isCurrent) ?: return none
             // Hestia omits both flags for a contract it does not know. False is definitive.
             val search = document["receipt_device_transaction_search"]
             val evidence = document["receipt_device_evidence"]
@@ -215,6 +204,26 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
             )
         }
         return none
+    }
+
+    /** What Hestia advertises for [version], or null when it cannot be read. */
+    internal suspend fun featureDocument(
+        scope: HestiaReceiptInboxScope,
+        version: String,
+        isCurrent: () -> Boolean,
+    ): JsonObject? {
+        requireCurrent(isCurrent)
+        val response = try {
+            transport.execute(HestiaRequest(scope.origin, "GET", FeaturesPath, contractVersion = version))
+        } catch (_: HestiaFailure) {
+            null
+        }
+        requireCurrent(isCurrent)
+        return try {
+            response?.json()
+        } catch (_: HestiaFailure) {
+            null
+        }
     }
 
     /**
@@ -464,7 +473,7 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
         )
     }
 
-    private suspend fun execute(
+    internal suspend fun execute(
         scope: HestiaReceiptInboxScope,
         request: HestiaRequest,
         isCurrent: () -> Boolean,
@@ -539,6 +548,13 @@ private suspend fun requireCurrent(isCurrent: () -> Boolean) {
     if (!isCurrent()) throw CancellationException("Receipt review scope changed")
 }
 
+/** A receipt another reader can skip when it cannot be read. */
+internal fun JsonObject.receiptSummaryOrNull(): HestiaReceiptInboxSummary? = try {
+    receiptSummary()
+} catch (_: HestiaReceiptInboxFailure) {
+    null
+}
+
 private fun JsonObject.receiptSummary(): HestiaReceiptInboxSummary {
     val id = text("receipt_id")?.takeIf(ReceiptId::matches) ?: invalidReceiptResponse()
     val status = when (text("status") ?: invalidReceiptResponse()) {
@@ -571,6 +587,7 @@ private fun JsonObject.receiptSummary(): HestiaReceiptInboxSummary {
         receiptTime = text("receipt_time"),
         documentKind = text("document_kind"),
         hasLinkedTransaction = this["linked_transaction"] is JsonObject,
+        group = this["link_group"].receiptGroupReference(),
         knownReviewMetadata = status != HestiaReceiptInboxStatus.Unknown && hasKnownReviewMetadata(),
     )
 }
@@ -640,7 +657,7 @@ private fun HestiaResponse.inboxFailure(): HestiaReceiptInboxFailure {
 }
 
 /** Hestia expires search cursors after 15 minutes and refuses them as an invalid request. */
-private fun HestiaResponse.searchFailure(paging: Boolean): HestiaReceiptInboxFailure =
+internal fun HestiaResponse.searchFailure(paging: Boolean): HestiaReceiptInboxFailure =
     if (paging && status == HttpURLConnection.HTTP_BAD_REQUEST && receiptErrorCode(body) == InvalidRequest) {
         HestiaReceiptInboxFailure(HestiaReceiptInboxFailureKind.CursorExpired)
     } else {

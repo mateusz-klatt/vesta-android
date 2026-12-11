@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">Grúpaí admhálacha</string>
+    <string name="hestia_receipt_groups_empty">Níor aimsíodh aon ghrúpa admhálacha</string>
+    <string name="hestia_receipt_group">Grúpa</string>
+    <string name="hestia_receipt_group_badge">I ngrúpa</string>
+    <string name="hestia_receipt_group_evidence">Cruthúnas íocaíochta</string>
+    <string name="hestia_receipt_group_unavailable">Níl an grúpa admhálacha ar fáil</string>
+    <string name="hestia_receipt_group_no_access">Níl rochtain agat ar an ngrúpa admhálacha seo.</string>
+    <string name="hestia_receipt_group_empty">Tá an grúpa seo folamh nó níl sé ann a thuilleadh.</string>
+    <string name="hestia_receipt_group_changed">Tá an grúpa seo athraithe. Athnuaigh liosta na n-admhálacha, ansin oscail arís é.</string>
+    <string name="hestia_receipt_group_disabled">Níl admhálacha cumasaithe ag úinéir an fhreastalaí fós.</string>
+    <string name="hestia_receipt_group_rate_limited">An iomarca iarratas. Bain triail eile as ar ball.</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">Kumpulan resit</string>
+    <string name="hestia_receipt_groups_empty">Tiada kumpulan resit ditemui</string>
+    <string name="hestia_receipt_group">Kumpulan</string>
+    <string name="hestia_receipt_group_badge">Dalam kumpulan</string>
+    <string name="hestia_receipt_group_evidence">Bukti pembayaran</string>
+    <string name="hestia_receipt_group_unavailable">Kumpulan resit tidak tersedia</string>
+    <string name="hestia_receipt_group_no_access">Anda tidak mempunyai akses kepada kumpulan resit ini.</string>
+    <string name="hestia_receipt_group_empty">Kumpulan ini kosong atau tidak lagi wujud.</string>
+    <string name="hestia_receipt_group_changed">Kumpulan ini telah berubah. Muat semula senarai resit, kemudian buka semula.</string>
+    <string name="hestia_receipt_group_disabled">Pemilik pelayan belum mendayakan resit lagi.</string>
+    <string name="hestia_receipt_group_rate_limited">Terlalu banyak permintaan. Cuba lagi kemudian.</string>
+</resources>
