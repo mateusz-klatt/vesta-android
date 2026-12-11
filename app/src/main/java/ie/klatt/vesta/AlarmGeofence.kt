@@ -80,7 +80,7 @@ class AlarmGeofenceReceiver : BroadcastReceiver() {
             else -> return
         }
         val ids = event.triggeringGeofences.orEmpty().map { it.requestId }
-        host.alarm.onPlace(place, ids)
+        settle { host.alarm.onTransition(place, ids) }
     }
 }
 

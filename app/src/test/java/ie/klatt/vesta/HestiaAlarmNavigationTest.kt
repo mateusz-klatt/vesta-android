@@ -60,6 +60,8 @@ class HestiaAlarmNavigationTest {
     private var alarmStatusCode = 200
     private var alarmModeCode = 200
     private val devicesReplies = ArrayDeque<HestiaResponse>()
+    private var fences = 0
+    private var fenceClears = 0
     private var heldFcmDelete: CompletableDeferred<Unit>? = null
 
     @Before
@@ -309,10 +311,45 @@ class HestiaAlarmNavigationTest {
     }
 
     @Test
+    fun aRefusedCapabilityCheckKeepsReportingUntilTheGrantIsReallyGone() {
+        permissions = """["presence.report"]"""
+        val enrollment = MemoryAlarmEnrollmentStore()
+        enrollment.update {
+            AlarmEnrollment(true, AlarmHome.of(10.0, 20.0), homeId = "synthetic-home", account = alarmAccountKey(origin, Actor))
+        }
+        val presence = presenceCoordinator(enrollment)
+        showHome(BudgetToken.replace("[\"budget.view\"]", "[\"budget.view\",\"presence.report\"]"), presence = presence)
+        awaitRequest { fences == 1 && viewModel.devicePairing?.presenceCredential() != null && !isChecking() }
+
+        for (status in listOf(401, 503, 401)) {
+            capabilitiesStatus = status
+            val checks = capabilityChecks()
+            compose.runOnIdle { checkNotNull(viewModel.devicePairing).refresh() }
+            awaitRequest { capabilityChecks() > checks && !isChecking() }
+            compose.runOnIdle {
+                assertEquals(0, fenceClears)
+                assertTrue(presence.reportingIntent)
+                assertTrue(presence.ui.value.visible)
+            }
+        }
+
+        capabilitiesStatus = 200
+        permissions = "[]"
+        compose.runOnIdle { checkNotNull(viewModel.devicePairing).refresh() }
+        awaitRequest { fenceClears > 0 }
+        compose.runOnIdle {
+            assertFalse(presence.reportingIntent)
+            assertNull(enrollment.read().home)
+        }
+    }
+
+    @Test
     fun aManagerRemovesThisPhoneAndItStopsClaimingThatItReports() {
         permissions = """["alarm.view","alarm.control","system.manage_users","presence.report"]"""
         val enrollment = MemoryAlarmEnrollmentStore()
-        enrollment.update { AlarmEnrollment(reporting = true, account = alarmAccountKey(origin, Actor)) }
+        enrollment.update {
+            AlarmEnrollment(true, AlarmHome.of(10.0, 20.0), homeId = "synthetic-home", account = alarmAccountKey(origin, Actor))
+        }
         val presence = presenceCoordinator(enrollment)
         devicesReplies += HestiaResponse(200, """{"devices":[$ThisPhone,$Tablet]}""")
         devicesReplies += HestiaResponse(200, """{"devices":[$Tablet]}""")
@@ -544,8 +581,10 @@ class HestiaAlarmNavigationTest {
     private fun presenceCoordinator(store: AlarmEnrollmentStore = MemoryAlarmEnrollmentStore()) = AlarmPresenceCoordinator(
         store = store,
         geofence = object : AlarmGeofenceMonitor {
-            override fun replace(home: AlarmHome, requestId: String, onFailed: () -> Unit) = true
-            override fun clear() = Unit
+            override fun replace(home: AlarmHome, requestId: String, onFailed: () -> Unit) = true.also { fences++ }
+            override fun clear() {
+                fenceClears++
+            }
         },
         scheduler = object : AlarmRefreshScheduler {
             override fun ensure() = Unit
@@ -555,6 +594,7 @@ class HestiaAlarmNavigationTest {
         locator = AlarmLocator { null },
         reporter = AlarmPresenceReporter { _, _, _ -> AlarmReportResult.Skipped },
         scope = requestScope,
+        locationGranted = { true },
     )
 
     private fun sessionStore(): HestiaInstallationSessionStore {

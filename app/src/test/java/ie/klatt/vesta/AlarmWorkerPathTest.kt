@@ -13,6 +13,9 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
+import com.google.android.gms.common.internal.safeparcel.SafeParcelable
+import com.google.android.gms.common.internal.safeparcel.SafeParcelableSerializer
+import com.google.android.gms.location.Geofence
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -123,6 +126,26 @@ class AlarmWorkerPathTest {
         receiver.onReceive(app, Intent(Intent.ACTION_MY_PACKAGE_REPLACED))
         assertFenceReplaced(app)
         assertEquals(0, reconciles(app))
+    }
+
+    @Test
+    fun aTransitionHoldsItsBroadcastAndQueuesADelivery() {
+        val app = enrolledApp()
+        // Enqueues complete at once, so no broadcast is left waiting into a later test.
+        WorkManagerTestInitHelper.initializeTestWorkManager(app, Configuration.Builder().setExecutor(SynchronousExecutor()).build())
+        val fence = homeGeofenceRequest(checkNotNull(AlarmHome.of(10.0, 20.0)), "synthetic-home").geofences.single()
+        val intent = Intent()
+            .putExtra("com.google.android.location.intent.extra.transition", Geofence.GEOFENCE_TRANSITION_ENTER)
+            .putExtra(
+                "com.google.android.location.intent.extra.geofence_list",
+                arrayListOf(SafeParcelableSerializer.serializeToBytes(fence as SafeParcelable)),
+            )
+        val receiver = AlarmGeofenceReceiver()
+        receiver.onReceive(app, intent)
+        assertTrue(shadowOf(receiver).wentAsync())
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(AlarmPlace.Home, app.store.read().lastPlace)
+        assertEquals(1, WorkManager.getInstance(app).getWorkInfosForUniqueWork("alarm-presence-delivery").get().size)
     }
 
     @Test

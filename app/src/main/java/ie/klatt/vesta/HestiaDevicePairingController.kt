@@ -84,6 +84,8 @@ internal class HestiaDevicePairingController(
      * in the household quorum, so the opt-in is requested only while the person wants to report.
      */
     private val presenceIntent: () -> Boolean = { false },
+    /** Home and location access are there too, so a fresh token may enroll this device. */
+    private val presenceReady: () -> Boolean = presenceIntent,
     private val scheduleRevocations: suspend () -> Unit,
 ) : HestiaAlarmChecks {
     /** The server revoked this device's token; the device-only home goes, the opt-in intent stays. */
@@ -342,6 +344,68 @@ internal class HestiaDevicePairingController(
     }
 
     /**
+     * Pairs again, in a new slot, so that this device can report: a rotation cannot add presence.report. The old token
+     * stays in use until the new one is installed, and for good if hestia refuses.
+     * @param begin asked with the old token just before anything is sent.
+     * @return true once the new token is installed.
+     */
+    suspend fun enrollPresence(begin: (AlarmReporterCredential) -> Boolean): Boolean {
+        val current = binding ?: return false
+        val old = current.ownedCredential?.takeUnless { it.expired } ?: return false
+        val authorization = current.authorization ?: return false
+        if (!authorization.canReportPresence || !authorization.canPairDevice || authorization.exchangeContract == null) return false
+        if (mutableState.value.isChecking || current.needsSignIn || current.grantsStale ||
+            current.attempt != HestiaPairingAttemptRead.Missing || current.key in mutations
+        ) {
+            return false
+        }
+        if (!begin(old.asReporter()) || !beginMutation(current.key)) return false
+        publish(current)
+        try {
+            return replaceForPresence(current, authorization, old)
+        } finally {
+            finishMutation(current)
+        }
+    }
+
+    private suspend fun replaceForPresence(
+        current: Binding,
+        authorization: HestiaDeviceAuthorization,
+        old: HestiaDeviceCredential,
+    ): Boolean = withContext(NonCancellable) {
+        val result = try {
+            api.exchange(authorization, deviceName, presenceOptIn = true) { binding === current }
+        } catch (_: HestiaDeviceRequestFailure) {
+            return@withContext false
+        } catch (_: HestiaFailure) {
+            return@withContext false
+        }
+        val fresh = when (result) {
+            is HestiaDeviceExchangeResult.Issued -> result.credential
+            is HestiaDeviceExchangeResult.Superseded -> return@withContext revokeStranded(result.credential)
+            is HestiaDeviceExchangeResult.RejectedIssuance -> return@withContext revokeStranded(result.credential)
+        }
+        // The person may have opted out meanwhile, and a token that cannot report is no better than the old one.
+        val wanted = binding === current && presenceIntent() && current.permits(fresh) &&
+            HestiaPresenceReportPermission in fresh.issuedPermissions
+        if (!wanted || !store.replaceIfCurrent(old, fresh)) return@withContext revokeStranded(fresh)
+        if (binding === current) {
+            current.ownedCredential = fresh
+            // What is open now holds the old token, so it binds again.
+            current.generation = ++generation
+        }
+        if (fresh.tokenId != old.tokenId) retire(old)
+        binding === current
+    }
+
+    /** Revokes a token this device no longer uses; a failed revoke stays queued. */
+    private suspend fun retire(credential: HestiaDeviceCredential) {
+        if (queueDurableRevoke(credential)) return
+        queueRevoke(credential, clearStored = false)
+        drainRevokes()
+    }
+
+    /**
      * Expiry does not unenroll a device, so a replacement nobody can use is revoked now, and a failed revoke
      * stays queued for [retryPendingRevokes].
      * @return false: the rotation did not leave this device with a usable token.
@@ -570,7 +634,7 @@ internal class HestiaDevicePairingController(
         val result = try {
             // Only an opted-in person's device joins the quorum: a silent enrolled device makes its person
             // unknown and blocks auto-arm. The intent survives unpair, so this pair includes it.
-            val optIn = presenceIntent() && authorization.canReportPresence
+            val optIn = presenceReady() && authorization.canReportPresence
             api.exchange(authorization, deviceName, presenceOptIn = optIn) { binding === current }
         } catch (failure: HestiaDeviceRequestFailure) {
             when (failure.status) {
