@@ -148,6 +148,9 @@ internal enum class HestiaDeviceCredentialSave {
     Saved, AlreadyInstalled, DifferentCredential, Unavailable,
 }
 
+/** Held from a replacement's journal entry until it settles, so start-up recovery leaves that entry alone. */
+internal val HestiaDeviceReplacementLock = kotlinx.coroutines.sync.Mutex()
+
 internal open class HestiaDeviceCredentialStore(
     noBackupDirectory: File,
     private val keys: HestiaDeviceCredentialKeys,

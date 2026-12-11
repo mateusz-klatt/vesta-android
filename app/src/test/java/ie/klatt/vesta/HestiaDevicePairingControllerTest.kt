@@ -16,6 +16,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.plus
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -1103,11 +1104,11 @@ class HestiaDevicePairingControllerTest {
         fixture.intent = true
         assertTrue(fixture.store.save(credential(Session)))
         fixture.bindReady()
-        assertEquals(AlarmEnrollOutcome.NotStarted, fixture.controller.enrollPresence { false })
+        assertEquals(AlarmEnrollOutcome.NotStarted, fixture.controller.enrollPresence(AlarmEnrollmentGate { _, _ -> false }))
         assertTrue(fixture.posts.isEmpty())
 
         val before = fixture.current.ui?.accessGeneration
-        assertEquals(AlarmEnrollOutcome.Installed, fixture.controller.enrollPresence { it.token == OneDevice })
+        assertEquals(AlarmEnrollOutcome.Installed, fixture.controller.enrollPresence(AlarmEnrollmentGate { bearer, _ -> bearer.token == OneDevice }))
         val exchange = fixture.posts.single()
         assertEquals(
             Json.parseToJsonElement("{\"device_name\":\"Vesta Android\",\"presence_opt_in\":true}"),
@@ -1135,7 +1136,7 @@ class HestiaDevicePairingControllerTest {
             fixture.intent = true
             assertTrue(fixture.store.save(credential(Session)))
             fixture.bindReady()
-            assertEquals(expected, fixture.controller.enrollPresence { true })
+            assertEquals(expected, fixture.controller.enrollPresence(AlarmEnrollmentGate { _, _ -> true }))
             assertEquals(OneDevice, fixture.saved().token)
             assertTrue(fixture.journalFiles().isEmpty())
             assertTrue(fixture.current.canSubmitReceipt)
@@ -1161,7 +1162,7 @@ class HestiaDevicePairingControllerTest {
             fixture.intent = true
             assertTrue(fixture.store.save(credential(Session)))
             fixture.bindReady()
-            assertEquals(AlarmEnrollOutcome.Refused, fixture.controller.enrollPresence { true })
+            assertEquals(AlarmEnrollOutcome.Refused, fixture.controller.enrollPresence(AlarmEnrollmentGate { _, _ -> true }))
             assertTrue(fixture.drainRevocations())
             assertEquals(listOf("device-synthetic-fresh"), fixture.posts.filter { it.path == RevokePath }.map { it.bearerToken })
             assertEquals(if (case == "replaced") "device-synthetic-other" else OneDevice, fixture.saved().token)
@@ -1171,14 +1172,193 @@ class HestiaDevicePairingControllerTest {
     @Test
     fun enrollingNeedsAPairedPhoneAndTheGrant() = runTest {
         val unpaired = Fixture(backgroundScope, capabilitiesReply = { presenceCapabilities(true) })
-        assertEquals(AlarmEnrollOutcome.NotStarted, unpaired.controller.enrollPresence { true })
+        assertEquals(AlarmEnrollOutcome.NotStarted, unpaired.controller.enrollPresence(AlarmEnrollmentGate { _, _ -> true }))
         unpaired.bindReady()
-        assertEquals(AlarmEnrollOutcome.NotStarted, unpaired.controller.enrollPresence { true })
+        assertEquals(AlarmEnrollOutcome.NotStarted, unpaired.controller.enrollPresence(AlarmEnrollmentGate { _, _ -> true }))
         val ungranted = Fixture(backgroundScope, capabilitiesReply = { presenceCapabilities(false) })
         assertTrue(ungranted.store.save(credential(Session)))
         ungranted.bindReady()
-        assertEquals(AlarmEnrollOutcome.NotStarted, ungranted.controller.enrollPresence { true })
+        assertEquals(AlarmEnrollOutcome.NotStarted, ungranted.controller.enrollPresence(AlarmEnrollmentGate { _, _ -> true }))
         assertTrue(unpaired.posts.isEmpty() && ungranted.posts.isEmpty())
+    }
+
+    private fun TestScope.wiredPresence(fixture: Fixture, place: (AlarmPlace) -> Unit = {}): Pair<AlarmPresenceCoordinator, MemoryAlarmEnrollmentStore> {
+        val store = MemoryAlarmEnrollmentStore()
+        val presence = AlarmPresenceCoordinator(
+            store = store,
+            geofence = object : AlarmGeofenceMonitor {
+                override fun replace(home: AlarmHome, requestId: String, onFailed: () -> Unit) = true
+                override fun clear() = Unit
+            },
+            scheduler = object : AlarmRefreshScheduler {
+                override fun ensure() = Unit
+                override fun cancel() = Unit
+                override fun deliverSoon() = Unit
+            },
+            locator = AlarmLocator { AlarmHome.of(10.0, 20.0) },
+            reporter = AlarmPresenceReporter { _, sent, _ -> place(sent); AlarmReportResult.Recorded },
+            scope = backgroundScope,
+            locationGranted = { true },
+        )
+        fixture.intentSource = { presence.reportingIntent }
+        fixture.readySource = { presence.enrollmentReady }
+        fixture.controller.onUnpairing = { presence.onUnpairing() }
+        fixture.controller.onUnpairAbandoned = { presence.onUnpairAbandoned() }
+        fixture.controller.onUnpaired = { presence.onUnpaired() }
+        presence.enrollPresence = { begin -> fixture.controller.enrollPresence(begin) }
+        return presence to store
+    }
+
+    private fun AlarmPresenceCoordinator.sync(fixture: Fixture) = onAccess(
+        fixture.current.canReportPresence,
+        fixture.controller.presenceCredential(),
+        fixture.controller.hasPairedDevice(),
+        grantKnown = fixture.current.presenceKnown,
+        account = fixture.controller.accountKey(),
+    )
+
+    @Test
+    fun aLostMintReplyIsNeverFollowedByAnotherMint() = runTest {
+        var exchanges = 0
+        val fixture = Fixture(
+            backgroundScope,
+            capabilitiesReply = { presenceCapabilities(true) },
+            exchange = { exchanges++; throw HestiaFailure(HestiaFailureKind.Network) },
+        )
+        assertTrue(fixture.store.save(credential(Session)))
+        val (presence, store) = wiredPresence(fixture)
+        fixture.bindReady()
+        presence.sync(fixture)
+        presence.onToggle(true, fineGranted = true, backgroundGranted = true)
+        presence.setHomeHere()
+        fixture.await { exchanges == 1 && it.ui?.isBusy == false }
+        runCurrent()
+        assertTrue(store.read().enrollUnsettled)
+
+        // The person asks again, twice.
+        presence.setHomeHere()
+        presence.onToggle(true, fineGranted = true, backgroundGranted = true)
+        presence.sync(fixture)
+        runCurrent()
+        fixture.await { it.ui?.isBusy == false }
+        assertEquals(1, exchanges)
+        assertEquals(AlarmRepair.PairAgain, presence.ui.value.repair)
+        assertEquals(OneDevice, fixture.saved().token)
+    }
+
+    @Test
+    fun readinessIsAskedAgainAfterTheJournalAndBeforeTheSend() = runTest {
+        val fixture = Fixture(backgroundScope, capabilitiesReply = { presenceCapabilities(true) })
+        fixture.intent = true
+        assertTrue(fixture.store.save(credential(Session)))
+        fixture.bindReady()
+        var journalled = false
+        val outcome = fixture.controller.enrollPresence(AlarmEnrollmentGate { _, commit ->
+            if (commit) journalled = fixture.journalFiles().isNotEmpty() && fixture.posts.isEmpty()
+            // Reporting was turned off while the journal was written.
+            !commit
+        })
+        assertEquals(AlarmEnrollOutcome.NotStarted, outcome)
+        assertTrue(journalled)
+        assertTrue(fixture.posts.isEmpty())
+        assertTrue(fixture.journalFiles().isEmpty())
+    }
+
+    @Test
+    fun startUpRecoveryLeavesTheJournalOfAReplacementInFlight() = runTest {
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val fixture = Fixture(
+            backgroundScope,
+            capabilitiesReply = { presenceCapabilities(true) },
+            exchange = {
+                entered.complete(Unit)
+                release.await()
+                freshReply(listOf(ReceiptAdd, HestiaPresenceReportPermission))
+            },
+        )
+        fixture.intent = true
+        assertTrue(fixture.store.save(credential(Session)))
+        fixture.bindReady()
+        val enrollment = async { fixture.controller.enrollPresence(AlarmEnrollmentGate { _, _ -> true }) }
+        realTimeout { entered.await() }
+        // The old token is still installed, so an unguarded settlement would delete the entry.
+        val kept = try {
+            resumeHestiaDeviceRevocations(fixture.reopenStore()) {}
+            fixture.journalFiles().size
+        } finally {
+            release.complete(Unit)
+        }
+        assertEquals(1, kept)
+        assertEquals(AlarmEnrollOutcome.Installed, realTimeout { enrollment.await() })
+        assertTrue(fixture.journalFiles().isEmpty())
+    }
+
+    @Test
+    fun theJournalStaysWhenTheOldTokensRevokeIsNeitherQueuedNorDone() = runTest {
+        val fixture = Fixture(
+            backgroundScope,
+            capabilitiesReply = { presenceCapabilities(true) },
+            exchange = { freshReply(listOf(ReceiptAdd, HestiaPresenceReportPermission)) },
+            revoke = { HestiaResponse(503) },
+        )
+        fixture.intent = true
+        fixture.failSchedule = true
+        assertTrue(fixture.store.save(credential(Session)))
+        fixture.bindReady()
+        assertEquals(AlarmEnrollOutcome.Installed, fixture.controller.enrollPresence(AlarmEnrollmentGate { _, _ -> true }))
+        assertEquals(1, fixture.journalFiles().size)
+        // The next start queues it from there.
+        fixture.failSchedule = false
+        resumeHestiaDeviceRevocations(fixture.reopenStore()) {}
+        assertTrue(fixture.journalFiles().isEmpty())
+        assertTrue(OneDevice in fixture.reopenStore().readRevocations().credentials.map { it.token })
+    }
+
+    @Test
+    fun aTransitionDuringTheUnpairRevokeIsNotKeptForTheNextPairing() = runTest {
+        lateinit var presence: AlarmPresenceCoordinator
+        lateinit var store: MemoryAlarmEnrollmentStore
+        val fixture = Fixture(
+            backgroundScope,
+            capabilitiesReply = { presenceCapabilities(true) },
+            revoke = {
+                // Play services delivers ENTER while the revoke is on the wire.
+                presence.onTransition(AlarmPlace.Home, listOfNotNull("synthetic-home", store.read().homeId))
+                Revoked
+            },
+        )
+        assertTrue(fixture.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
+        wiredPresence(fixture).let { presence = it.first; store = it.second }
+        store.update { AlarmEnrollment(true, AlarmHome.of(10.0, 20.0), AlarmPlace.Away, homeId = "synthetic-home") }
+        // The process dies right after the revoke, before onUnpaired.
+        fixture.controller.onUnpaired = {}
+        fixture.bindReady()
+        presence.sync(fixture)
+        fixture.controller.unpair()
+        fixture.await { it.canPair }
+        assertNull(store.read().lastPlace)
+        assertTrue(store.read().unpairing)
+
+        // The next pairing finds no place, and Home is kept for it.
+        assertEquals(AlarmHome.of(10.0, 20.0), store.read().home)
+    }
+
+    @Test
+    fun aMalformedInstallationGrantIsNotALostGrant() = runTest {
+        val fixture = Fixture(backgroundScope, capabilitiesReply = {
+            HestiaResponse(200, """{"user":"$Actor","installation_permissions":"nope",
+              "own_budget":{"permissions":["$ReceiptAdd"],"can_use_receipts":true,"can_view":false},"delegated_receipts":null}""")
+        })
+        fixture.bindReady()
+        assertFalse(fixture.current.presenceKnown)
+        val absent = Fixture(backgroundScope, capabilitiesReply = {
+            HestiaResponse(200, """{"user":"$Actor",
+              "own_budget":{"permissions":["$ReceiptAdd"],"can_use_receipts":true,"can_view":false},"delegated_receipts":null}""")
+        })
+        absent.bindReady()
+        assertTrue(absent.current.presenceKnown)
+        assertFalse(absent.current.canReportPresence)
     }
 
     @Test

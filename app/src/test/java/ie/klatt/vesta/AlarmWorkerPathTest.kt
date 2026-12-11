@@ -278,6 +278,8 @@ class AlarmWorkerPathTest {
         app.store.update { AlarmEnrollment(reporting = true, home = AlarmHome.of(10.0, 20.0), homeId = "synthetic-home", lastPlace = AlarmPlace.Away) }
         // Access resolved, but this device's token cannot report presence yet.
         app.alarm.onAccess(true, null, paired = true)
+        // Observed by this process.
+        app.alarm.onPlace(AlarmPlace.Away, listOf("synthetic-home"))
         fun run(attempts: Int) = runBlocking {
             TestListenableWorkerBuilder<AlarmPresenceRefreshWorker>(app).setRunAttemptCount(attempts).build().doWork()
         }

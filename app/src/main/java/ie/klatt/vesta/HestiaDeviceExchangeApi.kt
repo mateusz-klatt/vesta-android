@@ -48,6 +48,8 @@ internal class HestiaDeviceAuthorization private constructor(
     internal val exchangeContract: String?,
     /** Installation grant for away-alarm reports. Absent on an older server, which hides the section. */
     internal val canReportPresence: Boolean,
+    /** Whether [canReportPresence] is hestia's answer rather than a reply that could not be read. */
+    internal val presenceResolved: Boolean = true,
     /** `alarm.view` and `system.manage_users`, as iOS gates it. Absent on an older server, which hides the alarm. */
     internal val canViewAlarm: Boolean = false,
     /** `alarm.control` on top of [canViewAlarm]. */
@@ -164,7 +166,8 @@ internal class HestiaDeviceAuthorization private constructor(
             val delegatedPermissions = delegated?.requireStringSet("permissions").orEmpty()
             val delegatedBudgetPermissions = delegatedBudget?.requireStringSet("permissions").orEmpty()
             val delegatedBudgetCanUseReceipts = delegatedBudget?.requireBoolean("can_use_receipts") == true
-            val installation = capabilities["installation_permissions"].stringSet().orEmpty()
+            val installationField = capabilities["installation_permissions"]
+            val installation = installationField.stringSet().orEmpty()
             val canReportPresence = HestiaPresenceReportPermission in installation
             val canViewAlarm = HestiaAlarmViewPermission in installation && HestiaAlarmManagePermission in installation
             val ownReceiptGrants = if (own?.requireBoolean("can_use_receipts") == true) {
@@ -194,6 +197,8 @@ internal class HestiaDeviceAuthorization private constructor(
                 budgetDelegatedRead = budgetDelegatedRead,
                 exchangeContract = exchangeContract,
                 canReportPresence = canReportPresence,
+                // Absent on an older server, which has no presence; present but malformed says nothing either way.
+                presenceResolved = installationField == null || installationField.stringSet() != null,
                 canViewAlarm = canViewAlarm,
                 canControlAlarm = canViewAlarm && HestiaAlarmControlPermission in installation,
             )

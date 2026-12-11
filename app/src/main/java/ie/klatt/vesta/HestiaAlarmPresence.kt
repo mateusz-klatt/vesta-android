@@ -4,6 +4,7 @@ import androidx.annotation.VisibleForTesting
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -91,7 +92,23 @@ internal data class AlarmEnrollment(
     val enrollUnsettled: Boolean = false,
     /** [lastPlace] still has to reach hestia. A broadcast may end before its delivery job is stored. */
     val undelivered: Boolean = false,
+    /** An unpair is revoking the token: nothing is watched, recorded or sent until it settles. */
+    val unpairing: Boolean = false,
+    /**
+     * The person turned reporting on or set home, and no replacement has been sent since. Neither a launch nor a
+     * refusal sets it, and a refusal clears it.
+     */
+    val enrollAsked: Boolean = false,
 )
+
+/**
+ * Asked twice before a replacement: once, without side effects, before it starts, and again, to commit, right before
+ * the request is sent.
+ */
+internal class AlarmEnrollmentGate(private val gate: (AlarmReporterCredential, Boolean) -> Boolean) {
+    fun allows(bearer: AlarmReporterCredential): Boolean = gate(bearer, false)
+    fun commit(bearer: AlarmReporterCredential): Boolean = gate(bearer, true)
+}
 
 /** How an attempt to replace a token that cannot report ended. */
 internal enum class AlarmEnrollOutcome {
@@ -267,11 +284,11 @@ internal class AlarmPresenceCoordinator(
      * Replaces a device token that cannot report with a fresh one that can. It asks its argument just before it
      * sends anything, and stops unless that agrees.
      */
-    var enrollPresence: (suspend (begin: (AlarmReporterCredential) -> Boolean) -> AlarmEnrollOutcome)? = null
+    var enrollPresence: (suspend (begin: AlarmEnrollmentGate) -> AlarmEnrollOutcome)? = null
     private var enrolling = false
 
-    /** The person turned reporting on or set home, and no enrollment has started since. */
-    private var enrollmentAsked = false
+    /** This process recorded a place for this fence id, so the place is not from before an interruption. */
+    private var observedFence: String? = null
 
     /**
      * A clear that storage refused, in this process or an earlier one. Until one commits, the stored record counts
@@ -331,13 +348,19 @@ internal class AlarmPresenceCoordinator(
         this.allowed = allowed
         this.deviceExpired = deviceExpired || (credential != null && credential == expiredCredential)
         this.credential = credential.takeUnless { this.deviceExpired || it == refusedCredential }
-        if (this.credential != null) enrollmentAsked = false
+        // A working token needs no replacement, so an earlier request is used up.
+        if (this.credential != null && currentEnrollment().enrollAsked) updateEnrollment { it.copy(enrollAsked = false) }
         this.paired = paired
         // The app can resolve access without Settings ever opening, while an earlier process's geofence
         // is still live, so the location grant is read here rather than only on the Settings screen.
         locationReady = locationGranted()
         if (allowed) serverAbsent = false
         if (!allowed || this.deviceExpired) stopReports()
+        // An unpair that revoked the token and then died: finish it.
+        if (currentEnrollment().unpairing && !paired) {
+            onUnpaired()
+            return
+        }
         reconcile()
         if (!allowed && grantKnown && currentEnrollment().reporting) {
             clearEnrollment()
@@ -376,7 +399,7 @@ internal class AlarmPresenceCoordinator(
             disable()
             return
         }
-        enrollmentAsked = true
+        askToEnroll()
         when {
             fineGranted && backgroundGranted -> enableMonitoring()
             !fineGranted -> phase(AlarmPermissionPhase.FineRationale)
@@ -436,7 +459,7 @@ internal class AlarmPresenceCoordinator(
     fun setHomeHere() {
         if (!currentEnrollment().reporting || !locationReady || !visible()) return
         if (homeJob?.isActive == true) return
-        enrollmentAsked = true
+        askToEnroll()
         val ticket = ++homeGeneration
         savingHome = true
         homeJob = scope.launch {
@@ -476,6 +499,10 @@ internal class AlarmPresenceCoordinator(
         if (recordPlace(place, geofenceIds)) redelivered = scheduler.deliverSoonStored()
     }
 
+    private fun askToEnroll() {
+        if (!currentEnrollment().enrollAsked) updateEnrollment { it.copy(enrollAsked = true) }
+    }
+
     /**
      * A geofence transition. The place is always recorded while enrolled, and WorkManager delivers it
      * once a network is available, so a transition is not lost when Wi-Fi drops on the way out, or when
@@ -486,9 +513,24 @@ internal class AlarmPresenceCoordinator(
      *   is ignored. Null only for an in-process caller that already knows the current home.
      */
     fun onPlace(place: AlarmPlace, geofenceIds: Collection<String>? = null) {
-        if (recordPlace(place, geofenceIds)) {
-            redelivered = true
-            scheduler.deliverSoon()
+        if (recordPlace(place, geofenceIds)) queueDelivery()
+    }
+
+    /**
+     * Counts as queued only once WorkManager has stored the job; until then no second one replaces it. The enqueue
+     * itself starts here, before this returns.
+     */
+    private fun queueDelivery() {
+        redelivered = true
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val stored = try {
+                scheduler.deliverSoonStored()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+            if (!stored) redelivered = false
         }
     }
 
@@ -512,6 +554,7 @@ internal class AlarmPresenceCoordinator(
         }
         // An uncommitted write leaves the older place stored; sending now would report that one instead.
         if (!recorded || !committed) return false
+        observedFence = currentEnrollment().homeId
         supersedeReport()
         publish()
         return true
@@ -551,9 +594,7 @@ internal class AlarmPresenceCoordinator(
     }
 
     private fun redeliverOwed() {
-        if (!owesDelivery()) return
-        redelivered = true
-        scheduler.deliverSoon()
+        if (owesDelivery()) queueDelivery()
     }
 
     suspend fun reconcileSoon() = scheduler.reconcileSoon()
@@ -619,16 +660,13 @@ internal class AlarmPresenceCoordinator(
         !deviceExpired && refusedCredential == null && credential == null && (!accessKnown || visible())
 
     private fun deliverPendingIfNowSendable(couldSend: Boolean) {
-        if (!couldSend && canSend() && currentPlace() != null) {
-            redelivered = true
-            scheduler.deliverSoon()
-        }
+        if (!couldSend && canSend() && currentPlace() != null) queueDelivery()
     }
 
     /** @return false when the vault could not be read. */
     private suspend fun adoptStoredCredential(): Boolean {
         val enrollment = currentEnrollment()
-        if (!enrollment.reporting || enrollment.home == null) return true
+        if (!enrollment.reporting || enrollment.home == null || enrollment.unpairing) return true
         credential = null
         val stored = try {
             headlessCredential()
@@ -666,7 +704,6 @@ internal class AlarmPresenceCoordinator(
         installedHomeId = null
         refreshScheduled = false
         refusedCredential = null
-        enrollmentAsked = false
         phase(AlarmPermissionPhase.Idle, homeFailed = false)
         reconcile()
     }
@@ -703,7 +740,6 @@ internal class AlarmPresenceCoordinator(
         refreshScheduled = false
         credential = null
         refusedCredential = null
-        enrollmentAsked = false
         paired = false
         reconcile()
     }
@@ -715,19 +751,17 @@ internal class AlarmPresenceCoordinator(
      */
     fun onUnpairing(): Boolean {
         stopReports()
-        installedHomeId = null
-        val committed = updateEnrollment {
-            it.copy(
-                lastPlace = null,
-                undelivered = false,
-                homeId = it.homeId?.let { UUID.randomUUID().toString() },
-                fenceBoot = it.homeId?.let { bootCount() },
-                replacedToken = null,
-                enrollUnsettled = false,
-            )
-        }
+        // Until it settles, nothing is watched, recorded or sent. A crash leaves this set: the next process finishes
+        // the unpair once it finds the token gone, or waits for another tap on Unpair.
+        val committed = updateEnrollment { it.copy(unpairing = true, lastPlace = null, undelivered = false) }
         reconcile()
         return committed
+    }
+
+    /** The revoke failed, so the token is still in use: monitoring resumes, with a new fence that observes anew. */
+    fun onUnpairAbandoned() {
+        if (currentEnrollment().unpairing) updateEnrollment { it.copy(unpairing = false) }
+        reconcile()
     }
 
     /** Toggle off: stop and forget everything, then make hestia unenroll a token that carries presence. */
@@ -770,10 +804,11 @@ internal class AlarmPresenceCoordinator(
         enrolling = true
         scope.launch {
             try {
-                // An unknown outcome stays unsettled, so no later try, even one the person asks for, mints again.
-                if (enroll(::beginEnrollment) != AlarmEnrollOutcome.Unknown && currentEnrollment().enrollUnsettled) {
-                    updateEnrollment { it.copy(enrollUnsettled = false) }
-                }
+                // Only a settled outcome clears the marker. An unknown one stays until an unpair, so no later try,
+                // even one the person asks for, mints again.
+                val outcome = enroll(AlarmEnrollmentGate(::beginEnrollment))
+                val settled = outcome == AlarmEnrollOutcome.Installed || outcome == AlarmEnrollOutcome.Refused
+                if (settled && currentEnrollment().enrollUnsettled) updateEnrollment { it.copy(enrollUnsettled = false) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -792,16 +827,18 @@ internal class AlarmPresenceCoordinator(
      * One try per token, because a lost reply can leave an unused device behind. The person asking again allows
      * another, and only that brings back a device that a manager removed.
      */
-    private fun beginEnrollment(bearer: AlarmReporterCredential): Boolean {
+    private fun beginEnrollment(bearer: AlarmReporterCredential, commit: Boolean): Boolean {
         val key = tokenKey(bearer)
         val enrollment = currentEnrollment()
-        if (!canEnroll() || enrollment.enrollUnsettled) return false
-        if (!enrollmentAsked && (key == enrollment.replacedToken || key == enrollment.refusedToken || bearer == refusedCredential)) {
+        if (!canEnroll() || enrollment.enrollUnsettled || enrollment.unpairing) return false
+        if (!enrollment.enrollAsked &&
+            (key == enrollment.replacedToken || key == enrollment.refusedToken || bearer == refusedCredential)
+        ) {
             return false
         }
-        if (!updateEnrollment { it.copy(replacedToken = key, enrollUnsettled = true) }) return false
-        enrollmentAsked = false
-        return true
+        if (!commit) return true
+        // Written before anything is sent, so a lost reply or a crash leaves the attempt unsettled.
+        return updateEnrollment { it.copy(replacedToken = key, enrollUnsettled = true, enrollAsked = false) }
     }
 
     private fun enableMonitoring() {
@@ -893,10 +930,9 @@ internal class AlarmPresenceCoordinator(
     private fun refuse(bearer: AlarmReporterCredential, keep: Job? = null) {
         refusedCredential = bearer
         credential = null
-        // Turning reporting on before the removal is not asking to come back.
-        enrollmentAsked = false
         stopReports(keep)
-        updateEnrollment { it.copy(refusedToken = tokenKey(bearer)) }
+        // Turning reporting on before the removal is not asking to come back.
+        updateEnrollment { it.copy(refusedToken = tokenKey(bearer), enrollAsked = false) }
         // The fence goes too, with the place it observed.
         reconcile()
     }
@@ -934,6 +970,11 @@ internal class AlarmPresenceCoordinator(
             // Register only when the home or the monitoring state changes, not on every refresh.
             val homeId = checkNotNull(enrollment.homeId)
             if (homeId != installedHomeId) {
+                // This process cannot show that the fence stayed registered, or that location access did not lapse,
+                // since the place was stored. Its registration observes the place again.
+                if (installedHomeId == null && observedFence != homeId && enrollment.lastPlace != null) {
+                    updateEnrollment { if (it.homeId == homeId) it.copy(lastPlace = null, undelivered = false) else it }
+                }
                 installedHomeId = homeId
                 // A registration that fails here waits for the next reconcile rather than scheduling one, which
                 // would retry at once, and fail again, while Play services or location stays unavailable.
@@ -968,7 +1009,8 @@ internal class AlarmPresenceCoordinator(
      */
     private fun interrupted(enrollment: AlarmEnrollment): Boolean =
         enrollment.reporting && enrollment.home != null &&
-            (!locationGranted() || deviceExpired || refusedCredential != null || enrollment.refusedToken != null)
+            (!locationGranted() || deviceExpired || refusedCredential != null || enrollment.refusedToken != null ||
+                enrollment.unpairing)
 
     /** The person is partway through turning reporting on (rationale or system permission prompt). */
     private fun enabling(): Boolean = mutableUi.value.phase in setOf(

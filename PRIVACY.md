@@ -8,7 +8,7 @@ When you turn on "Report when I'm away", Vesta asks for location while the app i
 
 The home coordinate and the 150 metre boundary stay on this phone, in a Keystore-encrypted file. Vesta does not send the coordinate, does not put it in logs, and does not show it. The server receives only whether this phone is `home` or `away`.
 
-Turning the report off, unpairing the phone, or signing out deletes the stored home and stops the boundary watch. After that, the server treats the phone as unknown once its last report grows stale.
+Turning the report off or signing out deletes the stored home and stops the boundary watch. Unpairing the phone deletes the last place it observed and stops the boundary watch, but keeps the home for the same account on the same server, so that pairing again does not need it set again. After any of these, the server treats the phone as unknown once its last report grows stale.
 
 ## Alarm notifications
 

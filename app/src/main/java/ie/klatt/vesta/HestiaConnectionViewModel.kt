@@ -246,6 +246,7 @@ internal class HestiaConnectionViewModel(
         if (pairing != null) {
             // Unpair also ends alarm push: delete the registration with the session, then the FCM token.
             pairing.onUnpairing = { presence?.onUnpairing() ?: true }
+            pairing.onUnpairAbandoned = { presence?.onUnpairAbandoned() }
             pairing.onUnpaired = {
                 presence?.onUnpaired()
                 alarmPush?.stop(pairing.boundSession())
