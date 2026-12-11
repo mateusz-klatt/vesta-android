@@ -389,7 +389,7 @@ class HestiaAlarmNavigationTest {
         openAlarm()
         compose.onNodeWithText("Armed").performClick()
         compose.onNode(hasText("Arm") and hasAnyAncestor(isDialog())).performClick()
-        awaitRequest { viewModel.alarm.ui.value?.failure == HestiaAlarmFailure.Refused && !isChecking() }
+        awaitRequest { viewModel.alarm.ui.value?.failure == HestiaAlarmFailure.ModeRefused && !isChecking() }
         compose.onNodeWithText("The server refused the change.").assertIsDisplayed()
         compose.onNodeWithText("Acknowledge").assertIsDisplayed()
 
@@ -422,6 +422,24 @@ class HestiaAlarmNavigationTest {
         }
         awaitRequest { !isChecking() }
         compose.onNodeWithText(NoPermission).assertIsDisplayed()
+
+        // A check that confirms the access is back takes it away.
+        permissions = """["alarm.view","system.manage_users"]"""
+        compose.runOnIdle { viewModel.openDevicePairing() }
+        awaitAction("Alarm")
+        compose.onNodeWithText(NoPermission).assertDoesNotExist()
+    }
+
+    @Test
+    fun aRefusedSessionStillHidesTheAlarmWhenTheCheckFails() {
+        alarmModeCode = 401
+        openAlarm()
+        capabilitiesStatus = 500
+        compose.onNodeWithText("Armed").performClick()
+        compose.onNode(hasText("Arm") and hasAnyAncestor(isDialog())).performClick()
+        awaitRequest { viewModel.alarm.ui.value == null && !isChecking() }
+        compose.onNodeWithText("Rooms").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Alarm").assertDoesNotExist()
     }
 
     @Test
@@ -437,19 +455,27 @@ class HestiaAlarmNavigationTest {
         compose.onNodeWithText("Mode").assertDoesNotExist()
         compose.onNodeWithText("Presence devices").assertDoesNotExist()
 
-        // Refused again while that check, which still saw the grant, is held.
-        heldCapabilities = CompletableDeferred()
+        // Refused twice more while that check, which still saw the grant, is held: it is neither cancelled nor repeated.
+        val second = CompletableDeferred<Unit>()
+        heldCapabilities = second
         permissions = """["ioc.view"]"""
         checks = capabilityChecks()
-        compose.runOnIdle { checkNotNull(viewModel.devicePairing).onAlarmRefused() }
-        awaitRequest { capabilityChecks() > checks }
+        compose.runOnIdle {
+            repeat(2) {
+                checkNotNull(viewModel.devicePairing).onAlarmRefused()
+                checkNotNull(viewModel.devicePairing).recheckAlarm()
+            }
+        }
+        repeat(5) { settle() }
+        assertEquals(checks, capabilityChecks())
         alarmStatusCode = 200
         held.complete(Unit)
+        awaitRequest { capabilityChecks() == checks + 1 }
         repeat(5) { settle() }
         compose.onNodeWithText(NoPermission).assertIsDisplayed()
         compose.onNodeWithText("Mode").assertDoesNotExist()
 
-        heldCapabilities?.complete(Unit)
+        second.complete(Unit)
         awaitRequest { viewModel.alarm.ui.value == null }
         compose.onNodeWithText(NoPermission).assertIsDisplayed()
         compose.onNodeWithText("Rooms").assertIsDisplayed()
