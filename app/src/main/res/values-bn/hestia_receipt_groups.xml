@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">রসিদের গ্রুপ</string>
+    <string name="hestia_receipt_groups_empty">রসিদের কোনো গ্রুপ পাওয়া যায়নি</string>
+    <string name="hestia_receipt_group">গ্রুপ</string>
+    <string name="hestia_receipt_group_badge">গ্রুপে আছে</string>
+    <string name="hestia_receipt_group_evidence">পেমেন্টের প্রমাণ</string>
+    <string name="hestia_receipt_group_unavailable">রসিদের গ্রুপটি উপলভ্য নয়</string>
+    <string name="hestia_receipt_group_no_access">রসিদের এই গ্রুপে আপনার প্রবেশাধিকার নেই।</string>
+    <string name="hestia_receipt_group_empty">এই গ্রুপটি খালি অথবা আর নেই।</string>
+    <string name="hestia_receipt_group_changed">এই গ্রুপটি বদলে গেছে। রসিদের তালিকা রিফ্রেশ করে গ্রুপটি আবার খুলুন।</string>
+    <string name="hestia_receipt_group_rate_limited">অনেক বেশি অনুরোধ। পরে আবার চেষ্টা করুন।</string>
+</resources>

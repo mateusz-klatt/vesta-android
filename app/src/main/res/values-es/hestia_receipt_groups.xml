@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">Grupos de recibos</string>
+    <string name="hestia_receipt_groups_empty">No se encontraron grupos de recibos</string>
+    <string name="hestia_receipt_group">Grupo</string>
+    <string name="hestia_receipt_group_badge">En grupo</string>
+    <string name="hestia_receipt_group_evidence">Comprobante de pago</string>
+    <string name="hestia_receipt_group_unavailable">El grupo de recibos no está disponible</string>
+    <string name="hestia_receipt_group_no_access">No tienes acceso a este grupo de recibos.</string>
+    <string name="hestia_receipt_group_empty">Este grupo está vacío o ya no existe.</string>
+    <string name="hestia_receipt_group_changed">Este grupo ha cambiado. Actualiza la lista de recibos y ábrelo de nuevo.</string>
+    <string name="hestia_receipt_group_rate_limited">Demasiadas solicitudes. Inténtalo más tarde.</string>
+</resources>

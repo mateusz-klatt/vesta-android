@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">Groupes de reçus</string>
+    <string name="hestia_receipt_groups_empty">Aucun groupe de reçus trouvé</string>
+    <string name="hestia_receipt_group">Groupe</string>
+    <string name="hestia_receipt_group_badge">Dans un groupe</string>
+    <string name="hestia_receipt_group_evidence">Justificatif de paiement</string>
+    <string name="hestia_receipt_group_unavailable">Le groupe de reçus est indisponible</string>
+    <string name="hestia_receipt_group_no_access">Vous n’avez pas accès à ce groupe de reçus.</string>
+    <string name="hestia_receipt_group_empty">Ce groupe est vide ou n’existe plus.</string>
+    <string name="hestia_receipt_group_changed">Ce groupe a changé. Actualisez la liste des reçus, puis ouvrez-le de nouveau.</string>
+    <string name="hestia_receipt_group_rate_limited">Trop de requêtes. Réessayez plus tard.</string>
+</resources>

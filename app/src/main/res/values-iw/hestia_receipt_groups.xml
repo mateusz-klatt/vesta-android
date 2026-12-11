@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">קבוצות קבלות</string>
+    <string name="hestia_receipt_groups_empty">לא נמצאו קבוצות קבלות</string>
+    <string name="hestia_receipt_group">קבוצה</string>
+    <string name="hestia_receipt_group_badge">בקבוצה</string>
+    <string name="hestia_receipt_group_evidence">אסמכתת תשלום</string>
+    <string name="hestia_receipt_group_unavailable">קבוצת הקבלות אינה זמינה</string>
+    <string name="hestia_receipt_group_no_access">אין לך גישה לקבוצת הקבלות הזו.</string>
+    <string name="hestia_receipt_group_empty">הקבוצה הזו ריקה או שהיא כבר לא קיימת.</string>
+    <string name="hestia_receipt_group_changed">הקבוצה הזו השתנתה. יש לרענן את רשימת הקבלות ולפתוח אותה שוב.</string>
+    <string name="hestia_receipt_group_rate_limited">יותר מדי בקשות. כדאי לנסות שוב מאוחר יותר.</string>
+</resources>

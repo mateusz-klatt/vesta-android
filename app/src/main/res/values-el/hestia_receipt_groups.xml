@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">Ομάδες αποδείξεων</string>
+    <string name="hestia_receipt_groups_empty">Δεν βρέθηκαν ομάδες αποδείξεων</string>
+    <string name="hestia_receipt_group">Ομάδα</string>
+    <string name="hestia_receipt_group_badge">Σε ομάδα</string>
+    <string name="hestia_receipt_group_evidence">Αποδεικτικό πληρωμής</string>
+    <string name="hestia_receipt_group_unavailable">Η ομάδα αποδείξεων δεν είναι διαθέσιμη</string>
+    <string name="hestia_receipt_group_no_access">Δεν έχετε πρόσβαση σε αυτή την ομάδα αποδείξεων.</string>
+    <string name="hestia_receipt_group_empty">Αυτή η ομάδα είναι κενή ή δεν υπάρχει πλέον.</string>
+    <string name="hestia_receipt_group_changed">Αυτή η ομάδα άλλαξε. Ανανεώστε τη λίστα αποδείξεων και ανοίξτε την ξανά.</string>
+    <string name="hestia_receipt_group_rate_limited">Πάρα πολλά αιτήματα. Δοκιμάστε ξανά αργότερα.</string>
+</resources>

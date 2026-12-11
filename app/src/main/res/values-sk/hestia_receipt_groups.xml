@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">Skupiny účteniek</string>
+    <string name="hestia_receipt_groups_empty">Nenašli sa žiadne skupiny účteniek</string>
+    <string name="hestia_receipt_group">Skupina</string>
+    <string name="hestia_receipt_group_badge">V skupine</string>
+    <string name="hestia_receipt_group_evidence">Doklad o platbe</string>
+    <string name="hestia_receipt_group_unavailable">Skupina bločkov nie je dostupná</string>
+    <string name="hestia_receipt_group_no_access">Nemáte prístup k tejto skupine bločkov.</string>
+    <string name="hestia_receipt_group_empty">Táto skupina je prázdna alebo už neexistuje.</string>
+    <string name="hestia_receipt_group_changed">Táto skupina sa zmenila. Obnovte zoznam bločkov a otvorte ju znova.</string>
+    <string name="hestia_receipt_group_rate_limited">Príliš veľa požiadaviek. Skúste to neskôr.</string>
+</resources>

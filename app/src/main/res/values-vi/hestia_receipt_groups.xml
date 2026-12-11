@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">Nhóm biên lai</string>
+    <string name="hestia_receipt_groups_empty">Không tìm thấy nhóm biên lai nào</string>
+    <string name="hestia_receipt_group">Nhóm</string>
+    <string name="hestia_receipt_group_badge">Trong nhóm</string>
+    <string name="hestia_receipt_group_evidence">Chứng từ thanh toán</string>
+    <string name="hestia_receipt_group_unavailable">Không thể mở nhóm biên lai</string>
+    <string name="hestia_receipt_group_no_access">Bạn không có quyền truy cập nhóm biên lai này.</string>
+    <string name="hestia_receipt_group_empty">Nhóm này trống hoặc không còn tồn tại.</string>
+    <string name="hestia_receipt_group_changed">Nhóm này đã thay đổi. Hãy làm mới danh sách biên lai rồi mở lại.</string>
+    <string name="hestia_receipt_group_rate_limited">Quá nhiều yêu cầu. Hãy thử lại sau.</string>
+</resources>

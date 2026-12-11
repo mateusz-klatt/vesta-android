@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">收據群組</string>
+    <string name="hestia_receipt_groups_empty">找不到收據群組</string>
+    <string name="hestia_receipt_group">群組</string>
+    <string name="hestia_receipt_group_badge">在群組中</string>
+    <string name="hestia_receipt_group_evidence">付款憑證</string>
+    <string name="hestia_receipt_group_unavailable">收據群組無法使用</string>
+    <string name="hestia_receipt_group_no_access">你沒有存取此收據群組的權限。</string>
+    <string name="hestia_receipt_group_empty">此群組是空的或已不存在。</string>
+    <string name="hestia_receipt_group_changed">此群組已變更。請重新整理收據清單，然後再次開啟。</string>
+    <string name="hestia_receipt_group_rate_limited">要求過多。請稍後再試。</string>
+</resources>

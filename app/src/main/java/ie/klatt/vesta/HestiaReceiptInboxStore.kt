@@ -17,9 +17,21 @@ internal class HestiaReceiptInboxStore(
     private val onDenied: () -> Unit,
     /** The pairing's evidence-detail cooldowns for the 0.82.0 read and its 0.74.0 fallback, which outlive this screen; none gates nothing. */
     private val evidenceCooldown: () -> HestiaReceiptEvidenceDetailCooldown? = { null },
+    /** Reads receipt groups. Null offers none. */
+    groupsApi: HestiaReceiptGroupsApi? = null,
 ) {
     private val mutableUi = MutableStateFlow<HestiaReceiptInboxUi?>(null)
     val ui = mutableUi.asStateFlow()
+
+    /** The receipt groups of the open review, shown as part of [ui]. */
+    val groups = groupsApi?.let { groups ->
+        HestiaReceiptGroupsStore(
+            requests,
+            groups,
+            state = { mutableUi.value?.groups },
+            publish = { shown -> mutableUi.value = mutableUi.value?.copy(groups = shown) },
+        )
+    }
 
     private var active: Active? = null
     private var listJob: Job? = null
@@ -43,11 +55,23 @@ internal class HestiaReceiptInboxStore(
         if (isSaving() && hasCurrentScope()) return
         close()
         val scope = HestiaReceiptInboxScope(access.credential, access.grants, access.sessionId)
-        active = Active(access, scope)
+        val opened = Active(access, scope)
+        active = opened
         mutableUi.value = HestiaReceiptInboxUi(showsMatching = scope.canMatch)
         loadQueue()
         loadTransactionSearch()
+        groups?.open(groupsReview(opened))
     }
+
+    private fun groupsReview(opened: Active) = HestiaReceiptGroupsReview(
+        opened.scope,
+        isCurrent = { isCurrent(opened) },
+        mayReadPayment = {
+            // As iOS decides: the match grant, and reading the budget this device is paired with.
+            canMatch(opened) && currentAccess()?.let { it.authorization.allowsBudget(it.credential) } == true
+        },
+        onDenied = { handleDenial(opened, it) },
+    )
 
     fun close() {
         active = null
@@ -55,6 +79,7 @@ internal class HestiaReceiptInboxStore(
         detailJob?.cancel()
         saveJob?.cancel()
         featuresJob?.cancel()
+        groups?.close()
         cancelSearch()
         mutableUi.value = null
     }
@@ -123,6 +148,7 @@ internal class HestiaReceiptInboxStore(
 
     fun backToInbox() {
         detailJob?.cancel()
+        groups?.closeGroup()
         cancelSearch()
         mutableUi.value = mutableUi.value?.copy(selection = null, picker = null)
     }

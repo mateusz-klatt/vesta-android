@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">Kvitų grupės</string>
+    <string name="hestia_receipt_groups_empty">Kvitų grupių nerasta</string>
+    <string name="hestia_receipt_group">Grupė</string>
+    <string name="hestia_receipt_group_badge">Grupėje</string>
+    <string name="hestia_receipt_group_evidence">Mokėjimo įrodymas</string>
+    <string name="hestia_receipt_group_unavailable">Kvitų grupė nepasiekiama</string>
+    <string name="hestia_receipt_group_no_access">Neturite prieigos prie šios kvitų grupės.</string>
+    <string name="hestia_receipt_group_empty">Ši grupė tuščia arba nebeegzistuoja.</string>
+    <string name="hestia_receipt_group_changed">Ši grupė pasikeitė. Atnaujinkite kvitų sąrašą ir atidarykite ją dar kartą.</string>
+    <string name="hestia_receipt_group_rate_limited">Per daug užklausų. Bandykite vėliau.</string>
+</resources>

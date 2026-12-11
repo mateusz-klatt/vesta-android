@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">Bonnetjesgroepen</string>
+    <string name="hestia_receipt_groups_empty">Geen bonnetjesgroepen gevonden</string>
+    <string name="hestia_receipt_group">Groep</string>
+    <string name="hestia_receipt_group_badge">In groep</string>
+    <string name="hestia_receipt_group_evidence">Betaalbewijs</string>
+    <string name="hestia_receipt_group_unavailable">De bonnengroep is niet beschikbaar</string>
+    <string name="hestia_receipt_group_no_access">Je hebt geen toegang tot deze bonnengroep.</string>
+    <string name="hestia_receipt_group_empty">Deze groep is leeg of bestaat niet meer.</string>
+    <string name="hestia_receipt_group_changed">Deze groep is gewijzigd. Vernieuw de bonnenlijst en open de groep opnieuw.</string>
+    <string name="hestia_receipt_group_rate_limited">Te veel verzoeken. Probeer het later opnieuw.</string>
+</resources>

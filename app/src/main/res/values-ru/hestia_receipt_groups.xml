@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">Группы чеков</string>
+    <string name="hestia_receipt_groups_empty">Группы чеков не найдены</string>
+    <string name="hestia_receipt_group">Группа</string>
+    <string name="hestia_receipt_group_badge">В группе</string>
+    <string name="hestia_receipt_group_evidence">Подтверждение оплаты</string>
+    <string name="hestia_receipt_group_unavailable">Группа чеков недоступна</string>
+    <string name="hestia_receipt_group_no_access">У вас нет доступа к этой группе чеков.</string>
+    <string name="hestia_receipt_group_empty">Эта группа пуста или больше не существует.</string>
+    <string name="hestia_receipt_group_changed">Эта группа изменилась. Обновите список чеков и откройте её снова.</string>
+    <string name="hestia_receipt_group_rate_limited">Слишком много запросов. Повторите попытку позже.</string>
+</resources>

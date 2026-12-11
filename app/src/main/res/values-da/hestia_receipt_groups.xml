@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">Grupper af kvitteringer</string>
+    <string name="hestia_receipt_groups_empty">Ingen grupper af kvitteringer fundet</string>
+    <string name="hestia_receipt_group">Gruppe</string>
+    <string name="hestia_receipt_group_badge">I gruppe</string>
+    <string name="hestia_receipt_group_evidence">Betalingsdokumentation</string>
+    <string name="hestia_receipt_group_unavailable">Kvitteringsgruppen er ikke tilgængelig</string>
+    <string name="hestia_receipt_group_no_access">Du har ikke adgang til denne kvitteringsgruppe.</string>
+    <string name="hestia_receipt_group_empty">Denne gruppe er tom eller findes ikke længere.</string>
+    <string name="hestia_receipt_group_changed">Denne gruppe er ændret. Opdater kvitteringslisten, og åbn den igen.</string>
+    <string name="hestia_receipt_group_rate_limited">For mange anmodninger. Prøv igen senere.</string>
+</resources>

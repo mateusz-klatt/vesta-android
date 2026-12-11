@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">Mga grupo ng resibo</string>
+    <string name="hestia_receipt_groups_empty">Walang nakitang grupo ng mga resibo</string>
+    <string name="hestia_receipt_group">Grupo</string>
+    <string name="hestia_receipt_group_badge">Nasa pangkat</string>
+    <string name="hestia_receipt_group_evidence">Katibayan ng pagbabayad</string>
+    <string name="hestia_receipt_group_unavailable">Hindi available ang grupo ng mga resibo</string>
+    <string name="hestia_receipt_group_no_access">Wala kang access sa grupong ito ng mga resibo.</string>
+    <string name="hestia_receipt_group_empty">Walang laman ang grupong ito o wala na ito.</string>
+    <string name="hestia_receipt_group_changed">Nagbago ang grupong ito. I-refresh ang listahan ng mga resibo, saka ito buksan muli.</string>
+    <string name="hestia_receipt_group_rate_limited">Masyadong maraming request. Subukan ulit mamaya.</string>
+</resources>

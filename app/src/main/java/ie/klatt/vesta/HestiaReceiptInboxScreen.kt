@@ -142,6 +142,8 @@ internal data class HestiaReceiptInboxUi(
     val evidence: HestiaReceiptEvidenceState? = null,
     /** The transaction picker over the selected receipt. */
     val picker: HestiaReceiptPickerUi? = null,
+    /** Receipt groups, or null while Hestia offers none. */
+    val groups: HestiaReceiptGroupsUi? = null,
     /** The outcome of a Save that failed after its receipt was closed. */
     @param:StringRes val notice: Int? = null,
 )
@@ -159,6 +161,7 @@ internal fun HestiaReceiptInboxScreen(
 ) {
     val selected = state.selection
     val detail = selected?.detail?.takeIf { it.summary.id == selected.summary.id }
+    if (state.groups != null && receiptGroupsOverlay(state.groups, detail?.summary?.id, review.groups)) return
     val picker = state.picker?.takeIf { detail != null }
     val onDismiss = when {
         picker != null -> review.picker.onClose
@@ -190,7 +193,7 @@ internal fun HestiaReceiptInboxScreen(
     ) { insets ->
         val contentModifier = Modifier.fillMaxSize().padding(insets)
         if (selected == null) {
-            ReceiptInboxQueue(state, onSelect, onRefresh, contentModifier)
+            ReceiptInboxQueue(state, onSelect, onRefresh, review.groups.onOpenList, contentModifier)
         } else if (picker != null) {
             HestiaReceiptTransactionPicker(picker, review.picker, contentModifier)
         } else {
@@ -211,6 +214,7 @@ private fun ReceiptInboxQueue(
     state: HestiaReceiptInboxUi,
     onSelect: (String) -> Unit,
     onRefresh: () -> Unit,
+    onGroups: () -> Unit,
     modifier: Modifier,
 ) {
     val receipts = (state.content as? HestiaReceiptInboxContent.Loaded)?.receipts.orEmpty()
@@ -221,6 +225,7 @@ private fun ReceiptInboxQueue(
             contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (state.groups != null) item { HestiaReceiptGroupsEntry(!state.isRefreshing, onGroups) }
             if (state.evidence == HestiaReceiptEvidenceState.Attached) item { HestiaReceiptEvidenceAttached() }
             state.notice?.let { notice ->
                 item {
@@ -239,7 +244,10 @@ private fun ReceiptInboxQueue(
                         modifier = Modifier.semantics { heading() },
                     )
                 }
-                items(group.receipts) { receipt -> ReceiptInboxRow(receipt, !state.isRefreshing, onSelect) }
+                items(group.receipts) { receipt ->
+                    val badge = receipt.group.takeIf { state.groups != null }
+                    ReceiptInboxRow(receipt, !state.isRefreshing, showsShop = false, group = badge, onSelect)
+                }
             }
         }
         Box(Modifier.align(Alignment.Center), contentAlignment = Alignment.Center) {
@@ -262,7 +270,13 @@ private fun ReceiptInboxQueue(
 }
 
 @Composable
-private fun ReceiptInboxRow(receipt: HestiaReceiptInboxSummary, enabled: Boolean, onSelect: (String) -> Unit) {
+internal fun ReceiptInboxRow(
+    receipt: HestiaReceiptInboxSummary,
+    enabled: Boolean,
+    showsShop: Boolean,
+    group: HestiaReceiptGroupReference?,
+    onSelect: (String) -> Unit,
+) {
     val amount = receipt.localizedTotal()
     Row(
         modifier = Modifier.fillMaxWidth()
@@ -272,7 +286,9 @@ private fun ReceiptInboxRow(receipt: HestiaReceiptInboxSummary, enabled: Boolean
         verticalAlignment = Alignment.Top,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (showsShop) Text(receipt.shopName ?: stringResource(R.string.hestia_receipt_inbox_unknown_merchant))
             ReceiptInboxBadge(receipt.status)
+            group?.let { HestiaReceiptGroupBadge(it) }
             receipt.date?.let { ReceiptInboxCaption(it) }
             receipt.invoiceNumber?.let { ReceiptInboxCaption(it) }
             ReceiptInboxHints(receipt)
@@ -291,10 +307,11 @@ internal class HestiaReceiptInboxReviewActions(
     val onReload: () -> Unit,
     val picker: HestiaReceiptPickerActions = HestiaReceiptPickerActions(),
     val evidence: HestiaReceiptEvidenceActions = HestiaReceiptEvidenceActions(),
+    val groups: HestiaReceiptGroupsActions = HestiaReceiptGroupsActions(),
 )
 
 @Composable
-private fun ReceiptInboxDetail(
+internal fun ReceiptInboxDetail(
     selection: HestiaReceiptInboxSelection,
     detail: HestiaReceiptInboxDetail,
     state: HestiaReceiptInboxUi,
@@ -346,6 +363,9 @@ private fun ReceiptInboxDetail(
         if (receipt.linked) item { ReceiptInboxLinked() }
         if (showsMatching) {
             detail.fx?.let { fx -> item { ReceiptInboxFx(fx) } }
+        }
+        if (state.groups != null) {
+            receiptGroupButton(receipt, !selection.saving && !selection.reloading, review.groups.onOpenGroup)
         }
         if (selection.canEdit) {
             val canSearch = showsMatching && state.transactionSearch != null
@@ -555,12 +575,12 @@ private fun ReceiptInboxLinked() {
 }
 
 @Composable
-private fun ReceiptInboxCaption(content: String) {
+internal fun ReceiptInboxCaption(content: String) {
     Text(content, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
-private fun ReceiptInboxValue(@StringRes label: Int, value: String) {
+internal fun ReceiptInboxValue(@StringRes label: Int, value: String) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),

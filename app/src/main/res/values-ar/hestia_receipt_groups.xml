@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">مجموعات الإيصالات</string>
+    <string name="hestia_receipt_groups_empty">لم يتم العثور على مجموعات إيصالات</string>
+    <string name="hestia_receipt_group">المجموعة</string>
+    <string name="hestia_receipt_group_badge">ضمن مجموعة</string>
+    <string name="hestia_receipt_group_evidence">إثبات الدفع</string>
+    <string name="hestia_receipt_group_unavailable">مجموعة الإيصالات غير متاحة</string>
+    <string name="hestia_receipt_group_no_access">ليس لديك إذن بالوصول إلى مجموعة الإيصالات هذه.</string>
+    <string name="hestia_receipt_group_empty">هذه المجموعة فارغة أو لم تعد موجودة.</string>
+    <string name="hestia_receipt_group_changed">تغيّرت هذه المجموعة. حدّث قائمة الإيصالات، ثم افتحها مرة أخرى.</string>
+    <string name="hestia_receipt_group_rate_limited">طلبات كثيرة جدًا. حاول مجددًا لاحقًا.</string>
+</resources>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hestia_receipt_groups">Grup struk</string>
+    <string name="hestia_receipt_groups_empty">Tidak ada grup struk yang ditemukan</string>
+    <string name="hestia_receipt_group">Grup</string>
+    <string name="hestia_receipt_group_badge">Dalam grup</string>
+    <string name="hestia_receipt_group_evidence">Bukti pembayaran</string>
+    <string name="hestia_receipt_group_unavailable">Grup struk tidak tersedia</string>
+    <string name="hestia_receipt_group_no_access">Anda tidak memiliki akses ke grup struk ini.</string>
+    <string name="hestia_receipt_group_empty">Grup ini kosong atau sudah tidak ada.</string>
+    <string name="hestia_receipt_group_changed">Grup ini telah berubah. Segarkan daftar struk, lalu buka lagi.</string>
+    <string name="hestia_receipt_group_rate_limited">Terlalu banyak permintaan. Coba lagi nanti.</string>
+</resources>
