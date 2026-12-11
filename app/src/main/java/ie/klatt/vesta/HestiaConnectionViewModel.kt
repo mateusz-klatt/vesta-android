@@ -836,8 +836,10 @@ internal class HestiaConnectionViewModel(
         }
         requireCurrent(revision)
         if (previous != null) state.value = state.value.copy(address = previous.origin.address)
-        // The push registration is deleted with this bearer first, never for longer than the cleanup bound.
-        pushCleanup?.let { cleanup -> withTimeoutOrNull(PushCleanupMillis) { cleanup.join() } }
+        // The push registration, or one an earlier process still owes, is deleted with this bearer first, never for
+        // longer than the cleanup bound.
+        val cleanup = pushCleanup ?: previous?.let { alarmPush?.resumeUnregister(it) }
+        cleanup?.let { withTimeoutOrNull(PushCleanupMillis) { it.join() } }
         pushCleanup = null
         // Queue the bearer before its record goes, so a failed logout is retried on a later launch. A bearer that
         // cannot be queued keeps its record and the pending sign-out until the server confirms the logout.

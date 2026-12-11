@@ -188,6 +188,16 @@ internal class AlarmHomeVault(
     }
 }
 
+/** In its own file, which can be written when the vault's cannot be deleted. */
+internal class SharedAlarmClearGate(context: Context) : AlarmClearGate {
+    private val prefs = context.getSharedPreferences("alarm_presence", Context.MODE_PRIVATE)
+
+    override val pending: Boolean get() = prefs.getBoolean("clear_pending", false)
+
+    // Written at once: the process may not outlive the sign-out that owes the clear.
+    override fun record(pending: Boolean): Boolean = prefs.edit().putBoolean("clear_pending", pending).commit()
+}
+
 private fun kotlinx.serialization.json.JsonElement?.strictFinite(): Double? {
     val primitive = this as? JsonPrimitive ?: return null
     if (primitive.isString) return null

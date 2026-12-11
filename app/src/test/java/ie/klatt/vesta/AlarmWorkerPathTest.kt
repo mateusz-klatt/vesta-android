@@ -14,6 +14,9 @@ import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -132,6 +135,19 @@ class AlarmWorkerPathTest {
         work.complete(Unit)
         shadowOf(Looper.getMainLooper()).idle()
         assertTrue(finished)
+    }
+
+    @Test
+    fun aBroadcastWhoseWorkHoldsTheMainThreadFinishesAtItsDeadline() {
+        val finished = CountDownLatch(1)
+        val finishes = AtomicInteger()
+        var finishedMeanwhile = false
+        finishAfter(finish = { finishes.incrementAndGet(); finished.countDown() }, deadlineMillis = 1) {
+            // On the main thread, as a stalled vault write would be. Only the deadline can end this wait in time.
+            finishedMeanwhile = finished.await(10, TimeUnit.SECONDS)
+        }
+        assertTrue(finishedMeanwhile)
+        assertEquals(1, finishes.get())
     }
 
     @Test

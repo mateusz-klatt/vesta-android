@@ -5,8 +5,10 @@ import android.app.Application
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import androidx.work.Configuration
+import androidx.work.ExistingWorkPolicy
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -22,7 +24,10 @@ internal interface AlarmPresenceHost {
  * [workManagerConfiguration]. That includes a cold process that only SystemJobService or a WorkManager
  * receiver started, before any Vesta code has run.
  */
-internal class VestaApplication : Application(), AlarmPresenceHost, AlarmPushHost, Configuration.Provider {
+internal open class VestaApplication : Application(), AlarmPresenceHost, AlarmPushHost, Configuration.Provider {
+    /** Runs what [onCreate] resumes. */
+    open val startupDispatcher: CoroutineDispatcher get() = Dispatchers.IO
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().build()
 
@@ -34,10 +39,12 @@ internal class VestaApplication : Application(), AlarmPresenceHost, AlarmPushHos
         // Location providers coming back is not a manifest broadcast, so a live process listens for it here.
         registerAlarmProviderRecovery(this)
         // A start without any Activity still owes hestia the revokes an earlier process left on disk.
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(startupDispatcher).launch {
             try {
                 resumeHestiaDeviceRevocations(HestiaDeviceCredentialStore(this@VestaApplication)) {
-                    scheduleHestiaDeviceRevocations(this@VestaApplication)
+                    // A worker running in a process this new has read every record. Appending one here would send refused
+                    // revokes again each time WorkManager wakes the app for a retry.
+                    scheduleHestiaDeviceRevocations(this@VestaApplication, ExistingWorkPolicy.KEEP)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -46,7 +53,7 @@ internal class VestaApplication : Application(), AlarmPresenceHost, AlarmPushHos
             }
         }
         // Likewise an FCM token deletion.
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(startupDispatcher).launch {
             try {
                 resumeAlarmTokenInvalidation(this@VestaApplication)
             } catch (cancelled: CancellationException) {
@@ -80,6 +87,7 @@ internal class VestaApplication : Application(), AlarmPresenceHost, AlarmPushHos
             headlessCredential = { storedPresenceCredential(credentials.readInstalled()) },
             markCredentialExpired = { credentials.markExpired(it.origin, it.token) },
             bootCount = { currentBootCount(this) },
+            clearGate = SharedAlarmClearGate(this),
             locationGranted = {
                 granted(Manifest.permission.ACCESS_FINE_LOCATION) &&
                     granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION)

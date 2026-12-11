@@ -15,6 +15,11 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
 
 private const val RevocationWork = "hestia-device-revocations"
+private const val MaxRefusals = 8
+
+/** An answer that trying again is unlikely to change, such as a 404 or a redirect. */
+private val HestiaDeviceRequestFailure.isRefusal: Boolean
+    get() = status in 300..499 && status != 408 && status != 429
 
 /**
  * No network constraint: WorkManager's needs validated internet, which a hestia on the local network does not.
@@ -25,13 +30,17 @@ internal fun hestiaDeviceRevocationRequest(): OneTimeWorkRequest =
         .setBackoffCriteria(BackoffPolicy.LINEAR, WorkRequest.DEFAULT_BACKOFF_DELAY_MILLIS, TimeUnit.MILLISECONDS)
         .build()
 
-internal suspend fun scheduleHestiaDeviceRevocations(context: Context) {
+/** @param policy for a worker already running. */
+internal suspend fun scheduleHestiaDeviceRevocations(
+    context: Context,
+    // It might be draining a snapshot that misses a record just written by sign-out.
+    policy: ExistingWorkPolicy = ExistingWorkPolicy.APPEND_OR_REPLACE,
+) {
     val manager = WorkManager.getInstance(context)
     // A worker that has yet to start reads every record committed so far, so reconciling again adds no other.
     val waiting = setOf(WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED)
     if (manager.getWorkInfosForUniqueWorkFlow(RevocationWork).first().any { it.state in waiting }) return
-    // A worker already draining its snapshot might miss a record just written by sign-out.
-    manager.enqueueUniqueWork(RevocationWork, ExistingWorkPolicy.APPEND_OR_REPLACE, hestiaDeviceRevocationRequest()).await()
+    manager.enqueueUniqueWork(RevocationWork, policy, hestiaDeviceRevocationRequest()).await()
 }
 
 /** Schedules the worker for revokes already on disk, left by an enqueue that failed or never ran. */
@@ -49,6 +58,12 @@ class HestiaDeviceRevocationWorker(context: Context, params: WorkerParameters) :
         }
 }
 
+/**
+ * A revoke hestia has refused [MaxRefusals] times stays on disk and is not sent again until the next start or
+ * foreground. One that could not reach hestia is always retried.
+ *
+ * @return false when the worker should try again.
+ */
 internal suspend fun drainHestiaDeviceRevocations(
     store: HestiaDeviceCredentialStore,
     api: HestiaDeviceExchangeApi,
@@ -56,13 +71,14 @@ internal suspend fun drainHestiaDeviceRevocations(
     val pending = store.readRevocations()
     var settled = pending.complete
     for (credential in pending.credentials) {
+        if (store.refusals(credential) >= MaxRefusals) continue
         val outcome = try {
             api.revoke(credential)
         } catch (_: HestiaFailure) {
             settled = false
             continue
-        } catch (_: HestiaDeviceRequestFailure) {
-            settled = false
+        } catch (failure: HestiaDeviceRequestFailure) {
+            if (!failure.isRefusal || store.recordRefusal(credential) < MaxRefusals) settled = false
             continue
         }
         val recorded = when (outcome) {
@@ -72,5 +88,7 @@ internal suspend fun drainHestiaDeviceRevocations(
         }
         if (!recorded || !store.dropRevocation(credential)) settled = false
     }
+    // This worker is done, so the one a later start schedules may try again.
+    if (settled) store.resetRefusals()
     return settled
 }

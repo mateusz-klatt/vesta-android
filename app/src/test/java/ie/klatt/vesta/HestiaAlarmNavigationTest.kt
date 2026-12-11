@@ -220,6 +220,26 @@ class HestiaAlarmNavigationTest {
     }
 
     @Test
+    fun aSignOutRetriedInANewProcessSendsTheOwedDeleteBeforeTheLogout() {
+        val sessions = sessionStore()
+        runBlocking {
+            check(sessions.save(HestiaSession(origin, Actor, Session)))
+            check(sessions.beginSignOut(HestiaSignOutDestination.SignIn))
+        }
+        pushStore.unregisterOwed = alarmAccountKey(origin, Actor)
+        show(sessions = sessions)
+        awaitRequest { viewModel.ui.value.page is HestiaConnectionPage.SigningOut && !viewModel.ui.value.isBusy }
+        compose.runOnIdle { viewModel.retrySignOut() }
+        awaitRequest { requests.any { it.path == "/api/logout" } }
+        compose.runOnIdle {
+            val delete = requests.indexOfFirst { it.path == HestiaAlarmPushTokenPath && it.method == "DELETE" }
+            assertTrue(delete in 0 until requests.indexOfFirst { it.path == "/api/logout" })
+            assertEquals(Session, requests[delete].bearerToken)
+            assertNull(pushStore.unregisterOwed)
+        }
+    }
+
+    @Test
     fun anotherAccountEndsTheOldAccountsAlertsEvenIfItsCapabilityCheckFails() {
         val sessions = sessionStore()
         runBlocking { check(sessions.save(HestiaSession(origin, "fixture-owner", RejectedSession))) }
