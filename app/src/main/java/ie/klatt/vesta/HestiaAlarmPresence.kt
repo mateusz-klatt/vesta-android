@@ -85,8 +85,6 @@ internal data class AlarmEnrollment(
     val fenceBoot: Int? = null,
     /** Digest of the device token that hestia takes no more reports from, until another token replaces it. */
     val refusedToken: String? = null,
-    /** Digest of a token hestia last did not recognize. It is still tried; Settings asks to pair again meanwhile. */
-    val unrecognizedToken: String? = null,
 )
 
 internal interface AlarmEnrollmentStore {
@@ -153,11 +151,8 @@ internal fun interface AlarmLocator {
 /**
  * [Refused] is hestia's own code for a token it takes no more reports from: a manager removed the device from alarm
  * presence, or the token was revoked. A 401 or 403 without such a code, from a proxy say, is only [Rejected].
- * [Unrecognized] is a token hestia says it does not know, which it also says while it is misconfigured.
  */
-internal enum class AlarmReportResult {
-    Recorded, Degraded, Unavailable, Rejected, Refused, Unrecognized, DeviceExpired, Retry, Skipped
-}
+internal enum class AlarmReportResult { Recorded, Degraded, Unavailable, Rejected, Refused, DeviceExpired, Retry, Skipped }
 
 internal fun interface AlarmPresenceReporter {
     suspend fun report(
@@ -511,16 +506,13 @@ internal class AlarmPresenceCoordinator(
     /**
      * Periodic refresh and background deliveries. Sends the latest stored place, never an older one.
      *
-     * @param delivery a transition's own delivery. It skips a token hestia does not recognize, which the periodic
-     *   refresh and the app in the foreground go on trying.
      * @return false when the latest place still needs sending, so WorkManager retries with its own backoff.
      */
-    suspend fun refreshFromWorker(delivery: Boolean = false): Boolean {
+    suspend fun refreshFromWorker(): Boolean {
         if (!accessKnown) adoptStoredCredential()
         if (serverAbsent) return true
         reconcile()
         val place = currentPlace() ?: return true
-        if (delivery && unrecognized()) return true
         // Not yet able to send (access unresolved or no presence token) is worth a retry; an opt-out is not.
         if (!canSend()) return !awaitingAccess()
         val report = enqueue(place)
@@ -538,10 +530,7 @@ internal class AlarmPresenceCoordinator(
         !deviceExpired && refusedCredential == null && credential == null && (!accessKnown || visible())
 
     private fun deliverPendingIfNowSendable(couldSend: Boolean) {
-        if (couldSend || !canSend()) return
-        val place = currentPlace() ?: return
-        // The app just opened, which a delivery alone would not count as.
-        if (unrecognized()) enqueue(place) else scheduler.deliverSoon()
+        if (!couldSend && canSend() && currentPlace() != null) scheduler.deliverSoon()
     }
 
     /** @return false when the vault could not be read. */
@@ -614,11 +603,9 @@ internal class AlarmPresenceCoordinator(
     private fun disable() {
         val enrolled = credential != null
         val refused = refusedCredential
-        val unrecognized = currentEnrollment().unrecognizedToken
         clearEnrollment()
         // Turning reporting off and on again does not make hestia take this token's reports.
         refused?.let(::refuse)
-        if (unrecognized != null) updateEnrollment { it.copy(unrecognizedToken = unrecognized) }
         if (!enrolled) return
         updateEnrollment { it.copy(withdrawPending = true) }
         withdraw()
@@ -682,19 +669,8 @@ internal class AlarmPresenceCoordinator(
                 continue
             }
             when (result) {
-                AlarmReportResult.Recorded, AlarmReportResult.Degraded -> {
-                    if (currentEnrollment().unrecognizedToken != null) {
-                        updateEnrollment { it.copy(unrecognizedToken = null) }
-                        publish()
-                    }
-                    return true
-                }
-                AlarmReportResult.Skipped, AlarmReportResult.Rejected -> return true
-                AlarmReportResult.Unrecognized -> {
-                    if (!unrecognized()) updateEnrollment { it.copy(unrecognizedToken = tokenKey(current)) }
-                    publish()
-                    return true
-                }
+                AlarmReportResult.Recorded, AlarmReportResult.Degraded, AlarmReportResult.Skipped,
+                AlarmReportResult.Rejected -> return true
                 AlarmReportResult.DeviceExpired -> {
                     expiredCredential = current
                     deviceExpired = true
@@ -731,9 +707,6 @@ internal class AlarmPresenceCoordinator(
         refuse(bearer)
     }
 
-    private fun unrecognized(): Boolean =
-        credential?.let { currentEnrollment().unrecognizedToken == tokenKey(it) } == true
-
     /** Without a usable token Settings asks to pair again, as for one issued without presence.report. */
     private fun refuse(bearer: AlarmReporterCredential) {
         refusedCredential = bearer
@@ -745,19 +718,9 @@ internal class AlarmPresenceCoordinator(
     /** Recognizes a token that an earlier process saw refused, and forgets a refusal once another token replaces it. */
     private fun noteToken(token: AlarmReporterCredential) {
         if (token == refusedCredential) return
-        val enrollment = currentEnrollment()
-        val refused = enrollment.refusedToken
+        val refused = currentEnrollment().refusedToken
         refusedCredential = token.takeIf { refused == tokenKey(it) }
-        val staleRefusal = refused != null && refusedCredential == null
-        val staleUnrecognized = enrollment.unrecognizedToken.let { it != null && it != tokenKey(token) }
-        if (staleRefusal || staleUnrecognized) {
-            updateEnrollment {
-                it.copy(
-                    refusedToken = it.refusedToken.takeUnless { staleRefusal },
-                    unrecognizedToken = it.unrecognizedToken.takeUnless { staleUnrecognized },
-                )
-            }
-        }
+        if (refused != null && refusedCredential == null) updateEnrollment { it.copy(refusedToken = null) }
     }
 
     /** The same digest as an account's, so the record does not hold the token. */
@@ -829,7 +792,7 @@ internal class AlarmPresenceCoordinator(
     ) {
         val enrollment = currentEnrollment()
         val repair = when {
-            !visible() || !enrollment.reporting || credential != null && !unrecognized() -> AlarmRepair.None
+            !visible() || !enrollment.reporting || credential != null -> AlarmRepair.None
             deviceExpired -> AlarmRepair.Expired
             paired -> AlarmRepair.PairAgain
             else -> AlarmRepair.Pair
@@ -837,7 +800,7 @@ internal class AlarmPresenceCoordinator(
         mutableUi.value = AlarmPresenceUi(
             visible = visible(),
             optedIn = enrollment.reporting,
-            reporting = enrollment.reporting && !unrecognized() && refusedCredential == null &&
+            reporting = enrollment.reporting && refusedCredential == null &&
                 (credential != null || enrollment.refusedToken == null),
             homeSaved = enrollment.home != null,
             phase = phase,

@@ -401,79 +401,11 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
-    fun aRunningProcessNoticesThroughThePeriodicRefreshThatHestiaTakesTheTokenAgain() = runTest {
-        val harness = harness()
-        harness.errorCode = "device_token_invalid"
-        harness.arm()
-        harness.coordinator.onPlace(AlarmPlace.Home)
-        harness.statuses.add(401)
-        assertTrue(harness.coordinator.refreshFromWorker(delivery = true))
-        assertEquals(AlarmRepair.PairAgain, harness.coordinator.ui.value.repair)
-        assertFalse(harness.coordinator.ui.value.reporting)
-
-        // A new place is kept, but its own delivery sends nothing.
-        harness.coordinator.onPlace(AlarmPlace.Away)
-        assertTrue(harness.coordinator.refreshFromWorker(delivery = true))
-        assertEquals(1, harness.requests.size)
-
-        harness.statuses.add(401)
-        assertTrue(harness.coordinator.refreshFromWorker())
-        assertEquals(2, harness.requests.size)
-        assertEquals(AlarmRepair.PairAgain, harness.coordinator.ui.value.repair)
-
-        assertTrue(harness.coordinator.refreshFromWorker())
-        assertEquals("""{"state":"away"}""", harness.bodies().last())
-        assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
-        assertTrue(harness.coordinator.ui.value.reporting)
-        assertNull(harness.store.read().unrecognizedToken)
-        assertTrue(harness.coordinator.refreshFromWorker(delivery = true))
-        assertEquals(4, harness.requests.size)
-    }
-
-    @Test
-    fun theUnrecognizedPromptSurvivesARestartUntilAReportIsAccepted() = runTest {
-        val store = MemoryAlarmEnrollmentStore()
-        val before = harness(store)
-        before.errorCode = "device_token_invalid"
-        before.arm()
-        before.coordinator.onPlace(AlarmPlace.Away)
-        before.statuses.add(401)
-        assertTrue(before.coordinator.refreshFromWorker())
-        val record = checkNotNull(decodeAlarmEnrollment(encodeAlarmEnrollment(store.read())))
-        assertEquals(store.read(), record)
-        assertFalse(encodeAlarmEnrollment(record).contains(credential.token))
-
-        // Opening the app tries the token again.
-        val after = harness(store)
-        after.errorCode = "device_token_invalid"
-        after.statuses.add(401)
-        after.coordinator.onAccess(true, credential, paired = true)
-        advanceUntilIdle()
-        assertEquals(1, after.requests.size)
-        assertEquals(AlarmRepair.PairAgain, after.coordinator.ui.value.repair)
-        assertFalse(after.coordinator.ui.value.reporting)
-
-        // Off and on again keeps the prompt.
-        after.coordinator.onToggle(false, fineGranted = true, backgroundGranted = true)
-        after.coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
-        assertEquals(AlarmRepair.PairAgain, after.coordinator.ui.value.repair)
-        after.coordinator.setHomeHere()
-        after.coordinator.onPlace(AlarmPlace.Away)
-
-        after.coordinator.onForeground()
-        advanceUntilIdle()
-        assertEquals(2, after.requests.size)
-        assertEquals(AlarmRepair.None, after.coordinator.ui.value.repair)
-        assertTrue(after.coordinator.ui.value.reporting)
-        assertNull(store.read().unrecognizedToken)
-    }
-
-    @Test
     fun aMarkerForAnotherTokenSaysNothingAboutItsReplacement() = runTest {
         val old = alarmAccountKey(origin, "hdt1.synthetic-old")
         val store = enrolledStore()
-        store.update { it.copy(refusedToken = old, unrecognizedToken = old) }
-        // Even where storage refuses to drop the markers.
+        store.update { it.copy(refusedToken = old) }
+        // Even where storage refuses to drop the marker.
         val stuck = harness(RefusingStore(store).apply { refuse = true })
         stuck.coordinator.onAccess(true, credential, paired = true, account = account)
         assertTrue(stuck.coordinator.ui.value.reporting)
@@ -483,7 +415,6 @@ class HestiaAlarmPresenceTest {
         harness.coordinator.onAccess(true, credential, paired = true, account = account)
         assertTrue(harness.coordinator.ui.value.reporting)
         assertNull(store.read().refusedToken)
-        assertNull(store.read().unrecognizedToken)
     }
 
     @Test
