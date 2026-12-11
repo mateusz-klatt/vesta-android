@@ -58,6 +58,7 @@ class HestiaAlarmNavigationTest {
     private var heldCapabilities: CompletableDeferred<Unit>? = null
     private var heldDelete: CompletableDeferred<Unit>? = null
     private var alarmStatusCode = 200
+    private var alarmModeCode = 200
     private val devicesReplies = ArrayDeque<HestiaResponse>()
     private var heldFcmDelete: CompletableDeferred<Unit>? = null
 
@@ -383,6 +384,146 @@ class HestiaAlarmNavigationTest {
     }
 
     @Test
+    fun aRefusedModeChangeSaysSoAndLosingControlDisablesTheControls() {
+        alarmModeCode = 403
+        openAlarm()
+        compose.onNodeWithText("Armed").performClick()
+        compose.onNode(hasText("Arm") and hasAnyAncestor(isDialog())).performClick()
+        awaitRequest { viewModel.alarm.ui.value?.failure == HestiaAlarmFailure.ModeRefused && !isChecking() }
+        compose.onNodeWithText("The server refused the change.").assertIsDisplayed()
+        compose.onNodeWithText("Acknowledge").assertIsDisplayed()
+
+        permissions = """["alarm.view","system.manage_users"]"""
+        compose.onNodeWithText("Armed").performClick()
+        compose.onNode(hasText("Arm") and hasAnyAncestor(isDialog())).performClick()
+        awaitRequest { viewModel.alarm.ui.value?.canControl == false }
+        compose.onNodeWithText("The server refused the change.").assertIsDisplayed()
+        compose.onNodeWithText("The alarm is not armed").assertIsDisplayed()
+        compose.onNodeWithText("Armed").assertIsNotEnabled()
+        compose.onNodeWithText("Acknowledge").assertDoesNotExist()
+        compose.runOnIdle { assertNull(viewModel.ui.value.message) }
+    }
+
+    @Test
+    fun lostAlarmAccessClosesTheScreenAndHomeSaysWhy() {
+        alarmModeCode = 403
+        openAlarm()
+        permissions = """["ioc.view"]"""
+        compose.onNodeWithText("Armed").performClick()
+        compose.onNode(hasText("Arm") and hasAnyAncestor(isDialog())).performClick()
+        awaitRequest { viewModel.alarm.ui.value == null }
+        compose.onNodeWithText(NoPermission).assertIsDisplayed()
+        compose.onNodeWithText("Rooms").assertIsDisplayed()
+
+        // A foreground check that repeats the answer keeps the explanation.
+        compose.runOnIdle {
+            viewModel.onAppForeground()
+            viewModel.openDevicePairing()
+        }
+        awaitRequest { !isChecking() }
+        compose.onNodeWithText(NoPermission).assertIsDisplayed()
+
+        // A check that confirms the access is back takes it away.
+        permissions = """["alarm.view","system.manage_users"]"""
+        compose.runOnIdle { viewModel.openDevicePairing() }
+        awaitAction("Alarm")
+        compose.onNodeWithText(NoPermission).assertDoesNotExist()
+    }
+
+    @Test
+    fun aRefusedSessionStillHidesTheAlarmWhenTheCheckFails() {
+        alarmModeCode = 401
+        openAlarm()
+        capabilitiesStatus = 500
+        compose.onNodeWithText("Armed").performClick()
+        compose.onNode(hasText("Arm") and hasAnyAncestor(isDialog())).performClick()
+        awaitRequest { viewModel.alarm.ui.value == null && !isChecking() }
+        compose.onNodeWithText("Rooms").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Alarm").assertDoesNotExist()
+    }
+
+    @Test
+    fun aCheckFromBeforeARefusalCannotBringTheAlarmBack() {
+        openAlarm()
+        val held = CompletableDeferred<Unit>()
+        heldCapabilities = held
+        alarmStatusCode = 403
+        var checks = capabilityChecks()
+        compose.runOnIdle { viewModel.alarm.refresh() }
+        awaitRequest { capabilityChecks() > checks }
+        compose.onNodeWithText(NoPermission).assertIsDisplayed()
+        compose.onNodeWithText("Mode").assertDoesNotExist()
+        compose.onNodeWithText("Presence devices").assertDoesNotExist()
+
+        // Refused twice more while that check, which still saw the grant, is held: it is neither cancelled nor repeated.
+        val second = CompletableDeferred<Unit>()
+        heldCapabilities = second
+        permissions = """["ioc.view"]"""
+        checks = capabilityChecks()
+        compose.runOnIdle {
+            repeat(2) {
+                checkNotNull(viewModel.devicePairing).onAlarmRefused()
+                checkNotNull(viewModel.devicePairing).recheckAlarm()
+            }
+        }
+        repeat(5) { settle() }
+        assertEquals(checks, capabilityChecks())
+        alarmStatusCode = 200
+        held.complete(Unit)
+        awaitRequest { capabilityChecks() == checks + 1 }
+        repeat(5) { settle() }
+        compose.onNodeWithText(NoPermission).assertIsDisplayed()
+        compose.onNodeWithText("Mode").assertDoesNotExist()
+
+        second.complete(Unit)
+        awaitRequest { viewModel.alarm.ui.value == null }
+        compose.onNodeWithText(NoPermission).assertIsDisplayed()
+        compose.onNodeWithText("Rooms").assertIsDisplayed()
+    }
+
+    @Test
+    fun aFailedCheckAfterARefusalKeepsTheScreenOpenUntilOneSucceeds() {
+        openAlarm()
+        alarmStatusCode = 403
+        capabilitiesStatus = 500
+        val checks = capabilityChecks()
+        compose.runOnIdle { viewModel.alarm.refresh() }
+        awaitRequest { capabilityChecks() > checks && !isChecking() }
+        compose.onNodeWithText(NoPermission).assertIsDisplayed()
+        compose.onNodeWithText("Mode").assertDoesNotExist()
+
+        alarmStatusCode = 200
+        capabilitiesStatus = 200
+        compose.onNodeWithText("Try again").performClick()
+        awaitRequest { viewModel.alarm.ui.value?.status != null }
+        compose.onNodeWithText("The alarm is not armed").assertIsDisplayed()
+        compose.onNodeWithText("Presence devices").assertIsDisplayed()
+        compose.onNodeWithText(NoPermission).assertDoesNotExist()
+    }
+
+    @Test
+    fun aRefusedCapabilityCheckClosesTheAlarmAndHomeSaysWhy() {
+        alarmModeCode = 403
+        openAlarm()
+        capabilitiesStatus = 403
+        compose.onNodeWithText("Armed").performClick()
+        compose.onNode(hasText("Arm") and hasAnyAncestor(isDialog())).performClick()
+        awaitRequest { viewModel.alarm.ui.value == null }
+        compose.onNodeWithText(NoPermission).assertIsDisplayed()
+    }
+
+    private fun openAlarm() {
+        showHome()
+        awaitAction("Alarm")
+        compose.onNodeWithContentDescription("Alarm").performClick()
+        awaitText("The alarm is not armed")
+    }
+
+    private fun isChecking() = checkNotNull(viewModel.devicePairing).state.value.isChecking
+
+    private fun capabilityChecks() = requests.count { it.path == "/api/me/capabilities" }
+
+    @Test
     fun aRefusedSessionOnThePresenceDevicesExpiresTheLoginAndKeepsTheDeviceToken() {
         devicesReplies += HestiaResponse(401)
         showHome(BudgetToken)
@@ -498,6 +639,8 @@ class HestiaAlarmNavigationTest {
 
     private suspend fun reply(request: HestiaRequest): HestiaResponse {
         requests += request
+        // A held answer is the one from when it was asked for.
+        val granted = permissions
         if (request.path == "/api/me/capabilities") heldCapabilities?.await()
         if (request.path == HestiaAlarmPushTokenPath && request.method == "DELETE") heldDelete?.await()
         return when (request.path) {
@@ -511,7 +654,7 @@ class HestiaAlarmNavigationTest {
             )
             "/api/me/capabilities" -> HestiaResponse(
                 capabilitiesStatus,
-                """{"user":"$Actor","installation_permissions":$permissions,
+                """{"user":"$Actor","installation_permissions":$granted,
                   "own_budget":$ownBudget,
                   "delegated_receipts":null}""",
             )
@@ -521,7 +664,7 @@ class HestiaAlarmNavigationTest {
                 "last_event":null}""")
             HestiaAlarmEventsPath -> HestiaResponse(200, """{"events":[$Fired],"next_cursor":null}""")
             HestiaAlarmAckPath -> HestiaResponse(200, """{"ok":true,"event":$Acked}""")
-            HestiaAlarmModePath -> HestiaResponse(200, """{"ok":true,"mode":"armed","effective_armed":true,"household":"occupied"}""")
+            HestiaAlarmModePath -> HestiaResponse(alarmModeCode, """{"ok":true,"mode":"armed","effective_armed":true,"household":"occupied"}""")
             HestiaAlarmDevicesPath -> devicesReplies.removeFirst()
             HestiaAlarmDevicesUnenrollPath -> HestiaResponse(
                 200, """{"ok":true,"device_id":"view-slot","username":"$Actor","effective_armed":true}""",
@@ -561,6 +704,7 @@ class HestiaAlarmNavigationTest {
 
     private companion object {
         const val Actor = "fixture-manager"
+        const val NoPermission = "You don’t have permission to use this feature."
         const val Session = "fixture-session"
         const val RejectedSession = "fixture-rejected-session"
         const val Fired = """{"id":"e1","node":1,"kind":"door","occurred_at":1700000000,"state":"fired","acked_by":null,"acked_at":null}"""

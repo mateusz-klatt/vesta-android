@@ -38,6 +38,7 @@
     <string name="hestia_alarm_ack_failed">Ngjarja nuk u konfirmua. Provo përsëri.</string>
     <string name="hestia_alarm_rate_limited">Shumë ndryshime. Prit pak dhe provo përsëri.</string>
     <string name="hestia_alarm_unavailable">Alarmi nuk ofrohet në këtë server.</string>
+    <string name="hestia_alarm_refused">Serveri e refuzoi ndryshimin.</string>
     <string name="hestia_alarm_retry">Provo përsëri</string>
     <string name="hestia_alarm_notifications">Njoftimet e alarmit</string>
     <string name="hestia_alarm_notifications_denied">Për të marrë njoftimet e alarmit, lejo njoftimet për Vesta te Cilësimet e Android.</string>

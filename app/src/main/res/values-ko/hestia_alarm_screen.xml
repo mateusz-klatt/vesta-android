@@ -38,6 +38,7 @@
     <string name="hestia_alarm_ack_failed">이벤트를 확인 처리할 수 없습니다. 다시 시도하세요.</string>
     <string name="hestia_alarm_rate_limited">변경이 너무 많습니다. 잠시 후 다시 시도하세요.</string>
     <string name="hestia_alarm_unavailable">이 서버에서는 경보를 사용할 수 없습니다.</string>
+    <string name="hestia_alarm_refused">서버가 변경을 거부했습니다.</string>
     <string name="hestia_alarm_retry">다시 시도</string>
     <string name="hestia_alarm_notifications">경보 알림</string>
     <string name="hestia_alarm_notifications_denied">알림을 받으려면 Android 설정에서 Vesta의 알림을 허용하세요.</string>

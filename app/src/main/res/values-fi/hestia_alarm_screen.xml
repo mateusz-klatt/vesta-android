@@ -38,6 +38,7 @@
     <string name="hestia_alarm_ack_failed">Tapahtumaa ei voitu kuitata. Yritä uudelleen.</string>
     <string name="hestia_alarm_rate_limited">Liian monta muutosta. Odota hetki ja yritä uudelleen.</string>
     <string name="hestia_alarm_unavailable">Hälytys ei ole käytettävissä tällä palvelimella.</string>
+    <string name="hestia_alarm_refused">Palvelin hylkäsi muutoksen.</string>
     <string name="hestia_alarm_retry">Yritä uudelleen</string>
     <string name="hestia_alarm_notifications">Hälytysilmoitukset</string>
     <string name="hestia_alarm_notifications_denied">Jotta saat hälytysilmoituksia, salli Vestan ilmoitukset Androidin asetuksissa.</string>

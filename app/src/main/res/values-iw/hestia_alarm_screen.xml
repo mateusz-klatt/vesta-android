@@ -38,6 +38,7 @@
     <string name="hestia_alarm_ack_failed">לא ניתן היה לאשר את האירוע. נסו שוב.</string>
     <string name="hestia_alarm_rate_limited">יותר מדי שינויים. המתינו רגע ונסו שוב.</string>
     <string name="hestia_alarm_unavailable">האזעקה אינה זמינה בשרת הזה.</string>
+    <string name="hestia_alarm_refused">השרת דחה את השינוי.</string>
     <string name="hestia_alarm_retry">לנסות שוב</string>
     <string name="hestia_alarm_notifications">התראות אזעקה</string>
     <string name="hestia_alarm_notifications_denied">כדי לקבל הודעות התראה, יש לאפשר התראות עבור Vesta בהגדרות Android.</string>

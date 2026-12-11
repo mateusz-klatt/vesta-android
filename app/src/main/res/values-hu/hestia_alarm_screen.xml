@@ -38,6 +38,7 @@
     <string name="hestia_alarm_ack_failed">Nem sikerült nyugtázni az eseményt. Próbáld újra.</string>
     <string name="hestia_alarm_rate_limited">Túl sok módosítás. Várj egy kicsit, és próbáld újra.</string>
     <string name="hestia_alarm_unavailable">A riasztó ezen a szerveren nem érhető el.</string>
+    <string name="hestia_alarm_refused">A szerver elutasította a módosítást.</string>
     <string name="hestia_alarm_retry">Próbáld újra</string>
     <string name="hestia_alarm_notifications">Riasztási értesítések</string>
     <string name="hestia_alarm_notifications_denied">A riasztási értesítésekhez engedélyezd a Vesta értesítéseit az Android beállításaiban.</string>

@@ -38,6 +38,7 @@
     <string name="hestia_alarm_ack_failed">Nepavyko patvirtinti įvykio. Bandykite dar kartą.</string>
     <string name="hestia_alarm_rate_limited">Per daug pakeitimų. Šiek tiek palaukite ir bandykite dar kartą.</string>
     <string name="hestia_alarm_unavailable">Šiame serveryje signalizacija nepasiekiama.</string>
+    <string name="hestia_alarm_refused">Serveris atmetė pakeitimą.</string>
     <string name="hestia_alarm_retry">Bandyti dar kartą</string>
     <string name="hestia_alarm_notifications">Signalizacijos pranešimai</string>
     <string name="hestia_alarm_notifications_denied">Kad gautumėte signalo pranešimus, leiskite Vesta pranešimus Android nustatymuose.</string>

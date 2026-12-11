@@ -174,7 +174,27 @@ internal class HestiaConnectionViewModel(
             val confirmed: () -> Unit = { if (bearer != null) alarmPresence?.onReportingWithdrawn(bearer) }
             confirmed
         },
+        onAccessLost = ::explainLostAlarm,
+        checks = devicePairing,
     )
+    private var explainsLostAlarm = false
+
+    /** The alarm screen does not just disappear when hestia takes its access away: Home says why. */
+    private fun explainLostAlarm() {
+        val access = devicePairing?.state?.value ?: return
+        val refused = access.alarmKnown && !access.canViewAlarm ||
+            access.denial == HestiaDevicePairingDenial.Forbidden || access.requiresUpdate
+        if (refused && state.value.page is HestiaConnectionPage.Home) {
+            explainsLostAlarm = true
+            state.value = state.value.copy(message = R.string.hestia_control_forbidden)
+        }
+    }
+
+    private fun clearLostAlarm() {
+        if (!explainsLostAlarm) return
+        explainsLostAlarm = false
+        if (state.value.message == R.string.hestia_control_forbidden) state.value = state.value.copy(message = null)
+    }
 
     /** A notification tap asked for the alarm screen; it opens once the session's access allows it. */
     private var pendingAlarmScreen = false
@@ -186,6 +206,7 @@ internal class HestiaConnectionViewModel(
                 pairing.state.collect { snapshot ->
                     alarmPush?.onAccess(pairing.boundSession(), snapshot.canViewAlarm, snapshot.alarmKnown)
                     alarm.bind()
+                    if (snapshot.canViewAlarm) clearLostAlarm()
                     if (pendingAlarmScreen && pairing.alarmAccess() != null) {
                         pendingAlarmScreen = false
                         alarm.open()

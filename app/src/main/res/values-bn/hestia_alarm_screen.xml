@@ -38,6 +38,7 @@
     <string name="hestia_alarm_ack_failed">ঘটনাটি স্বীকার করা যায়নি। আবার চেষ্টা করুন।</string>
     <string name="hestia_alarm_rate_limited">অনেক বেশি পরিবর্তন। একটু অপেক্ষা করে আবার চেষ্টা করুন।</string>
     <string name="hestia_alarm_unavailable">এই সার্ভারে অ্যালার্ম উপলভ্য নয়।</string>
+    <string name="hestia_alarm_refused">সার্ভার পরিবর্তনটি প্রত্যাখ্যান করেছে।</string>
     <string name="hestia_alarm_retry">আবার চেষ্টা করুন</string>
     <string name="hestia_alarm_notifications">অ্যালার্ম বিজ্ঞপ্তি</string>
     <string name="hestia_alarm_notifications_denied">অ্যালার্ম বিজ্ঞপ্তি পেতে Android সেটিংসে Vesta-র জন্য বিজ্ঞপ্তি অনুমতি দিন।</string>
