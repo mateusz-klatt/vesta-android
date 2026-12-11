@@ -296,10 +296,20 @@ internal class AlarmPresenceCoordinator(
      */
     private var clearPending = clearGate.pending
 
-    private fun currentEnrollment(): AlarmEnrollment = if (clearPending) AlarmEnrollment() else store.read()
+    private fun currentEnrollment(): AlarmEnrollment = if (clearPending) pairingPart(store.read()) else store.read()
+
+    /**
+     * What a clear still owed keeps: the state of the pairing, not the home or the intent. A replacement whose outcome
+     * is unknown, or an unpair in progress, outlives an opt-out whose write failed.
+     */
+    private fun pairingPart(stored: AlarmEnrollment) = AlarmEnrollment(
+        replacedToken = stored.replacedToken.takeIf { stored.enrollUnsettled },
+        enrollUnsettled = stored.enrollUnsettled,
+        unpairing = stored.unpairing,
+    )
 
     private fun updateEnrollment(block: (AlarmEnrollment) -> AlarmEnrollment): Boolean {
-        val committed = store.update { block(if (clearPending) AlarmEnrollment() else it) }
+        val committed = store.update { block(if (clearPending) pairingPart(it) else it) }
         // While the next process might still find the clear owed, and so discard this update, it does not count as saved.
         if (committed && clearPending) clearPending = !clearGate.record(false)
         return committed && !clearPending
@@ -553,7 +563,15 @@ internal class AlarmPresenceCoordinator(
                 enrollment
             }
         }
-        // An uncommitted write leaves the older place stored; sending now would report that one instead.
+        val valid = enrollment.reporting && enrollment.home != null &&
+            (geofenceIds == null || (enrollment.homeId != null && enrollment.homeId in geofenceIds))
+        if (!committed && valid) {
+            // The older place is still stored, and is no longer where the person is: it is dropped, or at least never
+            // sent, and a new fence observes again.
+            invalidateFence()
+            reconcile()
+            return false
+        }
         if (!recorded || !committed) return false
         observedFence = currentEnrollment().homeId
         supersedeReport()

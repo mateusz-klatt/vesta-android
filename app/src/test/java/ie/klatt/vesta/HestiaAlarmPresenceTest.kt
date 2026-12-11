@@ -1525,6 +1525,50 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
+    fun aTransitionThatCannotBeStoredStopsTheOlderPlaceFromBeingSent() = runTest {
+        val store = RefusingStore(enrolledStore())
+        val harness = harness(store)
+        harness.coordinator.onAccess(true, credential, paired = true, account = account)
+        harness.coordinator.onTransition(AlarmPlace.Away, listOf("synthetic-home"))
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(1, harness.requests.size)
+        val fences = harness.geofence.replacements
+        // The person comes home, and the ENTER cannot be stored.
+        store.refuse = true
+        harness.coordinator.onTransition(AlarmPlace.Home, listOf("synthetic-home"))
+        harness.coordinator.onForeground()
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(1, harness.requests.size)
+        // Once storage works again, a new fence observes the place.
+        store.refuse = false
+        harness.coordinator.onAccess(true, credential, paired = true, account = account)
+        assertTrue(harness.geofence.replacements > fences)
+        assertNull(store.read().lastPlace)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(1, harness.requests.size)
+    }
+
+    @Test
+    fun anOptOutWhoseWriteFailedKeepsAnUnknownReplacementUnsettled() = runTest {
+        val store = RefusingStore(enrolledStore())
+        val harness = harness(store)
+        val begun = mutableListOf<Boolean>()
+        harness.coordinator.enrollPresence = { begin -> begun += (begin.allows(credential) && begin.commit(credential)); AlarmEnrollOutcome.Unknown }
+        harness.coordinator.onAccess(true, null, paired = true, account = account)
+        assertEquals(listOf(true), begun)
+        store.refuse = true
+        harness.coordinator.onToggle(false, fineGranted = true, backgroundGranted = true)
+        store.refuse = false
+        harness.coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+        harness.coordinator.setHomeHere()
+        advanceUntilIdle()
+        assertEquals(home, store.read().home)
+        harness.coordinator.onAccess(true, null, paired = true, account = account)
+        assertTrue(begun.drop(1).none { it })
+        assertTrue(store.read().enrollUnsettled)
+    }
+
+    @Test
     fun aRequestToEnrollOutlivesTheProcessUntilAReplacementIsSent() = runTest {
         val store = enrolledStore()
         val gate = mutableListOf<AlarmEnrollmentGate>()
