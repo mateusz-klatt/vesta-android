@@ -57,6 +57,7 @@ class HestiaAlarmNavigationTest {
     private var capabilitiesStatus = 200
     private var heldCapabilities: CompletableDeferred<Unit>? = null
     private var heldDelete: CompletableDeferred<Unit>? = null
+    private var alarmStatusCode = 200
     private val devicesReplies = ArrayDeque<HestiaResponse>()
     private var heldFcmDelete: CompletableDeferred<Unit>? = null
 
@@ -339,6 +340,7 @@ class HestiaAlarmNavigationTest {
         compose.runOnIdle {
             assertEquals(1, requests.count { it.path == HestiaAlarmDevicesUnenrollPath })
             assertEquals(AlarmRepair.PairAgain, presence.ui.value.repair)
+            assertFalse(presence.ui.value.reporting)
             assertTrue(presence.reportingIntent)
         }
         compose.onNodeWithText("Done").performClick()
@@ -365,6 +367,37 @@ class HestiaAlarmNavigationTest {
         compose.onNodeWithText("Try again").assertDoesNotExist()
         compose.onNodeWithText("Done").performClick()
         awaitText("The alarm is not armed")
+    }
+
+    @Test
+    fun aFailedAlarmReadStillLeadsToThePresenceDevices() {
+        alarmStatusCode = 503
+        devicesReplies += HestiaResponse(200, """{"devices":[$Tablet]}""")
+        showHome()
+        awaitAction("Alarm")
+        compose.onNodeWithContentDescription("Alarm").performClick()
+        awaitText("Presence devices")
+        compose.onNodeWithText("Try again").assertIsDisplayed()
+        compose.onNodeWithText("Presence devices").performClick()
+        awaitText("Synthetic Tablet")
+    }
+
+    @Test
+    fun aRefusedSessionOnThePresenceDevicesExpiresTheLoginAndKeepsTheDeviceToken() {
+        devicesReplies += HestiaResponse(401)
+        showHome(BudgetToken)
+        awaitAction("Alarm")
+        awaitRequest { viewModel.devicePairing?.hasPairedDevice() == true }
+        compose.onNodeWithContentDescription("Alarm").performClick()
+        awaitText("Presence devices")
+        compose.onNodeWithText("Presence devices").performClick()
+        awaitRequest { viewModel.ui.value.page is HestiaConnectionPage.SignIn }
+        compose.runOnIdle {
+            assertTrue(requests.none { it.path == "/api/budget/receipts/device-token/revoke" || it.path == "/api/logout" })
+        }
+        // The device token outlives the session.
+        compose.runOnIdle { viewModel.signIn(Actor, "synthetic-password") }
+        awaitRequest { viewModel.devicePairing?.hasPairedDevice() == true }
     }
 
     private fun presenceCoordinator(store: AlarmEnrollmentStore = MemoryAlarmEnrollmentStore()) = AlarmPresenceCoordinator(
@@ -483,7 +516,7 @@ class HestiaAlarmNavigationTest {
                   "delegated_receipts":null}""",
             )
             "/api/budget/receipts/device-token/revoke" -> HestiaResponse(200, """{"ok":true}""")
-            HestiaAlarmStatusPath -> HestiaResponse(200, """{"mode":"auto","mode_set_by":null,"mode_set_at":1,
+            HestiaAlarmStatusPath -> HestiaResponse(alarmStatusCode, """{"mode":"auto","mode_set_by":null,"mode_set_at":1,
                 "effective_armed":false,"household":"occupied","members":[{"username":"$Actor","presence":"home"}],
                 "last_event":null}""")
             HestiaAlarmEventsPath -> HestiaResponse(200, """{"events":[$Fired],"next_cursor":null}""")

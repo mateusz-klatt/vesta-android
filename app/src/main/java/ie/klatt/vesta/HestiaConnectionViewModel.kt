@@ -157,7 +157,7 @@ internal class HestiaConnectionViewModel(
     private val pairingScreen = MutableStateFlow(false)
     /** Whether the full-screen "Pair device" flow is open for the current Home session. */
     val devicePairingScreen = pairingScreen.asStateFlow()
-    val calendar = HestiaCalendarStore(requests, api.calendar, onUnauthorized = ::expireCalendarSession)
+    val calendar = HestiaCalendarStore(requests, api.calendar, onUnauthorized = ::expireSession)
     val devicePairing = pairingFactory?.invoke(requests, api.deviceExchange)
 
     val alarm = HestiaAlarmStore(
@@ -166,6 +166,7 @@ internal class HestiaConnectionViewModel(
         currentAccess = { devicePairing?.alarmAccess() },
         events = api.alarmEvents,
         onDenied = { devicePairing?.refresh() },
+        onSessionExpired = { expireSession(it.origin, it) },
         // This phone may remove itself. Removed elsewhere, it learns that from its next report.
         onDeviceRemoved = { if (devicePairing?.isPairedDevice(it) == true) alarmPresence?.onReportingWithdrawn() },
     )
@@ -1210,7 +1211,7 @@ internal class HestiaConnectionViewModel(
         if (previous != null) requests.launch { forgetInstallation(previous) }
     }
 
-    private fun expireCalendarSession(origin: HestiaOrigin, candidate: HestiaSession?) {
+    private fun expireSession(origin: HestiaOrigin, candidate: HestiaSession?) {
         val page = state.value.page as? HestiaConnectionPage.Home ?: return
         if (page.origin == origin && session === candidate) {
             clearHomeAccess(origin, HestiaFailure(HestiaFailureKind.Unauthorized))

@@ -114,7 +114,8 @@ internal class HttpsHestiaTransport(
         // A logout's outcome is its status alone: its body is never read, so a 2xx that cannot be decoded is still done.
         val discardBody = request.method == "POST" && request.path == HestiaLogoutPath
         val capturedErrors = when {
-            captureDenial || capturePresenceDenial -> DeviceRevocationErrors
+            captureDenial -> DeviceRevocationErrors
+            capturePresenceDenial -> PresenceErrors
             captureExchangeError -> DeviceExchangeErrors
             captureReceiptReadError -> ReceiptReadErrors
             captureReceiptDeleteError -> ReceiptDeleteErrors + HttpURLConnection.HTTP_UNAUTHORIZED
@@ -242,6 +243,7 @@ internal class HttpsHestiaTransport(
             BudgetTransactionsPath,
         )
         private const val MaxJsonErrorBytes = HestiaDeviceRevocationDenialMaxBytes
+        private val PresenceErrors = setOf(HttpURLConnection.HTTP_UNAUTHORIZED, HttpURLConnection.HTTP_FORBIDDEN)
         private val DeviceRevocationErrors = setOf(HttpURLConnection.HTTP_UNAUTHORIZED)
         private val DeviceExchangeErrors = setOf(HttpURLConnection.HTTP_CONFLICT)
         private val ReceiptReadErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_NOT_FOUND)

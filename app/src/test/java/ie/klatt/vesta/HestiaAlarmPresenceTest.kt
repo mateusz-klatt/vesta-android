@@ -287,8 +287,9 @@ class HestiaAlarmPresenceTest {
     @Test
     fun aTokenHestiaRefusesAsksToPairAgainUntilAnotherReplacesIt() = runTest {
         val rotated = AlarmReporterCredential(origin, "hdt1.synthetic-rotated", account)
-        for (status in listOf(401, 403)) {
+        for ((status, code) in listOf(401 to "device_token_revoked", 403 to "budget_forbidden")) {
             val harness = harness()
+            harness.errorCode = code
             harness.arm()
             harness.coordinator.onPlace(AlarmPlace.Away)
             harness.statuses.add(status)
@@ -314,6 +315,7 @@ class HestiaAlarmPresenceTest {
     fun aRefusedStoredTokenIsNotTriedAgainInTheBackground() = runTest {
         var stored = credential
         val harness = harness(enrolledStore(AlarmPlace.Away), headless = { stored })
+        harness.errorCode = "alarm_device_forbidden"
         harness.statuses.add(403)
         assertTrue(harness.coordinator.refreshFromWorker())
         assertTrue(harness.coordinator.refreshFromWorker())
@@ -335,6 +337,60 @@ class HestiaAlarmPresenceTest {
         assertTrue(harness.coordinator.refreshFromWorker())
         harness.coordinator.onForeground()
         assertTrue(harness.requests.isEmpty())
+    }
+
+    @Test
+    fun aBareRefusalDoesNotStopTheNextReport() = runTest {
+        val harness = harness()
+        harness.arm()
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        harness.statuses.add(403)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
+        assertTrue(harness.coordinator.ui.value.reporting)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(2, harness.requests.size)
+    }
+
+    @Test
+    fun aWithdrawnEnrollmentSurvivesARestartUntilANewTokenReplacesIt() = runTest {
+        val store = MemoryAlarmEnrollmentStore()
+        val before = harness(store)
+        before.arm()
+        before.coordinator.onPlace(AlarmPlace.Away)
+        before.coordinator.onReportingWithdrawn()
+        assertFalse(before.coordinator.ui.value.reporting)
+        assertTrue(before.coordinator.reportingIntent)
+        val record = checkNotNull(decodeAlarmEnrollment(encodeAlarmEnrollment(store.read())))
+        assertEquals(store.read(), record)
+        assertFalse(encodeAlarmEnrollment(record).contains(credential.token))
+
+        val after = harness(store)
+        after.coordinator.onAccess(true, credential, paired = true)
+        assertFalse(after.coordinator.ui.value.reporting)
+        assertEquals(AlarmRepair.PairAgain, after.coordinator.ui.value.repair)
+        assertTrue(after.coordinator.refreshFromWorker())
+        assertTrue(after.requests.isEmpty())
+
+        // Off and on again does not bring hestia's permission back.
+        after.coordinator.onToggle(false, fineGranted = true, backgroundGranted = true)
+        after.coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+        assertFalse(after.coordinator.ui.value.reporting)
+        val later = harness(store)
+        later.coordinator.onAccess(true, credential, paired = true)
+        assertFalse(later.coordinator.ui.value.reporting)
+
+        // Unpairing drops the refused token with the marker; the fresh pairing reports again.
+        val rotated = AlarmReporterCredential(origin, "hdt1.synthetic-rotated", account)
+        later.coordinator.onAccess(true, rotated, paired = true)
+        assertTrue(later.coordinator.ui.value.reporting)
+        assertEquals(AlarmRepair.None, later.coordinator.ui.value.repair)
+        assertNull(store.read().refusedToken)
+        later.coordinator.onReportingWithdrawn()
+        later.coordinator.onUnpaired()
+        assertTrue(later.coordinator.ui.value.reporting)
+        assertEquals(AlarmRepair.Pair, later.coordinator.ui.value.repair)
+        assertNull(store.read().refusedToken)
     }
 
     @Test
@@ -1085,6 +1141,7 @@ class HestiaAlarmPresenceTest {
     ) {
         val requests = mutableListOf<HestiaRequest>()
         val statuses = ArrayDeque<Int>()
+        var errorCode: String? = null
         val geofence = FakeGeofence()
         val scheduler = FakeScheduler()
         val coordinator = AlarmPresenceCoordinator(
@@ -1098,7 +1155,8 @@ class HestiaAlarmPresenceTest {
                 val state = Json.parseToJsonElement(checkNotNull(request.body)).let { (it as kotlinx.serialization.json.JsonObject)["state"] }
                 HestiaResponse(
                     status,
-                    """{"ok":true,"device_id":"synthetic","state":${state},"reported_at":1,"effective_armed":false}""",
+                    errorCode?.takeIf { status != 200 }?.let { """{"ok":false,"error":"$it"}""" }
+                        ?: """{"ok":true,"device_id":"synthetic","state":${state},"reported_at":1,"effective_armed":false}""",
                 )
             }),
             scope = scope,

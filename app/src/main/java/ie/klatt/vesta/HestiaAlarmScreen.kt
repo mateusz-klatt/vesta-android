@@ -112,6 +112,7 @@ internal fun HestiaAlarmScreen(state: HestiaAlarmUi, actions: HestiaAlarmActions
                         if (failure != HestiaAlarmFailure.Unavailable) {
                             OutlinedButton(onClick = actions.onRefresh) { Text(stringResource(R.string.hestia_alarm_retry)) }
                         }
+                        if (state.canControl) AlarmDevicesLink(actions.onOpenDevices)
                     }
                 }
             } else {
@@ -120,14 +121,7 @@ internal fun HestiaAlarmScreen(state: HestiaAlarmUi, actions: HestiaAlarmActions
                     item { AlarmStatusSection(status) }
                     item { AlarmModeSection(state, actions.onRequestMode) }
                     if (status.members.isNotEmpty()) item { AlarmMembersSection(status.members) }
-                    if (state.canControl) {
-                        item {
-                            ListItem(
-                                headlineContent = { Text(stringResource(R.string.hestia_alarm_devices_title)) },
-                                modifier = Modifier.clickable(role = Role.Button, onClick = actions.onOpenDevices),
-                            )
-                        }
-                    }
+                    if (state.canControl) item { AlarmDevicesLink(actions.onOpenDevices) }
                     item { AlarmHeading(R.string.hestia_alarm_events_heading) }
                     if (state.events.isEmpty()) {
                         item { Text(stringResource(R.string.hestia_alarm_events_empty), Modifier.padding(horizontal = 16.dp)) }
@@ -358,4 +352,11 @@ internal fun AlarmEventState.label(): Int = when (this) {
     AlarmEventState.Fired -> R.string.hestia_alarm_event_fired
     AlarmEventState.Cancelled -> R.string.hestia_alarm_event_cancelled
     AlarmEventState.Unknown -> R.string.hestia_alarm_event_unknown
+}
+
+@Composable
+private fun AlarmDevicesLink(onOpen: () -> Unit) {
+    ListItem(
+        modifier = Modifier.clickable(role = Role.Button, onClick = onOpen),
+    ) { Text(stringResource(R.string.hestia_alarm_devices_title)) }
 }

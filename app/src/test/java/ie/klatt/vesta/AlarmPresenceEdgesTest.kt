@@ -117,13 +117,28 @@ class AlarmPresenceEdgesTest {
         val outcomes = mapOf(
             200 to AlarmReportResult.Rejected,
             400 to AlarmReportResult.Rejected,
-            401 to AlarmReportResult.Refused,
-            403 to AlarmReportResult.Refused,
+            401 to AlarmReportResult.Rejected,
+            403 to AlarmReportResult.Rejected,
             410 to AlarmReportResult.Unavailable,
             429 to AlarmReportResult.Retry,
         )
         outcomes.forEach { (status, expected) ->
             val api = HestiaAlarmPresenceApi(HestiaTransport { HestiaResponse(status, """{"ok":true}""") })
+            assertEquals(expected, api.report(credential, AlarmPlace.Away) { true })
+        }
+        // Only hestia's own codes say that it takes no more reports from this token.
+        val refusals = listOf(
+            Triple(401, "device_token_revoked", AlarmReportResult.Refused),
+            Triple(401, "device_token_invalid", AlarmReportResult.Rejected),
+            Triple(401, "budget_forbidden", AlarmReportResult.Rejected),
+            Triple(401, "device_token_expired", AlarmReportResult.DeviceExpired),
+            Triple(403, "budget_forbidden", AlarmReportResult.Refused),
+            Triple(403, "auth_forbidden", AlarmReportResult.Refused),
+            Triple(403, "alarm_device_forbidden", AlarmReportResult.Refused),
+            Triple(403, "proxy_denied", AlarmReportResult.Rejected),
+        )
+        refusals.forEach { (status, code, expected) ->
+            val api = HestiaAlarmPresenceApi(HestiaTransport { HestiaResponse(status, """{"ok":false,"error":"$code"}""") })
             assertEquals(expected, api.report(credential, AlarmPlace.Away) { true })
         }
         val down = HestiaAlarmPresenceApi(HestiaTransport { throw HestiaFailure(HestiaFailureKind.Network) })

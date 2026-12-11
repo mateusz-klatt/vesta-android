@@ -149,7 +149,6 @@ private fun DevicesNotice(@StringRes message: Int, color: Color, modifier: Modif
 @Composable
 private fun AlarmDeviceRow(device: AlarmDevice, lastSeen: String?, canRemove: Boolean, onRemove: () -> Unit) {
     ListItem(
-        headlineContent = { Text(device.title) },
         supportingContent = {
             Column {
                 if (device.owner.isNotEmpty()) Text(device.owner)
@@ -165,7 +164,7 @@ private fun AlarmDeviceRow(device: AlarmDevice, lastSeen: String?, canRemove: Bo
                 Text(stringResource(R.string.hestia_alarm_devices_remove))
             }
         },
-    )
+    ) { Text(device.title) }
 }
 
 @StringRes

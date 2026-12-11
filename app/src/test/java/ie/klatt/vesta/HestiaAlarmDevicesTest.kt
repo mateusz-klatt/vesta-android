@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -30,6 +31,7 @@ class HestiaAlarmDevicesTest {
         val sent = mutableListOf<HestiaRequest>()
         var access: HestiaAlarmAccess? = HestiaAlarmAccess(session, true)
         var denied = 0
+        val expired = mutableListOf<HestiaSession>()
         val removedIds = mutableListOf<String>()
         val removed: Int get() = removedIds.size
 
@@ -50,6 +52,7 @@ class HestiaAlarmDevicesTest {
             currentAccess = { access },
             events = HestiaAlarmEventSource { _, _ -> flow { awaitCancellation() } },
             onDenied = { denied++ },
+            onSessionExpired = { expired += it },
             onDeviceRemoved = { removedIds += it },
         )
         val store: HestiaAlarmDevicesStore get() = alarm.devices
@@ -289,7 +292,7 @@ class HestiaAlarmDevicesTest {
         fixture.replies[HestiaAlarmDevicesUnenrollPath] = { HestiaResponse(403, """{"ok":false,"error":"auth_forbidden"}""") }
         fixture.confirm("d1")
         runCurrent()
-        assertEquals(HestiaAlarmDevicesFailure.Forbidden, fixture.ui.failure)
+        assertEquals(HestiaAlarmDevicesUi(failure = HestiaAlarmDevicesFailure.Forbidden), fixture.ui)
         assertFalse(fixture.ui.canRetry)
         assertEquals(1, fixture.denied)
         assertNotNull(fixture.alarm.ui.value)
@@ -314,14 +317,14 @@ class HestiaAlarmDevicesTest {
     }
 
     @Test
-    fun aRefusedSessionTakesTheAlarmScreensOwnPath() = runTest {
+    fun aRefusedSessionClosesBothScreensAndExpires() = runTest {
         val fixture = Fixture(backgroundScope)
         fixture.replies[HestiaAlarmDevicesPath] = { HestiaResponse(401) }
         fixture.open()
         runCurrent()
         assertNull(fixture.store.ui.value)
         assertNull(fixture.alarm.ui.value)
-        assertEquals(1, fixture.denied)
+        assertEquals(listOf(session), fixture.expired)
 
         fixture.replies[HestiaAlarmDevicesPath] = { HestiaResponse(200, devices(Phone)) }
         fixture.replies[HestiaAlarmDevicesUnenrollPath] = { HestiaResponse(401, """{"ok":false,"error":"auth_unauthenticated"}""") }
@@ -331,7 +334,8 @@ class HestiaAlarmDevicesTest {
         runCurrent()
         assertNull(fixture.store.ui.value)
         assertNull(fixture.alarm.ui.value)
-        assertEquals(2, fixture.denied)
+        assertEquals(listOf(session, session), fixture.expired)
+        assertEquals(0, fixture.denied)
         assertEquals(0, fixture.removed)
     }
 
@@ -348,8 +352,7 @@ class HestiaAlarmDevicesTest {
         assertNull(fixture.store.ui.value)
         assertNotNull(fixture.alarm.ui.value)
 
-        // A removal answered after the screen was closed and opened again shows nothing on the new screen. It still
-        // happened, so the alarm status is read again and this phone learns that it may be the one removed.
+        // A removal outlives the screen: opened again, it still shows and blocks another, and its result arrives.
         fixture.store.open()
         runCurrent()
         val late = CompletableDeferred<HestiaResponse>()
@@ -359,11 +362,31 @@ class HestiaAlarmDevicesTest {
         fixture.store.close()
         fixture.store.open()
         runCurrent()
+        assertEquals("d1", fixture.ui.removing)
+        fixture.confirm("d2")
+        runCurrent()
+        assertEquals(1, fixture.count(HestiaAlarmDevicesUnenrollPath))
+        fixture.replies[HestiaAlarmDevicesPath] = { HestiaResponse(200, devices(Tablet)) }
         late.complete(HestiaResponse(200, removal(armed = true)))
         runCurrent()
-        assertFalse(fixture.ui.nowArmed)
+        assertTrue(fixture.ui.nowArmed)
         assertNull(fixture.ui.removing)
+        assertEquals(listOf("d2"), fixture.ids())
         assertEquals(1, fixture.removed)
+
+        // One that settles while both screens are closed still tells this phone, which may be the one removed.
+        val closed = CompletableDeferred<HestiaResponse>()
+        fixture.held[HestiaAlarmDevicesUnenrollPath] = closed
+        fixture.confirm("d2")
+        runCurrent()
+        fixture.alarm.close()
+        closed.complete(HestiaResponse(200, removal(armed = false)))
+        runCurrent()
+        assertEquals(listOf("d1", "d2"), fixture.removedIds)
+        fixture.replies[HestiaAlarmDevicesPath] = { HestiaResponse(200, devices(Phone, Tablet)) }
+        fixture.open()
+        runCurrent()
+        assertNull(fixture.ui.removing)
 
         // Another account signed in while a removal was in flight: its reply shows nothing and both screens close.
         val stale = CompletableDeferred<HestiaResponse>()
@@ -374,7 +397,7 @@ class HestiaAlarmDevicesTest {
         stale.complete(HestiaResponse(200, removal(armed = true)))
         runCurrent()
         assertNull(fixture.store.ui.value)
-        assertEquals(1, fixture.removed)
+        assertEquals(2, fixture.removed)
         fixture.alarm.bind()
         assertNull(fixture.alarm.ui.value)
 
@@ -482,6 +505,7 @@ class HestiaAlarmDevicesTest {
             HestiaResponse(403) to AlarmDevicesRefusal.Forbidden,
             HestiaResponse(404) to AlarmDevicesRefusal.Unsupported,
             HestiaResponse(404, """{"ok":false,"error":"alarm_device_missing"}""") to AlarmDevicesRefusal.Missing,
+            HestiaResponse(404, """{"ok":false,"error":"alarm_event_missing"}""") to AlarmDevicesRefusal.Unsupported,
             HestiaResponse(404, """{"ok":false,"error":{"code":"alarm_device_missing"}}""") to AlarmDevicesRefusal.Unsupported,
             HestiaResponse(405) to AlarmDevicesRefusal.Unsupported,
             HestiaResponse(410) to AlarmDevicesRefusal.Unsupported,
@@ -502,18 +526,20 @@ class HestiaAlarmDevicesTest {
     }
 
     @Test
-    fun theTransportKeepsARefusalsCodeOnTheseCallsOnly() = runTest {
+    fun theTransportKeepsARefusalsCodeOnTheseCallsOnly() = runBlocking {
         val refusal = """{"ok":false,"error":"alarm_device_missing"}"""
-        val client = HttpsHestiaTransport.defaultClient.newBuilder().addInterceptor { chain ->
-            Response.Builder()
-                .request(chain.request())
-                .protocol(Protocol.HTTP_1_1)
-                .code(404)
-                .message("Synthetic response")
-                .body(refusal.toResponseBody("application/json".toMediaType()))
-                .build()
-        }.build()
-        val transport = HttpsHestiaTransport(client)
+        fun answering(status: Int) = HttpsHestiaTransport(
+            HttpsHestiaTransport.defaultClient.newBuilder().addInterceptor { chain ->
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(status)
+                    .message("Synthetic response")
+                    .body(refusal.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }.build(),
+        )
+        val transport = answering(404)
         val api = HestiaAlarmDevicesApi(transport)
         assertEquals(AlarmDevicesReply.Refused(AlarmDevicesRefusal.Missing), api.unenroll(session, "d1"))
         val others = listOf(
@@ -522,6 +548,10 @@ class HestiaAlarmDevicesTest {
             HestiaRequest(origin, "GET", HestiaAlarmStatusPath, "fixture-session", contractVersion = HestiaAlarmDevicesContract),
         )
         others.forEach { assertEquals("", transport.execute(it).body) }
+        // A refused presence report keeps its code too.
+        val forbidden = answering(403)
+        assertEquals("", forbidden.execute(others.first()).body)
+        assertEquals(refusal, forbidden.execute(HestiaRequest(origin, "POST", HestiaAlarmPresencePath, "fixture-token", "{}")).body)
     }
 
     private fun json(text: String) = Json.parseToJsonElement(text) as JsonObject

@@ -86,17 +86,20 @@ internal class HestiaAlarmPresenceApi(
                 }
             }
             404, 405, 410, 501 -> AlarmReportResult.Unavailable
-            401 -> if (response.deviceDenialCode() == HestiaDeviceTokenExpired) {
-                AlarmReportResult.DeviceExpired
-            } else {
-                AlarmReportResult.Refused
+            401 -> when (response.errorCode()) {
+                HestiaDeviceTokenExpired -> AlarmReportResult.DeviceExpired
+                "device_token_revoked" -> AlarmReportResult.Refused
+                else -> AlarmReportResult.Rejected
             }
-            403 -> AlarmReportResult.Refused
+            403 -> if (response.errorCode() in PresenceRefusals) AlarmReportResult.Refused else AlarmReportResult.Rejected
             400 -> AlarmReportResult.Rejected
             else -> AlarmReportResult.Retry
         }
     }
 }
+
+/** hestia's own codes for a token without presence.report, or one that is no longer enrolled. */
+private val PresenceRefusals = setOf("budget_forbidden", "auth_forbidden", "alarm_device_forbidden")
 
 private const val MaxPresenceBytes = 32 * 1024
 
