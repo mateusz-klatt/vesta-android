@@ -55,6 +55,7 @@ class HestiaAlarmNavigationTest {
     private var fcmDeletes = 0
     private var fcmDeleteFails = false
     private var capabilitiesStatus = 200
+    private var featuresStatus = 200
     private var heldCapabilities: CompletableDeferred<Unit>? = null
     private var heldDelete: CompletableDeferred<Unit>? = null
     private var alarmStatusCode = 200
@@ -321,11 +322,13 @@ class HestiaAlarmNavigationTest {
         showHome(BudgetToken.replace("[\"budget.view\"]", "[\"budget.view\",\"presence.report\"]"), presence = presence)
         awaitRequest { fences == 1 && viewModel.devicePairing?.presenceCredential() != null && !isChecking() }
 
-        for (status in listOf(401, 503, 401)) {
+        // A refused session, a failed check, and a 401 on the features probe, which reads like an older server.
+        for ((features, status) in listOf(200 to 401, 200 to 503, 401 to 200, 403 to 200, 200 to 401)) {
+            featuresStatus = features
             capabilitiesStatus = status
-            val checks = capabilityChecks()
+            val probes = requests.count { it.path == "/api/auth/features" }
             compose.runOnIdle { checkNotNull(viewModel.devicePairing).refresh() }
-            awaitRequest { capabilityChecks() > checks && !isChecking() }
+            awaitRequest { requests.count { it.path == "/api/auth/features" } > probes && !isChecking() }
             compose.runOnIdle {
                 assertEquals(0, fenceClears)
                 assertTrue(presence.reportingIntent)
@@ -333,6 +336,7 @@ class HestiaAlarmNavigationTest {
             }
         }
 
+        featuresStatus = 200
         capabilitiesStatus = 200
         permissions = "[]"
         compose.runOnIdle { checkNotNull(viewModel.devicePairing).refresh() }
@@ -689,7 +693,7 @@ class HestiaAlarmNavigationTest {
             "/api/login" -> HestiaResponse(200, """{"ok":true,"user":"$Actor","token":"$Session"}""")
             "/api/discovery" -> HestiaResponse(403)
             "/api/auth/features" -> HestiaResponse(
-                200,
+                featuresStatus,
                 """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null}""",
             )
             "/api/me/capabilities" -> HestiaResponse(

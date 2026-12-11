@@ -90,6 +90,8 @@ internal fun encodeAlarmEnrollment(enrollment: AlarmEnrollment): String = buildJ
     enrollment.fenceBoot?.let { put("fence_boot", it) }
     enrollment.refusedToken?.let { put("refused", it) }
     enrollment.replacedToken?.let { put("replaced", it) }
+    if (enrollment.enrollUnsettled) put("enroll_unsettled", true)
+    if (enrollment.undelivered) put("undelivered", true)
 }.toString()
 
 internal fun decodeAlarmEnrollment(body: String): AlarmEnrollment? {
@@ -116,7 +118,9 @@ internal fun decodeAlarmEnrollment(body: String): AlarmEnrollment? {
     val fenceBoot = (root["fence_boot"] as? JsonPrimitive)?.intOrNull
     val refused = (root["refused"] as? JsonPrimitive)?.takeIf { it.isString }?.content
     val replaced = (root["replaced"] as? JsonPrimitive)?.takeIf { it.isString }?.content
-    return AlarmEnrollment(reporting, home, last, withdraw, homeId, account, fenceBoot, refused, replaced)
+    val unsettled = (root["enroll_unsettled"] as? JsonPrimitive)?.booleanOrNull == true
+    val undelivered = (root["undelivered"] as? JsonPrimitive)?.booleanOrNull == true
+    return AlarmEnrollment(reporting, home, last, withdraw, homeId, account, fenceBoot, refused, replaced, unsettled, undelivered)
 }
 
 /**

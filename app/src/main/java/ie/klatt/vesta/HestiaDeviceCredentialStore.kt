@@ -356,6 +356,35 @@ internal open class HestiaDeviceCredentialStore(
         }
     }
 
+    /**
+     * Records [credential], about to be replaced, so that it is revoked even if the process dies after the swap.
+     * The revoke worker ignores it until [settleRetirements].
+     */
+    suspend fun journalRetirement(credential: HestiaDeviceCredential): Boolean = storageOperation(false) {
+        Files.createDirectories(pendingRevocations.toPath())
+        writeRecord(credential, revocationFile(credential, RetirementSuffix))
+    }
+
+    suspend fun dropRetirement(credential: HestiaDeviceCredential): Boolean = storageOperation(false) {
+        Files.deleteIfExists(revocationFile(credential, RetirementSuffix).toPath())
+        true
+    }
+
+    /** A journalled token still installed was never replaced; any other is queued for revocation. */
+    suspend fun settleRetirements() = storageOperation(Unit) {
+        val installed = readRecord()
+        if (installed == HestiaDeviceCredentialRead.Unavailable) return@storageOperation
+        for (entry in pendingRevocations.listFiles { _, name -> name.endsWith(RetirementSuffix) }.orEmpty()) {
+            val retired = (readEntry(entry) as? HestiaDeviceCredentialRead.Found)?.credential ?: continue
+            if (installed is HestiaDeviceCredentialRead.Found && installed.credential.matchesBearer(retired)) {
+                Files.deleteIfExists(entry.toPath())
+            } else {
+                val queued = File(entry.parentFile, entry.name.removeSuffix(RetirementSuffix) + RevocationSuffix)
+                Files.move(entry.toPath(), queued.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+            }
+        }
+    }
+
     suspend fun dropRevocation(credential: HestiaDeviceCredential): Boolean = storageOperation(false) {
         Files.deleteIfExists(revocationFile(credential).toPath())
         Files.deleteIfExists(revocationFile(credential, RefusalSuffix).toPath())
@@ -508,6 +537,7 @@ internal open class HestiaDeviceCredentialStore(
         private const val MaxEnvelopeBytes = 16 * 1024
         private const val RevocationSuffix = ".revoke"
         private const val RefusalSuffix = ".refused"
+        private const val RetirementSuffix = ".retire"
         private const val SlotSuffix = ".slot"
         private const val QuarantineSuffix = ".corrupt"
         private val AssociatedData = "Vesta Hestia device credential v1".toByteArray(Charsets.UTF_8)

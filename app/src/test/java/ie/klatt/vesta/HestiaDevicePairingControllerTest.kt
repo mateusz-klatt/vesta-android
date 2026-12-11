@@ -267,11 +267,19 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
-    fun aNarrowTokenWithTheToggleOnPairsAgainWithTheOptInAndReports() = runTest {
+    fun atTheDeviceLimitUnpairThenPairNeedsOnlyOneSlot() = runTest {
+        var exchanges = 0
         val fixture = Fixture(
             backgroundScope,
             capabilitiesReply = { presenceCapabilities(true) },
-            exchange = { exchangeReply(permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission)) },
+            exchange = {
+                // A full device list: the replacement that would need a second slot is refused.
+                if (++exchanges == 1) {
+                    HestiaResponse(409, """{"error":{"code":"device_token_limit_reached"}}""")
+                } else {
+                    exchangeReply(permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))
+                }
+            },
         )
         assertTrue(fixture.store.save(credential(Session)))
         val reports = mutableListOf<AlarmPlace>()
@@ -291,8 +299,12 @@ class HestiaDevicePairingControllerTest {
             scope = backgroundScope,
             locationGranted = { true },
         )
+        // The same wiring as HestiaConnectionViewModel, with the real readiness.
         fixture.intentSource = { presence.reportingIntent }
+        fixture.readySource = { presence.enrollmentReady }
+        fixture.controller.onUnpairing = { presence.onUnpairing() }
         fixture.controller.onUnpaired = { presence.onUnpaired() }
+        presence.enrollPresence = { begin -> fixture.controller.enrollPresence(begin) }
         fun sync() = presence.onAccess(
             fixture.current.canReportPresence,
             fixture.controller.presenceCredential(),
@@ -303,17 +315,22 @@ class HestiaDevicePairingControllerTest {
         sync()
         presence.onToggle(true, fineGranted = true, backgroundGranted = true)
         presence.setHomeHere()
+        fixture.await { exchanges == 1 && it.ui?.isBusy == false }
         runCurrent()
+        assertEquals(OneDevice, fixture.saved().token)
         assertEquals(AlarmRepair.PairAgain, presence.ui.value.repair)
 
         fixture.controller.unpair()
         fixture.await { it.canPair }
         sync()
         assertTrue(presence.reportingIntent)
+        assertTrue(presence.enrollmentReady)
         assertEquals(AlarmRepair.Pair, presence.ui.value.repair)
 
+        // The freed slot goes to a token that reports: Home was kept, so nothing else is needed.
         fixture.controller.pair()
-        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired }
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired && it.ui?.isBusy == false }
+        assertEquals(2, exchanges)
         val exchange = fixture.posts.last { it.path == ExchangePath }
         assertEquals(
             Json.parseToJsonElement("""{"device_name":"Vesta Android","presence_opt_in":true}"""),
@@ -321,11 +338,57 @@ class HestiaDevicePairingControllerTest {
         )
         sync()
         assertEquals(AlarmRepair.None, presence.ui.value.repair)
-        presence.setHomeHere()
-        runCurrent()
         presence.onPlace(AlarmPlace.Away)
         assertTrue(presence.refreshFromWorker())
         assertEquals(listOf(AlarmPlace.Away), reports)
+        assertEquals(2, exchanges)
+    }
+
+    @Test
+    fun unpairStoresTheAlarmsPartBeforeItRevokes() = runTest {
+        val fixture = Fixture(backgroundScope)
+        assertTrue(fixture.store.save(credential(Session)))
+        fixture.bindReady()
+        var allow = false
+        val order = mutableListOf<String>()
+        fixture.controller.onUnpairing = { order += "alarm"; allow }
+        fixture.controller.onUnpaired = { order += "unpaired" }
+        fixture.controller.unpair()
+        fixture.await { it.problem == HestiaDevicePairingProblem.Storage && it.ui?.isBusy == false }
+        assertTrue(fixture.posts.isEmpty())
+        assertEquals(OneDevice, fixture.saved().token)
+
+        allow = true
+        fixture.controller.refresh()
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired && !it.isChecking }
+        fixture.controller.unpair()
+        fixture.await { it.canPair }
+        assertEquals(listOf("alarm", "alarm", "unpaired"), order)
+        assertEquals(listOf(RevokePath), fixture.posts.map { it.path })
+    }
+
+    @Test
+    fun aReplacedTokenIsJournalledUntilItIsQueuedForRevocation() = runTest {
+        val fixture = Fixture(backgroundScope)
+        val old = credential(Session)
+        val fresh = credential(Session, token = "device-synthetic-fresh")
+        // Died after the swap: the journal queues the old token.
+        assertTrue(fixture.store.save(old))
+        assertTrue(fixture.store.journalRetirement(old))
+        assertTrue(fixture.store.save(fresh))
+        assertTrue(fixture.store.readRevocations().credentials.isEmpty())
+        fixture.store.settleRetirements()
+        assertEquals(listOf(OneDevice), fixture.store.readRevocations().credentials.map { it.token })
+        assertTrue(fixture.journalFiles().isEmpty())
+        assertTrue(fixture.store.dropRevocation(old))
+
+        // Died before it: the old token is still in use and stays.
+        assertTrue(fixture.store.save(old))
+        assertTrue(fixture.store.journalRetirement(old))
+        fixture.store.settleRetirements()
+        assertTrue(fixture.store.readRevocations().credentials.isEmpty())
+        assertTrue(fixture.journalFiles().isEmpty())
+        assertEquals(OneDevice, fixture.saved().token)
     }
 
     @Test
@@ -1040,11 +1103,11 @@ class HestiaDevicePairingControllerTest {
         fixture.intent = true
         assertTrue(fixture.store.save(credential(Session)))
         fixture.bindReady()
-        assertFalse(fixture.controller.enrollPresence { false })
+        assertEquals(AlarmEnrollOutcome.NotStarted, fixture.controller.enrollPresence { false })
         assertTrue(fixture.posts.isEmpty())
 
         val before = fixture.current.ui?.accessGeneration
-        assertTrue(fixture.controller.enrollPresence { it.token == OneDevice })
+        assertEquals(AlarmEnrollOutcome.Installed, fixture.controller.enrollPresence { it.token == OneDevice })
         val exchange = fixture.posts.single()
         assertEquals(
             Json.parseToJsonElement("{\"device_name\":\"Vesta Android\",\"presence_opt_in\":true}"),
@@ -1053,6 +1116,7 @@ class HestiaDevicePairingControllerTest {
         assertEquals("device-synthetic-fresh", fixture.saved().token)
         assertEquals("device-synthetic-fresh", fixture.controller.presenceCredential()?.token)
         assertTrue(before != fixture.current.ui?.accessGeneration)
+        assertTrue(fixture.journalFiles().isEmpty())
         assertTrue(fixture.drainRevocations())
         assertEquals(OneDevice, fixture.posts.single { it.path == RevokePath }.bearerToken)
         assertEquals("device-synthetic-fresh", fixture.saved().token)
@@ -1060,17 +1124,20 @@ class HestiaDevicePairingControllerTest {
 
     @Test
     fun enrollingKeepsTheOldTokenWhenHestiaRefuses() = runTest {
-        val replies = listOf(
-            { HestiaResponse(409, "{\"error\":{\"code\":\"device_token_limit_reached\"}}") },
-            { throw HestiaFailure(HestiaFailureKind.Network) },
+        val replies = listOf<Pair<AlarmEnrollOutcome, () -> HestiaResponse>>(
+            AlarmEnrollOutcome.Refused to { HestiaResponse(409, "{\"error\":{\"code\":\"device_token_limit_reached\"}}") },
+            // A lost reply, or any other refusal, may follow an insert.
+            AlarmEnrollOutcome.Unknown to { throw HestiaFailure(HestiaFailureKind.Network) },
+            AlarmEnrollOutcome.Unknown to { HestiaResponse(503) },
         )
-        for (reply in replies) {
+        for ((expected, reply) in replies) {
             val fixture = Fixture(backgroundScope, capabilitiesReply = { presenceCapabilities(true) }, exchange = { reply() })
             fixture.intent = true
             assertTrue(fixture.store.save(credential(Session)))
             fixture.bindReady()
-            assertFalse(fixture.controller.enrollPresence { true })
+            assertEquals(expected, fixture.controller.enrollPresence { true })
             assertEquals(OneDevice, fixture.saved().token)
+            assertTrue(fixture.journalFiles().isEmpty())
             assertTrue(fixture.current.canSubmitReceipt)
             assertEquals(listOf(ExchangePath), fixture.posts.map { it.path })
         }
@@ -1094,7 +1161,7 @@ class HestiaDevicePairingControllerTest {
             fixture.intent = true
             assertTrue(fixture.store.save(credential(Session)))
             fixture.bindReady()
-            assertFalse(fixture.controller.enrollPresence { true })
+            assertEquals(AlarmEnrollOutcome.Refused, fixture.controller.enrollPresence { true })
             assertTrue(fixture.drainRevocations())
             assertEquals(listOf("device-synthetic-fresh"), fixture.posts.filter { it.path == RevokePath }.map { it.bearerToken })
             assertEquals(if (case == "replaced") "device-synthetic-other" else OneDevice, fixture.saved().token)
@@ -1104,13 +1171,13 @@ class HestiaDevicePairingControllerTest {
     @Test
     fun enrollingNeedsAPairedPhoneAndTheGrant() = runTest {
         val unpaired = Fixture(backgroundScope, capabilitiesReply = { presenceCapabilities(true) })
-        assertFalse(unpaired.controller.enrollPresence { true })
+        assertEquals(AlarmEnrollOutcome.NotStarted, unpaired.controller.enrollPresence { true })
         unpaired.bindReady()
-        assertFalse(unpaired.controller.enrollPresence { true })
+        assertEquals(AlarmEnrollOutcome.NotStarted, unpaired.controller.enrollPresence { true })
         val ungranted = Fixture(backgroundScope, capabilitiesReply = { presenceCapabilities(false) })
         assertTrue(ungranted.store.save(credential(Session)))
         ungranted.bindReady()
-        assertFalse(ungranted.controller.enrollPresence { true })
+        assertEquals(AlarmEnrollOutcome.NotStarted, ungranted.controller.enrollPresence { true })
         assertTrue(unpaired.posts.isEmpty() && ungranted.posts.isEmpty())
     }
 
@@ -1791,6 +1858,8 @@ class HestiaDevicePairingControllerTest {
 
         fun pendingFiles() = storage.walkTopDown().filter { it.extension == "revoke" }
 
+        fun journalFiles() = storage.walkTopDown().filter { it.extension == "retire" }.toList()
+
         fun credentialFile() = java.io.File(storage, "hestia-device-credential.v1")
 
         suspend fun drainRevocations(vault: HestiaDeviceCredentialStore = store): Boolean =
@@ -1805,7 +1874,7 @@ class HestiaDevicePairingControllerTest {
         ) = HestiaDevicePairingController(
             scope, store, attemptStore, api,
             presenceIntent = { intentSource() },
-            presenceReady = { ready ?: intentSource() },
+            presenceReady = { readySource() },
             scheduleRevocations = {
                 if (failSchedule) error("Synthetic enqueue failure")
                 scheduledRevocations++
@@ -1814,6 +1883,7 @@ class HestiaDevicePairingControllerTest {
 
         var intent = false
         var ready: Boolean? = null
+        var readySource: () -> Boolean = { ready ?: intentSource() }
         var intentSource: () -> Boolean = { intent }
 
         suspend fun bindReady() {

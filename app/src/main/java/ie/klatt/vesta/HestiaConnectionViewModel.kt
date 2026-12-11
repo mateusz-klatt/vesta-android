@@ -245,6 +245,7 @@ internal class HestiaConnectionViewModel(
         val presence = alarmPresence
         if (pairing != null) {
             // Unpair also ends alarm push: delete the registration with the session, then the FCM token.
+            pairing.onUnpairing = { presence?.onUnpairing() ?: true }
             pairing.onUnpaired = {
                 presence?.onUnpaired()
                 alarmPush?.stop(pairing.boundSession())
@@ -265,7 +266,9 @@ internal class HestiaConnectionViewModel(
                 }
             }
             presence.enrollPresence = { begin ->
-                if (pairing.enrollPresence(begin)) presence.follow(pairing, pairing.state.value)
+                pairing.enrollPresence(begin).also {
+                    if (it == AlarmEnrollOutcome.Installed) presence.follow(pairing, pairing.state.value)
+                }
             }
             requests.launch {
                 pairing.state.collect { snapshot -> presence.follow(pairing, snapshot) }
@@ -1445,9 +1448,9 @@ private fun HestiaFailure.messageResource(): Int = when (kind) {
 internal fun AlarmPresenceCoordinator.follow(pairing: HestiaDevicePairingController, snapshot: HestiaDevicePairingState) {
     val account = pairing.accountKey()
     val unauthorized = snapshot.denial == HestiaDevicePairingDenial.SignInRequired
-    // Hestia granted or refused something. A check that is still running, or that failed, settles nothing.
-    val resolved = snapshot.presenceKnown || snapshot.canReportPresence || snapshot.requiresUpdate ||
-        snapshot.denial == HestiaDevicePairingDenial.Forbidden
+    // Hestia answered the capability check. One still running, or one that failed or was refused, settles nothing,
+    // and neither does a features probe that looks like an older server (a 401 there counts as one).
+    val resolved = snapshot.presenceKnown || snapshot.canReportPresence
     if (account != null && resolved) {
         onAccess(
             snapshot.canReportPresence,

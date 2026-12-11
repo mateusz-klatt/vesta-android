@@ -169,6 +169,7 @@ class AlarmPresenceEdgesTest {
             locator = AlarmLocator { error("no fix") },
             reporter = AlarmPresenceReporter { _, _, _ -> AlarmReportResult.Recorded },
             scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
+            locationGranted = { true },
         )
         coordinator.onAccess(true, credential, paired = true)
         coordinator.onToggle(true, fineGranted = true, backgroundGranted = false)

@@ -90,6 +90,8 @@ internal class HestiaDevicePairingController(
 ) : HestiaAlarmChecks {
     /** The server revoked this device's token; the device-only home goes, the opt-in intent stays. */
     var onUnpaired: () -> Unit = {}
+    /** Runs before an unpair revokes the token. @return false to keep the token, when the away alarm could not store its part. */
+    var onUnpairing: () -> Boolean = { true }
     /** An explicit sign-out or server change clears every away-alarm trace, the intent included. */
     var onSignedOut: () -> Unit = {}
 
@@ -215,7 +217,8 @@ internal class HestiaDevicePairingController(
 
     /** Schedules the worker for every revoke already on disk. */
     private suspend fun resumeRevocations(): Boolean = try {
-        resumeHestiaDeviceRevocations(store, scheduleRevocations)
+        // A token being replaced right now still has its journal entry in use.
+        resumeHestiaDeviceRevocations(store, settleRetirements = mutations.isEmpty(), schedule = scheduleRevocations)
         true
     } catch (cancelled: CancellationException) {
         throw cancelled
@@ -347,22 +350,28 @@ internal class HestiaDevicePairingController(
      * Pairs again, in a new slot, so that this device can report: a rotation cannot add presence.report. The old token
      * stays in use until the new one is installed, and for good if hestia refuses.
      * @param begin asked with the old token just before anything is sent.
-     * @return true once the new token is installed.
      */
-    suspend fun enrollPresence(begin: (AlarmReporterCredential) -> Boolean): Boolean {
-        val current = binding ?: return false
-        val old = current.ownedCredential?.takeUnless { it.expired } ?: return false
-        val authorization = current.authorization ?: return false
-        if (!authorization.canReportPresence || !authorization.canPairDevice || authorization.exchangeContract == null) return false
+    suspend fun enrollPresence(begin: (AlarmReporterCredential) -> Boolean): AlarmEnrollOutcome {
+        val notStarted = AlarmEnrollOutcome.NotStarted
+        val current = binding ?: return notStarted
+        val old = current.ownedCredential?.takeUnless { it.expired } ?: return notStarted
+        val authorization = current.authorization ?: return notStarted
+        if (!authorization.canReportPresence || !authorization.canPairDevice || authorization.exchangeContract == null) {
+            return notStarted
+        }
         if (mutableState.value.isChecking || current.needsSignIn || current.grantsStale ||
             current.attempt != HestiaPairingAttemptRead.Missing || current.key in mutations
         ) {
-            return false
+            return notStarted
         }
-        if (!begin(old.asReporter()) || !beginMutation(current.key)) return false
+        if (!begin(old.asReporter()) || !beginMutation(current.key)) return notStarted
         publish(current)
         try {
-            return replaceForPresence(current, authorization, old)
+            // Kept for revocation until it is retired, should the process die after the swap.
+            if (!store.journalRetirement(old)) return notStarted
+            return replaceForPresence(current, authorization, old).also {
+                if (it != AlarmEnrollOutcome.Installed) store.dropRetirement(old)
+            }
         } finally {
             finishMutation(current)
         }
@@ -372,30 +381,35 @@ internal class HestiaDevicePairingController(
         current: Binding,
         authorization: HestiaDeviceAuthorization,
         old: HestiaDeviceCredential,
-    ): Boolean = withContext(NonCancellable) {
+    ): AlarmEnrollOutcome = withContext(NonCancellable) {
+        val refused = AlarmEnrollOutcome.Refused
         val result = try {
             api.exchange(authorization, deviceName, presenceOptIn = true) { binding === current }
-        } catch (_: HestiaDeviceRequestFailure) {
-            return@withContext false
+        } catch (failure: HestiaDeviceRequestFailure) {
+            // Only hestia's own limit refusal is known to come before the insert, as for a pair.
+            val limit = failure.status == 409 && failure.code == HestiaDeviceExchangeApi.DeviceLimitReached
+            return@withContext if (limit) refused else AlarmEnrollOutcome.Unknown
         } catch (_: HestiaFailure) {
-            return@withContext false
+            return@withContext AlarmEnrollOutcome.Unknown
         }
         val fresh = when (result) {
             is HestiaDeviceExchangeResult.Issued -> result.credential
-            is HestiaDeviceExchangeResult.Superseded -> return@withContext revokeStranded(result.credential)
-            is HestiaDeviceExchangeResult.RejectedIssuance -> return@withContext revokeStranded(result.credential)
+            is HestiaDeviceExchangeResult.Superseded -> return@withContext refused.also { revokeStranded(result.credential) }
+            is HestiaDeviceExchangeResult.RejectedIssuance ->
+                return@withContext refused.also { revokeStranded(result.credential) }
         }
         // The person may have opted out meanwhile, and a token that cannot report is no better than the old one.
         val wanted = binding === current && presenceIntent() && current.permits(fresh) &&
             HestiaPresenceReportPermission in fresh.issuedPermissions
-        if (!wanted || !store.replaceIfCurrent(old, fresh)) return@withContext revokeStranded(fresh)
+        if (!wanted || !store.replaceIfCurrent(old, fresh)) return@withContext refused.also { revokeStranded(fresh) }
         if (binding === current) {
             current.ownedCredential = fresh
             // What is open now holds the old token, so it binds again.
             current.generation = ++generation
         }
         if (fresh.tokenId != old.tokenId) retire(old)
-        binding === current
+        store.dropRetirement(old)
+        if (binding === current) AlarmEnrollOutcome.Installed else refused
     }
 
     /** Revokes a token this device no longer uses; a failed revoke stays queued. */
@@ -586,6 +600,10 @@ internal class HestiaDevicePairingController(
             if (binding !== current || attempt == HestiaPairingAttemptRead.Unavailable ||
                 (attempt is HestiaPairingAttemptRead.Pending && attempt.inFlight)
             ) {
+                return@mutate
+            }
+            if (!onUnpairing()) {
+                current.problem = HestiaDevicePairingProblem.Storage
                 return@mutate
             }
             val revoked = try {

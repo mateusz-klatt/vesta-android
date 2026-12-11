@@ -111,7 +111,7 @@ class HestiaAwayAlarmSectionTest {
             coordinator.onAccess(allowed = true, credential = token, paired = true)
             coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
             coordinator.onReportingWithdrawn(token)
-            coordinator.enrollPresence = { begin -> if (begin(token)) begun++ }
+            coordinator.enrollPresence = { begin -> if (begin(token)) begun++; AlarmEnrollOutcome.Refused }
         }
         compose.onNodeWithText("Set home here").performClick()
         compose.runOnIdle { assertEquals(1, begun) }
