@@ -38,6 +38,7 @@
     <string name="hestia_alarm_ack_failed">Neizdevās apstiprināt notikumu. Mēģiniet vēlreiz.</string>
     <string name="hestia_alarm_rate_limited">Pārāk daudz izmaiņu. Brīdi uzgaidiet un mēģiniet vēlreiz.</string>
     <string name="hestia_alarm_unavailable">Šajā serverī signalizācija nav pieejama.</string>
+    <string name="hestia_alarm_refused">Serveris noraidīja izmaiņas.</string>
     <string name="hestia_alarm_retry">Mēģināt vēlreiz</string>
     <string name="hestia_alarm_notifications">Signalizācijas paziņojumi</string>
     <string name="hestia_alarm_notifications_denied">Lai saņemtu signāla paziņojumus, atļaujiet Vesta paziņojumus Android iestatījumos.</string>

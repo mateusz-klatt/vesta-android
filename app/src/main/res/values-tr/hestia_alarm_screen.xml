@@ -38,6 +38,7 @@
     <string name="hestia_alarm_ack_failed">Olay onaylanamadı. Tekrar deneyin.</string>
     <string name="hestia_alarm_rate_limited">Çok fazla değişiklik. Biraz bekleyip tekrar deneyin.</string>
     <string name="hestia_alarm_unavailable">Alarm bu sunucuda kullanılamıyor.</string>
+    <string name="hestia_alarm_refused">Sunucu değişikliği reddetti.</string>
     <string name="hestia_alarm_retry">Tekrar dene</string>
     <string name="hestia_alarm_notifications">Alarm bildirimleri</string>
     <string name="hestia_alarm_notifications_denied">Alarm bildirimleri almak için Android Ayarları’nda Vesta bildirimlerine izin ver.</string>

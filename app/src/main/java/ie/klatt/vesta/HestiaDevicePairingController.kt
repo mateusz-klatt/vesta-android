@@ -85,7 +85,7 @@ internal class HestiaDevicePairingController(
      */
     private val presenceIntent: () -> Boolean = { false },
     private val scheduleRevocations: suspend () -> Unit,
-) {
+) : HestiaAlarmChecks {
     /** The server revoked this device's token; the device-only home goes, the opt-in intent stays. */
     var onUnpaired: () -> Unit = {}
     /** An explicit sign-out or server change clears every away-alarm trace, the intent included. */
@@ -105,6 +105,7 @@ internal class HestiaDevicePairingController(
 
     fun bind(session: HestiaSession?): Boolean {
         if (binding?.session === session) return false
+        binding?.alarmRecheckQueued = false
         probe?.cancel()
         // Sign-out and a new login start without the old session's cooldowns.
         evidenceDetailCooldown.clear()
@@ -145,7 +146,11 @@ internal class HestiaDevicePairingController(
     fun alarmAccess(): HestiaAlarmAccess? {
         val session = binding?.session ?: return null
         val current = state.value
-        return if (current.canViewAlarm) HestiaAlarmAccess(session, current.canControlAlarm) else null
+        return if (current.canViewAlarm) {
+            HestiaAlarmAccess(session, current.canControlAlarm, isRefused = binding?.alarmRefused == true)
+        } else {
+            null
+        }
     }
 
     fun hasExpiredDevice(): Boolean = binding?.ownedCredential?.expired == true
@@ -163,6 +168,23 @@ internal class HestiaDevicePairingController(
     fun onCredentialExpired() {
         val current = binding ?: return
         if (current.key in mutations) current.refreshAfterMutation = true else refresh()
+    }
+
+    override fun onAlarmRefused() {
+        binding?.let { it.alarmRefusals++ }
+    }
+
+    /** A running check is never cancelled for this. If it predates the last refusal, one more follows it. */
+    override fun recheckAlarm() {
+        val current = binding ?: return
+        val answered = probe?.isActive == true && current.probedRefusals == current.alarmRefusals
+        if (!answered) current.alarmRecheckQueued = true
+        runQueuedAlarmRecheck(current)
+    }
+
+    private fun runQueuedAlarmRecheck(current: Binding) {
+        if (binding !== current || !current.alarmRecheckQueued) return
+        if (probe?.isActive != true) refresh()
     }
 
     /** Logout can complete once the encrypted credential and its worker have both been committed. */
@@ -337,7 +359,14 @@ internal class HestiaDevicePairingController(
             onUnavailable?.invoke()
             return
         }
-        probe?.cancel()
+        // This check answers every refusal so far.
+        val refusals = current.alarmRefusals
+        current.probedRefusals = refusals
+        // Cancelling can run the old check's completion at once, which must find nothing queued to start.
+        current.alarmRecheckQueued = false
+        val superseded = probe
+        probe = null
+        superseded?.cancel()
         // An unchanged probe keeps the last verified authorization through the credential read.
         // Compose binds Budget from this state, and that gap must not close an owner sheet the
         // completed refresh leaves alone. A resolved-access change is published before the read.
@@ -348,7 +377,8 @@ internal class HestiaDevicePairingController(
         val keepAlarm = mutableState.value.canViewAlarm
         val keepAlarmControl = mutableState.value.canControlAlarm
         val keepAlarmKnown = mutableState.value.alarmKnown
-        current.generation = ++generation
+        val revision = ++generation
+        current.generation = revision
         if (!keepBudget) current.authorization = null
         mutableState.value = HestiaDevicePairingState(
             isChecking = true,
@@ -378,14 +408,18 @@ internal class HestiaDevicePairingController(
                 }
                 null
             }
-            if (binding !== current) return@launch
+            if (binding !== current || current.generation != revision) return@launch
             if (authorization == null) {
                 current.authorization = null
+                // After a refused alarm request, a check that could not be made leaves the screen open to say so.
+                val unresolved = keepAlarm && current.alarmRefused && denial == null && !legacy
                 mutableState.value = HestiaDevicePairingState(
                     requiresUpdate = legacy,
                     denial = denial,
+                    canViewAlarm = unresolved,
+                    canControlAlarm = unresolved && keepAlarmControl,
                     // A failed recheck takes access away but does not undo a refusal.
-                    alarmKnown = keepAlarmKnown && !keepAlarm,
+                    alarmKnown = keepAlarmKnown && (unresolved || !keepAlarm),
                 )
                 onUnavailable?.invoke()
                 return@launch
@@ -405,8 +439,9 @@ internal class HestiaDevicePairingController(
             val heldCredential = current.ownedCredential
             val stored = readInstalled(current)
             // A credential cleared or replaced while this read was in flight must not be republished.
-            if (binding !== current || current.ownedCredential !== heldCredential) return@launch
+            if (binding !== current || current.generation != revision || current.ownedCredential !== heldCredential) return@launch
             current.authorization = authorization
+            current.confirmedRefusals = refusals
             current.needsSignIn = false
             current.grantsStale = false
             current.message = null
@@ -415,7 +450,7 @@ internal class HestiaDevicePairingController(
             current.attempt = stored.attempt
             publish(current)
             if (binding === current && currentCoroutineContext().isActive) onVerified?.invoke()
-        }
+        }.also { check -> check.invokeOnCompletion { runQueuedAlarmRecheck(current) } }
     }
 
     fun receiptInboxAccess(): HestiaPairedDeviceAccess? =
@@ -707,6 +742,7 @@ internal class HestiaDevicePairingController(
                 current.refreshAfterMutation = false
                 refresh()
             }
+            runQueuedAlarmRecheck(current)
         } else if (binding?.key == current.key) {
             refresh()
         }
@@ -816,6 +852,12 @@ internal class HestiaDevicePairingController(
         /** Hestia denied an exchange under these grants; they must be checked again before any retry. */
         var grantsStale = false
         var refreshAfterMutation = false
+        /** Refused alarm requests so far, and how many of them came before the last check sent and confirmed. */
+        var alarmRefusals = 0
+        var probedRefusals = 0
+        var confirmedRefusals = 0
+        var alarmRecheckQueued = false
+        val alarmRefused: Boolean get() = alarmRefusals != confirmedRefusals
         @StringRes var message: Int? = null
 
         fun owns(candidate: HestiaDeviceCredential): Boolean =

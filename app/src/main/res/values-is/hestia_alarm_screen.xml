@@ -38,6 +38,7 @@
     <string name="hestia_alarm_ack_failed">Ekki tókst að staðfesta atvikið. Reyndu aftur.</string>
     <string name="hestia_alarm_rate_limited">Of margar breytingar. Bíddu aðeins og reyndu aftur.</string>
     <string name="hestia_alarm_unavailable">Viðvörunarkerfið er ekki í boði á þessum þjóni.</string>
+    <string name="hestia_alarm_refused">Netþjónninn hafnaði breytingunni.</string>
     <string name="hestia_alarm_retry">Reyna aftur</string>
     <string name="hestia_alarm_notifications">Tilkynningar um viðvörun</string>
     <string name="hestia_alarm_notifications_denied">Til að fá viðvörunartilkynningar skaltu leyfa tilkynningar fyrir Vesta í Android-stillingum.</string>

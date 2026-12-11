@@ -38,6 +38,7 @@
     <string name="hestia_alarm_ack_failed">Không thể xác nhận sự kiện. Hãy thử lại.</string>
     <string name="hestia_alarm_rate_limited">Quá nhiều thay đổi. Hãy chờ một lát rồi thử lại.</string>
     <string name="hestia_alarm_unavailable">Báo động không khả dụng trên máy chủ này.</string>
+    <string name="hestia_alarm_refused">Máy chủ đã từ chối thay đổi.</string>
     <string name="hestia_alarm_retry">Thử lại</string>
     <string name="hestia_alarm_notifications">Thông báo báo động</string>
     <string name="hestia_alarm_notifications_denied">Để nhận thông báo báo động, hãy cho phép thông báo của Vesta trong Cài đặt Android.</string>

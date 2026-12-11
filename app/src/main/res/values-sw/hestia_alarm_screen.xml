@@ -38,6 +38,7 @@
     <string name="hestia_alarm_ack_failed">Imeshindikana kuthibitisha tukio. Jaribu tena.</string>
     <string name="hestia_alarm_rate_limited">Mabadiliko mengi mno. Subiri kidogo kisha ujaribu tena.</string>
     <string name="hestia_alarm_unavailable">Kengele haipatikani kwenye seva hii.</string>
+    <string name="hestia_alarm_refused">Seva imekataa mabadiliko.</string>
     <string name="hestia_alarm_retry">Jaribu tena</string>
     <string name="hestia_alarm_notifications">Arifa za kengele</string>
     <string name="hestia_alarm_notifications_denied">Ili upokee arifa za kengele, ruhusu arifa za Vesta katika Mipangilio ya Android.</string>

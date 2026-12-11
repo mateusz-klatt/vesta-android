@@ -38,6 +38,7 @@
     <string name="hestia_alarm_ack_failed">イベントを確認済みにできませんでした。もう一度お試しください。</string>
     <string name="hestia_alarm_rate_limited">変更が多すぎます。しばらく待ってからもう一度お試しください。</string>
     <string name="hestia_alarm_unavailable">このサーバではアラームを利用できません。</string>
+    <string name="hestia_alarm_refused">サーバーが変更を拒否しました。</string>
     <string name="hestia_alarm_retry">再試行</string>
     <string name="hestia_alarm_notifications">アラーム通知</string>
     <string name="hestia_alarm_notifications_denied">アラーム通知を受け取るには、Android の設定で Vesta の通知を許可してください。</string>

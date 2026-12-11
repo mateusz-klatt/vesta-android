@@ -38,6 +38,7 @@
     <string name="hestia_alarm_ack_failed">Evenimentul nu a putut fi confirmat. Încearcă din nou.</string>
     <string name="hestia_alarm_rate_limited">Prea multe modificări. Așteaptă puțin și încearcă din nou.</string>
     <string name="hestia_alarm_unavailable">Alarma nu este disponibilă pe acest server.</string>
+    <string name="hestia_alarm_refused">Serverul a refuzat modificarea.</string>
     <string name="hestia_alarm_retry">Încearcă din nou</string>
     <string name="hestia_alarm_notifications">Notificări de alarmă</string>
     <string name="hestia_alarm_notifications_denied">Pentru a primi notificări de alarmă, permite notificările pentru Vesta în Setările Android.</string>

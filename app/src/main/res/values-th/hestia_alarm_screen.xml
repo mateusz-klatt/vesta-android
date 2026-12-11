@@ -38,6 +38,7 @@
     <string name="hestia_alarm_ack_failed">ไม่สามารถรับทราบเหตุการณ์ได้ โปรดลองอีกครั้ง</string>
     <string name="hestia_alarm_rate_limited">มีการเปลี่ยนแปลงมากเกินไป โปรดรอสักครู่แล้วลองอีกครั้ง</string>
     <string name="hestia_alarm_unavailable">สัญญาณกันขโมยไม่พร้อมใช้งานบนเซิร์ฟเวอร์นี้</string>
+    <string name="hestia_alarm_refused">เซิร์ฟเวอร์ปฏิเสธการเปลี่ยนแปลง</string>
     <string name="hestia_alarm_retry">ลองอีกครั้ง</string>
     <string name="hestia_alarm_notifications">การแจ้งเตือนสัญญาณกันขโมย</string>
     <string name="hestia_alarm_notifications_denied">หากต้องการรับการแจ้งเตือนสัญญาณเตือน ให้อนุญาตการแจ้งเตือนสำหรับ Vesta ในการตั้งค่า Android</string>

@@ -53,9 +53,28 @@ class HestiaAlarmStoreTest {
                 }
             },
             onDenied = { denied++ },
+            checks = object : HestiaAlarmChecks {
+                override fun onAlarmRefused() {
+                    access = access?.copy(isRefused = true)
+                }
+
+                override fun recheckAlarm() {
+                    denied++
+                }
+            },
         )
         val ui: HestiaAlarmUi get() = checkNotNull(store.ui.value)
         fun count(path: String) = sent.count { it.path == path }
+
+        fun setMode() {
+            store.requestMode(AlarmMode.Armed)
+            store.confirmPendingMode()
+        }
+
+        fun confirmAccess() {
+            access = HestiaAlarmAccess(session, canControl)
+            store.bind()
+        }
     }
 
     @Test
@@ -258,9 +277,9 @@ class HestiaAlarmStoreTest {
     }
 
     @Test
-    fun aRefusalClosesAndRechecksAndAnOlderServerIsUnavailable() = runTest {
+    fun aRefusedSessionClosesAndRechecksAndAnOlderServerIsUnavailable() = runTest {
         val fixture = Fixture(backgroundScope)
-        fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(403) }
+        fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(401) }
         fixture.store.open()
         runCurrent()
         assertNull(fixture.store.ui.value)
@@ -281,6 +300,198 @@ class HestiaAlarmStoreTest {
         runCurrent()
         assertNull(fixture.ui.failure)
         assertEquals(AlarmMode.Auto, fixture.ui.status?.mode)
+    }
+
+    @Test
+    fun aRefusedWriteKeepsTheScreenAndSaysSo() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.store.open()
+        runCurrent()
+        val before = fixture.ui
+        fixture.replies[HestiaAlarmModePath] = { HestiaResponse(403) }
+        fixture.replies[HestiaAlarmAckPath] = { HestiaResponse(403) }
+        fixture.store.requestMode(AlarmMode.Armed)
+        fixture.store.confirmPendingMode()
+        runCurrent()
+        assertEquals(before.copy(failure = HestiaAlarmFailure.ModeRefused), fixture.ui)
+        assertEquals(1, fixture.denied)
+
+        // A reload does not hide it; the controls stay while the grant does.
+        fixture.store.refresh()
+        runCurrent()
+        assertEquals(before.copy(failure = HestiaAlarmFailure.ModeRefused), fixture.ui)
+
+        fixture.store.requestMode(AlarmMode.Armed)
+        fixture.store.acknowledge("e1")
+        runCurrent()
+        assertEquals(before.copy(failure = HestiaAlarmFailure.AcknowledgeRefused), fixture.ui)
+        assertEquals(2, fixture.denied)
+
+        // The check found alarm.control gone.
+        fixture.access = HestiaAlarmAccess(session, false)
+        fixture.store.bind()
+        assertEquals(before.copy(canControl = false, failure = HestiaAlarmFailure.AcknowledgeRefused), fixture.ui)
+    }
+
+    @Test
+    fun aSuccessfulWriteLeavesTheOtherOnesRefusal() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.store.open()
+        runCurrent()
+        val mode = fixture.replies.getValue(HestiaAlarmModePath)
+        fixture.replies[HestiaAlarmModePath] = { HestiaResponse(403) }
+        fixture.setMode()
+        runCurrent()
+        fixture.store.acknowledge("e1")
+        runCurrent()
+        assertTrue(fixture.ui.events.first().isAcknowledged)
+        assertEquals(HestiaAlarmFailure.ModeRefused, fixture.ui.failure)
+
+        fixture.replies[HestiaAlarmAckPath] = { HestiaResponse(403) }
+        fixture.store.acknowledge("e2")
+        runCurrent()
+        fixture.replies[HestiaAlarmModePath] = mode
+        fixture.setMode()
+        runCurrent()
+        assertEquals(HestiaAlarmFailure.AcknowledgeRefused, fixture.ui.failure)
+    }
+
+    @Test
+    fun aRefusedReadHidesEverythingUntilAFreshCheckAndRead() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.replies[HestiaAlarmDevicesPath] = { HestiaResponse(200, Devices) }
+        fixture.store.open()
+        runCurrent()
+        val before = fixture.ui
+        fixture.store.devices.open()
+        runCurrent()
+        fixture.store.devices.requestRemoval("d1")
+        assertEquals("d1", fixture.store.devices.ui.value?.pendingRemoval?.id)
+        fixture.store.requestMode(AlarmMode.Armed)
+
+        fixture.replies[HestiaAlarmEventsPath] = { HestiaResponse(403) }
+        fixture.store.refreshLive()
+        runCurrent()
+        assertEquals(Hidden, fixture.ui)
+        // The open removal confirmation is gone along with the rows.
+        assertEquals(HestiaAlarmDevicesUi(failure = HestiaAlarmDevicesFailure.Forbidden), fixture.store.devices.ui.value)
+        assertEquals(1, fixture.denied)
+
+        // Nothing is read before the check confirms the access.
+        fixture.replies[HestiaAlarmEventsPath] = { HestiaResponse(200, Events) }
+        fixture.sent.clear()
+        fixture.store.bind()
+        fixture.store.refreshLive()
+        fixture.store.devices.refresh()
+        runCurrent()
+        assertTrue(fixture.sent.isEmpty())
+        assertEquals(Hidden, fixture.ui)
+
+        val status = CompletableDeferred<HestiaResponse>()
+        fixture.held[HestiaAlarmStatusPath] = status
+        fixture.confirmAccess()
+        runCurrent()
+        fixture.store.bind()
+        assertEquals(Hidden.copy(isLoading = true), fixture.ui)
+        status.complete(HestiaResponse(503))
+        runCurrent()
+        assertEquals(HestiaAlarmUi(failure = HestiaAlarmFailure.Load), fixture.ui)
+
+        // Reads recover, and the open device list with them.
+        fixture.held.clear()
+        fixture.store.refresh()
+        runCurrent()
+        assertEquals(before, fixture.ui)
+        assertEquals(listOf("d1"), fixture.store.devices.ui.value?.devices?.map { it.id })
+        assertNull(fixture.store.devices.ui.value?.failure)
+    }
+
+    @Test
+    fun aReadRefusedAgainAfterAConfirmingCheckWaitsForTheNextPoll() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.store.open()
+        runCurrent()
+        // A refused page hides the list as well.
+        fixture.eventPages = { HestiaResponse(403) }
+        fixture.store.loadMore()
+        runCurrent()
+        assertEquals(Hidden, fixture.ui)
+        assertEquals(1, fixture.denied)
+        fixture.confirmAccess()
+        runCurrent()
+        fixture.store.bind()
+        runCurrent()
+        assertEquals(Hidden, fixture.ui)
+        assertEquals(1, fixture.denied)
+        assertEquals(2, fixture.count(HestiaAlarmStatusPath))
+
+        // A foreground check that confirms the access reads once more.
+        fixture.confirmAccess()
+        runCurrent()
+        assertEquals(1, fixture.denied)
+        assertEquals(3, fixture.count(HestiaAlarmStatusPath))
+
+        // The poll starts over.
+        fixture.eventPages = null
+        fixture.store.refreshLive()
+        assertEquals(2, fixture.denied)
+        fixture.confirmAccess()
+        runCurrent()
+        assertEquals(AlarmMode.Auto, fixture.ui.status?.mode)
+        assertTrue(fixture.ui.canControl)
+        assertNull(fixture.ui.failure)
+    }
+
+    @Test
+    fun reopeningTheScreenDoesNotClearARefusal() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(403) }
+        fixture.store.open()
+        runCurrent()
+        fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(200, Status) }
+        fixture.store.close()
+        fixture.store.open()
+        runCurrent()
+        assertEquals(Hidden, fixture.ui)
+        assertEquals(1, fixture.count(HestiaAlarmStatusPath))
+
+        fixture.confirmAccess()
+        runCurrent()
+        assertEquals(AlarmMode.Auto, fixture.ui.status?.mode)
+
+        // Confirmed while the screen was closed: it reads on opening.
+        fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(403) }
+        fixture.store.refresh()
+        runCurrent()
+        fixture.store.close()
+        fixture.confirmAccess()
+        fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(200, Status) }
+        fixture.store.open()
+        runCurrent()
+        assertEquals(AlarmMode.Auto, fixture.ui.status?.mode)
+    }
+
+    @Test
+    fun aWriteInFlightStaysSingleThroughARefusedRead() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.store.open()
+        runCurrent()
+        val mode = CompletableDeferred<HestiaResponse>()
+        val ack = CompletableDeferred<HestiaResponse>()
+        fixture.held[HestiaAlarmModePath] = mode
+        fixture.held[HestiaAlarmAckPath] = ack
+        fixture.setMode()
+        fixture.store.acknowledge("e1")
+        runCurrent()
+        fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(403) }
+        fixture.store.refresh()
+        runCurrent()
+        assertEquals(Hidden.copy(changingMode = AlarmMode.Armed, acknowledging = setOf("e1")), fixture.ui)
+
+        mode.complete(HestiaResponse(429))
+        ack.complete(HestiaResponse(403))
+        runCurrent()
+        assertEquals(Hidden, fixture.ui)
     }
 
     @Test
@@ -557,6 +768,9 @@ class HestiaAlarmStoreTest {
 
         val Status = """{"mode":"auto","mode_set_by":null,"mode_set_at":1,"effective_armed":false,"household":"occupied",
             "members":[{"username":"fixture-manager","presence":"home"}],"last_event":${event("e1", "fired")}}"""
+        val Hidden = HestiaAlarmUi(failure = HestiaAlarmFailure.Forbidden)
+        const val Devices = """{"devices":[{"device_id":"d1","username":"fixture-user","device_name":"Synthetic Phone",
+            "platform":"ios","state":"away","last_seen_at":1800000000,"enrolled_at":1799000000,"silent":false}]}"""
         val Events = """{"events":[${event("e1", "fired")},${event("e2", "fired")}],"next_cursor":"9:e2"}"""
     }
 }

@@ -38,6 +38,7 @@
     <string name="hestia_alarm_ack_failed">Nije moguće potvrditi događaj. Pokušajte ponovno.</string>
     <string name="hestia_alarm_rate_limited">Previše promjena. Pričekajte trenutak i pokušajte ponovno.</string>
     <string name="hestia_alarm_unavailable">Alarm nije dostupan na ovom poslužitelju.</string>
+    <string name="hestia_alarm_refused">Poslužitelj je odbio promjenu.</string>
     <string name="hestia_alarm_retry">Pokušaj ponovno</string>
     <string name="hestia_alarm_notifications">Obavijesti alarma</string>
     <string name="hestia_alarm_notifications_denied">Da biste primali obavijesti alarma, dopustite obavijesti za Vestu u Postavkama Androida.</string>
