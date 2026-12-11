@@ -22,12 +22,15 @@ internal interface AlarmPresenceHost {
  * [workManagerConfiguration]. That includes a cold process that only SystemJobService or a WorkManager
  * receiver started, before any Vesta code has run.
  */
-internal class VestaApplication : Application(), AlarmPresenceHost, Configuration.Provider {
+internal class VestaApplication : Application(), AlarmPresenceHost, AlarmPushHost, Configuration.Provider {
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().build()
 
     override fun onCreate() {
         super.onCreate()
+        // Before any FCM service runs. A build without app/google-services.json leaves FCM off.
+        initializeAlarmFirebase(this, AlarmFcmOptions.fromBuildConfig())
+        ensureAlarmNotificationChannel(this)
         // Location providers coming back is not a manifest broadcast, so a live process listens for it here.
         registerAlarmProviderRecovery(this)
         // A start without any Activity still owes hestia the revokes an earlier process left on disk.
@@ -42,6 +45,27 @@ internal class VestaApplication : Application(), AlarmPresenceHost, Configuratio
                 // The next start or foreground tries again.
             }
         }
+        // Likewise an FCM token deletion.
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                resumeAlarmTokenInvalidation(this@VestaApplication)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // The next start or foreground tries again.
+            }
+        }
+    }
+
+    override val alarmPush: AlarmPushCoordinator by lazy {
+        AlarmPushCoordinator(
+            store = SharedAlarmPushPreferences(this),
+            messaging = FirebaseAlarmPushMessaging(this),
+            registrar = HestiaAlarmPushApi(),
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+            scheduleInvalidation = { scheduleAlarmTokenInvalidation(this) },
+            notificationsAllowed = { granted(Manifest.permission.POST_NOTIFICATIONS) },
+        )
     }
 
     override val alarm: AlarmPresenceCoordinator by lazy {

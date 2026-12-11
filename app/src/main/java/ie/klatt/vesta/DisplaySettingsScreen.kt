@@ -48,6 +48,7 @@ internal fun DisplaySettingsScreen(
     devicePairing: HestiaDevicePairingController? = null,
     onOpenPairing: () -> Unit = {},
     alarm: AlarmPresenceCoordinator? = null,
+    alarmPush: AlarmPushCoordinator? = null,
 ) {
     val context = LocalContext.current
     val settings = remember(context) { DisplaySettings(context) }
@@ -122,6 +123,11 @@ internal fun DisplaySettingsScreen(
                     // An expired token offers Pair again only where pairing itself can be opened.
                     val pairing = devicePairing?.state?.collectAsState()?.value
                     HestiaAwayAlarmSection(alarm, onPair = onOpenPairing.takeIf { pairing?.canPair == true })
+                }
+                if (alarmPush != null) {
+                    // As iOS: one Away alarm section for presence reporting, alarm notifications, or both.
+                    val presenceShown = alarm?.ui?.collectAsState()?.value?.visible == true
+                    HestiaAlarmNotificationsRow(alarmPush, showHeading = !presenceShown)
                 }
                 TextButton(onClick = onSignOut, modifier = Modifier.padding(horizontal = 16.dp)) {
                     Text(

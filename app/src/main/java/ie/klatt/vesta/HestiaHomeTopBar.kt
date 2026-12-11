@@ -34,6 +34,7 @@ internal enum class HomeAction(@StringRes val label: Int, @DrawableRes val icon:
     ReviewReceipts(R.string.hestia_receipt_inbox_open, R.drawable.ic_home_review_receipts),
     Budget(R.string.hestia_budget_title, R.drawable.ic_home_budget),
     AddReceipt(R.string.hestia_submission_title, R.drawable.ic_home_add_receipt),
+    Alarm(R.string.hestia_alarm_title, R.drawable.ic_home_alarm),
     Calendar(R.string.hestia_calendar_open, R.drawable.ic_home_calendar),
     Settings(R.string.display_settings_title, R.drawable.ic_home_settings),
 
@@ -56,6 +57,8 @@ internal fun homeToolbarItems(
     onSettings: () -> Unit,
     canPairDevice: Boolean = false,
     onPairDevice: () -> Unit = {},
+    canViewAlarm: Boolean = false,
+    onAlarm: () -> Unit = {},
 ): List<HomeToolbarItem> = buildList {
     if (canReviewReceipts) add(HomeToolbarItem(HomeAction.ReviewReceipts, onReviewReceipts))
     if (canReadBudget) add(HomeToolbarItem(HomeAction.Budget, onBudget))
@@ -64,6 +67,7 @@ internal fun homeToolbarItems(
     } else if (canPairDevice) {
         add(HomeToolbarItem(HomeAction.PairDevice, onPairDevice))
     }
+    if (canViewAlarm) add(HomeToolbarItem(HomeAction.Alarm, onAlarm))
     if (calendarAvailable) add(HomeToolbarItem(HomeAction.Calendar, onCalendar))
     add(HomeToolbarItem(HomeAction.Settings, onSettings))
 }

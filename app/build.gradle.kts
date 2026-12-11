@@ -1,5 +1,6 @@
 import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
 import org.openapitools.generator.gradle.plugin.tasks.GenerateTask
+import groovy.json.JsonSlurper
 
 plugins {
     id("com.android.application") version "9.5.3"
@@ -7,6 +8,34 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization") version "2.4.10"
     id("org.openapi.generator") version "7.28.0"
 }
+
+/**
+ * Firebase Cloud Messaging options for alarm push, read from the gitignored app/google-services.json.
+ * Without the file (CI, SonarCloud, a fresh checkout) every value is empty and the app hides alarm
+ * notifications. Values are never logged; only the Android client for this application id is used.
+ */
+fun fcmOptions(json: String?): Map<String, String> {
+    val keys = listOf("FCM_PROJECT_ID", "FCM_APP_ID", "FCM_API_KEY", "FCM_SENDER_ID")
+    val empty = keys.associateWith { "" }
+    if (json == null) return empty
+    val root = JsonSlurper().parseText(json) as? Map<*, *> ?: return empty
+    val project = root["project_info"] as? Map<*, *> ?: return empty
+    val client = (root["client"] as? List<*>).orEmpty().filterIsInstance<Map<*, *>>().firstOrNull {
+        val info = it["client_info"] as? Map<*, *>
+        (info?.get("android_client_info") as? Map<*, *>)?.get("package_name") == "ie.klatt.vesta"
+    } ?: return empty
+    val values = listOf(
+        project["project_id"],
+        (client["client_info"] as? Map<*, *>)?.get("mobilesdk_app_id"),
+        ((client["api_key"] as? List<*>)?.firstOrNull() as? Map<*, *>)?.get("current_key"),
+        project["project_number"],
+    ).map { it as? String ?: "" }
+    // Only plain identifiers are emitted into generated source.
+    if (values.any { !Regex("[A-Za-z0-9:._-]{1,200}").matches(it) }) return empty
+    return keys.zip(values).toMap()
+}
+
+val fcm = fcmOptions(providers.fileContents(layout.projectDirectory.file("google-services.json")).asText.orNull)
 
 android {
     namespace = "ie.klatt.vesta"
@@ -23,6 +52,7 @@ android {
         versionCode = 3
         versionName = "2.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        fcm.forEach { (name, value) -> buildConfigField("String", name, "\"$value\"") }
     }
 
     compileOptions {
@@ -113,6 +143,8 @@ dependencies {
     implementation("com.google.android.gms:play-services-location:21.3.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+    implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
+    implementation("com.google.firebase:firebase-messaging")
 
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     testImplementation(composeBom)

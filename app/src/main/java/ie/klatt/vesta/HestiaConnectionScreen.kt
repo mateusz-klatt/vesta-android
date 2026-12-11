@@ -80,6 +80,7 @@ internal fun HestiaConnectionScreen(
     val budget by viewModel.budget.ui.collectAsState()
     val budgetTransactions by viewModel.budget.transactions.ui.collectAsState()
     val budgetCategory by viewModel.budget.categoryTransactions.ui.collectAsState()
+    val alarm by viewModel.alarm.ui.collectAsState()
     LaunchedEffect(pairing) {
         bindObservedPairing(viewModel.receiptInbox, viewModel.budget)
     }
@@ -97,6 +98,13 @@ internal fun HestiaConnectionScreen(
             LaunchedEffect(lifecycle, home.origin, home.identity, viewModel) {
                 lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.watchHome() }
             }
+        }
+        alarm?.takeIf { pairing?.canViewAlarm == true }?.let { screen ->
+            LaunchedEffect(lifecycle, viewModel.alarm) {
+                lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.alarm.watch() }
+            }
+            HestiaAlarmScreen(screen, remember(viewModel.alarm) { HestiaAlarmActions.of(viewModel.alarm) })
+            return
         }
         if (pairing?.canReadNativeBudget == true && viewModel.budget.hasCurrentScope()) {
             budgetCategory?.let { screen ->
@@ -210,6 +218,7 @@ internal fun HestiaConnectionScreen(
             devicePairing = viewModel.devicePairing,
             onOpenPairing = viewModel::openDevicePairingScreen,
             alarm = viewModel.alarmPresence,
+            alarmPush = viewModel.alarmPush,
         )
         return
     }
@@ -229,6 +238,8 @@ internal fun HestiaConnectionScreen(
                         onAddReceipt = { onAddReceipt?.invoke() },
                         onCalendar = viewModel.calendar::open,
                         onPairDevice = viewModel::openDevicePairingScreen,
+                        canViewAlarm = pairing?.canViewAlarm == true,
+                        onAlarm = viewModel::openAlarm,
                         onSettings = {
                             viewModel.openDevicePairing()
                             showSettings = true

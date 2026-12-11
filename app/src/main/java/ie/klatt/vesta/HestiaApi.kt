@@ -79,8 +79,11 @@ internal fun hestiaLogoutOutcome(status: Int): HestiaLogoutOutcome = when (statu
 internal class HestiaApi(
     private val transport: HestiaTransport = HttpsHestiaTransport(),
     private val eventSource: HestiaEventSource = HttpsHestiaEventSource(),
+    /** Live `alarm` frames for the alarm screen; tests inject their own. */
+    val alarmEvents: HestiaAlarmEventSource = HttpsHestiaEventSource(),
 ) {
     val calendar = HestiaCalendarApi(transport)
+    val alarm = HestiaAlarmApi(transport)
     val deviceExchange = HestiaDeviceExchangeApi(transport)
     val receiptInbox = HestiaReceiptInboxApi(transport)
     val budget = HestiaBudgetApi(transport)
