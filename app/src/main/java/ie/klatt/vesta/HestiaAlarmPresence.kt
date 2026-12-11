@@ -302,14 +302,23 @@ internal class AlarmPresenceCoordinator(
      * What a clear still owed keeps: the state of the pairing, not the home or the intent. A replacement whose outcome
      * is unknown, or an unpair in progress, outlives an opt-out whose write failed.
      */
-    private fun pairingPart(stored: AlarmEnrollment) = AlarmEnrollment(
-        replacedToken = stored.replacedToken.takeIf { stored.enrollUnsettled },
-        enrollUnsettled = stored.enrollUnsettled,
-        unpairing = stored.unpairing,
+    private fun pairingPart(stored: AlarmEnrollment) = AlarmEnrollment().withPairing(stored)
+
+    private fun AlarmEnrollment.withPairing(from: AlarmEnrollment) = copy(
+        replacedToken = from.replacedToken,
+        enrollUnsettled = from.enrollUnsettled,
+        unpairing = from.unpairing,
     )
 
-    private fun updateEnrollment(block: (AlarmEnrollment) -> AlarmEnrollment): Boolean {
-        val committed = store.update { block(if (clearPending) pairingPart(it) else it) }
+    /**
+     * Every write goes through here. Only a write that settles the pairing ([pairing]: an enrollment attempt, or an
+     * unpair) may change its state; any other keeps it as stored, even one that replaces the whole record.
+     */
+    private fun updateEnrollment(pairing: Boolean = false, block: (AlarmEnrollment) -> AlarmEnrollment): Boolean {
+        val committed = store.update { stored ->
+            val next = block(if (clearPending) pairingPart(stored) else stored)
+            if (pairing) next else next.withPairing(stored)
+        }
         // While the next process might still find the clear owed, and so discard this update, it does not count as saved.
         if (committed && clearPending) clearPending = !clearGate.record(false)
         return committed && !clearPending
@@ -506,8 +515,16 @@ internal class AlarmPresenceCoordinator(
      * [onPlace] for a broadcast, which Android may end as soon as it finishes: returns once the delivery is stored.
      */
     suspend fun onTransition(place: AlarmPlace, geofenceIds: Collection<String>) {
+        val fence = currentEnrollment().homeId
         // Not stored in time: the record says so, and the next wake queues it.
-        if (recordPlace(place, geofenceIds)) redelivered = scheduler.deliverSoonStored()
+        if (recordPlace(place, geofenceIds)) {
+            redelivered = scheduler.deliverSoonStored()
+            return
+        }
+        // An event that found its fence stale stored a new id, which this process, maybe woken only for the
+        // broadcast, has yet to register.
+        val enrollment = currentEnrollment()
+        if (enrollment.homeId != fence && enrollment.reporting && enrollment.home != null) scheduler.reconcileSoon()
     }
 
     private fun askToEnroll() {
@@ -714,12 +731,10 @@ internal class AlarmPresenceCoordinator(
         // A running withdrawal is left to finish: its exchange must settle so a late token is revoked.
         stopReports()
         homeJob?.cancel()
-        // A replacement whose outcome is unknown belongs to the pairing, not to the home or the intent: only an
-        // unpair, or its settling, clears it. Read from the store itself, since a clear still owed hides the record.
-        val unsettled = store.read().enrollUnsettled
         clearPending = true
         clearGate.record(true)
-        updateEnrollment { AlarmEnrollment(enrollUnsettled = unsettled) }
+        // The pairing state outlives this: only an unpair, or a settled replacement, releases it.
+        updateEnrollment { AlarmEnrollment() }
         // Unconditional: a fresh process has no record of what an earlier one registered.
         geofence.clear()
         scheduler.cancel()
@@ -755,7 +770,7 @@ internal class AlarmPresenceCoordinator(
         clearPending = true
         clearGate.record(true)
         // If that fails, the intent goes too: deleting the record needs neither the cipher nor a new file.
-        if (!updateEnrollment { kept }) updateEnrollment { AlarmEnrollment() }
+        if (!updateEnrollment(pairing = true) { kept }) updateEnrollment(pairing = true) { AlarmEnrollment() }
         geofence.clear()
         scheduler.cancel()
         installedHomeId = null
@@ -775,14 +790,14 @@ internal class AlarmPresenceCoordinator(
         stopReports()
         // Until it settles, nothing is watched, recorded or sent. A crash leaves this set: the next process finishes
         // the unpair once it finds the token gone, or waits for another tap on Unpair.
-        val committed = updateEnrollment { it.copy(unpairing = true, lastPlace = null, undelivered = false) }
+        val committed = updateEnrollment(pairing = true) { it.copy(unpairing = true, lastPlace = null, undelivered = false) }
         reconcile()
         return committed
     }
 
     /** The revoke failed, so the token is still in use: monitoring resumes, with a new fence that observes anew. */
     fun onUnpairAbandoned() {
-        if (currentEnrollment().unpairing) updateEnrollment { it.copy(unpairing = false) }
+        if (currentEnrollment().unpairing) updateEnrollment(pairing = true) { it.copy(unpairing = false) }
         reconcile()
     }
 
@@ -830,7 +845,9 @@ internal class AlarmPresenceCoordinator(
                 // even one the person asks for, mints again.
                 val outcome = enroll(AlarmEnrollmentGate(::beginEnrollment))
                 val settled = outcome == AlarmEnrollOutcome.Installed || outcome == AlarmEnrollOutcome.Refused
-                if (settled && currentEnrollment().enrollUnsettled) updateEnrollment { it.copy(enrollUnsettled = false) }
+                if (settled && currentEnrollment().enrollUnsettled) {
+                    updateEnrollment(pairing = true) { it.copy(enrollUnsettled = false) }
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -860,7 +877,7 @@ internal class AlarmPresenceCoordinator(
         }
         if (!commit) return true
         // Written before anything is sent, so a lost reply or a crash leaves the attempt unsettled.
-        return updateEnrollment { it.copy(replacedToken = key, enrollUnsettled = true, enrollAsked = false) }
+        return updateEnrollment(pairing = true) { it.copy(replacedToken = key, enrollUnsettled = true, enrollAsked = false) }
     }
 
     private fun enableMonitoring() {
@@ -1013,6 +1030,15 @@ internal class AlarmPresenceCoordinator(
                 }
                 if (!registered && installedHomeId == homeId) invalidateFence()
             }
+            if (!refreshScheduled) {
+                scheduler.ensure()
+                refreshScheduled = true
+            }
+        } else if (monitoring() && home != null) {
+            // The fence was invalidated, but the new id could not be stored. The periodic work stays, so a background
+            // refresh stores and registers a new one once storage recovers.
+            if (installedHomeId != null) geofence.clear()
+            installedHomeId = null
             if (!refreshScheduled) {
                 scheduler.ensure()
                 refreshScheduled = true

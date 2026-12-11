@@ -1549,6 +1549,69 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
+    fun aFenceThatCouldNotBeRenewedIsRenewedInTheBackground() = runTest {
+        val store = RefusingStore(enrolledStore())
+        val harness = harness(store)
+        harness.coordinator.onAccess(true, credential, paired = true, account = account)
+        harness.coordinator.onTransition(AlarmPlace.Away, listOf("synthetic-home"))
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(1, harness.requests.size)
+        // Neither the ENTER nor the new fence id can be stored.
+        store.refuse = true
+        harness.coordinator.onTransition(AlarmPlace.Home, listOf("synthetic-home"))
+        assertEquals(0, harness.scheduler.cancelled)
+
+        // Storage recovers; the periodic work, not the app, registers a new fence.
+        store.refuse = false
+        assertTrue(harness.coordinator.refreshFromWorker())
+        val renewed = checkNotNull(store.read().homeId)
+        assertTrue(renewed != "synthetic-home")
+        assertEquals(renewed, harness.geofence.requestId)
+        assertEquals(1, harness.requests.size)
+        harness.coordinator.onTransition(AlarmPlace.Home, listOf(renewed))
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(listOf("""{"state":"away"}""", """{"state":"home"}"""), harness.bodies())
+    }
+
+    @Test
+    fun aStaleFenceEventInAColdProcessQueuesARegistration() = runTest {
+        val store = enrolledStore()
+        // A process woken only for the broadcast, after a reboot made the stored fence stale.
+        store.update { it.copy(fenceBoot = 7) }
+        val woken = harness(store, bootCount = { 8 })
+        woken.coordinator.onTransition(AlarmPlace.Away, listOf("synthetic-home"))
+        assertTrue(store.read().homeId != "synthetic-home")
+        assertNull(store.read().lastPlace)
+        assertEquals(1, woken.scheduler.reconciles)
+    }
+
+    @Test
+    fun anUnpairInProgressOutlivesARetriedClear() = runTest {
+        val store = RefusingStore(enrolledStore())
+        val harness = harness(store)
+        val begun = mutableListOf<Boolean>()
+        harness.coordinator.enrollPresence = { begin -> begun += (begin.allows(credential) && begin.commit(credential)); AlarmEnrollOutcome.Unknown }
+        harness.coordinator.onAccess(true, credential, paired = true, account = account)
+        assertTrue(harness.coordinator.onUnpairing())
+        // The person turns reporting off, and that write fails; the next access retries the clear.
+        store.refuse = true
+        harness.coordinator.onToggle(false, fineGranted = true, backgroundGranted = true)
+        store.refuse = false
+        harness.coordinator.onAccess(true, null, paired = true, account = account)
+        assertTrue(store.read().unpairing)
+        harness.coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+        harness.coordinator.setHomeHere()
+        advanceUntilIdle()
+        harness.coordinator.onAccess(true, null, paired = true, account = account)
+        assertTrue(begun.none { it })
+        harness.coordinator.onAccess(true, credential, paired = true, account = account)
+        harness.coordinator.onTransition(AlarmPlace.Away, listOfNotNull(store.read().homeId))
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertTrue(harness.requests.isEmpty())
+        assertTrue(store.read().unpairing)
+    }
+
+    @Test
     fun anOptOutWhoseWriteFailedKeepsAnUnknownReplacementUnsettled() = runTest {
         val store = RefusingStore(enrolledStore())
         val harness = harness(store)
