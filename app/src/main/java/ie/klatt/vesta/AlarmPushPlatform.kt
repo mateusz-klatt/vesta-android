@@ -76,6 +76,10 @@ internal class SharedAlarmPushPreferences(context: Context) : AlarmPushPreferenc
         get() = prefs.getString("account", null)
         set(value) = prefs.edit().putString("account", value).apply()
 
+    override var origin: String?
+        get() = prefs.getString("origin", null)
+        set(value) = prefs.edit().putString("origin", value).apply()
+
     override var registeredFingerprint: String?
         get() = prefs.getString("fingerprint", null)
         set(value) = prefs.edit().putString("fingerprint", value).apply()

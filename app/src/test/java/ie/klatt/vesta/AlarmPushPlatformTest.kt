@@ -44,6 +44,7 @@ class AlarmPushPlatformTest {
         val first = SharedAlarmPushPreferences(context)
         first.enabled = true
         first.account = "account-key"
+        first.origin = "https://hestia.example"
         first.registeredFingerprint = "fingerprint"
         first.invalidationPending = true
         first.unregisterOwed = "account-key"
@@ -51,6 +52,7 @@ class AlarmPushPlatformTest {
         val again = SharedAlarmPushPreferences(context)
         assertTrue(again.enabled)
         assertEquals("account-key", again.account)
+        assertEquals("https://hestia.example", again.origin)
         assertEquals("fingerprint", again.registeredFingerprint)
         assertTrue(again.invalidationPending)
         assertEquals("account-key", again.unregisterOwed)

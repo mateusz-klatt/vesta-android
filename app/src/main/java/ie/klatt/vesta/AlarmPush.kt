@@ -33,6 +33,8 @@ internal interface AlarmPushPreferences {
     var enabled: Boolean
     /** A one-way key of the (origin, actor) the intent belongs to. */
     var account: String?
+    /** The address of the server in [account], which the key does not reveal; null when stored by an older version. */
+    var origin: String?
     var registeredFingerprint: String?
     /** hestia may still hold a token this phone gave up: FCM must delete it before any token is registered again. */
     var invalidationPending: Boolean
@@ -45,6 +47,7 @@ internal interface AlarmPushPreferences {
 internal class MemoryAlarmPushPreferences(override val installId: String = newAlarmInstallId()) : AlarmPushPreferences {
     override var enabled = false
     override var account: String? = null
+    override var origin: String? = null
     override var registeredFingerprint: String? = null
     override var invalidationPending = false
     override var unregisterOwed: String? = null
@@ -115,7 +118,7 @@ internal class AlarmPushCoordinator(
         if (session === this.session) return
         this.session = session
         allowed = false
-        if (session != null) bind(alarmAccountKey(session.origin, session.user))
+        if (session != null) bind(session)
         publish()
         refresh()
     }
@@ -313,14 +316,20 @@ internal class AlarmPushCoordinator(
     }
 
     /** Ties the intent to one (origin, actor): another account or server never inherits it. */
-    private fun bind(account: String) {
+    private fun bind(session: HestiaSession) {
+        val account = alarmAccountKey(session.origin, session.user)
         val bound = store.account
         if (bound != null && bound != account && (store.enabled || store.registeredFingerprint != null)) {
             // The old account's session is gone; deleting the FCM token ends its deliveries.
             stop(null)
         }
         store.account = account
+        store.origin = session.origin.address
     }
+
+    /** Whether alerts are on, or registered, for a server other than [origin]. */
+    fun belongsElsewhere(origin: HestiaOrigin): Boolean =
+        (store.enabled || store.registeredFingerprint != null) && store.origin.let { it != null && it != origin.address }
 
     private fun enable() {
         if (!allowed || session == null) return

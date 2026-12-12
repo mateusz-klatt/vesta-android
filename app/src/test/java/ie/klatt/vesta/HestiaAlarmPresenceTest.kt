@@ -969,6 +969,24 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
+    fun aFenceLossThatCouldNotBeStoredKeepsTheNextProcessFromSendingItsPlace() = runTest {
+        val store = RefusingStore(enrolledStore(AlarmPlace.Away))
+        store.refuse = true
+        harness(store, headless = { credential }).coordinator.onGeofenceLost()
+        // The process died with the loss in memory only; the next one, in the same boot, reads the old record.
+        assertEquals(AlarmPlace.Away, store.read().lastPlace)
+        store.refuse = false
+
+        val next = harness(store, headless = { credential })
+        assertTrue(next.coordinator.refreshFromWorker())
+        assertTrue(next.requests.isEmpty())
+        assertEquals(1, next.geofence.replacements)
+        next.coordinator.onTransition(AlarmPlace.Home, listOf(checkNotNull(next.geofence.requestId)))
+        assertTrue(next.coordinator.refreshFromWorker())
+        assertEquals(listOf("""{"state":"home"}"""), next.bodies())
+    }
+
+    @Test
     fun workThatWakesBeforeTheBootReceiverCannotRefreshThePriorBootsAway() = runTest {
         val store = enrolledStore(AlarmPlace.Away)
         store.update { it.copy(fenceBoot = 7) }

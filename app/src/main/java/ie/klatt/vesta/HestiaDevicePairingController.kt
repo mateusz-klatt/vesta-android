@@ -164,6 +164,12 @@ internal class HestiaDevicePairingController(
 
     fun hasExpiredDevice(): Boolean = binding?.ownedCredential?.expired == true
 
+    /** Whether the installed token still enrolls this phone in the household quorum of a server other than [origin]. */
+    suspend fun reportsElsewhere(origin: HestiaOrigin): Boolean {
+        val installed = (store.readInstalled() as? HestiaDeviceCredentialRead.Found)?.credential ?: return false
+        return installed.origin != origin && installed.needsPresenceRevocation
+    }
+
     /** The last credential in use, for a record that turns out to be unreadable at sign-out. */
     private var departing: HestiaDeviceCredential? = null
 

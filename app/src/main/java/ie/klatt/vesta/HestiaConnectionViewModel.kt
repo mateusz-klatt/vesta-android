@@ -100,6 +100,8 @@ internal class HestiaConnectionViewModel(
             alarmPush?.onSession(value)
         }
     private var signingOutSession: HestiaSession? = null
+    // The page of the server that Connect reached, shown once the sign-out from the previous server is done.
+    private var pageAfterSignOut: ServerPage? = null
     // Attempts of the current sign-out that left it pending.
     private var failedSignOuts = 0
     // Sessions whose bearer the current sign-out has logged out directly, so a retry never sends them again.
@@ -517,12 +519,24 @@ internal class HestiaConnectionViewModel(
         startRequest { revision ->
             val identity = api.whoami(origin)
             requireCurrent(revision)
-            if (identity == HestiaIdentity.AuthenticationOff) {
-                val summary = api.discovery(origin)
-                Outcome(HestiaConnectionPage.Home(origin, identity, summary))
+            val page = if (identity == HestiaIdentity.AuthenticationOff) {
+                HestiaConnectionPage.Home(origin, identity, api.discovery(origin))
             } else {
-                Outcome(HestiaConnectionPage.SignIn(origin))
+                HestiaConnectionPage.SignIn(origin)
             }
+            val saved = withStorage(null) {
+                installationSessions?.readForSignOut() as? HestiaInstallationSessionRead.Found
+            }?.session?.takeIf { it.origin != origin }
+            val leaves = saved != null || devicePairing?.reportsElsewhere(origin) == true ||
+                alarmPush?.belongsElsewhere(origin) == true
+            requireCurrent(revision)
+            if (leaves) {
+                // A rejected login or a failed restore led here without Change Server, so what the previous server
+                // knows this phone by goes now, as that does. This request ends; the sign-out then shows the page.
+                leaveInstallation(HestiaSignOutDestination.Address, saved, ServerPage(origin, page))
+                requireCurrent(revision)
+            }
+            Outcome(page)
         }
     }
 
@@ -784,10 +798,13 @@ internal class HestiaConnectionViewModel(
         alarmPush?.refresh()
     }
 
-    private fun leaveInstallation(destination: HestiaSignOutDestination) {
+    private fun leaveInstallation(
+        destination: HestiaSignOutDestination,
+        previous: HestiaSession? = session,
+        next: ServerPage? = null,
+    ) {
         val current = state.value
         if (current.isRestoring || current.page is HestiaConnectionPage.SigningOut) return
-        val previous = session
         // Delete the alarm push registration with this session; the sign-out waits for it before it revokes the session.
         pushCleanup = alarmPush?.stop(previous)
         pendingAlarmScreen = false
@@ -798,12 +815,16 @@ internal class HestiaConnectionViewModel(
         if (devicePairing == null && (previous == null || installationSessions == null)) {
             logOutRemotely(previous)
             afterCleanup(current) {
-                state.value = HestiaConnectionUi(address = current.address, page = signedOutPage(destination, previous))
+                state.value = HestiaConnectionUi(
+                    address = current.address,
+                    page = next?.page ?: signedOutPage(destination, previous),
+                )
             }
             return
         }
         afterCleanup(current) {
             signingOutSession = previous
+            pageAfterSignOut = next
             failedSignOuts = 0
             revokedSignOuts.clear()
             state.value = HestiaConnectionUi(address = current.address, page = HestiaConnectionPage.SigningOut(destination))
@@ -964,7 +985,12 @@ internal class HestiaConnectionViewModel(
         signingOutSession = null
         failedSignOuts = 0
         revokedSignOuts.clear()
-        return Outcome(signedOutPage(destination, previous))
+        // The record that a retry would restore is gone.
+        restoreRetryAddress = null
+        val next = pageAfterSignOut ?: return Outcome(signedOutPage(destination, previous))
+        pageAfterSignOut = null
+        state.value = state.value.copy(address = next.origin.address)
+        return Outcome(next.page)
     }
 
     private fun signedOutPage(destination: HestiaSignOutDestination, previous: HestiaSession?): HestiaConnectionPage =
@@ -1399,6 +1425,8 @@ internal class HestiaConnectionViewModel(
     }
 
     private suspend fun revokeInstallation(previous: HestiaSession): HestiaLogoutOutcome = api.logout(previous)
+
+    private class ServerPage(val origin: HestiaOrigin, val page: HestiaConnectionPage)
 
     private data class Outcome(
         val page: HestiaConnectionPage,
