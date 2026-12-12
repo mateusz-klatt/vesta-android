@@ -147,7 +147,7 @@ class HestiaDeviceCredentialStoreTest {
         assertEquals(HestiaDeviceCredentialRead.Corrupt, store.read(origin, actor))
         file.writeBytes(saved.copyOf(10))
         assertEquals(HestiaDeviceCredentialRead.Corrupt, store.read(origin, actor))
-        file.writeBytes(saved.copyOf().apply { this[0] = 2 })
+        file.writeBytes(saved.copyOf().apply { this[0] = 3 })
         assertEquals(HestiaDeviceCredentialRead.Corrupt, store.read(origin, actor))
         file.writeBytes(ByteArray(16 * 1024 + 1))
         assertEquals(HestiaDeviceCredentialRead.Corrupt, store.read(origin, actor))
@@ -462,6 +462,70 @@ class HestiaDeviceCredentialStoreTest {
         assertEquals(HestiaDeviceCredentialRead.Missing, store.readInstalled())
     }
 
+    @Test
+    fun olderRecordMovesToTheCurrentKeyAtAnUnlockedReadAndThenOpensWhileLocked() = runTest {
+        val original = credential()
+        writeOlderRecord(original)
+        keys.locked = true
+        assertEquals(HestiaDeviceCredentialRead.Unavailable, store().readInstalled())
+        assertFalse(store().discardCorrupt())
+        assertEquals(1.toByte(), file.readBytes()[0])
+
+        keys.locked = false
+        assertEquals(original.token, found(store().readInstalled()).token)
+        assertEquals(2.toByte(), file.readBytes()[0])
+
+        keys.locked = true
+        val restored = found(store().read(origin, actor))
+        assertEquals(original.token, restored.token)
+        assertEquals(original.tokenId, restored.tokenId)
+        assertEquals(original.issuedPermissions, restored.issuedPermissions)
+        assertFalse(restored.revoking)
+        assertFalse(restored.expired)
+    }
+
+    @Test
+    fun olderRecordStaysUsableWhenItCannotBeMoved() = runTest {
+        val original = credential()
+        writeOlderRecord(original)
+        val older = file.readBytes()
+        keys.unavailable = true
+        assertEquals(original.token, found(store().readInstalled()).token)
+        assertArrayEquals(older, file.readBytes())
+
+        keys.unavailable = false
+        assertTrue(staging.mkdir())
+        assertEquals(original.token, found(store().readInstalled()).token)
+        assertArrayEquals(older, file.readBytes())
+
+        assertEquals(original.token, found(store().readInstalled()).token)
+        assertEquals(2.toByte(), file.readBytes()[0])
+    }
+
+    @Test
+    fun olderRecordQueuedForRevocationKeepsItsMarkWhenMoved() = runTest {
+        val original = credential()
+        writeOlderRecord(original.asRevoking())
+        assertEquals(original.token, store().readRevocations().credentials.single().token)
+        assertEquals(2.toByte(), file.readBytes()[0])
+
+        keys.locked = true
+        assertEquals(HestiaDeviceCredentialRead.Missing, store().readInstalled())
+        assertEquals(original.token, store().readRevocations().credentials.single().token)
+    }
+
+    private fun found(read: HestiaDeviceCredentialRead) = (read as HestiaDeviceCredentialRead.Found).credential
+
+    /** Version 1 differs from the current format in its first byte and in its key. */
+    private suspend fun writeOlderRecord(credential: HestiaDeviceCredential) {
+        val older = object : HestiaDeviceCredentialKeys {
+            override fun current(): SecretKey = keys.older
+            override fun getOrCreate(): SecretKey = keys.older
+        }
+        assertTrue(HestiaDeviceCredentialStore(folder.root, older).save(credential))
+        file.writeBytes(file.readBytes().also { it[0] = 1 })
+    }
+
     private fun store(directory: File = folder.root) = HestiaDeviceCredentialStore(directory, keys)
 
     private fun credential(tokenByte: Byte = 2): HestiaDeviceCredential =
@@ -490,6 +554,15 @@ class HestiaDeviceCredentialStoreTest {
         var unavailable = false
         var creations = 0
         var key: SecretKey? = null
+
+        /** Android refuses the older key, and only that one, while the screen is locked. */
+        var locked = false
+        val older: SecretKey = SecretKeySpec(ByteArray(32) { 9 }, "AES")
+
+        override fun unlockedOnly(): SecretKey {
+            if (locked) throw KeyStoreException("Synthetic locked device")
+            return older
+        }
 
         override fun current(): SecretKey? {
             if (unavailable) throw KeyStoreException("Synthetic failure")

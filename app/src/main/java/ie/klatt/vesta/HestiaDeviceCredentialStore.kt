@@ -486,16 +486,18 @@ internal open class HestiaDeviceCredentialStore(
         }
     }
 
+    /** Reads [source]. A record still under the older key is moved to the current one while that key can be used. */
     private fun readRecord(source: File = file): HestiaDeviceCredentialRead {
         val envelope = try {
             Files.newInputStream(source.toPath()).use { it.readNBytes(MaxEnvelopeBytes + 1) }
         } catch (_: NoSuchFileException) {
             return HestiaDeviceCredentialRead.Missing
         }
-        if (envelope.size !in (IvBytes + TagBytes + 1)..MaxEnvelopeBytes || envelope[0] != FormatVersion) {
+        if (envelope.size !in (IvBytes + TagBytes + 1)..MaxEnvelopeBytes || envelope[0] !in ReadableVersions) {
             return HestiaDeviceCredentialRead.Corrupt
         }
-        val key = keys.current() ?: return HestiaDeviceCredentialRead.Unavailable
+        val unlockedOnly = envelope[0] == UnlockedOnlyFormatVersion
+        val key = (if (unlockedOnly) keys.unlockedOnly() else keys.current()) ?: return HestiaDeviceCredentialRead.Unavailable
         val cipher = newCipher().apply {
             init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TagBytes * 8, envelope, 1, IvBytes))
             updateAAD(AssociatedData)
@@ -506,7 +508,21 @@ internal open class HestiaDeviceCredentialStore(
             return HestiaDeviceCredentialRead.Corrupt
         }
         val credential = decodeCredential(plain) ?: return HestiaDeviceCredentialRead.Corrupt
+        if (unlockedOnly) moveToCurrentKey(credential, source)
         return HestiaDeviceCredentialRead.Found(credential)
+    }
+
+    /** The older record stays in place, and readable while unlocked, unless the new one is written completely. */
+    private fun moveToCurrentKey(credential: HestiaDeviceCredential, source: File) {
+        try {
+            writeRecord(credential, source)
+        } catch (_: IOException) {
+            // The next unlocked read tries again.
+        } catch (_: GeneralSecurityException) {
+            // As above.
+        } catch (_: ProviderException) {
+            // As above.
+        }
     }
 
     private fun decodeCredential(plain: ByteArray): HestiaDeviceCredential? = try {
@@ -534,7 +550,10 @@ internal open class HestiaDeviceCredentialStore(
     }
 
     companion object {
-        private const val FormatVersion: Byte = 1
+        /** Written up to 2.1.0, under a key that Android refuses while the screen is locked. */
+        private const val UnlockedOnlyFormatVersion: Byte = 1
+        private const val FormatVersion: Byte = 2
+        private val ReadableVersions = setOf(UnlockedOnlyFormatVersion, FormatVersion)
         private const val IvBytes = 12
         private const val TagBytes = 16
         private const val MaxEnvelopeBytes = 16 * 1024
@@ -553,15 +572,28 @@ internal open class HestiaDeviceCredentialStore(
 internal interface HestiaDeviceCredentialKeys {
     fun current(): SecretKey?
     fun getOrCreate(): SecretKey
+
+    /** The key of records written up to 2.1.0, usable only while the device is unlocked. It is never created. */
+    fun unlockedOnly(): SecretKey? = null
 }
 
+/**
+ * A geofence can wake a stopped app while the phone is locked in a pocket, and the away alarm then needs the device
+ * token. So this key works on a locked phone. The files stay in credential-encrypted storage, which is closed until
+ * the first unlock after a boot, and the key can't leave the device.
+ */
 private object AndroidHestiaDeviceCredentialKeys : HestiaDeviceCredentialKeys {
     private const val Provider = "AndroidKeyStore"
-    private const val Alias = "vesta.hestia.device-credential.v1"
+    private const val UnlockedOnlyAlias = "vesta.hestia.device-credential.v1"
+    private const val Alias = "vesta.hestia.device-credential.v2"
 
-    override fun current(): SecretKey? {
+    override fun current(): SecretKey? = find(Alias)
+
+    override fun unlockedOnly(): SecretKey? = find(UnlockedOnlyAlias)
+
+    private fun find(alias: String): SecretKey? {
         val store = KeyStore.getInstance(Provider).apply { load(null) }
-        val key = store.getKey(Alias, null) ?: return null
+        val key = store.getKey(alias, null) ?: return null
         return key as? SecretKey ?: throw KeyStoreException("Device credential key type is invalid")
     }
 
@@ -574,7 +606,6 @@ private object AndroidHestiaDeviceCredentialKeys : HestiaDeviceCredentialKeys {
                     .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                     .setKeySize(256)
                     .setRandomizedEncryptionRequired(true)
-                    .setUnlockedDeviceRequired(true)
                     .build(),
             )
         }
