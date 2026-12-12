@@ -98,7 +98,7 @@ class HestiaLiveHomeTest {
         model.refreshHome()
         runCurrent()
         assertEquals(HestiaConnectionPage.SignIn(origin), model.ui.value.page)
-        assertEquals(R.string.hestia_unauthorized, model.ui.value.message)
+        assertEquals(R.string.hestia_pairing_sign_in_required, model.ui.value.message)
     }
 
     @Test
@@ -240,7 +240,7 @@ class HestiaLiveHomeTest {
         streamFailure = HestiaFailureKind.Unauthorized
         model.watchHome()
         assertEquals(HestiaConnectionPage.SignIn(origin), model.ui.value.page)
-        assertEquals(R.string.hestia_unauthorized, model.ui.value.message)
+        assertEquals(R.string.hestia_session_ended, model.ui.value.message)
         assertFalse(loggedOut)
     }
 

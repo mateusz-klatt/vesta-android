@@ -18,10 +18,10 @@
     <string name="hestia_device_total">Zařízení: %1$d</string>
     <string name="hestia_confirmed">Potvrzená: %1$d</string>
     <string name="hestia_unknown">Neznámá: %1$d</string>
-    <string name="hestia_signed_in_as">Přihlášený uživatel: %1$s</string>
-    <string name="hestia_auth_off">Tento server nevyžaduje přihlášení.</string>
     <string name="hestia_invalid_address">Zadejte adresu HTTPS serveru, například https://hestia.example.</string>
     <string name="hestia_unauthorized">Přihlášení do Hestie se nezdařilo. Zkontrolujte uživatelské jméno a heslo.</string>
+    <string name="hestia_session_ended">Vaše relace skončila. Přihlaste se znovu.</string>
+    <string name="hestia_back">Zpět</string>
     <string name="hestia_forbidden">Hestia odepřela přístup k přehledu domácnosti.</string>
     <string name="hestia_redirect">Hestia tento požadavek přesměrovala. Zkontrolujte adresu serveru.</string>
     <string name="hestia_network_unavailable">Hestii se nepodařilo kontaktovat přes HTTPS. Zkontrolujte adresu a připojení k síti.</string>

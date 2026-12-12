@@ -18,10 +18,10 @@
     <string name="hestia_device_total">מכשירים: %1$d</string>
     <string name="hestia_confirmed">מאושרים: %1$d</string>
     <string name="hestia_unknown">לא מוכרים: %1$d</string>
-    <string name="hestia_signed_in_as">מחובר בתור %1$s</string>
-    <string name="hestia_auth_off">השרת הזה אינו דורש כניסה לחשבון.</string>
     <string name="hestia_invalid_address">הזן את כתובת ה-HTTPS של השרת, לדוגמה https://hestia.example.</string>
     <string name="hestia_unauthorized">הכניסה ל-Hestia נכשלה. בדוק את שם המשתמש והסיסמה.</string>
+    <string name="hestia_session_ended">ההפעלה שלך הסתיימה. יש להיכנס שוב.</string>
+    <string name="hestia_back">חזרה</string>
     <string name="hestia_forbidden">Hestia דחה את הגישה לסקירת הבית.</string>
     <string name="hestia_redirect">הבקשה הזו הופנתה לכתובת אחרת על ידי Hestia. בדוק את כתובת השרת.</string>
     <string name="hestia_network_unavailable">לא ניתן להגיע אל Hestia דרך HTTPS. בדוק את הכתובת ואת החיבור לרשת.</string>

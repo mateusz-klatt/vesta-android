@@ -18,10 +18,10 @@
     <string name="hestia_device_total">Apparaten: %1$d</string>
     <string name="hestia_confirmed">Bevestigd: %1$d</string>
     <string name="hestia_unknown">Onbekend: %1$d</string>
-    <string name="hestia_signed_in_as">Ingelogd als %1$s</string>
-    <string name="hestia_auth_off">Voor deze server hoef je niet in te loggen.</string>
     <string name="hestia_invalid_address">Voer het HTTPS-adres van de server in, bijvoorbeeld https://hestia.example.</string>
     <string name="hestia_unauthorized">Inloggen bij Hestia is niet gelukt. Controleer je gebruikersnaam en wachtwoord.</string>
+    <string name="hestia_session_ended">Je sessie is beëindigd. Log opnieuw in.</string>
+    <string name="hestia_back">Terug</string>
     <string name="hestia_forbidden">Hestia heeft de toegang tot het woningoverzicht geweigerd.</string>
     <string name="hestia_redirect">Hestia heeft dit verzoek omgeleid. Controleer het serveradres.</string>
     <string name="hestia_network_unavailable">Hestia is niet bereikbaar via HTTPS. Controleer het adres en de netwerkverbinding.</string>

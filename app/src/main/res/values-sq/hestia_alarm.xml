@@ -4,7 +4,7 @@
     <string name="hestia_alarm_report_away">Raporto kur jam larg</string>
     <string name="hestia_alarm_report_summary">Ky telefon raporton vetëm nëse je në shtëpi apo larg. Vendndodhja e shtëpisë qëndron në këtë pajisje.</string>
     <string name="hestia_alarm_set_home">Cakto shtëpinë këtu</string>
-    <string name="hestia_alarm_home_saved">Shtëpia është ruajtur në këtë telefon</string>
+    <string name="hestia_alarm_home_saved">Shtëpia është caktuar</string>
     <string name="hestia_alarm_fine_rationale">Vesta përdor vendndodhjen tënde për të kuptuar kur del nga shtëpia dhe kur kthehesh. Koordinatat qëndrojnë në këtë telefon.</string>
     <string name="hestia_alarm_background_rationale">Lejo vendndodhjen gjithmonë që Vesta të përditësojë në shtëpi ose larg edhe kur aplikacioni është i mbyllur. Android e kërkon këtë veçmas. Koordinatat e tua nuk dërgohen.</string>
     <string name="hestia_alarm_continue">Vazhdo</string>

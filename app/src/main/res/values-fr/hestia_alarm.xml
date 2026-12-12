@@ -4,7 +4,7 @@
     <string name="hestia_alarm_report_away">Signaler quand je suis absent</string>
     <string name="hestia_alarm_report_summary">Ce téléphone indique seulement si vous êtes à la maison ou absent. L’emplacement du domicile reste sur cet appareil.</string>
     <string name="hestia_alarm_set_home">Définir le domicile ici</string>
-    <string name="hestia_alarm_home_saved">Le domicile est enregistré sur ce téléphone</string>
+    <string name="hestia_alarm_home_saved">Domicile défini</string>
     <string name="hestia_alarm_fine_rationale">Vesta utilise votre position pour savoir quand vous quittez le domicile et quand vous revenez. Les coordonnées restent sur ce téléphone.</string>
     <string name="hestia_alarm_background_rationale">Autorisez la position en permanence pour que Vesta mette à jour la présence même lorsque l’app est fermée. Android le demande à part. Vos coordonnées ne sont pas envoyées.</string>
     <string name="hestia_alarm_continue">Continuer</string>

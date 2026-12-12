@@ -18,10 +18,10 @@
     <string name="hestia_device_total">Dispozitive: %1$d</string>
     <string name="hestia_confirmed">Confirmate: %1$d</string>
     <string name="hestia_unknown">Necunoscute: %1$d</string>
-    <string name="hestia_signed_in_as">Autentificat ca %1$s</string>
-    <string name="hestia_auth_off">Acest server nu necesită autentificare.</string>
     <string name="hestia_invalid_address">Introdu adresa HTTPS a serverului, de exemplu https://hestia.example.</string>
     <string name="hestia_unauthorized">Nu te-ai putut autentifica în Hestia. Verifică numele de utilizator și parola.</string>
+    <string name="hestia_session_ended">Sesiunea ta s-a încheiat. Conectează-te din nou.</string>
+    <string name="hestia_back">Înapoi</string>
     <string name="hestia_forbidden">Hestia a refuzat accesul la prezentarea locuinței.</string>
     <string name="hestia_redirect">Hestia a redirecționat această cerere. Verifică adresa serverului.</string>
     <string name="hestia_network_unavailable">Conexiunea la Hestia prin HTTPS nu a reușit. Verifică adresa și conexiunea la rețea.</string>

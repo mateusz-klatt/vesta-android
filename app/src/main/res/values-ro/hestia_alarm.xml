@@ -4,7 +4,7 @@
     <string name="hestia_alarm_report_away">Raportează când sunt plecat</string>
     <string name="hestia_alarm_report_summary">Acest telefon raportează doar dacă ești acasă sau plecat. Locația casei rămâne pe acest dispozitiv.</string>
     <string name="hestia_alarm_set_home">Setează casa aici</string>
-    <string name="hestia_alarm_home_saved">Casa este salvată pe acest telefon</string>
+    <string name="hestia_alarm_home_saved">Casa este setată</string>
     <string name="hestia_alarm_fine_rationale">Vesta folosește locația ca să observe când pleci de acasă și când te întorci. Coordonatele rămân pe acest telefon.</string>
     <string name="hestia_alarm_background_rationale">Permite locația tot timpul, ca Vesta să actualizeze acasă sau plecat și cu aplicația închisă. Android cere asta separat. Coordonatele nu sunt trimise.</string>
     <string name="hestia_alarm_continue">Continuă</string>

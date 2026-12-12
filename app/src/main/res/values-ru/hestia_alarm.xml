@@ -4,7 +4,7 @@
     <string name="hestia_alarm_report_away">Сообщать, когда меня нет</string>
     <string name="hestia_alarm_report_summary">Этот телефон сообщает только, дома вы или нет. Местоположение дома остаётся на этом устройстве.</string>
     <string name="hestia_alarm_set_home">Указать дом здесь</string>
-    <string name="hestia_alarm_home_saved">Дом сохранён на этом телефоне</string>
+    <string name="hestia_alarm_home_saved">Дом задан</string>
     <string name="hestia_alarm_fine_rationale">Vesta использует геолокацию, чтобы заметить, когда вы уходите из дома и когда возвращаетесь. Координаты остаются на этом телефоне.</string>
     <string name="hestia_alarm_background_rationale">Разрешите геолокацию постоянно, чтобы Vesta обновляла «дома» или «нет» даже при закрытом приложении. Android запрашивает это отдельно. Координаты не отправляются.</string>
     <string name="hestia_alarm_continue">Продолжить</string>

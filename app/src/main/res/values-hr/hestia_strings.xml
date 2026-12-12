@@ -18,10 +18,10 @@
     <string name="hestia_device_total">Uređaji: %1$d</string>
     <string name="hestia_confirmed">Potvrđeni: %1$d</string>
     <string name="hestia_unknown">Nepoznati: %1$d</string>
-    <string name="hestia_signed_in_as">Prijavljen korisnik: %1$s</string>
-    <string name="hestia_auth_off">Ovaj poslužitelj ne zahtijeva prijavu.</string>
     <string name="hestia_invalid_address">Unesi HTTPS adresu poslužitelja, primjerice https://hestia.example.</string>
     <string name="hestia_unauthorized">Prijava u Hestiju nije uspjela. Provjeri korisničko ime i lozinku.</string>
+    <string name="hestia_session_ended">Vaša je sesija završila. Prijavite se ponovno.</string>
+    <string name="hestia_back">Natrag</string>
     <string name="hestia_forbidden">Hestia nije dopustila pristup pregledu doma.</string>
     <string name="hestia_redirect">Hestia je preusmjerila zahtjev. Provjeri adresu poslužitelja.</string>
     <string name="hestia_network_unavailable">Nije moguće povezati se s Hestijom putem HTTPS-a. Provjeri adresu i mrežnu vezu.</string>

@@ -4,7 +4,7 @@
     <string name="hestia_alarm_report_away">ကျွန်ုပ်အဝေးရောက်သည့်အခါ သတင်းပို့ရန်</string>
     <string name="hestia_alarm_report_summary">ဤဖုန်းသည် သင်အိမ်တွင်ရှိမရှိကိုသာ သတင်းပို့သည်။ အိမ်တည်နေရာသည် ဤစက်တွင်သာ ရှိနေသည်။</string>
     <string name="hestia_alarm_set_home">အိမ်ကို ဤနေရာတွင် သတ်မှတ်ရန်</string>
-    <string name="hestia_alarm_home_saved">အိမ်ကို ဤဖုန်းတွင် သိမ်းထားသည်</string>
+    <string name="hestia_alarm_home_saved">အိမ် သတ်မှတ်ပြီး</string>
     <string name="hestia_alarm_fine_rationale">သင်အိမ်မှထွက်ချိန်နှင့် ပြန်ရောက်ချိန်ကို သိရန် Vesta သည် သင့်တည်နေရာကို သုံးသည်။ ကိုဩဒိနိတ်များသည် ဤဖုန်းတွင်သာ ရှိနေသည်။</string>
     <string name="hestia_alarm_background_rationale">အက်ပ်ပိတ်ထားချိန်တွင်လည်း အိမ်တွင်ရှိမရှိ အပ်ဒိတ်လုပ်နိုင်ရန် တည်နေရာကို အမြဲခွင့်ပြုပါ။ Android က ၎င်းကို သီးခြားတောင်းသည်။ သင့်ကိုဩဒိနိတ်များကို မပို့ပါ။</string>
     <string name="hestia_alarm_continue">ဆက်လုပ်ရန်</string>

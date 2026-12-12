@@ -4,7 +4,7 @@
     <string name="hestia_alarm_report_away">Pranešti, kai manęs nėra</string>
     <string name="hestia_alarm_report_summary">Šis telefonas praneša tik tai, ar esate namie, ar išvykę. Namų vieta lieka šiame įrenginyje.</string>
     <string name="hestia_alarm_set_home">Nustatyti namus čia</string>
-    <string name="hestia_alarm_home_saved">Namai išsaugoti šiame telefone</string>
+    <string name="hestia_alarm_home_saved">Namai nustatyti</string>
     <string name="hestia_alarm_fine_rationale">Vesta naudoja jūsų vietą, kad pastebėtų, kada išeinate iš namų ir kada grįžtate. Koordinatės lieka šiame telefone.</string>
     <string name="hestia_alarm_background_rationale">Leiskite vietą visada, kad Vesta galėtų atnaujinti namie arba išvykę net uždarius programą. Android to prašo atskirai. Jūsų koordinatės nesiunčiamos.</string>
     <string name="hestia_alarm_continue">Tęsti</string>

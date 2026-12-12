@@ -4,7 +4,7 @@
     <string name="hestia_alarm_report_away">Iulat kapag wala ako</string>
     <string name="hestia_alarm_report_summary">Inuulat lang ng teleponong ito kung nasa bahay ka o wala. Ang lokasyon ng bahay ay nananatili sa device na ito.</string>
     <string name="hestia_alarm_set_home">Itakda ang bahay dito</string>
-    <string name="hestia_alarm_home_saved">Naka-save ang bahay sa teleponong ito</string>
+    <string name="hestia_alarm_home_saved">Nakatakda na ang bahay</string>
     <string name="hestia_alarm_fine_rationale">Ginagamit ng Vesta ang lokasyon mo para malaman kung kailan ka umaalis at bumabalik. Ang mga coordinate ay nananatili sa teleponong ito.</string>
     <string name="hestia_alarm_background_rationale">Payagan ang lokasyon palagi para ma-update ng Vesta ang nasa bahay o wala kahit nakasara ang app. Hinihingi ito nang hiwalay ng Android. Hindi ipinapadala ang mga coordinate mo.</string>
     <string name="hestia_alarm_continue">Magpatuloy</string>
