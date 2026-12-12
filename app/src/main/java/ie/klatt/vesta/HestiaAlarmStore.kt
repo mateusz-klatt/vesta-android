@@ -139,6 +139,7 @@ internal class HestiaAlarmStore(
         if (state.value != null && session === access.session) return
         devices.close()
         generation++
+        exhaustedCursor = null
         session = access.session
         if (hidden) {
             state.value = HestiaAlarmUi(failure = HestiaAlarmFailure.Forbidden)
@@ -388,7 +389,8 @@ internal class HestiaAlarmStore(
         val held = session ?: return
         if (reset) resetRequested = true
         refreshAgain = false
-        val wanted = if (resetRequested) 0 else current.events.size
+        val startsOver = resetRequested
+        val wanted = if (startsOver) 0 else current.events.size
         load?.cancel()
         // A Load more in flight would add to the list this replaces; it runs again afterwards.
         more?.cancel()
@@ -404,7 +406,7 @@ internal class HestiaAlarmStore(
                 HestiaAlarmRead.Unavailable -> state.value = now.copy(isLoading = false, failure = HestiaAlarmFailure.Unavailable)
                 is HestiaAlarmRead.Loaded -> {
                     val recovered = hidden
-                    if (wanted == 0) exhaustedCursor = null
+                    if (startsOver) exhaustedCursor = null
                     refusedSession = null
                     retried = false
                     state.value = now.copy(
