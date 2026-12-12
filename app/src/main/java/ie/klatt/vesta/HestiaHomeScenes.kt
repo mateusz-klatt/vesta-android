@@ -1,13 +1,12 @@
 package ie.klatt.vesta
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -16,6 +15,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -29,17 +30,21 @@ internal fun HestiaHomeScenes(
     val hasBlinds = summary.hasSceneCategory(HestiaSceneCategory.Blinds)
     if (!hasLights && !hasBlinds) return
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.hestia_scene_whole_home), style = MaterialTheme.typography.titleLarge)
+    HestiaCard {
+        Text(
+            stringResource(R.string.hestia_scene_whole_home),
+            modifier = Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleMedium,
+        )
         if (hasLights) {
-            Text(stringResource(R.string.hestia_scene_all_lights), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.hestia_scene_all_lights), style = MaterialTheme.typography.bodyLarge)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
+                FilledTonalButton(
                     onClick = { onScene(HestiaScene.LightsOn) }, enabled = enabled, modifier = Modifier.weight(1f),
                 ) {
                     Text(stringResource(R.string.hestia_scene_lights_on))
                 }
-                OutlinedButton(
+                FilledTonalButton(
                     onClick = { onScene(HestiaScene.LightsOff) }, enabled = enabled, modifier = Modifier.weight(1f),
                 ) {
                     Text(stringResource(R.string.hestia_scene_lights_off))
@@ -56,16 +61,16 @@ internal fun HestiaHomeScenes(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 Text(blindPercentLabel(preview.value ?: reported), style = MaterialTheme.typography.bodySmall)
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
+                FilledTonalButton(
                     onClick = { onScene(HestiaScene.BlindsUp) }, enabled = enabled, modifier = Modifier.weight(1f),
                 ) {
                     Text(stringResource(R.string.hestia_scene_blinds_up))
                 }
-                OutlinedButton(
+                FilledTonalButton(
                     onClick = { onScene(HestiaScene.BlindsDown) }, enabled = enabled, modifier = Modifier.weight(1f),
                 ) {
                     Text(stringResource(R.string.hestia_scene_blinds_down))

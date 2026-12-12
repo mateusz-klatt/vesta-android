@@ -4,7 +4,7 @@
     <string name="hestia_alarm_report_away">Laporkan saat saya pergi</string>
     <string name="hestia_alarm_report_summary">Ponsel ini hanya melaporkan apakah Anda di rumah atau sedang pergi. Lokasi rumah tetap di perangkat ini.</string>
     <string name="hestia_alarm_set_home">Atur rumah di sini</string>
-    <string name="hestia_alarm_home_saved">Rumah tersimpan di ponsel ini</string>
+    <string name="hestia_alarm_home_saved">Rumah sudah ditetapkan</string>
     <string name="hestia_alarm_fine_rationale">Vesta memakai lokasi Anda untuk mengetahui kapan Anda meninggalkan rumah dan kapan kembali. Koordinat tetap di ponsel ini.</string>
     <string name="hestia_alarm_background_rationale">Izinkan lokasi sepanjang waktu agar Vesta dapat memperbarui di rumah atau pergi saat aplikasi tertutup. Android menanyakannya secara terpisah. Koordinat Anda tidak dikirim.</string>
     <string name="hestia_alarm_continue">Lanjutkan</string>

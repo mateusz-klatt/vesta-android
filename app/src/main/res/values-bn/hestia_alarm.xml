@@ -4,7 +4,7 @@
     <string name="hestia_alarm_report_away">আমি দূরে থাকলে জানান</string>
     <string name="hestia_alarm_report_summary">এই ফোন শুধু জানায় আপনি বাড়িতে আছেন না দূরে। বাড়ির অবস্থান এই ডিভাইসেই থাকে।</string>
     <string name="hestia_alarm_set_home">বাড়ি এখানে সেট করুন</string>
-    <string name="hestia_alarm_home_saved">বাড়ি এই ফোনে সংরক্ষিত</string>
+    <string name="hestia_alarm_home_saved">বাড়ি সেট করা আছে</string>
     <string name="hestia_alarm_fine_rationale">আপনি কখন বাড়ি ছাড়েন এবং কখন ফেরেন, তা বুঝতে Vesta আপনার অবস্থান ব্যবহার করে। স্থানাঙ্ক এই ফোনেই থাকে।</string>
     <string name="hestia_alarm_background_rationale">অ্যাপ বন্ধ থাকলেও বাড়ি বা দূরে আপডেট করতে অবস্থান সবসময় অনুমতি দিন। Android এটি আলাদা করে চায়। আপনার স্থানাঙ্ক পাঠানো হয় না।</string>
     <string name="hestia_alarm_continue">চালিয়ে যান</string>

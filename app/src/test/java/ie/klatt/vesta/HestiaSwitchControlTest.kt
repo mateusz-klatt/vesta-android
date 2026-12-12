@@ -209,7 +209,7 @@ class HestiaSwitchControlTest {
         runCurrent()
 
         assertEquals(HestiaConnectionPage.SignIn(first), model.ui.value.page)
-        assertEquals(R.string.hestia_unauthorized, model.ui.value.message)
+        assertEquals(R.string.hestia_session_ended, model.ui.value.message)
         assertFalse(model.ui.value.isBusy)
         assertEquals("/api/control", server.requests.last().path)
     }

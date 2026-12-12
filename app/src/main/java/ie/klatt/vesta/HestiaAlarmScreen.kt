@@ -3,7 +3,6 @@ package ie.klatt.vesta
 import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.icu.text.DateFormat
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -11,24 +10,30 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,11 +43,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -50,7 +55,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import java.util.Date
 
 internal class HestiaAlarmActions(
     val onRefresh: () -> Unit,
@@ -78,10 +82,13 @@ internal class HestiaAlarmActions(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun HestiaAlarmScreen(state: HestiaAlarmUi, actions: HestiaAlarmActions) {
+internal fun HestiaAlarmScreen(
+    state: HestiaAlarmUi,
+    actions: HestiaAlarmActions,
+    list: LazyListState = rememberLazyListState(),
+) {
     BackHandler(onBack = actions.onClose)
-    val locale = LocalLocale.current.platformLocale
-    val format = remember(locale) { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale) }
+    val time = rememberAlarmTimeFormat()
     Scaffold(
         topBar = {
             TopAppBar(
@@ -97,52 +104,54 @@ internal fun HestiaAlarmScreen(state: HestiaAlarmUi, actions: HestiaAlarmActions
             onRefresh = actions.onRefresh,
             modifier = Modifier.fillMaxSize().padding(insets),
         ) {
-            val status = state.status
-            if (status == null) {
-                Column(
-                    modifier = Modifier.align(Alignment.Center).padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    val failure = state.failure
-                    if (state.isLoading || failure == null) {
-                        CircularProgressIndicator()
-                    } else {
-                        AlarmNotice(failure.message)
-                        if (failure != HestiaAlarmFailure.Unavailable) {
-                            OutlinedButton(onClick = actions.onRefresh) { Text(stringResource(R.string.hestia_alarm_retry)) }
-                        }
-                        if (state.canControl) AlarmDevicesLink(actions.onOpenDevices)
-                    }
+            Column(Modifier.fillMaxSize()) {
+                val status = state.status
+                val failure = state.failure
+                failure?.takeIf { if (status == null) !state.isLoading else state.modeFailure == null }
+                    ?.let { HestiaNotice(it.message, Modifier.padding(16.dp)) }
+                state.notAcknowledged.entries.lastOrNull()?.let { (id, refused) ->
+                    key(id) { HestiaNotice(refused.message, Modifier.padding(16.dp)) }
                 }
-            } else {
-                LazyColumn(Modifier.fillMaxSize()) {
-                    state.failure?.let { failure -> item { AlarmNotice(failure.message, Modifier.padding(16.dp)) } }
-                    item { AlarmStatusSection(status) }
-                    item { AlarmModeSection(state, actions.onRequestMode) }
-                    if (status.members.isNotEmpty()) item { AlarmMembersSection(status.members) }
-                    if (state.canControl) item { AlarmDevicesLink(actions.onOpenDevices) }
-                    item { AlarmHeading(R.string.hestia_alarm_events_heading) }
-                    if (state.events.isEmpty()) {
-                        item { Text(stringResource(R.string.hestia_alarm_events_empty), Modifier.padding(horizontal = 16.dp)) }
+                if (status == null && (state.isLoading || failure == null)) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
                     }
-                    items(state.events, key = { it.id }) { event ->
-                        AlarmEventRow(
-                            event = event,
-                            time = format.format(Date((event.occurredAt * 1_000).toLong())),
-                            canAcknowledge = state.canControl && event.canAcknowledge,
-                            acknowledging = event.id in state.acknowledging,
-                            onAcknowledge = { actions.onAcknowledge(event.id) },
-                        )
-                        HorizontalDivider()
+                } else if (status == null) {
+                    if (failure != HestiaAlarmFailure.Unavailable) {
+                        OutlinedButton(onClick = actions.onRefresh, modifier = Modifier.padding(horizontal = 16.dp)) {
+                            Text(stringResource(R.string.hestia_alarm_retry))
+                        }
                     }
-                    if (state.hasMoreEvents) {
-                        item {
-                            TextButton(
-                                onClick = actions.onLoadMore,
-                                enabled = !state.isLoadingMore,
-                                modifier = Modifier.padding(8.dp),
-                            ) { Text(stringResource(R.string.hestia_alarm_events_more)) }
+                    if (state.canControl) AlarmDevicesLink(actions.onOpenDevices)
+                } else {
+                    LazyColumn(Modifier.fillMaxSize(), list) {
+                        item { AlarmStatusSection(status) }
+                        item { AlarmModeSection(state, actions.onRequestMode) }
+                        if (status.members.isNotEmpty()) item { AlarmMembersSection(status.members) }
+                        if (state.canControl) item { AlarmDevicesLink(actions.onOpenDevices) }
+                        item { AlarmHeading(R.string.hestia_alarm_events_heading) }
+                        if (state.events.isEmpty()) {
+                            item { Text(stringResource(R.string.hestia_alarm_events_empty), Modifier.padding(horizontal = 16.dp)) }
+                        }
+                        items(state.events, key = { it.id }) { event ->
+                            AlarmEventRow(
+                                event = event,
+                                time = time(event.occurredAt),
+                                canAcknowledge = state.canControl && event.canAcknowledge,
+                                acknowledging = event.id in state.acknowledging,
+                                failure = state.notAcknowledged[event.id],
+                                onAcknowledge = { actions.onAcknowledge(event.id) },
+                            )
+                            HorizontalDivider()
+                        }
+                        if (state.hasMoreEvents) {
+                            item {
+                                TextButton(
+                                    onClick = actions.onLoadMore,
+                                    enabled = !state.isLoadingMore,
+                                    modifier = Modifier.padding(8.dp),
+                                ) { Text(stringResource(R.string.hestia_alarm_events_more)) }
+                            }
                         }
                     }
                 }
@@ -157,7 +166,14 @@ internal fun HestiaAlarmScreen(state: HestiaAlarmUi, actions: HestiaAlarmActions
                 Text(stringResource(if (armed) R.string.hestia_alarm_confirm_arm else R.string.hestia_alarm_confirm_disarm))
             },
             confirmButton = {
-                TextButton(onClick = actions.onConfirmMode) {
+                TextButton(
+                    onClick = actions.onConfirmMode,
+                    colors = if (armed) {
+                        ButtonDefaults.textButtonColors()
+                    } else {
+                        ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                    },
+                ) {
                     Text(stringResource(if (armed) R.string.hestia_alarm_arm else R.string.hestia_alarm_disarm))
                 }
             },
@@ -178,21 +194,19 @@ private fun AlarmHeading(@StringRes title: Int) {
 }
 
 @Composable
-private fun AlarmNotice(@StringRes message: Int, modifier: Modifier = Modifier) {
-    Text(
-        text = stringResource(message),
-        color = MaterialTheme.colorScheme.error,
-        modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
-    )
-}
-
-@Composable
 private fun AlarmStatusSection(status: AlarmStatus) {
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            stringResource(if (status.effectiveArmed) R.string.hestia_alarm_armed_now else R.string.hestia_alarm_disarmed_now),
-            style = MaterialTheme.typography.bodyLarge,
-        )
+    HestiaCard(Modifier.padding(16.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                painterResource(if (status.effectiveArmed) R.drawable.ic_alarm_armed else R.drawable.ic_alarm_disarmed),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                stringResource(if (status.effectiveArmed) R.string.hestia_alarm_armed_now else R.string.hestia_alarm_disarmed_now),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
         Text(stringResource(status.household.label()), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -221,9 +235,11 @@ private fun AlarmModeSection(state: HestiaAlarmUi, onRequestMode: (AlarmMode) ->
                 onClick = { onRequestMode(mode) },
                 enabled = enabled,
                 shape = SegmentedButtonDefaults.itemShape(index, modes.size),
+                icon = {},
             ) { Text(stringResource(mode.label()), maxLines = 1) }
         }
     }
+    state.modeFailure?.let { HestiaNotice(it.message, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
     if (state.status?.mode == AlarmMode.Unknown) {
         Text(stringResource(R.string.hestia_alarm_mode_unknown), Modifier.padding(horizontal = 16.dp))
     }
@@ -242,12 +258,22 @@ private fun AlarmEventRow(
     time: String,
     canAcknowledge: Boolean,
     acknowledging: Boolean,
+    failure: HestiaAlarmFailure?,
     onAcknowledge: () -> Unit,
 ) {
     ListItem(
         headlineContent = { Text(stringResource(event.kind.label())) },
         supportingContent = {
-            Text("${stringResource(event.state.label())} · $time")
+            Column {
+                Text("${stringResource(event.state.label())} · $time")
+                failure?.let {
+                    Text(
+                        stringResource(it.message),
+                        modifier = Modifier.padding(top = 4.dp),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
         },
         trailingContent = when {
             event.isAcknowledged -> {
@@ -357,6 +383,7 @@ internal fun AlarmEventState.label(): Int = when (this) {
 @Composable
 private fun AlarmDevicesLink(onOpen: () -> Unit) {
     ListItem(
+        trailingContent = { HestiaChevron() },
         modifier = Modifier.clickable(role = Role.Button, onClick = onOpen),
     ) { Text(stringResource(R.string.hestia_alarm_devices_title)) }
 }

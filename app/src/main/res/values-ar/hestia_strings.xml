@@ -18,10 +18,10 @@
     <string name="hestia_device_total">الأجهزة: %1$d</string>
     <string name="hestia_confirmed">المؤكدة: %1$d</string>
     <string name="hestia_unknown">غير المعروفة: %1$d</string>
-    <string name="hestia_signed_in_as">تم تسجيل الدخول باسم %1$s</string>
-    <string name="hestia_auth_off">لا يتطلب هذا الخادم تسجيل الدخول.</string>
     <string name="hestia_invalid_address">أدخل عنوان HTTPS للخادم، مثل https://hestia.example.</string>
     <string name="hestia_unauthorized">تعذّر تسجيل دخولك إلى Hestia. تحقق من اسم المستخدم وكلمة المرور.</string>
+    <string name="hestia_session_ended">انتهت جلستك. سجّل الدخول مجددًا.</string>
+    <string name="hestia_back">رجوع</string>
     <string name="hestia_forbidden">لم يسمح Hestia بالوصول إلى النظرة العامة على المنزل.</string>
     <string name="hestia_redirect">أعاد Hestia توجيه هذا الطلب. تحقق من عنوان الخادم.</string>
     <string name="hestia_network_unavailable">تعذّر الوصول إلى Hestia عبر HTTPS. تحقق من العنوان والاتصال بالشبكة.</string>

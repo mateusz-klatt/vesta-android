@@ -18,10 +18,10 @@
     <string name="hestia_device_total">Peranti: %1$d</string>
     <string name="hestia_confirmed">Disahkan: %1$d</string>
     <string name="hestia_unknown">Tidak diketahui: %1$d</string>
-    <string name="hestia_signed_in_as">Log masuk sebagai %1$s</string>
-    <string name="hestia_auth_off">Pelayan ini tidak memerlukan log masuk.</string>
     <string name="hestia_invalid_address">Masukkan alamat HTTPS pelayan, contohnya https://hestia.example.</string>
     <string name="hestia_unauthorized">Tidak dapat log masuk ke Hestia. Semak nama pengguna dan kata laluan anda.</string>
+    <string name="hestia_session_ended">Sesi anda telah tamat. Log masuk semula.</string>
+    <string name="hestia_back">Kembali</string>
     <string name="hestia_forbidden">Hestia menyekat akses kepada gambaran keseluruhan rumah.</string>
     <string name="hestia_redirect">Hestia mengubah hala permintaan ini. Semak alamat pelayan.</string>
     <string name="hestia_network_unavailable">Tidak dapat menghubungi Hestia melalui HTTPS. Semak alamat dan sambungan rangkaian.</string>

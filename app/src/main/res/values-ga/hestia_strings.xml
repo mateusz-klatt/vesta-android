@@ -18,10 +18,10 @@
     <string name="hestia_device_total">Gléasanna: %1$d</string>
     <string name="hestia_confirmed">Deimhnithe: %1$d</string>
     <string name="hestia_unknown">Anaithnid: %1$d</string>
-    <string name="hestia_signed_in_as">Sínithe isteach mar %1$s</string>
-    <string name="hestia_auth_off">Ní gá síniú isteach ar an bhfreastalaí seo.</string>
     <string name="hestia_invalid_address">Cuir isteach seoladh HTTPS an fhreastalaí, mar shampla https://hestia.example.</string>
     <string name="hestia_unauthorized">Níorbh fhéidir síniú isteach in Hestia. Seiceáil d’ainm úsáideora agus do phasfhocal.</string>
+    <string name="hestia_session_ended">Tá do sheisiún thart. Sínigh isteach arís.</string>
+    <string name="hestia_back">Siar</string>
     <string name="hestia_forbidden">Dhiúltaigh Hestia rochtain ar an bhforléargas ar an mbaile.</string>
     <string name="hestia_redirect">Rinne Hestia an t-iarratas seo a atreorú. Seiceáil seoladh an fhreastalaí.</string>
     <string name="hestia_network_unavailable">Níorbh fhéidir teagmháil a dhéanamh le Hestia trí HTTPS. Seiceáil an seoladh agus an nasc líonra.</string>

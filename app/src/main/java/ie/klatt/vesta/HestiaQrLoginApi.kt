@@ -38,6 +38,8 @@ internal sealed interface HestiaQrLoginError {
     data object AmbiguousAuth : HestiaQrLoginError
     data object OriginMismatch : HestiaQrLoginError
     data object InvalidCode : HestiaQrLoginError
+    /** Hestia accepted the code and then refused the session it had issued for it. */
+    data object Refused : HestiaQrLoginError
     data class RateLimited(val retryAfterSeconds: Double?) : HestiaQrLoginError
     data object OriginUnavailable : HestiaQrLoginError
     data object Failed : HestiaQrLoginError

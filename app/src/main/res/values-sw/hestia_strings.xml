@@ -18,10 +18,10 @@
     <string name="hestia_device_total">Vifaa: %1$d</string>
     <string name="hestia_confirmed">Vilivyothibitishwa: %1$d</string>
     <string name="hestia_unknown">Visivyojulikana: %1$d</string>
-    <string name="hestia_signed_in_as">Umeingia kama %1$s</string>
-    <string name="hestia_auth_off">Seva hii haihitaji uingie.</string>
     <string name="hestia_invalid_address">Weka anwani ya HTTPS ya seva, kwa mfano https://hestia.example.</string>
     <string name="hestia_unauthorized">Haikuwezekana kuingia kwenye Hestia. Hakiki jina la mtumiaji na nenosiri.</string>
+    <string name="hestia_session_ended">Kipindi chako kimekwisha. Ingia tena.</string>
+    <string name="hestia_back">Rudi</string>
     <string name="hestia_forbidden">Hestia imekataa ufikiaji wa muhtasari wa nyumba.</string>
     <string name="hestia_redirect">Hestia imeelekeza ombi hili kwenye anwani nyingine. Hakiki anwani ya seva.</string>
     <string name="hestia_network_unavailable">Haikuwezekana kufikia Hestia kupitia HTTPS. Hakiki anwani na muunganisho wa mtandao.</string>

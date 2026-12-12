@@ -4,7 +4,7 @@
     <string name="hestia_alarm_report_away">Prijavi kad nisam kod kuće</string>
     <string name="hestia_alarm_report_summary">Ovaj telefon javlja samo jeste li kod kuće ili odsutni. Lokacija doma ostaje na ovom uređaju.</string>
     <string name="hestia_alarm_set_home">Postavi dom ovdje</string>
-    <string name="hestia_alarm_home_saved">Dom je spremljen na ovom telefonu</string>
+    <string name="hestia_alarm_home_saved">Dom je postavljen</string>
     <string name="hestia_alarm_fine_rationale">Vesta koristi lokaciju da primijeti kad odete od kuće i kad se vratite. Koordinate ostaju na ovom telefonu.</string>
     <string name="hestia_alarm_background_rationale">Dopustite lokaciju cijelo vrijeme da Vesta može ažurirati kod kuće ili odsutno i dok je aplikacija zatvorena. Android to traži zasebno. Koordinate se ne šalju.</string>
     <string name="hestia_alarm_continue">Nastavi</string>

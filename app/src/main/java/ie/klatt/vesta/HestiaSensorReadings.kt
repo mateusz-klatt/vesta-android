@@ -27,12 +27,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import kotlin.math.abs
+import kotlinx.coroutines.delay
 import java.text.NumberFormat
 import java.time.Duration
 import java.time.Instant
 import java.util.Locale
-import kotlin.math.abs
-import kotlinx.coroutines.delay
 
 @Composable
 internal fun HestiaClimateHeader(climate: HestiaClimate, scale: TemperatureScale) {
@@ -52,13 +52,15 @@ internal fun HestiaClimateHeader(climate: HestiaClimate, scale: TemperatureScale
         }
     }
 
-    FlowRow(
-        modifier = Modifier.fillMaxWidth().onVisibilityChanged(minFractionVisible = 0f) { visible = it },
-        horizontalArrangement = Arrangement.spacedBy(24.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        climate.crib?.let { ClimateReading(stringResource(R.string.hestia_climate_crib), it, scale, now) }
-        climate.outdoor?.let { ClimateReading(stringResource(R.string.hestia_climate_outdoor), it, scale, now) }
+    HestiaCard(Modifier.onVisibilityChanged(minFractionVisible = 0f) { visible = it }) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            climate.crib?.let { ClimateReading(stringResource(R.string.hestia_climate_crib), it, scale, now) }
+            climate.outdoor?.let { ClimateReading(stringResource(R.string.hestia_climate_outdoor), it, scale, now) }
+        }
     }
 }
 

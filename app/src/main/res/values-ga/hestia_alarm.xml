@@ -4,7 +4,7 @@
     <string name="hestia_alarm_report_away">Tuairiscigh nuair a bhím as láthair</string>
     <string name="hestia_alarm_report_summary">Ní thuairiscíonn an fón seo ach an bhfuil tú sa bhaile nó as láthair. Fanann suíomh an bhaile ar an ngléas seo.</string>
     <string name="hestia_alarm_set_home">Socraigh an baile anseo</string>
-    <string name="hestia_alarm_home_saved">Tá an baile sábháilte ar an bhfón seo</string>
+    <string name="hestia_alarm_home_saved">Tá an baile socraithe</string>
     <string name="hestia_alarm_fine_rationale">Úsáideann Vesta do shuíomh chun a thabhairt faoi deara nuair a fhágann tú an baile agus nuair a fhilleann tú. Fanann na comhordanáidí ar an bhfón seo.</string>
     <string name="hestia_alarm_background_rationale">Ceadaigh suíomh an t-am ar fad ionas gur féidir le Vesta baile nó as láthair a nuashonrú agus an aip dúnta. Iarrann Android é seo ar leithligh. Ní sheoltar do chomhordanáidí.</string>
     <string name="hestia_alarm_continue">Lean ar aghaidh</string>

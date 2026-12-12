@@ -4,7 +4,7 @@
     <string name="hestia_alarm_report_away">Tilkynna þegar ég er fjarverandi</string>
     <string name="hestia_alarm_report_summary">Þessi sími tilkynnir aðeins hvort þú ert heima eða fjarverandi. Staðsetning heimilisins verður á þessu tæki.</string>
     <string name="hestia_alarm_set_home">Stilla heimili hér</string>
-    <string name="hestia_alarm_home_saved">Heimilið er vistað í þessum síma</string>
+    <string name="hestia_alarm_home_saved">Heimili er stillt</string>
     <string name="hestia_alarm_fine_rationale">Vesta notar staðsetningu þína til að sjá hvenær þú ferð að heiman og hvenær þú kemur aftur. Hnitin verða í þessum síma.</string>
     <string name="hestia_alarm_background_rationale">Leyfðu staðsetningu alltaf svo Vesta geti uppfært heima eða fjarverandi þótt forritið sé lokað. Android biður um þetta sérstaklega. Hnitin þín eru ekki send.</string>
     <string name="hestia_alarm_continue">Halda áfram</string>

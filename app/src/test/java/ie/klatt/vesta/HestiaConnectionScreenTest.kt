@@ -7,6 +7,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -130,7 +131,10 @@ class HestiaConnectionScreenTest {
         field(R.string.hestia_password).performTextInput("fake-correct-password")
         node(R.string.hestia_sign_in).performClick()
 
-        node(R.string.hestia_signed_in_as, "viewer").assertIsDisplayed()
+        node(R.string.hestia_summary).assertIsDisplayed()
+        // As on iOS, Home names neither the server nor the account; Settings shows the server.
+        compose.onNodeWithText(Server, substring = true).assertDoesNotExist()
+        compose.onNodeWithText("viewer", substring = true).assertDoesNotExist()
         node(R.string.hestia_device_total, 3).assertIsDisplayed()
         node(R.string.hestia_confirmed, 2).assertIsDisplayed()
         node(R.string.hestia_unknown, 1).assertIsDisplayed()
@@ -164,7 +168,6 @@ class HestiaConnectionScreenTest {
 
         enterServer()
         node(R.string.hestia_connect).performClick()
-        node(R.string.hestia_auth_off).assertIsDisplayed()
         node(R.string.hestia_device_total, 1).assertIsDisplayed()
         node(R.string.hestia_mode, "home").assertIsDisplayed()
         action(R.string.display_settings_title).performClick()
@@ -221,7 +224,6 @@ class HestiaConnectionScreenTest {
         field(R.string.hestia_username).performTextInput("viewer")
         field(R.string.hestia_password).performTextInput("fake-password")
         node(R.string.hestia_sign_in).performClick()
-        node(R.string.hestia_signed_in_as, "viewer").assertIsDisplayed()
         node(R.string.hestia_no_room_access).assertIsDisplayed()
         node(R.string.hestia_summary).assertDoesNotExist()
         compose.runOnIdle { assertEquals(0, streamsOpened) }
@@ -260,6 +262,82 @@ class HestiaConnectionScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "en-w360dp-h160dp")
+    fun aFailedSignInScrollsItsMessageIntoView() {
+        showScreen { request ->
+            when (request.path) {
+                "/api/whoami" -> HestiaResponse(401)
+                "/api/login" -> HestiaResponse(200, """{"ok":true,"user":"viewer","token":"fake-session-token"}""")
+                "/api/logout" -> HestiaResponse(200, """{"ok":true}""")
+                else -> error("Unexpected route ${request.path}")
+            }
+        }
+        field(R.string.hestia_server_address).performScrollTo()
+        enterServer()
+        node(R.string.hestia_connect).performScrollTo().performClick()
+        field(R.string.hestia_username).performScrollTo().performTextInput("viewer")
+        field(R.string.hestia_password).performScrollTo().performTextInput("fake-correct-password")
+        node(R.string.hestia_sign_in).performScrollTo()
+        node(R.string.hestia_title).assertIsNotDisplayed()
+        node(R.string.hestia_sign_in).performClick()
+        val message = node(R.string.hestia_session_ended).assertIsDisplayed().fetchSemanticsNode()
+        assertEquals(message.size.height.toFloat(), message.boundsInRoot.height)
+    }
+
+    @Test
+    fun aSessionRefusedRightAfterSigningInDoesNotBlameThePassword() {
+        showScreen { request ->
+            when (request.path) {
+                "/api/whoami" -> HestiaResponse(401)
+                "/api/login" -> HestiaResponse(200, """{"ok":true,"user":"viewer","token":"fake-session-token"}""")
+                "/api/logout" -> HestiaResponse(200, """{"ok":true}""")
+                else -> error("Unexpected route ${request.path}")
+            }
+        }
+        enterServer()
+        node(R.string.hestia_connect).performClick()
+        field(R.string.hestia_username).performTextInput("viewer")
+        field(R.string.hestia_password).performTextInput("fake-correct-password")
+        node(R.string.hestia_sign_in).performClick()
+
+        val message = node(R.string.hestia_session_ended).assertIsDisplayed()
+        node(R.string.hestia_unauthorized).assertDoesNotExist()
+        // Above the fields, so a short screen or large text does not push it out of sight.
+        val username = field(R.string.hestia_username).assertIsDisplayed()
+        assertTrue(message.getBoundsInRoot().bottom <= username.getBoundsInRoot().top)
+        compose.runOnIdle { assertEquals(1, requests.count { it.path == "/api/logout" }) }
+    }
+
+    @Test
+    @Config(qualifiers = "en-w360dp-h480dp")
+    fun aSessionThatEndsFarDownHomeSaysSoAtTheTopOfSignIn() {
+        val devices = List(40) { """"$it":{"type":"light","name":"Light $it","switch":false,"endpoints":null}""" }
+        showScreen { request ->
+            when (request.path) {
+                "/api/whoami" -> if (request.bearerToken == null) HestiaResponse(401)
+                else HestiaResponse(200, """{"user":"viewer","role":"admin"}""")
+                "/api/login" -> HestiaResponse(200, """{"ok":true,"user":"viewer","token":"fake-session-token"}""")
+                "/api/discovery" -> HestiaResponse(
+                    200, """{"summary":{"total":40,"confirmed":40,"unknown":0},"devices":{${devices.joinToString()}}}""",
+                )
+                "/api/control" -> HestiaResponse(401)
+                else -> error("Unexpected route ${request.path}")
+            }
+        }
+        enterServer()
+        node(R.string.hestia_connect).performClick()
+        field(R.string.hestia_username).performTextInput("viewer")
+        field(R.string.hestia_password).performTextInput("fake-password")
+        node(R.string.hestia_sign_in).performClick()
+        node(R.string.hestia_summary).assertIsDisplayed()
+
+        val lights = compose.onAllNodes(isToggleable())
+        lights[lights.fetchSemanticsNodes().lastIndex].performScrollTo().performClick()
+        node(R.string.hestia_session_ended).assertIsDisplayed()
+        node(R.string.hestia_title).assertIsDisplayed()
+    }
+
+    @Test
     fun rendersRoomLabelsAndRefreshesWithNoLiveEvents() {
         var refreshes = 0
         showScreen { request ->
@@ -281,7 +359,7 @@ class HestiaConnectionScreenTest {
         enterServer()
         node(R.string.hestia_connect).performClick()
         node(R.string.hestia_scene_whole_home).assertDoesNotExist()
-        compose.onAllNodesWithText(string(R.string.hestia_rooms)).assertCountEquals(2)
+        compose.onAllNodesWithText(string(R.string.hestia_rooms)).assertCountEquals(1)
         node(R.string.hestia_no_room).assertIsDisplayed()
         node(R.string.hestia_node, "7").assertIsDisplayed()
         compose.onNodeWithText("Study").assertIsDisplayed()
@@ -324,8 +402,8 @@ class HestiaConnectionScreenTest {
         node(R.string.hestia_refresh_home).performClick()
 
         val error = node(R.string.hestia_network_unavailable).assertIsDisplayed()
-        val address = compose.onNodeWithText(Server).assertIsDisplayed()
-        assertTrue(error.getBoundsInRoot().bottom <= address.getBoundsInRoot().top)
+        val overview = node(R.string.hestia_summary).assertIsDisplayed()
+        assertTrue(error.getBoundsInRoot().bottom <= overview.getBoundsInRoot().top)
         compose.onNodeWithText("Desk light").assertIsDisplayed()
         node(R.string.hestia_device_total, 1).assertIsDisplayed()
         action(R.string.hestia_calendar_open).assertIsDisplayed()

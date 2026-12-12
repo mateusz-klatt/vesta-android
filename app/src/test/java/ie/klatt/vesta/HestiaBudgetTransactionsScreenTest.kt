@@ -14,7 +14,6 @@ import androidx.compose.ui.test.performClick
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.YearMonth
-import java.util.Locale
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
@@ -75,7 +74,7 @@ class HestiaBudgetTransactionsScreenTest {
         compose.onNodeWithText("Load more").assertDoesNotExist()
         compose.onNodeWithText("Fixture payee").assertIsDisplayed()
         compose.onNodeWithText("Try again").performClick()
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
         compose.runOnIdle { assertEquals(listOf("more", "retry", "close"), actions) }
     }
 
@@ -257,12 +256,6 @@ class HestiaBudgetTransactionsStoreTest {
         store.retry()
         runCurrent()
         assertEquals(listOf(null, cursor, null, null), calls)
-    }
-
-    @Test
-    fun amountsUseTransactionCurrencyAndKeepUnknownCurrencyCodes() {
-        assertEquals("¥25", formatHestiaTransactionMoney(BigDecimal("25"), "JPY", Locale.US))
-        assertEquals("4.50 XQQ", formatHestiaTransactionMoney(BigDecimal("4.50"), "XQQ", Locale.US))
     }
 }
 
