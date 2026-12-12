@@ -210,9 +210,11 @@ internal class AlarmHomeVault(
     }
 }
 
+internal const val AlarmPresencePreferencesName = "alarm_presence"
+
 /** In its own file, which can be written when the vault's cannot be deleted. */
 internal class SharedAlarmClearGate(context: Context) : AlarmClearGate {
-    private val prefs = context.getSharedPreferences("alarm_presence", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences(AlarmPresencePreferencesName, Context.MODE_PRIVATE)
 
     override val pending: Boolean get() = prefs.getBoolean("clear_pending", false)
 

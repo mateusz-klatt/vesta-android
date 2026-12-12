@@ -73,8 +73,13 @@ internal class HestiaDeviceCredential private constructor(
         private const val BudgetView = "budget.view"
         private val OwnerKeyPattern = Regex("[A-Za-z0-9_-]{43}")
 
-        fun fromExchange(session: HestiaSession, reply: JsonObject): HestiaDeviceCredential? =
-            decode(session.origin, reply, expired = false)?.takeIf { it.actor == session.user && it.token != session.bearerToken }
+        fun fromExchange(
+            session: HestiaSession,
+            reply: JsonObject,
+            loginId: String? = session.loginId,
+        ): HestiaDeviceCredential? =
+            decode(session.origin, reply, expired = false, loginId = loginId)
+                ?.takeIf { it.actor == session.user && it.token != session.bearerToken }
 
         internal fun restore(record: JsonObject): HestiaDeviceCredential? {
             val origin = record["origin"].stringValue()?.let(HestiaOrigin::parse) ?: return null
@@ -187,7 +192,8 @@ internal open class HestiaDeviceCredentialStore(
             inspectLegacyRecord {
                 when (val stored = readRecord(reseal = false)) {
                     is HestiaDeviceCredentialRead.Found -> with(stored.credential) {
-                        HestiaLegacyRead.Found(HestiaLegacyRecordOwner(alarmAccountKey(origin, actor), loginId))
+                        val owner = HestiaLegacyRecordOwner(alarmAccountKey(origin, actor), loginId)
+                        if (revoking) HestiaLegacyRead.Inactive(owner) else HestiaLegacyRead.Found(owner)
                     }
                     HestiaDeviceCredentialRead.Missing -> HestiaLegacyRead.Missing
                     HestiaDeviceCredentialRead.Corrupt -> HestiaLegacyRead.Corrupt

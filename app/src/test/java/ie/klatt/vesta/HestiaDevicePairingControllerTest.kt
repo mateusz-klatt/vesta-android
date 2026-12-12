@@ -22,6 +22,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -1054,7 +1055,7 @@ class HestiaDevicePairingControllerTest {
                 exchange = { exchangeReply(token = "device-synthetic-rotated", permissions = kept) },
             )
             fixture.intent = intent
-            assertTrue(fixture.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
+            assertTrue(fixture.store.save(taggedCredential(listOf(ReceiptAdd, HestiaPresenceReportPermission))))
             fixture.bindReady()
             assertTrue(fixture.controller.presenceCredential() != null)
             assertTrue(fixture.controller.rotatePresence())
@@ -1066,6 +1067,7 @@ class HestiaDevicePairingControllerTest {
             )
             assertEquals(if (intent) HestiaAlarmPresenceContract else HestiaDelegatedBudgetContract, rotation.contractVersion)
             assertEquals("device-synthetic-rotated", fixture.saved().token)
+            assertEquals(LoginId, fixture.saved().loginId)
             assertEquals(intent, fixture.controller.presenceCredential() != null)
         }
         val failing = Fixture(backgroundScope, exchange = { HestiaResponse(503) })
@@ -1084,11 +1086,12 @@ class HestiaDevicePairingControllerTest {
         val fixture = Fixture(backgroundScope, capabilitiesReply = { presenceCapabilities(true) })
         fixture.intent = true
         fixture.ready = false
-        fixture.bindReady()
+        fixture.bindReady(HestiaSession(Origin, Actor, Session.bearerToken, loginId = LoginId))
         fixture.controller.pair()
         fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired && it.ui?.isBusy == false }
         val exchange = fixture.posts.single { it.path == ExchangePath }
         assertEquals(Json.parseToJsonElement("{\"device_name\":\"Vesta Android\"}"), Json.parseToJsonElement(exchange.body!!))
+        assertEquals(LoginId, fixture.saved().loginId)
     }
 
     private fun freshReply(permissions: List<String>) = exchangeReply(token = "device-synthetic-fresh", permissions = permissions)
@@ -1102,7 +1105,7 @@ class HestiaDevicePairingControllerTest {
             exchange = { freshReply(listOf(ReceiptAdd, HestiaPresenceReportPermission)) },
         )
         fixture.intent = true
-        assertTrue(fixture.store.save(credential(Session)))
+        assertTrue(fixture.store.save(taggedCredential()))
         fixture.bindReady()
         assertEquals(AlarmEnrollOutcome.NotStarted, fixture.controller.enrollPresence(AlarmEnrollmentGate { _, _ -> false }))
         assertTrue(fixture.posts.isEmpty())
@@ -1115,6 +1118,7 @@ class HestiaDevicePairingControllerTest {
             Json.parseToJsonElement(exchange.body!!),
         )
         assertEquals("device-synthetic-fresh", fixture.saved().token)
+        assertEquals(LoginId, fixture.saved().loginId)
         assertEquals("device-synthetic-fresh", fixture.controller.presenceCredential()?.token)
         assertTrue(before != fixture.current.ui?.accessGeneration)
         assertTrue(fixture.journalFiles().isEmpty())
@@ -2113,8 +2117,8 @@ class HestiaDevicePairingControllerTest {
         var readySource: () -> Boolean = { ready ?: intentSource() }
         var intentSource: () -> Boolean = { intent }
 
-        suspend fun bindReady() {
-            controller.bind(Session)
+        suspend fun bindReady(session: HestiaSession = Session) {
+            controller.bind(session)
             await { it.ui != null }
         }
 
@@ -2138,6 +2142,7 @@ class HestiaDevicePairingControllerTest {
     private companion object {
         const val Actor = "fixture-user"
         const val OneDevice = "device-synthetic"
+        const val LoginId = "fixture-login-id"
         const val ReceiptAdd = "budget.receipts.add"
         const val ReceiptView = "budget.receipts.view"
         const val BudgetView = "budget.view"
@@ -2182,6 +2187,14 @@ class HestiaDevicePairingControllerTest {
         ): HestiaDeviceCredential {
             val reply = Json.parseToJsonElement(exchangeReply(token, permissions).body) as JsonObject
             return requireNotNull(HestiaDeviceCredential.fromExchange(session, reply))
+        }
+
+        fun taggedCredential(permissions: List<String> = listOf(ReceiptAdd)): HestiaDeviceCredential {
+            val reply = Json.parseToJsonElement(exchangeReply(permissions = permissions).body) as JsonObject
+            return requireNotNull(HestiaDeviceCredential.restore(JsonObject(reply + mapOf(
+                "origin" to JsonPrimitive(Origin.address),
+                "login_id" to JsonPrimitive(LoginId),
+            ))))
         }
 
         /** A bounded wait in wall-clock time: pairing touches real I/O dispatchers that virtual time skips past. */
