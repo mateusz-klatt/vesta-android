@@ -218,7 +218,8 @@ internal class HestiaActiveLoginStore(
     }
 
     /** Makes [candidate] the active login. After [HestiaActiveLoginChange.Failed] it may be tried again or abandoned. */
-    fun signIn(candidate: HestiaLoginCandidate, account: String): HestiaActiveLoginChange {
+    fun signIn(candidate: HestiaLoginCandidate, account: String): HestiaActiveLoginChange = storage.withLock {
+        // The stage is final before another attempt with the same candidate may start.
         val change = replace(candidate.basis, HestiaActiveLogin.Owner(candidate.id, account)) {
             candidate.stage.compareAndSet(HestiaLoginCandidate.Stage.Open, HestiaLoginCandidate.Stage.Deciding)
         }
@@ -228,7 +229,7 @@ internal class HestiaActiveLoginStore(
             candidate.stage.set(HestiaLoginCandidate.Stage.Over)
             release(candidate)
         }
-        return change
+        change
     }
 
     private fun release(candidate: HestiaLoginCandidate) {
@@ -379,7 +380,9 @@ internal class HestiaActiveLoginStore(
             "owner" -> record.owner()
             else -> null
         } ?: return null
-        return HestiaActiveLoginState(login, record.text("revision") ?: return null)
+        val state = HestiaActiveLoginState(login, record.text("revision") ?: return null)
+        // One that says anything else as well is damaged.
+        return state.takeIf { it.encode() == record }
     }
 
     private fun JsonObject.proof(): HestiaLegacyProof {

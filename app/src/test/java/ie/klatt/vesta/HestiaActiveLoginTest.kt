@@ -194,6 +194,10 @@ class HestiaActiveLoginTest {
             """{"state":"owner","login":"l","legacy":false,"revision":"r"}""",
             """{"state":"owner","login":"l","account":"a","revision":"r"}""",
             """{"state":"owner","login":7,"account":"a","legacy":true,"revision":"r"}""",
+            """{"state":"none","revision":"r","login":"l","account":"a","legacy":false}""",
+            """{"state":"unverified","login":"l","saved":7,"revision":"r"}""",
+            """{"state":"unverified","login":"l","saved":"d","records":true,"revision":"r"}""",
+            """{"state":"unverified","login":"l","records":false,"revision":"r"}""",
         )) {
             file.writeText(damaged)
             assertEquals(damaged, HestiaActiveLogin.Unreadable, store().login())
@@ -283,6 +287,31 @@ class HestiaActiveLoginTest {
             done.countDown()
             change.join()
         }
+        assertEquals(candidate.id, (store.login() as HestiaActiveLogin.Owner).id)
+    }
+
+    @Test(timeout = 30_000)
+    fun aSecondAttemptWaitsUntilTheFirstIsOver() {
+        val store = store()
+        store.migrate(legacy())
+        val candidate = checkNotNull(store.candidate())
+        val changes = java.util.concurrent.LinkedBlockingQueue<HestiaActiveLoginChange>()
+        val staged = CountDownLatch(1)
+        val fail = CountDownLatch(1)
+        store.beforeCommit = {
+            staged.countDown()
+            fail.await()
+            assertTrue(staging.delete())
+            store.beforeCommit = { assertEquals(HestiaLoginCandidate.Stage.Open, candidate.stage.get()) }
+        }
+        val first = thread { changes += store.signIn(candidate, "account-a") }
+        assertTrue(staged.await(10, TimeUnit.SECONDS))
+        val second = thread { changes += store.signIn(candidate, "account-a") }
+        fail.countDown()
+        first.join()
+        second.join()
+        assertEquals(setOf(Failed, Stored), changes.toSet())
+        assertFalse(store.abandon(candidate))
         assertEquals(candidate.id, (store.login() as HestiaActiveLogin.Owner).id)
     }
 
