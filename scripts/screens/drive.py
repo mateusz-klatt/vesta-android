@@ -60,8 +60,7 @@ def main():
     for _ in range(4): swipe(False)
     tap("Disarmed"); find("Disarm", "Disarm the alarm?"); shot("06-disarm-dialog"); tap("Cancel")
     n = scroll_to("Presence devices"); tapb(n[1]); find("Sample Pixel"); shot("07-devices"); tap("Remove"); time.sleep(3); shot("08-remove-dialog"); tap("Cancel"); back()
-    find("Mode", "Alarm"); tap("Done"); tap("Settings"); n = scroll_to("Pair device"); tapb(n[1]); time.sleep(4)
-    if not any(x[0] == "Paired" for x in nodes()): tap("Pair device", last=True)
+    find("Mode", "Alarm"); tap("Done"); tap("Settings"); n = scroll_to("Pair device"); tapb(n[1]); find("Cancel"); tap("Pair device", last=True)
     find("Paired"); shot("09-settings"); [swipe(False) for _ in range(3)]
     d = [x for x in nodes() if x[0] == "Done"]; tapb(d[0][1]) if d else back()
     tap("Budget"); find("Categories", "Summary", "Total", "Food"); shot("10-budget"); n = scroll_to("Food"); shot("11-budget-categories"); tapb(n[1]); time.sleep(5); shot("12-category"); back(); back()
