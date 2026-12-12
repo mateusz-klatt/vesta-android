@@ -526,7 +526,7 @@ class HestiaQrLoginViewModelTest {
         val presence = AlarmPresenceCoordinator(
             store = enrollment,
             geofence = object : AlarmGeofenceMonitor {
-                override fun replace(home: AlarmHome, requestId: String, onSettled: (registered: Boolean) -> Unit) = true
+                override fun replace(home: AlarmHome, requestId: String, onSettled: (AlarmFenceResult) -> Unit) = true
                 override fun clear() { fenceClears++ }
             },
             scheduler = object : AlarmRefreshScheduler {

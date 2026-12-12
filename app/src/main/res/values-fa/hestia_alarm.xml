@@ -14,5 +14,6 @@
     <string name="hestia_alarm_pair_to_report">این تلفن را جفت کنید تا بتواند حضور را گزارش کند.</string>
     <string name="hestia_alarm_repair_to_report">جفت‌سازی این تلفن را بردارید و دوباره جفت کنید تا بتواند حضور را گزارش کند.</string>
     <string name="hestia_alarm_home_unavailable">مکان فعلی در دسترس نیست. لحظه‌ای دیگر دوباره تلاش کنید.</string>
-    <string name="hestia_alarm_home_unwatched">Vesta نمی‌تواند بفهمد کی از خانه می‌روید. «دقت مکان» را در تنظیمات مکان این تلفن روشن کنید.</string>
+    <string name="hestia_alarm_home_unwatched">Vesta نمی‌تواند بفهمد کی از خانه می‌روید.</string>
+    <string name="hestia_alarm_accuracy_off">«دقت مکان» را در تنظیمات مکان این تلفن روشن کنید.</string>
 </resources>

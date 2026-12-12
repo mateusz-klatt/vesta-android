@@ -14,5 +14,6 @@
     <string name="hestia_alarm_pair_to_report">Associez ce téléphone pour qu’il puisse signaler la présence.</string>
     <string name="hestia_alarm_repair_to_report">Dissociez ce téléphone, puis associez-le de nouveau pour qu’il puisse signaler la présence.</string>
     <string name="hestia_alarm_home_unavailable">La position actuelle est indisponible. Réessayez dans un instant.</string>
-    <string name="hestia_alarm_home_unwatched">Vesta ne peut pas savoir quand vous quittez le domicile. Activez la Précision de la localisation dans les réglages de localisation de ce téléphone.</string>
+    <string name="hestia_alarm_home_unwatched">Vesta ne peut pas savoir quand vous quittez le domicile.</string>
+    <string name="hestia_alarm_accuracy_off">Activez la Précision de la localisation dans les réglages de localisation de ce téléphone.</string>
 </resources>

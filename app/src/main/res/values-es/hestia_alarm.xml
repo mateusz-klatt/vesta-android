@@ -14,5 +14,6 @@
     <string name="hestia_alarm_pair_to_report">Vincula este teléfono para que pueda informar la presencia.</string>
     <string name="hestia_alarm_repair_to_report">Desvincula este teléfono y vuelve a vincularlo para que pueda informar la presencia.</string>
     <string name="hestia_alarm_home_unavailable">La ubicación actual no está disponible. Inténtalo de nuevo en un momento.</string>
-    <string name="hestia_alarm_home_unwatched">Vesta no puede notar cuándo sales de casa. Activa Precisión de la ubicación en los ajustes de ubicación de este teléfono.</string>
+    <string name="hestia_alarm_home_unwatched">Vesta no puede notar cuándo sales de casa.</string>
+    <string name="hestia_alarm_accuracy_off">Activa Precisión de la ubicación en los ajustes de ubicación de este teléfono.</string>
 </resources>

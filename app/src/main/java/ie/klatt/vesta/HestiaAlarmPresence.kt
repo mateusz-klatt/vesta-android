@@ -155,12 +155,14 @@ internal class MemoryAlarmClearGate : AlarmClearGate {
     }
 }
 
+internal enum class AlarmFenceResult { Registered, AccuracyOff, Failed }
+
 internal interface AlarmGeofenceMonitor {
     /**
      * @return false when registration failed at once. Otherwise [onSettled] runs later on the main thread. Play
      * services refuses while Location Accuracy is off, so the next reconcile registers again.
      */
-    fun replace(home: AlarmHome, requestId: String, onSettled: (registered: Boolean) -> Unit): Boolean
+    fun replace(home: AlarmHome, requestId: String, onSettled: (AlarmFenceResult) -> Unit): Boolean
     fun clear()
 }
 
@@ -227,8 +229,10 @@ internal data class AlarmPresenceUi(
     val repair: AlarmRepair = AlarmRepair.None,
     val savingHome: Boolean = false,
     val homeFailed: Boolean = false,
-    /** Home is saved, but Play services refused to watch it, so leaving goes unnoticed. */
+    /** Home is saved, but nothing watches it, so leaving goes unnoticed. */
     val homeUnwatched: Boolean = false,
+    /** The reason is that the phone's Location Accuracy is off. */
+    val accuracyOff: Boolean = false,
 )
 
 /**
@@ -271,8 +275,8 @@ internal class AlarmPresenceCoordinator(
     private var savingHome = false
     /** The home id the geofence was last registered for in this process; null when none is registered. */
     private var installedHomeId: String? = null
-    /** Play services refused the last registration it answered. */
-    private var fenceRefused = false
+    /** How the last registration for this home failed; null when it succeeded or none was answered yet. */
+    private var fenceFailure: AlarmFenceResult? = null
     private var invalidatedFence: String? = null
     /** The signed-in account, from the app; null until it is known. */
     private var account: String? = null
@@ -471,7 +475,11 @@ internal class AlarmPresenceCoordinator(
         val ready = fineGranted && backgroundGranted
         // Always show the hint for a missing grant, even when onAccess already recorded it as missing.
         if (!ready && currentEnrollment().reporting) phase(AlarmPermissionPhase.Denied)
-        if (ready == locationReady) return
+        if (ready == locationReady) {
+            // Back from the phone's settings, where Location Accuracy may have been turned on.
+            if (mutableUi.value.homeUnwatched) reconcile()
+            return
+        }
         val couldSend = canSend()
         locationReady = ready
         if (ready && currentEnrollment().reporting) phase(AlarmPermissionPhase.Ready)
@@ -509,6 +517,7 @@ internal class AlarmPresenceCoordinator(
                 it.copy(home = home, homeId = UUID.randomUUID().toString(), lastPlace = null, fenceBoot = bootCount())
             }
             supersedeReport()
+            fenceFailure = null
             reconcile(homeFailed = false)
             enrollIfReady()
         }
@@ -743,6 +752,7 @@ internal class AlarmPresenceCoordinator(
         geofence.clear()
         scheduler.cancel()
         installedHomeId = null
+        fenceFailure = null
         refreshScheduled = false
         refusedCredential = null
         phase(AlarmPermissionPhase.Idle, homeFailed = false)
@@ -1029,14 +1039,14 @@ internal class AlarmPresenceCoordinator(
                 installedHomeId = homeId
                 // A registration that fails here waits for the next reconcile rather than scheduling one, which
                 // would retry at once, and fail again, while Play services or location stays unavailable.
-                val accepted = geofence.replace(home, homeId) { registered ->
+                val accepted = geofence.replace(home, homeId) { result ->
                     if (installedHomeId == homeId) {
-                        onFenceSettled(registered)
+                        onFenceSettled(result)
                         publish()
                     }
                 }
                 // The publish below shows it.
-                if (!accepted && installedHomeId == homeId) onFenceSettled(registered = false)
+                if (!accepted && installedHomeId == homeId) onFenceSettled(AlarmFenceResult.Failed)
             }
             if (!refreshScheduled) {
                 scheduler.ensure()
@@ -1060,9 +1070,9 @@ internal class AlarmPresenceCoordinator(
         publish(homeFailed = homeFailed && currentEnrollment().home == null)
     }
 
-    private fun onFenceSettled(registered: Boolean) {
-        fenceRefused = !registered
-        if (!registered) invalidateFence()
+    private fun onFenceSettled(result: AlarmFenceResult) {
+        fenceFailure = result.takeIf { it != AlarmFenceResult.Registered }
+        if (fenceFailure != null) invalidateFence()
     }
 
     private fun monitoring(): Boolean {
@@ -1121,7 +1131,9 @@ internal class AlarmPresenceCoordinator(
             repair = repair,
             savingHome = savingHome,
             homeFailed = homeFailed,
-            homeUnwatched = fenceRefused && monitoring(),
+            // Also when the id of a replacement fence could not be stored, so none is registered.
+            homeUnwatched = monitoring() && (fenceFailure != null || enrollment.homeId == invalidatedFence),
+            accuracyOff = monitoring() && fenceFailure == AlarmFenceResult.AccuracyOff,
         )
     }
 

@@ -14,5 +14,6 @@
     <string name="hestia_alarm_pair_to_report">Pair this phone so it can report presence.</string>
     <string name="hestia_alarm_repair_to_report">Unpair this phone and pair it again so it can report presence.</string>
     <string name="hestia_alarm_home_unavailable">Current location is unavailable. Try again in a moment.</string>
-    <string name="hestia_alarm_home_unwatched">Vesta can’t notice when you leave home. Turn on Location Accuracy in this phone’s location settings.</string>
+    <string name="hestia_alarm_home_unwatched">Vesta can’t notice when you leave home.</string>
+    <string name="hestia_alarm_accuracy_off">Turn on Location Accuracy in this phone’s location settings.</string>
 </resources>

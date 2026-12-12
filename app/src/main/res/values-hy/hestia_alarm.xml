@@ -14,5 +14,6 @@
     <string name="hestia_alarm_pair_to_report">Զույգեք այս հեռախոսը, որպեսզի այն կարողանա հաղորդել ներկայությունը։</string>
     <string name="hestia_alarm_repair_to_report">Ապազույգեք այս հեռախոսը և նորից զույգեք, որպեսզի այն կարողանա հաղորդել ներկայությունը։</string>
     <string name="hestia_alarm_home_unavailable">Ընթացիկ տեղադրությունը հասանելի չէ։ Փորձեք կրկին մի պահից։</string>
-    <string name="hestia_alarm_home_unwatched">Vesta-ն չի կարող հասկանալ, թե երբ եք դուրս գալիս տնից։ Միացրեք «Տեղորոշման ճշգրտություն» գործառույթը այս հեռախոսի տեղադրության կարգավորումներում։</string>
+    <string name="hestia_alarm_home_unwatched">Vesta-ն չի կարող հասկանալ, թե երբ եք դուրս գալիս տնից։</string>
+    <string name="hestia_alarm_accuracy_off">Միացրեք «Տեղորոշման ճշգրտություն» գործառույթը այս հեռախոսի տեղադրության կարգավորումներում։</string>
 </resources>

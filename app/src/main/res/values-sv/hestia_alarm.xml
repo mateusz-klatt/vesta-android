@@ -14,5 +14,6 @@
     <string name="hestia_alarm_pair_to_report">Parkoppla den här telefonen så att den kan rapportera närvaro.</string>
     <string name="hestia_alarm_repair_to_report">Ta bort parkopplingen och parkoppla telefonen igen så att den kan rapportera närvaro.</string>
     <string name="hestia_alarm_home_unavailable">Aktuell plats är inte tillgänglig. Försök igen om en stund.</string>
-    <string name="hestia_alarm_home_unwatched">Vesta kan inte märka när du lämnar hemmet. Slå på Platsprecision i telefonens platsinställningar.</string>
+    <string name="hestia_alarm_home_unwatched">Vesta kan inte märka när du lämnar hemmet.</string>
+    <string name="hestia_alarm_accuracy_off">Slå på Platsangivelsens exakthet i telefonens platsinställningar.</string>
 </resources>

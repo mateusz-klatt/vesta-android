@@ -14,5 +14,6 @@
     <string name="hestia_alarm_pair_to_report">Paraðu þennan síma svo hann geti tilkynnt viðveru.</string>
     <string name="hestia_alarm_repair_to_report">Afpörun þessa síma og paraðu hann aftur svo hann geti tilkynnt viðveru.</string>
     <string name="hestia_alarm_home_unavailable">Núverandi staðsetning er ekki tiltæk. Reyndu aftur eftir smástund.</string>
-    <string name="hestia_alarm_home_unwatched">Vesta getur ekki séð hvenær þú ferð að heiman. Kveiktu á staðsetningarnákvæmni í staðsetningarstillingum símans.</string>
+    <string name="hestia_alarm_home_unwatched">Vesta getur ekki séð hvenær þú ferð að heiman.</string>
+    <string name="hestia_alarm_accuracy_off">Kveiktu á staðsetningarnákvæmni í staðsetningarstillingum símans.</string>
 </resources>

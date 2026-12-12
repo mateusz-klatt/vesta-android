@@ -14,5 +14,6 @@
     <string name="hestia_alarm_pair_to_report">Upari ovaj telefon da može da prijavi prisustvo.</string>
     <string name="hestia_alarm_repair_to_report">Raspari ovaj telefon i upari ga ponovo da može da prijavi prisustvo.</string>
     <string name="hestia_alarm_home_unavailable">Trenutna lokacija nije dostupna. Pokušaj ponovo za trenutak.</string>
-    <string name="hestia_alarm_home_unwatched">Vesta ne može da primeti kada odeš od kuće. Uključi Preciznost lokacije u podešavanjima lokacije na ovom telefonu.</string>
+    <string name="hestia_alarm_home_unwatched">Vesta ne može da primeti kada odeš od kuće.</string>
+    <string name="hestia_alarm_accuracy_off">Uključi Preciznost lokacije u podešavanjima lokacije na ovom telefonu.</string>
 </resources>

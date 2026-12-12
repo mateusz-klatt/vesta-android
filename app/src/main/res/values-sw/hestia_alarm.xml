@@ -14,5 +14,6 @@
     <string name="hestia_alarm_pair_to_report">Oanisha simu hii ili iweze kuripoti uwepo.</string>
     <string name="hestia_alarm_repair_to_report">Tenganisha simu hii kisha uoanishe tena ili iweze kuripoti uwepo.</string>
     <string name="hestia_alarm_home_unavailable">Mahali pa sasa hapapatikani. Jaribu tena baada ya muda mfupi.</string>
-    <string name="hestia_alarm_home_unwatched">Vesta haiwezi kutambua unapoondoka nyumbani. Washa Usahihi wa Mahali katika mipangilio ya mahali ya simu hii.</string>
+    <string name="hestia_alarm_home_unwatched">Vesta haiwezi kutambua unapoondoka nyumbani.</string>
+    <string name="hestia_alarm_accuracy_off">Washa Usahihi wa Mahali katika mipangilio ya mahali ya simu hii.</string>
 </resources>

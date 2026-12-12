@@ -14,5 +14,6 @@
     <string name="hestia_alarm_pair_to_report">Привяжите этот телефон, чтобы он мог сообщать о присутствии.</string>
     <string name="hestia_alarm_repair_to_report">Отвяжите этот телефон и привяжите его снова, чтобы он мог сообщать о присутствии.</string>
     <string name="hestia_alarm_home_unavailable">Текущее местоположение недоступно. Попробуйте ещё раз через мгновение.</string>
-    <string name="hestia_alarm_home_unwatched">Vesta не может заметить, когда вы уходите из дома. Включите «Точность геолокации» в настройках геолокации этого телефона.</string>
+    <string name="hestia_alarm_home_unwatched">Vesta не может заметить, когда вы уходите из дома.</string>
+    <string name="hestia_alarm_accuracy_off">Включите «Точность геолокации» в настройках геолокации этого телефона.</string>
 </resources>

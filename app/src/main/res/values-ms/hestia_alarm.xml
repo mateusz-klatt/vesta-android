@@ -14,5 +14,6 @@
     <string name="hestia_alarm_pair_to_report">Gandingkan telefon ini supaya ia boleh melaporkan kehadiran.</string>
     <string name="hestia_alarm_repair_to_report">Nyahganding telefon ini dan gandingkan semula supaya ia boleh melaporkan kehadiran.</string>
     <string name="hestia_alarm_home_unavailable">Lokasi semasa tidak tersedia. Cuba lagi sebentar lagi.</string>
-    <string name="hestia_alarm_home_unwatched">Vesta tidak dapat mengetahui bila anda meninggalkan rumah. Hidupkan Ketepatan Lokasi dalam tetapan lokasi telefon ini.</string>
+    <string name="hestia_alarm_home_unwatched">Vesta tidak dapat mengetahui bila anda meninggalkan rumah.</string>
+    <string name="hestia_alarm_accuracy_off">Hidupkan Ketepatan Lokasi dalam tetapan lokasi telefon ini.</string>
 </resources>

@@ -14,5 +14,6 @@
     <string name="hestia_alarm_pair_to_report">Párosítsd ezt a telefont, hogy jelezhesse a jelenlétet.</string>
     <string name="hestia_alarm_repair_to_report">Szűntesd meg a párosítást, majd párosítsd újra a telefont, hogy jelezhesse a jelenlétet.</string>
     <string name="hestia_alarm_home_unavailable">A jelenlegi helyzet nem érhető el. Próbáld meg egy pillanat múlva.</string>
-    <string name="hestia_alarm_home_unwatched">A Vesta nem veszi észre, amikor elmész otthonról. Kapcsold be a Helypontosság beállítást a telefon helybeállításaiban.</string>
+    <string name="hestia_alarm_home_unwatched">A Vesta nem veszi észre, amikor elmész otthonról.</string>
+    <string name="hestia_alarm_accuracy_off">Kapcsold be a Helypontosság beállítást a telefon helybeállításaiban.</string>
 </resources>

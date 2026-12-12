@@ -14,5 +14,6 @@
     <string name="hestia_alarm_pair_to_report">Péireáil an fón seo ionas gur féidir leis láithreacht a thuairisciú.</string>
     <string name="hestia_alarm_repair_to_report">Díphéireáil an fón seo agus péireáil arís é ionas gur féidir leis láithreacht a thuairisciú.</string>
     <string name="hestia_alarm_home_unavailable">Níl an suíomh reatha ar fáil. Bain triail eile as ar ball.</string>
-    <string name="hestia_alarm_home_unwatched">Ní féidir le Vesta a thabhairt faoi deara nuair a fhágann tú an baile. Cuir Cruinneas Suímh ar siúl i socruithe suímh an fhóin seo.</string>
+    <string name="hestia_alarm_home_unwatched">Ní féidir le Vesta a thabhairt faoi deara nuair a fhágann tú an baile.</string>
+    <string name="hestia_alarm_accuracy_off">Cuir Cruinneas Suímh ar siúl i socruithe suímh an fhóin seo.</string>
 </resources>

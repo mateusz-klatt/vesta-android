@@ -9,7 +9,9 @@ import android.content.IntentFilter
 import android.location.LocationManager
 import android.provider.Settings
 import androidx.core.content.ContextCompat
+import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.location.Geofence
+import com.google.android.gms.location.GeofenceStatusCodes
 import com.google.android.gms.location.GeofencingEvent
 import com.google.android.gms.location.GeofencingRequest
 import com.google.android.gms.location.LocationServices
@@ -32,15 +34,20 @@ internal fun homeGeofenceRequest(home: AlarmHome, requestId: String): Geofencing
     )
     .build()
 
+/** Play services answers "not available" while Location Accuracy, or location itself, is off. */
+internal fun alarmFenceResult(failure: Exception): AlarmFenceResult =
+    if ((failure as? ApiException)?.statusCode == GeofenceStatusCodes.GEOFENCE_NOT_AVAILABLE) AlarmFenceResult.AccuracyOff
+    else AlarmFenceResult.Failed
+
 internal class PlayAlarmGeofence(private val context: Context) : AlarmGeofenceMonitor {
     @SuppressLint("MissingPermission")
-    override fun replace(home: AlarmHome, requestId: String, onSettled: (registered: Boolean) -> Unit): Boolean = try {
+    override fun replace(home: AlarmHome, requestId: String, onSettled: (AlarmFenceResult) -> Unit): Boolean = try {
         val client = LocationServices.getGeofencingClient(context)
         // Drop the earlier home's geofence; a late event from it is also ignored by its request id.
         client.removeGeofences(pendingIntent())
         client.addGeofences(homeGeofenceRequest(home, requestId), pendingIntent())
-            .addOnSuccessListener { onSettled(true) }
-            .addOnFailureListener { onSettled(false) }
+            .addOnSuccessListener { onSettled(AlarmFenceResult.Registered) }
+            .addOnFailureListener { onSettled(alarmFenceResult(it)) }
         true
     } catch (_: Exception) {
         // Play services or a missing permission leaves monitoring off. The next reconcile tries again.

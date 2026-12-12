@@ -14,5 +14,6 @@
     <string name="hestia_alarm_pair_to_report">Koble til denne telefonen så den kan rapportere tilstedeværelse.</string>
     <string name="hestia_alarm_repair_to_report">Koble fra telefonen og koble den til på nytt så den kan rapportere tilstedeværelse.</string>
     <string name="hestia_alarm_home_unavailable">Gjeldende posisjon er ikke tilgjengelig. Prøv igjen om et øyeblikk.</string>
-    <string name="hestia_alarm_home_unwatched">Vesta kan ikke merke når du forlater hjemmet. Slå på Posisjonsnøyaktighet i posisjonsinnstillingene på denne telefonen.</string>
+    <string name="hestia_alarm_home_unwatched">Vesta kan ikke merke når du forlater hjemmet.</string>
+    <string name="hestia_alarm_accuracy_off">Slå på Posisjonsnøyaktighet i posisjonsinnstillingene på denne telefonen.</string>
 </resources>

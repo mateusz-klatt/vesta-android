@@ -14,5 +14,6 @@
     <string name="hestia_alarm_pair_to_report">Susiekite šį telefoną, kad jis galėtų pranešti apie buvimą.</string>
     <string name="hestia_alarm_repair_to_report">Atsiekite šį telefoną ir susiekite iš naujo, kad jis galėtų pranešti apie buvimą.</string>
     <string name="hestia_alarm_home_unavailable">Dabartinė vieta nepasiekiama. Netrukus bandykite dar kartą.</string>
-    <string name="hestia_alarm_home_unwatched">„Vesta“ negali pastebėti, kada išeinate iš namų. Šio telefono vietos nustatymuose įjunkite vietovės tikslumą.</string>
+    <string name="hestia_alarm_home_unwatched">„Vesta“ negali pastebėti, kada išeinate iš namų.</string>
+    <string name="hestia_alarm_accuracy_off">Šio telefono vietos nustatymuose įjunkite vietovės tikslumą.</string>
 </resources>

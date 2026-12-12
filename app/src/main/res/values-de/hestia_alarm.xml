@@ -14,5 +14,6 @@
     <string name="hestia_alarm_pair_to_report">Kopple dieses Telefon, damit es Anwesenheit melden kann.</string>
     <string name="hestia_alarm_repair_to_report">Entkopple dieses Telefon und kopple es erneut, damit es Anwesenheit melden kann.</string>
     <string name="hestia_alarm_home_unavailable">Der aktuelle Standort ist nicht verfügbar. Versuche es gleich noch einmal.</string>
-    <string name="hestia_alarm_home_unwatched">Vesta kann nicht erkennen, wann du das Zuhause verlässt. Schalte in den Standorteinstellungen dieses Telefons die Standortgenauigkeit ein.</string>
+    <string name="hestia_alarm_home_unwatched">Vesta kann nicht erkennen, wann du das Zuhause verlässt.</string>
+    <string name="hestia_alarm_accuracy_off">Schalte in den Standorteinstellungen dieses Telefons die Standortgenauigkeit ein.</string>
 </resources>

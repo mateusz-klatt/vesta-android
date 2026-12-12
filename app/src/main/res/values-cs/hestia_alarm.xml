@@ -14,5 +14,6 @@
     <string name="hestia_alarm_pair_to_report">Spárujte tento telefon, aby mohl hlásit přítomnost.</string>
     <string name="hestia_alarm_repair_to_report">Zrušte párování a telefon znovu spárujte, aby mohl hlásit přítomnost.</string>
     <string name="hestia_alarm_home_unavailable">Aktuální poloha není dostupná. Zkuste to za chvíli znovu.</string>
-    <string name="hestia_alarm_home_unwatched">Vesta nepozná, kdy odcházíte z domova. V nastavení polohy tohoto telefonu zapněte Přesnost určení polohy.</string>
+    <string name="hestia_alarm_home_unwatched">Vesta nepozná, kdy odcházíte z domova.</string>
+    <string name="hestia_alarm_accuracy_off">V nastavení polohy tohoto telefonu zapněte Přesnost určení polohy.</string>
 </resources>

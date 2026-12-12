@@ -14,5 +14,6 @@
     <string name="hestia_alarm_pair_to_report">တည်ရှိမှုကို သတင်းပို့နိုင်ရန် ဤဖုန်းကို ချိတ်ဆက်ပါ။</string>
     <string name="hestia_alarm_repair_to_report">ဤဖုန်း၏ ချိတ်ဆက်မှုကို ဖြုတ်ပြီး ပြန်ချိတ်ဆက်ပါ၊ သို့မှသာ တည်ရှိမှုကို သတင်းပို့နိုင်မည်။</string>
     <string name="hestia_alarm_home_unavailable">လက်ရှိတည်နေရာကို မရနိုင်ပါ။ ခဏကြာမှ ထပ်ကြိုးစားပါ။</string>
-    <string name="hestia_alarm_home_unwatched">သင်အိမ်မှထွက်ချိန်ကို Vesta မသိနိုင်ပါ။ ဤဖုန်း၏ တည်နေရာ ဆက်တင်များတွင် ‘တည်နေရာ တိကျမှု’ ကို ဖွင့်ပါ။</string>
+    <string name="hestia_alarm_home_unwatched">သင်အိမ်မှထွက်ချိန်ကို Vesta မသိနိုင်ပါ။</string>
+    <string name="hestia_alarm_accuracy_off">ဤဖုန်း၏ တည်နေရာ ဆက်တင်များတွင် ‘တည်နေရာ တိကျမှု’ ကို ဖွင့်ပါ။</string>
 </resources>

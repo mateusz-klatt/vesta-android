@@ -104,7 +104,7 @@ class HestiaAwayAlarmSectionTest {
     @Test
     fun aHomeThatPlayServicesDoesNotWatchOpensThePhonesLocationSettings() {
         grantLocation()
-        val coordinator = coordinator(home, geofenceWorks = false)
+        val coordinator = coordinator(home, AlarmFenceResult.AccuracyOff)
         show(coordinator)
         compose.runOnIdle {
             coordinator.onAccess(
@@ -115,7 +115,8 @@ class HestiaAwayAlarmSectionTest {
             coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
             coordinator.setHomeHere()
         }
-        compose.onNodeWithText("Vesta can’t notice when you leave home", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Vesta can’t notice when you leave home.").assertIsDisplayed()
+        compose.onNodeWithText("Turn on Location Accuracy", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Location settings").performClick()
         val opened = shadowOf(ApplicationProvider.getApplicationContext<Application>()).nextStartedActivity
         assertEquals(Settings.ACTION_LOCATION_SOURCE_SETTINGS, opened.action)
@@ -258,11 +259,11 @@ class HestiaAwayAlarmSectionTest {
         Manifest.permission.ACCESS_BACKGROUND_LOCATION,
     )
 
-    private fun coordinator(home: AlarmHome? = null, geofenceWorks: Boolean = true): AlarmPresenceCoordinator = AlarmPresenceCoordinator(
+    private fun coordinator(home: AlarmHome? = null, fence: AlarmFenceResult = AlarmFenceResult.Registered): AlarmPresenceCoordinator = AlarmPresenceCoordinator(
         store = MemoryAlarmEnrollmentStore(),
         geofence = object : AlarmGeofenceMonitor {
-            override fun replace(home: AlarmHome, requestId: String, onSettled: (registered: Boolean) -> Unit): Boolean {
-                onSettled(geofenceWorks)
+            override fun replace(home: AlarmHome, requestId: String, onSettled: (AlarmFenceResult) -> Unit): Boolean {
+                onSettled(fence)
                 return true
             }
 
