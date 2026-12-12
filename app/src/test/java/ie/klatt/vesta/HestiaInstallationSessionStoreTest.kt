@@ -1119,6 +1119,8 @@ class HestiaInstallationSessionStoreTest {
         var deletions = 0
         var locked = false
 
+        override fun unlockedOnly(): SecretKey? = key
+
         override fun current(): SecretKey? {
             if (locked) throw KeyStoreException("Synthetic unavailable key")
             return key
