@@ -161,7 +161,8 @@ private fun HestiaReceiptGroupListScreen(list: HestiaReceiptGroupList, actions: 
                 if (list.status == HestiaReceiptGroupListStatus.Unavailable && !list.refreshing) {
                     item { GroupFailure(list.failure, actions.onRefresh) }
                 }
-                if (list.status == HestiaReceiptGroupListStatus.Loaded && list.receipts.isEmpty() && list.nextCursor == null) {
+                val complete = list.status == HestiaReceiptGroupListStatus.Loaded && list.nextCursor == null && !list.refreshing
+                if (complete && list.receipts.isEmpty()) {
                     item { GroupNotice(stringResource(R.string.hestia_receipt_groups_empty)) }
                 }
                 items(list.receipts, key = { it.id }) { receipt ->
