@@ -261,6 +261,30 @@ class HestiaConnectionScreenTest {
     }
 
     @Test
+    fun aSessionRefusedRightAfterSigningInDoesNotBlameThePassword() {
+        showScreen { request ->
+            when (request.path) {
+                "/api/whoami" -> HestiaResponse(401)
+                "/api/login" -> HestiaResponse(200, """{"ok":true,"user":"viewer","token":"fake-session-token"}""")
+                "/api/logout" -> HestiaResponse(200, """{"ok":true}""")
+                else -> error("Unexpected route ${request.path}")
+            }
+        }
+        enterServer()
+        node(R.string.hestia_connect).performClick()
+        field(R.string.hestia_username).performTextInput("viewer")
+        field(R.string.hestia_password).performTextInput("fake-correct-password")
+        node(R.string.hestia_sign_in).performClick()
+
+        val message = node(R.string.hestia_session_ended).assertIsDisplayed()
+        node(R.string.hestia_unauthorized).assertDoesNotExist()
+        // Above the fields, so a short screen or large text does not push it out of sight.
+        val username = field(R.string.hestia_username).assertIsDisplayed()
+        assertTrue(message.getBoundsInRoot().bottom <= username.getBoundsInRoot().top)
+        compose.runOnIdle { assertEquals(1, requests.count { it.path == "/api/logout" }) }
+    }
+
+    @Test
     fun rendersRoomLabelsAndRefreshesWithNoLiveEvents() {
         var refreshes = 0
         showScreen { request ->

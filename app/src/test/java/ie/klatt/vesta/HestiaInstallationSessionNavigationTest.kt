@@ -283,7 +283,9 @@ class HestiaInstallationSessionNavigationTest {
             }
         })
         val model = HestiaConnectionViewModel(api, backgroundScope, installationSessions = storage)
-        assertEquals(HestiaConnectionPage.SignIn(Origin), model.ui.first { !it.isBusy }.page)
+        val screen = model.ui.first { !it.isBusy }
+        assertEquals(HestiaConnectionPage.SignIn(Origin), screen.page)
+        assertEquals(R.string.hestia_session_ended, screen.message)
         assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
         assertEquals(listOf("/api/whoami", "/api/discovery"), paths)
     }

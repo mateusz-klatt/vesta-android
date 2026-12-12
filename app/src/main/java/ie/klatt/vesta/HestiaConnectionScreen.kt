@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -106,6 +107,8 @@ internal fun HestiaConnectionScreen(
             LaunchedEffect(lifecycle, viewModel.alarm) {
                 lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.alarm.watch() }
             }
+            // Held here, so coming back from the devices finds the list where it was.
+            val alarmList = rememberLazyListState()
             alarmDevices?.let { devices ->
                 HestiaAlarmDevicesScreen(
                     devices,
@@ -113,10 +116,12 @@ internal fun HestiaConnectionScreen(
                 )
                 return
             }
-            HestiaAlarmScreen(screen, remember(viewModel.alarm) { HestiaAlarmActions.of(viewModel.alarm) })
+            HestiaAlarmScreen(screen, remember(viewModel.alarm) { HestiaAlarmActions.of(viewModel.alarm) }, alarmList)
             return
         }
         if (pairing?.canReadNativeBudget == true && viewModel.budget.hasCurrentScope()) {
+            // Coming back from a category finds the budget where it was.
+            val budgetList = if (budget != null) rememberLazyListState() else null
             budgetCategory?.let { screen ->
                 HestiaBudgetTransactionsScreen(
                     state = screen,
@@ -136,6 +141,7 @@ internal fun HestiaConnectionScreen(
                     onRefresh = viewModel.budget::refresh,
                     onClose = viewModel.budget::close,
                     onCategory = viewModel.budget::openCategory,
+                    list = budgetList ?: rememberLazyListState(),
                     transactions = {
                         budgetTransactions?.let { page ->
                             HestiaBudgetTransactionsCard(
@@ -278,6 +284,8 @@ internal fun HestiaConnectionScreen(
                 }
                 // As on iOS, Home shows its notice first so a failed refresh is visible above the kept content.
                 if (home != null) state.message?.let { HomeErrorCard(it) }
+                // Above the fields: below them a short screen or large text would hide why sign-in is needed again.
+                if (home == null) state.message?.let { HestiaError(it) }
                 if (state.sessionWillNotPersist) HestiaError(R.string.hestia_session_storage_error)
                 when (val page = state.page) {
                     HestiaConnectionPage.Address -> {
@@ -389,7 +397,6 @@ internal fun HestiaConnectionScreen(
                         Text(stringResource(R.string.hestia_connecting))
                     }
                 }
-                if (home == null) state.message?.let { HestiaError(it) }
             }
         }
     }

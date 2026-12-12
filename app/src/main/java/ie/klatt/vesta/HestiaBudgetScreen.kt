@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
@@ -108,6 +110,7 @@ internal fun HestiaBudgetScreen(
     onRefresh: () -> Unit,
     onClose: () -> Unit,
     onCategory: ((HestiaBudgetCategory) -> Unit)? = null,
+    list: LazyListState = rememberLazyListState(),
     transactions: @Composable () -> Unit = {},
 ) {
     BackHandler(onBack = onClose)
@@ -135,6 +138,7 @@ internal fun HestiaBudgetScreen(
                     content.monthly, state.canGoNext, state.sharedReadOnly, onPreviousMonth, onNextMonth,
                     onSelectCurrency, onCategory, transactions,
                     BudgetAnalyticsState(state.analytics, state.catalog, state.catalogStatus, onRefresh),
+                    list,
                 )
             }
             is HestiaBudgetContent.Failed -> Box(body.padding(24.dp), contentAlignment = Alignment.Center) {
@@ -155,6 +159,7 @@ private fun MonthlyBudget(
     onCategory: ((HestiaBudgetCategory) -> Unit)?,
     transactions: @Composable () -> Unit,
     analytics: BudgetAnalyticsState,
+    list: LazyListState,
 ) {
     val locale = LocalLocale.current.platformLocale
     val formats = remember(locale, monthly.currency) { BudgetFormats(locale, monthly.currency) }
@@ -162,6 +167,7 @@ private fun MonthlyBudget(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
+        state = list,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

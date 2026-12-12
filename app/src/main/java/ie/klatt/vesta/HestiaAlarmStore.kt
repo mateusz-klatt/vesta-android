@@ -54,9 +54,18 @@ internal data class HestiaAlarmUi(
     val pendingConfirmation: AlarmMode? = null,
     /** Events an acknowledgement is in flight for; a second tap on one sends nothing. */
     val acknowledging: Set<String> = emptySet(),
+    /** Why the last acknowledgement of an event did not happen, by event, so each one is shown at its own row. */
+    val notAcknowledged: Map<String, HestiaAlarmFailure> = emptyMap(),
+    /** A failed read or mode change. */
     val failure: HestiaAlarmFailure? = null,
 ) {
+    /** The failure belongs to the mode picker; any other one is about the whole screen. */
+    val modeFailure: HestiaAlarmFailure? get() = failure?.takeIf { it in ModeFailures }
     val hasMoreEvents: Boolean get() = nextCursor != null
+
+    private companion object {
+        val ModeFailures = setOf(HestiaAlarmFailure.Mode, HestiaAlarmFailure.ModeRefused, HestiaAlarmFailure.RateLimited)
+    }
 }
 
 /**
@@ -72,8 +81,6 @@ internal class HestiaAlarmStore(
     private val api: HestiaAlarmApi,
     private val currentAccess: () -> HestiaAlarmAccess?,
     private val events: HestiaAlarmEventSource = HttpsHestiaEventSource(),
-    /** hestia refused the session: the capability check runs again. */
-    private val onDenied: () -> Unit = {},
     /** hestia no longer accepts this session: the usual expiry, which is not a sign-out. */
     private val onSessionExpired: (HestiaSession) -> Unit = {},
     /**
@@ -234,7 +241,8 @@ internal class HestiaAlarmStore(
         if (!current.canControl || current.changingMode != null) return
         val ticket = generation
         val held = session ?: return
-        state.value = current.copy(changingMode = mode)
+        // A repeated failure is a new message, also for TalkBack.
+        state.value = current.copy(changingMode = mode, failure = current.failure.takeIf { current.modeFailure == null })
         scope.launch {
             val result = guarded(ticket, HestiaAlarmFailure.Mode, { it.copy(changingMode = null) }) {
                 api.setMode(held, mode)
@@ -249,9 +257,7 @@ internal class HestiaAlarmStore(
                             effectiveArmed = result.value.effectiveArmed,
                             household = result.value.household,
                         ),
-                        failure = now.failure.takeIf {
-                            it == HestiaAlarmFailure.AcknowledgeRefused || it == HestiaAlarmFailure.Forbidden
-                        },
+                        failure = now.failure.takeIf { it == HestiaAlarmFailure.Forbidden },
                     )
                     // Who set it and when come from hestia's status.
                     reload()
@@ -268,11 +274,17 @@ internal class HestiaAlarmStore(
         if (current.events.none { it.id == eventId && it.canAcknowledge }) return
         val ticket = generation
         val held = session ?: return
-        state.value = current.copy(acknowledging = current.acknowledging + eventId)
+        state.value = current.copy(
+            acknowledging = current.acknowledging + eventId,
+            notAcknowledged = current.notAcknowledged - eventId,
+        )
         scope.launch {
-            val result = guarded(ticket, HestiaAlarmFailure.Acknowledge, { it.copy(acknowledging = it.acknowledging - eventId) }) {
-                api.acknowledge(held, eventId)
-            } ?: return@launch
+            val result = guarded(
+                ticket,
+                HestiaAlarmFailure.Acknowledge,
+                { it.copy(acknowledging = it.acknowledging - eventId) },
+                show = { notAcknowledging(eventId, it) },
+            ) { api.acknowledge(held, eventId) } ?: return@launch
             val now = state.value ?: return@launch
             val settled = now.copy(acknowledging = now.acknowledging - eventId)
             state.value = when (result) {
@@ -281,16 +293,14 @@ internal class HestiaAlarmStore(
                     loadRevision++
                     load?.cancel()
                     settled.replacing(result.value).copy(
-                        failure = now.failure.takeIf {
-                            it == HestiaAlarmFailure.ModeRefused || it == HestiaAlarmFailure.Forbidden
-                        },
+                        failure = now.failure.takeIf { now.modeFailure != null || it == HestiaAlarmFailure.Forbidden },
                         isLoading = false,
                     )
                 }
                 // Already acknowledged elsewhere, or no longer acknowledgeable: show hestia's current list.
                 HestiaAlarmWrite.Stale -> settled
-                HestiaAlarmWrite.RateLimited -> settled.failing(HestiaAlarmFailure.RateLimited)
-                HestiaAlarmWrite.Failed -> settled.failing(HestiaAlarmFailure.Acknowledge)
+                HestiaAlarmWrite.RateLimited -> settled.notAcknowledging(eventId, HestiaAlarmFailure.RateLimited)
+                HestiaAlarmWrite.Failed -> settled.notAcknowledging(eventId, HestiaAlarmFailure.Acknowledge)
             }
             // Show hestia's current list from the start.
             if (result == HestiaAlarmWrite.Stale) reload(reset = true)
@@ -408,6 +418,9 @@ internal class HestiaAlarmStore(
                         nextCursor = loaded.value.second.nextCursor,
                         isLoading = false,
                         canControl = currentAccess()?.canControl == true,
+                        notAcknowledged = now.notAcknowledged.filterKeys { id ->
+                            loaded.value.second.events.any { it.id == id && it.canAcknowledge }
+                        },
                         failure = now.failure.takeUnless {
                             it == HestiaAlarmFailure.Load || it == HestiaAlarmFailure.Unavailable ||
                                 it == HestiaAlarmFailure.RateLimited || it == HestiaAlarmFailure.Forbidden
@@ -447,14 +460,15 @@ internal class HestiaAlarmStore(
     }
 
     /**
-     * Runs [request] for [ticket]. A stale reply yields null. A refused session closes the screen and rechecks
-     * access; a refused grant keeps it open, says so and rechecks. Any other failure is shown, after [settle] undoes
-     * the in-flight marker, and yields null.
+     * Runs [request] for [ticket]. A stale reply yields null. A refused session closes the screen and ends the
+     * login, which says so; a refused grant keeps it open, says so and rechecks. Any other failure is shown with
+     * [show], after [settle] undoes the in-flight marker, and yields null.
      */
     private suspend fun <T> guarded(
         ticket: Long,
         failure: HestiaAlarmFailure,
         settle: (HestiaAlarmUi) -> HestiaAlarmUi,
+        show: HestiaAlarmUi.(HestiaAlarmFailure) -> HestiaAlarmUi = { failing(it) },
         request: suspend () -> T,
     ): T? {
         val result = try {
@@ -464,7 +478,11 @@ internal class HestiaAlarmStore(
         } catch (refused: HestiaFailure) {
             if (ticket != generation) return null
             when (refused.kind) {
-                HestiaFailureKind.Unauthorized -> close().also { onDenied() }
+                HestiaFailureKind.Unauthorized -> {
+                    val refusedLogin = session
+                    close()
+                    refusedLogin?.let(onSessionExpired)
+                }
                 HestiaFailureKind.Forbidden -> {
                     checks?.onAlarmRefused()
                     val again = failure == HestiaAlarmFailure.Load && retried
@@ -473,12 +491,12 @@ internal class HestiaAlarmStore(
                     } else {
                         val refusal = if (failure == HestiaAlarmFailure.Mode) HestiaAlarmFailure.ModeRefused
                         else HestiaAlarmFailure.AcknowledgeRefused
-                        state.value = state.value?.let(settle)?.copy(pendingConfirmation = null)?.failing(refusal)
+                        state.value = state.value?.let(settle)?.copy(pendingConfirmation = null)?.show(refusal)
                     }
                     // Refused right after a check confirmed the access: the next poll or foreground check starts over.
                     if (!again) checks?.recheckAlarm()
                 }
-                else -> state.value = state.value?.let(settle)?.failing(failure)
+                else -> state.value = state.value?.let(settle)?.show(failure)
             }
             return null
         }
@@ -507,6 +525,10 @@ internal class HestiaAlarmStore(
     /** Shows [failure], unless a write failed while a refused read already says more. */
     private fun HestiaAlarmUi.failing(failure: HestiaAlarmFailure): HestiaAlarmUi =
         if (this.failure == HestiaAlarmFailure.Forbidden && failure != HestiaAlarmFailure.Load) this else copy(failure = failure)
+
+    /** Shows [failure] at the event, unless it is no longer listed. */
+    private fun HestiaAlarmUi.notAcknowledging(eventId: String, failure: HestiaAlarmFailure): HestiaAlarmUi =
+        if (events.any { it.id == eventId }) copy(notAcknowledged = notAcknowledged + (eventId to failure)) else this
 
     private fun HestiaAlarmUi.replacing(event: AlarmEvent): HestiaAlarmUi = copy(
         events = events.map { if (it.id == event.id) event else it },

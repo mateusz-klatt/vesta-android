@@ -472,14 +472,14 @@ class HestiaAlarmNavigationTest {
     }
 
     @Test
-    fun aRefusedSessionStillHidesTheAlarmWhenTheCheckFails() {
+    fun aRefusedSessionOnTheAlarmScreenAsksForANewSignInAndSaysWhy() {
         alarmModeCode = 401
         openAlarm()
-        capabilitiesStatus = 500
         compose.onNodeWithText("Armed").performClick()
         compose.onNode(hasText("Arm") and hasAnyAncestor(isDialog())).performClick()
-        awaitRequest { viewModel.alarm.ui.value == null && !isChecking() }
-        compose.onNodeWithText("Rooms").assertIsDisplayed()
+        awaitRequest { viewModel.alarm.ui.value == null }
+        compose.onNodeWithText("Your session ended. Sign in again.").assertIsDisplayed()
+        compose.onNodeWithText("Username").assertIsDisplayed()
         compose.onNodeWithContentDescription("Alarm").assertDoesNotExist()
     }
 

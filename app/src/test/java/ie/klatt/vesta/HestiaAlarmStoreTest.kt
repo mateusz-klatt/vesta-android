@@ -26,6 +26,7 @@ class HestiaAlarmStoreTest {
         val sent = mutableListOf<HestiaRequest>()
         var access: HestiaAlarmAccess? = HestiaAlarmAccess(session, canControl)
         var denied = 0
+        val expired = mutableListOf<HestiaSession>()
         val held = mutableMapOf<String, CompletableDeferred<HestiaResponse>>()
         val replies = mutableMapOf<String, () -> HestiaResponse>(
             HestiaAlarmStatusPath to { HestiaResponse(200, Status) },
@@ -52,7 +53,7 @@ class HestiaAlarmStoreTest {
                     for (frame in frames) emit(frame)
                 }
             },
-            onDenied = { denied++ },
+            onSessionExpired = { expired += it },
             checks = object : HestiaAlarmChecks {
                 override fun onAlarmRefused() {
                     access = access?.copy(isRefused = true)
@@ -180,11 +181,14 @@ class HestiaAlarmStoreTest {
         fixture.replies[HestiaAlarmAckPath] = { HestiaResponse(500) }
         fixture.store.acknowledge("e2")
         runCurrent()
-        assertEquals(HestiaAlarmFailure.Acknowledge, fixture.ui.failure)
+        assertEquals(mapOf("e2" to HestiaAlarmFailure.Acknowledge), fixture.ui.notAcknowledged)
         fixture.replies[HestiaAlarmAckPath] = { HestiaResponse(429) }
         fixture.store.acknowledge("e2")
+        // The earlier message goes as the new attempt starts, so a repeated one is announced again.
+        assertTrue(fixture.ui.notAcknowledged.isEmpty())
         runCurrent()
-        assertEquals(HestiaAlarmFailure.RateLimited, fixture.ui.failure)
+        assertEquals(mapOf("e2" to HestiaAlarmFailure.RateLimited), fixture.ui.notAcknowledged)
+        assertNull(fixture.ui.failure)
     }
 
     @Test
@@ -277,13 +281,14 @@ class HestiaAlarmStoreTest {
     }
 
     @Test
-    fun aRefusedSessionClosesAndRechecksAndAnOlderServerIsUnavailable() = runTest {
+    fun aRefusedSessionClosesAndEndsTheLoginAndAnOlderServerIsUnavailable() = runTest {
         val fixture = Fixture(backgroundScope)
         fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(401) }
         fixture.store.open()
         runCurrent()
         assertNull(fixture.store.ui.value)
-        assertEquals(1, fixture.denied)
+        assertEquals(listOf(fixture.access?.session), fixture.expired)
+        assertEquals(0, fixture.denied)
 
         fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(404) }
         fixture.store.open()
@@ -324,13 +329,17 @@ class HestiaAlarmStoreTest {
         fixture.store.requestMode(AlarmMode.Armed)
         fixture.store.acknowledge("e1")
         runCurrent()
-        assertEquals(before.copy(failure = HestiaAlarmFailure.AcknowledgeRefused), fixture.ui)
+        val refused = before.copy(
+            failure = HestiaAlarmFailure.ModeRefused,
+            notAcknowledged = mapOf("e1" to HestiaAlarmFailure.AcknowledgeRefused),
+        )
+        assertEquals(refused, fixture.ui)
         assertEquals(2, fixture.denied)
 
         // The check found alarm.control gone.
         fixture.access = HestiaAlarmAccess(session, false)
         fixture.store.bind()
-        assertEquals(before.copy(canControl = false, failure = HestiaAlarmFailure.AcknowledgeRefused), fixture.ui)
+        assertEquals(refused.copy(canControl = false), fixture.ui)
     }
 
     @Test
@@ -353,7 +362,8 @@ class HestiaAlarmStoreTest {
         fixture.replies[HestiaAlarmModePath] = mode
         fixture.setMode()
         runCurrent()
-        assertEquals(HestiaAlarmFailure.AcknowledgeRefused, fixture.ui.failure)
+        assertNull(fixture.ui.failure)
+        assertEquals(mapOf("e2" to HestiaAlarmFailure.AcknowledgeRefused), fixture.ui.notAcknowledged)
     }
 
     @Test

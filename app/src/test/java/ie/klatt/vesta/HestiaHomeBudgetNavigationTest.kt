@@ -1,12 +1,13 @@
 package ie.klatt.vesta
 
+import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -39,7 +40,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [37], qualifiers = "en-rUS")
 class HestiaHomeBudgetNavigationTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     @get:Rule val files = TemporaryFolder()
 
     private lateinit var requestScope: CoroutineScope
@@ -89,6 +90,32 @@ class HestiaHomeBudgetNavigationTest {
         compose.onNodeWithText("Rooms").assertIsDisplayed()
         compose.onNodeWithContentDescription("Settings").assertIsDisplayed()
         compose.runOnIdle { assertEquals(1, requests.count { it.path == Exchange }) }
+    }
+
+    @Test
+    fun comingBackFromACategoryFindsTheBudgetWhereItWas() {
+        categorySpend = List(40) {
+            """{"category_id":"fixture-$it","name":"Category $it","net_spending":"1.00","limit":null}"""
+        }.joinToString()
+        actorName = Delegate
+        delegatedGrant = true
+        showHome(budgetViewToken())
+        awaitAction("Budget")
+        compose.onNodeWithContentDescription("Budget").performClick()
+        awaitText("Category 39")
+        for (back in listOf("arrow", "system")) {
+            compose.onNodeWithText("Category 39").performScrollTo().performClick()
+            compose.waitUntil(5_000) {
+                compose.onAllNodesWithContentDescription("Back").fetchSemanticsNodes().isNotEmpty()
+            }
+            if (back == "arrow") {
+                compose.onNodeWithContentDescription("Back").performClick()
+            } else {
+                compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+            }
+            awaitText("Category 39")
+            compose.onNodeWithText("Category 39").assertIsDisplayed()
+        }
     }
 
     @Test
@@ -172,6 +199,7 @@ class HestiaHomeBudgetNavigationTest {
 
     private var actorName = Actor
     private var delegatedGrant = false
+    private var categorySpend = ""
 
     private fun showHome(deviceToken: String? = null, onAddReceipt: (() -> Unit)? = null) {
         val keys = object : HestiaDeviceCredentialKeys {
@@ -240,7 +268,7 @@ class HestiaHomeBudgetNavigationTest {
             "/api/budget/analytics/categories" -> HestiaResponse(200, """{"categories":[]}""")
             "/api/budget/analytics/monthly-budget" -> HestiaResponse(200, """
                 {"period":"2030-07","current_month":"2030-07","currency":"EUR","available_currencies":["EUR"],
-                 "summary":null,"pace":null,"category_spend":[]}
+                 "summary":null,"pace":null,"category_spend":[$categorySpend]}
             """.trimIndent())
             "/api/budget/analytics/transactions" -> HestiaResponse(200, """
                 {"period":"2030-07","transactions":[],"filtered_total":0,"next_cursor":null}

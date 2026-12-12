@@ -1,8 +1,10 @@
 package ie.klatt.vesta
 
+import android.icu.number.NumberFormatter
+import android.icu.number.Precision
 import android.icu.text.DateFormat
-import android.icu.text.NumberFormat
 import android.icu.util.Currency
+import android.text.format.DateFormat.is24HourFormat
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
@@ -19,9 +21,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -77,9 +82,16 @@ internal fun HestiaBackButton(onBack: () -> Unit) {
     }
 }
 
-/** Day, month and time without the year, as iOS shows alarm times. */
-internal fun alarmTimeFormat(locale: Locale): (Double) -> String {
-    val format = DateFormat.getInstanceForSkeleton("MMMdjm", locale)
+@Composable
+internal fun rememberAlarmTimeFormat(): (Double) -> String {
+    val locale = LocalLocale.current.platformLocale
+    val is24Hour = is24HourFormat(LocalContext.current)
+    return remember(locale, is24Hour) { alarmTimeFormat(locale, is24Hour) }
+}
+
+/** Day, month and time without the year, as iOS shows alarm times, with the clock the user chose in the system. */
+internal fun alarmTimeFormat(locale: Locale, is24Hour: Boolean): (Double) -> String {
+    val format = DateFormat.getInstanceForSkeleton(if (is24Hour) "MMMdHm" else "MMMdhm", locale)
     return { seconds -> format.format(Date((seconds * 1_000).toLong())) }
 }
 
@@ -91,10 +103,9 @@ internal fun hestiaMoneyFormat(locale: Locale, code: String): ((BigDecimal) -> S
     // java.util.Currency knows the ISO codes; ICU accepts any three letters.
     val digits = runCatching { java.util.Currency.getInstance(code) }.getOrNull()?.defaultFractionDigits ?: return null
     if (digits < 0) return { "${it.toPlainString()} $code" }
-    val format = NumberFormat.getCurrencyInstance(locale).apply {
-        currency = Currency.getInstance(code)
-        minimumFractionDigits = digits
-        maximumFractionDigits = digits
-    }
-    return { format.format(it) }
+    // NumberFormat drops the currency for locales with Roman or Chinese numerals; this formatter keeps it.
+    val format = NumberFormatter.withLocale(locale)
+        .unit(Currency.getInstance(code))
+        .precision(Precision.fixedFraction(digits))
+    return { format.format(it).toString() }
 }

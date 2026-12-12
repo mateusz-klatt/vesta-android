@@ -16,7 +16,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -44,7 +48,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -80,10 +83,13 @@ internal class HestiaAlarmActions(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun HestiaAlarmScreen(state: HestiaAlarmUi, actions: HestiaAlarmActions) {
+internal fun HestiaAlarmScreen(
+    state: HestiaAlarmUi,
+    actions: HestiaAlarmActions,
+    list: LazyListState = rememberLazyListState(),
+) {
     BackHandler(onBack = actions.onClose)
-    val locale = LocalLocale.current.platformLocale
-    val time = remember(locale) { alarmTimeFormat(locale) }
+    val time = rememberAlarmTimeFormat()
     Scaffold(
         topBar = {
             TopAppBar(
@@ -114,9 +120,9 @@ internal fun HestiaAlarmScreen(state: HestiaAlarmUi, actions: HestiaAlarmActions
                     if (state.canControl) AlarmDevicesLink(actions.onOpenDevices)
                 }
             } else Column(Modifier.fillMaxSize()) {
-                // Above the list, not in it: a refused change further down must not go unseen.
-                failure?.let { HestiaNotice(it.message, Modifier.padding(16.dp)) }
-                LazyColumn(Modifier.fillMaxSize()) {
+                // Above the list, so it is seen from any row. A refused change is shown at its own control instead.
+                failure?.takeIf { state.modeFailure == null }?.let { HestiaNotice(it.message, Modifier.padding(16.dp)) }
+                LazyColumn(Modifier.fillMaxSize(), list) {
                     item { AlarmStatusSection(status) }
                     item { AlarmModeSection(state, actions.onRequestMode) }
                     if (status.members.isNotEmpty()) item { AlarmMembersSection(status.members) }
@@ -131,6 +137,7 @@ internal fun HestiaAlarmScreen(state: HestiaAlarmUi, actions: HestiaAlarmActions
                             time = time(event.occurredAt),
                             canAcknowledge = state.canControl && event.canAcknowledge,
                             acknowledging = event.id in state.acknowledging,
+                            failure = state.notAcknowledged[event.id],
                             onAcknowledge = { actions.onAcknowledge(event.id) },
                         )
                         HorizontalDivider()
@@ -229,6 +236,7 @@ private fun AlarmModeSection(state: HestiaAlarmUi, onRequestMode: (AlarmMode) ->
             ) { Text(stringResource(mode.label()), maxLines = 1) }
         }
     }
+    state.modeFailure?.let { HestiaNotice(it.message, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
     if (state.status?.mode == AlarmMode.Unknown) {
         Text(stringResource(R.string.hestia_alarm_mode_unknown), Modifier.padding(horizontal = 16.dp))
     }
@@ -247,12 +255,20 @@ private fun AlarmEventRow(
     time: String,
     canAcknowledge: Boolean,
     acknowledging: Boolean,
+    failure: HestiaAlarmFailure?,
     onAcknowledge: () -> Unit,
 ) {
+    val row = remember { BringIntoViewRequester() }
+    // The message makes the row taller; at the bottom of the screen it would otherwise appear below the edge.
+    LaunchedEffect(failure) { if (failure != null) row.bringIntoView() }
     ListItem(
+        modifier = Modifier.bringIntoViewRequester(row),
         headlineContent = { Text(stringResource(event.kind.label())) },
         supportingContent = {
-            Text("${stringResource(event.state.label())} · $time")
+            Column {
+                Text("${stringResource(event.state.label())} · $time")
+                failure?.let { HestiaNotice(it.message, Modifier.padding(top = 4.dp)) }
+            }
         },
         trailingContent = when {
             event.isAcknowledged -> {

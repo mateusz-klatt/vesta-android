@@ -4,6 +4,7 @@ import java.math.BigDecimal
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -26,6 +27,14 @@ class HestiaMoneyFormatTest {
     fun theCurrencyDecidesTheFractionDigits() {
         assertEquals("¥50", format(Locale.US, "JPY", "50"))
         assertEquals("12.5 XXX", format(Locale.US, "XXX", "12.5"))
+    }
+
+    @Test
+    fun numeralsThatAreNotDecimalDigitsKeepTheCurrencyAndItsPrecision() {
+        for (tag in listOf("en-US-u-nu-roman", "zh-Hant-TW-u-nu-hantfin")) {
+            val text = checkNotNull(format(Locale.forLanguageTag(tag), "PLN", "49.99"))
+            assertTrue(text, "PLN" in text && text.length > "PLN ".length)
+        }
     }
 
     @Test

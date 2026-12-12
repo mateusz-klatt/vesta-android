@@ -1,20 +1,32 @@
 package ie.klatt.vesta
 
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -31,6 +43,7 @@ class HestiaAlarmScreensTest {
         AlarmMode.Auto, effectiveArmed = true, AlarmHousehold.Empty, members = emptyList(), lastEvent = null,
     )
     private val actions = mutableListOf<String>()
+    private val scope = CoroutineScope(Dispatchers.Main.immediate)
 
     private fun alarmActions() = HestiaAlarmActions(
         onRefresh = { actions += "refresh" },
@@ -58,30 +71,109 @@ class HestiaAlarmScreensTest {
         "d$id", "fixture-$id", "Synthetic $id", AlarmDevicePlatform.Android, AlarmDevicePlace.Away, 1_700_000_000.0, silent,
     )
 
+    /** The real store over a server that has [events] and [devices] and answers writes with [write]. */
+    private fun store(write: (HestiaRequest) -> HestiaResponse): HestiaAlarmStore {
+        val session = HestiaSession(checkNotNull(HestiaOrigin.parse("https://hestia.example")), "fixture-user", "fixture")
+        val events = List(40) { """{"id":"e$it","node":$it,"kind":"door","occurred_at":${1_700_000_000 + it},"state":"fired"}""" }
+        val devices = List(30) { """{"device_id":"d$it","username":"u$it","device_name":"Synthetic $it","state":"away"}""" }
+        return HestiaAlarmStore(
+            scope,
+            HestiaAlarmApi { request ->
+                when (request.path) {
+                    HestiaAlarmStatusPath -> HestiaResponse(
+                        200, """{"mode":"auto","effective_armed":true,"household":"empty","members":[],"last_event":null}""",
+                    )
+                    HestiaAlarmEventsPath -> HestiaResponse(200, """{"events":[${events.joinToString()}],"next_cursor":null}""")
+                    HestiaAlarmDevicesPath -> HestiaResponse(200, """{"devices":[${devices.joinToString()}]}""")
+                    else -> write(request)
+                }
+            },
+            currentAccess = { HestiaAlarmAccess(session, true) },
+        )
+    }
+
+    /** The button nearest the bottom edge that is wholly on the screen. */
+    private fun lowest(label: String): SemanticsNodeInteraction {
+        val buttons = compose.onAllNodesWithText(label)
+        val edge = compose.onRoot().fetchSemanticsNode().boundsInRoot.bottom
+        val shown = buttons.fetchSemanticsNodes().withIndex().filter { (_, node) ->
+            node.boundsInRoot.height == node.size.height.toFloat() && node.boundsInRoot.bottom <= edge
+        }
+        return buttons[shown.maxBy { (_, node) -> node.boundsInRoot.bottom }.index]
+    }
+
+    @After fun stopRequests() = scope.cancel()
+
     @Test
-    fun aRefusedAcknowledgementIsVisibleAtTheEventThatWasTapped() {
-        var state by mutableStateOf(HestiaAlarmUi(status, events = List(40, ::event), canControl = true))
-        compose.setContent { MaterialTheme { HestiaAlarmScreen(state, alarmActions()) } }
-        val last = hasText("Dec 23", substring = true)
-        compose.onNode(hasScrollAction()).performScrollToNode(last)
-        compose.onNodeWithText("The alarm is armed").assertDoesNotExist()
+    fun eachRefusedAcknowledgementIsShownAtTheEventThatWasTapped() {
+        val store = store { request ->
+            if ("e30" in request.body.orEmpty()) {
+                HestiaResponse(
+                    200,
+                    """{"ok":true,"event":{"id":"e30","node":30,"kind":"door","occurred_at":1700000030,"state":"fired","acked_by":"u","acked_at":1}}""",
+                )
+            } else {
+                HestiaResponse(403)
+            }
+        }
+        val list = LazyListState()
+        compose.setContent {
+            val state by store.ui.collectAsState()
+            MaterialTheme { state?.let { HestiaAlarmScreen(it, HestiaAlarmActions.of(store), list) } }
+        }
+        compose.runOnIdle { store.open() }
+        compose.runOnIdle { runBlocking { list.scrollToItem(20) } }
 
-        compose.runOnIdle { state = state.copy(failure = HestiaAlarmFailure.AcknowledgeRefused) }
-
+        // The lowest button on the screen: the message needs room the row did not have.
+        lowest("Acknowledge").performClick()
         compose.onNodeWithText("The server refused the change.").assertIsDisplayed()
-        compose.onNode(last).assertIsDisplayed()
+        compose.onNodeWithText("The alarm is armed").assertDoesNotExist()
+        assertEquals(1, checkNotNull(store.ui.value).notAcknowledged.size)
+
+        // An event that does go through says nothing about the refused one.
+        compose.runOnIdle { store.acknowledge("e30") }
+        compose.waitForIdle()
+        assertEquals(1, checkNotNull(store.ui.value).notAcknowledged.size)
+        assertTrue(checkNotNull(store.ui.value).events.single { it.id == "e30" }.isAcknowledged)
     }
 
     @Test
-    fun aRefusedRemovalIsVisibleAtTheDeviceThatWasTapped() {
-        var state by mutableStateOf(HestiaAlarmDevicesUi(devices = List(30) { device(it) }))
-        compose.setContent { MaterialTheme { HestiaAlarmDevicesScreen(state, devicesActions()) } }
+    fun aRefusedModeChangeIsShownAtTheModePicker() {
+        val store = store { HestiaResponse(403) }
+        compose.setContent {
+            val state by store.ui.collectAsState()
+            MaterialTheme { state?.let { HestiaAlarmScreen(it, HestiaAlarmActions.of(store)) } }
+        }
+        compose.runOnIdle { store.open() }
+        compose.onNodeWithText("Disarmed").performClick()
+        compose.onNodeWithText("Disarm").performClick()
+        val message = compose.onNodeWithText("The server refused the change.").assertIsDisplayed()
+        assertTrue(message.fetchSemanticsNode().boundsInRoot.top >= compose.onNodeWithText("Disarmed").fetchSemanticsNode().boundsInRoot.top)
+        assertTrue(message.fetchSemanticsNode().boundsInRoot.bottom <= compose.onNodeWithText("Presence devices").fetchSemanticsNode().boundsInRoot.top)
+    }
+
+    @Test
+    fun aFailedRemovalIsVisibleFromTheDeviceThatWasTapped() {
+        val store = store { HestiaResponse(500) }
+        compose.setContent {
+            val state by store.devices.ui.collectAsState()
+            MaterialTheme { state?.let { HestiaAlarmDevicesScreen(it, HestiaAlarmDevicesActions.of(store.devices)) } }
+        }
+        compose.runOnIdle {
+            store.open()
+            store.devices.open()
+        }
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Synthetic 29"))
-
-        compose.runOnIdle { state = state.copy(failure = HestiaAlarmDevicesFailure.Remove) }
-
+        lowest("Remove").performClick()
+        compose.onNode(hasText("Remove") and hasAnyAncestor(isDialog())).performClick()
         compose.onNodeWithText("Couldn’t remove the device. Try again.").assertIsDisplayed()
-        compose.onNodeWithText("Synthetic 29").assertIsDisplayed()
+        compose.onNodeWithText("Synthetic 0").assertDoesNotExist()
+    }
+
+    @Test
+    fun alarmTimesFollowTheClockTheUserChose() {
+        assertTrue(alarmTimeFormat(Locale.US, is24Hour = false)(1_700_000_000.0).matches(Regex(".*[AP]M")))
+        assertFalse(alarmTimeFormat(Locale.US, is24Hour = true)(1_700_000_000.0).contains(Regex("[AP]M")))
     }
 
     @Test

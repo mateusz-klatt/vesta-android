@@ -165,7 +165,6 @@ internal class HestiaConnectionViewModel(
         api.alarm,
         currentAccess = { devicePairing?.alarmAccess() },
         events = api.alarmEvents,
-        onDenied = { devicePairing?.refresh() },
         onSessionExpired = { expireSession(it.origin, it) },
         // This phone may remove itself. Removed elsewhere, it learns that from its next report.
         onRemovingDevice = { id ->
@@ -567,6 +566,10 @@ internal class HestiaConnectionViewModel(
             // A colliding bearer is already queued for revocation or being logged out, so it needs no logout here.
             if (failure is BearerCollision) throw failure
             rollBack(candidate, writeId, admitted)
+            if (failure is HestiaFailure && failure.kind == HestiaFailureKind.Unauthorized) {
+                // Hestia accepted the password or code and then refused the session it gave for it.
+                return Outcome(HestiaConnectionPage.SignIn(candidate.origin), message = R.string.hestia_session_ended)
+            }
             throw failure
         }
     }
