@@ -11,6 +11,7 @@ import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.nio.file.StandardOpenOption
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 import kotlinx.serialization.SerializationException
@@ -35,12 +36,9 @@ internal sealed interface HestiaActiveLogin {
 
     /**
      * Records from before login ids exist, and nothing that could be read proved whose they are. They are kept, but do
-     * not act. Only opening the saved login that was there at the update proves it, see
-     * [HestiaActiveLoginStore.verifyLegacy]; any other login starts without them.
-     *
-     * @param savedLogin a digest of that saved login's sealed record, or null when there was none.
+     * not act, until [proof] turns up. A new login starts without them.
      */
-    data class Unverified(val id: String, val savedLogin: String?) : HestiaActiveLogin
+    data class Unverified(val id: String, val proof: HestiaLegacyProof) : HestiaActiveLogin
 
     /** The record is damaged, unreadable, or lost. It is never taken for [None]. */
     data object Unreadable : HestiaActiveLogin
@@ -56,11 +54,30 @@ internal fun HestiaActiveLogin.owns(loginId: String?, account: String?): Boolean
     else -> adoptsLegacy && account == this.account
 }
 
+/** What can still prove whose the records from before login ids are. */
+internal sealed interface HestiaLegacyProof {
+    /** Opening the login that was saved at the update, known by a [digest] of its sealed record. */
+    data class SavedLogin(val digest: String) : HestiaLegacyProof
+
+    /** There was no saved login, and some record could not be read yet. All of them together may name one account. */
+    data object Records : HestiaLegacyProof
+
+    /** The records name several accounts, or none. */
+    data object Nothing : HestiaLegacyProof
+}
+
 /** The active [login] as it was read. [revision] differs after every change, also between two sign-outs. */
 internal data class HestiaActiveLoginState(val login: HestiaActiveLogin, val revision: String)
 
-/** A sign-in under way: its session is stored under [id] before [HestiaActiveLoginStore.signIn] makes it the active one. */
-internal class HestiaLoginCandidate(val id: String, internal val basis: HestiaActiveLoginState)
+/**
+ * A sign-in under way: its session is stored under [id] before [HestiaActiveLoginStore.signIn] makes it the active one.
+ * Until then, or until it is abandoned, [id] is not retired, so cleanup leaves that session alone.
+ */
+internal class HestiaLoginCandidate(val id: String, internal val basis: HestiaActiveLoginState) {
+    internal enum class Stage { Open, Deciding, Over }
+
+    internal val stage = AtomicReference(Stage.Open)
+}
 
 /** What a phone updated from a version without login ids holds. */
 internal data class HestiaLegacyLogin(
@@ -68,8 +85,8 @@ internal data class HestiaLegacyLogin(
     val session: Session,
     /** Whether any home, alert settings, or device token is stored. */
     val records: Boolean,
-    /** The accounts that those records name, as far as they can be read. */
-    val accounts: Set<String>,
+    /** The accounts that those records name, or null while one of them cannot be read, as on a locked phone. */
+    val accounts: Set<String>?,
     /** Whether any of them, or the session, already names a login id, so the active login was recorded once and is lost. */
     val tagged: Boolean,
 ) {
@@ -85,7 +102,7 @@ internal enum class HestiaActiveLoginChange {
     /** In force, also for a new process. [HestiaActiveLoginStore.settle] comes before anything that can't be undone. */
     Stored,
 
-    /** The active login changed since, or the caller gave up. Nothing changed here. */
+    /** The active login changed since, or the sign-in was abandoned. Nothing changed here. */
     Superseded,
 
     /** It could not be written. Nothing changed. */
@@ -111,6 +128,8 @@ internal class HestiaActiveLoginStore(
     private val admission = Any()
     private var known: HestiaActiveLoginState? = null
     private var lost = false
+    /** Guarded by [admission]. */
+    private val reserved = mutableSetOf<String>()
     /** Whether the record is known to survive a power loss. A new process cannot know that of what it reads. */
     private var settled = false
 
@@ -122,17 +141,14 @@ internal class HestiaActiveLoginStore(
     /** Test hook: runs with a change staged, before it replaces the record. */
     @VisibleForTesting internal var beforeCommit: () -> Unit = {}
 
-    /** The active login, or null when none was ever recorded here: [migrate] comes first. */
-    fun read(): HestiaActiveLoginState? {
-        synchronized(admission) { known }?.let { return it }
-        // A change under way on a record that could not be read so far: it is not waited for.
-        if (!storage.tryLock()) return Unreadable
-        try {
-            return load()
-        } finally {
-            storage.unlock()
-        }
-    }
+    /**
+     * The active login, or null when none was ever recorded here: [migrate] comes first. It may read the disk, or wait
+     * for a change under way, so the main thread uses [peek].
+     */
+    fun read(): HestiaActiveLoginState? = peek() ?: storage.withLock { load() }
+
+    /** What this process has read or recorded last. Null says nothing but that [read] found no readable record yet. */
+    fun peek(): HestiaActiveLoginState? = synchronized(admission) { known }
 
     /** Records the first active login of this installation. One that was recorded before is returned as it is. */
     fun migrate(legacy: HestiaLegacyLogin): HestiaActiveLoginState = storage.withLock {
@@ -144,22 +160,33 @@ internal class HestiaActiveLoginStore(
             return Unreadable
         }
         val first = HestiaActiveLoginState(legacy.owner(), newId())
-        // Not recorded: nothing acts, and the next read migrates again.
-        if (write(first)) first else Unreadable
+        // Not recorded: nothing acts, and the next read migrates again. Should the record be lost before the first
+        // change, migrating again comes to the same answer, so [recorded] is not needed yet.
+        if (stage(first) && commit(first)) first else Unreadable
     }
 
-    /**
-     * A single account that the records name goes on after a 401, as before. Several, or none, prove nothing, and
-     * [owns] still looks at each record.
-     */
     private fun HestiaLegacyLogin.owner(): HestiaActiveLogin = when {
         signOutPending -> HestiaActiveLogin.None
         session is HestiaLegacyLogin.Session.Saved ->
             HestiaActiveLogin.Owner(newId(), session.account, adoptsLegacy = true)
-        session is HestiaLegacyLogin.Session.Locked -> HestiaActiveLogin.Unverified(newId(), session.digest)
+        session is HestiaLegacyLogin.Session.Locked ->
+            HestiaActiveLogin.Unverified(newId(), HestiaLegacyProof.SavedLogin(session.digest))
         !records -> HestiaActiveLogin.None
-        accounts.size == 1 -> HestiaActiveLogin.Owner(newId(), accounts.single(), adoptsLegacy = true)
-        else -> HestiaActiveLogin.Unverified(newId(), savedLogin = null)
+        else -> ownerNamedBy(newId(), accounts)
+    }
+
+    /** The one account that the records name goes on after a 401, as before. [owns] still looks at each of them. */
+    private fun ownerNamedBy(id: String, accounts: Set<String>?): HestiaActiveLogin = when {
+        accounts == null -> HestiaActiveLogin.Unverified(id, HestiaLegacyProof.Records)
+        accounts.size == 1 -> HestiaActiveLogin.Owner(id, accounts.single(), adoptsLegacy = true)
+        else -> HestiaActiveLogin.Unverified(id, HestiaLegacyProof.Nothing)
+    }
+
+    /** Every record from before login ids could be read by now, and together they name [accounts]. */
+    fun resolveLegacy(expected: HestiaActiveLoginState, accounts: Set<String>): HestiaActiveLoginChange {
+        val unverified = expected.login as? HestiaActiveLogin.Unverified
+        if (unverified?.proof != HestiaLegacyProof.Records) return HestiaActiveLoginChange.Superseded
+        return replace(expected, ownerNamedBy(unverified.id, accounts))
     }
 
     /**
@@ -168,19 +195,61 @@ internal class HestiaActiveLoginStore(
      */
     fun verifyLegacy(expected: HestiaActiveLoginState, savedLogin: String, account: String): HestiaActiveLoginChange {
         val unverified = expected.login as? HestiaActiveLogin.Unverified
-        if (unverified == null || unverified.savedLogin != savedLogin) return HestiaActiveLoginChange.Superseded
+        if (unverified?.proof != HestiaLegacyProof.SavedLogin(savedLogin)) return HestiaActiveLoginChange.Superseded
         return replace(expected, HestiaActiveLogin.Owner(unverified.id, account, adoptsLegacy = true))
     }
 
     /** Starts a sign-in with an id of its own. It can only replace what is active now; null before [migrate]. */
-    fun candidate(): HestiaLoginCandidate? = read()?.let { HestiaLoginCandidate(newId(), it) }
+    fun candidate(): HestiaLoginCandidate? {
+        val basis = read() ?: return null
+        return HestiaLoginCandidate(newId(), basis).also { synchronized(admission) { reserved += it.id } }
+    }
 
-    /** @param isCurrent whether the sign-in is still wanted, checked last before it takes effect. */
-    fun signIn(
-        candidate: HestiaLoginCandidate,
-        account: String,
-        isCurrent: () -> Boolean = { true },
-    ): HestiaActiveLoginChange = replace(candidate.basis, HestiaActiveLogin.Owner(candidate.id, account), isCurrent)
+    /**
+     * Gives up [candidate].
+     *
+     * @return false when it is too late: the sign-in takes effect, unless [signIn] reports otherwise, and leaving it
+     * is a sign-out.
+     */
+    fun abandon(candidate: HestiaLoginCandidate): Boolean {
+        val abandoned = candidate.stage.compareAndSet(HestiaLoginCandidate.Stage.Open, HestiaLoginCandidate.Stage.Over)
+        if (abandoned) release(candidate)
+        return abandoned
+    }
+
+    /** Makes [candidate] the active login. After [HestiaActiveLoginChange.Failed] it may be tried again or abandoned. */
+    fun signIn(candidate: HestiaLoginCandidate, account: String): HestiaActiveLoginChange {
+        val change = replace(candidate.basis, HestiaActiveLogin.Owner(candidate.id, account)) {
+            candidate.stage.compareAndSet(HestiaLoginCandidate.Stage.Open, HestiaLoginCandidate.Stage.Deciding)
+        }
+        if (change == HestiaActiveLoginChange.Failed) {
+            candidate.stage.compareAndSet(HestiaLoginCandidate.Stage.Deciding, HestiaLoginCandidate.Stage.Open)
+        } else {
+            candidate.stage.set(HestiaLoginCandidate.Stage.Over)
+            release(candidate)
+        }
+        return change
+    }
+
+    private fun release(candidate: HestiaLoginCandidate) {
+        synchronized(admission) { reserved -= candidate.id }
+    }
+
+    /**
+     * Whether the login [id] is over for good, so that its session and device token may be revoked and its records
+     * deleted: it is neither active nor being signed in to, and no power loss can bring it back.
+     */
+    fun isRetired(id: String): Boolean = storage.withLock {
+        // Both under the lock, so that no change comes between them.
+        settle() && synchronized(admission) {
+            val active = when (val login = known?.login) {
+                is HestiaActiveLogin.Owner -> login.id
+                is HestiaActiveLogin.Unverified -> login.id
+                else -> null
+            }
+            id != active && id !in reserved
+        }
+    }
 
     fun signOut(expected: HestiaActiveLoginState): HestiaActiveLoginChange = replace(expected, HestiaActiveLogin.None)
 
@@ -195,29 +264,28 @@ internal class HestiaActiveLoginStore(
     }
 
     /**
-     * Runs [action] if [login] is still the active one, which cannot change meanwhile. For handing over a request or
-     * showing an alert; [action] must not wait for the network, the disk, the Keystore, or another thread.
+     * Runs [action] if [login], which came from [read], is still the active one; it cannot change meanwhile. For
+     * handing over a request or showing an alert. It never reads the disk, and [action] must not wait for the network,
+     * the disk, the Keystore, or another thread.
      *
-     * @return null when [login] is not active.
+     * @return null when [login] is not active any more.
      */
-    fun <T : Any> whileActive(login: HestiaActiveLogin.Owner, action: () -> T): T? {
-        read()
-        return synchronized(admission) {
-            if ((known?.login as? HestiaActiveLogin.Owner)?.id == login.id) action() else null
-        }
+    fun <T : Any> whileActive(login: HestiaActiveLogin.Owner, action: () -> T): T? = synchronized(admission) {
+        if ((known?.login as? HestiaActiveLogin.Owner)?.id == login.id) action() else null
     }
 
     private fun replace(
         expected: HestiaActiveLoginState,
         next: HestiaActiveLogin,
-        isCurrent: () -> Boolean = { true },
+        decide: () -> Boolean = { true },
     ): HestiaActiveLoginChange = storage.withLock {
         if (load()?.revision != expected.revision) return HestiaActiveLoginChange.Superseded
         val state = HestiaActiveLoginState(next, newId())
-        if (!stage(state)) return HestiaActiveLoginChange.Failed
+        // From here on older records may belong to a login that is over, so a lost record must not look like an update.
+        if (!note() || !stage(state)) return HestiaActiveLoginChange.Failed
         beforeCommit()
         when {
-            !isCurrent() -> {
+            !decide() -> {
                 staging.delete()
                 HestiaActiveLoginChange.Superseded
             }
@@ -225,8 +293,6 @@ internal class HestiaActiveLoginStore(
             else -> HestiaActiveLoginChange.Failed
         }
     }
-
-    private fun write(state: HestiaActiveLoginState): Boolean = stage(state) && commit(state)
 
     private fun stage(state: HestiaActiveLoginState): Boolean = try {
         FileOutputStream(staging).use { output ->
@@ -285,7 +351,11 @@ internal class HestiaActiveLoginStore(
             is HestiaActiveLogin.Unverified -> {
                 put("state", "unverified")
                 put("login", login.id)
-                login.savedLogin?.let { put("saved", it) }
+                when (val proof = login.proof) {
+                    is HestiaLegacyProof.SavedLogin -> put("saved", proof.digest)
+                    HestiaLegacyProof.Records -> put("records", true)
+                    HestiaLegacyProof.Nothing -> Unit
+                }
             }
             is HestiaActiveLogin.Owner -> {
                 put("state", "owner")
@@ -305,11 +375,17 @@ internal class HestiaActiveLoginStore(
         } ?: return null
         val login = when (record.text("state")) {
             "none" -> HestiaActiveLogin.None
-            "unverified" -> record.text("login")?.let { HestiaActiveLogin.Unverified(it, record.text("saved")) }
+            "unverified" -> record.text("login")?.let { HestiaActiveLogin.Unverified(it, record.proof()) }
             "owner" -> record.owner()
             else -> null
         } ?: return null
         return HestiaActiveLoginState(login, record.text("revision") ?: return null)
+    }
+
+    private fun JsonObject.proof(): HestiaLegacyProof {
+        text("saved")?.let { return HestiaLegacyProof.SavedLogin(it) }
+        val records = (this["records"] as? JsonPrimitive)?.booleanOrNull == true
+        return if (records) HestiaLegacyProof.Records else HestiaLegacyProof.Nothing
     }
 
     private fun JsonObject.owner(): HestiaActiveLogin.Owner? {

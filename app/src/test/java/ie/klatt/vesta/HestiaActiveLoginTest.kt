@@ -31,8 +31,8 @@ class HestiaActiveLoginTest {
 
     private fun legacy(
         session: Session = Session.Missing,
-        accounts: Set<String> = emptySet(),
-        records: Boolean = accounts.isNotEmpty(),
+        accounts: Set<String>? = emptySet(),
+        records: Boolean = accounts.isNullOrEmpty().not(),
         signOutPending: Boolean = false,
         tagged: Boolean = false,
     ) = HestiaLegacyLogin(signOutPending, session, records, accounts, tagged)
@@ -90,14 +90,34 @@ class HestiaActiveLoginTest {
         assertFalse(owner.owns(loginId = null, account = null))
     }
 
+    /** A's alerts can be read on a locked phone; C's device token beside them cannot. */
+    @Test
+    fun afterA401NothingIsDecidedUntilEveryRecordCanBeRead() {
+        for ((accounts, acts) in listOf(setOf("account-a", "account-c") to false, setOf("account-a") to true)) {
+            folder.root.listFiles().orEmpty().forEach { it.delete() }
+            val locked = legacy(accounts = null, records = true)
+            val held = store().migrate(locked)
+            assertEquals(HestiaLegacyProof.Records, (held.login as HestiaActiveLogin.Unverified).proof)
+            assertFalse(held.login.owns(loginId = null, account = "account-a"))
+            assertEquals(held, store().migrate(locked))
+            assertEquals(Superseded, store().verifyLegacy(held, "digest-a", "account-a"))
+
+            assertEquals(Stored, store().resolveLegacy(held, accounts))
+            assertEquals(acts, store().login().owns(loginId = null, account = "account-a"))
+            assertEquals(Superseded, store().resolveLegacy(held, accounts))
+        }
+    }
+
     @Test
     fun recordsThatNameNoAccountOrSeveralStayInertForEveryLaterLogin() {
         for (ambiguous in listOf(legacy(records = true), legacy(accounts = setOf("account-a", "account-b")))) {
             folder.root.listFiles().orEmpty().forEach { it.delete() }
             val store = store()
             val held = store.migrate(ambiguous)
-            assertNull((held.login as HestiaActiveLogin.Unverified).savedLogin)
+            assertEquals(HestiaLegacyProof.Nothing, (held.login as HestiaActiveLogin.Unverified).proof)
+            assertEquals(held, store().state())
             assertEquals(Superseded, store.verifyLegacy(held, "digest-a", "account-a"))
+            assertEquals(Superseded, store.resolveLegacy(held, setOf("account-a")))
             assertEquals(Stored, store.signIn("account-a"))
             assertFalse(store().login().owns(loginId = null, account = "account-a"))
         }
@@ -136,13 +156,30 @@ class HestiaActiveLoginTest {
         assertEquals("account-b", (store().login() as HestiaActiveLogin.Owner).account)
     }
 
+    /** Otherwise the loss above could not be told from an update. */
+    @Test
+    fun noChangeTakesEffectUnlessALaterLossWouldBeNoticed() {
+        val store = store()
+        val before = store.migrate(legacy(Session.Saved("account-a"), setOf("account-a")))
+        // Nothing can be written there.
+        assertTrue(recorded.delete())
+        assertTrue(recorded.mkdir())
+        assertTrue(before.login is HestiaActiveLogin.Owner)
+        assertEquals(Failed, store.signOut(before))
+        assertEquals(Failed, store.signIn("account-c"))
+        assertEquals(before, store().state())
+        assertTrue(recorded.delete())
+        assertEquals(Stored, store.signOut(before))
+    }
+
     @Test
     fun tagsWithoutARecordAreALossThatASignInRepairs() {
         val legacy = legacy(Session.Saved("account-a"), setOf("account-a"), tagged = true)
-        // The loss can't be noted here; this process remembers it all the same.
-        assertTrue(recorded.mkdir())
         val store = store()
         assertEquals(HestiaActiveLogin.Unreadable, store.migrate(legacy).login)
+        assertEquals(HestiaActiveLogin.Unreadable, store().login())
+        // This process remembers the loss even if it could not be noted.
+        assertTrue(recorded.delete())
         assertEquals(HestiaActiveLogin.Unreadable, store.login())
         assertEquals(Stored, store.signIn("account-a"))
         assertFalse(store().login().owns(loginId = null, account = "account-a"))
@@ -199,15 +236,87 @@ class HestiaActiveLoginTest {
     }
 
     @Test
-    fun aSignInGivenUpBeforeItTakesEffectChangesNothing() {
+    fun aSignInIsEitherAbandonedOrTakesEffect() {
         val store = store()
         val before = store.migrate(legacy(Session.Saved("account-a")))
-        var wanted = true
-        store.beforeCommit = { wanted = false }
-        assertEquals(Superseded, store.signIn(checkNotNull(store.candidate()), "account-c") { wanted })
+        val early = checkNotNull(store.candidate())
+        store.beforeCommit = { assertTrue(store.abandon(early)) }
+        assertEquals(Superseded, store.signIn(early, "account-c"))
+        assertFalse(store.abandon(early))
         assertEquals(before, store.state())
         assertEquals(before, store().state())
         assertFalse(staging.exists())
+
+        store.beforeCommit = {}
+        val late = checkNotNull(store.candidate())
+        assertEquals(Stored, store.signIn(late, "account-c"))
+        assertFalse(store.abandon(late))
+        assertEquals("account-c", (store().login() as HestiaActiveLogin.Owner).account)
+    }
+
+    /** The decision has been made, but what A was admitted to do still holds up the change. */
+    @Test(timeout = 30_000)
+    fun abandoningASignInBetweenItsDecisionAndItsEffectIsTooLate() {
+        val store = store()
+        store.migrate(legacy(Session.Saved("account-a")))
+        val a = store.login() as HestiaActiveLogin.Owner
+        val candidate = checkNotNull(store.candidate())
+        val decided = CountDownLatch(1)
+        val acting = CountDownLatch(1)
+        val done = CountDownLatch(1)
+        store.beforeCommit = {
+            thread {
+                store.whileActive(a) {
+                    acting.countDown()
+                    done.await()
+                }
+            }
+            acting.await()
+            decided.countDown()
+        }
+        val change = thread { store.signIn(candidate, "account-c") }
+        try {
+            assertTrue(decided.await(10, TimeUnit.SECONDS))
+            while (candidate.stage.get() == HestiaLoginCandidate.Stage.Open) Thread.sleep(5)
+            assertFalse(store.abandon(candidate))
+        } finally {
+            done.countDown()
+            change.join()
+        }
+        assertEquals(candidate.id, (store.login() as HestiaActiveLogin.Owner).id)
+    }
+
+    @Test
+    fun onlyALoginThatCannotComeBackIsRetired() {
+        val store = store()
+        val a = (store.migrate(legacy(Session.Saved("account-a"))).login as HestiaActiveLogin.Owner).id
+        assertFalse(store.isRetired(a))
+        val c = checkNotNull(store.candidate())
+        val given = checkNotNull(store.candidate())
+        // Their sessions are stored already.
+        assertFalse(store.isRetired(c.id))
+        assertFalse(store.isRetired(given.id))
+        assertTrue(store.abandon(given))
+        assertTrue(store.isRetired(given.id))
+
+        store.forceDirectory = { if (!staging.exists() && file.readText().contains(c.id)) throw IOException("Synthetic failure") }
+        assertEquals(Stored, store.signIn(c, "account-c"))
+        assertFalse(store.isRetired(a))
+        store.forceDirectory = {}
+        assertTrue(store.isRetired(a))
+        assertFalse(store.isRetired(c.id))
+
+        // A candidate of a process that died.
+        val orphan = checkNotNull(store.candidate())
+        assertFalse(store.isRetired(orphan.id))
+        assertTrue(store().isRetired(orphan.id))
+
+        file.writeText("damaged")
+        assertFalse(store().isRetired(a))
+        file.delete()
+        recorded.delete()
+        val held = store().migrate(legacy(Session.Locked("digest-a"), setOf("account-a"))).login
+        assertFalse(store().isRetired((held as HestiaActiveLogin.Unverified).id))
     }
 
     @Test
@@ -219,14 +328,24 @@ class HestiaActiveLoginTest {
         assertEquals(before, store.state())
         assertTrue(staging.deleteRecursively())
 
+        // The same sign-in may be tried again.
+        val candidate = checkNotNull(store.candidate())
+        assertTrue(File(staging, "blocked").mkdirs())
+        assertEquals(Failed, store.signIn(candidate, "account-c"))
+        assertFalse(store.isRetired(candidate.id))
+        assertTrue(staging.deleteRecursively())
+
         // Staged, but it cannot replace the record.
         store.beforeCommit = {
             assertTrue(file.delete())
             assertTrue(File(file, "blocked").mkdirs())
         }
-        assertEquals(Failed, store.signIn("account-c"))
+        assertEquals(Failed, store.signIn(candidate, "account-c"))
         assertEquals(before, store.state())
         assertFalse(staging.exists())
+        store.beforeCommit = {}
+        assertTrue(file.deleteRecursively())
+        assertEquals(Stored, store.signIn(candidate, "account-c"))
     }
 
     @Test
@@ -244,8 +363,9 @@ class HestiaActiveLoginTest {
     @Test
     fun aChangeIsSettledOnlyOnceItIsFlushedAlsoInALaterProcess() {
         val failing: (File) -> Unit = { throw IOException("Synthetic failure") }
-        val store = store().apply { forceDirectory = failing }
+        val store = store()
         store.migrate(legacy())
+        store.beforeCommit = { store.forceDirectory = failing }
         assertEquals(Stored, store.signIn("account-a"))
         assertFalse(store.settle())
 
@@ -265,7 +385,7 @@ class HestiaActiveLoginTest {
         val store = store()
         store.migrate(legacy(Session.Saved("account-a")))
         val a = store.login() as HestiaActiveLogin.Owner
-        assertEquals("sent", store().whileActive(a) { "sent" })
+        assertEquals("sent", store.whileActive(a) { "sent" })
         assertEquals(Stored, store.signIn("account-a"))
         var acted = false
         assertNull(store.whileActive(a) { acted = true })
@@ -284,12 +404,12 @@ class HestiaActiveLoginTest {
         val commit = CountDownLatch(1)
         val finish = CountDownLatch(1)
         store.beforeCommit = {
+            store.forceDirectory = {
+                flushing.countDown()
+                finish.await()
+            }
             staged.countDown()
             commit.await()
-        }
-        store.forceDirectory = {
-            flushing.countDown()
-            finish.await()
         }
         val change = thread { store.signIn("account-c") }
         try {
@@ -324,9 +444,10 @@ class HestiaActiveLoginTest {
     }
 
     @Test(timeout = 30_000)
-    fun aRepairUnderWayIsNotWaitedFor() {
+    fun theMainThreadNeverWaitsForStorage() {
         file.writeText("damaged")
         val store = store()
+        assertNull(store.peek())
         val staged = CountDownLatch(1)
         val commit = CountDownLatch(1)
         store.beforeCommit = {
@@ -336,11 +457,12 @@ class HestiaActiveLoginTest {
         val change = thread { store.signIn("account-a") }
         try {
             assertTrue(staged.await(10, TimeUnit.SECONDS))
-            assertEquals(HestiaActiveLogin.Unreadable, store.login())
+            assertNull(store.peek())
+            assertNull(store.whileActive(HestiaActiveLogin.Owner("another", "account-a")) { "shown" })
         } finally {
             commit.countDown()
             change.join()
         }
-        assertEquals("account-a", (store.login() as HestiaActiveLogin.Owner).account)
+        assertEquals("account-a", (store.peek()?.login as HestiaActiveLogin.Owner).account)
     }
 }
