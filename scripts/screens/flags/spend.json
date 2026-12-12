@@ -1,0 +1,3 @@
+[{"category_id":"food","name":"Food","color_hue":120,"net_spending":"849.99","limit":{"monthly_limit":"1500.00","percent_used_floor":"56","status":"within"}},
+ {"category_id":"home","name":"Home","color_hue":30,"net_spending":"350.00","limit":null},
+ {"category_id":"trip","name":"Trip","color_hue":280,"net_spending":"49.99","limit":null,"one_off":true}]
