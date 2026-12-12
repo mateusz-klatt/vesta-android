@@ -268,6 +268,52 @@ class HestiaAlarmStoreTest {
     }
 
     @Test
+    fun aRequestThatStartsAfterAnotherLoginOpenedEndsOnlyItsOwnLogin() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.store.open()
+        runCurrent()
+        fixture.replies[HestiaAlarmModePath] = { HestiaResponse(401) }
+        // Queued, not started: the screen reopens for another login first.
+        fixture.setMode()
+        fixture.store.close()
+        fixture.access = HestiaAlarmAccess(HestiaSession(origin, "other", "other-session"), true)
+        fixture.store.open()
+        runCurrent()
+        assertEquals(listOf(session), fixture.expired)
+        assertEquals(1, fixture.ui.events.size)
+    }
+
+    @Test
+    fun aRefusalWhoseEventLeavesTheListUnseenIsSaidAboveItUntilTheUserRefreshes() = runTest {
+        for (seen in listOf(false, true)) {
+            val fixture = Fixture(backgroundScope)
+            fixture.store.open()
+            runCurrent()
+            fixture.replies[HestiaAlarmAckPath] = { HestiaResponse(403) }
+            fixture.store.acknowledge("e1")
+            runCurrent()
+            assertEquals(setOf("e1"), fixture.ui.unseenRefusals)
+            if (seen) fixture.store.refusalsSeen(setOf("e1"))
+            fixture.access = HestiaAlarmAccess(session, true)
+            fixture.replies[HestiaAlarmEventsPath] = { page(null, "e9") }
+            fixture.store.refreshLive()
+            runCurrent()
+            assertTrue(fixture.ui.notAcknowledged.isEmpty() && fixture.ui.unseenRefusals.isEmpty())
+            val expected = HestiaAlarmFailure.AcknowledgeRefused.takeUnless { seen }
+            assertEquals(expected, fixture.ui.failure)
+
+            // Another event's acknowledgement does not take the message away.
+            fixture.replies[HestiaAlarmAckPath] = { HestiaResponse(200, """{"ok":true,"event":${event("e9", "fired", acked = true)}}""") }
+            fixture.store.acknowledge("e9")
+            assertEquals(expected, fixture.ui.failure)
+            runCurrent()
+            assertEquals(expected, fixture.ui.failure)
+            fixture.store.refresh()
+            assertNull(fixture.ui.failure)
+        }
+    }
+
+    @Test
     fun aRefusalForAnEventThatAReloadChangedIsNotLostAndNotShownAtAnAcknowledgedOne() = runTest {
         for ((reloaded, expected) in listOf(
             // The reload dropped the event from the loaded rows: the screen itself has to say it.

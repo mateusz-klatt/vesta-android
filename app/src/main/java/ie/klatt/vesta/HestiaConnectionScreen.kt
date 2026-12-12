@@ -266,6 +266,11 @@ internal fun HestiaConnectionScreen(
             }
         },
     ) { insets ->
+        // Sign-in starts at its top, where the message is, however far Home was scrolled.
+        val scroll = key(home == null) { rememberScrollState() }
+        LaunchedEffect(scroll, state.message) {
+            if (home == null && state.message != null) scroll.animateScrollTo(0)
+        }
         Box(
             modifier = Modifier.fillMaxSize().padding(insets).imePadding(),
             contentAlignment = Alignment.TopCenter,
@@ -274,8 +279,7 @@ internal fun HestiaConnectionScreen(
                 modifier = Modifier
                     .widthIn(max = 600.dp)
                     .fillMaxWidth()
-                    // Sign-in starts at its top, where the message is, however far Home was scrolled.
-                    .verticalScroll(key(home == null) { rememberScrollState() })
+                    .verticalScroll(scroll)
                     .padding(horizontal = 24.dp, vertical = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {

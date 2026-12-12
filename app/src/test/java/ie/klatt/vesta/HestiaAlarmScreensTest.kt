@@ -1,5 +1,6 @@
 package ie.klatt.vesta
 
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.collectAsState
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -24,6 +26,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -158,6 +161,38 @@ class HestiaAlarmScreensTest {
         // Scrolling on is left alone.
         compose.runOnIdle { runBlocking { list.scrollToItem(35) } }
         compose.onNodeWithText("The server refused the change.").assertDoesNotExist()
+    }
+
+    @Test
+    fun aRefusalWaitsForTheScreenAndAnInterruptedScrollDoesNotStopTheNext() {
+        val store = store { HestiaResponse(403) }
+        val list = LazyListState()
+        var shown by mutableStateOf(true)
+        compose.setContent {
+            val state by store.ui.collectAsState()
+            MaterialTheme { if (shown) state?.let { HestiaAlarmScreen(it, HestiaAlarmActions.of(store), list) } }
+        }
+        compose.runOnIdle { store.open() }
+        compose.runOnIdle {
+            runBlocking { list.scrollToItem(35) }
+            shown = false
+        }
+        compose.runOnIdle { store.acknowledge("e5") }
+        compose.runOnIdle { shown = true }
+        compose.onNodeWithText("The server refused the change.").assertIsDisplayed()
+
+        // A drag stops the scroll to the next one.
+        compose.runOnIdle { runBlocking { list.scrollToItem(35) } }
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { store.acknowledge("e6") }
+        compose.mainClock.advanceTimeUntil { list.isScrollInProgress }
+        compose.runOnUiThread { scope.launch { list.scroll(MutatePriority.UserInput) {} } }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        compose.onNodeWithText("The server refused the change.").assertDoesNotExist()
+
+        compose.runOnIdle { store.acknowledge("e7") }
+        compose.onAllNodesWithText("The server refused the change.").onLast().assertIsDisplayed()
     }
 
     @Test

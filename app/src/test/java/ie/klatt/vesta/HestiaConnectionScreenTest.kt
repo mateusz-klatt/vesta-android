@@ -7,6 +7,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -261,6 +262,28 @@ class HestiaConnectionScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "en-w360dp-h320dp")
+    fun aFailedSignInScrollsItsMessageIntoView() {
+        showScreen { request ->
+            when (request.path) {
+                "/api/whoami" -> HestiaResponse(401)
+                "/api/login" -> HestiaResponse(200, """{"ok":true,"user":"viewer","token":"fake-session-token"}""")
+                "/api/logout" -> HestiaResponse(200, """{"ok":true}""")
+                else -> error("Unexpected route ${request.path}")
+            }
+        }
+        field(R.string.hestia_server_address).performScrollTo()
+        enterServer()
+        node(R.string.hestia_connect).performScrollTo().performClick()
+        field(R.string.hestia_username).performScrollTo().performTextInput("viewer")
+        field(R.string.hestia_password).performScrollTo().performTextInput("fake-correct-password")
+        node(R.string.hestia_sign_in).performScrollTo()
+        node(R.string.hestia_title).assertIsNotDisplayed()
+        node(R.string.hestia_sign_in).performClick()
+        node(R.string.hestia_session_ended).assertIsDisplayed()
+    }
+
+    @Test
     fun aSessionRefusedRightAfterSigningInDoesNotBlameThePassword() {
         showScreen { request ->
             when (request.path) {
@@ -285,6 +308,7 @@ class HestiaConnectionScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "en-w360dp-h480dp")
     fun aSessionThatEndsFarDownHomeSaysSoAtTheTopOfSignIn() {
         val devices = List(40) { """"$it":{"type":"light","name":"Light $it","switch":false,"endpoints":null}""" }
         showScreen { request ->

@@ -56,6 +56,8 @@ internal data class HestiaAlarmUi(
     val acknowledging: Set<String> = emptySet(),
     /** Why the last acknowledgement of an event did not happen, by event, so each one is shown at its own row. */
     val notAcknowledged: Map<String, HestiaAlarmFailure> = emptyMap(),
+    /** Events in [notAcknowledged] that the screen has not yet scrolled to. */
+    val unseenRefusals: Set<String> = emptySet(),
     /** A failed read or mode change. */
     val failure: HestiaAlarmFailure? = null,
 ) {
@@ -171,6 +173,7 @@ internal class HestiaAlarmStore(
     /** The user asked: the list starts over from page one. After a refused read, the access is checked first. */
     fun refresh() {
         if (state.value == null || !stillAllowed()) return
+        state.value = state.value?.let { it.copy(failure = it.failure.takeUnless { shown -> shown in AcknowledgeFailures }) }
         if (hidden) resume() else reload(reset = true)
     }
 
@@ -244,7 +247,7 @@ internal class HestiaAlarmStore(
         // A repeated failure is a new message, also for TalkBack.
         state.value = current.copy(changingMode = mode, failure = current.failure.takeIf { current.modeFailure == null })
         scope.launch {
-            val result = guarded(ticket, HestiaAlarmFailure.Mode, { it.copy(changingMode = null) }) {
+            val result = guarded(held, ticket, HestiaAlarmFailure.Mode, { it.copy(changingMode = null) }) {
                 api.setMode(held, mode)
             } ?: return@launch
             val now = state.value ?: return@launch
@@ -277,12 +280,11 @@ internal class HestiaAlarmStore(
         state.value = current.copy(
             acknowledging = current.acknowledging + eventId,
             notAcknowledged = current.notAcknowledged - eventId,
-            failure = current.failure.takeUnless {
-                it == HestiaAlarmFailure.Acknowledge || it == HestiaAlarmFailure.AcknowledgeRefused
-            },
+            unseenRefusals = current.unseenRefusals - eventId,
         )
         scope.launch {
             val result = guarded(
+                held,
                 ticket,
                 HestiaAlarmFailure.Acknowledge,
                 { it.copy(acknowledging = it.acknowledging - eventId) },
@@ -296,7 +298,10 @@ internal class HestiaAlarmStore(
                     loadRevision++
                     load?.cancel()
                     settled.replacing(result.value).copy(
-                        failure = now.failure.takeIf { now.modeFailure != null || it == HestiaAlarmFailure.Forbidden },
+                        // The message for an event no longer listed stays until the user refreshes.
+                        failure = now.failure.takeIf {
+                            now.modeFailure != null || it == HestiaAlarmFailure.Forbidden || it in AcknowledgeFailures
+                        },
                         isLoading = false,
                     )
                 }
@@ -309,6 +314,11 @@ internal class HestiaAlarmStore(
             if (result == HestiaAlarmWrite.Stale) reload(reset = true)
             else if (result is HestiaAlarmWrite.Done && now.isLoading) reload()
         }
+    }
+
+    /** The screen has shown the refusals at [events]. */
+    fun refusalsSeen(events: Set<String>) {
+        state.value = state.value?.let { it.copy(unseenRefusals = it.unseenRefusals - events) }
     }
 
     /** The next page. Asked for during a reload, it waits for the reload and then continues from its cursor. */
@@ -330,7 +340,7 @@ internal class HestiaAlarmStore(
         }
         val ticket = generation
         more = scope.launch {
-            val read = guarded(ticket, HestiaAlarmFailure.Load, { it.copy(isLoadingMore = false) }) {
+            val read = guarded(held, ticket, HestiaAlarmFailure.Load, { it.copy(isLoadingMore = false) }) {
                 api.events(held, cursor)
             }
             val now = state.value
@@ -404,7 +414,7 @@ internal class HestiaAlarmStore(
         more?.cancel()
         state.value = current.copy(isLoading = true)
         load = scope.launch {
-            val loaded = guarded(ticket, HestiaAlarmFailure.Load, { it.copy(isLoading = false) }) { readRows(held, wanted) }
+            val loaded = guarded(held, ticket, HestiaAlarmFailure.Load, { it.copy(isLoading = false) }) { readRows(held, wanted) }
             if (ticket != generation || revision != loadRevision) return@launch
             resetRequested = false
             val now = state.value ?: return@launch
@@ -416,7 +426,9 @@ internal class HestiaAlarmStore(
                     val recovered = hidden
                     refusedSession = null
                     retried = false
-                    state.value = now.copy(
+                    val ids = loaded.value.second.events.map { it.id }.toSet()
+                    val missed = now.unseenRefusals.lastOrNull { it !in ids }?.let { now.notAcknowledged[it] }
+                    val settled = now.copy(
                         status = loaded.value.first,
                         events = loaded.value.second.events,
                         nextCursor = loaded.value.second.nextCursor,
@@ -425,11 +437,14 @@ internal class HestiaAlarmStore(
                         notAcknowledged = now.notAcknowledged.filterKeys { id ->
                             loaded.value.second.events.any { it.id == id && it.canAcknowledge }
                         },
+                        unseenRefusals = now.unseenRefusals.filter { it in ids }.toSet(),
                         failure = now.failure.takeUnless {
                             it == HestiaAlarmFailure.Load || it == HestiaAlarmFailure.Unavailable ||
                                 it == HestiaAlarmFailure.RateLimited || it == HestiaAlarmFailure.Forbidden
                         },
                     )
+                    // The refused event left the list before its row could show the message.
+                    state.value = missed?.let { settled.failing(it.withoutRow()) } ?: settled
                     if (recovered) devices.refresh()
                 }
             }
@@ -465,18 +480,18 @@ internal class HestiaAlarmStore(
     }
 
     /**
-     * Runs [request] for [ticket]. A stale reply yields null. A refused session closes the screen and ends the
+     * Runs [request], which [login] sends, for [ticket]. A stale reply yields null. A refused session closes the screen and ends the
      * login, which says so; a refused grant keeps it open, says so and rechecks. Any other failure is shown with
      * [show], after [settle] undoes the in-flight marker, and yields null.
      */
     private suspend fun <T> guarded(
+        login: HestiaSession,
         ticket: Long,
         failure: HestiaAlarmFailure,
         settle: (HestiaAlarmUi) -> HestiaAlarmUi,
         show: HestiaAlarmUi.(HestiaAlarmFailure) -> HestiaAlarmUi = { failing(it) },
         request: suspend () -> T,
     ): T? {
-        val login = session
         val result = try {
             request()
         } catch (cancelled: CancellationException) {
@@ -484,13 +499,13 @@ internal class HestiaAlarmStore(
         } catch (refused: HestiaFailure) {
             if (ticket != generation) {
                 // The screen closed, but the login is refused all the same. Its owner ignores an earlier one.
-                if (refused.kind == HestiaFailureKind.Unauthorized) login?.let(onSessionExpired)
+                if (refused.kind == HestiaFailureKind.Unauthorized) onSessionExpired(login)
                 return null
             }
             when (refused.kind) {
                 HestiaFailureKind.Unauthorized -> {
                     close()
-                    login?.let(onSessionExpired)
+                    onSessionExpired(login)
                 }
                 HestiaFailureKind.Forbidden -> {
                     checks?.onAlarmRefused()
@@ -542,12 +557,18 @@ internal class HestiaAlarmStore(
     private fun HestiaAlarmUi.notAcknowledging(eventId: String, failure: HestiaAlarmFailure): HestiaAlarmUi {
         val event = events.firstOrNull { it.id == eventId }
         return when {
-            // A rate limit would otherwise read as one of the mode picker.
-            event == null -> failing(failure.takeUnless { it == HestiaAlarmFailure.RateLimited } ?: HestiaAlarmFailure.Acknowledge)
-            event.canAcknowledge -> copy(notAcknowledged = notAcknowledged + (eventId to failure))
+            event == null -> failing(failure.withoutRow())
+            event.canAcknowledge -> copy(
+                notAcknowledged = notAcknowledged + (eventId to failure),
+                unseenRefusals = unseenRefusals - eventId + eventId,
+            )
             else -> this
         }
     }
+
+    /** A rate limit above the list would otherwise read as one of the mode picker. */
+    private fun HestiaAlarmFailure.withoutRow() =
+        takeUnless { it == HestiaAlarmFailure.RateLimited } ?: HestiaAlarmFailure.Acknowledge
 
     private fun HestiaAlarmUi.replacing(event: AlarmEvent): HestiaAlarmUi = copy(
         events = events.map { if (it.id == event.id) event else it },
@@ -567,5 +588,6 @@ internal class HestiaAlarmStore(
     private companion object {
         const val InitialRetryMillis = 1_000L
         const val MaxRetryMillis = 30_000L
+        val AcknowledgeFailures = setOf(HestiaAlarmFailure.Acknowledge, HestiaAlarmFailure.AcknowledgeRefused)
     }
 }
