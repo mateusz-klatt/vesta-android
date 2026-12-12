@@ -82,6 +82,10 @@ internal open class VestaApplication : Application(), AlarmPresenceHost, AlarmPu
 
     override suspend fun awaitSignOutRecovery() = signOutRecovered.await()
 
+    override fun signOutEndsAlerts(): Boolean = signOutEndsAlerts(
+        HestiaInstallationSessionStore(this), HestiaDeviceCredentialStore(this), SharedAlarmPushPreferences(this),
+    )
+
     override val alarmPush: AlarmPushCoordinator by lazy {
         AlarmPushCoordinator(
             store = SharedAlarmPushPreferences(this),

@@ -1476,6 +1476,7 @@ class HestiaInstallationSessionNavigationTest {
         assertEquals(HomeWithoutRooms, model.ui.first { !it.isBusy }.page)
         // A record for another origin holds the same bearer, and the queue cannot be written.
         assertTrue(storage.save(HestiaSession(OtherOrigin, Actor, Bearer)))
+        assertTrue(storage.dropRevocation(Session))
         assertTrue(File(directory, "hestia-installation-revocations.v1").mkdir())
 
         model.signOut()

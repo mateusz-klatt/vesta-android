@@ -13,6 +13,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -363,22 +364,103 @@ class HestiaQrLoginViewModelTest {
         assertTrue(requests.none { it.path == "/api/logout" && it.origin == kept })
     }
 
+    /** The worker's recovery holds both stores for as long as their keys and the disk take. */
+    @Test
+    fun aSignInWaitsForStorageWithoutHoldingUpTheMainThread() = runTest {
+        val main = Thread.currentThread()
+        val storage = HestiaInstallationSessionStore(folder.newFolder(), SessionKeys())
+        val devices = HestiaDeviceCredentialStore(folder.newFolder(), DeviceKeys())
+        assertTrue(devices.recordSignOut(null, emptySet()))
+        serve(Target)
+        val model = modelWith(storage, devices)
+        model.ui.first { !it.isBusy }
+        val held = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        routes["/api/discovery"] = {
+            // Verified. From here on the sign-in settles storage, which somebody else now holds.
+            assertTrue(storage.beginSignOut(HestiaSignOutDestination.Address, keep = Target))
+            backgroundScope.launch(Dispatchers.IO) {
+                storage.recordPendingSignOut { _, _ ->
+                    held.countDown()
+                    release.await(20, TimeUnit.SECONDS)
+                }
+            }
+            assertTrue(withContext(Dispatchers.IO) { held.await(10, TimeUnit.SECONDS) })
+            HestiaResponse(200, """{"summary":{"total":0,"confirmed":0,"unknown":0}}""")
+        }
+        model.receiveQrScan(scan(Target))
+        model.confirmQrLogin()
+        withContext(Dispatchers.IO) { held.await(10, TimeUnit.SECONDS) }
+        val started = System.nanoTime()
+        repeat(20) {
+            runCurrent()
+            withContext(Dispatchers.IO) { Thread.sleep(10) }
+        }
+        assertEquals(main, Thread.currentThread())
+        assertTrue(model.ui.value.isBusy)
+        assertTrue("The main thread waited", System.nanoTime() - started < TimeUnit.SECONDS.toNanos(10))
+        release.countDown()
+        assertTrue(model.ui.first { !it.isBusy }.page is HestiaConnectionPage.Home)
+        assertEquals(Target, (storage.read() as HestiaInstallationSessionRead.Found).session.origin)
+        assertNull(devices.owedSignOut())
+    }
+
+    /** The address is edited right after the login was saved, or right after the earlier sign-out was settled for it. */
+    @Test
+    fun aSignInSupersededWhileItSettlesLeavesNothingBehind() = runTest {
+        for (settled in listOf(false, true)) {
+            val storage = HestiaInstallationSessionStore(folder.newFolder(), SessionKeys())
+            val devices = HestiaDeviceCredentialStore(folder.newFolder(), DeviceKeys())
+            assertTrue(devices.recordSignOut(null, emptySet()))
+            val owed = devices.owedSignOut()
+            serve(Target)
+            routes["/api/logout"] = { HestiaResponse(200, """{"ok":true}""") }
+            val model = modelWith(storage, devices)
+            model.ui.first { !it.isBusy }
+            val rolledBack = CompletableDeferred<Unit>()
+            model.afterRollback = { rolledBack.complete(Unit) }
+            var settlements = 0
+            model.afterSettling = {
+                settlements++
+                if (settled) {
+                    assertNull(devices.peekOwedSignOut())
+                    model.editAddress("superseding")
+                }
+            }
+            if (!settled) storage.afterCommit = { model.editAddress("superseding") }
+            model.receiveQrScan(scan(Target))
+            model.confirmQrLogin()
+            rolledBack.await()
+            assertEquals("superseding", model.ui.first { !it.isBusy && it.address == "superseding" }.address)
+            assertEquals(if (settled) 1 else 0, settlements)
+            storage.forgetProcessState()
+            assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
+            assertNull(storage.peekSignOut())
+            assertEquals(owed, devices.owedSignOut())
+        }
+    }
+
+    private fun TestScope.modelWith(storage: HestiaInstallationSessionStore, devices: HestiaDeviceCredentialStore) =
+        HestiaConnectionViewModel(api(), backgroundScope, installationSessions = storage) { scope, exchange ->
+            val attempts = FileHestiaDevicePairingAttemptStore(folder.newFolder())
+            HestiaDevicePairingController(scope, devices, attempts, exchange, scheduleRevocations = {})
+        }
+
+    private class DeviceKeys : HestiaDeviceCredentialKeys {
+        private val key = SecretKeySpec(ByteArray(32) { 7 }, "AES")
+        override fun current(): SecretKey = key
+        override fun getOrCreate(): SecretKey = key
+    }
+
     @Test
     fun onlyASignInThatSucceedsSettlesWhatAnEarlierSignOutOwes() = runTest {
         val storage = HestiaInstallationSessionStore(folder.newFolder(), SessionKeys())
-        val devices = HestiaDeviceCredentialStore(folder.newFolder(), object : HestiaDeviceCredentialKeys {
-            private val key = SecretKeySpec(ByteArray(32) { 7 }, "AES")
-            override fun current(): SecretKey = key
-            override fun getOrCreate(): SecretKey = key
-        })
-        val attempts = FileHestiaDevicePairingAttemptStore(folder.newFolder())
+        val devices = HestiaDeviceCredentialStore(folder.newFolder(), DeviceKeys())
         assertTrue(devices.recordSignOut(null, emptySet()))
         serve(Target)
         routes["/api/logout"] = { HestiaResponse(200, """{"ok":true}""") }
         routes["/api/whoami"] = { HestiaResponse(200, """{"user":"someone-else","role":"admin"}""") }
-        val model = HestiaConnectionViewModel(api(), backgroundScope, installationSessions = storage) { scope, exchange ->
-            HestiaDevicePairingController(scope, devices, attempts, exchange, scheduleRevocations = {})
-        }
+        val model = modelWith(storage, devices)
         model.ui.first { !it.isBusy }
         model.receiveQrScan(scan(Target))
         model.confirmQrLogin()

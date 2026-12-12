@@ -52,10 +52,14 @@ import kotlinx.serialization.json.put
 
 internal sealed interface HestiaInstallationSessionRead {
     data class Found(val session: HestiaSession) : HestiaInstallationSessionRead
-    /** @param keep the server Connect had reached, whose own records stay. */
+    /**
+     * @param keep the server Connect had reached, whose own records stay.
+     * @param loginOnly the rest is recorded as owed, so only the login is still to be settled.
+     */
     data class PendingSignOut(
         val destination: HestiaSignOutDestination,
         val keep: HestiaOrigin? = null,
+        val loginOnly: Boolean = false,
     ) : HestiaInstallationSessionRead
     data object Missing : HestiaInstallationSessionRead
     data object Corrupt : HestiaInstallationSessionRead
@@ -108,7 +112,7 @@ internal class HestiaInstallationSessionStore(
 
     suspend fun read(): HestiaInstallationSessionRead =
         storageOperation(HestiaInstallationSessionRead.Unavailable) {
-            signOutIntent()?.let { HestiaInstallationSessionRead.PendingSignOut(it.destination, it.keep) } ?: readRecord()
+            signOutIntent()?.pending() ?: readRecord()
         }
 
     /** Test hook: runs at the start of every storage operation, under the record lock. */
@@ -135,8 +139,12 @@ internal class HestiaInstallationSessionStore(
                 if (!isCurrent()) throw CancellationException("Superseded installation save")
             }
             if (!session.canPersist()) return@storageOperation false
-            val intent = signOutIntent()
-            if (intent != null && intent.keep == null) return@storageOperation false
+            signOutIntent()?.let { intent ->
+                if (intent.keep == null) return@storageOperation false
+                // Connect went on past a record it could not read. It can now, or this save fails. This ends as
+                // Connect meant it to, whatever becomes of this sign-in: the login of the server it kept stays.
+                clearSignOutIntent(null, checkCurrent, intent.keep)
+            }
             val cipher = encryptionCipher(checkCurrent)
             val iv = cipher.iv
             val plain = session.encodeRecord(writeId).toString().toByteArray(Charsets.UTF_8)
@@ -158,20 +166,12 @@ internal class HestiaInstallationSessionStore(
                 beforeCommit()
                 synchronized(CommitLock) {
                     checkCurrent()
-                    // Not before this: a sign-in that fails leaves the login and the intent as they were.
-                    intent?.let { takeOver(it, session.origin) }
+                    queueReplaced(session.origin)
                     Files.move(staging.toPath(), file.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
                     committedWrites[file.path] = writeId
                     afterCommit()
                 }
                 syncDirectory(file)
-                if (intent != null) {
-                    try {
-                        deleteMarkers()
-                    } catch (_: IOException) {
-                        // It spares this server, so the next start removes it and restores this login.
-                    }
-                }
             } finally {
                 Files.deleteIfExists(staging.toPath())
             }
@@ -179,14 +179,13 @@ internal class HestiaInstallationSessionStore(
         }
 
     /**
-     * A login at [origin] is about to replace the record that Connect went on past without reading. It can be read
-     * now, or the save fails. Its bearer is queued and the intent spares [origin] first, so a process that dies at
-     * any step loses neither.
+     * A login at [origin] is about to replace another server's. That one's bearer is queued first, as nothing else
+     * will hold it. Until the replacement is there the record still does, and no queued bearer is revoked while the
+     * record holds it, so a process that dies in between restores that login.
      */
-    private fun takeOver(intent: SignOutIntent, origin: HestiaOrigin) {
-        val left = (readRecord() as? HestiaInstallationSessionRead.Found)?.session?.takeIf { it.origin != origin }
-        left?.let { enqueueRevocation(it) }
-        if (intent.keep != origin) publishMarker(SignOutIntent(intent.destination, origin))
+    private fun queueReplaced(origin: HestiaOrigin) {
+        val replaced = (readRecord() as? HestiaInstallationSessionRead.Found)?.session
+        if (replaced != null && replaced.origin != origin) enqueueRevocation(replaced)
     }
 
     /**
@@ -297,14 +296,20 @@ internal class HestiaInstallationSessionStore(
         }
 
     /**
-     * Somebody has signed in at [origin], and the login could not be saved over one that an earlier Connect could
-     * not read: that Connect now spares [origin] instead. Blocks: the caller applies the login in the same step.
+     * Somebody has signed in, and the login could not be saved over one that an earlier Connect could not read. That
+     * one is left to the next start as before, but whatever else that Connect owed is recorded ([recordPendingSignOut])
+     * and is not looked for again: what this phone holds from now on is the new login's.
      */
-    fun keepInSignOut(origin: HestiaOrigin): Boolean = locked(false) {
-        val earlier = signOutIntent()
-        if (earlier?.keep != null && earlier.keep != origin) publishMarker(SignOutIntent(earlier.destination, origin))
+    suspend fun leaveOnlyLogin(): Boolean = storageOperation(false) {
+        val intent = signOutIntent()
+        if (intent?.keep != null && !intent.loginOnly) {
+            publishMarker(SignOutIntent(intent.destination, intent.keep, loginOnly = true))
+        }
         true
     }
+
+    /** The pending sign-out, if any, without waiting for a storage operation under way. Markers are whole files. */
+    fun peekSignOut(): HestiaInstallationSessionRead.PendingSignOut? = signOutIntent()?.pending()
 
     /**
      * Has [record] store what the sign-out pending now, if any, owes. No sign-in can settle or change the intent
@@ -314,7 +319,7 @@ internal class HestiaInstallationSessionStore(
      */
     suspend fun recordPendingSignOut(record: (keep: HestiaOrigin?, saved: HestiaSession?) -> Boolean): Boolean =
         storageOperation(false) {
-            val intent = signOutIntent() ?: return@storageOperation true
+            val intent = signOutIntent()?.takeUnless { it.loginOnly } ?: return@storageOperation true
             val saved = try {
                 (readRecord() as? HestiaInstallationSessionRead.Found)?.session
             } catch (_: Exception) {
@@ -531,24 +536,36 @@ internal class HestiaInstallationSessionStore(
         if (queued) HestiaSignOutDiscard.DiscardedQueued else HestiaSignOutDiscard.Discarded
     }
 
-    private class SignOutIntent(val destination: HestiaSignOutDestination, val keep: HestiaOrigin? = null) {
+    private class SignOutIntent(
+        val destination: HestiaSignOutDestination,
+        val keep: HestiaOrigin? = null,
+        val loginOnly: Boolean = false,
+    ) {
+        fun pending() = HestiaInstallationSessionRead.PendingSignOut(destination, keep, loginOnly)
+
         /** The destination's flag, and for a server to keep, which only Connect names, its address. */
         fun encode(): ByteArray {
-            val flag = if (destination == HestiaSignOutDestination.Address) ChangeServerFlag else SignOutFlag
+            val flag = when {
+                loginOnly -> LoginOnlyFlag
+                destination == HestiaSignOutDestination.Address -> ChangeServerFlag
+                else -> SignOutFlag
+            }
             return byteArrayOf(flag.toByte()) + keep?.address.orEmpty().encodeToByteArray()
         }
 
         companion object {
             /** Null for any other content. */
             fun decode(content: ByteArray): SignOutIntent? {
-                val destination = when (content.firstOrNull()?.toInt()) {
+                val flag = content.firstOrNull()?.toInt()
+                val destination = when (flag) {
                     SignOutFlag -> HestiaSignOutDestination.SignIn
-                    ChangeServerFlag -> HestiaSignOutDestination.Address
+                    ChangeServerFlag, LoginOnlyFlag -> HestiaSignOutDestination.Address
                     else -> return null
                 }
-                if (content.size == 1) return SignOutIntent(destination)
+                if (content.size == 1) return SignOutIntent(destination).takeUnless { flag == LoginOnlyFlag }
                 if (destination != HestiaSignOutDestination.Address || content.size > MaxMarkerBytes) return null
-                return HestiaOrigin.parse(content.decodeToString(startIndex = 1))?.let { SignOutIntent(destination, it) }
+                return HestiaOrigin.parse(content.decodeToString(startIndex = 1))
+                    ?.let { SignOutIntent(destination, it, loginOnly = flag == LoginOnlyFlag) }
             }
         }
     }
@@ -750,32 +767,31 @@ internal class HestiaInstallationSessionStore(
     private suspend fun <T> storageOperation(unavailable: T, operation: (() -> Unit) -> T): T =
         withContext(Dispatchers.IO) {
             val context = currentCoroutineContext()
-            locked(unavailable) {
-                context.ensureActive()
-                beforeOperation()
-                migrateLegacySignOut()
-                operation(context::ensureActive)
+            try {
+                synchronized(RecordLock) {
+                    context.ensureActive()
+                    beforeOperation()
+                    migrateLegacySignOut()
+                    operation(context::ensureActive)
+                }
+            } catch (_: IOException) {
+                unavailable
+            } catch (_: GeneralSecurityException) {
+                unavailable
+            } catch (_: AndroidKeyStoreException) {
+                unavailable
+            } catch (_: ProviderException) {
+                unavailable
+            } catch (_: SecurityException) {
+                unavailable
             }
         }
-
-    private fun <T> locked(unavailable: T, operation: () -> T): T = try {
-        synchronized(RecordLock) { operation() }
-    } catch (_: IOException) {
-        unavailable
-    } catch (_: GeneralSecurityException) {
-        unavailable
-    } catch (_: AndroidKeyStoreException) {
-        unavailable
-    } catch (_: ProviderException) {
-        unavailable
-    } catch (_: SecurityException) {
-        unavailable
-    }
 
     companion object {
         private const val FormatVersion: Byte = 1
         private const val SignOutFlag = 1
         private const val ChangeServerFlag = 2
+        private const val LoginOnlyFlag = 3
         private const val MaxMarkerBytes = 4 * 1024
         private const val IvBytes = 12
         private const val TagBytes = 16
@@ -788,7 +804,7 @@ internal class HestiaInstallationSessionStore(
         private val RecordLock = Any()
 
         // Guards only the commit point (check plus rename) and unlinks, never cryptography or fsync, except for the
-        // rare sign-in that takes over from a pending Connect. The main thread never takes it.
+        // rare sign-in that replaces another server's login. The main thread never takes it.
         private val CommitLock = Any()
         private val committedWrites = mutableMapOf<String, String>()
         private val supersededWrites: MutableSet<String> = ConcurrentHashMap.newKeySet()

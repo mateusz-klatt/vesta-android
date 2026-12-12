@@ -359,6 +359,7 @@ class HestiaDevicePairingNavigationTest {
         }
         compose.onNodeWithText("Username").assertIsDisplayed()
         compose.runOnIdle { viewModel.signIn(Actor, "synthetic-password") }
+        compose.awaitHome(viewModel)
         compose.onNodeWithText("You don’t have access to rooms.").assertIsDisplayed()
         return viewModel
     }
@@ -451,5 +452,15 @@ class HestiaDevicePairingNavigationTest {
         const val ConfirmReceipt = "/api/budget/receipts/confirm"
         const val Exchange = "/api/auth/device-token"
         const val Revoke = "/api/budget/receipts/device-token/revoke"
+    }
+}
+
+/** A sign-in settles storage off the main thread before it opens the home. */
+internal fun androidx.compose.ui.test.junit4.ComposeTestRule.awaitHome(viewModel: HestiaConnectionViewModel) {
+    var rounds = 0
+    while (viewModel.ui.value.page !is HestiaConnectionPage.Home && rounds++ < 500) {
+        Thread.sleep(10)
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        waitForIdle()
     }
 }

@@ -618,6 +618,25 @@ class HestiaAlarmNavigationTest {
         }
     }
 
+    /** A login elsewhere that could not be saved paired this phone after the Connect. */
+    @Test
+    fun aNewProcessSettlesOnlyTheLoginOnceTheRestIsRecorded() {
+        val sessions = savedLoginAt(origin)
+        runBlocking {
+            check(sessions.beginSignOut(HestiaSignOutDestination.Address, keep = origin))
+            check(sessions.leaveOnlyLogin())
+        }
+        // Once its login is back, this server has the phone pair afresh. Until then nothing may touch the pairing.
+        unreachable = origin
+        show(PresenceToken, sessions, deviceOrigin = otherServer)
+        awaitRequest { viewModel.ui.value.canRetryRestore && !viewModel.ui.value.isBusy }
+        runBlocking {
+            assertEquals(origin, (sessions.read() as HestiaInstallationSessionRead.Found).session.origin)
+            assertTrue(devices.readInstalled() is HestiaDeviceCredentialRead.Found)
+            assertTrue(devices.readRevocations().credentials.isEmpty())
+        }
+    }
+
     @Test
     fun aNewProcessRestoresTheLoginThatAnInterruptedConnectKept() {
         val sessions = savedLoginAt(origin)
@@ -986,6 +1005,7 @@ class HestiaAlarmNavigationTest {
             beforeSignIn()
             viewModel.signIn(Actor, "synthetic-password")
         }
+        compose.awaitHome(viewModel)
     }
 
     private fun show(

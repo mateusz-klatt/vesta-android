@@ -201,6 +201,7 @@ class HestiaHomeBudgetNavigationTest {
         }
         compose.onNodeWithText("Username").assertIsDisplayed()
         compose.runOnIdle { viewModel.signIn(actorName, "synthetic-password") }
+        compose.awaitHome(viewModel)
         compose.onNodeWithText("You don’t have access to rooms.").assertIsDisplayed()
     }
 

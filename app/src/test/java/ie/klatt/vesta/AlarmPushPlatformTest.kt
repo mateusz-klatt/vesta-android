@@ -187,6 +187,26 @@ class AlarmPushPlatformTest {
         }
     }
 
+    /** The recovery hangs for longer than an alert waits. */
+    @Test
+    @Config(application = StuckApplication::class)
+    fun aSlowStartNeverCostsAnAlarmUnlessTheSignOutIsRecorded() {
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val service = Robolectric.buildService(VestaMessagingService::class.java).create().get()
+        SharedAlarmPushPreferences(context).enabled = true
+        fun receive() {
+            service.onMessageReceived(RemoteMessage(Bundle().apply { putString("title", "Hestia") }))
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+        runBlocking { assertTrue(HestiaInstallationSessionStore(context).beginSignOut(HestiaSignOutDestination.SignIn)) }
+        receive()
+        assertTrue(shadowOf(notifications).allNotifications.isEmpty())
+
+        runBlocking { assertTrue(HestiaInstallationSessionStore(context).finishSignOut(null)) }
+        receive()
+        assertEquals(1, shadowOf(notifications).allNotifications.size)
+    }
+
     @Test
     fun aTokenFromFcmsWorkerThreadReachesTheMainThread() {
         val threads = mutableListOf<Thread>()
@@ -257,6 +277,11 @@ class AlarmPushPlatformTest {
         val tap = Intent(Intent.ACTION_MAIN).putExtra("google.message_id", "0:1")
         assertTrue(isAlarmNotificationLaunch(tap.action, tap.extras?.keySet().orEmpty()))
     }
+}
+
+internal class StuckApplication : VestaApplication() {
+    override val startupDispatcher = kotlinx.coroutines.test.StandardTestDispatcher()
+    override suspend fun awaitSignOutRecovery() = kotlinx.coroutines.awaitCancellation()
 }
 
 /** Its recovery ends the alerts of an account that left. */

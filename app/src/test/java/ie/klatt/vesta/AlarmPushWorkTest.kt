@@ -18,9 +18,12 @@ import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -208,7 +211,15 @@ class AlarmPushStartTest {
         java.io.File(app.noBackupFilesDir, "hestia-device-credential.v1").writeBytes(byteArrayOf(1) + ByteArray(64))
         assertTrue(HestiaInstallationSessionStore(app).beginSignOut(HestiaSignOutDestination.SignIn))
         val worker = TestListenableWorkerBuilder<HestiaDeviceRevocationWorker>(app).build()
-        assertEquals(ListenableWorker.Result.retry(), worker.doWork())
+        // As WorkManager runs it, away from the main thread, which it needs for a moment.
+        val result = async(Dispatchers.Default) { worker.doWork() }
+        withTimeout(20_000) {
+            while (!result.isCompleted) {
+                shadowOf(Looper.getMainLooper()).idle()
+                delay(5)
+            }
+        }
+        assertEquals(ListenableWorker.Result.retry(), result.await())
         val owed = checkNotNull(HestiaDeviceCredentialStore(app).owedSignOut())
         assertTrue(owed.device != null)
         assertFalse(owed.local)

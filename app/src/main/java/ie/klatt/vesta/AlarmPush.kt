@@ -44,6 +44,10 @@ internal interface AlarmPushPreferences {
     val installId: String
 }
 
+/** Whether these alerts are known to be among those that [owed] ends. */
+internal fun AlarmPushPreferences.endWith(owed: HestiaOwedSignOut): Boolean =
+    owed.keep == null || origin?.let { HestiaOrigin.parse(it) != owed.keep } ?: (account in owed.accounts)
+
 internal class MemoryAlarmPushPreferences(override val installId: String = newAlarmInstallId()) : AlarmPushPreferences {
     override var enabled = false
     override var account: String? = null
@@ -214,10 +218,7 @@ internal class AlarmPushCoordinator(
      * registration with, so that stays owed until the sign-out resumes.
      */
     fun endSignedOut(owed: HestiaOwedSignOut) {
-        if (!active) return
-        val leaves = owed.keep == null || belongsElsewhere(owed.keep, null) ||
-            store.origin == null && store.account in owed.accounts
-        if (leaves) stop(null, owedTo = store.account)
+        if (active && store.endWith(owed)) stop(null, owedTo = store.account)
     }
 
     private fun stop(target: HestiaSession?, owedTo: String?): Job? {

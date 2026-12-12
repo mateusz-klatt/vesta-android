@@ -174,9 +174,16 @@ internal class HestiaDevicePairingController(
 
     suspend fun recordSignOut(keep: HestiaOrigin?, accounts: Set<String>): Boolean = store.recordSignOut(keep, accounts)
 
-    fun applyLocalSignOut(end: (HestiaOwedSignOut) -> Unit): Boolean = store.applyLocalSignOut(end)
+    fun recordPendingSignOut(keep: HestiaOrigin?, saved: HestiaSession?): Boolean = store.recordPendingSignOut(keep, saved)
 
-    fun endLocalSignOut(): Boolean = store.endLocalSignOut()
+    suspend fun owedSignOut(): HestiaOwedSignOut? = store.owedSignOut()
+
+    suspend fun endOwedSignOut(away: AlarmPresenceCoordinator?, alerts: AlarmPushCoordinator?): Boolean =
+        store.endOwedSignOut(away, alerts)
+
+    suspend fun endLocalSignOut(): Boolean = store.endLocalSignOut()
+
+    suspend fun reopenLocalSignOut(earlier: HestiaOwedSignOut): Boolean = store.reopenLocalSignOut(earlier)
 
     /** The last credential in use, for a record that turns out to be unreadable at sign-out. */
     private var departing: HestiaDeviceCredential? = null

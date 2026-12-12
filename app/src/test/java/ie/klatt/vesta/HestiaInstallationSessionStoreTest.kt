@@ -577,64 +577,104 @@ class HestiaInstallationSessionStoreTest {
     }
 
     @Test
-    fun aSignInAtAThirdServerTakesOverWhatAnEarlierConnectKept() = runTest {
-        val first = checkNotNull(HestiaOrigin.parse("https://first.example.test"))
+    fun aSignInAtAThirdServerReplacesTheLoginThatAnEarlierConnectKept() = runTest {
+        val kept = session().origin
         val third = checkNotNull(HestiaOrigin.parse("https://third.example.test"))
         val store = store()
         assertTrue(store.save(session()))
-        assertTrue(store.beginSignOut(HestiaSignOutDestination.Address, first))
-        // It cannot be saved over a login that cannot be read, but it has replaced that one all the same.
+        assertTrue(store.beginSignOut(HestiaSignOutDestination.Address, kept))
+        // It cannot be saved over a login that cannot be read, which then stays for the next start.
         keys.locked = true
         assertFalse(store.save(HestiaSession(third, "fixture-account", ReplacementBearer)))
-        assertEquals(HestiaInstallationSessionRead.PendingSignOut(HestiaSignOutDestination.Address, first), store.read())
-        assertTrue(store.keepInSignOut(third))
-        assertEquals(HestiaInstallationSessionRead.PendingSignOut(HestiaSignOutDestination.Address, third), store.read())
+        assertTrue(store.leaveOnlyLogin())
+        val left = HestiaInstallationSessionRead.PendingSignOut(HestiaSignOutDestination.Address, kept, loginOnly = true)
+        assertEquals(left, store.read())
+        assertTrue(store.leaveOnlyLogin())
+        assertEquals(left, store().read())
         keys.locked = false
 
-        assertTrue(store.beginSignOut(HestiaSignOutDestination.Address, first))
         assertTrue(store.save(HestiaSession(third, "fixture-account", ReplacementBearer)))
         assertEquals(third, (store.read() as HestiaInstallationSessionRead.Found).session.origin)
         assertEquals(listOf(Bearer), store.pendingRevocations().map { it.bearerToken })
 
-        // A sign-out of everything spares nobody.
+        // A sign-out of everything is not narrowed.
         assertTrue(store.beginSignOut(HestiaSignOutDestination.SignIn))
-        assertTrue(store.keepInSignOut(third))
+        assertTrue(store.leaveOnlyLogin())
         assertEquals(HestiaInstallationSessionRead.PendingSignOut(HestiaSignOutDestination.SignIn), store.read())
     }
 
     @Test
-    fun aSignInThatIsSupersededBeforeItsCommitChangesNeitherTheLoginNorTheIntent() = runTest {
+    fun aSignInThatIsSupersededBeforeItsCommitLeavesTheKeptLogin() = runTest {
         val third = checkNotNull(HestiaOrigin.parse("https://third.example.test"))
         val store = store()
-        val kept = session().origin
         assertTrue(store.save(session()))
-        assertTrue(store.beginSignOut(HestiaSignOutDestination.Address, kept))
+        assertTrue(store.beginSignOut(HestiaSignOutDestination.Address, session().origin))
         var current = true
         store.beforeCommit = { current = false }
         val save = runCatching {
             store.save(HestiaSession(third, "fixture-account", ReplacementBearer), isCurrent = { current })
         }
         assertTrue(save.exceptionOrNull() is kotlinx.coroutines.CancellationException)
-        assertEquals(HestiaInstallationSessionRead.PendingSignOut(HestiaSignOutDestination.Address, kept), store.read())
-        assertEquals(kept, (store.readForSignOut() as HestiaInstallationSessionRead.Found).session.origin)
+        assertEquals(session().origin, (store.read() as HestiaInstallationSessionRead.Found).session.origin)
         assertTrue(store.pendingRevocations().isEmpty())
     }
 
-    /** Whichever step a crash comes after, the next start finds one of the two logins and an intent that spares it. */
+    /**
+     * Kills the process after each durable write of a sign-in at a third server, and has the next start finish what
+     * it finds. There is always one login, and the one that is not it is never forgotten.
+     */
     @Test
-    fun aCrashWhileASignInTakesOverLosesNeitherLogin() = runTest {
+    fun aKillAfterAnyWriteOfATakeoverLosesNeitherLogin() = runTest {
+        val kept = session().origin
+        val left = checkNotNull(HestiaOrigin.parse("https://left.example.test"))
         val third = checkNotNull(HestiaOrigin.parse("https://third.example.test"))
-        val store = store()
-        assertTrue(store.save(session()))
-        assertTrue(store.beginSignOut(HestiaSignOutDestination.Address, session().origin))
-        store.afterCommit = { throw IllegalStateException("Synthetic crash") }
-        assertTrue(runCatching { store.save(HestiaSession(third, "fixture-account", ReplacementBearer)) }.isFailure)
+        // The saved login is the one that Connect kept, or the one it left.
+        for (saved in listOf(kept, left)) {
+            val seen = mutableListOf<Any>()
+            var kill = 0
+            while (true) {
+                kill++
+                val directory = folder.newFolder()
+                val before = HestiaInstallationSessionStore(directory, keys)
+                assertTrue(before.save(HestiaSession(saved, "fixture-account", Bearer)))
+                assertTrue(before.beginSignOut(HestiaSignOutDestination.Address, kept))
+                // Every durable write ends by flushing its directory.
+                var writes = 0
+                before.forceDirectory = { if (++writes >= kill) throw KilledProcess() }
+                val killed = try {
+                    assertTrue(before.save(HestiaSession(third, "fixture-account", ReplacementBearer)))
+                    false
+                } catch (_: KilledProcess) {
+                    true
+                }
 
-        val next = store()
-        assertEquals(HestiaInstallationSessionRead.PendingSignOut(HestiaSignOutDestination.Address, third), next.read())
-        assertTrue(next.finishSignOut(null, third))
-        assertEquals(third, (next.read() as HestiaInstallationSessionRead.Found).session.origin)
-        assertEquals(listOf(Bearer), next.pendingRevocations().map { it.bearerToken })
+                val next = HestiaInstallationSessionStore(directory, keys)
+                next.forgetProcessState()
+                (next.read() as? HestiaInstallationSessionRead.PendingSignOut)?.let {
+                    assertEquals(kept, it.keep)
+                    assertTrue(next.finishSignOut(null, it.keep))
+                }
+                val login = (next.read() as? HestiaInstallationSessionRead.Found)?.session
+                val queued = next.pendingRevocations().map { it.origin }
+                val context = "saved $saved, killed after write $kill"
+                when (login?.origin) {
+                    third -> assertEquals(context, listOf(saved), queued)
+                    // Still the saved login. A queued bearer that the record holds is not revoked.
+                    kept -> assertEquals(context, kept, saved)
+                    // Connect had left this one already, so without the new login there is none.
+                    null -> {
+                        assertEquals(context, left, saved)
+                        assertEquals(context, listOf(left), queued)
+                    }
+                    else -> throw AssertionError(context)
+                }
+                seen += login?.origin ?: "none"
+                if (!killed) break
+            }
+            assertEquals(third, seen.last())
+            assertEquals(if (saved == kept) kept else "none", seen.first())
+            assertTrue("$seen", kill >= 4)
+        }
     }
 
     @Test
@@ -1264,4 +1304,7 @@ class HestiaInstallationSessionStoreTest {
         fun session(origin: HestiaOrigin = Origin, actor: String = Actor, bearer: String = Bearer) =
             HestiaSession(origin, actor, bearer)
     }
+
+    /** Not an Exception, so that nothing on the way out handles it. */
+    private class KilledProcess : Error("Synthetic process death")
 }

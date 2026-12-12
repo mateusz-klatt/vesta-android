@@ -1,8 +1,12 @@
 package ie.klatt.vesta
 
 import java.security.KeyStoreException
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -253,20 +257,96 @@ class HestiaSignOutRecoveryTest {
         assertTrue(devices.readInstalled() is HestiaDeviceCredentialRead.Found)
     }
 
-    /** A record that changed since it was read is applied as it is now, so what was added is not lost. */
+    /** What was added to a record after it was read is not settled with it. */
     @Test
     fun onlyTheRecordThatWasAppliedIsSettled() = runTest {
         turnOnAt(Origin)
         assertTrue(devices.recordSignOut(Other, emptySet()))
         val read = checkNotNull(devices.owedSignOut())
         assertTrue(devices.recordSignOut(Other, setOf(alarmAccountKey(Origin, Actor))))
-        assertTrue(devices.applyLocalSignOut {
-            assertEquals(read.accounts + alarmAccountKey(Origin, Actor), it.accounts)
-            it.endOnThisPhone(away, alerts)
-        })
+        assertFalse(devices.settleLocalSignOut(read))
+        assertEquals(true, devices.owedSignOut()?.local)
+        assertTrue(devices.endOwedSignOut(away, alerts))
         assertEquals(AlarmEnrollment(), enrollment.read())
         assertNull(devices.owedSignOut())
-        assertTrue(devices.applyLocalSignOut { error("Nothing is owed") })
+    }
+
+    /** The record was read before the sign-in settled it, and the login is applied before the recovery goes on. */
+    @Test
+    fun aRecoveryThatReadTheRecordBeforeTheSignInClearsNothing() = runBlocking {
+        val queue = LinkedBlockingQueue<Runnable>()
+        val main = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                queue.add(block)
+            }
+        }
+        fun next() = checkNotNull(queue.poll(20, TimeUnit.SECONDS))
+        turnOnAt(Origin)
+        assertTrue(devices.recordSignOut(null, emptySet()))
+        val recovery = CoroutineScope(main).async { devices.endOwedSignOut(away, alerts) }
+        next().run()
+        // It has read the record by the time it is back for the main thread.
+        val resumed = next()
+        assertTrue(devices.endLocalSignOut())
+        HestiaSignIns.applied++
+        resumed.run()
+        while (!recovery.isCompleted) next().run()
+
+        assertFalse(recovery.await())
+        assertTrue(enrollment.read().reporting)
+        assertTrue(pushStore.enabled)
+        assertNull(devices.owedSignOut())
+    }
+
+    @Test
+    fun aSupersededSignInGivesBackWhatTheSignOutStillOwes() = runTest {
+        val account = alarmAccountKey(Origin, Actor)
+        assertTrue(devices.save(credential(Origin, "device-left")))
+        keys.locked = true
+        assertTrue(devices.recordSignOut(Other, setOf(account)))
+        val earlier = checkNotNull(devices.owedSignOut())
+        assertTrue(devices.endLocalSignOut())
+        keys.locked = false
+        // The token is queued for its revoke meanwhile, and is not owed again.
+        assertEquals(1, devices.readRevocations().credentials.size)
+        assertTrue(devices.reopenLocalSignOut(earlier))
+        assertEquals(earlier.copy(device = null), devices.owedSignOut())
+    }
+
+    @Test
+    fun anUnfinishedSignOutEndsOnlyTheAlertsOfWhoLeft() = runTest {
+        fun ends() = signOutEndsAlerts(sessions, devices, pushStore)
+        turnOnAt(Origin)
+        assertFalse(ends())
+        // Stored, with nothing recorded yet.
+        assertTrue(sessions.beginSignOut(HestiaSignOutDestination.Address, keep = Origin))
+        assertFalse(ends())
+        assertTrue(sessions.beginSignOut(HestiaSignOutDestination.Address, keep = Other))
+        assertTrue(ends())
+        // Only its login is left to settle, so the alerts are a later login's.
+        assertTrue(sessions.leaveOnlyLogin())
+        assertFalse(ends())
+
+        assertTrue(devices.recordSignOut(Origin, emptySet()))
+        assertFalse(ends())
+        assertTrue(devices.recordSignOut(null, emptySet()))
+        assertTrue(ends())
+        assertTrue(devices.endLocalSignOut())
+        assertFalse(ends())
+    }
+
+    /** A login that could not be saved is not mistaken for one that the Connect before it left. */
+    @Test
+    fun nothingOfAnUnsavedLoginIsRecordedForTheConnectBeforeIt() = runTest {
+        assertTrue(sessions.beginSignOut(HestiaSignOutDestination.Address, keep = Other))
+        assertTrue(sessions.leaveOnlyLogin())
+        assertTrue(devices.save(credential(Origin, "device-fresh")))
+        turnOnAt(Origin)
+        assertTrue(recover())
+        assertNull(devices.owedSignOut())
+        assertTrue(enrollment.read().reporting)
+        assertTrue(pushStore.enabled)
+        assertTrue(devices.readInstalled() is HestiaDeviceCredentialRead.Found)
     }
 
     @Test

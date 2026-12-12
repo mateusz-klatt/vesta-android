@@ -240,25 +240,31 @@ internal open class HestiaDeviceCredentialStore(
         readOwed()
     }
 
+    /** [owedSignOut] as it was last written, without waiting for an operation under way. */
+    fun peekOwedSignOut(): HestiaOwedSignOut? = readOwed()
+
     /**
-     * Has [end] clear the away intent and alerts that a sign-out owes now, if any, and settles that very record in
-     * the same step. A sign-in that got here first has left nothing to clear, so no recovery can act on what it read
-     * earlier. Blocks: call it on the main thread, where a login is applied too.
-     *
-     * The record stays while a locked token may still name an owner.
+     * The away intent and alerts that [applied] names are gone. A record that has changed since stays, for another
+     * run, and so does one whose locked token may still name an owner.
      */
-    fun applyLocalSignOut(end: (HestiaOwedSignOut) -> Unit): Boolean = locked(false, settle = false) {
-        val owed = readOwed()?.takeIf { it.local }
-        if (owed != null) {
-            end(owed)
-            if (owed.keep == null || owed.device == null) writeOwed(owed.copy(local = false))
-        }
+    suspend fun settleLocalSignOut(applied: HestiaOwedSignOut): Boolean = storageOperation(false, settle = false) {
+        if (readOwed() != applied) return@storageOperation false
+        if (applied.keep == null || applied.device == null) writeOwed(applied.copy(local = false))
         true
     }
 
-    /** Somebody has signed in: whatever is here from now on is theirs. Blocks, like [applyLocalSignOut]. */
-    fun endLocalSignOut(): Boolean = locked(false, settle = false) {
+    /** Somebody has signed in: whatever is here from now on is theirs. */
+    suspend fun endLocalSignOut(): Boolean = storageOperation(false, settle = false) {
         readOwed()?.let { writeOwed(it.copy(local = false)) }
+        true
+    }
+
+    /** Takes [endLocalSignOut] back, for a sign-in that was superseded after it. [earlier] is the record before it. */
+    suspend fun reopenLocalSignOut(earlier: HestiaOwedSignOut): Boolean = storageOperation(false, settle = false) {
+        val now = readOwed()
+        writeOwed(
+            earlier.copy(device = now?.device, accounts = earlier.accounts + now?.accounts.orEmpty()),
+        )
         true
     }
 

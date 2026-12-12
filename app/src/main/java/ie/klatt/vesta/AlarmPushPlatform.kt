@@ -173,6 +173,9 @@ internal interface AlarmPushHost {
 
     /** Returns once this process has ended the alerts of a sign-out that an earlier one left unfinished. */
     suspend fun awaitSignOutRecovery() = Unit
+
+    /** Whether a sign-out recorded on this phone, perhaps still unfinished, ends its alerts. Never waits. */
+    fun signOutEndsAlerts(): Boolean = false
 }
 
 /** FCM calls its service on a worker thread; the coordinator belongs to the main one. */
@@ -191,6 +194,8 @@ class VestaMessagingService : FirebaseMessagingService() {
         // This alert may be what started the process. FCM gives a worker thread, and time enough.
         (app as? AlarmPushHost)?.let { host ->
             runBlocking { withTimeoutOrNull(RecoveryTimeoutMillis) { host.awaitSignOutRecovery() } }
+            // It may have taken too long, or failed. A slow start alone never costs an alarm.
+            if (host.signOutEndsAlerts()) return
         }
         // Also checked on arrival, as the token deletion may finish before the main thread gets to it.
         if (SharedAlarmPushPreferences(app).invalidationPending) return
