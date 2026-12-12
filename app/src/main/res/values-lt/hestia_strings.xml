@@ -18,10 +18,10 @@
     <string name="hestia_device_total">Įrenginiai: %1$d</string>
     <string name="hestia_confirmed">Patvirtinti: %1$d</string>
     <string name="hestia_unknown">Nežinomi: %1$d</string>
-    <string name="hestia_signed_in_as">Prisijungta kaip %1$s</string>
-    <string name="hestia_auth_off">Šiame serveryje prisijungti nereikia.</string>
     <string name="hestia_invalid_address">Įveskite serverio HTTPS adresą, pavyzdžiui, https://hestia.example.</string>
     <string name="hestia_unauthorized">Nepavyko prisijungti prie „Hestia“ paskyros. Patikrinkite naudotojo vardą ir slaptažodį.</string>
+    <string name="hestia_session_ended">Jūsų sesija baigėsi. Prisijunkite iš naujo.</string>
+    <string name="hestia_back">Atgal</string>
     <string name="hestia_forbidden">„Hestia“ nesuteikė prieigos prie namų apžvalgos.</string>
     <string name="hestia_redirect">„Hestia“ peradresavo šią užklausą. Patikrinkite serverio adresą.</string>
     <string name="hestia_network_unavailable">Nepavyko pasiekti „Hestia“ per HTTPS. Patikrinkite adresą ir tinklo ryšį.</string>

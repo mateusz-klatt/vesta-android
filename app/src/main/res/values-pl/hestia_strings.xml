@@ -8,7 +8,7 @@
     <string name="hestia_username">Nazwa użytkownika</string>
     <string name="hestia_password">Hasło</string>
     <string name="hestia_sign_in">Zaloguj się</string>
-    <string name="hestia_sign_out">Wyloguj się</string>
+    <string name="hestia_sign_out">Wyloguj</string>
     <string name="hestia_disconnect">Rozłącz</string>
     <string name="hestia_connecting">Łączenie z Hestią…</string>
     <string name="hestia_local_network">Zezwól na dostęp do sieci lokalnej</string>
@@ -18,10 +18,10 @@
     <string name="hestia_device_total">Urządzenia: %1$d</string>
     <string name="hestia_confirmed">Potwierdzone: %1$d</string>
     <string name="hestia_unknown">Nieznane: %1$d</string>
-    <string name="hestia_signed_in_as">Zalogowano jako %1$s</string>
-    <string name="hestia_auth_off">Ten serwer nie wymaga logowania.</string>
     <string name="hestia_invalid_address">Podaj adres HTTPS serwera, np. https://hestia.example.</string>
     <string name="hestia_unauthorized">Logowanie do Hestii się nie powiodło. Sprawdź nazwę użytkownika i hasło.</string>
+    <string name="hestia_session_ended">Twoja sesja wygasła. Zaloguj się ponownie.</string>
+    <string name="hestia_back">Wstecz</string>
     <string name="hestia_forbidden">Hestia odmówiła dostępu do stanu domu.</string>
     <string name="hestia_redirect">Hestia przekierowała żądanie. Sprawdź adres serwera.</string>
     <string name="hestia_network_unavailable">Nie udało się połączyć z Hestią przez HTTPS. Sprawdź adres i połączenie z siecią.</string>

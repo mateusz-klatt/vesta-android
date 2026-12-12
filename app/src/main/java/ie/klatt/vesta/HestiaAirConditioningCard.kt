@@ -7,10 +7,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -62,12 +62,13 @@ internal fun HestiaAirConditioningCard(
     val setCommand = airConditioning.set(mode, temperature)
     val offCommand = airConditioning.turnOff()
 
-    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+    Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(painterResource(R.drawable.ic_air_conditioning), contentDescription = null)
                 Text(
                     title,
                     modifier = Modifier.weight(1f).semantics { heading() },
@@ -103,6 +104,7 @@ internal fun HestiaAirConditioningCard(
                         },
                         shape = SegmentedButtonDefaults.itemShape(index, modes.size),
                         enabled = enabled,
+                        icon = {},
                         label = { Text(airConditioningModeLabel(option), maxLines = 1) },
                     )
                 }
@@ -127,6 +129,7 @@ internal fun HestiaAirConditioningCard(
                             onClick = { selectedTemperature = option },
                             shape = SegmentedButtonDefaults.itemShape(index, temperatures.size),
                             enabled = enabled,
+                            icon = {},
                             label = { Text(formatTemperature(option.toDouble(), scale, locale), maxLines = 1) },
                         )
                     }
@@ -154,7 +157,7 @@ internal fun HestiaAirConditioningCard(
                 Button(onClick = { setCommand?.let(onCommand) }, enabled = enabled && setCommand != null) {
                     Text(stringResource(R.string.hestia_scene_blinds_set))
                 }
-                OutlinedButton(onClick = { offCommand?.let(onCommand) }, enabled = enabled && offCommand != null) {
+                FilledTonalButton(onClick = { offCommand?.let(onCommand) }, enabled = enabled && offCommand != null) {
                     Text(stringResource(R.string.hestia_scene_lights_off))
                 }
             }

@@ -18,10 +18,10 @@
     <string name="hestia_device_total">อุปกรณ์: %1$d</string>
     <string name="hestia_confirmed">ยืนยันแล้ว: %1$d</string>
     <string name="hestia_unknown">ไม่ทราบ: %1$d</string>
-    <string name="hestia_signed_in_as">ลงชื่อเข้าใช้ในชื่อ %1$s แล้ว</string>
-    <string name="hestia_auth_off">เซิร์ฟเวอร์นี้ไม่ต้องลงชื่อเข้าใช้</string>
     <string name="hestia_invalid_address">ป้อนที่อยู่ HTTPS ของเซิร์ฟเวอร์ เช่น https://hestia.example</string>
     <string name="hestia_unauthorized">ลงชื่อเข้าใช้ Hestia ไม่สำเร็จ โปรดตรวจสอบชื่อผู้ใช้และรหัสผ่าน</string>
+    <string name="hestia_session_ended">เซสชันของคุณสิ้นสุดแล้ว โปรดลงชื่อเข้าใช้อีกครั้ง</string>
+    <string name="hestia_back">ย้อนกลับ</string>
     <string name="hestia_forbidden">Hestia ปฏิเสธการเข้าถึงภาพรวมบ้าน</string>
     <string name="hestia_redirect">Hestia เปลี่ยนเส้นทางคำขอนี้ โปรดตรวจสอบที่อยู่เซิร์ฟเวอร์</string>
     <string name="hestia_network_unavailable">ติดต่อ Hestia ผ่าน HTTPS ไม่ได้ โปรดตรวจสอบที่อยู่และการเชื่อมต่อเครือข่าย</string>

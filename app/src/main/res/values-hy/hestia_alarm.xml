@@ -4,7 +4,7 @@
     <string name="hestia_alarm_report_away">Հաղորդել, երբ բացակայում եմ</string>
     <string name="hestia_alarm_report_summary">Այս հեռախոսը հաղորդում է միայն՝ տանը եք, թե բացակայում եք։ Տան տեղադրությունը մնում է այս սարքում։</string>
     <string name="hestia_alarm_set_home">Տունը սահմանել այստեղ</string>
-    <string name="hestia_alarm_home_saved">Տունը պահված է այս հեռախոսում</string>
+    <string name="hestia_alarm_home_saved">Տունը սահմանված է</string>
     <string name="hestia_alarm_fine_rationale">Vesta-ն օգտագործում է ձեր տեղադրությունը՝ հասկանալու, թե երբ եք դուրս գալիս տնից և երբ վերադառնում։ Կոորդինատները մնում են այս հեռախոսում։</string>
     <string name="hestia_alarm_background_rationale">Թույլատրեք տեղադրությունը միշտ, որպեսզի Vesta-ն թարմացնի տանը կամ բացակա վիճակը նաև փակ հավելվածի դեպքում։ Android-ը սա հարցնում է առանձին։ Ձեր կոորդինատները չեն ուղարկվում։</string>
     <string name="hestia_alarm_continue">Շարունակել</string>

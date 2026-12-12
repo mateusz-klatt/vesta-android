@@ -18,10 +18,10 @@
     <string name="hestia_device_total">Perangkat: %1$d</string>
     <string name="hestia_confirmed">Terkonfirmasi: %1$d</string>
     <string name="hestia_unknown">Tidak dikenal: %1$d</string>
-    <string name="hestia_signed_in_as">Masuk sebagai %1$s</string>
-    <string name="hestia_auth_off">Server ini tidak mengharuskan Anda masuk.</string>
     <string name="hestia_invalid_address">Masukkan alamat HTTPS server, misalnya https://hestia.example.</string>
     <string name="hestia_unauthorized">Gagal masuk ke Hestia. Periksa nama pengguna dan kata sandi Anda.</string>
+    <string name="hestia_session_ended">Sesi Anda telah berakhir. Masuk lagi.</string>
+    <string name="hestia_back">Kembali</string>
     <string name="hestia_forbidden">Hestia menolak akses ke ringkasan rumah.</string>
     <string name="hestia_redirect">Hestia mengalihkan permintaan ini. Periksa alamat server.</string>
     <string name="hestia_network_unavailable">Tidak dapat menghubungi Hestia melalui HTTPS. Periksa alamat dan sambungan jaringan.</string>

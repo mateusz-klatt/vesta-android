@@ -3,7 +3,6 @@ package ie.klatt.vesta
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -48,8 +48,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import java.text.NumberFormat
-import java.util.Currency
 import kotlinx.coroutines.flow.first
 
 internal sealed interface HestiaReceiptInboxContent {
@@ -611,18 +609,7 @@ private fun HestiaReceiptInboxSummary.localizedTotal(): String? {
     val currencyCode = currency ?: return amount
     val decimal = amount.toBigDecimalOrNull() ?: return amountWithCurrency(amount, currencyCode)
     val locale = LocalLocale.current.platformLocale
-    return try {
-        val unit = Currency.getInstance(currencyCode)
-        val format = NumberFormat.getCurrencyInstance(locale)
-        format.currency = unit
-        if (unit.defaultFractionDigits >= 0) {
-            format.maximumFractionDigits = unit.defaultFractionDigits
-            format.minimumFractionDigits = unit.defaultFractionDigits
-        }
-        format.format(decimal)
-    } catch (_: IllegalArgumentException) {
-        amountWithCurrency(amount, currencyCode)
-    }
+    return hestiaMoneyFormat(locale, currencyCode)?.invoke(decimal) ?: amountWithCurrency(amount, currencyCode)
 }
 
 private fun amountWithCurrency(amount: String?, currency: String?): String =

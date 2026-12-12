@@ -18,10 +18,10 @@
     <string name="hestia_device_total">Laitteet: %1$d</string>
     <string name="hestia_confirmed">Vahvistetut: %1$d</string>
     <string name="hestia_unknown">Tuntemattomat: %1$d</string>
-    <string name="hestia_signed_in_as">Kirjautunut käyttäjänä %1$s</string>
-    <string name="hestia_auth_off">Tämä palvelin ei vaadi kirjautumista.</string>
     <string name="hestia_invalid_address">Anna palvelimen HTTPS-osoite, esimerkiksi https://hestia.example.</string>
     <string name="hestia_unauthorized">Hestiaan kirjautuminen epäonnistui. Tarkista käyttäjänimesi ja salasanasi.</string>
+    <string name="hestia_session_ended">Istuntosi päättyi. Kirjaudu uudelleen sisään.</string>
+    <string name="hestia_back">Takaisin</string>
     <string name="hestia_forbidden">Hestia esti pääsyn kodin yleiskatsaukseen.</string>
     <string name="hestia_redirect">Hestia ohjasi tämän pyynnön uudelleen. Tarkista palvelimen osoite.</string>
     <string name="hestia_network_unavailable">Hestiaan ei saatu yhteyttä HTTPS:n kautta. Tarkista osoite ja verkkoyhteys.</string>

@@ -4,7 +4,7 @@
     <string name="hestia_alarm_report_away">Ilmoita, kun olen poissa</string>
     <string name="hestia_alarm_report_summary">Tämä puhelin ilmoittaa vain, oletko kotona vai poissa. Kodin sijainti pysyy tässä laitteessa.</string>
     <string name="hestia_alarm_set_home">Aseta koti tähän</string>
-    <string name="hestia_alarm_home_saved">Koti on tallennettu tähän puhelimeen</string>
+    <string name="hestia_alarm_home_saved">Koti on asetettu</string>
     <string name="hestia_alarm_fine_rationale">Vesta käyttää sijaintiasi huomatakseen, milloin lähdet kotoa ja milloin palaat. Koordinaatit pysyvät tässä puhelimessa.</string>
     <string name="hestia_alarm_background_rationale">Salli sijainti koko ajan, jotta Vesta voi päivittää kotona tai poissa myös sovelluksen ollessa suljettuna. Android kysyy tätä erikseen. Koordinaatteja ei lähetetä.</string>
     <string name="hestia_alarm_continue">Jatka</string>

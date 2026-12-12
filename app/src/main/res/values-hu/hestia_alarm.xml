@@ -4,7 +4,7 @@
     <string name="hestia_alarm_report_away">Jelzés, amikor távol vagyok</string>
     <string name="hestia_alarm_report_summary">Ez a telefon csak azt jelzi, hogy otthon vagy, vagy távol. Az otthon helye ezen az eszközön marad.</string>
     <string name="hestia_alarm_set_home">Otthon beállítása itt</string>
-    <string name="hestia_alarm_home_saved">Az otthon elmentve ezen a telefonon</string>
+    <string name="hestia_alarm_home_saved">Otthon beállítva</string>
     <string name="hestia_alarm_fine_rationale">A Vesta a helyzeted alapján veszi észre, amikor elmész otthonról, és amikor visszatérsz. A koordináták ezen a telefonon maradnak.</string>
     <string name="hestia_alarm_background_rationale">Engedélyezd a helyzetet mindig, hogy a Vesta zárt alkalmazás mellett is frissíthesse, otthon vagy-e vagy távol. Az Android ezt külön kéri. A koordináták nem kerülnek elküldésre.</string>
     <string name="hestia_alarm_continue">Tovább</string>

@@ -18,10 +18,10 @@
     <string name="hestia_device_total">设备：%1$d</string>
     <string name="hestia_confirmed">已确认：%1$d</string>
     <string name="hestia_unknown">未知：%1$d</string>
-    <string name="hestia_signed_in_as">已登录为 %1$s</string>
-    <string name="hestia_auth_off">此服务器无需登录。</string>
     <string name="hestia_invalid_address">请输入服务器的 HTTPS 地址，例如 https://hestia.example。</string>
     <string name="hestia_unauthorized">无法登录 Hestia。请检查用户名和密码。</string>
+    <string name="hestia_session_ended">会话已结束，请重新登录。</string>
+    <string name="hestia_back">返回</string>
     <string name="hestia_forbidden">Hestia 拒绝访问家庭概览。</string>
     <string name="hestia_redirect">Hestia 重定向了此请求。请检查服务器地址。</string>
     <string name="hestia_network_unavailable">无法通过 HTTPS 访问 Hestia。请检查地址和网络连接。</string>

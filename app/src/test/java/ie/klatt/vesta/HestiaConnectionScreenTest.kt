@@ -130,7 +130,10 @@ class HestiaConnectionScreenTest {
         field(R.string.hestia_password).performTextInput("fake-correct-password")
         node(R.string.hestia_sign_in).performClick()
 
-        node(R.string.hestia_signed_in_as, "viewer").assertIsDisplayed()
+        node(R.string.hestia_summary).assertIsDisplayed()
+        // As on iOS, Home names neither the server nor the account; Settings shows the server.
+        compose.onNodeWithText(Server, substring = true).assertDoesNotExist()
+        compose.onNodeWithText("viewer", substring = true).assertDoesNotExist()
         node(R.string.hestia_device_total, 3).assertIsDisplayed()
         node(R.string.hestia_confirmed, 2).assertIsDisplayed()
         node(R.string.hestia_unknown, 1).assertIsDisplayed()
@@ -164,7 +167,6 @@ class HestiaConnectionScreenTest {
 
         enterServer()
         node(R.string.hestia_connect).performClick()
-        node(R.string.hestia_auth_off).assertIsDisplayed()
         node(R.string.hestia_device_total, 1).assertIsDisplayed()
         node(R.string.hestia_mode, "home").assertIsDisplayed()
         action(R.string.display_settings_title).performClick()
@@ -221,7 +223,6 @@ class HestiaConnectionScreenTest {
         field(R.string.hestia_username).performTextInput("viewer")
         field(R.string.hestia_password).performTextInput("fake-password")
         node(R.string.hestia_sign_in).performClick()
-        node(R.string.hestia_signed_in_as, "viewer").assertIsDisplayed()
         node(R.string.hestia_no_room_access).assertIsDisplayed()
         node(R.string.hestia_summary).assertDoesNotExist()
         compose.runOnIdle { assertEquals(0, streamsOpened) }
@@ -281,7 +282,7 @@ class HestiaConnectionScreenTest {
         enterServer()
         node(R.string.hestia_connect).performClick()
         node(R.string.hestia_scene_whole_home).assertDoesNotExist()
-        compose.onAllNodesWithText(string(R.string.hestia_rooms)).assertCountEquals(2)
+        compose.onAllNodesWithText(string(R.string.hestia_rooms)).assertCountEquals(1)
         node(R.string.hestia_no_room).assertIsDisplayed()
         node(R.string.hestia_node, "7").assertIsDisplayed()
         compose.onNodeWithText("Study").assertIsDisplayed()
@@ -324,8 +325,8 @@ class HestiaConnectionScreenTest {
         node(R.string.hestia_refresh_home).performClick()
 
         val error = node(R.string.hestia_network_unavailable).assertIsDisplayed()
-        val address = compose.onNodeWithText(Server).assertIsDisplayed()
-        assertTrue(error.getBoundsInRoot().bottom <= address.getBoundsInRoot().top)
+        val overview = node(R.string.hestia_summary).assertIsDisplayed()
+        assertTrue(error.getBoundsInRoot().bottom <= overview.getBoundsInRoot().top)
         compose.onNodeWithText("Desk light").assertIsDisplayed()
         node(R.string.hestia_device_total, 1).assertIsDisplayed()
         action(R.string.hestia_calendar_open).assertIsDisplayed()

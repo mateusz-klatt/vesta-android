@@ -4,7 +4,7 @@
     <string name="hestia_alarm_report_away">जब मैं दूर हूँ तब बताएँ</string>
     <string name="hestia_alarm_report_summary">यह फ़ोन केवल यह बताता है कि आप घर पर हैं या दूर। घर का स्थान इसी डिवाइस पर रहता है।</string>
     <string name="hestia_alarm_set_home">घर यहाँ सेट करें</string>
-    <string name="hestia_alarm_home_saved">घर इस फ़ोन पर सहेजा गया है</string>
+    <string name="hestia_alarm_home_saved">घर सेट है</string>
     <string name="hestia_alarm_fine_rationale">Vesta आपके स्थान का उपयोग यह जानने के लिए करता है कि आप घर से कब निकलते हैं और कब लौटते हैं। निर्देशांक इसी फ़ोन पर रहते हैं।</string>
     <string name="hestia_alarm_background_rationale">स्थान को हर समय अनुमति दें ताकि ऐप बंद होने पर भी Vesta घर या दूर अपडेट कर सके। Android यह अलग से पूछता है। आपके निर्देशांक नहीं भेजे जाते।</string>
     <string name="hestia_alarm_continue">जारी रखें</string>

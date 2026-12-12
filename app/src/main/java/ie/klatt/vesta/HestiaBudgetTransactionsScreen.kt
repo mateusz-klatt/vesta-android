@@ -40,7 +40,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import java.math.BigDecimal
 import java.text.NumberFormat
-import java.util.Currency
 import java.util.Locale
 
 /** Monthly Budget's inline transactions card. The category route below shares its rows and paging. */
@@ -80,9 +79,7 @@ internal fun HestiaBudgetTransactionsScreen(
                 else category.name ?: stringResource(R.string.hestia_budget_uncategorised)
                 Text(title)
             },
-            actions = {
-                TextButton(onClick = onClose) { Text(stringResource(R.string.display_settings_done)) }
-            },
+            navigationIcon = { HestiaBackButton(onClose) },
         )
     }) { insets ->
         PullToRefreshBox(
@@ -235,14 +232,5 @@ private fun BudgetTransactionReceiptChip(receipt: HestiaBudgetTransactionReceipt
     }
 }
 
-internal fun formatHestiaTransactionMoney(amount: BigDecimal, code: String, locale: Locale): String = try {
-    val currency = Currency.getInstance(code)
-    val digits = currency.defaultFractionDigits
-    if (digits < 0) "$amount $code" else NumberFormat.getCurrencyInstance(locale).apply {
-        this.currency = currency
-        maximumFractionDigits = digits
-        minimumFractionDigits = digits
-    }.format(amount)
-} catch (_: IllegalArgumentException) {
-    "${amount.toPlainString()} $code"
-}
+internal fun formatHestiaTransactionMoney(amount: BigDecimal, code: String, locale: Locale): String =
+    hestiaMoneyFormat(locale, code)?.invoke(amount) ?: "${amount.toPlainString()} $code"

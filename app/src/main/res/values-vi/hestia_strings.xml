@@ -18,10 +18,10 @@
     <string name="hestia_device_total">Thiết bị: %1$d</string>
     <string name="hestia_confirmed">Đã xác nhận: %1$d</string>
     <string name="hestia_unknown">Chưa xác định: %1$d</string>
-    <string name="hestia_signed_in_as">Đã đăng nhập với tên %1$s</string>
-    <string name="hestia_auth_off">Máy chủ này không yêu cầu đăng nhập.</string>
     <string name="hestia_invalid_address">Nhập địa chỉ HTTPS của máy chủ, ví dụ https://hestia.example.</string>
     <string name="hestia_unauthorized">Không thể đăng nhập vào Hestia. Hãy kiểm tra tên người dùng và mật khẩu.</string>
+    <string name="hestia_session_ended">Phiên của bạn đã kết thúc. Hãy đăng nhập lại.</string>
+    <string name="hestia_back">Quay lại</string>
     <string name="hestia_forbidden">Hestia đã từ chối quyền truy cập vào phần tổng quan ngôi nhà.</string>
     <string name="hestia_redirect">Hestia đã chuyển hướng yêu cầu này. Hãy kiểm tra địa chỉ máy chủ.</string>
     <string name="hestia_network_unavailable">Không thể kết nối với Hestia qua HTTPS. Hãy kiểm tra địa chỉ và kết nối mạng.</string>

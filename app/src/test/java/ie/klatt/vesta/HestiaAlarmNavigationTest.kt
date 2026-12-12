@@ -385,7 +385,7 @@ class HestiaAlarmNavigationTest {
             assertFalse(presence.ui.value.reporting)
             assertTrue(presence.reportingIntent)
         }
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
         awaitText("Mode")
     }
 
@@ -402,12 +402,12 @@ class HestiaAlarmNavigationTest {
         awaitText("Couldn’t load presence devices. Try again.")
         compose.onNodeWithText("Try again").performClick()
         awaitText("No devices report presence yet.")
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
         awaitText("Mode")
         compose.onNodeWithText("Presence devices").performClick()
         awaitText("Your server doesn’t support this yet.")
         compose.onNodeWithText("Try again").assertDoesNotExist()
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
         awaitText("The alarm is not armed")
     }
 

@@ -18,10 +18,10 @@
     <string name="hestia_device_total">डिवाइस: %1$d</string>
     <string name="hestia_confirmed">पुष्टि किए गए: %1$d</string>
     <string name="hestia_unknown">अज्ञात: %1$d</string>
-    <string name="hestia_signed_in_as">%1$s के रूप में साइन इन हैं</string>
-    <string name="hestia_auth_off">इस सर्वर पर साइन इन करना ज़रूरी नहीं है।</string>
     <string name="hestia_invalid_address">सर्वर का HTTPS पता डालें, जैसे https://hestia.example।</string>
     <string name="hestia_unauthorized">Hestia में साइन इन नहीं हो सका। अपना यूज़रनेम और पासवर्ड जाँचें।</string>
+    <string name="hestia_session_ended">आपका सत्र समाप्त हो गया। फिर से साइन इन करें।</string>
+    <string name="hestia_back">वापस जाएँ</string>
     <string name="hestia_forbidden">Hestia ने घर की जानकारी देखने की अनुमति नहीं दी।</string>
     <string name="hestia_redirect">Hestia ने इस अनुरोध को किसी दूसरे पते पर भेजा। सर्वर का पता जाँचें।</string>
     <string name="hestia_network_unavailable">HTTPS के ज़रिए Hestia से संपर्क नहीं हो सका। पता और नेटवर्क कनेक्शन जाँचें।</string>

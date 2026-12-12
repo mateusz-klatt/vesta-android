@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlin.math.ceil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -22,7 +23,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.math.ceil
 
 internal sealed interface HestiaConnectionPage {
     data object Address : HestiaConnectionPage
@@ -343,7 +343,7 @@ internal class HestiaConnectionViewModel(
         requireCurrent(revision)
         forgetInstallation(saved, revoke = !rejected)
         requireCurrent(revision)
-        return Outcome(HestiaConnectionPage.SignIn(saved.origin))
+        return Outcome(HestiaConnectionPage.SignIn(saved.origin), message = R.string.hestia_session_ended.takeIf { rejected })
     }
 
     private fun retryableRestore(@StringRes message: Int? = null): Outcome =
@@ -1223,7 +1223,12 @@ internal class HestiaConnectionViewModel(
         state.value = HestiaConnectionUi(
             address = origin.address,
             page = HestiaConnectionPage.SignIn(origin),
-            message = failure.messageResource(),
+            message = when {
+                failure.kind != HestiaFailureKind.Unauthorized -> failure.messageResource()
+                // Nobody typed a password here: Hestia ended this session, or now asks for a sign-in.
+                previous != null -> R.string.hestia_session_ended
+                else -> R.string.hestia_pairing_sign_in_required
+            },
         )
         if (previous != null) requests.launch { forgetInstallation(previous) }
     }

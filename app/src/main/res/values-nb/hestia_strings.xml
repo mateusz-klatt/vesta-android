@@ -18,10 +18,10 @@
     <string name="hestia_device_total">Enheter: %1$d</string>
     <string name="hestia_confirmed">Bekreftet: %1$d</string>
     <string name="hestia_unknown">Ukjent: %1$d</string>
-    <string name="hestia_signed_in_as">Logget inn som %1$s</string>
-    <string name="hestia_auth_off">Denne serveren krever ikke innlogging.</string>
     <string name="hestia_invalid_address">Skriv inn serverens HTTPS-adresse, for eksempel https://hestia.example.</string>
     <string name="hestia_unauthorized">Kunne ikke logge deg inn på Hestia. Sjekk brukernavn og passord.</string>
+    <string name="hestia_session_ended">Økten din er avsluttet. Logg inn på nytt.</string>
+    <string name="hestia_back">Tilbake</string>
     <string name="hestia_forbidden">Hestia nektet tilgang til oversikten over hjemmet.</string>
     <string name="hestia_redirect">Hestia omdirigerte denne forespørselen. Sjekk serveradressen.</string>
     <string name="hestia_network_unavailable">Kunne ikke nå Hestia over HTTPS. Sjekk adressen og nettverkstilkoblingen.</string>

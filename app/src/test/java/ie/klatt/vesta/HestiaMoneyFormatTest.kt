@@ -1,0 +1,41 @@
+package ie.klatt.vesta
+
+import java.math.BigDecimal
+import java.util.Locale
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [37])
+class HestiaMoneyFormatTest {
+    private fun format(locale: Locale, code: String, amount: String) =
+        hestiaMoneyFormat(locale, code)?.invoke(BigDecimal(amount))?.replace(' ', ' ')
+
+    @Test
+    fun aCurrencyCodeIsSeparatedFromTheDigits() {
+        assertEquals("PLN 49.99", format(Locale.US, "PLN", "49.99"))
+        assertEquals("$49.99", format(Locale.US, "USD", "49.99"))
+        assertEquals("49,99 zł", format(Locale.forLanguageTag("pl"), "PLN", "49.99"))
+    }
+
+    @Test
+    fun theCurrencyDecidesTheFractionDigits() {
+        assertEquals("¥50", format(Locale.US, "JPY", "50"))
+        assertEquals("12.5 XXX", format(Locale.US, "XXX", "12.5"))
+    }
+
+    @Test
+    fun anUnknownCodeHasNoFormat() {
+        assertNull(hestiaMoneyFormat(Locale.US, "ZZZ"))
+    }
+
+    @Test
+    fun amountsUseTransactionCurrencyAndKeepUnknownCurrencyCodes() {
+        assertEquals("¥25", formatHestiaTransactionMoney(BigDecimal("25"), "JPY", Locale.US))
+        assertEquals("4.50 XQQ", formatHestiaTransactionMoney(BigDecimal("4.50"), "XQQ", Locale.US))
+    }
+}

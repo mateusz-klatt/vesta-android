@@ -4,7 +4,7 @@
     <string name="hestia_alarm_report_away">Melden, wenn ich unterwegs bin</string>
     <string name="hestia_alarm_report_summary">Dieses Telefon meldet nur, ob du zu Hause oder unterwegs bist. Der Standort deines Zuhauses bleibt auf diesem Gerät.</string>
     <string name="hestia_alarm_set_home">Zuhause hier festlegen</string>
-    <string name="hestia_alarm_home_saved">Zuhause ist auf diesem Telefon gespeichert</string>
+    <string name="hestia_alarm_home_saved">Zuhause ist festgelegt</string>
     <string name="hestia_alarm_fine_rationale">Vesta nutzt deinen Standort, um zu erkennen, wann du das Zuhause verlässt und wann du zurückkommst. Die Koordinaten bleiben auf diesem Telefon.</string>
     <string name="hestia_alarm_background_rationale">Erlaube den Standort dauerhaft, damit Vesta zu Hause oder unterwegs auch bei geschlossener App aktualisieren kann. Android fragt das getrennt ab. Deine Koordinaten werden nicht gesendet.</string>
     <string name="hestia_alarm_continue">Weiter</string>

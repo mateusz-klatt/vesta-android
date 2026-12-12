@@ -18,10 +18,10 @@
     <string name="hestia_device_total">裝置：%1$d</string>
     <string name="hestia_confirmed">已確認：%1$d</string>
     <string name="hestia_unknown">未知：%1$d</string>
-    <string name="hestia_signed_in_as">已登入為 %1$s</string>
-    <string name="hestia_auth_off">此伺服器不需要登入。</string>
     <string name="hestia_invalid_address">請輸入伺服器的 HTTPS 位址，例如 https://hestia.example。</string>
     <string name="hestia_unauthorized">無法登入 Hestia。請檢查使用者名稱和密碼。</string>
+    <string name="hestia_session_ended">工作階段已結束，請重新登入。</string>
+    <string name="hestia_back">返回</string>
     <string name="hestia_forbidden">Hestia 拒絕存取住家概覽。</string>
     <string name="hestia_redirect">Hestia 將此請求重新導向。請檢查伺服器位址。</string>
     <string name="hestia_network_unavailable">無法透過 HTTPS 存取 Hestia。請檢查位址和網路連線。</string>

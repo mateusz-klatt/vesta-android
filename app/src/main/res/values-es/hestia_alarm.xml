@@ -4,7 +4,7 @@
     <string name="hestia_alarm_report_away">Avisar cuando no estoy</string>
     <string name="hestia_alarm_report_summary">Este teléfono solo indica si estás en casa o fuera. La ubicación de tu casa permanece en este dispositivo.</string>
     <string name="hestia_alarm_set_home">Fijar la casa aquí</string>
-    <string name="hestia_alarm_home_saved">La casa está guardada en este teléfono</string>
+    <string name="hestia_alarm_home_saved">Casa fijada</string>
     <string name="hestia_alarm_fine_rationale">Vesta usa tu ubicación para notar cuándo sales de casa y cuándo vuelves. Las coordenadas permanecen en este teléfono.</string>
     <string name="hestia_alarm_background_rationale">Permite la ubicación todo el tiempo para que Vesta actualice si estás en casa o fuera con la app cerrada. Android lo pide por separado. Tus coordenadas no se envían.</string>
     <string name="hestia_alarm_continue">Continuar</string>

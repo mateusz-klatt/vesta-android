@@ -88,6 +88,25 @@ class HestiaBudgetScreenTest {
     }
 
     @Test
+    fun doneIsAtTheStartAndACategoryOpensFromItsRow() {
+        val food = HestiaBudgetCategory(categoryId = "sample-food", name = "Sample food", netSpending = BigDecimal("75"))
+        val opened = mutableListOf<HestiaBudgetCategory>()
+        compose.setContent {
+            MaterialTheme {
+                HestiaBudgetScreen(
+                    HestiaBudgetUi(HestiaBudgetContent.Loaded(sampleBudget().copy(categories = listOf(food)))),
+                    {}, {}, {}, {}, {}, onCategory = { opened += it },
+                )
+            }
+        }
+        val done = compose.onNodeWithText("Done").fetchSemanticsNode().boundsInRoot
+        val title = compose.onNodeWithText("Budget").fetchSemanticsNode().boundsInRoot
+        assertTrue(done.right <= title.left)
+        compose.onNodeWithText("Sample food").performClick()
+        compose.runOnIdle { assertEquals(listOf(food), opened) }
+    }
+
+    @Test
     fun delegatedReadOnlyBudgetShowsTheSharedBannerAndNoOwnerIdentity() {
         compose.setContent {
             MaterialTheme {

@@ -4,9 +4,9 @@ import android.icu.text.DateFormat
 import android.icu.util.TimeZone
 import android.icu.util.ULocale
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.clickable
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +25,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -62,7 +61,6 @@ import java.math.RoundingMode
 import java.text.NumberFormat
 import java.time.YearMonth
 import java.time.ZoneId
-import java.util.Currency
 import java.util.Date
 import java.util.Locale
 
@@ -117,7 +115,7 @@ internal fun HestiaBudgetScreen(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.hestia_budget_title)) },
-                actions = {
+                navigationIcon = {
                     TextButton(onClick = onClose) { Text(stringResource(R.string.display_settings_done)) }
                 },
             )
@@ -354,8 +352,7 @@ private fun BudgetCategoryCard(
         if (categories.isEmpty()) {
             Text(stringResource(R.string.hestia_budget_no_categories), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        categories.forEachIndexed { index, category ->
-            if (index > 0) HorizontalDivider()
+        categories.forEach { category ->
             val onClick = onCategory?.takeUnless { category.isOneOff }?.let { { it(category) } }
             BudgetCategoryRow(category, formats, onClick)
         }
@@ -373,7 +370,12 @@ private fun BudgetCategoryRow(category: HestiaBudgetCategory, formats: BudgetFor
             category.colorHue?.let { hue ->
                 Box(Modifier.size(8.dp).background(Color.hsv(hue.toFloat(), 0.65f, 0.85f), CircleShape))
             }
-            Text(category.name ?: stringResource(R.string.hestia_budget_uncategorised), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                category.name ?: stringResource(R.string.hestia_budget_uncategorised),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            if (onClick != null) HestiaChevron()
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -603,16 +605,7 @@ private class BudgetFormats(locale: Locale, private val code: String) {
     val wholeNumber: NumberFormat = NumberFormat.getIntegerInstance(locale)
     val percent: NumberFormat = NumberFormat.getPercentInstance(locale)
     val dateTime: DateFormat = DateFormat.getInstanceForSkeleton("yMMMdjm", locale)
-    private val money = runCatching { Currency.getInstance(code) }.getOrNull()?.let { currency ->
-        NumberFormat.getCurrencyInstance(locale).apply {
-            this.currency = currency
-            val digits = currency.defaultFractionDigits
-            if (digits >= 0) {
-                minimumFractionDigits = digits
-                maximumFractionDigits = digits
-            }
-        }
-    }
+    private val money = hestiaMoneyFormat(locale, code)
 
-    fun amount(value: BigDecimal): String = money?.format(value) ?: "${value.toPlainString()} $code"
+    fun amount(value: BigDecimal): String = money?.invoke(value) ?: "${value.toPlainString()} $code"
 }

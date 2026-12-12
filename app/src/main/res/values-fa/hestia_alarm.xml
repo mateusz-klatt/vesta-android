@@ -4,7 +4,7 @@
     <string name="hestia_alarm_report_away">وقتی نیستم گزارش بده</string>
     <string name="hestia_alarm_report_summary">این تلفن فقط می‌گوید در خانه هستید یا بیرون. مکان خانه روی همین دستگاه می‌ماند.</string>
     <string name="hestia_alarm_set_home">خانه را اینجا تنظیم کن</string>
-    <string name="hestia_alarm_home_saved">خانه روی این تلفن ذخیره شد</string>
+    <string name="hestia_alarm_home_saved">خانه تنظیم شده است</string>
     <string name="hestia_alarm_fine_rationale">Vesta از مکان شما استفاده می‌کند تا بفهمد کی از خانه می‌روید و کی برمی‌گردید. مختصات روی همین تلفن می‌ماند.</string>
     <string name="hestia_alarm_background_rationale">مکان را همیشه مجاز کنید تا Vesta حتی با بسته بودن برنامه خانه یا بیرون را به‌روز کند. اندروید این را جدا می‌پرسد. مختصات فرستاده نمی‌شود.</string>
     <string name="hestia_alarm_continue">ادامه</string>

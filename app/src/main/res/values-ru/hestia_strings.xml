@@ -18,10 +18,10 @@
     <string name="hestia_device_total">Устройств: %1$d</string>
     <string name="hestia_confirmed">Подтверждённых: %1$d</string>
     <string name="hestia_unknown">Неизвестных: %1$d</string>
-    <string name="hestia_signed_in_as">Вы вошли как %1$s</string>
-    <string name="hestia_auth_off">На этом сервере не требуется вход в аккаунт.</string>
     <string name="hestia_invalid_address">Введите HTTPS-адрес сервера, например https://hestia.example.</string>
     <string name="hestia_unauthorized">Не удалось войти в Hestia. Проверьте имя пользователя и пароль.</string>
+    <string name="hestia_session_ended">Ваш сеанс завершён. Войдите снова.</string>
+    <string name="hestia_back">Назад</string>
     <string name="hestia_forbidden">Hestia отказала в доступе к обзору дома.</string>
     <string name="hestia_redirect">Hestia перенаправила этот запрос. Проверьте адрес сервера.</string>
     <string name="hestia_network_unavailable">Не удалось связаться с Hestia по HTTPS. Проверьте адрес и подключение к сети.</string>

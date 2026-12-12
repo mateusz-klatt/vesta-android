@@ -18,10 +18,10 @@
     <string name="hestia_device_total">Dispositivos: %1$d</string>
     <string name="hestia_confirmed">Confirmados: %1$d</string>
     <string name="hestia_unknown">Desconocidos: %1$d</string>
-    <string name="hestia_signed_in_as">Sesión iniciada como %1$s</string>
-    <string name="hestia_auth_off">Este servidor no requiere iniciar sesión.</string>
     <string name="hestia_invalid_address">Introduce la dirección HTTPS del servidor, por ejemplo https://hestia.example.</string>
     <string name="hestia_unauthorized">Hestia no pudo iniciar tu sesión. Comprueba tu usuario y contraseña.</string>
+    <string name="hestia_session_ended">Tu sesión ha finalizado. Inicia sesión de nuevo.</string>
+    <string name="hestia_back">Atrás</string>
     <string name="hestia_forbidden">Hestia denegó el acceso al resumen del hogar.</string>
     <string name="hestia_redirect">Hestia redirigió esta solicitud. Comprueba la dirección del servidor.</string>
     <string name="hestia_network_unavailable">No se pudo contactar con Hestia por HTTPS. Comprueba la dirección y la conexión de red.</string>

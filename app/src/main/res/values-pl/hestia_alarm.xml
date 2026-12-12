@@ -3,8 +3,8 @@
     <string name="hestia_alarm_section_title">Alarm pod nieobecność</string>
     <string name="hestia_alarm_report_away">Zgłaszaj, gdy mnie nie ma w domu</string>
     <string name="hestia_alarm_report_summary">Ten telefon zgłasza tylko, czy jesteś w domu, czy poza nim. Lokalizacja domu zostaje na tym urządzeniu.</string>
-    <string name="hestia_alarm_set_home">Ustaw to miejsce jako dom</string>
-    <string name="hestia_alarm_home_saved">Lokalizacja domu jest zapisana na tym telefonie</string>
+    <string name="hestia_alarm_set_home">Ustaw dom tutaj</string>
+    <string name="hestia_alarm_home_saved">Dom jest ustawiony</string>
     <string name="hestia_alarm_fine_rationale">Vesta korzysta z lokalizacji, żeby rozpoznać, kiedy wychodzisz z domu i kiedy wracasz. Współrzędne zostają na tym telefonie.</string>
     <string name="hestia_alarm_background_rationale">Zezwól na lokalizację przez cały czas, aby Vesta mogła zgłaszać, czy jesteś w domu, także gdy aplikacja jest zamknięta. Android pyta o to osobno. Współrzędne nie są wysyłane.</string>
     <string name="hestia_alarm_continue">Dalej</string>

@@ -4,7 +4,7 @@
     <string name="hestia_alarm_report_away">Báo khi tôi vắng nhà</string>
     <string name="hestia_alarm_report_summary">Điện thoại này chỉ báo bạn đang ở nhà hay vắng nhà. Vị trí nhà ở trên thiết bị này.</string>
     <string name="hestia_alarm_set_home">Đặt nhà tại đây</string>
-    <string name="hestia_alarm_home_saved">Nhà đã được lưu trên điện thoại này</string>
+    <string name="hestia_alarm_home_saved">Đã đặt nhà</string>
     <string name="hestia_alarm_fine_rationale">Vesta dùng vị trí của bạn để biết khi bạn rời nhà và khi bạn về. Tọa độ ở trên điện thoại này.</string>
     <string name="hestia_alarm_background_rationale">Cho phép vị trí mọi lúc để Vesta cập nhật ở nhà hoặc vắng nhà cả khi ứng dụng đã đóng. Android hỏi việc này riêng. Tọa độ của bạn không được gửi đi.</string>
     <string name="hestia_alarm_continue">Tiếp tục</string>

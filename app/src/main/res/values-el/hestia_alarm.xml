@@ -4,7 +4,7 @@
     <string name="hestia_alarm_report_away">Αναφορά όταν λείπω</string>
     <string name="hestia_alarm_report_summary">Αυτό το τηλέφωνο αναφέρει μόνο αν είστε στο σπίτι ή λείπετε. Η τοποθεσία του σπιτιού μένει σε αυτή τη συσκευή.</string>
     <string name="hestia_alarm_set_home">Ορισμός σπιτιού εδώ</string>
-    <string name="hestia_alarm_home_saved">Το σπίτι αποθηκεύτηκε σε αυτό το τηλέφωνο</string>
+    <string name="hestia_alarm_home_saved">Το σπίτι έχει οριστεί</string>
     <string name="hestia_alarm_fine_rationale">Το Vesta χρησιμοποιεί την τοποθεσία σας για να καταλάβει πότε φεύγετε από το σπίτι και πότε επιστρέφετε. Οι συντεταγμένες μένουν σε αυτό το τηλέφωνο.</string>
     <string name="hestia_alarm_background_rationale">Επιτρέψτε την τοποθεσία συνέχεια, ώστε το Vesta να ενημερώνει σπίτι ή απουσία και με κλειστή την εφαρμογή. Το Android το ζητά ξεχωριστά. Οι συντεταγμένες δεν στέλνονται.</string>
     <string name="hestia_alarm_continue">Συνέχεια</string>

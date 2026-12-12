@@ -18,10 +18,10 @@
     <string name="hestia_device_total">Geräte: %1$d</string>
     <string name="hestia_confirmed">Bestätigt: %1$d</string>
     <string name="hestia_unknown">Unbekannt: %1$d</string>
-    <string name="hestia_signed_in_as">Angemeldet als %1$s</string>
-    <string name="hestia_auth_off">Dieser Server erfordert keine Anmeldung.</string>
     <string name="hestia_invalid_address">Gib die HTTPS-Adresse des Servers ein, zum Beispiel https://hestia.example.</string>
     <string name="hestia_unauthorized">Die Anmeldung bei Hestia ist fehlgeschlagen. Prüfe deinen Benutzernamen und dein Passwort.</string>
+    <string name="hestia_session_ended">Deine Sitzung ist beendet. Melde dich erneut an.</string>
+    <string name="hestia_back">Zurück</string>
     <string name="hestia_forbidden">Hestia hat den Zugriff auf die Hausübersicht verweigert.</string>
     <string name="hestia_redirect">Hestia hat diese Anfrage umgeleitet. Prüfe die Serveradresse.</string>
     <string name="hestia_network_unavailable">Hestia war über HTTPS nicht erreichbar. Prüfe die Adresse und die Netzwerkverbindung.</string>

@@ -4,7 +4,7 @@
     <string name="hestia_alarm_report_away">Rapportera när jag är borta</string>
     <string name="hestia_alarm_report_summary">Den här telefonen rapporterar bara om du är hemma eller borta. Hemmets plats stannar på den här enheten.</string>
     <string name="hestia_alarm_set_home">Ange hemma här</string>
-    <string name="hestia_alarm_home_saved">Hemmet är sparat på den här telefonen</string>
+    <string name="hestia_alarm_home_saved">Hemmet är angivet</string>
     <string name="hestia_alarm_fine_rationale">Vesta använder din plats för att märka när du lämnar hemmet och när du kommer tillbaka. Koordinaterna stannar på den här telefonen.</string>
     <string name="hestia_alarm_background_rationale">Tillåt plats hela tiden så att Vesta kan uppdatera hemma eller borta när appen är stängd. Android frågar separat. Dina koordinater skickas inte.</string>
     <string name="hestia_alarm_continue">Fortsätt</string>

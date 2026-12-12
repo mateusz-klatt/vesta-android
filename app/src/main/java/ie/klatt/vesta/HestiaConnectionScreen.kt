@@ -6,8 +6,8 @@ import android.icu.text.MeasureFormat
 import android.icu.util.Measure
 import android.icu.util.MeasureUnit
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.annotation.StringRes
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +30,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -55,6 +56,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -331,17 +333,23 @@ internal fun HestiaConnectionScreen(
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                         }
-                        HomeSummary(page)
-                        TextButton(onClick = viewModel::refreshHome, enabled = !state.isBusy) {
-                            Text(stringResource(R.string.hestia_refresh_home))
-                        }
-                        page.summary?.let { summary ->
+                        val summary = page.summary
+                        if (summary == null) {
+                            Text(
+                                stringResource(R.string.hestia_no_room_access),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            HomeRefreshButton(enabled = !state.isBusy, onClick = viewModel::refreshHome)
+                        } else {
                             val context = LocalContext.current
                             val temperatureScale = remember(context) { DisplaySettings(context).temperature }
                             val controlEnabled = page.identity.allowsSwitchControl &&
                                 !state.switchControlDenied && !state.isBusy
                             key(page.origin) {
                                 summary.climate?.let { HestiaClimateHeader(it, temperatureScale) }
+                                HomeOverviewCard(summary) {
+                                    HomeRefreshButton(enabled = !state.isBusy, onClick = viewModel::refreshHome)
+                                }
                                 summary.airConditioning?.let { airConditioning ->
                                     HestiaAirConditioningCard(airConditioning, temperatureScale, controlEnabled) {
                                         viewModel.sendAirConditioning(page.origin, it)
@@ -457,27 +465,26 @@ private fun QrLoginConfirmation(origin: HestiaOrigin, onConfirm: () -> Unit, onC
     )
 }
 
+/** Discovery counters, Hestia's mode and Refresh, as the Home overview card on iOS. */
 @Composable
-private fun HomeSummary(page: HestiaConnectionPage.Home) {
-    Text(page.origin.address, style = MaterialTheme.typography.bodyMedium)
-    val user = page.identity as? HestiaIdentity.User
-    Text(
-        if (user != null) {
-            stringResource(R.string.hestia_signed_in_as, user.name)
-        } else {
-            stringResource(R.string.hestia_auth_off)
-        },
-    )
-    val summary = page.summary
-    if (summary == null) {
-        Text(stringResource(R.string.hestia_no_room_access))
-    } else {
-        Text(stringResource(R.string.hestia_summary), style = MaterialTheme.typography.titleLarge)
+private fun HomeOverviewCard(summary: HestiaHomeSummary, refresh: @Composable () -> Unit) {
+    HestiaCard {
+        Text(
+            stringResource(R.string.hestia_summary),
+            modifier = Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleMedium,
+        )
         Text(stringResource(R.string.hestia_device_total, summary.total))
         Text(stringResource(R.string.hestia_confirmed, summary.confirmed))
         Text(stringResource(R.string.hestia_unknown, summary.unknown))
         summary.mode?.let { Text(stringResource(R.string.hestia_mode, it)) }
+        refresh()
     }
+}
+
+@Composable
+private fun HomeRefreshButton(enabled: Boolean, onClick: () -> Unit) {
+    FilledTonalButton(onClick = onClick, enabled = enabled) { Text(stringResource(R.string.hestia_refresh_home)) }
 }
 
 @Composable
@@ -499,10 +506,13 @@ private fun HomeRooms(
             collator.compare(left.name ?: unassigned, right.name ?: unassigned)
         }
     }
-    Text(stringResource(R.string.hestia_rooms), style = MaterialTheme.typography.titleLarge)
     sorted.forEach { room ->
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(room.name ?: unassigned, style = MaterialTheme.typography.titleMedium)
+        HestiaCard {
+            Text(
+                room.name ?: unassigned,
+                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleMedium,
+            )
             room.devices.forEach { device ->
                 val label = device.name ?: stringResource(R.string.hestia_node, device.node)
                 val channels = device.channels
