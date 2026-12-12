@@ -68,6 +68,30 @@ class AlarmPushCoordinatorTest {
     }
 
     @Test
+    fun alertsThatTheNextProcessWouldReadAsOffAreNotRegistered() = runTest {
+        val store = MemoryAlarmPushPreferences()
+        var saves = false
+        val unsaved = object : AlarmPushPreferences by store {
+            override fun turnOn(): Boolean = store.turnOn() && saves
+        }
+        val registrar = Registrar()
+        val push = AlarmPushCoordinator(unsaved, Messaging(true), registrar, backgroundScope) { true }
+        push.signIn(session, allowed = true, known = true)
+        push.setEnabled(true)
+        runCurrent()
+        assertFalse(push.ui.value.enabled)
+        assertEquals(AlarmPushNotice.Failed, push.ui.value.notice)
+        assertFalse(store.enabled)
+        assertTrue(registrar.calls.isEmpty())
+
+        saves = true
+        push.setEnabled(true)
+        runCurrent()
+        assertTrue(push.ui.value.enabled)
+        assertEquals(1, registrar.calls.size)
+    }
+
+    @Test
     fun aRejectedSessionKeepsAlertsAndTheSameAccountKeepsItsRegistration() = runTest {
         val fixture = Fixture(backgroundScope)
         fixture.push.signIn(session, allowed = true, known = true)

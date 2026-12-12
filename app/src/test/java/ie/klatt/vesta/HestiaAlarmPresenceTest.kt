@@ -21,6 +21,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -874,6 +875,8 @@ class HestiaAlarmPresenceTest {
         var onDisk = false
         var resetFails = true
         val gate = object : AlarmClearGate {
+            override val lostFence: String? = null
+            override fun recordLostFence(id: String?) = true
             override val pending get() = onDisk
             override fun record(pending: Boolean): Boolean {
                 if (!pending && resetFails) return false
@@ -966,6 +969,87 @@ class HestiaAlarmPresenceTest {
         harness.coordinator.onPlace(AlarmPlace.Home, listOf(recoveredId))
         assertTrue(harness.coordinator.refreshFromWorker())
         assertEquals(listOf("""{"state":"home"}"""), harness.bodies())
+    }
+
+    @Test
+    fun aFenceLossThatCouldNotBeStoredKeepsTheNextProcessFromSendingItsPlace() = runTest {
+        val store = RefusingStore(enrolledStore(AlarmPlace.Away))
+        store.refuse = true
+        harness(store, headless = { credential }).coordinator.onGeofenceLost()
+        // The process died with the loss in memory only; the next one, in the same boot, reads the old record.
+        assertEquals(AlarmPlace.Away, store.read().lastPlace)
+        store.refuse = false
+
+        val next = harness(store, headless = { credential })
+        assertTrue(next.coordinator.refreshFromWorker())
+        assertTrue(next.requests.isEmpty())
+        assertEquals(1, next.geofence.replacements)
+        next.coordinator.onTransition(AlarmPlace.Home, listOf(checkNotNull(next.geofence.requestId)))
+        assertTrue(next.coordinator.refreshFromWorker())
+        assertEquals(listOf("""{"state":"home"}"""), next.bodies())
+    }
+
+    @Test
+    fun aTransitionQueuedByTheLostFenceIsIgnoredWhenItReachesTheNextProcessFirst() = runTest {
+        val store = RefusingStore(enrolledStore(AlarmPlace.Away))
+        val lost = checkNotNull(store.read().homeId)
+        val gate = MemoryAlarmClearGate()
+        store.refuse = true
+        harness(store, headless = { credential }, gate = gate).coordinator.onGeofenceLost()
+        store.refuse = false
+
+        val next = harness(store, headless = { credential }, gate = gate)
+        // Before any refresh, so the record still names the lost fence.
+        next.coordinator.onTransition(AlarmPlace.Away, listOf(lost))
+        assertTrue(next.coordinator.refreshFromWorker())
+        assertTrue(next.requests.isEmpty())
+        val current = checkNotNull(next.geofence.requestId)
+        assertNotEquals(lost, current)
+        next.coordinator.onTransition(AlarmPlace.Home, listOf(current))
+        assertTrue(next.coordinator.refreshFromWorker())
+        assertEquals(listOf("""{"state":"home"}"""), next.bodies())
+        assertNull(gate.lostFence)
+    }
+
+    @Test
+    fun aLostFenceIsNotedBeforeTheRecordChangesAndAgainAfterAFailedWrite() = runTest {
+        val stored = enrolledStore(AlarmPlace.Away)
+        val lost = checkNotNull(stored.read().homeId)
+        val steps = mutableListOf<String>()
+        var gateFails = true
+        val gate = object : AlarmClearGate by MemoryAlarmClearGate() {
+            override fun recordLostFence(id: String?): Boolean {
+                steps += "note $id"
+                return !gateFails
+            }
+        }
+        var refuse = true
+        val store = object : AlarmEnrollmentStore {
+            override fun read() = stored.read()
+            override fun update(block: (AlarmEnrollment) -> AlarmEnrollment): Boolean {
+                if (block(stored.read()).homeId != stored.read().homeId) steps += "record"
+                return !refuse && stored.update(block)
+            }
+        }
+        val harness = harness(store, headless = { credential }, gate = gate)
+        harness.coordinator.onGeofenceLost()
+        assertEquals(listOf("note $lost", "record"), steps.take(2))
+
+        // A worker that finds storage still refusing tries again.
+        assertFalse(harness.coordinator.recoverGeofence(replace = false))
+        steps.clear()
+        gateFails = false
+        refuse = false
+        assertTrue(harness.coordinator.recoverGeofence(replace = false))
+        assertEquals(listOf("note $lost", "record", "note null"), steps)
+        assertEquals(stored.read().homeId, harness.geofence.requestId)
+
+        // Without a Home there is nothing left to recover.
+        refuse = true
+        harness.coordinator.onGeofenceLost()
+        stored.update { AlarmEnrollment() }
+        assertTrue(harness.coordinator.recoverGeofence(replace = false))
+        assertTrue(harness.requests.isEmpty())
     }
 
     @Test
