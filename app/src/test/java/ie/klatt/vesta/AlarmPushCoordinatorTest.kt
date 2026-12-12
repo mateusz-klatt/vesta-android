@@ -73,7 +73,6 @@ class AlarmPushCoordinatorTest {
         var saves = false
         val unsaved = object : AlarmPushPreferences by store {
             override fun turnOn(): Boolean = store.turnOn() && saves
-            override fun turnOff(invalidate: Boolean): Boolean = store.turnOff(invalidate) && saves
         }
         val registrar = Registrar()
         val push = AlarmPushCoordinator(unsaved, Messaging(true), registrar, backgroundScope) { true }
@@ -90,13 +89,6 @@ class AlarmPushCoordinatorTest {
         runCurrent()
         assertTrue(push.ui.value.enabled)
         assertEquals(1, registrar.calls.size)
-
-        // Off at once, but the person learns that it may not last.
-        saves = false
-        push.setEnabled(false)
-        runCurrent()
-        assertFalse(push.ui.value.enabled)
-        assertEquals(AlarmPushNotice.Failed, push.ui.value.notice)
     }
 
     @Test

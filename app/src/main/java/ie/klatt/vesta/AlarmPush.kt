@@ -36,11 +36,9 @@ internal interface AlarmPushPreferences {
     /**
      * Clears [enabled] and [registeredFingerprint] and, for [invalidate], sets [invalidationPending], in one write: a
      * process that died between them would leave the next one to delete the token and then register a new one.
-     *
-     * @return whether the next process is sure to read it. This one does in any case, and every later write here
-     * stores it too.
+     * Alerts are off in this process in any case, and every later write here stores that too.
      */
-    fun turnOff(invalidate: Boolean): Boolean
+    fun turnOff(invalidate: Boolean)
     /** A one-way key of the (origin, actor) the intent belongs to. */
     var account: String?
     var registeredFingerprint: String?
@@ -58,11 +56,10 @@ internal class MemoryAlarmPushPreferences(override val installId: String = newAl
         enabled = true
         return true
     }
-    override fun turnOff(invalidate: Boolean): Boolean {
+    override fun turnOff(invalidate: Boolean) {
         enabled = false
         registeredFingerprint = null
         if (invalidate) invalidationPending = true
-        return true
     }
     override var account: String? = null
     override var registeredFingerprint: String? = null
@@ -230,14 +227,9 @@ internal class AlarmPushCoordinator(
         // A POST in flight is left to finish: cancelling it would not stop hestia from committing it late.
         upload = null
         refreshAgain = false
-        val stored = store.turnOff(invalidate = deleting)
+        store.turnOff(invalidate = deleting)
         mayBeRegistered = false
-        mutableUi.value = mutableUi.value.copy(
-            enabled = false,
-            notice = if (stored) null else AlarmPushNotice.Failed,
-            requestPermission = false,
-            busy = false,
-        )
+        mutableUi.value = mutableUi.value.copy(enabled = false, notice = null, requestPermission = false, busy = false)
         if (!messaging.available) return null
         if (store.invalidationPending) {
             // Recorded before the attempt, which this process may not live to finish.
