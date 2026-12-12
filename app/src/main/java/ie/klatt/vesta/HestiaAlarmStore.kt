@@ -97,6 +97,8 @@ internal class HestiaAlarmStore(
     private var more: Job? = null
     /** A reload back to page one was asked for; a reload that replaces it carries it out. */
     private var resetRequested = false
+    /** A cursor whose page brought nothing new. A live reload doesn't offer it again; a reload from page one does. */
+    private var exhaustedCursor: String? = null
     /** A live update arrived during a read; one reload runs once that ends. */
     private var refreshAgain = false
     /**
@@ -328,6 +330,7 @@ internal class HestiaAlarmStore(
                 is HestiaAlarmRead.Loaded -> {
                     val known = now.events.map { it.id }.toSet()
                     val newRows = read.value.events.filter { it.id !in known }
+                    if (newRows.isEmpty()) exhaustedCursor = cursor
                     state.value = now.copy(
                         events = now.events + newRows,
                         // As in readRows: nothing new means the list ends here.
@@ -401,12 +404,13 @@ internal class HestiaAlarmStore(
                 HestiaAlarmRead.Unavailable -> state.value = now.copy(isLoading = false, failure = HestiaAlarmFailure.Unavailable)
                 is HestiaAlarmRead.Loaded -> {
                     val recovered = hidden
+                    if (wanted == 0) exhaustedCursor = null
                     refusedSession = null
                     retried = false
                     state.value = now.copy(
                         status = loaded.value.first,
                         events = loaded.value.second.events,
-                        nextCursor = loaded.value.second.nextCursor,
+                        nextCursor = loaded.value.second.nextCursor.takeIf { it != exhaustedCursor },
                         isLoading = false,
                         canControl = currentAccess()?.canControl == true,
                         failure = now.failure.takeUnless {

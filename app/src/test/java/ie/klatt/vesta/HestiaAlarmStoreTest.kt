@@ -607,6 +607,10 @@ class HestiaAlarmStoreTest {
         runCurrent()
         assertEquals(listOf("e0"), fixture.ids())
         assertNull(fixture.ui.nextCursor)
+
+        fixture.store.refreshLive()
+        runCurrent()
+        assertNull("A live refresh does not bring it back", fixture.ui.nextCursor)
     }
 
     @Test
