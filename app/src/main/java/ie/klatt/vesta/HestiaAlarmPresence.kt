@@ -211,9 +211,10 @@ internal fun interface AlarmLocator {
 /**
  * [Refused] is hestia's own code for a token it takes no more reports from: a manager removed the device from alarm
  * presence, or the token was revoked. A misconfigured hestia can return [Unrecognized] for a valid token.
+ * [Replaced] confirms the token while another phone reports for the same person.
  */
 internal enum class AlarmReportResult {
-    Recorded, Degraded, Unavailable, Rejected, Unrecognized, Refused, DeviceExpired, Retry, Skipped,
+    Recorded, Degraded, Replaced, Unavailable, Rejected, Unrecognized, Refused, DeviceExpired, Retry, Skipped,
 }
 
 internal fun interface AlarmPresenceReporter {
@@ -290,7 +291,6 @@ internal class AlarmPresenceCoordinator(
     /** The token hestia last refused a report from. Until another replaces it, this device counts as unable to report. */
     private var refusedCredential: AlarmReporterCredential? = null
     private var deviceExpired = false
-    private var foregroundReportPending = false
     private var reportGeneration = 0L
     private var homeGeneration = 0L
     private var reportJob: Deferred<Boolean>? = null
@@ -563,7 +563,7 @@ internal class AlarmPresenceCoordinator(
         val fence = currentEnrollment().homeId
         // Not stored in time: the record says so, and the next wake queues it.
         if (recordPlace(place, geofenceIds)) {
-            if (shouldQueueDelivery()) redelivered = scheduler.deliverSoonStored()
+            redelivered = scheduler.deliverSoonStored()
             return
         }
         // An event that found its fence stale stored a new id, which this process, maybe woken only for the
@@ -579,21 +579,14 @@ internal class AlarmPresenceCoordinator(
     /**
      * A geofence transition. The place is always recorded while enrolled, and WorkManager delivers it
      * once a network is available, so a transition is not lost when Wi-Fi drops on the way out, or when
-     * access is briefly unresolved.
+     * access is briefly unresolved. Any in-flight report for an older place is cancelled first.
      */
     /**
      * @param geofenceIds request ids of the geofences that fired. An event from an earlier home's geofence
      *   is ignored. Null only for an in-process caller that already knows the current home.
      */
     fun onPlace(place: AlarmPlace, geofenceIds: Collection<String>? = null) {
-        if (recordPlace(place, geofenceIds) && shouldQueueDelivery()) queueDelivery()
-    }
-
-    private fun shouldQueueDelivery(): Boolean {
-        if (!unrecognized()) return true
-        // A cold foreground wake has to wait for the fence's first observation.
-        startForegroundReport()
-        return false
+        if (recordPlace(place, geofenceIds)) queueDelivery()
     }
 
     /**
@@ -643,8 +636,7 @@ internal class AlarmPresenceCoordinator(
         }
         if (!recorded || !committed) return false
         observedFence = currentEnrollment().homeId
-        // Let a recovery probe finish. If it succeeds, it can send any newer place normally.
-        if (!unrecognized()) supersedeReport()
+        supersedeReport()
         publish()
         return true
     }
@@ -682,8 +674,7 @@ internal class AlarmPresenceCoordinator(
 
     private fun owesDelivery(): Boolean {
         val enrollment = currentEnrollment()
-        return !redelivered && enrollment.undelivered && enrollment.lastPlace != null &&
-            !interrupted(enrollment) && !unrecognized()
+        return !redelivered && enrollment.undelivered && enrollment.lastPlace != null && !interrupted(enrollment)
     }
 
     private fun redeliverOwed() {
@@ -729,21 +720,22 @@ internal class AlarmPresenceCoordinator(
     fun onForeground() {
         // Not while the person is turning reporting back on: the withdrawal would strip the presence they want.
         if (currentEnrollment().withdrawPending && credential != null && !enabling()) withdraw()
-        foregroundReportPending = true
-        if (!accessKnown && credential == null && clearGate.unrecognizedToken != null) {
+        if (!accessKnown && credential == null && reportingIntent) {
             // The device token can still report after the login expires.
             scope.launch {
                 if (!adoptStoredCredential()) return@launch
                 reconcile()
-                startForegroundReport()
+                reportCurrentPlace()
             }
         } else {
-            startForegroundReport()
+            reportCurrentPlace()
         }
     }
 
-    private fun startForegroundReport() {
-        if (foregroundReportPending && canSend() && currentPlace() != null) enqueue()
+    private fun reportCurrentPlace() {
+        if (!canSend()) return
+        val place = currentPlace() ?: return
+        enqueue(place)
     }
 
     /**
@@ -751,16 +743,14 @@ internal class AlarmPresenceCoordinator(
      *
      * @return false when the latest place still needs sending, so WorkManager retries with its own backoff.
      */
-    suspend fun refreshFromWorker(delivery: Boolean = false): Boolean {
-        if (delivery && unrecognized()) return true
+    suspend fun refreshFromWorker(): Boolean {
         if (!accessKnown) adoptStoredCredential()
         if (serverAbsent) return true
         reconcile()
-        if (delivery && unrecognized()) return true
-        if (currentPlace() == null) return true
+        val place = currentPlace() ?: return true
         // Not yet able to send (access unresolved or no presence token) is worth a retry; an opt-out is not.
         if (!canSend()) return !awaitingAccess()
-        val report = enqueue()
+        val report = enqueue(place)
         report.join()
         return when (val failure = report.getCompletionExceptionOrNull()) {
             null -> report.getCompleted()
@@ -775,11 +765,7 @@ internal class AlarmPresenceCoordinator(
         !deviceExpired && refusedCredential == null && credential == null && (!accessKnown || visible())
 
     private fun deliverPendingIfNowSendable(couldSend: Boolean) {
-        if (unrecognized()) {
-            startForegroundReport()
-        } else if (!couldSend && canSend() && currentPlace() != null) {
-            queueDelivery()
-        }
+        if (!couldSend && canSend() && currentPlace() != null) queueDelivery()
     }
 
     /** @return false when the vault could not be read. */
@@ -825,7 +811,6 @@ internal class AlarmPresenceCoordinator(
         fenceFailure = null
         refreshScheduled = false
         refusedCredential = null
-        foregroundReportPending = false
         if (!keepUnrecognizedToken && clearGate.unrecognizedToken != null) clearGate.unrecognizedToken = null
         phase(AlarmPermissionPhase.Idle, homeFailed = false)
         reconcile()
@@ -863,7 +848,6 @@ internal class AlarmPresenceCoordinator(
         refreshScheduled = false
         credential = null
         refusedCredential = null
-        foregroundReportPending = false
         if (clearGate.unrecognizedToken != null) clearGate.unrecognizedToken = null
         paired = false
         reconcile()
@@ -976,11 +960,10 @@ internal class AlarmPresenceCoordinator(
         enrollIfReady()
     }
 
-    private fun enqueue(): Deferred<Boolean> {
-        foregroundReportPending = false
+    private fun enqueue(place: AlarmPlace): Deferred<Boolean> {
         val ticket = ++reportGeneration
         reportJob?.cancel()
-        return scope.async { deliver(ticket) }.also { reportJob = it }
+        return scope.async { deliver(ticket, place) }.also { reportJob = it }
     }
 
     private fun supersedeReport() {
@@ -990,7 +973,7 @@ internal class AlarmPresenceCoordinator(
     }
 
     /** @return true once the report is settled (sent, refused, or superseded); false if retries ran out. */
-    private suspend fun deliver(ticket: Long): Boolean {
+    private suspend fun deliver(ticket: Long, place: AlarmPlace): Boolean {
         var waitMs = 1_000L
         var failures = 0
         var replaced = 0
@@ -998,7 +981,6 @@ internal class AlarmPresenceCoordinator(
             beforeSend(ticket)
             if (ticket != reportGeneration || !canSend()) return true
             val current = credential ?: return true
-            val place = currentPlace() ?: return true
             val result = reporter.report(current, place) {
                 ticket == reportGeneration && canSend() && credential == current
             }
@@ -1010,25 +992,21 @@ internal class AlarmPresenceCoordinator(
                 continue
             }
             when (result) {
-                AlarmReportResult.Recorded, AlarmReportResult.Degraded, AlarmReportResult.Skipped,
-                AlarmReportResult.Rejected -> {
-                    val recovered = unrecognized() &&
-                        (result == AlarmReportResult.Recorded || result == AlarmReportResult.Degraded)
-                    if (recovered) {
-                        clearGate.unrecognizedToken = null
+                AlarmReportResult.Recorded, AlarmReportResult.Degraded, AlarmReportResult.Replaced,
+                AlarmReportResult.Skipped, AlarmReportResult.Rejected, AlarmReportResult.Unrecognized -> {
+                    val marker = clearGate.unrecognizedToken
+                    val nextMarker = when (result) {
+                        AlarmReportResult.Unrecognized -> tokenKey(current)
+                        AlarmReportResult.Recorded, AlarmReportResult.Degraded, AlarmReportResult.Replaced -> null
+                        else -> marker
+                    }
+                    if (nextMarker != marker) {
+                        clearGate.unrecognizedToken = nextMarker
                         publish()
                     }
-                    val enrollment = currentEnrollment()
-                    if (enrollment.undelivered && enrollment.lastPlace == place) {
+                    if (currentEnrollment().let { it.undelivered && it.lastPlace == place }) {
                         updateEnrollment { if (it.lastPlace == place) it.copy(undelivered = false) else it }
-                    } else if (recovered && enrollment.undelivered && enrollment.lastPlace != null) {
-                        queueDelivery()
                     }
-                    return true
-                }
-                AlarmReportResult.Unrecognized -> {
-                    if (!unrecognized()) clearGate.unrecognizedToken = tokenKey(current)
-                    publish()
                     return true
                 }
                 AlarmReportResult.DeviceExpired -> {

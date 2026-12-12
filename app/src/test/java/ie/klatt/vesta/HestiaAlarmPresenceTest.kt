@@ -409,7 +409,8 @@ class HestiaAlarmPresenceTest {
         assertTrue(after.coordinator.ui.value.optedIn)
         assertTrue(after.requests.isEmpty())
         after.coordinator.onTransition(AlarmPlace.Away, listOf(checkNotNull(after.geofence.requestId)))
-        advanceUntilIdle()
+        assertEquals(1, after.scheduler.delivered)
+        assertTrue(after.coordinator.refreshFromWorker())
 
         assertEquals(listOf("""{"state":"away"}"""), after.bodies())
         assertEquals(AlarmRepair.None, after.coordinator.ui.value.repair)
@@ -473,65 +474,43 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
-    fun aTransitionBeforeTheRecoveryProbeSendsDoesNotCancelItAndItUsesTheNewPlace() = runTest {
+    fun aTransitionAfterAnInvalidTokenImmediatelyQueuesAReportOfTheNewPlace() = runTest {
         val harness = harness()
         harness.arm()
-        harness.coordinator.onPlace(AlarmPlace.Home)
+        val fence = listOf(checkNotNull(harness.geofence.requestId))
+        harness.coordinator.onTransition(AlarmPlace.Away, fence)
         harness.errorCode = "device_token_invalid"
         harness.statuses.add(401)
         assertTrue(harness.coordinator.refreshFromWorker())
-        val entered = CompletableDeferred<Unit>()
-        val release = CompletableDeferred<Unit>()
-        harness.coordinator.beforeSend = {
-            entered.complete(Unit)
-            release.await()
-        }
-        val probe = async { harness.coordinator.refreshFromWorker() }
-        withTimeout(2.seconds) { entered.await() }
-        val deliveries = harness.scheduler.delivered
-        harness.coordinator.onPlace(AlarmPlace.Away)
-        release.complete(Unit)
+        assertEquals(AlarmRepair.PairAgain, harness.coordinator.ui.value.repair)
+        val refusalSettled = !harness.store.read().undelivered
 
-        assertTrue(probe.await())
-        assertEquals(deliveries, harness.scheduler.delivered)
-        assertEquals(listOf("""{"state":"home"}""", """{"state":"away"}"""), harness.bodies())
+        harness.coordinator.onTransition(AlarmPlace.Home, fence)
+        assertEquals(2, harness.scheduler.delivered)
+        assertTrue(refusalSettled)
+        assertEquals(1, harness.requests.size)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(listOf("""{"state":"away"}""", """{"state":"home"}"""), harness.bodies())
         assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
     }
 
     @Test
-    fun aTransitionDuringTheRecoveryRequestIsDeliveredAfterTheProbeSucceeds() = runTest {
-        val entered = CompletableDeferred<Unit>()
-        val release = CompletableDeferred<Unit>()
-        val bodies = mutableListOf<String>()
-        val reporter = HestiaAlarmPresenceApi(HestiaTransport { request ->
-            bodies += checkNotNull(request.body)
-            when (bodies.size) {
-                1 -> HestiaResponse(401, """{"ok":false,"error":"device_token_invalid"}""")
-                2 -> {
-                    entered.complete(Unit)
-                    release.await()
-                    HestiaResponse(200, """{"ok":true,"device_id":"synthetic","state":"home","reported_at":1,"effective_armed":false}""")
-                }
-                else -> HestiaResponse(200, """{"ok":true,"device_id":"synthetic","state":"away","reported_at":1,"effective_armed":false}""")
-            }
-        })
-        val harness = harness(reporter = reporter)
-        harness.arm()
-        harness.coordinator.onPlace(AlarmPlace.Home)
-        assertTrue(harness.coordinator.refreshFromWorker())
-        val probe = async { harness.coordinator.refreshFromWorker() }
-        withTimeout(2.seconds) { entered.await() }
-        val deliveries = harness.scheduler.delivered
-        harness.coordinator.onPlace(AlarmPlace.Away)
-        val deliveriesDuringProbe = harness.scheduler.delivered
-        release.complete(Unit)
+    fun aColdPeriodicWakeQueuesTheFirstFreshObservationForAnInvalidToken() = runTest {
+        val store = enrolledStore(AlarmPlace.Away)
+        val gate = MemoryAlarmClearGate().apply {
+            unrecognizedToken = alarmAccountKey(origin, credential.token)
+        }
+        val cold = harness(store, headless = { credential }, gate = gate)
+        assertTrue(cold.coordinator.refreshFromWorker())
+        assertTrue(cold.requests.isEmpty())
+        assertNull(store.read().lastPlace)
+        assertEquals(AlarmRepair.PairAgain, cold.coordinator.ui.value.repair)
 
-        assertTrue(probe.await())
-        assertEquals(deliveries, deliveriesDuringProbe)
-        assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
-        assertEquals(deliveries + 1, harness.scheduler.delivered)
-        assertTrue(harness.coordinator.refreshFromWorker())
-        assertEquals(listOf("""{"state":"home"}""", """{"state":"home"}""", """{"state":"away"}"""), bodies)
+        cold.coordinator.onTransition(AlarmPlace.Home, listOf(checkNotNull(cold.geofence.requestId)))
+        assertEquals(1, cold.scheduler.delivered)
+        assertTrue(cold.coordinator.refreshFromWorker())
+        assertEquals(listOf("""{"state":"home"}"""), cold.bodies())
+        assertEquals(AlarmRepair.None, cold.coordinator.ui.value.repair)
     }
 
     @Test
@@ -547,6 +526,26 @@ class HestiaAlarmPresenceTest {
         assertTrue(harness.coordinator.ui.value.reporting)
         assertTrue(harness.coordinator.refreshFromWorker())
         assertEquals(2, harness.requests.size)
+    }
+
+    @Test
+    fun anotherPhoneTakingOverClearsAnEarlierInvalidTokenWarning() = runTest {
+        val gate = MemoryAlarmClearGate()
+        val harness = harness(gate = gate)
+        harness.arm()
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        harness.errorCode = "device_token_invalid"
+        harness.statuses.add(401)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(AlarmRepair.PairAgain, harness.coordinator.ui.value.repair)
+
+        harness.errorCode = "alarm_presence_replaced"
+        harness.statuses.add(403)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(2, harness.requests.size)
+        assertNull(gate.unrecognizedToken)
+        assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
+        assertTrue(harness.coordinator.ui.value.reporting)
     }
 
     @Test

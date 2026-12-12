@@ -135,7 +135,7 @@ class AlarmPresenceEdgesTest {
             Triple(403, "budget_forbidden", AlarmReportResult.Refused),
             Triple(403, "auth_forbidden", AlarmReportResult.Refused),
             Triple(403, "alarm_device_forbidden", AlarmReportResult.Refused),
-            Triple(403, "alarm_presence_replaced", AlarmReportResult.Rejected),
+            Triple(403, "alarm_presence_replaced", AlarmReportResult.Replaced),
             Triple(403, "proxy_denied", AlarmReportResult.Rejected),
         )
         refusals.forEach { (status, code, expected) ->

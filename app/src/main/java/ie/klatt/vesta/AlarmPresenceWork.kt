@@ -21,7 +21,6 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -99,12 +98,8 @@ class AlarmPresenceRefreshWorker(
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val host = applicationContext as? AlarmPresenceHost ?: return Result.success()
-        // Both kinds of work already used this class before the update.
-        val work = WorkManager.getInstance(applicationContext).getWorkInfoByIdFlow(id).first()
         // The coordinator's state is confined to the main thread, like the receiver and the UI.
-        val settled = withContext(Dispatchers.Main.immediate) {
-            host.alarm.refreshFromWorker(delivery = work?.periodicityInfo == null)
-        }
+        val settled = withContext(Dispatchers.Main.immediate) { host.alarm.refreshFromWorker() }
         // onAccess schedules another delivery when access returns, so a long-blocked place need not retry forever.
         return if (settled || runAttemptCount >= MaxDeliveryAttempts) Result.success() else Result.retry()
     }
