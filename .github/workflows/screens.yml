@@ -17,6 +17,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+          cache: gradle
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
           packages: 'platforms;android-37.2 build-tools;36.0.0 platform-tools emulator system-images;android-37.0;google_apis;x86_64'
@@ -24,7 +25,7 @@ jobs:
         run: |
           for pair in before:77538e6 after:4b0343e; do
             git worktree add -q "../${pair%%:*}" "${pair##*:}"
-            (cd "../${pair%%:*}" && ./gradlew --no-daemon -q :app:assembleDebug)
+            (cd "../${pair%%:*}" && for try in 1 2 3 4; do ./gradlew --no-daemon -q :app:assembleDebug && break; [ $try = 4 ] && exit 1; sleep 45; done)
             cp "../${pair%%:*}/app/build/outputs/apk/debug/app-debug.apk" "scripts/screens/${pair%%:*}.apk"
           done
       - name: Walk both versions on an emulator
