@@ -137,9 +137,16 @@ internal class MemoryAlarmEnrollmentStore : AlarmEnrollmentStore {
     }
 }
 
-/** A clear still owed, kept apart from the record it clears so that it outlives the process. */
+/** What the record could not be told, kept apart from it so that it outlives the process. */
 internal interface AlarmClearGate {
+    /** A clear is still owed. */
     val pending: Boolean
+
+    /** A fence known to be lost, which the record may still name. Home ids are never reused, so an old one is harmless. */
+    val lostFence: String?
+
+    /** @return whether the next process is sure to read [lostFence]. */
+    fun recordLostFence(id: String?): Boolean
 
     /** @return whether the next process is sure to read [pending]. */
     fun record(pending: Boolean): Boolean
@@ -148,6 +155,13 @@ internal interface AlarmClearGate {
 internal class MemoryAlarmClearGate : AlarmClearGate {
     override var pending = false
         private set
+    override var lostFence: String? = null
+        private set
+
+    override fun recordLostFence(id: String?): Boolean {
+        lostFence = id
+        return true
+    }
 
     override fun record(pending: Boolean): Boolean {
         this.pending = pending
@@ -269,7 +283,7 @@ internal class AlarmPresenceCoordinator(
     private var savingHome = false
     /** The home id the geofence was last registered for in this process; null when none is registered. */
     private var installedHomeId: String? = null
-    private var invalidatedFence: String? = null
+    private var invalidatedFence: String? = clearGate.lostFence
     /** The signed-in account, from the app; null until it is known. */
     private var account: String? = null
     private var refreshScheduled = false
@@ -609,7 +623,7 @@ internal class AlarmPresenceCoordinator(
     /**
      * Boot, package replacement, or a location provider change can wake this without an Activity.
      *
-     * @return false when the stored token could not be read, so a worker should try again.
+     * @return false when the stored token could not be read, or a lost fence not be replaced, so a worker should try again.
      */
     suspend fun recoverGeofence(replace: Boolean): Boolean {
         if (replace) invalidateFence()
@@ -618,7 +632,8 @@ internal class AlarmPresenceCoordinator(
         ensureCurrentBoot()
         if (credential != null) reconcile()
         if (owesDelivery()) redelivered = scheduler.deliverSoonStored()
-        return readable
+        val homeId = currentEnrollment().homeId
+        return readable && (homeId == null || homeId != invalidatedFence)
     }
 
     /** Set once this process has queued a delivery that an earlier one may have lost. */
@@ -641,8 +656,12 @@ internal class AlarmPresenceCoordinator(
         val enrollment = currentEnrollment()
         val id = enrollment.homeId ?: return
         invalidatedFence = id
+        // Noted first, in case the process dies before the record changes: a transition that this fence queued may be
+        // the first thing the next process sees. Every later attempt writes it again, so a failed write is retried.
+        clearGate.recordLostFence(id)
         if (updateEnrollment { it.copy(lastPlace = null, homeId = UUID.randomUUID().toString(), fenceBoot = bootCount()) }) {
             invalidatedFence = null
+            clearGate.recordLostFence(null)
         }
     }
 

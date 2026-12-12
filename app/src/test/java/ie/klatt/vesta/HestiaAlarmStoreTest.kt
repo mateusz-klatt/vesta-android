@@ -577,7 +577,7 @@ class HestiaAlarmStoreTest {
     }
 
     @Test
-    fun aLiveReloadStopsAtItsPageLimit() = runTest {
+    fun aLiveReloadKeepsEveryLoadedPageAndEndsAtAPageWithoutNewRows() = runTest {
         val fixture = Fixture(backgroundScope)
         fixture.eventPages = { cursor -> (cursor?.toInt() ?: 0).let { page("${it + 1}", "e$it") } }
         fixture.store.open()
@@ -589,8 +589,24 @@ class HestiaAlarmStoreTest {
         assertEquals(7, fixture.ui.events.size)
         fixture.store.refreshLive()
         runCurrent()
-        assertEquals(listOf("e0", "e1", "e2", "e3", "e4"), fixture.ids())
-        assertEquals("5", fixture.ui.nextCursor)
+        assertEquals(List(7) { "e$it" }, fixture.ids())
+        assertEquals("7", fixture.ui.nextCursor)
+
+        fixture.sent.clear()
+        fixture.eventPages = { page("again", "e0") }
+        fixture.store.refreshLive()
+        runCurrent()
+        assertEquals(listOf("e0"), fixture.ids())
+        assertEquals(listOf(null, "again"), fixture.cursors())
+        assertNull("Load more cannot repeat the same page", fixture.ui.nextCursor)
+
+        fixture.store.refresh()
+        runCurrent()
+        assertEquals("again", fixture.ui.nextCursor)
+        fixture.store.loadMore()
+        runCurrent()
+        assertEquals(listOf("e0"), fixture.ids())
+        assertNull(fixture.ui.nextCursor)
     }
 
     @Test
