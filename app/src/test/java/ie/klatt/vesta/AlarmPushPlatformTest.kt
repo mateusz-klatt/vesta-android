@@ -105,7 +105,7 @@ class AlarmPushPlatformTest {
         assertTrue(reopenPreferences().registrationAccepted)
         assertTrue(prefs.rememberUnsupported(15_000))
         prefs.rememberRegistered("legacy-again", legacy = true, probeAfter = 15_000)
-        assertTrue(reopenPreferences().registrationAccepted)
+        assertFalse(reopenPreferences().registrationAccepted)
 
         prefs.turnOff(invalidate = true, unregisterAccount = "account-key")
         val stopped = reopenPreferences()
@@ -130,6 +130,59 @@ class AlarmPushPlatformTest {
     }
 
     @Test
+    fun aSameAccountLegacyDebtKeepsTheWorkingInstallAndToken() {
+        val install = newAlarmInstallId()
+        rawPrefs.edit().putString("install_id", install).putString("unregister_owed", "account-key")
+            .putString("account", "account-key").putString("fingerprint", "working").putBoolean("enabled", true).commit()
+        val prefs = SharedAlarmPushPreferences(context)
+        val slot = checkNotNull(prefs.prepareRegistration())
+        assertEquals(install, slot.installId)
+        val restored = reopenPreferences()
+        assertFalse(restored.invalidationPending)
+        assertNull(restored.unregisterOwed)
+        assertEquals("working", restored.registeredFingerprint)
+    }
+
+    @Test
+    fun aMatchingAlarmIsShownBeforeItsEchoIsRecorded() {
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val service = Robolectric.buildService(VestaMessagingService::class.java).create().get()
+        val prefs = SharedAlarmPushPreferences(context)
+        assertTrue(prefs.turnOn())
+        val slot = checkNotNull(prefs.prepareRegistration())
+        var postedAtAcceptance: Boolean? = null
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "registration_accepted") {
+                postedAtAcceptance = shadowOf(notifications).allNotifications.isNotEmpty()
+            }
+        }
+        rawPrefs.registerOnSharedPreferenceChangeListener(listener)
+        try {
+            service.receiveAlarm(slot.id)
+            assertEquals(true, postedAtAcceptance)
+        } finally {
+            rawPrefs.unregisterOnSharedPreferenceChangeListener(listener)
+        }
+    }
+
+    @Test
+    fun aDelayedNamedEchoAfterRollbackLeavesLegacyAlarmsDetailed() {
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val service = Robolectric.buildService(VestaMessagingService::class.java).create().get()
+        val prefs = SharedAlarmPushPreferences(context)
+        assertTrue(prefs.turnOn())
+        val slot = checkNotNull(prefs.prepareRegistration())
+        prefs.rememberRegistered("named", legacy = false, probeAfter = 5000)
+        assertTrue(prefs.rememberUnsupported(10_000))
+        prefs.rememberRegistered("legacy", legacy = true, probeAfter = 10_000)
+
+        service.receiveAlarm(slot.id)
+        assertFalse(prefs.registrationAccepted)
+        service.receiveAlarm(null)
+        assertEquals("Fixture household", shadowOf(notifications).allNotifications.single().extras.getString("android.text"))
+    }
+
+    @Test
     fun anOldUnregisterDebtKeepsItsInstallWhenTheNextSlotIsCreated() {
         val install = newAlarmInstallId()
         rawPrefs.edit().putString("install_id", install).putString("unregister_owed", "account-key")
@@ -139,6 +192,7 @@ class AlarmPushPlatformTest {
         assertTrue(slot.installId != install)
         val restored = reopenPreferences()
         assertTrue(restored.invalidationPending)
+        assertTrue(restored.registrationRecoveryPending)
         assertEquals(AlarmPushUnregister("account-key", install, null), restored.unregisterOwed)
         assertEquals(slot, restored.prepareRegistration())
     }
@@ -318,7 +372,7 @@ class AlarmPushPlatformTest {
         val service = Robolectric.buildService(VestaMessagingService::class.java).create().get()
         fun receive() {
             service.onMessageReceived(RemoteMessage(Bundle().apply { putString("title", "Hestia") }))
-            shadowOf(Looper.getMainLooper()).idle()
+            settlePush()
         }
         receive()
         assertTrue(shadowOf(notifications).allNotifications.isEmpty())
@@ -384,7 +438,7 @@ class AlarmPushPlatformTest {
         prefs.invalidationPending = false
         val current = checkNotNull(prefs.prepareRegistration())
         val before = rawPrefs.all.keys
-        shadowOf(Looper.getMainLooper()).idle()
+        settlePush()
         assertTrue(shadowOf(notifications).allNotifications.isEmpty())
         assertEquals(setOf("unshown_alarm_count", "unshown_alarm_time"), rawPrefs.all.keys - before)
         assertEquals(1, rawPrefs.getInt("unshown_alarm_count", 0))
@@ -402,6 +456,12 @@ class AlarmPushPlatformTest {
             putString("title", "Fixture alarm")
             putString("body", "Fixture household")
         }))
+        settlePush()
+    }
+
+    private fun settlePush() {
+        shadowOf(Looper.getMainLooper()).idle()
+        runBlocking(AlarmPushStorage) {}
         shadowOf(Looper.getMainLooper()).idle()
     }
 

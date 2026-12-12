@@ -130,9 +130,10 @@ internal class HttpsHestiaTransport(
             captureReceiptWriteDenial -> setOf(HttpURLConnection.HTTP_UNAUTHORIZED)
             captureQrRedeemError -> QrRedeemErrors
             captureAlarmDevicesError -> AlarmDevicesErrors
-            request.path == HestiaAlarmPushTokenPath && request.contractVersion == HestiaAlarmPushRegistrationContract &&
-                request.bearerToken != null && request.method in setOf("POST", "DELETE") ->
-                setOf(HttpURLConnection.HTTP_BAD_REQUEST)
+            request.path == HestiaAlarmPushTokenPath && request.bearerToken != null && request.method == "POST" ->
+                if (request.contractVersion == HestiaAlarmPushRegistrationContract) AlarmPushErrors else AlarmPushLegacyErrors
+            request.path == HestiaAlarmPushTokenPath && request.bearerToken != null && request.method == "DELETE" &&
+                request.contractVersion == HestiaAlarmPushRegistrationContract -> setOf(HttpURLConnection.HTTP_BAD_REQUEST)
             else -> emptySet()
         }
         return try {
@@ -264,6 +265,8 @@ internal class HttpsHestiaTransport(
         private val QrRedeemErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_UNAUTHORIZED)
         private val AlarmDevicesPaths = setOf(HestiaAlarmDevicesPath, HestiaAlarmDevicesUnenrollPath)
         private val AlarmDevicesErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_NOT_FOUND)
+        private val AlarmPushLegacyErrors = setOf(HttpURLConnection.HTTP_FORBIDDEN)
+        private val AlarmPushErrors = AlarmPushLegacyErrors + HttpURLConnection.HTTP_BAD_REQUEST
         private const val HttpTooManyRequests = 429
         private val JsonMediaType = "application/json".toMediaType()
         private val EmptyRequestBody = OneShotBody(ByteArray(0), null)

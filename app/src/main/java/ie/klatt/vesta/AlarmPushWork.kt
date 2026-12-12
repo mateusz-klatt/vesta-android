@@ -33,12 +33,13 @@ internal fun scheduleAlarmTokenInvalidation(context: Context) {
 }
 
 /**
- * On a process start: schedules the worker for a deletion still owed, in case the process that owed it died before
- * WorkManager stored the job. A job already stored keeps its place and its backoff.
+ * On a process start: resumes a deletion or replacement in case the process died before WorkManager stored the job.
+ * A job already stored keeps its place and its backoff.
  */
 internal suspend fun resumeAlarmTokenInvalidation(context: Context) {
     val owed = try {
-        SharedAlarmPushPreferences(context).invalidationPending
+        val prefs = SharedAlarmPushPreferences(context)
+        prefs.invalidationPending || prefs.registrationRecoveryPending
     } catch (_: Exception) {
         // Storage that is locked now may hold one; the worker finds out.
         true
@@ -49,7 +50,7 @@ internal suspend fun resumeAlarmTokenInvalidation(context: Context) {
         .await()
 }
 
-/** Deletes an FCM token an account left behind, also in a process with no Activity. */
+/** Deletes an FCM token an account left behind and retries its replacement once alarm access is available. */
 class AlarmTokenInvalidationWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val host = applicationContext as? AlarmPushHost ?: return Result.success()

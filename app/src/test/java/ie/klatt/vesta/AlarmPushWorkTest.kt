@@ -37,6 +37,7 @@ internal class AlarmPushTestApplication : Application(), AlarmPushHost {
     var deletes = 0
     var deletionFails = false
     var storageLocked = false
+    var registrationResult = AlarmPushResult.Done
     val posts = mutableListOf<String>()
     private val messaging = object : AlarmPushMessaging {
         override val available = true
@@ -49,7 +50,7 @@ internal class AlarmPushTestApplication : Application(), AlarmPushHost {
     private val registrar = object : AlarmPushRegistrar {
         override suspend fun register(session: HestiaSession, installId: String, token: String, registrationId: String?): AlarmPushResult {
             posts += "$token ${session.user}"
-            return AlarmPushResult.Done
+            return registrationResult
         }
         override suspend fun unregister(session: HestiaSession, installId: String, registrationId: String?) = AlarmPushResult.Done
     }
@@ -159,6 +160,36 @@ class AlarmPushWorkTest {
         assertEquals(1, app.deletes)
         assertFalse(prefs.invalidationPending)
     }
+
+    @Test
+    fun aForeignDebtRetriesRegistrationAfterTokenDeletionWithoutAnotherForeground() {
+        initializeWork()
+        signIn("fixture-owner")
+        val old = newAlarmInstallId()
+        app.getSharedPreferences(AlarmPushPreferencesName, Context.MODE_PRIVATE).edit()
+            .putString("install_id", old).putString("unregister_owed", "foreign-account")
+            .putString("fingerprint", "old").putBoolean("enabled", true).commit()
+
+        app.registrationResult = AlarmPushResult.Retry
+        app.alarmPush.refresh()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, app.deletes)
+        assertTrue(prefs.enabled)
+        assertTrue(prefs.registrationRecoveryPending)
+        assertTrue(WorkManager.getInstance(app).getWorkInfosForUniqueWork(AlarmTokenInvalidationWork)
+            .get().any { !it.state.isFinished })
+        assertEquals(ListenableWorker.Result.retry(), runWorker())
+        assertEquals(2, app.posts.size)
+
+        app.registrationResult = AlarmPushResult.Done
+        assertEquals(ListenableWorker.Result.success(), runWorker())
+        assertEquals(List(3) { "fcm-after-1 fixture-owner" }, app.posts)
+        assertEquals(1, app.deletes)
+        assertNotNull(prefs.registeredFingerprint)
+        assertFalse(prefs.registrationRecoveryPending)
+        assertEquals(ListenableWorker.Result.success(), runWorker())
+        assertEquals(3, app.posts.size)
+    }
 }
 
 /** Its starts resume nothing until the test runs [startupDispatcher]. */
@@ -187,6 +218,14 @@ class AlarmPushStartTest {
         assertTrue(work().isEmpty())
         app.onCreate()
         app.startupDispatcher.scheduler.runCurrent()
+        assertEquals(WorkInfo.State.ENQUEUED, work().single().state)
+    }
+
+    @Test
+    fun aStartResumesAReplacementAfterTheTokenWasAlreadyDeleted() = runBlocking {
+        app.getSharedPreferences(AlarmPushPreferencesName, Context.MODE_PRIVATE).edit()
+            .putBoolean("registration_recovery_pending", true).commit()
+        resumeAlarmTokenInvalidation(app)
         assertEquals(WorkInfo.State.ENQUEUED, work().single().state)
     }
 

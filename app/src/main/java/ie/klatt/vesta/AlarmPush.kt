@@ -3,8 +3,10 @@ package ie.klatt.vesta
 import androidx.annotation.MainThread
 import androidx.annotation.StringRes
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -12,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Firebase Cloud Messaging, or nothing when this build has no FCM configuration. */
 internal interface AlarmPushMessaging {
@@ -28,6 +31,9 @@ internal interface AlarmPushMessaging {
 internal data class AlarmPushRegistration(val installId: String, val id: String)
 internal data class AlarmPushUnregister(val account: String, val installId: String, val registrationId: String?)
 
+internal val AlarmPushStorage = Dispatchers.IO.limitedParallelism(1)
+internal val AlarmPushRegistrationLock = Any()
+
 internal interface AlarmPushPreferences {
     var enabled: Boolean
     /** Sets [enabled]. @return whether the next process is sure to read it: one that doesn't would drop every alert. */
@@ -42,6 +48,8 @@ internal interface AlarmPushPreferences {
     var account: String?
     var loginId: String?
     val registeredFingerprint: String?
+    val registrationAccepted: Boolean
+    val registrationRecoveryPending: Boolean get() = false
     val legacyProtocol: Boolean
     val probeAfter: Long
     fun prepareRegistration(): AlarmPushRegistration?
@@ -49,6 +57,7 @@ internal interface AlarmPushPreferences {
     fun rememberRegistered(fingerprint: String, legacy: Boolean, probeAfter: Long)
     /** hestia may still hold a token this phone gave up: FCM must delete it before any token is registered again. */
     val invalidationPending: Boolean
+    fun confirmInvalidation(): Boolean = true
     fun finishInvalidation(): Boolean
     var unregisterOwed: AlarmPushUnregister?
 }
@@ -69,6 +78,7 @@ internal class MemoryAlarmPushPreferences : AlarmPushPreferences {
         enabled = false
         registration = null
         registeredFingerprint = null
+        registrationAccepted = false
         legacyProtocol = false
         probeAfter = 0L
         if (invalidate) invalidationPending = true
@@ -76,6 +86,8 @@ internal class MemoryAlarmPushPreferences : AlarmPushPreferences {
     override var account: String? = null
     override var loginId: String? = null
     override var registeredFingerprint: String? = null
+    override var registrationAccepted = false
+        private set
     override var legacyProtocol = false
         private set
     override var probeAfter = 0L
@@ -99,6 +111,7 @@ internal class MemoryAlarmPushPreferences : AlarmPushPreferences {
 
     override fun rememberRegistered(fingerprint: String, legacy: Boolean, probeAfter: Long) {
         registeredFingerprint = fingerprint
+        registrationAccepted = !legacy
         legacyProtocol = legacy
         this.probeAfter = probeAfter
     }
@@ -141,6 +154,7 @@ internal class AlarmPushCoordinator(
     /** Has [retryInvalidation] run in the background, even in a new process. */
     private val scheduleInvalidation: () -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
+    private val storageDispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
     private val notificationsAllowed: () -> Boolean,
 ) {
     private val mutableUi = MutableStateFlow(AlarmPushUi(enabled = store.enabled))
@@ -152,7 +166,7 @@ internal class AlarmPushCoordinator(
 
     private var session: HestiaSession? = null
     private var allowed = false
-    private var generation = 0L
+    @Volatile private var generation = 0L
     private var upload: Job? = null
     /** [refresh] was asked for while an [upload] was pending, which may already have read an older token. */
     private var refreshAgain = false
@@ -218,15 +232,15 @@ internal class AlarmPushCoordinator(
      * Foreground, a new session, or a new token: post FCM's current token if it changed. A permission revoked in
      * Android Settings ends the registration, and a token deletion that failed is tried again.
      */
-    fun refresh() {
-        if (store.enabled && !keepsPermission()) return
+    fun refresh(): Job? {
+        if (store.enabled && !keepsPermission()) return null
         if (!canRegister()) {
             if (store.invalidationPending && messaging.available) newWrite { invalidateOrSchedule() }.start()
-            return
+            return null
         }
-        if (upload != null) {
+        upload?.let {
             refreshAgain = true
-            return
+            return it
         }
         val ticket = generation
         val job = newWrite(toHestia = true) {
@@ -243,6 +257,7 @@ internal class AlarmPushCoordinator(
         // Set before the start: on the main dispatcher the job may finish inside start().
         upload = job
         job.start()
+        return job
     }
 
     /** FCM issued a new token; [refresh] reads it. */
@@ -265,7 +280,7 @@ internal class AlarmPushCoordinator(
         // A POST in flight is left to finish: cancelling it would not stop hestia from committing it late.
         upload = null
         refreshAgain = false
-        store.turnOff(invalidate = deleting, unregisterAccount = account)
+        synchronized(AlarmPushRegistrationLock) { store.turnOff(invalidate = deleting, unregisterAccount = account) }
         mutableUi.value = mutableUi.value.copy(enabled = false, notice = null, requestPermission = false, busy = false)
         if (!messaging.available) return null
         if (store.invalidationPending) {
@@ -304,12 +319,15 @@ internal class AlarmPushCoordinator(
         val settled = if (result == AlarmPushResult.RegistrationIdUnsupported) {
             attempt { registrar.unregister(target, owed.installId) }
         } else result
-        if (settled != AlarmPushResult.Retry && store.unregisterOwed == owed) store.unregisterOwed = null
+        if (settled != AlarmPushResult.Retry) writeStorage {
+            if (store.unregisterOwed == owed) store.unregisterOwed = null
+        }
     }
 
     /** Deletes the FCM token if a deletion is still owed. @return whether none is owed any more. */
     private suspend fun invalidateToken(): Boolean {
         if (!store.invalidationPending) return true
+        if (!writeStorage { store.confirmInvalidation() }) return false
         try {
             messaging.deleteToken()
         } catch (cancelled: CancellationException) {
@@ -317,24 +335,31 @@ internal class AlarmPushCoordinator(
         } catch (_: Exception) {
             return false
         }
-        return store.finishInvalidation()
+        return writeStorage { store.finishInvalidation() }
     }
 
     private suspend fun invalidateOrSchedule(): Boolean = invalidateToken().also { if (!it) scheduleInvalidation() }
 
     /**
-     * The background attempt at a deletion still owed. It takes its turn among the writes and checks again there,
-     * so it never deletes a token registered since. @return whether none is owed any more.
+     * The background attempt at a deletion or its replacement registration. It waits its turn among the writes
+     * and checks the debt there, so it leaves any newer registration alone.
      */
     suspend fun retryInvalidation(): Boolean {
-        if (!store.invalidationPending || !messaging.available) return true
-        var settled = false
-        val job = newWrite { settled = invalidateToken() }
-        job.start()
-        job.join()
-        // A registration that waited for the deletion can go ahead.
-        if (settled) refresh()
-        return settled
+        if (!messaging.available) return true
+        val deletionOwed = store.invalidationPending
+        if (deletionOwed) {
+            var settled = false
+            val job = newWrite { settled = invalidateToken() }
+            job.start()
+            job.join()
+            if (!settled) return false
+        }
+        if (store.registrationRecoveryPending) {
+            if (canRegister()) (upload ?: refresh())?.join()
+            return !store.registrationRecoveryPending
+        }
+        if (deletionOwed) refresh()
+        return true
     }
 
     /** A write that starts after every earlier one. The caller starts it. */
@@ -371,7 +396,7 @@ internal class AlarmPushCoordinator(
 
     private fun enable() {
         if (!allowed || session == null) return
-        if (!store.turnOn()) {
+        if (!synchronized(AlarmPushRegistrationLock) { store.turnOn() }) {
             store.enabled = false
             mutableUi.value = mutableUi.value.copy(enabled = false, notice = AlarmPushNotice.Failed)
             return
@@ -382,13 +407,17 @@ internal class AlarmPushCoordinator(
 
     private suspend fun register(ticket: Long) {
         if (ticket != generation || !canRegister() || !keepsPermission()) return
-        val slot = store.prepareRegistration()
+        val wasRecovering = store.registrationRecoveryPending
+        val slot = writeStorage { if (ticket == generation) store.prepareRegistration() else null }
+        val recovering = store.registrationRecoveryPending
+        if (recovering && !wasRecovering) scheduleInvalidation()
+        if (ticket != generation || !canRegister() || !keepsPermission()) return
         if (slot == null) {
             mutableUi.value = mutableUi.value.copy(notice = AlarmPushNotice.Failed)
             return
         }
         // The old account's token must be gone before FCM hands one to this account.
-        val invalidated = invalidateOrSchedule()
+        val invalidated = if (recovering) invalidateToken() else invalidateOrSchedule()
         if (ticket != generation || !canRegister() || !keepsPermission()) return
         val token = if (invalidated) fetchToken() else null
         if (ticket != generation || !canRegister() || !keepsPermission()) return
@@ -400,13 +429,17 @@ internal class AlarmPushCoordinator(
         val waitingToProbe = store.probeAfter - now() in 1..AlarmPushProbeMillis
         var legacy = waitingToProbe && store.legacyProtocol
         var fingerprint = fingerprint(target, slot, token, legacy)
-        if (waitingToProbe && store.registeredFingerprint == fingerprint) return
+        if (!recovering && waitingToProbe && store.registeredFingerprint == fingerprint) return
         var result = attempt { registrar.register(target, slot.installId, token, slot.id.takeUnless { legacy }) }
         if (ticket != generation) return
         if (result == AlarmPushResult.RegistrationIdUnsupported) {
             legacy = true
             fingerprint = fingerprint(target, slot, token, legacy)
-            result = if (store.rememberUnsupported(now() + AlarmPushProbeMillis)) {
+            val saved = writeStorage {
+                ticket == generation && store.rememberUnsupported(now() + AlarmPushProbeMillis)
+            }
+            if (ticket != generation || !canRegister() || !keepsPermission()) return
+            result = if (saved) {
                 attempt { registrar.register(target, slot.installId, token) }
             } else AlarmPushResult.Retry
         }
@@ -416,14 +449,23 @@ internal class AlarmPushCoordinator(
                 // Only the origin this POST used is recorded; another server posts again.
                 if (session?.origin == target.origin) {
                     val nextProbe = if (legacy) store.probeAfter else now() + AlarmPushProbeMillis
-                    store.rememberRegistered(fingerprint, legacy, nextProbe)
+                    writeStorage {
+                        if (ticket == generation) store.rememberRegistered(fingerprint, legacy, nextProbe)
+                    }
                 }
-                mutableUi.value = mutableUi.value.copy(notice = null)
+                if (ticket == generation) mutableUi.value = mutableUi.value.copy(notice = null)
             }
-            AlarmPushResult.Unavailable, AlarmPushResult.Rejected -> {
-                // An older hestia, or no grant: nothing to deliver to this phone.
+            AlarmPushResult.Forbidden -> {
                 stop(null)
                 mutableUi.value = mutableUi.value.copy(notice = AlarmPushNotice.Unavailable)
+            }
+            AlarmPushResult.Unavailable, AlarmPushResult.Rejected -> {
+                if (store.registeredFingerprint != null || store.registrationAccepted || recovering) {
+                    mutableUi.value = mutableUi.value.copy(notice = AlarmPushNotice.Failed)
+                } else {
+                    stop(null)
+                    mutableUi.value = mutableUi.value.copy(notice = AlarmPushNotice.Unavailable)
+                }
             }
             // The session ended; the next sign-in posts again.
             AlarmPushResult.SignedOut -> Unit
@@ -432,6 +474,9 @@ internal class AlarmPushCoordinator(
                 mutableUi.value = mutableUi.value.copy(notice = AlarmPushNotice.Failed)
         }
     }
+
+    private suspend fun <T> writeStorage(write: () -> T): T =
+        withContext(storageDispatcher) { synchronized(AlarmPushRegistrationLock, write) }
 
     private suspend fun attempt(send: suspend () -> AlarmPushResult): AlarmPushResult = try {
         send()

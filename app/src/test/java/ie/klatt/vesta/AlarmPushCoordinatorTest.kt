@@ -3,8 +3,13 @@ package ie.klatt.vesta
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -16,6 +21,77 @@ import org.junit.Test
 class AlarmPushCoordinatorTest {
     private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example.test"))
     private val session = HestiaSession(origin, "fixture-manager", "fixture-session")
+    private enum class Slot { New, Named, Legacy, Invalidating }
+
+    @Test
+    fun registrationRepliesPreserveWorkingAlertsExceptForADefiniteRefusal() = runTest {
+        val ok = HestiaResponse(200, """{"ok":true}""")
+        val contract = HestiaResponse(400, """{"ok":false,"error":"contract_version_invalid"}""")
+        val refusal = HestiaResponse(403, """{"ok":false,"error":"auth_forbidden"}""")
+        val answers = listOf(
+            listOf(ok), listOf(contract, ok), listOf(contract, HestiaResponse(404)),
+            listOf(HestiaResponse(400, "<html>Bad request</html>")), listOf(HestiaResponse(403)),
+            listOf(HestiaResponse(404)), listOf(HestiaResponse(401)), listOf(refusal),
+            listOf(HestiaResponse(409, """{"ok":false,"error":"alarm_push_token_conflict"}""")),
+            listOf(HestiaResponse(501)), listOf(HestiaResponse(521)), listOf(HestiaResponse(522)),
+            listOf(HestiaResponse(530)), listOf(null),
+        )
+        val failures = mutableListOf<String>()
+        for (enabled in listOf(true, false)) for (slot in Slot.entries) for (answer in answers) {
+            val store = MemoryAlarmPushPreferences().apply {
+                this.enabled = enabled
+                if (slot == Slot.Named || slot == Slot.Legacy) {
+                    prepareRegistration()
+                    rememberRegistered("existing", legacy = slot == Slot.Legacy, probeAfter = 0)
+                }
+                invalidationPending = slot == Slot.Invalidating
+            }
+            val messaging = Messaging()
+            var requests = 0
+            val api = HestiaAlarmPushApi {
+                answer[requests++] ?: throw HestiaFailure(HestiaFailureKind.Network)
+            }
+            val push = AlarmPushCoordinator(store, messaging, api, backgroundScope) { true }
+            push.signIn(session, allowed = true, known = true)
+            runCurrent()
+
+            val existing = slot == Slot.Named || slot == Slot.Legacy
+            val stopsFirst = answer.last()?.status in setOf(400, 403, 404, 409)
+            val expectedEnabled = enabled && answer.last() !== refusal && (existing || !stopsFirst)
+            val expectedDeletes = (if (slot == Slot.Invalidating) 1 else 0) + (if (enabled && !expectedEnabled) 1 else 0)
+            if (store.enabled != expectedEnabled || messaging.deletes != expectedDeletes ||
+                requests != if (enabled) answer.size else 0
+            ) {
+                failures += "enabled=$enabled slot=$slot answers=${answer.map { it?.status }} " +
+                    "became enabled=${store.enabled} deletes=${messaging.deletes} requests=$requests"
+            }
+            if (expectedEnabled && existing && answer.last()?.status != 200 && store.registeredFingerprint != "existing") {
+                failures += "$slot lost its fingerprint after ${answer.map { it?.status }}"
+            }
+        }
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    @Test
+    fun theHttpsTransportDistinguishesHestiaPermissionRefusalsFromProxy403s() = runBlocking {
+        val install = newAlarmInstallId()
+        val id = newAlarmInstallId()
+        val code = """{"ok":false,"error":"auth_forbidden"}"""
+        val replies = listOf(
+            Triple(code, "application/json", AlarmPushResult.Forbidden),
+            Triple(code, "text/html", AlarmPushResult.Rejected),
+            Triple(code + " ".repeat(4096), "application/json", AlarmPushResult.Rejected),
+        )
+        for ((body, mediaType, expected) in replies) {
+            val client = HttpsHestiaTransport.defaultClient.newBuilder().addInterceptor { chain ->
+                Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                    .code(403).message("Fixture refusal").body(body.toResponseBody(mediaType.toMediaType())).build()
+            }.build()
+            val api = HestiaAlarmPushApi(HttpsHestiaTransport(client))
+            assertEquals(expected, api.register(session, install, "fixture-fcm-token", id))
+            assertEquals(expected, api.register(session, install, "fixture-fcm-token"))
+        }
+    }
 
     private class Messaging(override val available: Boolean = true) : AlarmPushMessaging {
         var token: String? = "fcm-1"
@@ -166,6 +242,7 @@ class AlarmPushCoordinatorTest {
         runCurrent()
         assertEquals(listOf(first, legacy, first), registrar.posts)
         assertFalse(fixture.store.legacyProtocol)
+        assertTrue(fixture.store.registrationAccepted)
 
         registrar.supportsRegistrationId = false
         fixture.time += AlarmPushProbeMillis
@@ -173,6 +250,7 @@ class AlarmPushCoordinatorTest {
         runCurrent()
         assertEquals(listOf(first, legacy, first, first, legacy), registrar.posts)
         assertTrue(fixture.store.legacyProtocol)
+        assertFalse(fixture.store.registrationAccepted)
         assertNull(fixture.ui.notice)
 
         fixture.messaging.token = "fcm-2"

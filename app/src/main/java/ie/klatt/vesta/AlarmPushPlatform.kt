@@ -18,6 +18,10 @@ import com.google.firebase.FirebaseOptions
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
 internal const val AlarmNotificationChannel = "alarm"
@@ -68,6 +72,8 @@ internal class FirebaseAlarmPushMessaging(private val context: Context) : AlarmP
 
 internal const val AlarmPushPreferencesName = "alarm_push"
 
+internal data class AlarmPushArrival(val canShowDetails: Boolean, val installId: String?, val recovering: Boolean)
+
 internal class SharedAlarmPushPreferences(context: Context) : AlarmPushPreferences {
     private val prefs = context.getSharedPreferences(AlarmPushPreferencesName, Context.MODE_PRIVATE)
 
@@ -90,11 +96,8 @@ internal class SharedAlarmPushPreferences(context: Context) : AlarmPushPreferenc
         } else unregisterOwed
         edit.writeUnregisterOwed(owed)
             .remove("install_id").remove("registration_id").remove("registration_accepted")
-            .remove("registration_legacy").remove("registration_probe_after")
-        if (id != null) {
-            val retired = prefs.getString("retired_registrations", "").orEmpty().split(' ').filter(String::isNotEmpty)
-            edit.putString("retired_registrations", (retired + id).takeLast(16).joinToString(" "))
-        }
+            .remove("registration_legacy").remove("registration_probe_after").remove("registration_recovery_pending")
+        if (id != null) edit.retireRegistration(id)
         if (invalidate) edit.putBoolean("invalidation_pending", true)
         edit.commit()
     }
@@ -115,22 +118,36 @@ internal class SharedAlarmPushPreferences(context: Context) : AlarmPushPreferenc
 
     val installId: String? get() = prefs.getString("install_id", null)
     val registrationId: String? get() = prefs.getString("registration_id", null)
-    val registrationAccepted: Boolean get() = prefs.getBoolean("registration_accepted", false)
+    override val registrationAccepted: Boolean get() = prefs.getBoolean("registration_accepted", false)
+    override val registrationRecoveryPending: Boolean get() = prefs.getBoolean("registration_recovery_pending", false)
 
     private var registrationSaveFailed = false
 
     override fun prepareRegistration(): AlarmPushRegistration? {
         val current = installId
         val id = registrationId
-        if (current != null && id != null && !registrationSaveFailed) return AlarmPushRegistration(current, id)
         val owed = unregisterOwed
-        // An older build kept its install ID even with an unconfirmed DELETE.
-        val retireLegacyInstall = current != null && (owed?.installId == current || invalidationPending && id == null)
-        val slot = AlarmPushRegistration(current?.takeUnless { retireLegacyInstall } ?: newAlarmInstallId(), id ?: newAlarmInstallId())
-        val edit = prefs.edit().putString("install_id", slot.installId).putString("registration_id", slot.id)
-        if (retireLegacyInstall) {
-            edit.writeUnregisterOwed(owed).putBoolean("invalidation_pending", true).remove("fingerprint")
+        val sameInstallDebt = owed?.takeIf { it.installId == current }
+        if (current != null && id != null && sameInstallDebt == null && !registrationSaveFailed) {
+            return AlarmPushRegistration(current, id)
         }
+        val staleDebt = sameInstallDebt != null && sameInstallDebt.account == account
+        val foreignDebt = sameInstallDebt != null && !staleDebt
+        val retireLegacyInstall = current != null && (foreignDebt || invalidationPending && id == null)
+        val slot = AlarmPushRegistration(
+            current?.takeUnless { retireLegacyInstall } ?: newAlarmInstallId(),
+            id?.takeUnless { retireLegacyInstall } ?: newAlarmInstallId(),
+        )
+        val edit = prefs.edit()
+        if (staleDebt || retireLegacyInstall) edit.writeUnregisterOwed(owed.takeUnless { staleDebt })
+        if (retireLegacyInstall) {
+            edit.putBoolean("invalidation_pending", true).remove("fingerprint")
+                .remove("registration_accepted").remove("registration_legacy").remove("registration_probe_after")
+            if (id != null) edit.retireRegistration(id)
+        }
+        // Hestia binds a live FCM token to its account and install. Keep retrying the replacement after deletion.
+        if (foreignDebt) edit.putBoolean("registration_recovery_pending", true)
+        edit.putString("install_id", slot.installId).putString("registration_id", slot.id)
         registrationSaveFailed = !edit.commit()
         return slot.takeUnless { registrationSaveFailed }
     }
@@ -144,28 +161,36 @@ internal class SharedAlarmPushPreferences(context: Context) : AlarmPushPreferenc
     }
 
     override fun rememberRegistered(fingerprint: String, legacy: Boolean, probeAfter: Long) {
+        val recovering = registrationRecoveryPending
         val edit = prefs.edit().putString("fingerprint", fingerprint)
             .putBoolean("registration_legacy", legacy).putLong("registration_probe_after", probeAfter)
-        if (!legacy) edit.putBoolean("registration_accepted", true)
-        edit.commit()
+            .putBoolean("registration_accepted", !legacy).remove("registration_recovery_pending")
+        if (!edit.commit() && recovering) prefs.edit().putBoolean("registration_recovery_pending", true).apply()
     }
 
-    fun rememberRegistrationEcho() {
-        if (!registrationAccepted) prefs.edit().putBoolean("registration_accepted", true).commit()
+    fun rememberRegistrationEcho(id: String) {
+        if (id == registrationId && !legacyProtocol && !registrationAccepted) {
+            prefs.edit().putBoolean("registration_accepted", true).commit()
+        }
+    }
+
+    private fun SharedPreferences.Editor.retireRegistration(id: String) {
+        val retired = prefs.getString("retired_registrations", "").orEmpty().split(' ').filter(String::isNotEmpty)
+        putString("retired_registrations", (retired + id).takeLast(16).joinToString(" "))
     }
 
     fun isRetired(id: String): Boolean =
         id.isNotEmpty() && id in prefs.getString("retired_registrations", "").orEmpty().split(' ')
 
-    fun alarmArrival(): Pair<Boolean, String?> {
+    fun alarmArrival(): AlarmPushArrival {
         val snapshot = prefs.all
         val canShowDetails = snapshot["enabled"] == true && snapshot["invalidation_pending"] != true
-        return canShowDetails to (snapshot["install_id"] as? String)
+        return AlarmPushArrival(canShowDetails, snapshot["install_id"] as? String, snapshot["registration_recovery_pending"] == true)
     }
 
-    fun recordUnshownAlarm() {
+    fun recordUnshownAlarm(time: Long) {
         val count = prefs.getInt("unshown_alarm_count", 0).coerceIn(0, 999) + 1
-        prefs.edit().putLong("unshown_alarm_time", System.currentTimeMillis())
+        prefs.edit().putLong("unshown_alarm_time", time)
             .putInt("unshown_alarm_count", count).commit()
     }
 
@@ -175,6 +200,8 @@ internal class SharedAlarmPushPreferences(context: Context) : AlarmPushPreferenc
         set(value) {
             prefs.edit().putBoolean("invalidation_pending", value).commit()
         }
+
+    override fun confirmInvalidation(): Boolean = prefs.edit().putBoolean("invalidation_pending", true).commit()
 
     override fun finishInvalidation(): Boolean {
         if (prefs.edit().remove("invalidation_pending").commit()) return true
@@ -279,6 +306,9 @@ internal fun onMainLooper(action: () -> Unit) {
     Handler(Looper.getMainLooper()).post(action)
 }
 
+private val alarmPushStorageScope = CoroutineScope(SupervisorJob() + AlarmPushStorage)
+private val pendingRegistrationEcho = AtomicReference<String?>(null)
+
 class VestaMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
         val host = application as? AlarmPushHost ?: return
@@ -289,20 +319,22 @@ class VestaMessagingService : FirebaseMessagingService() {
         val app = application
         // Token deletion or a slot change may finish before the main thread gets to this push.
         val preferences = SharedAlarmPushPreferences(app)
-        val (detailsOnArrival, installOnArrival) = preferences.alarmArrival()
+        val arrival = preferences.alarmArrival()
         onMainLooper {
             val id = message.data["registration_id"]
-            val matches = id != null && id == preferences.registrationId
+            val current = preferences.registrationId
+            val matches = id != null && id == current
+            val echoPending = current != null && pendingRegistrationEcho.get() == current && !preferences.legacyProtocol
             val shown = when {
                 !preferences.enabled || id != null && preferences.isRetired(id) -> false
-                !detailsOnArrival || preferences.invalidationPending ||
-                    id == null && installOnArrival != null && installOnArrival != preferences.installId ||
-                    !matches && (id != null || preferences.registrationAccepted) ->
+                !arrival.canShowDetails || preferences.invalidationPending ||
+                    id == null && arrival.installId != null && arrival.installId != preferences.installId ||
+                    !matches && (id != null || preferences.registrationAccepted || echoPending ||
+                        arrival.recovering || preferences.registrationRecoveryPending) ->
                     showAlarmNotification(
                         app, null, app.getString(R.string.hestia_alarm_notification_check), openAlarm = false,
                     )
                 else -> {
-                    if (matches) preferences.rememberRegistrationEcho()
                     val notification = message.notification
                     val posted = showAlarmNotification(
                         app,
@@ -310,11 +342,24 @@ class VestaMessagingService : FirebaseMessagingService() {
                         notification?.body ?: message.data["body"],
                         message.data["kind"] ?: "fired",
                     )
+                    if (matches && !preferences.legacyProtocol && !preferences.registrationAccepted && !echoPending) {
+                        pendingRegistrationEcho.set(id)
+                        alarmPushStorageScope.launch {
+                            try {
+                                synchronized(AlarmPushRegistrationLock) { preferences.rememberRegistrationEcho(checkNotNull(id)) }
+                            } finally {
+                                pendingRegistrationEcho.compareAndSet(id, null)
+                            }
+                        }
+                    }
                     (app as? AlarmPushHost)?.alarmPush?.onMessageReceived()
                     posted
                 }
             }
-            if (!shown) preferences.recordUnshownAlarm()
+            if (!shown) {
+                val time = System.currentTimeMillis()
+                alarmPushStorageScope.launch { preferences.recordUnshownAlarm(time) }
+            }
         }
     }
 }

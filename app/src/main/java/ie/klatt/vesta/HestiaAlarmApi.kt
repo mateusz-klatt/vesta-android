@@ -259,7 +259,7 @@ internal class HestiaAlarmDevicesApi(private val transport: HestiaTransport = Ht
 }
 
 /** [SignedOut] is a 401: the session ended, and the next sign-in posts again. */
-internal enum class AlarmPushResult { Done, Retry, Rejected, Unavailable, SignedOut, RegistrationIdUnsupported }
+internal enum class AlarmPushResult { Done, Retry, Rejected, Forbidden, Unavailable, SignedOut, RegistrationIdUnsupported }
 
 internal interface AlarmPushRegistrar {
     suspend fun register(
@@ -326,8 +326,12 @@ internal class HestiaAlarmPushApi(private val transport: HestiaTransport = Https
                 else -> AlarmPushResult.Rejected
             }
             401 -> AlarmPushResult.SignedOut
-            404, 405, 410, 501 -> AlarmPushResult.Unavailable
-            408, 429, 500, 502, 503, 504 -> AlarmPushResult.Retry
+            403 -> when (response.errorCode()) {
+                "auth_forbidden", "alarm_device_forbidden" -> AlarmPushResult.Forbidden
+                else -> AlarmPushResult.Rejected
+            }
+            404, 405, 410 -> AlarmPushResult.Unavailable
+            408, 429, in 500..599 -> AlarmPushResult.Retry
             else -> AlarmPushResult.Rejected
         }
     }

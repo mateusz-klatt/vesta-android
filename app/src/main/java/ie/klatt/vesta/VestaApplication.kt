@@ -71,6 +71,7 @@ internal open class VestaApplication : Application(), AlarmPresenceHost, AlarmPu
             registrar = HestiaAlarmPushApi(),
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
             scheduleInvalidation = { scheduleAlarmTokenInvalidation(this) },
+            storageDispatcher = AlarmPushStorage,
             notificationsAllowed = { granted(Manifest.permission.POST_NOTIFICATIONS) },
         )
     }
