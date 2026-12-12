@@ -708,6 +708,40 @@ class HestiaAlarmStoreTest {
     }
 
     @Test
+    fun aLiveUpdateReadsTheOpenDeviceListAndAFailedReadChangesNothing() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.replies[HestiaAlarmDevicesPath] = { HestiaResponse(200, Devices) }
+        fixture.store.open()
+        runCurrent()
+        fixture.store.refreshLive()
+        runCurrent()
+        assertEquals(0, fixture.count(HestiaAlarmDevicesPath))
+        fixture.store.devices.open()
+        runCurrent()
+        fixture.store.devices.requestRemoval("d1")
+        val shown = checkNotNull(fixture.store.devices.ui.value)
+        assertEquals("d1", shown.pendingRemoval?.id)
+
+        for (code in listOf(503, 404, 429)) {
+            fixture.replies[HestiaAlarmDevicesPath] = { HestiaResponse(code) }
+            fixture.store.refreshLive()
+            runCurrent()
+            assertEquals(shown, fixture.store.devices.ui.value)
+        }
+        assertEquals(0, fixture.denied)
+        assertEquals(4, fixture.count(HestiaAlarmDevicesPath))
+
+        fixture.replies[HestiaAlarmDevicesPath] = { HestiaResponse(403) }
+        fixture.store.refreshLive()
+        runCurrent()
+        assertNull(fixture.store.devices.ui.value?.devices)
+        assertNull(fixture.store.devices.ui.value?.pendingRemoval)
+        assertEquals(HestiaAlarmDevicesFailure.Forbidden, fixture.store.devices.ui.value?.failure)
+        assertEquals(AlarmMode.Auto, fixture.ui.status?.mode)
+        assertEquals(1, fixture.denied)
+    }
+
+    @Test
     fun reopeningTheScreenDoesNotClearARefusal() = runTest {
         val fixture = Fixture(backgroundScope)
         fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(403) }

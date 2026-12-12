@@ -601,6 +601,7 @@ class HestiaAlarmNavigationTest {
         awaitText("Remove this device?")
 
         permissions = """["alarm.view","alarm.control"]"""
+        devicesReplies += HestiaResponse(403)
         val checks = capabilityChecks()
         compose.mainClock.advanceTimeBy(31_000)
         awaitRequest { viewModel.alarm.devices.ui.value == null }
@@ -616,7 +617,7 @@ class HestiaAlarmNavigationTest {
             assertNull(viewModel.alarm.devices.ui.value)
             assertTrue(pushStore.enabled)
             assertEquals(0, fcmDeletes)
-            assertEquals(1, requests.count { it.path == HestiaAlarmDevicesPath })
+            assertEquals(2, requests.count { it.path == HestiaAlarmDevicesPath })
             assertFalse(requests.any { it.path == HestiaAlarmDevicesUnenrollPath })
         }
         val reads = requests.count { it.path == HestiaAlarmStatusPath }

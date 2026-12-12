@@ -79,7 +79,7 @@ class HestiaAlarmDevicesTest {
     }
 
     @Test
-    fun theListLoadsOnOpenAndOnAPullAndNeverOnATimer() = runTest {
+    fun theListLoadsOnOpenOnAPullAndWithALiveAlarmUpdate() = runTest {
         val fixture = Fixture(backgroundScope)
         fixture.store.open()
         assertNull(fixture.store.ui.value)
@@ -95,16 +95,20 @@ class HestiaAlarmDevicesTest {
         assertEquals("0.94.0", read.contractVersion)
         assertEquals("fixture-session", read.bearerToken)
 
-        // Neither time nor a live alarm update reads the list again; opening the open screen does not either.
+        // A live alarm update reads the list again, without a loading sign.
         fixture.alarm.refreshLive()
+        runCurrent()
+        assertEquals(2, fixture.count(HestiaAlarmDevicesPath))
+        assertFalse(fixture.ui.isLoading)
+        // Time alone does not, and neither does opening the open screen.
         advanceTimeBy(3_600_000)
         fixture.store.open()
         runCurrent()
-        assertEquals(1, fixture.count(HestiaAlarmDevicesPath))
+        assertEquals(2, fixture.count(HestiaAlarmDevicesPath))
         fixture.store.refresh()
         assertTrue(fixture.ui.isLoading)
         runCurrent()
-        assertEquals(2, fixture.count(HestiaAlarmDevicesPath))
+        assertEquals(3, fixture.count(HestiaAlarmDevicesPath))
 
         // The contract header goes on these calls only.
         assertTrue(fixture.sent.filter { it.path != HestiaAlarmDevicesPath }.all { it.contractVersion == null })

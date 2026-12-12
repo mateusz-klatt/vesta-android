@@ -34,8 +34,8 @@ internal data class HestiaAlarmDevicesUi(
 
 /**
  * The devices enrolled for alarm presence, and the removal of one (hestia #453). The screen opens over the alarm
- * screen for an account that may control the alarm. It reads on open and when asked, never on a timer, and removes
- * one device at a time.
+ * screen for an account that may control the alarm. It reads on open, when asked and along with the open alarm's live
+ * updates, and removes one device at a time.
  *
  * Every request captures the session before it suspends. A reply for a closed screen, another
  * login or a withdrawn grant changes nothing.
@@ -93,6 +93,13 @@ internal class HestiaAlarmDevicesStore(
         reload()
     }
 
+    /** Reads the shown list again along with the alarm. Only an answer changes it, so a failed read leaves the rows. */
+    fun refreshLive() {
+        if (!stillAllowed()) return
+        val current = state.value ?: return
+        if (current.devices != null && !current.isLoading && current.removing == null) reload(quiet = true)
+    }
+
     /** A tap on Remove. Nothing is sent until [confirmRemoval]. */
     fun requestRemoval(deviceId: String) {
         val current = state.value ?: return
@@ -146,12 +153,12 @@ internal class HestiaAlarmDevicesStore(
     private fun HestiaAlarmDevicesUi.without(device: AlarmDevice) = copy(devices = devices?.filterNot { it.id == device.id })
 
     /** Reads the list. The newest read wins, so one that started before a removal cannot bring the device back. */
-    private fun reload() {
+    private fun reload(quiet: Boolean = false) {
         val current = state.value ?: return
         val held = session ?: return
         reloadAfterAccessReturns = false
         val revision = ++loadRevision
-        state.value = current.copy(isLoading = true)
+        if (!quiet) state.value = current.copy(isLoading = true)
         scope.launch {
             val reply = api.list(held)
             // Even a superseded read's refusal counts; only its rows do not.
@@ -163,6 +170,7 @@ internal class HestiaAlarmDevicesStore(
                     failure = settled.failure.takeUnless { it == HestiaAlarmDevicesFailure.Forbidden },
                 )
                 is AlarmDevicesReply.Refused -> {
+                    if (quiet) return@launch
                     state.value = settled
                     fail(reply.reason, HestiaAlarmDevicesFailure.Load)
                 }
