@@ -1043,6 +1043,12 @@ class HestiaAlarmPresenceTest {
         assertTrue(harness.coordinator.recoverGeofence(replace = false))
         assertEquals(listOf("note $lost", "record", "note null"), steps)
         assertEquals(stored.read().homeId, harness.geofence.requestId)
+
+        // Without a Home there is nothing left to recover.
+        refuse = true
+        harness.coordinator.onGeofenceLost()
+        stored.update { AlarmEnrollment() }
+        assertTrue(harness.coordinator.recoverGeofence(replace = false))
         assertTrue(harness.requests.isEmpty())
     }
 

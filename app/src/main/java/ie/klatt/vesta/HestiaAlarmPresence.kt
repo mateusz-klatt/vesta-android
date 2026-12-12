@@ -632,7 +632,8 @@ internal class AlarmPresenceCoordinator(
         ensureCurrentBoot()
         if (credential != null) reconcile()
         if (owesDelivery()) redelivered = scheduler.deliverSoonStored()
-        return readable && invalidatedFence == null
+        val homeId = currentEnrollment().homeId
+        return readable && (homeId == null || homeId != invalidatedFence)
     }
 
     /** Set once this process has queued a delivery that an earlier one may have lost. */

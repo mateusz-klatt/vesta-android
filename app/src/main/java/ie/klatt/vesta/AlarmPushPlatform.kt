@@ -74,10 +74,10 @@ internal class SharedAlarmPushPreferences(context: Context) : AlarmPushPreferenc
 
     override fun turnOn(): Boolean = prefs.edit().putBoolean("enabled", true).commit()
 
-    override fun turnOff(invalidate: Boolean) {
+    override fun turnOff(invalidate: Boolean): Boolean {
         val edit = prefs.edit().putBoolean("enabled", false).remove("fingerprint")
         if (invalidate) edit.putBoolean("invalidation_pending", true)
-        edit.commit()
+        return edit.commit()
     }
 
     override var account: String?
