@@ -291,23 +291,30 @@ internal class HestiaInstallationSessionStore(
     suspend fun readForSignOut(): HestiaInstallationSessionRead =
         storageOperation(HestiaInstallationSessionRead.Unavailable) { readRecord() }
 
-    suspend fun readPendingSignOutSession(): HestiaInstallationSessionRead =
-        storageOperation(HestiaInstallationSessionRead.Unavailable) {
-            val marker = signOutMarker() ?: return@storageOperation HestiaInstallationSessionRead.Missing
-            val stored = readRecord()
-            if (stored is HestiaInstallationSessionRead.Found && !marker.matches(stored.session)) {
-                HestiaInstallationSessionRead.Missing
-            } else {
-                stored
-            }
+    suspend fun readPendingSignOutSession(
+        target: HestiaSession? = null,
+        includeStored: Boolean = false,
+    ): HestiaInstallationSessionRead = storageOperation(HestiaInstallationSessionRead.Unavailable) {
+        val marker = signOutMarker()
+        val stored = readRecord()
+        if (stored is HestiaInstallationSessionRead.Found &&
+            !targetsStoredSession(stored.session, marker, target, includeStored)
+        ) {
+            HestiaInstallationSessionRead.Missing
+        } else {
+            stored
         }
+    }
 
-    /** Finishes the sign-out of [expected], whose bearer the caller has queued or revoked. */
-    suspend fun finishSignOut(expected: HestiaSession?, includeStored: Boolean = false): Boolean =
-        storageOperation(false) { checkCurrent ->
-            clearSignOutIntent(expected, checkCurrent, includeStored = includeStored)
-            true
-        }
+    /** Finishes sign-out with [expected] already queued or revoked and [target] as the held login. */
+    suspend fun finishSignOut(
+        expected: HestiaSession?,
+        includeStored: Boolean = false,
+        target: HestiaSession? = expected,
+    ): Boolean = storageOperation(false) { checkCurrent ->
+        clearSignOutIntent(expected, checkCurrent, target, includeStored)
+        true
+    }
 
     private fun clearSignOutIntent(
         accounted: HestiaSession?,
@@ -323,11 +330,7 @@ internal class HestiaInstallationSessionStore(
             if (!lastResort || failure is CancellationException) throw failure
             HestiaInstallationSessionRead.Corrupt
         }
-        // The current sign-out and an older marker can each target the saved record.
-        if (stored !is HestiaInstallationSessionRead.Found || includeStored ||
-            target?.matchesBearer(stored.session) == true || marker?.matches(stored.session) == true ||
-            target == null && marker == null
-        ) {
+        if (stored !is HestiaInstallationSessionRead.Found || targetsStoredSession(stored.session, marker, target, includeStored)) {
             discardRecord(stored, accounted, checkCurrent)
             if (!Files.notExists(file.toPath())) throw IOException("Session record still present")
         }
@@ -338,6 +341,15 @@ internal class HestiaInstallationSessionStore(
             syncDirectory(it)
         }
     }
+
+    // The current sign-out and an older marker can each target the saved record.
+    private fun targetsStoredSession(
+        stored: HestiaSession,
+        marker: ByteArray?,
+        target: HestiaSession?,
+        includeStored: Boolean,
+    ): Boolean = includeStored || target?.matchesBearer(stored) == true || marker?.matches(stored) == true ||
+        target == null && marker == null
 
     /**
      * Keeps [session]'s bearer, sealed with the installation key, until the server confirms its logout. Never

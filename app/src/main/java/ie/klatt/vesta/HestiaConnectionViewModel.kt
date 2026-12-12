@@ -882,7 +882,20 @@ internal class HestiaConnectionViewModel(
             val stuck = pending.copy(message = failure.messageResource())
             return abandonSignOut(store, destination, previous, false, revision, stuck)
         }
-        val finished = finishSignOut(store, previous)
+        var finished = finishSignOut(store, previous)
+        if (!finished) {
+            // A targeted record that could not be queued can still be logged out directly.
+            val stored = withStorage(null) {
+                store.readPendingSignOutSession(previous, includeStored = signingOutUnsavedLogin)
+                    as? HestiaInstallationSessionRead.Found
+            }?.session
+            if (stored != null && previous?.matchesBearer(stored) != true) {
+                val storedFailure = accountForSignOut(store, stored)
+                requireCurrent(revision)
+                if (storedFailure != null) return pending.copy(message = storedFailure.messageResource())
+                finished = finishSignOut(store, stored, target = previous ?: stored)
+            }
+        }
         requireCurrent(revision)
         if (!finished) return abandonSignOut(store, destination, previous, true, revision, pending)
         retryRevocations()
@@ -915,10 +928,15 @@ internal class HestiaConnectionViewModel(
     }
 
     /** [accounted] is already queued or revoked; an unexpected storage error leaves the sign-out pending. */
-    private suspend fun finishSignOut(store: HestiaInstallationSessionStore, accounted: HestiaSession?): Boolean =
-        withStorage(false) {
-            installationChanges.withLock { store.finishSignOut(accounted, includeStored = signingOutUnsavedLogin) }
+    private suspend fun finishSignOut(
+        store: HestiaInstallationSessionStore,
+        accounted: HestiaSession?,
+        target: HestiaSession? = accounted,
+    ): Boolean = withStorage(false) {
+        installationChanges.withLock {
+            store.finishSignOut(accounted, includeStored = signingOutUnsavedLogin, target = target)
         }
+    }
 
     /** Runs a storage call; an unexpected error, which the store does not classify, yields [fallback]. */
     private suspend fun <T> withStorage(fallback: T, call: suspend () -> T): T = try {

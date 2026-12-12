@@ -30,6 +30,40 @@ class HestiaSignOutDeviceCredentialTest {
     private var modern = false
 
     @Test
+    fun changingServerLogsOutTheSavedBearerWithoutAWritableMarkerOrQueue() = runTest {
+        val directory = folder.newFolder()
+        val missingJournal = File(folder.newFolder(), "missing-journal")
+        val storage = HestiaInstallationSessionStore(directory, SessionKeys(), missingJournal)
+        val origin = checkNotNull(HestiaOrigin.parse("https://session.example.test"))
+        val saved = HestiaSession(origin, Actor, Session.bearerToken)
+        assertTrue(storage.save(saved))
+        assertTrue(File(directory, "hestia-installation-revocations.v1").mkdir())
+        val logouts = mutableListOf<String?>()
+        val api = HestiaApi(HestiaTransport { request ->
+            when (request.path) {
+                "/api/whoami" -> throw HestiaFailure(HestiaFailureKind.Network)
+                "/api/logout" -> {
+                    assertEquals(origin, request.origin)
+                    logouts += request.bearerToken
+                    HestiaResponse(200, """{"ok":true}""")
+                }
+                else -> error("Unexpected route")
+            }
+        })
+        val attempts = FileHestiaDevicePairingAttemptStore(folder.newFolder())
+        val model = HestiaConnectionViewModel(api, backgroundScope, installationSessions = storage) { scope, exchange ->
+            HestiaDevicePairingController(scope, devices, attempts, exchange, scheduleRevocations = {})
+        }
+        assertTrue(model.ui.first { !it.isBusy }.canRetryRestore)
+
+        model.changeServer()
+        assertEquals(HestiaConnectionPage.Address, model.ui.first { !it.isBusy }.page)
+        assertEquals(listOf<String?>(saved.bearerToken), logouts)
+        assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
+        assertFalse(missingJournal.exists())
+    }
+
+    @Test
     fun aLockedDeviceVaultHoldsTheFirstSignOutAttemptButNotAnExplicitRetry() = runTest {
         assertTrue(devices.save(presenceCredential()))
         val model = homeModel()
