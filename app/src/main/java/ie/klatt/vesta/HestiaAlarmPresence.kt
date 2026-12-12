@@ -623,6 +623,8 @@ internal class AlarmPresenceCoordinator(
      */
     suspend fun onGeofenceLost() {
         invalidateFence()
+        // Shown at once if the new id could not be stored: the job may take a while.
+        publish()
         val enrollment = currentEnrollment()
         if (enrollment.reporting && enrollment.home != null) scheduler.reconcileSoon()
     }

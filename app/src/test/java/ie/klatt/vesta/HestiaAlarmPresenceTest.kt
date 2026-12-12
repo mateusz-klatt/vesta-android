@@ -928,6 +928,18 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
+    fun aLostFenceThatCannotBeRenewedIsShownBeforeItsReconcileRuns() = runTest {
+        val store = RefusingStore(enrolledStore())
+        val harness = harness(store)
+        harness.coordinator.onAccess(true, credential, paired = true, account = account)
+        checkNotNull(harness.geofence.settle).invoke(AlarmFenceResult.Registered)
+        assertFalse(harness.coordinator.ui.value.homeUnwatched)
+        store.refuse = true
+        harness.coordinator.onGeofenceLost()
+        assertTrue(harness.coordinator.ui.value.homeUnwatched)
+    }
+
+    @Test
     fun aLostFenceWithoutAnEnrollmentSchedulesNothingAndItsReconcileRegistersNothing() = runTest {
         val noIntent = enrolledStore().apply { update { it.copy(reporting = false) } }
         val harness = harness(noIntent, headless = { credential })
