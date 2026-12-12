@@ -525,9 +525,16 @@ class HestiaAlarmNavigationTest {
     fun aSignOutThatCannotBeRecordedClearsNothingAndAnExplicitRetryStillEndsTheLogin() {
         val sessions = savedLoginAt(origin)
         val enrollment = enrolledAt(origin)
+        // The alarm record cannot be written either, only the small flag beside it.
+        var recordLocked = false
+        val record = object : AlarmEnrollmentStore {
+            override fun read() = enrollment.read()
+            override fun update(block: (AlarmEnrollment) -> AlarmEnrollment) = !recordLocked && enrollment.update(block)
+        }
+        val gate = MemoryAlarmClearGate()
         permissions = """["alarm.view","system.manage_users","presence.report"]"""
         turnAlertsOnAt(origin)
-        show(PresenceToken, sessions, presenceCoordinator(enrollment))
+        show(PresenceToken, sessions, presenceCoordinator(record, gate))
         awaitRequest { viewModel.devicePairing?.presenceCredential() != null && !isChecking() }
         // Nothing can be staged while a directory stands in its place.
         val blocker = java.io.File(deviceDirectory, "hestia-sign-out-owed.v1.tmp/blocked").apply { assertTrue(mkdirs()) }
@@ -539,15 +546,19 @@ class HestiaAlarmNavigationTest {
             assertEquals(0, fenceClears)
             assertTrue(pushStore.enabled)
             assertTrue(requests.none { it.path == "/api/logout" })
+            recordLocked = true
             viewModel.retrySignOut()
         }
         awaitRequest { viewModel.ui.value.page is HestiaConnectionPage.SignIn && !viewModel.ui.value.isBusy }
         awaitRequest { requests.any { it.path == "/api/logout" } }
-        // With its token neither revoked nor owed, the phone does not go silent.
+        // Its token is neither revoked nor owed, and the person is told so. Nothing is reported without them.
+        compose.onNodeWithText("Sign-out hasn’t finished. Try again.").assertIsDisplayed()
         compose.runOnIdle {
+            assertTrue(fenceClears > 0)
+            assertFalse(checkNotNull(viewModel.alarmPresence).reportingIntent)
+            // Nor by the next process, which still finds the old record.
             assertTrue(enrollment.read().reporting)
-            assertEquals(0, fenceClears)
-            assertTrue(checkNotNull(viewModel.alarmPresence).reportingIntent)
+            assertFalse(presenceCoordinator(record, gate).reportingIntent)
         }
         assertTrue(blocker.exists())
     }
@@ -921,7 +932,11 @@ class HestiaAlarmNavigationTest {
         awaitRequest { viewModel.devicePairing?.hasPairedDevice() == true }
     }
 
-    private fun presenceCoordinator(store: AlarmEnrollmentStore = MemoryAlarmEnrollmentStore()) = AlarmPresenceCoordinator(
+    private fun presenceCoordinator(
+        store: AlarmEnrollmentStore = MemoryAlarmEnrollmentStore(),
+        clearGate: AlarmClearGate = MemoryAlarmClearGate(),
+    ) = AlarmPresenceCoordinator(
+        clearGate = clearGate,
         store = store,
         geofence = object : AlarmGeofenceMonitor {
             override fun replace(home: AlarmHome, requestId: String, onFailed: () -> Unit) = true.also { fences++ }

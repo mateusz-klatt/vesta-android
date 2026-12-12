@@ -99,6 +99,7 @@ class AlarmPushPlatformTest {
         var received = 0
         val scope = CoroutineScope(Dispatchers.Unconfined)
         val push = (context as AlarmPushHost).alarmPush
+        SharedAlarmPushPreferences(context).enabled = true
         scope.launch { push.received.collect { received++ } }
         service.onMessageReceived(RemoteMessage(extras))
         shadowOf(Looper.getMainLooper()).idle()
@@ -115,6 +116,7 @@ class AlarmPushPlatformTest {
     fun dataOnlyPushesShowHestiasCopyAndOnlyTheSameKindIsReplaced() {
         shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val service = Robolectric.buildService(VestaMessagingService::class.java).create().get()
+        SharedAlarmPushPreferences(context).enabled = true
         val activity = "Alarm: activity at home"
         val idle = "Alarm: Auto mode cannot arm. There is no active presence device."
         for ((kind, body) in listOf("fired" to activity, "auto_idle" to idle, null to activity)) {
@@ -140,6 +142,7 @@ class AlarmPushPlatformTest {
             putString("gcm.n.title", "Hestia")
         })
         val prefs = SharedAlarmPushPreferences(context)
+        prefs.enabled = true
         prefs.invalidationPending = true
         service.onMessageReceived(message)
         shadowOf(Looper.getMainLooper()).idle()
@@ -155,6 +158,7 @@ class AlarmPushPlatformTest {
         shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val service = Robolectric.buildService(VestaMessagingService::class.java).create().get()
         val prefs = SharedAlarmPushPreferences(context)
+        prefs.enabled = true
         prefs.invalidationPending = true
         service.onMessageReceived(RemoteMessage(Bundle().apply {
             putString("gcm.n.e", "1")
@@ -171,9 +175,16 @@ class AlarmPushPlatformTest {
     fun anAlertWaitsForTheRecoveryOfAnInterruptedSignOut() {
         shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val service = Robolectric.buildService(VestaMessagingService::class.java).create().get()
-        service.onMessageReceived(RemoteMessage(Bundle().apply { putString("title", "Hestia") }))
-        shadowOf(Looper.getMainLooper()).idle()
-        assertTrue(shadowOf(notifications).allNotifications.isEmpty())
+        // With the token deletion still owed, and already over by the time the wait ends.
+        for (deletionOver in listOf(false, true)) {
+            val prefs = SharedAlarmPushPreferences(context)
+            prefs.enabled = true
+            prefs.invalidationPending = false
+            (context as RecoveringApplication).deletionOver = deletionOver
+            service.onMessageReceived(RemoteMessage(Bundle().apply { putString("title", "Hestia") }))
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(shadowOf(notifications).allNotifications.isEmpty())
+        }
     }
 
     @Test
@@ -251,8 +262,10 @@ class AlarmPushPlatformTest {
 /** Its recovery ends the alerts of an account that left. */
 internal class RecoveringApplication : VestaApplication() {
     override val startupDispatcher = kotlinx.coroutines.test.StandardTestDispatcher()
+    var deletionOver = false
     override suspend fun awaitSignOutRecovery() {
         kotlinx.coroutines.delay(50)
-        SharedAlarmPushPreferences(this).invalidationPending = true
+        SharedAlarmPushPreferences(this).enabled = !deletionOver
+        SharedAlarmPushPreferences(this).invalidationPending = !deletionOver
     }
 }

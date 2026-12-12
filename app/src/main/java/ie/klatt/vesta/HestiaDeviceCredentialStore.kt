@@ -185,9 +185,12 @@ internal open class HestiaDeviceCredentialStore(
         storageOperation(HestiaDeviceCredentialRead.Unavailable) { readActive() }
 
     /** The accounts ([alarmAccountKey]) on servers other than [origin] that this phone holds, or still has to revoke, a token of. */
-    suspend fun accountsElsewhere(origin: HestiaOrigin): Set<String> {
-        val installed = (readInstalled() as? HestiaDeviceCredentialRead.Found)?.credential
-        return (listOfNotNull(installed) + readRevocations().credentials)
+    suspend fun accountsElsewhere(origin: HestiaOrigin): Set<String> =
+        storageOperation(emptySet()) { elsewhere(origin) }
+
+    private fun elsewhere(origin: HestiaOrigin): Set<String> {
+        val installed = (readActive() as? HestiaDeviceCredentialRead.Found)?.credential
+        return (listOfNotNull(installed) + queuedRevocations().credentials)
             .filter { it.origin != origin }
             .mapTo(mutableSetOf()) { alarmAccountKey(it.origin, it.actor) }
     }
@@ -197,15 +200,19 @@ internal open class HestiaDeviceCredentialStore(
      * locked vault is no obstacle: whoever first reads the vault once it opens finds that token queued for its revoke.
      *
      * @param keep the server Connect has reached, whose own records stay.
-     * @param isCurrent checked under the record's lock, so that nothing is recorded behind a later sign-in.
      */
-    suspend fun recordSignOut(
-        keep: HestiaOrigin?,
-        accounts: Set<String>,
-        isCurrent: () -> Boolean = { true },
-    ): Boolean =
-        storageOperation(false, settle = false) {
-            if (!isCurrent()) return@storageOperation false
+    suspend fun recordSignOut(keep: HestiaOrigin?, accounts: Set<String>): Boolean =
+        withContext(Dispatchers.IO) { recordNow(keep, accounts) }
+
+    /** [recordSignOut] of one left pending, with every account known to be left. [saved] is its login. Blocks. */
+    fun recordPendingSignOut(keep: HestiaOrigin?, saved: HestiaSession?): Boolean {
+        if (keep == null) return recordNow(null, emptySet())
+        val login = saved?.takeIf { it.origin != keep }?.let { alarmAccountKey(it.origin, it.user) }
+        return recordNow(keep, locked(emptySet()) { elsewhere(keep) } + listOfNotNull(login))
+    }
+
+    private fun recordNow(keep: HestiaOrigin?, accounts: Set<String>): Boolean =
+        locked(false, settle = false) {
             val earlier = readOwed()
             val device = envelopeDigest()
             // An earlier sign-out may already owe this same token, whichever server is kept now.
@@ -233,15 +240,24 @@ internal open class HestiaDeviceCredentialStore(
         readOwed()
     }
 
-    /** The away intent and alerts are gone, as far as their owner is known: a locked token may still name one. */
-    suspend fun settleLocalSignOut(): Boolean = storageOperation(false, settle = false) {
-        val owed = readOwed()
-        if (owed != null && (owed.keep == null || owed.device == null)) writeOwed(owed.copy(local = false))
+    /**
+     * Has [end] clear the away intent and alerts that a sign-out owes now, if any, and settles that very record in
+     * the same step. A sign-in that got here first has left nothing to clear, so no recovery can act on what it read
+     * earlier. Blocks: call it on the main thread, where a login is applied too.
+     *
+     * The record stays while a locked token may still name an owner.
+     */
+    fun applyLocalSignOut(end: (HestiaOwedSignOut) -> Unit): Boolean = locked(false, settle = false) {
+        val owed = readOwed()?.takeIf { it.local }
+        if (owed != null) {
+            end(owed)
+            if (owed.keep == null || owed.device == null) writeOwed(owed.copy(local = false))
+        }
         true
     }
 
-    /** Somebody is signing in: whatever is here from now on is theirs. */
-    suspend fun endLocalSignOut(): Boolean = storageOperation(false, settle = false) {
+    /** Somebody has signed in: whatever is here from now on is theirs. Blocks, like [applyLocalSignOut]. */
+    fun endLocalSignOut(): Boolean = locked(false, settle = false) {
         readOwed()?.let { writeOwed(it.copy(local = false)) }
         true
     }
@@ -470,26 +486,28 @@ internal open class HestiaDeviceCredentialStore(
      * drains the others and retries. One that cannot be decrypted or decoded holds no bearer: it is set aside.
      */
     suspend fun readRevocations(): HestiaDeviceRevocations =
-        storageOperation(HestiaDeviceRevocations(emptyList(), complete = false)) {
-            val credentials = mutableListOf<HestiaDeviceCredential>()
-            var complete = true
-            when (val installed = readEntry(file)) {
-                is HestiaDeviceCredentialRead.Found -> if (installed.credential.revoking) credentials += installed.credential
-                HestiaDeviceCredentialRead.Unavailable -> complete = false
-                HestiaDeviceCredentialRead.Missing, HestiaDeviceCredentialRead.Corrupt -> Unit
-            }
-            val files = pendingRevocations.listFiles { _, name -> name.endsWith(RevocationSuffix) }
-            if (files == null && Files.exists(pendingRevocations.toPath())) complete = false
-            for (pending in files.orEmpty().sortedBy { it.name }) {
-                when (val entry = readEntry(pending)) {
-                    is HestiaDeviceCredentialRead.Found -> credentials += entry.credential
-                    HestiaDeviceCredentialRead.Unavailable -> complete = false
-                    HestiaDeviceCredentialRead.Corrupt -> quarantine(pending)
-                    HestiaDeviceCredentialRead.Missing -> Unit
-                }
-            }
-            HestiaDeviceRevocations(credentials, complete)
+        storageOperation(HestiaDeviceRevocations(emptyList(), complete = false)) { queuedRevocations() }
+
+    private fun queuedRevocations(): HestiaDeviceRevocations {
+        val credentials = mutableListOf<HestiaDeviceCredential>()
+        var complete = true
+        when (val installed = readEntry(file)) {
+            is HestiaDeviceCredentialRead.Found -> if (installed.credential.revoking) credentials += installed.credential
+            HestiaDeviceCredentialRead.Unavailable -> complete = false
+            HestiaDeviceCredentialRead.Missing, HestiaDeviceCredentialRead.Corrupt -> Unit
         }
+        val files = pendingRevocations.listFiles { _, name -> name.endsWith(RevocationSuffix) }
+        if (files == null && Files.exists(pendingRevocations.toPath())) complete = false
+        for (pending in files.orEmpty().sortedBy { it.name }) {
+            when (val entry = readEntry(pending)) {
+                is HestiaDeviceCredentialRead.Found -> credentials += entry.credential
+                HestiaDeviceCredentialRead.Unavailable -> complete = false
+                HestiaDeviceCredentialRead.Corrupt -> quarantine(pending)
+                HestiaDeviceCredentialRead.Missing -> Unit
+            }
+        }
+        return HestiaDeviceRevocations(credentials, complete)
+    }
 
     private fun readEntry(source: File): HestiaDeviceCredentialRead = try {
         readRecord(source)
@@ -669,23 +687,23 @@ internal open class HestiaDeviceCredentialStore(
         unavailable: T,
         settle: Boolean = true,
         operation: () -> T,
-    ): T = withContext(Dispatchers.IO) {
-        try {
-            // Separate instances in the app share the same active record and staging filename.
-            synchronized(RecordLock) {
-                // Nobody uses a token that a sign-out has given up.
-                if (settle) settleOwedDevice()
-                operation()
-            }
-        } catch (_: IOException) {
-            unavailable
-        } catch (_: GeneralSecurityException) {
-            unavailable
-        } catch (_: ProviderException) {
-            unavailable
-        } catch (_: SecurityException) {
-            unavailable
+    ): T = withContext(Dispatchers.IO) { locked(unavailable, settle, operation) }
+
+    private fun <T> locked(unavailable: T, settle: Boolean = true, operation: () -> T): T = try {
+        // Separate instances in the app share the same active record and staging filename.
+        synchronized(RecordLock) {
+            // Nobody uses a token that a sign-out has given up.
+            if (settle) settleOwedDevice()
+            operation()
         }
+    } catch (_: IOException) {
+        unavailable
+    } catch (_: GeneralSecurityException) {
+        unavailable
+    } catch (_: ProviderException) {
+        unavailable
+    } catch (_: SecurityException) {
+        unavailable
     }
 
     companion object {

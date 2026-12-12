@@ -4,6 +4,7 @@ import java.security.KeyStoreException
 import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -201,9 +202,9 @@ class HestiaSignOutRecoveryTest {
         assertEquals(listOf("device-synthetic"), devices.readRevocations().credentials.map { it.token })
     }
 
-    /** A recovery holds nothing that a sign-in waits for, and one that the sign-in overtakes clears nothing. */
+    /** The recovery began during the sign-in, and is on its way to the main thread when the sign-in completes. */
     @Test
-    fun aSignInOvertakesARecoveryStuckOnItsWayToTheMainThread() {
+    fun aRecoveryThatASignInOvertakesClearsNothingOfTheNewLogin() {
         val main = StandardTestDispatcher(TestCoroutineScheduler())
         Dispatchers.setMain(main)
         runBlocking {
@@ -212,27 +213,60 @@ class HestiaSignOutRecoveryTest {
             val recovery = async(Dispatchers.IO) { recover() }
             withTimeout(10_000) { while (devices.owedSignOut()?.local != true) delay(5) }
 
-            withTimeout(10_000) {
-                HestiaSignIns.incrementAndGet()
-                assertTrue(devices.endLocalSignOut())
-            }
+            // What a sign-in does once verified, and what its person then turns on.
+            assertTrue(sessions.finishSignOut(null))
+            assertTrue(devices.endLocalSignOut())
+            turnOnAt(Origin)
+            assertTrue(devices.save(credential(Origin, "device-fresh")))
             withTimeout(10_000) {
                 while (!recovery.isCompleted) {
                     main.scheduler.runCurrent()
                     delay(5)
                 }
             }
-            assertFalse(recovery.await())
+            assertTrue(recovery.await())
             assertTrue(enrollment.read().reporting)
             assertTrue(pushStore.enabled)
+            assertTrue(devices.readInstalled() is HestiaDeviceCredentialRead.Found)
             assertNull(devices.owedSignOut())
         }
     }
 
+    /** The intent cannot be read before a sign-in settles it and then acted on after. */
     @Test
-    fun nothingIsRecordedBehindALaterSignIn() = runTest {
-        assertFalse(devices.recordSignOut(null, emptySet()) { false })
+    fun aSignInCannotSettleTheIntentWhileItIsBeingRecorded() = runBlocking {
+        assertTrue(devices.save(credential(Other, "device-fresh")))
+        assertTrue(sessions.beginSignOut(HestiaSignOutDestination.Address, keep = Origin))
+        val signIns = CoroutineScope(Dispatchers.IO)
+        var signIn: Deferred<Boolean>? = null
+        assertTrue(sessions.recordPendingSignOut { keep, _ ->
+            assertEquals(Origin, keep)
+            signIn = signIns.async { sessions.save(HestiaSession(Other, Actor, "fixture-session")) }
+            Thread.sleep(200)
+            assertFalse(checkNotNull(signIn).isCompleted)
+            true
+        })
+        assertTrue(checkNotNull(signIn).await())
+        assertTrue(sessions.recordPendingSignOut { _, _ -> error("Nothing is pending") })
+        assertTrue(recover())
         assertNull(devices.owedSignOut())
+        assertTrue(devices.readInstalled() is HestiaDeviceCredentialRead.Found)
+    }
+
+    /** A record that changed since it was read is applied as it is now, so what was added is not lost. */
+    @Test
+    fun onlyTheRecordThatWasAppliedIsSettled() = runTest {
+        turnOnAt(Origin)
+        assertTrue(devices.recordSignOut(Other, emptySet()))
+        val read = checkNotNull(devices.owedSignOut())
+        assertTrue(devices.recordSignOut(Other, setOf(alarmAccountKey(Origin, Actor))))
+        assertTrue(devices.applyLocalSignOut {
+            assertEquals(read.accounts + alarmAccountKey(Origin, Actor), it.accounts)
+            it.endOnThisPhone(away, alerts)
+        })
+        assertEquals(AlarmEnrollment(), enrollment.read())
+        assertNull(devices.owedSignOut())
+        assertTrue(devices.applyLocalSignOut { error("Nothing is owed") })
     }
 
     @Test

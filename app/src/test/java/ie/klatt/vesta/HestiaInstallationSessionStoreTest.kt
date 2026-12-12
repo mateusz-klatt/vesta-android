@@ -583,16 +583,58 @@ class HestiaInstallationSessionStoreTest {
         val store = store()
         assertTrue(store.save(session()))
         assertTrue(store.beginSignOut(HestiaSignOutDestination.Address, first))
+        // It cannot be saved over a login that cannot be read, but it has replaced that one all the same.
+        keys.locked = true
+        assertFalse(store.save(HestiaSession(third, "fixture-account", ReplacementBearer)))
+        assertEquals(HestiaInstallationSessionRead.PendingSignOut(HestiaSignOutDestination.Address, first), store.read())
         assertTrue(store.keepInSignOut(third))
-        val intent = store.readSignOutIntent() as HestiaInstallationSessionRead.PendingSignOut
-        assertEquals(third, intent.keep)
+        assertEquals(HestiaInstallationSessionRead.PendingSignOut(HestiaSignOutDestination.Address, third), store.read())
+        keys.locked = false
+
+        assertTrue(store.beginSignOut(HestiaSignOutDestination.Address, first))
         assertTrue(store.save(HestiaSession(third, "fixture-account", ReplacementBearer)))
         assertEquals(third, (store.read() as HestiaInstallationSessionRead.Found).session.origin)
+        assertEquals(listOf(Bearer), store.pendingRevocations().map { it.bearerToken })
 
         // A sign-out of everything spares nobody.
         assertTrue(store.beginSignOut(HestiaSignOutDestination.SignIn))
         assertTrue(store.keepInSignOut(third))
         assertEquals(HestiaInstallationSessionRead.PendingSignOut(HestiaSignOutDestination.SignIn), store.read())
+    }
+
+    @Test
+    fun aSignInThatIsSupersededBeforeItsCommitChangesNeitherTheLoginNorTheIntent() = runTest {
+        val third = checkNotNull(HestiaOrigin.parse("https://third.example.test"))
+        val store = store()
+        val kept = session().origin
+        assertTrue(store.save(session()))
+        assertTrue(store.beginSignOut(HestiaSignOutDestination.Address, kept))
+        var current = true
+        store.beforeCommit = { current = false }
+        val save = runCatching {
+            store.save(HestiaSession(third, "fixture-account", ReplacementBearer), isCurrent = { current })
+        }
+        assertTrue(save.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+        assertEquals(HestiaInstallationSessionRead.PendingSignOut(HestiaSignOutDestination.Address, kept), store.read())
+        assertEquals(kept, (store.readForSignOut() as HestiaInstallationSessionRead.Found).session.origin)
+        assertTrue(store.pendingRevocations().isEmpty())
+    }
+
+    /** Whichever step a crash comes after, the next start finds one of the two logins and an intent that spares it. */
+    @Test
+    fun aCrashWhileASignInTakesOverLosesNeitherLogin() = runTest {
+        val third = checkNotNull(HestiaOrigin.parse("https://third.example.test"))
+        val store = store()
+        assertTrue(store.save(session()))
+        assertTrue(store.beginSignOut(HestiaSignOutDestination.Address, session().origin))
+        store.afterCommit = { throw IllegalStateException("Synthetic crash") }
+        assertTrue(runCatching { store.save(HestiaSession(third, "fixture-account", ReplacementBearer)) }.isFailure)
+
+        val next = store()
+        assertEquals(HestiaInstallationSessionRead.PendingSignOut(HestiaSignOutDestination.Address, third), next.read())
+        assertTrue(next.finishSignOut(null, third))
+        assertEquals(third, (next.read() as HestiaInstallationSessionRead.Found).session.origin)
+        assertEquals(listOf(Bearer), next.pendingRevocations().map { it.bearerToken })
     }
 
     @Test
@@ -605,7 +647,6 @@ class HestiaInstallationSessionStoreTest {
         assertEquals(HestiaSignOutDiscard.Kept, store.discardForSignOut(keep = elsewhere))
         assertFalse(store.save(HestiaSession(elsewhere, "fixture-account", ReplacementBearer)))
         keys.locked = false
-        assertFalse(store.save(session()))
         assertTrue(store.save(HestiaSession(elsewhere, "fixture-account", ReplacementBearer)))
         assertEquals(elsewhere, (store.read() as HestiaInstallationSessionRead.Found).session.origin)
         assertEquals(listOf(Bearer), store.pendingRevocations().map { it.bearerToken })

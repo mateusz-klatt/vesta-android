@@ -326,6 +326,74 @@ class HestiaQrLoginViewModelTest {
         assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
     }
 
+    /** Connect to a server whose login cannot be read yet, then a sign-in at a third server that fails. */
+    @Test
+    fun aFailedSignInElsewhereLeavesTheKeptLoginToBeRestored() = runTest {
+        val keys = SessionKeys()
+        val storage = HestiaInstallationSessionStore(folder.newFolder(), keys)
+        val kept = requireNotNull(HestiaOrigin.parse("https://kept.example.test"))
+        assertTrue(storage.save(HestiaSession(kept, "owner", "fixture-kept-token")))
+        assertTrue(storage.beginSignOut(HestiaSignOutDestination.Address, keep = kept))
+        keys.available = false
+        serve(Target)
+        routes["/api/logout"] = { HestiaResponse(200, """{"ok":true}""") }
+        val model = HestiaConnectionViewModel(api(), backgroundScope, installationSessions = storage)
+        model.ui.first { !it.isBusy }
+        while (model.ui.value.page is HestiaConnectionPage.SigningOut) {
+            model.retrySignOut()
+            model.ui.first { !it.isBusy }
+        }
+        model.editAddress("synthetic")
+        model.ui.first { it.canScanQrLogin }
+        routes["/api/whoami"] = { HestiaResponse(200, """{"user":"someone-else","role":"admin"}""") }
+        model.receiveQrScan(scan(Target))
+        model.confirmQrLogin()
+        assertEquals(R.string.hestia_invalid_response, model.ui.first { !it.isBusy }.message)
+        keys.available = true
+        assertEquals(
+            HestiaInstallationSessionRead.PendingSignOut(HestiaSignOutDestination.Address, kept), storage.read(),
+        )
+
+        // The next start, with the vault open.
+        requests.clear()
+        routes["/api/whoami"] = { identity() }
+        val next = HestiaConnectionViewModel(api(), backgroundScope, installationSessions = storage)
+        assertEquals(kept, (next.ui.first { !it.isBusy }.page as HestiaConnectionPage.Home).origin)
+        assertEquals(kept, (storage.read() as HestiaInstallationSessionRead.Found).session.origin)
+        assertTrue(requests.none { it.path == "/api/logout" && it.origin == kept })
+    }
+
+    @Test
+    fun onlyASignInThatSucceedsSettlesWhatAnEarlierSignOutOwes() = runTest {
+        val storage = HestiaInstallationSessionStore(folder.newFolder(), SessionKeys())
+        val devices = HestiaDeviceCredentialStore(folder.newFolder(), object : HestiaDeviceCredentialKeys {
+            private val key = SecretKeySpec(ByteArray(32) { 7 }, "AES")
+            override fun current(): SecretKey = key
+            override fun getOrCreate(): SecretKey = key
+        })
+        val attempts = FileHestiaDevicePairingAttemptStore(folder.newFolder())
+        assertTrue(devices.recordSignOut(null, emptySet()))
+        serve(Target)
+        routes["/api/logout"] = { HestiaResponse(200, """{"ok":true}""") }
+        routes["/api/whoami"] = { HestiaResponse(200, """{"user":"someone-else","role":"admin"}""") }
+        val model = HestiaConnectionViewModel(api(), backgroundScope, installationSessions = storage) { scope, exchange ->
+            HestiaDevicePairingController(scope, devices, attempts, exchange, scheduleRevocations = {})
+        }
+        model.ui.first { !it.isBusy }
+        model.receiveQrScan(scan(Target))
+        model.confirmQrLogin()
+        assertEquals(HestiaConnectionPage.Address, model.ui.first { !it.isBusy }.page)
+        assertEquals(true, devices.owedSignOut()?.local)
+
+        // Another bearer, as the first one is being revoked.
+        routes["/api/auth/qr-redeem"] = { HestiaResponse(200, """{"ok":true,"user":"owner","token":"$NewerBearer"}""") }
+        routes["/api/whoami"] = { identity() }
+        model.receiveQrScan(scan(Target))
+        model.confirmQrLogin()
+        assertTrue(model.ui.first { !it.isBusy }.page is HestiaConnectionPage.Home)
+        assertNull(devices.owedSignOut())
+    }
+
     @Test
     fun aCancelledSignInNeitherRollsBackNorLogsOutANewerSignInWithTheSameBearer() = runTest {
         val storage = HestiaInstallationSessionStore(folder.newFolder(), SessionKeys())
@@ -977,9 +1045,11 @@ class HestiaQrLoginViewModelTest {
     private class SessionKeys : HestiaInstallationSessionKeys {
         private var key: SecretKey? = SecretKeySpec(ByteArray(32), "AES")
 
-        override fun current(): SecretKey? = key
+        var available = true
 
-        override fun getOrCreate(): SecretKey = key ?: throw KeyStoreException("No key")
+        override fun current(): SecretKey? = if (available) key else throw KeyStoreException("Synthetic locked key")
+
+        override fun getOrCreate(): SecretKey = current() ?: throw KeyStoreException("No key")
 
         override fun delete() {
             key = null

@@ -591,10 +591,12 @@ internal class HestiaConnectionViewModel(
         return try {
             admitSignIn(candidate)
             admitted = true
-            // An earlier sign-out never clears what this login turns on.
-            if (!settleEarlierSignOut(candidate.origin)) throw HestiaFailure(HestiaFailureKind.InvalidResponse)
             val outcome = verifiedInstallation(candidate, revision)
             outcome.copy(sessionWillNotPersist = !saveInstallation(candidate, revision, writeId)).also {
+                requireCurrent(revision)
+                // An earlier sign-out never clears what this login turns on. Nothing suspends between this and the
+                // session being installed, so it holds for exactly the sign-ins that succeed.
+                if (!settleEarlierSignOut(candidate.origin)) throw HestiaFailure(HestiaFailureKind.InvalidResponse)
                 // From here the bearer is in the stored record and, without suspending, the installed session.
                 signingInBearers -= candidate.bearerToken
                 // A bearer queued by an earlier rollback may have stopped being live.
@@ -639,11 +641,9 @@ internal class HestiaConnectionViewModel(
             afterRollback()
         }
 
-    private suspend fun settleEarlierSignOut(origin: HestiaOrigin): Boolean {
-        // First, so that a recovery under way records nothing after this has settled what was recorded.
-        HestiaSignIns.incrementAndGet()
-        return installationSessions?.keepInSignOut(origin) != false && devicePairing?.endLocalSignOut() != false
-    }
+    /** The intent first: after that, no recovery records anything more from it. */
+    private fun settleEarlierSignOut(origin: HestiaOrigin): Boolean =
+        installationSessions?.keepInSignOut(origin) != false && devicePairing?.endLocalSignOut() != false
 
     private fun liveBearers(): List<String> = listOfNotNull(session?.bearerToken) + signingInBearers
 
@@ -903,27 +903,31 @@ internal class HestiaConnectionViewModel(
         if (!queued && failedSignOuts++ <= 0) return pending
         requireCurrent(revision)
         if (devicePairing != null) {
-            if (!recorded && !queued) {
-                alarmPresence?.onSignOutIncomplete()
-            } else if (presenceLeaves) {
-                alarmPresence?.onSignedOut()
+            // Even when nothing could be stored that revokes the token: nobody who signed out is reported on.
+            if (presenceLeaves) alarmPresence?.onSignedOut()
+            withStorage(false) {
+                devicePairing.applyLocalSignOut { owed ->
+                    owed.endOnThisPhone(alarmPresence.takeUnless { presenceLeaves }, alarmPush)
+                }
             }
-            withStorage(false) { devicePairing.settleLocalSignOut() }
-            requireCurrent(revision)
         }
-        if (store == null) {
+        val outcome = if (store == null) {
             val previous = signingOutSession
             logOutRemotely(previous)
-            return signedOut(page.destination, previous)
+            signedOut(page.destination, previous)
+        } else {
+            try {
+                attemptSignOut(store, page.destination, revision, pending)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // An unexpected storage error is a failed attempt like any other, never a crash.
+                abandonSignOut(store, page.destination, signingOutSession, false, revision, pending)
+            }
         }
-        return try {
-            attemptSignOut(store, page.destination, revision, pending)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            // An unexpected storage error is a failed attempt like any other, never a crash.
-            abandonSignOut(store, page.destination, signingOutSession, false, revision, pending)
-        }
+        // The login is gone, but the server still counts this phone.
+        val incomplete = !recorded && !queued && outcome.page !is HestiaConnectionPage.SigningOut
+        return if (incomplete) outcome.copy(message = R.string.hestia_sign_out_pending) else outcome
     }
 
     private suspend fun savedElsewhere(store: HestiaInstallationSessionStore, keep: HestiaOrigin?): HestiaSession? =
