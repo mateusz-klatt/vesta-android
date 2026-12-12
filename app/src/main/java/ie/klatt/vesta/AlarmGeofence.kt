@@ -34,10 +34,12 @@ internal fun homeGeofenceRequest(home: AlarmHome, requestId: String): Geofencing
     )
     .build()
 
-/** Play services answers "not available" while Location Accuracy, or location itself, is off. */
-internal fun alarmFenceResult(failure: Exception): AlarmFenceResult =
-    if ((failure as? ApiException)?.statusCode == GeofenceStatusCodes.GEOFENCE_NOT_AVAILABLE) AlarmFenceResult.AccuracyOff
-    else AlarmFenceResult.Failed
+/** Play services gives the same answer while Location Accuracy, or location itself, is off. */
+internal fun alarmFenceResult(failure: Exception, locationEnabled: Boolean): AlarmFenceResult = when {
+    (failure as? ApiException)?.statusCode != GeofenceStatusCodes.GEOFENCE_NOT_AVAILABLE -> AlarmFenceResult.Failed
+    locationEnabled -> AlarmFenceResult.AccuracyOff
+    else -> AlarmFenceResult.LocationOff
+}
 
 internal class PlayAlarmGeofence(private val context: Context) : AlarmGeofenceMonitor {
     @SuppressLint("MissingPermission")
@@ -47,7 +49,7 @@ internal class PlayAlarmGeofence(private val context: Context) : AlarmGeofenceMo
         client.removeGeofences(pendingIntent())
         client.addGeofences(homeGeofenceRequest(home, requestId), pendingIntent())
             .addOnSuccessListener { onSettled(AlarmFenceResult.Registered) }
-            .addOnFailureListener { onSettled(alarmFenceResult(it)) }
+            .addOnFailureListener { onSettled(alarmFenceResult(it, locationEnabled())) }
         true
     } catch (_: Exception) {
         // Play services or a missing permission leaves monitoring off. The next reconcile tries again.
@@ -61,6 +63,9 @@ internal class PlayAlarmGeofence(private val context: Context) : AlarmGeofenceMo
             // Already gone, or Play services is unavailable.
         }
     }
+
+    private fun locationEnabled(): Boolean =
+        context.getSystemService(LocationManager::class.java)?.isLocationEnabled == true
 
     private fun pendingIntent(): PendingIntent {
         val intent = Intent(context, AlarmGeofenceReceiver::class.java)

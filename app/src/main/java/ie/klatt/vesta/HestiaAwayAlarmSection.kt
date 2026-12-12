@@ -121,6 +121,8 @@ internal fun HestiaAwayAlarmSection(
             text = stringResource(R.string.hestia_alarm_accuracy_off),
             modifier = Modifier.padding(horizontal = 24.dp),
         )
+    }
+    if (ui.locationSettings) {
         TextButton(
             onClick = { context.openDeviceLocationSettings() },
             modifier = Modifier.padding(horizontal = 16.dp),

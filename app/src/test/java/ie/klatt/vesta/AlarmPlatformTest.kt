@@ -172,10 +172,11 @@ class AlarmPlatformTest {
 
     @Test
     fun onlyAnUnavailableGeofenceServiceMeansLocationAccuracyIsOff() {
-        fun result(code: Int) = alarmFenceResult(ApiException(Status(code)))
+        fun result(code: Int, located: Boolean = true) = alarmFenceResult(ApiException(Status(code)), located)
         assertEquals(AlarmFenceResult.AccuracyOff, result(GeofenceStatusCodes.GEOFENCE_NOT_AVAILABLE))
+        assertEquals(AlarmFenceResult.LocationOff, result(GeofenceStatusCodes.GEOFENCE_NOT_AVAILABLE, located = false))
         assertEquals(AlarmFenceResult.Failed, result(GeofenceStatusCodes.GEOFENCE_TOO_MANY_GEOFENCES))
-        assertEquals(AlarmFenceResult.Failed, alarmFenceResult(SecurityException("synthetic")))
+        assertEquals(AlarmFenceResult.Failed, alarmFenceResult(SecurityException("synthetic"), true))
     }
 
     @Test

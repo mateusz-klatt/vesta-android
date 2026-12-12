@@ -1054,6 +1054,39 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
+    fun aReturnFromSettingsDuringARegistrationTriesOnceMoreIfItFails() = runTest {
+        val harness = harness()
+        harness.arm()
+        checkNotNull(harness.geofence.settle).invoke(AlarmFenceResult.AccuracyOff)
+        harness.coordinator.refreshFromWorker()
+        assertEquals(2, harness.geofence.replacements)
+        // Location Accuracy is turned on while the worker's registration, refused a moment ago, has not answered yet.
+        harness.coordinator.refreshPermissions(fineGranted = true, backgroundGranted = true)
+        assertEquals(2, harness.geofence.replacements)
+        checkNotNull(harness.geofence.settle).invoke(AlarmFenceResult.AccuracyOff)
+        assertEquals(3, harness.geofence.replacements)
+        // Only once: this one was asked for after the return.
+        checkNotNull(harness.geofence.settle).invoke(AlarmFenceResult.AccuracyOff)
+        assertEquals(3, harness.geofence.replacements)
+        assertTrue(harness.coordinator.ui.value.homeUnwatched)
+    }
+
+    @Test
+    fun theWarningStaysWhileAnotherHomeCannotBeSaved() = runTest {
+        val store = RefusingStore(enrolledStore())
+        val harness = harness(store)
+        harness.coordinator.onAccess(true, credential, paired = true, account = account)
+        checkNotNull(harness.geofence.settle).invoke(AlarmFenceResult.LocationOff)
+        assertTrue(harness.coordinator.ui.value.homeUnwatched)
+        assertFalse(harness.coordinator.ui.value.accuracyOff)
+        assertTrue(harness.coordinator.ui.value.locationSettings)
+        store.refuse = true
+        harness.coordinator.setHomeHere()
+        advanceUntilIdle()
+        assertTrue(harness.coordinator.ui.value.homeUnwatched)
+    }
+
+    @Test
     fun aGeofenceRefusedAtOnceIsShownOnlyForItsEnrollment() = runTest {
         val harness = harness()
         harness.geofence.refuseNext = true
@@ -1618,6 +1651,9 @@ class HestiaAlarmPresenceTest {
         assertTrue(renewed != "synthetic-home")
         assertEquals(renewed, harness.geofence.requestId)
         assertEquals(1, harness.requests.size)
+        // Play services has yet to answer.
+        assertTrue(harness.coordinator.ui.value.homeUnwatched)
+        checkNotNull(harness.geofence.settle).invoke(AlarmFenceResult.Registered)
         assertFalse(harness.coordinator.ui.value.homeUnwatched)
         harness.coordinator.onTransition(AlarmPlace.Home, listOf(renewed))
         assertTrue(harness.coordinator.refreshFromWorker())
