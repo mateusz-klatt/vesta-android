@@ -64,6 +64,10 @@ internal class HestiaDeviceCredential private constructor(
 
     fun asRevoking(): HestiaDeviceCredential = marked(expired, revoking = true)
 
+    /** Still enrolls this phone in its server's household quorum, so leaving that server has to revoke it. */
+    val needsPresenceRevocation: Boolean
+        get() = !expired && HestiaPresenceReportPermission in issuedPermissions
+
     private fun marked(expired: Boolean, revoking: Boolean) = HestiaDeviceCredential(
         origin, actor, owner, ownerKey, scope, tokenId, expiresAt, issuedPermissions, token, expired, revoking,
     )

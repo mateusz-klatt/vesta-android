@@ -554,14 +554,17 @@ class HestiaQrLoginViewModelTest {
         awaitCommit(release)
 
         model.changeServer()
-        // The superseded record still holds the leave, yet the away alarm has already stopped.
+        // The superseded record still holds the leave, so nothing is cleared, yet nothing is reported any more.
         assertTrue(model.ui.value.isBusy)
         assertFalse(model.ui.value.page is HestiaConnectionPage.SigningOut)
-        assertEquals(AlarmEnrollment(), enrollment.read())
-        assertTrue(fenceClears > 0)
+        assertFalse(presence.reportingIntent)
+        assertTrue(enrollment.read().reporting)
+        assertEquals(0, fenceClears)
 
         release.second.countDown()
         assertEquals(HestiaConnectionPage.Address, model.ui.first { !it.isBusy && it.page !is HestiaConnectionPage.SigningOut }.page)
+        assertEquals(AlarmEnrollment(), enrollment.read())
+        assertTrue(fenceClears > 0)
     }
 
     @Test

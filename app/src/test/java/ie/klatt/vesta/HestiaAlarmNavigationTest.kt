@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import java.security.KeyStoreException
 import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.CompletableDeferred
@@ -55,6 +56,7 @@ class HestiaAlarmNavigationTest {
     private val otherServer = checkNotNull(HestiaOrigin.parse("https://other.example.test"))
     private var otherServerStatus = 200
     private var unreachable: HestiaOrigin? = null
+    private var deviceVaultLocked = false
     private val pushStore = MemoryAlarmPushPreferences("0b7c2f7e-1d2a-4b4e-9c55-3a1f0e2d4c6b")
     private var fcmDeletes = 0
     private var fcmDeleteFails = false
@@ -231,7 +233,7 @@ class HestiaAlarmNavigationTest {
     }
 
     @Test
-    fun aSignOutRetriedInANewProcessSendsTheOwedDeleteBeforeTheLogout() {
+    fun aSignOutResumedInANewProcessSendsTheOwedDeleteBeforeTheLogout() {
         val sessions = sessionStore()
         runBlocking {
             check(sessions.save(HestiaSession(origin, Actor, Session)))
@@ -239,8 +241,6 @@ class HestiaAlarmNavigationTest {
         }
         pushStore.unregisterOwed = alarmAccountKey(origin, Actor)
         show(sessions = sessions)
-        awaitRequest { viewModel.ui.value.page is HestiaConnectionPage.SigningOut && !viewModel.ui.value.isBusy }
-        compose.runOnIdle { viewModel.retrySignOut() }
         awaitRequest { requests.any { it.path == "/api/logout" } }
         compose.runOnIdle {
             val delete = requests.indexOfFirst { it.path == HestiaAlarmPushTokenPath && it.method == "DELETE" }
@@ -286,24 +286,34 @@ class HestiaAlarmNavigationTest {
         }
     }
 
-    /** A phone whose login the server rejected: the device token, away reports and alerts outlive it. */
-    private fun showAddressAfterARejectedLogin(sessions: HestiaInstallationSessionStore? = null): MemoryAlarmEnrollmentStore {
-        val enrollment = MemoryAlarmEnrollmentStore()
-        enrollment.update {
+    private fun enrolledAt(owner: HestiaOrigin) = MemoryAlarmEnrollmentStore().apply {
+        update {
             AlarmEnrollment(
                 reporting = true, home = AlarmHome.of(10.0, 20.0), lastPlace = AlarmPlace.Away, homeId = "synthetic-home",
-                account = alarmAccountKey(origin, Actor),
+                account = alarmAccountKey(owner, Actor),
             )
         }
+    }
+
+    private fun turnAlertsOnAt(owner: HestiaOrigin) {
         pushStore.enabled = true
-        pushStore.account = alarmAccountKey(origin, Actor)
-        pushStore.origin = origin.address
+        pushStore.account = alarmAccountKey(owner, Actor)
+        pushStore.origin = owner.address
         pushStore.registeredFingerprint = "fixture-fingerprint"
-        show(
-            BudgetToken.replace("[\"budget.view\"]", "[\"budget.view\",\"presence.report\"]"),
-            sessions,
-            presenceCoordinator(enrollment),
-        )
+    }
+
+    private fun savedLoginAt(owner: HestiaOrigin) = sessionStore().also {
+        runBlocking { check(it.save(HestiaSession(owner, Actor, Session))) }
+    }
+
+    /** A phone whose login the server rejected: the device token, away reports and alerts outlive it. */
+    private fun showAddressAfterARejectedLogin(
+        sessions: HestiaInstallationSessionStore? = null,
+        owner: HestiaOrigin = origin,
+    ): MemoryAlarmEnrollmentStore {
+        val enrollment = enrolledAt(owner)
+        turnAlertsOnAt(owner)
+        show(PresenceToken, sessions, presenceCoordinator(enrollment), deviceOrigin = owner)
         awaitRequest { viewModel.ui.value.page == HestiaConnectionPage.Address && !viewModel.ui.value.isBusy }
         return enrollment
     }
@@ -387,6 +397,200 @@ class HestiaAlarmNavigationTest {
             assertTrue(requests.none { it.origin == otherServer && it.bearerToken != null })
         }
         runBlocking { assertEquals(HestiaInstallationSessionRead.Missing, sessions.read()) }
+    }
+
+    @Test
+    fun connectingKeepsWhatTheNewServerKnowsAndSignsOutOnlyThePreviousLogin() {
+        val sessions = savedLoginAt(origin)
+        unreachable = origin
+        // A sign-in at the other server that could not be saved: all but the login on disk is its own.
+        val enrollment = showAddressAfterARejectedLogin(sessions, owner = otherServer)
+        val before = enrollment.read()
+        unreachable = null
+        connect(otherServer)
+        awaitRequest { viewModel.ui.value.page is HestiaConnectionPage.Home && requests.any { it.path == "/api/logout" } }
+        repeat(5) { settle() }
+        compose.runOnIdle {
+            assertEquals(origin to Session, requests.single { it.path == "/api/logout" }.let { it.origin to it.bearerToken })
+            assertEquals(before, enrollment.read())
+            assertEquals(0, fenceClears)
+            assertTrue(pushStore.enabled)
+            assertEquals(0, fcmDeletes)
+            assertTrue(requests.none { it.path == HestiaAlarmPushTokenPath })
+        }
+        runBlocking {
+            assertEquals(HestiaInstallationSessionRead.Missing, sessions.read())
+            assertTrue(devices.readInstalled() is HestiaDeviceCredentialRead.Found)
+            assertTrue(devices.readRevocations().credentials.isEmpty())
+        }
+    }
+
+    @Test
+    fun connectingKeepsTheNewServersLoginAndEndsTheRestOfThePreviousOne() {
+        val sessions = savedLoginAt(otherServer)
+        unreachable = otherServer
+        val enrollment = showAddressAfterARejectedLogin(sessions)
+        unreachable = null
+        compose.runOnIdle {
+            // Not the spelling that offers the retry of the saved login.
+            viewModel.editAddress(otherServer.address + "/")
+            viewModel.connect()
+        }
+        awaitRequest { viewModel.ui.value.page is HestiaConnectionPage.Home && fcmDeletes == 1 }
+        compose.runOnIdle {
+            assertEquals(AlarmEnrollment(), enrollment.read())
+            assertFalse(pushStore.enabled)
+            assertTrue(requests.none { it.path == "/api/logout" })
+        }
+        runBlocking {
+            assertEquals(otherServer, (sessions.read() as HestiaInstallationSessionRead.Found).session.origin)
+            assertEquals(HestiaDeviceCredentialRead.Missing, devices.readInstalled())
+            assertEquals(listOf(origin), devices.readRevocations().credentials.map { it.origin })
+        }
+    }
+
+    @Test
+    fun aSavedLoginAloneEndsWhenConnectingToAnotherServer() {
+        val sessions = savedLoginAt(origin)
+        unreachable = origin
+        show(sessions = sessions)
+        awaitRequest { viewModel.ui.value.canRetryRestore && !viewModel.ui.value.isBusy }
+        unreachable = null
+        connect(otherServer)
+        awaitRequest { viewModel.ui.value.page is HestiaConnectionPage.Home && requests.any { it.path == "/api/logout" } }
+        runBlocking { assertEquals(HestiaInstallationSessionRead.Missing, sessions.read()) }
+    }
+
+    @Test
+    fun aPresenceTokenAloneEndsWhenConnectingToAnotherServer() {
+        show(PresenceToken)
+        connect(otherServer)
+        awaitRequest { viewModel.ui.value.page is HestiaConnectionPage.Home && !viewModel.ui.value.isBusy }
+        runBlocking {
+            assertEquals(HestiaDeviceCredentialRead.Missing, devices.readInstalled())
+            assertEquals(listOf(origin), devices.readRevocations().credentials.map { it.origin })
+        }
+    }
+
+    @Test
+    fun theIntentAndHomeOfAnExpiredTokenEndLocallyWhenConnectingToAnotherServer() {
+        val enrollment = enrolledAt(origin)
+        show(PresenceToken, presence = presenceCoordinator(enrollment), deviceExpired = true)
+        connect(otherServer)
+        awaitRequest { viewModel.ui.value.page is HestiaConnectionPage.Home && !viewModel.ui.value.isBusy }
+        compose.runOnIdle {
+            assertEquals(AlarmEnrollment(), enrollment.read())
+            assertTrue(fenceClears > 0)
+        }
+        runBlocking { assertTrue(devices.readRevocations().credentials.isEmpty()) }
+    }
+
+    @Test
+    fun aProcessThatDiesBeforeTheSignOutIsStoredHasClearedNothing() {
+        val sessions = sessionStore()
+        val enrollment = enrolledAt(origin)
+        permissions = """["alarm.view","system.manage_users","presence.report"]"""
+        runBlocking { check(sessions.save(HestiaSession(origin, Actor, Session))) }
+        turnAlertsOnAt(origin)
+        show(PresenceToken, sessions, presenceCoordinator(enrollment))
+        awaitRequest { viewModel.devicePairing?.presenceCredential() != null && !isChecking() }
+        val before = enrollment.read()
+        val stored = java.util.concurrent.CountDownLatch(1)
+        sessions.beforeOperation = { stored.await() }
+        try {
+            compose.runOnIdle { viewModel.signOut() }
+            repeat(5) { settle() }
+            compose.runOnIdle {
+                assertEquals(before, enrollment.read())
+                assertEquals(0, fenceClears)
+                assertTrue(pushStore.enabled)
+                assertFalse(pushStore.invalidationPending)
+                // Held in memory meanwhile.
+                assertFalse(checkNotNull(viewModel.alarmPresence).reportingIntent)
+            }
+            runBlocking { assertTrue(devices.readInstalled() is HestiaDeviceCredentialRead.Found) }
+        } finally {
+            stored.countDown()
+        }
+        awaitRequest { requests.any { it.path == "/api/logout" } }
+        compose.runOnIdle {
+            assertEquals(AlarmEnrollment(), enrollment.read())
+            assertFalse(pushStore.enabled)
+        }
+        runBlocking { assertEquals(1, devices.readRevocations().credentials.size) }
+    }
+
+    @Test
+    fun thePhoneKeepsWatchingItsPlaceUntilItsRevokeIsQueued() {
+        val sessions = savedLoginAt(origin)
+        val enrollment = enrolledAt(origin)
+        permissions = """["presence.report"]"""
+        show(PresenceToken, sessions, presenceCoordinator(enrollment))
+        awaitRequest { viewModel.devicePairing?.presenceCredential() != null && !isChecking() }
+        deviceVaultLocked = true
+        compose.runOnIdle { viewModel.signOut() }
+        awaitRequest { viewModel.ui.value.page is HestiaConnectionPage.SigningOut && !viewModel.ui.value.isBusy }
+        compose.runOnIdle {
+            assertTrue(enrollment.read().reporting)
+            assertEquals(0, fenceClears)
+        }
+        deviceVaultLocked = false
+        compose.runOnIdle { viewModel.retrySignOut() }
+        awaitRequest { viewModel.ui.value.page is HestiaConnectionPage.SignIn && !viewModel.ui.value.isBusy }
+        compose.runOnIdle { assertEquals(AlarmEnrollment(), enrollment.read()) }
+        runBlocking { assertEquals(1, devices.readRevocations().credentials.size) }
+    }
+
+    @Test
+    fun aNewProcessFinishesASignOutThatHadOnlyBeenStored() {
+        val sessions = savedLoginAt(origin)
+        runBlocking { check(sessions.beginSignOut(HestiaSignOutDestination.SignIn)) }
+        val enrollment = enrolledAt(origin)
+        turnAlertsOnAt(origin)
+        show(PresenceToken, sessions, presenceCoordinator(enrollment))
+        awaitRequest { requests.any { it.path == "/api/logout" } }
+        compose.runOnIdle {
+            assertEquals(HestiaConnectionPage.SignIn(origin), viewModel.ui.value.page)
+            assertEquals(AlarmEnrollment(), enrollment.read())
+            assertFalse(pushStore.enabled)
+            val delete = requests.indexOfFirst { it.path == HestiaAlarmPushTokenPath && it.method == "DELETE" }
+            assertTrue(delete in 0 until requests.indexOfFirst { it.path == "/api/logout" })
+        }
+        runBlocking {
+            assertEquals(HestiaInstallationSessionRead.Missing, sessions.read())
+            assertEquals(listOf(origin), devices.readRevocations().credentials.map { it.origin })
+        }
+    }
+
+    @Test
+    fun aNewProcessFinishesAConnectWithoutTouchingTheServerItReached() {
+        val sessions = savedLoginAt(origin)
+        runBlocking { check(sessions.beginSignOut(HestiaSignOutDestination.Address, keep = otherServer)) }
+        val enrollment = showAddressAfterARejectedLogin(sessions, owner = otherServer)
+        awaitRequest { requests.any { it.path == "/api/logout" } }
+        compose.runOnIdle {
+            assertEquals(otherServer.address, viewModel.ui.value.address)
+            assertTrue(enrollment.read().reporting)
+            assertTrue(pushStore.enabled)
+        }
+        runBlocking {
+            assertEquals(HestiaInstallationSessionRead.Missing, sessions.read())
+            assertTrue(devices.readInstalled() is HestiaDeviceCredentialRead.Found)
+        }
+    }
+
+    @Test
+    fun aNewProcessRestoresTheLoginThatAnInterruptedConnectKept() {
+        val sessions = savedLoginAt(origin)
+        runBlocking { check(sessions.beginSignOut(HestiaSignOutDestination.Address, keep = origin)) }
+        turnAlertsOnAt(otherServer)
+        show(PresenceToken, sessions, deviceOrigin = otherServer)
+        awaitRequest { viewModel.ui.value.page is HestiaConnectionPage.Home && fcmDeletes == 1 }
+        compose.runOnIdle { assertTrue(requests.none { it.path == "/api/logout" }) }
+        runBlocking {
+            assertTrue(sessions.read() is HestiaInstallationSessionRead.Found)
+            assertEquals(listOf(otherServer), devices.readRevocations().credentials.map { it.origin })
+        }
     }
 
     @Test
@@ -733,6 +937,7 @@ class HestiaAlarmNavigationTest {
             viewModel.editAddress(origin.address)
             viewModel.connect()
         }
+        awaitRequest { viewModel.ui.value.page is HestiaConnectionPage.SignIn }
         compose.onNodeWithText("Username").assertIsDisplayed()
         compose.runOnIdle {
             beforeSignIn()
@@ -744,20 +949,25 @@ class HestiaAlarmNavigationTest {
         deviceToken: String? = null,
         sessions: HestiaInstallationSessionStore? = null,
         presence: AlarmPresenceCoordinator? = null,
+        deviceOrigin: HestiaOrigin = origin,
+        deviceExpired: Boolean = false,
     ) {
         val keys = object : HestiaDeviceCredentialKeys {
             private val key = SecretKeySpec(ByteArray(32) { it.toByte() }, "AES")
-            override fun current(): SecretKey = key
-            override fun getOrCreate(): SecretKey = key
+            override fun current(): SecretKey? = key.takeUnless { deviceVaultLocked }
+            override fun getOrCreate(): SecretKey = current() ?: throw KeyStoreException("Synthetic locked key")
         }
         val storage = HestiaDeviceCredentialStore(files.newFolder(), keys)
         devices = storage
         if (deviceToken != null) {
-            val session = HestiaSession(origin, Actor, "fixture-installation")
+            val session = HestiaSession(deviceOrigin, Actor, "fixture-installation")
             val credential = checkNotNull(
                 HestiaDeviceCredential.fromExchange(session, Json.parseToJsonElement(deviceToken) as JsonObject),
             )
-            runBlocking { check(storage.save(credential)) }
+            runBlocking {
+                check(storage.save(credential))
+                if (deviceExpired) check(storage.markExpired(deviceOrigin, credential.token))
+            }
         }
         val attempts = FileHestiaDevicePairingAttemptStore(files.newFolder())
         val transport = HestiaTransport(::reply)
@@ -875,6 +1085,7 @@ class HestiaAlarmNavigationTest {
             "platform":"android","state":"away","last_seen_at":1800000000,"enrolled_at":1799000000,"silent":true}"""
         const val Tablet = """{"device_id":"other-slot","username":"fixture-other","device_name":"Synthetic Tablet",
             "platform":null,"state":null,"last_seen_at":null,"enrolled_at":1799000000,"silent":false}"""
+        val PresenceToken get() = BudgetToken.replace("[\"budget.view\"]", "[\"budget.view\",\"presence.report\"]")
         val BudgetToken = """
             {"token":"hdt1.${"v".repeat(40)}","token_id":"view-slot","scope":"device","actor":"$Actor",
              "owner":"$Actor","owner_key":"${"C".repeat(43)}","issued_permissions":["budget.view"],

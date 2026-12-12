@@ -137,9 +137,13 @@ internal class MemoryAlarmEnrollmentStore : AlarmEnrollmentStore {
     }
 }
 
-/** A clear still owed, kept apart from the record it clears so that it outlives the process. */
+/** What the record could not be told, kept apart from it so that it outlives the process. */
 internal interface AlarmClearGate {
+    /** A clear is still owed. */
     val pending: Boolean
+
+    /** A fence known to be lost that the record still names. */
+    var lostFence: String?
 
     /** @return whether the next process is sure to read [pending]. */
     fun record(pending: Boolean): Boolean
@@ -148,6 +152,7 @@ internal interface AlarmClearGate {
 internal class MemoryAlarmClearGate : AlarmClearGate {
     override var pending = false
         private set
+    override var lostFence: String? = null
 
     override fun record(pending: Boolean): Boolean {
         this.pending = pending
@@ -269,7 +274,7 @@ internal class AlarmPresenceCoordinator(
     private var savingHome = false
     /** The home id the geofence was last registered for in this process; null when none is registered. */
     private var installedHomeId: String? = null
-    private var invalidatedFence: String? = null
+    private var invalidatedFence: String? = clearGate.lostFence
     /** The signed-in account, from the app; null until it is known. */
     private var account: String? = null
     private var refreshScheduled = false
@@ -295,6 +300,12 @@ internal class AlarmPresenceCoordinator(
      * as empty, so nothing is sent.
      */
     private var clearPending = clearGate.pending
+
+    /**
+     * A sign-out has begun, but its intent is not stored yet, so nothing stored or registered here may go: a process
+     * that dies now still reports until a later one finishes the sign-out. Meanwhile nothing is sent.
+     */
+    private var signingOut = false
 
     private fun currentEnrollment(): AlarmEnrollment = if (clearPending) pairingPart(store.read()) else store.read()
 
@@ -325,14 +336,14 @@ internal class AlarmPresenceCoordinator(
     }
 
     /** An enrolled device keeps `presence_opt_in` while this is on, even without location access. */
-    val reportingIntent: Boolean get() = currentEnrollment().reporting
+    val reportingIntent: Boolean get() = !signingOut && currentEnrollment().reporting
 
     /**
      * Whether a fresh token may enroll this device. One that can't report yet makes its person unknown, and then
      * Auto can't arm.
      */
     val enrollmentReady: Boolean
-        get() = currentEnrollment().let { it.reporting && it.home != null && it.homeId != null } && locationGranted()
+        get() = reportingIntent && currentEnrollment().let { it.home != null && it.homeId != null } && locationGranted()
 
     /** Test hook that runs immediately before a report is eligible to hit the network. */
     @VisibleForTesting
@@ -354,6 +365,8 @@ internal class AlarmPresenceCoordinator(
     ) {
         if (clearPending) clearEnrollment()
         if (account != null) {
+            // Signed in, so a sign-out that was still waiting has been given up.
+            signingOut = false
             this.account = account
             val owner = currentEnrollment().account
             if (owner != null && owner != account) {
@@ -402,6 +415,7 @@ internal class AlarmPresenceCoordinator(
      * and home still go.
      */
     fun onAccessUnresolved(account: String) {
+        signingOut = false
         val known = listOfNotNull(this.account, currentEnrollment().account)
         if (clearPending || known.any { it != account }) onAccess(false, null, paired = false, account = account)
     }
@@ -412,6 +426,27 @@ internal class AlarmPresenceCoordinator(
      */
     fun onSessionEnded() {
         accessKnown = false
+    }
+
+    /** The person is leaving the server. Reports stop now; [onSignedOut] clears the rest. */
+    fun onSigningOut() {
+        signingOut = true
+        stopReports()
+    }
+
+    /** The sign-out is stored and the token's revoke queued, so this device can go silent. */
+    fun onSignedOut() {
+        signingOut = false
+        clearEnrollment()
+        // The next login starts without this one's token, even before its first check resolves.
+        onAccess(false, null, paired = false)
+    }
+
+    /** Whether the stored intent or home is one of these accounts' ([alarmAccountKey]). An older record names none. */
+    fun belongsToAny(accounts: Set<String>): Boolean {
+        val enrollment = currentEnrollment()
+        if (accounts.isEmpty() || !enrollment.reporting && enrollment.home == null) return false
+        return enrollment.account == null || enrollment.account in accounts
     }
 
     fun onToggle(enabled: Boolean, fineGranted: Boolean, backgroundGranted: Boolean) {
@@ -644,6 +679,8 @@ internal class AlarmPresenceCoordinator(
         if (updateEnrollment { it.copy(lastPlace = null, homeId = UUID.randomUUID().toString(), fenceBoot = bootCount()) }) {
             invalidatedFence = null
         }
+        // A transition that fence queued may reach the next process before anything else does.
+        if (clearGate.lostFence != invalidatedFence) clearGate.lostFence = invalidatedFence
     }
 
     private fun ensureCurrentBoot(): Boolean {
@@ -1078,7 +1115,7 @@ internal class AlarmPresenceCoordinator(
         AlarmPermissionPhase.AwaitingBackground,
     )
 
-    private fun canSend(): Boolean = monitoring() && credential != null
+    private fun canSend(): Boolean = !signingOut && monitoring() && credential != null
 
     private fun visible(): Boolean = allowed && !serverAbsent
 

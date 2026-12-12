@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -21,6 +22,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -874,6 +876,7 @@ class HestiaAlarmPresenceTest {
         var onDisk = false
         var resetFails = true
         val gate = object : AlarmClearGate {
+            override var lostFence: String? = null
             override val pending get() = onDisk
             override fun record(pending: Boolean): Boolean {
                 if (!pending && resetFails) return false
@@ -984,6 +987,54 @@ class HestiaAlarmPresenceTest {
         next.coordinator.onTransition(AlarmPlace.Home, listOf(checkNotNull(next.geofence.requestId)))
         assertTrue(next.coordinator.refreshFromWorker())
         assertEquals(listOf("""{"state":"home"}"""), next.bodies())
+    }
+
+    @Test
+    fun aSignOutNotYetStoredOnlyHoldsReports() = runTest {
+        val store = enrolledStore(AlarmPlace.Away)
+        val harness = harness(store, headless = { credential })
+        assertTrue(harness.coordinator.refreshFromWorker())
+        val sent = harness.requests.size
+        val before = store.read()
+
+        harness.coordinator.onSigningOut()
+        harness.coordinator.onSessionEnded()
+        assertTrue(harness.coordinator.refreshFromWorker())
+        harness.coordinator.onForeground()
+        runCurrent()
+        assertEquals(sent, harness.requests.size)
+        assertEquals(before, store.read())
+        assertFalse(harness.coordinator.enrollmentReady)
+
+        // Given up for a new sign-in of the same account.
+        harness.coordinator.onAccessUnresolved(checkNotNull(before.account))
+        assertTrue(harness.coordinator.enrollmentReady)
+
+        harness.coordinator.onSigningOut()
+        harness.coordinator.onSignedOut()
+        assertEquals(AlarmEnrollment(), store.read())
+    }
+
+    @Test
+    fun aTransitionQueuedByTheLostFenceIsIgnoredWhenItReachesTheNextProcessFirst() = runTest {
+        val store = RefusingStore(enrolledStore(AlarmPlace.Away))
+        val lost = checkNotNull(store.read().homeId)
+        val gate = MemoryAlarmClearGate()
+        store.refuse = true
+        harness(store, headless = { credential }, gate = gate).coordinator.onGeofenceLost()
+        store.refuse = false
+
+        val next = harness(store, headless = { credential }, gate = gate)
+        // Before any refresh, so the record still names the lost fence.
+        next.coordinator.onTransition(AlarmPlace.Away, listOf(lost))
+        assertTrue(next.coordinator.refreshFromWorker())
+        assertTrue(next.requests.isEmpty())
+        val current = checkNotNull(next.geofence.requestId)
+        assertNotEquals(lost, current)
+        next.coordinator.onTransition(AlarmPlace.Home, listOf(current))
+        assertTrue(next.coordinator.refreshFromWorker())
+        assertEquals(listOf("""{"state":"home"}"""), next.bodies())
+        assertNull(gate.lostFence)
     }
 
     @Test

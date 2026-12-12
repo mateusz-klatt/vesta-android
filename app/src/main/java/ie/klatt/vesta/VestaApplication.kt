@@ -41,7 +41,9 @@ internal open class VestaApplication : Application(), AlarmPresenceHost, AlarmPu
         // A start without any Activity still owes hestia the revokes an earlier process left on disk.
         CoroutineScope(startupDispatcher).launch {
             try {
-                resumeHestiaDeviceRevocations(HestiaDeviceCredentialStore(this@VestaApplication)) {
+                val devices = HestiaDeviceCredentialStore(this@VestaApplication)
+                queueInterruptedSignOutRevocation(HestiaInstallationSessionStore(this@VestaApplication), devices)
+                resumeHestiaDeviceRevocations(devices) {
                     // A worker running in a process this new has read every record. Appending one here would send refused
                     // revokes again each time WorkManager wakes the app for a retry.
                     scheduleHestiaDeviceRevocations(this@VestaApplication, ExistingWorkPolicy.KEEP)

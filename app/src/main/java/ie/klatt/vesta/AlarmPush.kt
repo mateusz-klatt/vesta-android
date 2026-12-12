@@ -327,9 +327,20 @@ internal class AlarmPushCoordinator(
         store.origin = session.origin.address
     }
 
-    /** Whether alerts are on, or registered, for a server other than [origin]. */
-    fun belongsElsewhere(origin: HestiaOrigin): Boolean =
-        (store.enabled || store.registeredFingerprint != null) && store.origin.let { it != null && it != origin.address }
+    /** Whether alerts are on, or registered. */
+    val active: Boolean get() = store.enabled || store.registeredFingerprint != null
+
+    /**
+     * Whether alerts are on, or registered, for a server other than [origin]. [saved] is the login kept for another
+     * server: alerts that an older version turned on do not name theirs, but may be that login's.
+     */
+    fun belongsElsewhere(origin: HestiaOrigin, saved: HestiaSession?): Boolean {
+        if (!active) return false
+        val address = store.origin ?: return saved != null && belongsTo(saved)
+        return HestiaOrigin.parse(address) != origin
+    }
+
+    fun belongsTo(session: HestiaSession): Boolean = store.account == alarmAccountKey(session.origin, session.user)
 
     private fun enable() {
         if (!allowed || session == null) return

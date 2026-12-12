@@ -541,6 +541,24 @@ class HestiaInstallationSessionStoreTest {
     }
 
     @Test
+    fun anIntentThatKeepsAServerLeavesOnlyThatServersRecord() = runTest {
+        val kept = session().origin
+        val elsewhere = checkNotNull(HestiaOrigin.parse("https://other.example.test"))
+        assertTrue(store().save(session()))
+        assertTrue(store().beginSignOut(HestiaSignOutDestination.Address, kept))
+        assertEquals(
+            HestiaInstallationSessionRead.PendingSignOut(HestiaSignOutDestination.Address, kept), store().read(),
+        )
+        assertTrue(store().finishSignOut(null, kept))
+        assertTrue(store().read() is HestiaInstallationSessionRead.Found)
+
+        assertTrue(store().beginSignOut(HestiaSignOutDestination.Address, elsewhere))
+        assertTrue(store().finishSignOut(null, elsewhere))
+        assertEquals(HestiaInstallationSessionRead.Missing, store().read())
+        assertEquals(listOf(Bearer), store().pendingRevocations().map { it.bearerToken })
+    }
+
+    @Test
     fun anInvalidIntentInBothLocationsBecomesAPendingSignOut() = runTest {
         val legacy = folder.newFolder()
         assertTrue(store().save(session()))

@@ -84,6 +84,25 @@ class HestiaSignOutDeviceCredentialTest {
         assertEquals(1, scheduled)
     }
 
+    @Test
+    fun aStartWithoutAnyActivityQueuesTheRevokeOfAnInterruptedSignOut() = runTest {
+        assertTrue(devices.save(presenceCredential()))
+        queueInterruptedSignOutRevocation(sessions, devices)
+        assertTrue(devices.readRevocations().credentials.isEmpty())
+
+        assertTrue(sessions.beginSignOut(HestiaSignOutDestination.SignIn))
+        queueInterruptedSignOutRevocation(sessions, devices)
+        assertEquals(listOf("device-synthetic"), devices.readRevocations().credentials.map { it.token })
+    }
+
+    @Test
+    fun aStartWithoutAnyActivityKeepsTheTokenOfTheServerThatConnectReached() = runTest {
+        assertTrue(devices.save(presenceCredential()))
+        assertTrue(sessions.beginSignOut(HestiaSignOutDestination.Address, keep = Origin))
+        queueInterruptedSignOutRevocation(sessions, devices)
+        assertTrue(devices.readRevocations().credentials.isEmpty())
+    }
+
     private suspend fun TestScope.homeModel(): HestiaConnectionViewModel {
         assertTrue(sessions.save(Session))
         val api = HestiaApi(HestiaTransport { request ->

@@ -65,13 +65,13 @@ class HestiaInstallationSessionNavigationTest {
     }
 
     @Test
-    fun failedSignOutStaysPendingAfterStorageAndConnectivityRecoverAndAppRestarts() = runTest {
-        assertPendingSignOutSurvivesRestart(HestiaSignOutDestination.SignIn, HestiaConnectionPage.SignIn(Origin))
+    fun failedSignOutFinishesByItselfOnceStorageAndConnectivityRecoverAndAppRestarts() = runTest {
+        assertPendingSignOutFinishesOnRestart(HestiaSignOutDestination.SignIn, HestiaConnectionPage.SignIn(Origin))
     }
 
     @Test
-    fun failedChangeServerStaysPendingAfterStorageAndConnectivityRecoverAndAppRestarts() = runTest {
-        assertPendingSignOutSurvivesRestart(HestiaSignOutDestination.Address, HestiaConnectionPage.Address)
+    fun failedChangeServerFinishesByItselfOnceStorageAndConnectivityRecoverAndAppRestarts() = runTest {
+        assertPendingSignOutFinishesOnRestart(HestiaSignOutDestination.Address, HestiaConnectionPage.Address)
     }
 
     @Test
@@ -79,19 +79,20 @@ class HestiaInstallationSessionNavigationTest {
         val storage = storage()
         assertTrue(storage.save(Session))
         assertTrue(storage.beginSignOut(HestiaSignOutDestination.SignIn))
-        val api = HestiaApi(HestiaTransport { error("Startup must honor the pending sign-out") })
+        val paths = mutableListOf<String>()
+        val api = revocationApi(paths) { HestiaResponse(200, """{"ok":true}""") }
         val model = HestiaConnectionViewModel(api, backgroundScope, installationSessions = storage)
 
         model.editAddress(Origin.address)
         model.changeServer()
         model.connect()
 
-        val pending = model.ui.first { !it.isBusy }
-        assertEquals(HestiaConnectionPage.SigningOut(HestiaSignOutDestination.SignIn), pending.page)
-        assertEquals("", pending.address)
+        assertEquals(HestiaConnectionPage.SignIn(Origin), model.ui.first { !it.isBusy }.page)
+        assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
+        assertTrue(paths.all { it == "/api/logout" })
     }
 
-    private suspend fun TestScope.assertPendingSignOutSurvivesRestart(
+    private suspend fun TestScope.assertPendingSignOutFinishesOnRestart(
         destination: HestiaSignOutDestination,
         signedOutPage: HestiaConnectionPage,
     ) {
@@ -147,12 +148,6 @@ class HestiaInstallationSessionNavigationTest {
         assertTrue(reopened.readForSignOut() is HestiaInstallationSessionRead.Found)
         assertFalse(reopened.save(Session))
         val restarted = HestiaConnectionViewModel(api, backgroundScope, installationSessions = reopened)
-        val pending = restarted.ui.first { !it.isBusy }
-        assertEquals(HestiaConnectionPage.SigningOut(destination), pending.page)
-        assertEquals(R.string.hestia_sign_out_pending, pending.message)
-        assertEquals(3, paths.size)
-
-        restarted.retrySignOut()
         val signedOut = restarted.ui.first { !it.isBusy }
         assertEquals(signedOutPage, signedOut.page)
         assertEquals(Origin.address, signedOut.address)
@@ -1084,7 +1079,7 @@ class HestiaInstallationSessionNavigationTest {
         assertEquals(HestiaConnectionPage.SigningOut(HestiaSignOutDestination.SignIn), restarted.ui.first { !it.isBusy }.page)
         passes.first { it >= 1 }
         assertTrue(storage.readForSignOut() is HestiaInstallationSessionRead.Found)
-        assertEquals(1, paths.count { it == "/api/logout" })
+        assertEquals(2, paths.count { it == "/api/logout" })
 
         assertTrue(queue.delete())
         online = true
@@ -1093,7 +1088,7 @@ class HestiaInstallationSessionNavigationTest {
         passes.first { it >= 2 }
         assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
         assertTrue(storage.pendingRevocations().isEmpty())
-        assertEquals(2, paths.count { it == "/api/logout" })
+        assertEquals(3, paths.count { it == "/api/logout" })
     }
 
     @Test
@@ -1124,13 +1119,14 @@ class HestiaInstallationSessionNavigationTest {
         val offline = model.ui.first { !it.isBusy }
         assertEquals(HestiaConnectionPage.SigningOut(HestiaSignOutDestination.SignIn), offline.page)
         assertEquals(R.string.hestia_network_unavailable, offline.message)
-        assertEquals(listOf("/api/logout"), paths)
+        // Once at the start and once for the retry.
+        assertEquals(listOf("/api/logout", "/api/logout"), paths)
         assertTrue(reopened.readForSignOut() is HestiaInstallationSessionRead.Found)
 
         online = true
         model.retrySignOut()
         assertEquals(HestiaConnectionPage.SignIn(Origin), model.ui.first { !it.isBusy }.page)
-        assertEquals(listOf("/api/logout", "/api/logout"), paths)
+        assertEquals(List(3) { "/api/logout" }, paths)
         assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
     }
 

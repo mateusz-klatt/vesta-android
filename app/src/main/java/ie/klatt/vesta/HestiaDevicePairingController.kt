@@ -170,6 +170,14 @@ internal class HestiaDevicePairingController(
         return installed.origin != origin && installed.needsPresenceRevocation
     }
 
+    /** The accounts ([alarmAccountKey]) on servers other than [origin] that this phone holds, or still has to revoke, a token of. */
+    suspend fun accountsElsewhere(origin: HestiaOrigin): Set<String> {
+        val installed = (store.readInstalled() as? HestiaDeviceCredentialRead.Found)?.credential
+        return (listOfNotNull(installed) + store.readRevocations().credentials)
+            .filter { it.origin != origin }
+            .mapTo(mutableSetOf()) { alarmAccountKey(it.origin, it.actor) }
+    }
+
     /** The last credential in use, for a record that turns out to be unreadable at sign-out. */
     private var departing: HestiaDeviceCredential? = null
 
@@ -202,8 +210,12 @@ internal class HestiaDevicePairingController(
         if (probe?.isActive != true) refresh()
     }
 
-    /** Logout can complete once the encrypted credential and its worker have both been committed. */
-    suspend fun queueSignOutRevocation(): Boolean {
+    /**
+     * Logout can complete once the encrypted credential and its worker have both been committed.
+     *
+     * @param keep the server Connect has reached, whose own token stays.
+     */
+    suspend fun queueSignOutRevocation(keep: HestiaOrigin? = null): Boolean {
         // An exchange already sent by this binding can still return a replacement after it is unbound.
         // Wait for that exchange to install the credential or account for its revoke.
         for (mutation in mutations.values.toList()) mutation.await()
@@ -216,14 +228,17 @@ internal class HestiaDevicePairingController(
             HestiaDeviceCredentialRead.Missing -> return resumeRevocations()
             // The record holds no readable bearer, so the one in memory is revoked. Removing it lets sign-out finish.
             HestiaDeviceCredentialRead.Corrupt -> {
-                val held = departing?.takeIf { it.needsPresenceRevocation }
+                val held = departing?.takeIf { it.needsPresenceRevocation && it.origin != keep }
+                // It may as well be the kept server's.
+                if (held == null && keep != null) return resumeRevocations()
                 if (held != null && !queueDurableRevoke(held)) return false
                 return store.discardCorrupt() && (held != null || resumeRevocations())
             }
             HestiaDeviceCredentialRead.Unavailable -> return false
         }
         // Installation logout only revokes the session. A presence token also holds a slot in the alarm quorum.
-        return if (credential.needsPresenceRevocation) queueDurableRevoke(credential) else resumeRevocations()
+        val revoke = credential.needsPresenceRevocation && credential.origin != keep
+        return if (revoke) queueDurableRevoke(credential) else resumeRevocations()
     }
 
     /** Schedules the worker for every revoke already on disk. */
@@ -236,9 +251,6 @@ internal class HestiaDevicePairingController(
     } catch (_: Exception) {
         false
     }
-
-    private val HestiaDeviceCredential.needsPresenceRevocation: Boolean
-        get() = !expired && HestiaPresenceReportPermission in issuedPermissions
 
     private suspend fun queueDurableRevoke(credential: HestiaDeviceCredential): Boolean = try {
         if (store.queueRevocation(credential)) {
