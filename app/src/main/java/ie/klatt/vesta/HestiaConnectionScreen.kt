@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -51,6 +53,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -266,11 +269,7 @@ internal fun HestiaConnectionScreen(
             }
         },
     ) { insets ->
-        // Sign-in starts at its top, where the message is, however far Home was scrolled.
         val scroll = key(home == null) { rememberScrollState() }
-        LaunchedEffect(scroll, state.message) {
-            if (home == null && state.message != null) scroll.animateScrollTo(0)
-        }
         Box(
             modifier = Modifier.fillMaxSize().padding(insets).imePadding(),
             contentAlignment = Alignment.TopCenter,
@@ -287,10 +286,21 @@ internal fun HestiaConnectionScreen(
                     TextButton(onClick = onReceipts) { Text(stringResource(R.string.hestia_submission_scan)) }
                     Text(stringResource(R.string.hestia_title), style = MaterialTheme.typography.headlineLarge)
                 }
+                val message = state.message
                 // As on iOS, Home shows its notice first so a failed refresh is visible above the kept content.
-                if (home != null) state.message?.let { HomeErrorCard(it) }
+                if (home != null && message != null) HomeErrorCard(message)
                 // Above the fields: below them a short screen or large text would hide why sign-in is needed again.
-                if (home == null) state.message?.let { HestiaError(it) }
+                if (home == null && message != null) key(message) {
+                    val requester = remember { BringIntoViewRequester() }
+                    var positioned by remember { mutableStateOf(false) }
+                    HestiaError(
+                        message,
+                        Modifier.bringIntoViewRequester(requester).onGloballyPositioned { positioned = true },
+                    )
+                    LaunchedEffect(positioned) {
+                        if (positioned) requester.bringIntoView()
+                    }
+                }
                 if (state.sessionWillNotPersist) HestiaError(R.string.hestia_session_storage_error)
                 when (val page = state.page) {
                     HestiaConnectionPage.Address -> {
@@ -629,10 +639,10 @@ private fun HomeErrorCard(@StringRes message: Int) {
 }
 
 @Composable
-private fun HestiaError(message: Int) {
+private fun HestiaError(message: Int, modifier: Modifier = Modifier) {
     Text(
         text = stringResource(message),
         color = MaterialTheme.colorScheme.error,
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
     )
 }

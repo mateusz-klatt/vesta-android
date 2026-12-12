@@ -1,13 +1,16 @@
 package ie.klatt.vesta
 
-import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollAction
@@ -16,7 +19,6 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -26,7 +28,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -109,40 +110,7 @@ class HestiaAlarmScreensTest {
     @After fun stopRequests() = scope.cancel()
 
     @Test
-    fun eachRefusedAcknowledgementIsShownAtTheEventThatWasTapped() {
-        val store = store { request ->
-            if ("e30" in request.body.orEmpty()) {
-                HestiaResponse(
-                    200,
-                    """{"ok":true,"event":{"id":"e30","node":30,"kind":"door","occurred_at":1700000030,"state":"fired","acked_by":"u","acked_at":1}}""",
-                )
-            } else {
-                HestiaResponse(403)
-            }
-        }
-        val list = LazyListState()
-        compose.setContent {
-            val state by store.ui.collectAsState()
-            MaterialTheme { state?.let { HestiaAlarmScreen(it, HestiaAlarmActions.of(store), list) } }
-        }
-        compose.runOnIdle { store.open() }
-        compose.runOnIdle { runBlocking { list.scrollToItem(20) } }
-
-        // The lowest button on the screen: the message needs room the row did not have.
-        lowest("Acknowledge").performClick()
-        compose.onNodeWithText("The server refused the change.").assertIsDisplayed()
-        compose.onNodeWithText("The alarm is armed").assertDoesNotExist()
-        assertEquals(1, checkNotNull(store.ui.value).notAcknowledged.size)
-
-        // An event that does go through says nothing about the refused one.
-        compose.runOnIdle { store.acknowledge("e30") }
-        compose.waitForIdle()
-        assertEquals(1, checkNotNull(store.ui.value).notAcknowledged.size)
-        assertTrue(checkNotNull(store.ui.value).events.single { it.id == "e30" }.isAcknowledged)
-    }
-
-    @Test
-    fun aRefusalThatArrivesAfterScrollingAwayBringsItsEventBackOnce() {
+    fun aRefusalIsPinnedWhileTheListStaysScrolledFarDown() {
         val answer = CompletableDeferred<HestiaResponse>()
         val store = store { answer.await() }
         val list = LazyListState()
@@ -153,46 +121,52 @@ class HestiaAlarmScreensTest {
         compose.runOnIdle { store.open() }
         compose.runOnIdle {
             store.acknowledge("e5")
-            runBlocking { list.scrollToItem(35) }
+            runBlocking { list.scrollToItem(28, scrollOffset = 12) }
         }
         compose.runOnIdle { answer.complete(HestiaResponse(403)) }
-        compose.onNodeWithText("The server refused the change.").assertIsDisplayed()
 
-        // Scrolling on is left alone.
-        compose.runOnIdle { runBlocking { list.scrollToItem(35) } }
-        compose.onNodeWithText("The server refused the change.").assertDoesNotExist()
+        val message = hasText("The server refused the change.")
+        val inList = hasAnyAncestor(hasScrollAction())
+        val live = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+        compose.onNode(message and !inList).assertIsDisplayed().assert(live)
+        compose.onNode(message and inList).assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(28, list.firstVisibleItemIndex)
+            assertEquals(12, list.firstVisibleItemScrollOffset)
+            runBlocking { list.scrollToItem(9) }
+        }
+        compose.onNode(message and inList).assertIsDisplayed()
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
     }
 
     @Test
-    fun aRefusalWaitsForTheScreenAndAnInterruptedScrollDoesNotStopTheNext() {
-        val store = store { HestiaResponse(403) }
-        val list = LazyListState()
-        var shown by mutableStateOf(true)
+    fun twoRefusalsKeepTheirRowsAndOnlyTheLatestIsPinnedAlongsideAReadFailure() {
+        val refused = hasText("The server refused the change.")
+        val limited = hasText("Too many changes.", substring = true)
+        val inList = hasAnyAncestor(hasScrollAction())
+        val live = SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
         compose.setContent {
-            val state by store.ui.collectAsState()
-            MaterialTheme { if (shown) state?.let { HestiaAlarmScreen(it, HestiaAlarmActions.of(store), list) } }
+            MaterialTheme {
+                HestiaAlarmScreen(
+                    HestiaAlarmUi(
+                        status,
+                        events = listOf(event(0), event(1)),
+                        notAcknowledged = linkedMapOf(
+                            "e1" to HestiaAlarmFailure.AcknowledgeRefused,
+                            "e0" to HestiaAlarmFailure.RateLimited,
+                        ),
+                        failure = HestiaAlarmFailure.Load,
+                    ),
+                    alarmActions(),
+                )
+            }
         }
-        compose.runOnIdle { store.open() }
-        compose.runOnIdle {
-            runBlocking { list.scrollToItem(35) }
-            shown = false
-        }
-        compose.runOnIdle { store.acknowledge("e5") }
-        compose.runOnIdle { shown = true }
-        compose.onNodeWithText("The server refused the change.").assertIsDisplayed()
 
-        // A drag stops the scroll to the next one.
-        compose.runOnIdle { runBlocking { list.scrollToItem(35) } }
-        compose.mainClock.autoAdvance = false
-        compose.runOnUiThread { store.acknowledge("e6") }
-        compose.mainClock.advanceTimeUntil { list.isScrollInProgress }
-        compose.runOnUiThread { scope.launch { list.scroll(MutatePriority.UserInput) {} } }
-        compose.mainClock.autoAdvance = true
-        compose.waitForIdle()
-        compose.onNodeWithText("The server refused the change.").assertDoesNotExist()
-
-        compose.runOnIdle { store.acknowledge("e7") }
-        compose.onAllNodesWithText("The server refused the change.").onLast().assertIsDisplayed()
+        compose.onNodeWithText("Couldn’t load the alarm. Try again.").assertIsDisplayed()
+        compose.onNode(limited and !inList).assertIsDisplayed().assert(live)
+        compose.onNode(refused and !inList).assertDoesNotExist()
+        compose.onNode(refused and inList).assertIsDisplayed().assert(!live)
+        compose.onNode(limited and inList).assertIsDisplayed().assert(!live)
     }
 
     @Test

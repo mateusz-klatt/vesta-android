@@ -9,8 +9,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,10 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -58,7 +55,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 
 internal class HestiaAlarmActions(
     val onRefresh: () -> Unit,
@@ -69,7 +65,6 @@ internal class HestiaAlarmActions(
     val onLoadMore: () -> Unit,
     val onClose: () -> Unit,
     val onOpenDevices: () -> Unit = {},
-    val onRefusalsSeen: (Set<String>) -> Unit = {},
 ) {
     companion object {
         fun of(store: HestiaAlarmStore) = HestiaAlarmActions(
@@ -81,7 +76,6 @@ internal class HestiaAlarmActions(
             onLoadMore = store::loadMore,
             onClose = store::close,
             onOpenDevices = store.devices::open,
-            onRefusalsSeen = store::refusalsSeen,
         )
     }
 }
@@ -95,7 +89,6 @@ internal fun HestiaAlarmScreen(
 ) {
     BackHandler(onBack = actions.onClose)
     val time = rememberAlarmTimeFormat()
-    ShowRefusedEvents(state, list, actions.onRefusalsSeen)
     Scaffold(
         topBar = {
             TopAppBar(
@@ -111,50 +104,54 @@ internal fun HestiaAlarmScreen(
             onRefresh = actions.onRefresh,
             modifier = Modifier.fillMaxSize().padding(insets),
         ) {
-            val status = state.status
-            val failure = state.failure
-            if (status == null && (state.isLoading || failure == null)) {
-                CircularProgressIndicator(Modifier.align(Alignment.Center))
-            } else if (status == null) {
-                Column(Modifier.fillMaxWidth()) {
-                    failure?.let { HestiaNotice(it.message, Modifier.padding(16.dp)) }
+            Column(Modifier.fillMaxSize()) {
+                val status = state.status
+                val failure = state.failure
+                failure?.takeIf { if (status == null) !state.isLoading else state.modeFailure == null }
+                    ?.let { HestiaNotice(it.message, Modifier.padding(16.dp)) }
+                state.notAcknowledged.entries.lastOrNull()?.let { (id, refused) ->
+                    key(id) { HestiaNotice(refused.message, Modifier.padding(16.dp)) }
+                }
+                if (status == null && (state.isLoading || failure == null)) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                } else if (status == null) {
                     if (failure != HestiaAlarmFailure.Unavailable) {
                         OutlinedButton(onClick = actions.onRefresh, modifier = Modifier.padding(horizontal = 16.dp)) {
                             Text(stringResource(R.string.hestia_alarm_retry))
                         }
                     }
                     if (state.canControl) AlarmDevicesLink(actions.onOpenDevices)
-                }
-            } else Column(Modifier.fillMaxSize()) {
-                // Above the list, so it is seen from any row. A refused change is shown at its own control instead.
-                failure?.takeIf { state.modeFailure == null }?.let { HestiaNotice(it.message, Modifier.padding(16.dp)) }
-                LazyColumn(Modifier.fillMaxSize(), list) {
-                    item { AlarmStatusSection(status) }
-                    item { AlarmModeSection(state, actions.onRequestMode) }
-                    if (status.members.isNotEmpty()) item { AlarmMembersSection(status.members) }
-                    if (state.canControl) item { AlarmDevicesLink(actions.onOpenDevices) }
-                    item { AlarmHeading(R.string.hestia_alarm_events_heading) }
-                    if (state.events.isEmpty()) {
-                        item { Text(stringResource(R.string.hestia_alarm_events_empty), Modifier.padding(horizontal = 16.dp)) }
-                    }
-                    items(state.events, key = { it.id }) { event ->
-                        AlarmEventRow(
-                            event = event,
-                            time = time(event.occurredAt),
-                            canAcknowledge = state.canControl && event.canAcknowledge,
-                            acknowledging = event.id in state.acknowledging,
-                            failure = state.notAcknowledged[event.id],
-                            onAcknowledge = { actions.onAcknowledge(event.id) },
-                        )
-                        HorizontalDivider()
-                    }
-                    if (state.hasMoreEvents) {
-                        item {
-                            TextButton(
-                                onClick = actions.onLoadMore,
-                                enabled = !state.isLoadingMore,
-                                modifier = Modifier.padding(8.dp),
-                            ) { Text(stringResource(R.string.hestia_alarm_events_more)) }
+                } else {
+                    LazyColumn(Modifier.fillMaxSize(), list) {
+                        item { AlarmStatusSection(status) }
+                        item { AlarmModeSection(state, actions.onRequestMode) }
+                        if (status.members.isNotEmpty()) item { AlarmMembersSection(status.members) }
+                        if (state.canControl) item { AlarmDevicesLink(actions.onOpenDevices) }
+                        item { AlarmHeading(R.string.hestia_alarm_events_heading) }
+                        if (state.events.isEmpty()) {
+                            item { Text(stringResource(R.string.hestia_alarm_events_empty), Modifier.padding(horizontal = 16.dp)) }
+                        }
+                        items(state.events, key = { it.id }) { event ->
+                            AlarmEventRow(
+                                event = event,
+                                time = time(event.occurredAt),
+                                canAcknowledge = state.canControl && event.canAcknowledge,
+                                acknowledging = event.id in state.acknowledging,
+                                failure = state.notAcknowledged[event.id],
+                                onAcknowledge = { actions.onAcknowledge(event.id) },
+                            )
+                            HorizontalDivider()
+                        }
+                        if (state.hasMoreEvents) {
+                            item {
+                                TextButton(
+                                    onClick = actions.onLoadMore,
+                                    enabled = !state.isLoadingMore,
+                                    modifier = Modifier.padding(8.dp),
+                                ) { Text(stringResource(R.string.hestia_alarm_events_more)) }
+                            }
                         }
                     }
                 }
@@ -184,40 +181,6 @@ internal fun HestiaAlarmScreen(
                 TextButton(onClick = actions.onCancelMode) { Text(stringResource(R.string.hestia_alarm_cancel)) }
             },
         )
-    }
-}
-
-/**
- * Scrolls once to an event whose acknowledgement has just failed. Its message makes the row taller, so at the bottom
- * of the screen it would appear below the edge, and the user may have scrolled on before the answer came. A refusal
- * that arrives while this screen is not shown waits for it.
- */
-@Composable
-private fun ShowRefusedEvents(state: HestiaAlarmUi, list: LazyListState, onSeen: (Set<String>) -> Unit) {
-    val current by rememberUpdatedState(state)
-    LaunchedEffect(list) {
-        snapshotFlow { current.unseenRefusals }.collect { unseen ->
-            val event = unseen.lastOrNull() ?: return@collect
-            // The taller row is measured by the second frame.
-            repeat(2) { withFrameNanos {} }
-            onSeen(unseen)
-            // Its own job: a drag cancels this scroll, and the next refusal still gets one.
-            launch { list.reveal(event, current) }
-        }
-    }
-}
-
-private suspend fun LazyListState.reveal(event: String, state: HestiaAlarmUi) {
-    val row = layoutInfo.visibleItemsInfo.firstOrNull { it.key == event }
-    if (row == null) {
-        val after = if (state.hasMoreEvents) 1 else 0
-        val first = layoutInfo.totalItemsCount - after - state.events.size
-        val index = state.events.indexOfFirst { it.id == event }
-        if (index >= 0) animateScrollToItem(first + index)
-    } else {
-        val below = row.offset + row.size - layoutInfo.viewportEndOffset
-        val above = row.offset - layoutInfo.viewportStartOffset
-        if (below > 0) animateScrollBy(below.toFloat()) else if (above < 0) animateScrollBy(above.toFloat())
     }
 }
 
@@ -303,7 +266,13 @@ private fun AlarmEventRow(
         supportingContent = {
             Column {
                 Text("${stringResource(event.state.label())} · $time")
-                failure?.let { HestiaNotice(it.message, Modifier.padding(top = 4.dp)) }
+                failure?.let {
+                    Text(
+                        stringResource(it.message),
+                        modifier = Modifier.padding(top = 4.dp),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
             }
         },
         trailingContent = when {

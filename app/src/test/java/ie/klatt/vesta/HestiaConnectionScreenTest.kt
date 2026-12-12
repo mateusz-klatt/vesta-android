@@ -262,7 +262,7 @@ class HestiaConnectionScreenTest {
     }
 
     @Test
-    @Config(qualifiers = "en-w360dp-h200dp")
+    @Config(qualifiers = "en-w360dp-h160dp")
     fun aFailedSignInScrollsItsMessageIntoView() {
         showScreen { request ->
             when (request.path) {
@@ -280,7 +280,8 @@ class HestiaConnectionScreenTest {
         node(R.string.hestia_sign_in).performScrollTo()
         node(R.string.hestia_title).assertIsNotDisplayed()
         node(R.string.hestia_sign_in).performClick()
-        node(R.string.hestia_session_ended).assertIsDisplayed()
+        val message = node(R.string.hestia_session_ended).assertIsDisplayed().fetchSemanticsNode()
+        assertEquals(message.size.height.toFloat(), message.boundsInRoot.height)
     }
 
     @Test
