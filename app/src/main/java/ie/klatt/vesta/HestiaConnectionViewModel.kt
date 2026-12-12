@@ -245,44 +245,34 @@ internal class HestiaConnectionViewModel(
         val presence = alarmPresence
         if (pairing != null) {
             // Unpair also ends alarm push: delete the registration with the session, then the FCM token.
+            pairing.onUnpairing = { presence?.onUnpairing() ?: true }
+            pairing.onUnpairAbandoned = { presence?.onUnpairAbandoned() }
             pairing.onUnpaired = {
                 presence?.onUnpaired()
                 alarmPush?.stop(pairing.boundSession())
             }
         }
         if (pairing != null && presence != null) {
-            pairing.onSignedOut = { presence.clearEnrollment() }
+            pairing.onSignedOut = {
+                presence.clearEnrollment()
+                // The next login starts without this one's token, even before its first check resolves.
+                presence.onAccess(false, null, paired = false)
+            }
             // The reporter marked the stored token expired; re-read it so Settings offers Pair again.
             presence.onCredentialExpired = { pairing.onCredentialExpired() }
             presence.withdrawPresence = {
                 pairing.rotatePresence().also {
                     // The rotated token may lack presence.report while the published state is unchanged.
-                    presence.onAccess(
-                        pairing.state.value.canReportPresence,
-                        pairing.presenceCredential(),
-                        pairing.hasPairedDevice(),
-                        grantKnown = pairing.state.value.presenceKnown,
-                        account = pairing.accountKey(),
-                        deviceExpired = pairing.hasExpiredDevice(),
-                    )
+                    presence.follow(pairing, pairing.state.value)
+                }
+            }
+            presence.enrollPresence = { begin ->
+                pairing.enrollPresence(begin).also {
+                    if (it == AlarmEnrollOutcome.Installed) presence.follow(pairing, pairing.state.value)
                 }
             }
             requests.launch {
-                pairing.state.collect { snapshot ->
-                    if (pairing.accountKey() == null) {
-                        // No session: keep reporting with the device token; only an explicit sign-out stops it.
-                        presence.onSessionEnded()
-                    } else {
-                        presence.onAccess(
-                            snapshot.canReportPresence,
-                            pairing.presenceCredential(),
-                            pairing.hasPairedDevice(),
-                            grantKnown = snapshot.presenceKnown,
-                            account = pairing.accountKey(),
-                            deviceExpired = pairing.hasExpiredDevice(),
-                        )
-                    }
-                }
+                pairing.state.collect { snapshot -> presence.follow(pairing, snapshot) }
             }
         }
     }
@@ -1453,4 +1443,28 @@ private fun HestiaFailure.messageResource(): Int = when (kind) {
     HestiaFailureKind.Network -> R.string.hestia_network_unavailable
     HestiaFailureKind.InvalidResponse -> R.string.hestia_invalid_response
     HestiaFailureKind.DeviceUnavailable -> R.string.hestia_control_unavailable
+}
+
+/** Tells the coordinator what a pairing state says about its access, which may be nothing. */
+internal fun AlarmPresenceCoordinator.follow(pairing: HestiaDevicePairingController, snapshot: HestiaDevicePairingState) {
+    val account = pairing.accountKey()
+    val unauthorized = snapshot.denial == HestiaDevicePairingDenial.SignInRequired
+    // Hestia answered the capability check. One still running, or one that failed or was refused, settles nothing,
+    // and neither does a features probe that looks like an older server (a 401 there counts as one).
+    val resolved = snapshot.presenceKnown || snapshot.canReportPresence
+    if (account != null && resolved) {
+        onAccess(
+            snapshot.canReportPresence,
+            pairing.presenceCredential(),
+            pairing.hasPairedDevice(),
+            grantKnown = snapshot.presenceKnown,
+            account = account,
+            deviceExpired = pairing.hasExpiredDevice(),
+            credentialMissing = pairing.credentialMissing(),
+        )
+        return
+    }
+    if (account != null) onAccessUnresolved(account)
+    // No session, or hestia refused it: keep reporting with the device token. Only an explicit sign-out stops it.
+    if (account == null || unauthorized) onSessionEnded()
 }

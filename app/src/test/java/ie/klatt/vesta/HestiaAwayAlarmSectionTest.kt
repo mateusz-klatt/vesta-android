@@ -51,11 +51,14 @@ class HestiaAwayAlarmSectionTest {
 
     @Test
     fun anOptInWithoutAPresenceTokenAsksToUnpairAndPairAgain() {
-        val coordinator = coordinator()
+        // Pair again is offered only once location access and home are there.
+        grantLocation()
+        val coordinator = coordinator(home)
         show(coordinator)
         compose.runOnIdle {
             coordinator.onAccess(allowed = true, credential = null, paired = true)
             coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+            coordinator.setHomeHere()
         }
         compose.onNodeWithText("Unpair this phone and pair it again", substring = true).assertIsDisplayed()
         compose.runOnIdle { coordinator.onAccess(allowed = true, credential = null, paired = false) }
@@ -73,7 +76,9 @@ class HestiaAwayAlarmSectionTest {
 
     @Test
     fun aRemovedPhoneAsksToPairAgainAndItsOptInCanBeTurnedOff() {
-        val coordinator = coordinator()
+        // Pair again is offered only once location access and home are there.
+        grantLocation()
+        val coordinator = coordinator(home)
         val token = AlarmReporterCredential(checkNotNull(HestiaOrigin.parse("https://hestia.example")), "hdt1.synthetic")
         var rotations = 0
         show(coordinator)
@@ -81,6 +86,7 @@ class HestiaAwayAlarmSectionTest {
             coordinator.withdrawPresence = { rotations++; true }
             coordinator.onAccess(allowed = true, credential = token, paired = true)
             coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+            coordinator.setHomeHere()
             coordinator.onReportingWithdrawn(token)
             rotations = 0
         }
@@ -92,6 +98,23 @@ class HestiaAwayAlarmSectionTest {
             // The device token, which may still serve the budget, is left alone.
             assertEquals(0, rotations)
         }
+    }
+
+    @Test
+    fun aRemovedPhoneCanSetHomeToReportAgain() {
+        grantLocation()
+        val coordinator = coordinator(home)
+        val token = AlarmReporterCredential(checkNotNull(HestiaOrigin.parse("https://hestia.example")), "hdt1.synthetic")
+        var begun = 0
+        show(coordinator)
+        compose.runOnIdle {
+            coordinator.onAccess(allowed = true, credential = token, paired = true)
+            coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+            coordinator.onReportingWithdrawn(token)
+            coordinator.enrollPresence = { begin -> if (begin.allows(token) && begin.commit(token)) begun++; AlarmEnrollOutcome.Refused }
+        }
+        compose.onNodeWithText("Set home here").performClick()
+        compose.runOnIdle { assertEquals(1, begun) }
     }
 
     @Test
@@ -207,7 +230,14 @@ class HestiaAwayAlarmSectionTest {
         }
     }
 
-    private fun coordinator(): AlarmPresenceCoordinator = AlarmPresenceCoordinator(
+    private val home = AlarmHome.of(10.0, 20.0)
+
+    private fun grantLocation() = shadowOf(ApplicationProvider.getApplicationContext<Application>()).grantPermissions(
+        Manifest.permission.ACCESS_FINE_LOCATION,
+        Manifest.permission.ACCESS_BACKGROUND_LOCATION,
+    )
+
+    private fun coordinator(home: AlarmHome? = null): AlarmPresenceCoordinator = AlarmPresenceCoordinator(
         store = MemoryAlarmEnrollmentStore(),
         geofence = object : AlarmGeofenceMonitor {
             override fun replace(home: AlarmHome, requestId: String, onFailed: () -> Unit) = true
@@ -218,8 +248,9 @@ class HestiaAwayAlarmSectionTest {
             override fun cancel() = Unit
             override fun deliverSoon() = Unit
         },
-        locator = AlarmLocator { null },
+        locator = AlarmLocator { home },
         reporter = AlarmPresenceReporter { _, _, _ -> AlarmReportResult.Skipped },
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+        locationGranted = { true },
     )
 }

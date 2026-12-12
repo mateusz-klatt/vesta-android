@@ -1,6 +1,7 @@
 package ie.klatt.vesta
 
 import android.app.Application
+import android.content.BroadcastReceiver
 import android.content.Intent
 import android.location.LocationManager
 import android.os.Looper
@@ -13,6 +14,9 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
+import com.google.android.gms.common.internal.safeparcel.SafeParcelable
+import com.google.android.gms.common.internal.safeparcel.SafeParcelableSerializer
+import com.google.android.gms.location.Geofence
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -22,12 +26,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowBroadcastPendingResult
 
 /** An application like [VestaApplication], but with a synthetic server and an in-memory home. */
 internal class AlarmHostTestApplication : Application(), AlarmPresenceHost {
@@ -126,6 +133,77 @@ class AlarmWorkerPathTest {
     }
 
     @Test
+    fun aTransitionHoldsItsBroadcastUntilTheDeliveryIsStored() {
+        val held = HeldExecutor()
+        val app = enrolledApp(taskExecutor = held)
+        held.holding = true
+        val (receiver, finished) = deliverTransition(app)
+        assertEquals(AlarmPlace.Home, app.store.read().lastPlace)
+        assertTrue(app.store.read().undelivered)
+        assertTrue(shadowOf(receiver).wentAsync())
+        assertFalse(finished.isDone)
+
+        held.release()
+        idleMain()
+        assertTrue(finished.isDone)
+        assertTrue(shadowOf(receiver).wentAsync())
+        assertEquals(1, WorkManager.getInstance(app).getWorkInfosForUniqueWork("alarm-presence-delivery").get().size)
+    }
+
+    @Test
+    fun aDeliveryNotStoredInTimeFinishesTheBroadcastAndIsQueuedOnTheNextWake() {
+        val held = HeldExecutor()
+        val app = enrolledApp(taskExecutor = held)
+        held.holding = true
+        val (_, finished) = deliverTransition(app)
+        assertFalse(finished.isDone)
+        // The enqueue never completes; the broadcast still ends in time.
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(6))
+        assertTrue(finished.isDone)
+        assertTrue(app.store.read().undelivered)
+        assertEquals(AlarmPlace.Home, app.store.read().lastPlace)
+        // WorkManager's own work is not left waiting for a later test.
+        held.release()
+        idleMain()
+    }
+
+    /** Sends an ENTER for the stored home through the real receiver, as Play services would. */
+    private fun deliverTransition(app: AlarmHostTestApplication): Pair<AlarmGeofenceReceiver, java.util.concurrent.Future<*>> {
+        val fence = homeGeofenceRequest(checkNotNull(AlarmHome.of(10.0, 20.0)), "synthetic-home").geofences.single()
+        val intent = Intent()
+            .putExtra("com.google.android.location.intent.extra.transition", Geofence.GEOFENCE_TRANSITION_ENTER)
+            .putExtra(
+                "com.google.android.location.intent.extra.geofence_list",
+                arrayListOf(SafeParcelableSerializer.serializeToBytes(fence as SafeParcelable)),
+            )
+        val receiver = AlarmGeofenceReceiver()
+        val create = ShadowBroadcastPendingResult::class.java.getDeclaredMethod(
+            "create", Int::class.java, String::class.java, android.os.Bundle::class.java, Boolean::class.java,
+        ).apply { isAccessible = true }
+        val pending = create.invoke(null, 0, null, null, false) as BroadcastReceiver.PendingResult
+        BroadcastReceiver::class.java.getDeclaredMethod("setPendingResult", BroadcastReceiver.PendingResult::class.java)
+            .invoke(receiver, pending)
+        receiver.onReceive(app, intent)
+        idleMain()
+        return receiver to Shadow.extract<ShadowBroadcastPendingResult>(pending).future
+    }
+
+    private fun idleMain() = shadowOf(Looper.getMainLooper()).idle()
+
+    /** WorkManager's own tasks, run at once unless held, as a slow disk would hold them. */
+    private class HeldExecutor : java.util.concurrent.Executor {
+        @Volatile var holding = false
+        private val held = java.util.concurrent.ConcurrentLinkedQueue<Runnable>()
+        override fun execute(command: Runnable) {
+            if (holding) held.add(command) else command.run()
+        }
+        fun release() {
+            holding = false
+            while (true) (held.poll() ?: return).run()
+        }
+    }
+
+    @Test
     fun aBroadcastFinishesOnlyAfterItsWork() {
         val work = CompletableDeferred<Unit>()
         var finished = false
@@ -173,10 +251,12 @@ class AlarmWorkerPathTest {
         assertTrue(app.store.read().homeId != lost)
     }
 
-    private fun enrolledApp(): AlarmHostTestApplication {
+    private fun enrolledApp(taskExecutor: java.util.concurrent.Executor? = null): AlarmHostTestApplication {
         val app = ApplicationProvider.getApplicationContext<AlarmHostTestApplication>()
         // Never runs a job, so the tests see only what was queued.
-        WorkManagerTestInitHelper.initializeTestWorkManager(app, Configuration.Builder().setExecutor { }.build())
+        val configuration = Configuration.Builder().setExecutor { }
+        taskExecutor?.let(configuration::setTaskExecutor)
+        WorkManagerTestInitHelper.initializeTestWorkManager(app, configuration.build())
         app.store.update {
             AlarmEnrollment(reporting = true, home = AlarmHome.of(10.0, 20.0), homeId = "synthetic-home", lastPlace = AlarmPlace.Away)
         }
@@ -198,6 +278,8 @@ class AlarmWorkerPathTest {
         app.store.update { AlarmEnrollment(reporting = true, home = AlarmHome.of(10.0, 20.0), homeId = "synthetic-home", lastPlace = AlarmPlace.Away) }
         // Access resolved, but this device's token cannot report presence yet.
         app.alarm.onAccess(true, null, paired = true)
+        // Observed by this process.
+        app.alarm.onPlace(AlarmPlace.Away, listOf("synthetic-home"))
         fun run(attempts: Int) = runBlocking {
             TestListenableWorkerBuilder<AlarmPresenceRefreshWorker>(app).setRunAttemptCount(attempts).build().doWork()
         }

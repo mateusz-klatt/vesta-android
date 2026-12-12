@@ -44,7 +44,18 @@ internal suspend fun scheduleHestiaDeviceRevocations(
 }
 
 /** Schedules the worker for revokes already on disk, left by an enqueue that failed or never ran. */
-internal suspend fun resumeHestiaDeviceRevocations(store: HestiaDeviceCredentialStore, schedule: suspend () -> Unit) {
+internal suspend fun resumeHestiaDeviceRevocations(
+    store: HestiaDeviceCredentialStore,
+    schedule: suspend () -> Unit,
+) {
+    // Not while a replacement in this process holds its journal entry.
+    if (HestiaDeviceReplacementLock.tryLock()) {
+        try {
+            store.settleRetirements()
+        } finally {
+            HestiaDeviceReplacementLock.unlock()
+        }
+    }
     val queue = store.readRevocations()
     if (queue.credentials.isNotEmpty() || !queue.complete) schedule()
 }

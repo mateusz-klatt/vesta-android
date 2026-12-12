@@ -55,11 +55,14 @@ class HestiaAlarmNavigationTest {
     private var fcmDeletes = 0
     private var fcmDeleteFails = false
     private var capabilitiesStatus = 200
+    private var featuresStatus = 200
     private var heldCapabilities: CompletableDeferred<Unit>? = null
     private var heldDelete: CompletableDeferred<Unit>? = null
     private var alarmStatusCode = 200
     private var alarmModeCode = 200
     private val devicesReplies = ArrayDeque<HestiaResponse>()
+    private var fences = 0
+    private var fenceClears = 0
     private var heldFcmDelete: CompletableDeferred<Unit>? = null
 
     @Before
@@ -309,10 +312,48 @@ class HestiaAlarmNavigationTest {
     }
 
     @Test
+    fun aRefusedCapabilityCheckKeepsReportingUntilTheGrantIsReallyGone() {
+        permissions = """["presence.report"]"""
+        val enrollment = MemoryAlarmEnrollmentStore()
+        enrollment.update {
+            AlarmEnrollment(true, AlarmHome.of(10.0, 20.0), homeId = "synthetic-home", account = alarmAccountKey(origin, Actor))
+        }
+        val presence = presenceCoordinator(enrollment)
+        showHome(BudgetToken.replace("[\"budget.view\"]", "[\"budget.view\",\"presence.report\"]"), presence = presence)
+        awaitRequest { fences == 1 && viewModel.devicePairing?.presenceCredential() != null && !isChecking() }
+
+        // A refused session, a failed check, and a 401 on the features probe, which reads like an older server.
+        for ((features, status) in listOf(200 to 401, 200 to 503, 401 to 200, 403 to 200, 200 to 401)) {
+            featuresStatus = features
+            capabilitiesStatus = status
+            val probes = requests.count { it.path == "/api/auth/features" }
+            compose.runOnIdle { checkNotNull(viewModel.devicePairing).refresh() }
+            awaitRequest { requests.count { it.path == "/api/auth/features" } > probes && !isChecking() }
+            compose.runOnIdle {
+                assertEquals(0, fenceClears)
+                assertTrue(presence.reportingIntent)
+                assertTrue(presence.ui.value.visible)
+            }
+        }
+
+        featuresStatus = 200
+        capabilitiesStatus = 200
+        permissions = "[]"
+        compose.runOnIdle { checkNotNull(viewModel.devicePairing).refresh() }
+        awaitRequest { fenceClears > 0 }
+        compose.runOnIdle {
+            assertFalse(presence.reportingIntent)
+            assertNull(enrollment.read().home)
+        }
+    }
+
+    @Test
     fun aManagerRemovesThisPhoneAndItStopsClaimingThatItReports() {
         permissions = """["alarm.view","alarm.control","system.manage_users","presence.report"]"""
         val enrollment = MemoryAlarmEnrollmentStore()
-        enrollment.update { AlarmEnrollment(reporting = true, account = alarmAccountKey(origin, Actor)) }
+        enrollment.update {
+            AlarmEnrollment(true, AlarmHome.of(10.0, 20.0), homeId = "synthetic-home", account = alarmAccountKey(origin, Actor))
+        }
         val presence = presenceCoordinator(enrollment)
         devicesReplies += HestiaResponse(200, """{"devices":[$ThisPhone,$Tablet]}""")
         devicesReplies += HestiaResponse(200, """{"devices":[$Tablet]}""")
@@ -544,8 +585,10 @@ class HestiaAlarmNavigationTest {
     private fun presenceCoordinator(store: AlarmEnrollmentStore = MemoryAlarmEnrollmentStore()) = AlarmPresenceCoordinator(
         store = store,
         geofence = object : AlarmGeofenceMonitor {
-            override fun replace(home: AlarmHome, requestId: String, onFailed: () -> Unit) = true
-            override fun clear() = Unit
+            override fun replace(home: AlarmHome, requestId: String, onFailed: () -> Unit) = true.also { fences++ }
+            override fun clear() {
+                fenceClears++
+            }
         },
         scheduler = object : AlarmRefreshScheduler {
             override fun ensure() = Unit
@@ -555,6 +598,7 @@ class HestiaAlarmNavigationTest {
         locator = AlarmLocator { null },
         reporter = AlarmPresenceReporter { _, _, _ -> AlarmReportResult.Skipped },
         scope = requestScope,
+        locationGranted = { true },
     )
 
     private fun sessionStore(): HestiaInstallationSessionStore {
@@ -649,7 +693,7 @@ class HestiaAlarmNavigationTest {
             "/api/login" -> HestiaResponse(200, """{"ok":true,"user":"$Actor","token":"$Session"}""")
             "/api/discovery" -> HestiaResponse(403)
             "/api/auth/features" -> HestiaResponse(
-                200,
+                featuresStatus,
                 """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null}""",
             )
             "/api/me/capabilities" -> HestiaResponse(

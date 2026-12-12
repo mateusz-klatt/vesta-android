@@ -61,18 +61,26 @@ internal class WorkAlarmRefreshScheduler(private val context: Context) : AlarmRe
         manager().enqueueUniqueWork(DELIVERY_WORK, ExistingWorkPolicy.REPLACE, alarmDeliveryRequest())
     }
 
+    override suspend fun deliverSoonStored(): Boolean = store(DELIVERY_WORK, alarmDeliveryRequest())
+
     override suspend fun reconcileSoon() {
+        store(RECONCILE_WORK, alarmReconcileRequest())
+    }
+
+    /** @return whether the job was stored in time. */
+    private suspend fun store(name: String, request: OneTimeWorkRequest): Boolean =
         try {
             // Well inside the time a broadcast may take, since a receiver stays alive for this.
             withTimeoutOrNull(EnqueueTimeoutMillis) {
-                manager().enqueueUniqueWork(RECONCILE_WORK, ExistingWorkPolicy.REPLACE, alarmReconcileRequest()).await()
-            }
+                manager().enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, request).await()
+                true
+            } ?: false
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            // The periodic refresh reconciles instead.
+            // The next wake delivers, and the periodic refresh reconciles.
+            false
         }
-    }
 
     // The application is a Configuration.Provider, so this initializes WorkManager on demand.
     private fun manager(): WorkManager = WorkManager.getInstance(context)
