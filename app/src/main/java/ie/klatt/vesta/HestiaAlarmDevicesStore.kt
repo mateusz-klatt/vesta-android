@@ -66,7 +66,7 @@ internal class HestiaAlarmDevicesStore(
     private var removal: Removal? = null
 
     fun open() {
-        val access = currentAccess()?.takeIf { it.canControl } ?: return
+        val access = currentAccess()?.takeIf { it.canManageDevices } ?: return
         if (state.value != null && session === access.session) return
         session = access.session
         state.value = HestiaAlarmDevicesUi(removing = removing())
@@ -195,13 +195,13 @@ internal class HestiaAlarmDevicesStore(
     }
 
     /**
-     * Whether the open screen may still read and remove. Another login or lost alarm access closes it. Without
-     * alarm.control it stays open to say so, with nothing left to act on.
+     * Another login or lost viewing or user management access closes the screen. Losing alarm.control
+     * clears the list and shows the refusal.
      */
     private fun stillAllowed(): Boolean {
         if (state.value == null) return false
         val access = currentAccess()
-        if (access == null || access.session !== session) {
+        if (access == null || access.session !== session || !access.canManageUsers) {
             close()
             return false
         }

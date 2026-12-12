@@ -19,12 +19,12 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HestiaAlarmStoreTest {
-    private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example"))
+    private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example.test"))
     private val session = HestiaSession(origin, "fixture-manager", "fixture-session")
 
     private inner class Fixture(scope: CoroutineScope, var canControl: Boolean = true) {
         val sent = mutableListOf<HestiaRequest>()
-        var access: HestiaAlarmAccess? = HestiaAlarmAccess(session, canControl)
+        var access: HestiaAlarmAccess? = HestiaAlarmAccess(session, canControl, canManageUsers = true)
         var denied = 0
         val expired = mutableListOf<HestiaSession>()
         val held = mutableMapOf<String, CompletableDeferred<HestiaResponse>>()
@@ -73,7 +73,7 @@ class HestiaAlarmStoreTest {
         }
 
         fun confirmAccess() {
-            access = HestiaAlarmAccess(session, canControl)
+            access = HestiaAlarmAccess(session, canControl, canManageUsers = true)
             store.bind()
         }
     }
@@ -84,7 +84,7 @@ class HestiaAlarmStoreTest {
         fixture.access = null
         fixture.store.open()
         assertNull(fixture.store.ui.value)
-        fixture.access = HestiaAlarmAccess(session, true)
+        fixture.access = HestiaAlarmAccess(session, true, canManageUsers = true)
         fixture.store.open()
         assertTrue(fixture.ui.isLoading)
         runCurrent()
@@ -252,11 +252,11 @@ class HestiaAlarmStoreTest {
         assertNull(fixture.ui.pendingConfirmation)
         assertEquals(0, fixture.count(HestiaAlarmModePath) + fixture.count(HestiaAlarmAckPath))
 
-        fixture.access = HestiaAlarmAccess(session, true)
+        fixture.access = HestiaAlarmAccess(session, true, canManageUsers = true)
         fixture.store.bind()
         assertTrue(fixture.ui.canControl)
         fixture.store.requestMode(AlarmMode.Armed)
-        fixture.access = HestiaAlarmAccess(session, false)
+        fixture.access = HestiaAlarmAccess(session, false, canManageUsers = true)
         fixture.store.bind()
         assertFalse(fixture.ui.canControl)
         assertNull(fixture.ui.pendingConfirmation)
@@ -289,7 +289,7 @@ class HestiaAlarmStoreTest {
         // Queued, not started: the screen reopens for another login first.
         fixture.setMode()
         fixture.store.close()
-        fixture.access = HestiaAlarmAccess(HestiaSession(origin, "other", "other-session"), true)
+        fixture.access = HestiaAlarmAccess(HestiaSession(origin, "other", "other-session"), true, canManageUsers = true)
         fixture.store.open()
         runCurrent()
         assertEquals(listOf(session), fixture.expired)
@@ -438,7 +438,7 @@ class HestiaAlarmStoreTest {
         fixture.store.requestMode(AlarmMode.Armed)
         fixture.store.confirmPendingMode()
         runCurrent()
-        fixture.access = HestiaAlarmAccess(HestiaSession(origin, "other", "other-session"), true)
+        fixture.access = HestiaAlarmAccess(HestiaSession(origin, "other", "other-session"), true, canManageUsers = true)
         mode.complete(HestiaResponse(200, """{"ok":true,"mode":"armed","effective_armed":true,"household":"empty"}"""))
         runCurrent()
         assertNull(fixture.store.ui.value)
@@ -503,9 +503,9 @@ class HestiaAlarmStoreTest {
         assertEquals(2, fixture.denied)
 
         // The check found alarm.control gone.
-        fixture.access = HestiaAlarmAccess(session, false)
+        fixture.access = HestiaAlarmAccess(session, false, canManageUsers = true)
         fixture.store.bind()
-        assertEquals(refused.copy(canControl = false), fixture.ui)
+        assertEquals(refused.copy(canControl = false, canManageDevices = false), fixture.ui)
     }
 
     @Test

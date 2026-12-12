@@ -14,9 +14,12 @@ import kotlinx.coroutines.launch
 internal data class HestiaAlarmAccess(
     val session: HestiaSession,
     val canControl: Boolean,
+    val canManageUsers: Boolean,
     /** hestia refused an alarm request, and no capability check that began after that has succeeded yet. */
     val isRefused: Boolean = false,
-)
+) {
+    val canManageDevices: Boolean get() = canControl && canManageUsers
+}
 
 /** The capability checks that follow a 403. */
 internal interface HestiaAlarmChecks {
@@ -48,6 +51,7 @@ internal data class HestiaAlarmUi(
     val isLoading: Boolean = false,
     val isLoadingMore: Boolean = false,
     val canControl: Boolean = false,
+    val canManageDevices: Boolean = false,
     /** The mode a PUT is in flight for; further mode taps are ignored until it settles. */
     val changingMode: AlarmMode? = null,
     /** Arming or disarming waits for this confirmation. */
@@ -117,7 +121,7 @@ internal class HestiaAlarmStore(
     private var retried = false
     private val hidden: Boolean get() = session != null && refusedSession === session
 
-    /** The presence devices screen, opened over this one by an account that may control the alarm. */
+    /** The presence devices screen, opened by an account with alarm control and user management. */
     val devices = HestiaAlarmDevicesStore(
         scope,
         api.devices,
@@ -152,7 +156,7 @@ internal class HestiaAlarmStore(
             state.value = HestiaAlarmUi(failure = HestiaAlarmFailure.Forbidden)
             resume()
         } else {
-            state.value = HestiaAlarmUi(canControl = access.canControl)
+            state.value = HestiaAlarmUi(canControl = access.canControl, canManageDevices = access.canManageDevices)
             reload()
         }
     }
@@ -187,7 +191,8 @@ internal class HestiaAlarmStore(
         if (!stillAllowed()) return
         when {
             current.isLoading || current.isLoadingMore -> refreshAgain = true
-            hidden -> resume()
+            // Older hestia advertises alarm.view to members even though it refuses their alarm reads.
+            hidden -> if (currentAccess()?.canManageUsers == true) resume()
             else -> reload()
         }
     }
@@ -200,6 +205,7 @@ internal class HestiaAlarmStore(
         if (!hidden) {
             state.value = current.copy(
                 canControl = access.canControl,
+                canManageDevices = access.canManageDevices,
                 pendingConfirmation = current.pendingConfirmation.takeIf { access.canControl },
             )
         } else if (!access.isRefused && !current.isLoading) {
@@ -244,7 +250,7 @@ internal class HestiaAlarmStore(
         val current = state.value ?: return
         if (!current.canControl || current.changingMode != null) return
         val ticket = generation
-        val held = session ?: return
+        val held = controlSession() ?: return
         // A repeated failure is a new message, also for TalkBack.
         state.value = current.copy(changingMode = mode, failure = current.failure.takeIf { current.modeFailure == null })
         scope.launch {
@@ -277,7 +283,7 @@ internal class HestiaAlarmStore(
         if (!current.canControl || eventId in current.acknowledging) return
         if (current.events.none { it.id == eventId && it.canAcknowledge }) return
         val ticket = generation
-        val held = session ?: return
+        val held = controlSession() ?: return
         state.value = current.copy(
             acknowledging = current.acknowledging + eventId,
             notAcknowledged = current.notAcknowledged - eventId,
@@ -359,16 +365,17 @@ internal class HestiaAlarmStore(
         }
     }
 
-    /**
-     * Reloads on each live `alarm` frame while the screen is open, reconnecting with backoff.
-     * Each failed attempt reloads too, so a screen without a stream is stale for at most [MaxRetryMillis]; hestia may
-     * refuse the stream to an account that may view the alarm. Run it from the screen while it is started.
-     */
-    suspend fun watch() {
+    /** Reloads on live alarm frames, or polls when the shared event stream is unavailable. */
+    suspend fun watch(canReadEvents: Boolean = true) {
         val held = session ?: return
         val ticket = generation
         var wait = InitialRetryMillis
         while (ticket == generation) {
+            if (!canReadEvents) {
+                delay(MaxRetryMillis)
+                if (ticket == generation) refreshLive()
+                continue
+            }
             var failed = false
             try {
                 events.alarms(held.origin, held.bearerToken).collect {
@@ -423,12 +430,14 @@ internal class HestiaAlarmStore(
                     refusedSession = null
                     retried = false
                     val (status, page) = loaded.value
+                    val access = currentAccess()
                     state.value = now.copy(
                         status = status,
                         events = page.events,
                         nextCursor = page.nextCursor.takeIf { it != exhaustedCursor },
                         isLoading = false,
-                        canControl = currentAccess()?.canControl == true,
+                        canControl = access?.canControl == true,
+                        canManageDevices = access?.canManageDevices == true,
                         notAcknowledged = now.notAcknowledged.afterReading(page.events),
                         failure = now.failure.takeUnless {
                             it == HestiaAlarmFailure.Load || it == HestiaAlarmFailure.Unavailable ||
@@ -554,6 +563,9 @@ internal class HestiaAlarmStore(
         status = status?.let { if (it.lastEvent?.id == event.id) it.copy(lastEvent = event) else it },
         notAcknowledged = if (event.canAcknowledge) notAcknowledged else notAcknowledged - event.id,
     )
+
+    private fun controlSession(): HestiaSession? =
+        currentAccess()?.takeIf { it.session === session && it.canControl }?.session
 
     private fun stillAllowed(): Boolean {
         val access = currentAccess()

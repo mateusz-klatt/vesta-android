@@ -122,13 +122,13 @@ internal fun HestiaAlarmScreen(
                             Text(stringResource(R.string.hestia_alarm_retry))
                         }
                     }
-                    if (state.canControl) AlarmDevicesLink(actions.onOpenDevices)
+                    if (state.canManageDevices) AlarmDevicesLink(actions.onOpenDevices)
                 } else {
                     LazyColumn(Modifier.fillMaxSize(), list) {
                         item { AlarmStatusSection(status) }
                         item { AlarmModeSection(state, actions.onRequestMode) }
                         if (status.members.isNotEmpty()) item { AlarmMembersSection(status.members) }
-                        if (state.canControl) item { AlarmDevicesLink(actions.onOpenDevices) }
+                        if (state.canManageDevices) item { AlarmDevicesLink(actions.onOpenDevices) }
                         item { AlarmHeading(R.string.hestia_alarm_events_heading) }
                         if (state.events.isEmpty()) {
                             item { Text(stringResource(R.string.hestia_alarm_events_empty), Modifier.padding(horizontal = 16.dp)) }

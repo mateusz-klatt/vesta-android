@@ -24,12 +24,12 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HestiaAlarmDevicesTest {
-    private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example"))
+    private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example.test"))
     private val session = HestiaSession(origin, "fixture-manager", "fixture-session")
 
     private inner class Fixture(scope: CoroutineScope) {
         val sent = mutableListOf<HestiaRequest>()
-        var access: HestiaAlarmAccess? = HestiaAlarmAccess(session, true)
+        var access: HestiaAlarmAccess? = HestiaAlarmAccess(session, true, canManageUsers = true)
         var denied = 0
         val expired = mutableListOf<HestiaSession>()
         val removedIds = mutableListOf<String>()
@@ -113,7 +113,7 @@ class HestiaAlarmDevicesTest {
     @Test
     fun anAccountThatCannotControlTheAlarmOpensNothing() = runTest {
         val fixture = Fixture(backgroundScope)
-        fixture.access = HestiaAlarmAccess(session, false)
+        fixture.access = HestiaAlarmAccess(session, false, canManageUsers = true)
         fixture.open()
         runCurrent()
         assertNotNull(fixture.alarm.ui.value)
@@ -310,7 +310,7 @@ class HestiaAlarmDevicesTest {
 
         // The check found alarm.control gone: the screen keeps the notice and has nothing left to act on.
         val reads = fixture.count(HestiaAlarmDevicesPath)
-        fixture.access = HestiaAlarmAccess(session, false)
+        fixture.access = HestiaAlarmAccess(session, false, canManageUsers = true)
         fixture.alarm.bind()
         assertEquals(HestiaAlarmDevicesUi(failure = HestiaAlarmDevicesFailure.Forbidden), fixture.ui)
         fixture.store.refresh()
@@ -398,7 +398,9 @@ class HestiaAlarmDevicesTest {
         fixture.held[HestiaAlarmDevicesUnenrollPath] = stale
         fixture.confirm("d1")
         runCurrent()
-        fixture.access = HestiaAlarmAccess(HestiaSession(origin, "fixture-other", "fixture-other-session"), true)
+        fixture.access = HestiaAlarmAccess(
+            HestiaSession(origin, "fixture-other", "fixture-other-session"), true, canManageUsers = true,
+        )
         stale.complete(HestiaResponse(200, removal(armed = true)))
         runCurrent()
         assertNull(fixture.store.ui.value)
@@ -454,7 +456,9 @@ class HestiaAlarmDevicesTest {
         fixture.held[HestiaAlarmDevicesUnenrollPath] = stale
         fixture.confirm("d1")
         runCurrent()
-        fixture.access = HestiaAlarmAccess(HestiaSession(origin, "fixture-other", "fixture-other-session"), true)
+        fixture.access = HestiaAlarmAccess(
+            HestiaSession(origin, "fixture-other", "fixture-other-session"), true, canManageUsers = true,
+        )
         fixture.alarm.bind()
         fixture.open()
         runCurrent()

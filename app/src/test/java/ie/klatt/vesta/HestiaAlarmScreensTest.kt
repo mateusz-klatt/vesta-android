@@ -78,7 +78,7 @@ class HestiaAlarmScreensTest {
 
     /** The real store over a server that has [events] and [devices] and answers writes with [write]. */
     private fun store(write: suspend (HestiaRequest) -> HestiaResponse): HestiaAlarmStore {
-        val session = HestiaSession(checkNotNull(HestiaOrigin.parse("https://hestia.example")), "fixture-user", "fixture")
+        val session = HestiaSession(checkNotNull(HestiaOrigin.parse("https://hestia.example.test")), "fixture-user", "fixture")
         val events = List(40) { """{"id":"e$it","node":$it,"kind":"door","occurred_at":${1_700_000_000 + it},"state":"fired"}""" }
         val devices = List(30) { """{"device_id":"d$it","username":"u$it","device_name":"Synthetic $it","state":"away"}""" }
         return HestiaAlarmStore(
@@ -93,7 +93,7 @@ class HestiaAlarmScreensTest {
                     else -> write(request)
                 }
             },
-            currentAccess = { HestiaAlarmAccess(session, true) },
+            currentAccess = { HestiaAlarmAccess(session, true, canManageUsers = true) },
         )
     }
 
@@ -221,7 +221,10 @@ class HestiaAlarmScreensTest {
     fun anUnsupportedServerIsExplainedWithoutARetry() {
         compose.setContent {
             MaterialTheme {
-                HestiaAlarmScreen(HestiaAlarmUi(failure = HestiaAlarmFailure.Unavailable, canControl = true), alarmActions())
+                HestiaAlarmScreen(
+                    HestiaAlarmUi(failure = HestiaAlarmFailure.Unavailable, canControl = true, canManageDevices = true),
+                    alarmActions(),
+                )
             }
         }
         val message = compose.onNodeWithText("The alarm isn’t available on this server.")
