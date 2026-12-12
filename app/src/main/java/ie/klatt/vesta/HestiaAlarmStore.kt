@@ -106,6 +106,8 @@ internal class HestiaAlarmStore(
     private var more: Job? = null
     /** A reload back to page one was asked for; a reload that replaces it carries it out. */
     private var resetRequested = false
+    /** A cursor whose page brought nothing new. A live reload doesn't offer it again; a reload from page one does. */
+    private var exhaustedCursor: String? = null
     /** A live update arrived during a read; one reload runs once that ends. */
     private var refreshAgain = false
     /**
@@ -146,6 +148,7 @@ internal class HestiaAlarmStore(
         if (state.value != null && session === access.session) return
         devices.close()
         generation++
+        exhaustedCursor = null
         session = access.session
         if (hidden) {
             state.value = HestiaAlarmUi(failure = HestiaAlarmFailure.Forbidden)
@@ -351,6 +354,7 @@ internal class HestiaAlarmStore(
                 is HestiaAlarmRead.Loaded -> {
                     val known = now.events.map { it.id }.toSet()
                     val newRows = read.value.events.filter { it.id !in known }
+                    if (newRows.isEmpty()) exhaustedCursor = cursor
                     state.value = now.copy(
                         events = now.events + newRows,
                         // As in readRows: nothing new means the list ends here.
@@ -408,7 +412,8 @@ internal class HestiaAlarmStore(
         val held = session ?: return
         if (reset) resetRequested = true
         refreshAgain = false
-        val wanted = if (resetRequested) 0 else current.events.size
+        val startsOver = resetRequested
+        val wanted = if (startsOver) 0 else current.events.size
         load?.cancel()
         // A Load more in flight would add to the list this replaces; it runs again afterwards.
         more?.cancel()
@@ -424,6 +429,7 @@ internal class HestiaAlarmStore(
                 HestiaAlarmRead.Unavailable -> state.value = now.copy(isLoading = false, failure = HestiaAlarmFailure.Unavailable)
                 is HestiaAlarmRead.Loaded -> {
                     val recovered = hidden
+                    if (startsOver) exhaustedCursor = null
                     refusedSession = null
                     retried = false
                     val ids = loaded.value.second.events.map { it.id }.toSet()
@@ -431,7 +437,7 @@ internal class HestiaAlarmStore(
                     val settled = now.copy(
                         status = loaded.value.first,
                         events = loaded.value.second.events,
-                        nextCursor = loaded.value.second.nextCursor,
+                        nextCursor = loaded.value.second.nextCursor.takeIf { it != exhaustedCursor },
                         isLoading = false,
                         canControl = currentAccess()?.canControl == true,
                         notAcknowledged = now.notAcknowledged.filterKeys { id ->

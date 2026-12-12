@@ -14,4 +14,6 @@
     <string name="hestia_alarm_pair_to_report">Koppel deze telefoon zodat die aanwezigheid kan melden.</string>
     <string name="hestia_alarm_repair_to_report">Ontkoppel deze telefoon en koppel hem opnieuw zodat die aanwezigheid kan melden.</string>
     <string name="hestia_alarm_home_unavailable">De huidige locatie is niet beschikbaar. Probeer het zo opnieuw.</string>
+    <string name="hestia_alarm_home_unwatched">Vesta kan niet zien wanneer je het huis verlaat.</string>
+    <string name="hestia_alarm_accuracy_off">Zet Locatienauwkeurigheid aan in de locatie-instellingen van deze telefoon.</string>
 </resources>

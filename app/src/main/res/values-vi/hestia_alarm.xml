@@ -14,4 +14,6 @@
     <string name="hestia_alarm_pair_to_report">Ghép đôi điện thoại này để nó có thể báo sự hiện diện.</string>
     <string name="hestia_alarm_repair_to_report">Hủy ghép đôi rồi ghép đôi lại điện thoại này để nó có thể báo sự hiện diện.</string>
     <string name="hestia_alarm_home_unavailable">Không lấy được vị trí hiện tại. Hãy thử lại sau một lát.</string>
+    <string name="hestia_alarm_home_unwatched">Vesta không thể biết khi nào bạn rời nhà.</string>
+    <string name="hestia_alarm_accuracy_off">Hãy bật Độ chính xác của vị trí trong cài đặt vị trí của điện thoại này.</string>
 </resources>
