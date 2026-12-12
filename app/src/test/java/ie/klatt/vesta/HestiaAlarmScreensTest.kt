@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import java.util.Locale
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -72,7 +73,7 @@ class HestiaAlarmScreensTest {
     )
 
     /** The real store over a server that has [events] and [devices] and answers writes with [write]. */
-    private fun store(write: (HestiaRequest) -> HestiaResponse): HestiaAlarmStore {
+    private fun store(write: suspend (HestiaRequest) -> HestiaResponse): HestiaAlarmStore {
         val session = HestiaSession(checkNotNull(HestiaOrigin.parse("https://hestia.example")), "fixture-user", "fixture")
         val events = List(40) { """{"id":"e$it","node":$it,"kind":"door","occurred_at":${1_700_000_000 + it},"state":"fired"}""" }
         val devices = List(30) { """{"device_id":"d$it","username":"u$it","device_name":"Synthetic $it","state":"away"}""" }
@@ -135,6 +136,28 @@ class HestiaAlarmScreensTest {
         compose.waitForIdle()
         assertEquals(1, checkNotNull(store.ui.value).notAcknowledged.size)
         assertTrue(checkNotNull(store.ui.value).events.single { it.id == "e30" }.isAcknowledged)
+    }
+
+    @Test
+    fun aRefusalThatArrivesAfterScrollingAwayBringsItsEventBackOnce() {
+        val answer = CompletableDeferred<HestiaResponse>()
+        val store = store { answer.await() }
+        val list = LazyListState()
+        compose.setContent {
+            val state by store.ui.collectAsState()
+            MaterialTheme { state?.let { HestiaAlarmScreen(it, HestiaAlarmActions.of(store), list) } }
+        }
+        compose.runOnIdle { store.open() }
+        compose.runOnIdle {
+            store.acknowledge("e5")
+            runBlocking { list.scrollToItem(35) }
+        }
+        compose.runOnIdle { answer.complete(HestiaResponse(403)) }
+        compose.onNodeWithText("The server refused the change.").assertIsDisplayed()
+
+        // Scrolling on is left alone.
+        compose.runOnIdle { runBlocking { list.scrollToItem(35) } }
+        compose.onNodeWithText("The server refused the change.").assertDoesNotExist()
     }
 
     @Test

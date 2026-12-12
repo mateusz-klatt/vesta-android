@@ -253,6 +253,46 @@ class HestiaAlarmStoreTest {
     }
 
     @Test
+    fun aRefusedLoginEndsEvenIfTheScreenClosedBeforeTheAnswer() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.store.open()
+        runCurrent()
+        val mode = CompletableDeferred<HestiaResponse>()
+        fixture.held[HestiaAlarmModePath] = mode
+        fixture.setMode()
+        runCurrent()
+        fixture.store.close()
+        mode.complete(HestiaResponse(401))
+        runCurrent()
+        assertEquals(listOf(session), fixture.expired)
+    }
+
+    @Test
+    fun aRefusalForAnEventThatAReloadChangedIsNotLostAndNotShownAtAnAcknowledgedOne() = runTest {
+        for ((reloaded, expected) in listOf(
+            // The reload dropped the event from the loaded rows: the screen itself has to say it.
+            page(null, "e9") to HestiaAlarmFailure.AcknowledgeRefused,
+            // Somebody else acknowledged it meanwhile: there is nothing left to refuse.
+            HestiaResponse(200, """{"events":[${event("e1", "fired", acked = true)}],"next_cursor":null}""") to null,
+        )) {
+            val fixture = Fixture(backgroundScope)
+            fixture.store.open()
+            runCurrent()
+            val ack = CompletableDeferred<HestiaResponse>()
+            fixture.held[HestiaAlarmAckPath] = ack
+            fixture.store.acknowledge("e1")
+            runCurrent()
+            fixture.replies[HestiaAlarmEventsPath] = { reloaded }
+            fixture.store.refresh()
+            runCurrent()
+            ack.complete(HestiaResponse(403))
+            runCurrent()
+            assertTrue(fixture.ui.notAcknowledged.isEmpty())
+            assertEquals(expected, fixture.ui.failure)
+        }
+    }
+
+    @Test
     fun aReplyAfterCloseOrAnotherLoginChangesNothing() = runTest {
         val fixture = Fixture(backgroundScope)
         val status = CompletableDeferred<HestiaResponse>()

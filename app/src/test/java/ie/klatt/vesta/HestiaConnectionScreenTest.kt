@@ -285,6 +285,34 @@ class HestiaConnectionScreenTest {
     }
 
     @Test
+    fun aSessionThatEndsFarDownHomeSaysSoAtTheTopOfSignIn() {
+        val devices = List(40) { """"$it":{"type":"light","name":"Light $it","switch":false,"endpoints":null}""" }
+        showScreen { request ->
+            when (request.path) {
+                "/api/whoami" -> if (request.bearerToken == null) HestiaResponse(401)
+                else HestiaResponse(200, """{"user":"viewer","role":"admin"}""")
+                "/api/login" -> HestiaResponse(200, """{"ok":true,"user":"viewer","token":"fake-session-token"}""")
+                "/api/discovery" -> HestiaResponse(
+                    200, """{"summary":{"total":40,"confirmed":40,"unknown":0},"devices":{${devices.joinToString()}}}""",
+                )
+                "/api/control" -> HestiaResponse(401)
+                else -> error("Unexpected route ${request.path}")
+            }
+        }
+        enterServer()
+        node(R.string.hestia_connect).performClick()
+        field(R.string.hestia_username).performTextInput("viewer")
+        field(R.string.hestia_password).performTextInput("fake-password")
+        node(R.string.hestia_sign_in).performClick()
+        node(R.string.hestia_summary).assertIsDisplayed()
+
+        val lights = compose.onAllNodes(isToggleable())
+        lights[lights.fetchSemanticsNodes().lastIndex].performScrollTo().performClick()
+        node(R.string.hestia_session_ended).assertIsDisplayed()
+        node(R.string.hestia_title).assertIsDisplayed()
+    }
+
+    @Test
     fun rendersRoomLabelsAndRefreshesWithNoLiveEvents() {
         var refreshes = 0
         showScreen { request ->

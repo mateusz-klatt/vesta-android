@@ -277,6 +277,9 @@ internal class HestiaAlarmStore(
         state.value = current.copy(
             acknowledging = current.acknowledging + eventId,
             notAcknowledged = current.notAcknowledged - eventId,
+            failure = current.failure.takeUnless {
+                it == HestiaAlarmFailure.Acknowledge || it == HestiaAlarmFailure.AcknowledgeRefused
+            },
         )
         scope.launch {
             val result = guarded(
@@ -471,17 +474,21 @@ internal class HestiaAlarmStore(
         show: HestiaAlarmUi.(HestiaAlarmFailure) -> HestiaAlarmUi = { failing(it) },
         request: suspend () -> T,
     ): T? {
+        val login = session
         val result = try {
             request()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (refused: HestiaFailure) {
-            if (ticket != generation) return null
+            if (ticket != generation) {
+                // The screen closed, but the login is refused all the same. Its owner ignores an earlier one.
+                if (refused.kind == HestiaFailureKind.Unauthorized) login?.let(onSessionExpired)
+                return null
+            }
             when (refused.kind) {
                 HestiaFailureKind.Unauthorized -> {
-                    val refusedLogin = session
                     close()
-                    refusedLogin?.let(onSessionExpired)
+                    login?.let(onSessionExpired)
                 }
                 HestiaFailureKind.Forbidden -> {
                     checks?.onAlarmRefused()
@@ -526,9 +533,19 @@ internal class HestiaAlarmStore(
     private fun HestiaAlarmUi.failing(failure: HestiaAlarmFailure): HestiaAlarmUi =
         if (this.failure == HestiaAlarmFailure.Forbidden && failure != HestiaAlarmFailure.Load) this else copy(failure = failure)
 
-    /** Shows [failure] at the event, unless it is no longer listed. */
-    private fun HestiaAlarmUi.notAcknowledging(eventId: String, failure: HestiaAlarmFailure): HestiaAlarmUi =
-        if (events.any { it.id == eventId }) copy(notAcknowledged = notAcknowledged + (eventId to failure)) else this
+    /**
+     * Shows [failure] at the event. A reload may have changed the list meanwhile: for an event no longer loaded the
+     * screen says it, and one that somebody else acknowledged needs no message.
+     */
+    private fun HestiaAlarmUi.notAcknowledging(eventId: String, failure: HestiaAlarmFailure): HestiaAlarmUi {
+        val event = events.firstOrNull { it.id == eventId }
+        return when {
+            // A rate limit would otherwise read as one of the mode picker.
+            event == null -> failing(failure.takeUnless { it == HestiaAlarmFailure.RateLimited } ?: HestiaAlarmFailure.Acknowledge)
+            event.canAcknowledge -> copy(notAcknowledged = notAcknowledged + (eventId to failure))
+            else -> this
+        }
+    }
 
     private fun HestiaAlarmUi.replacing(event: AlarmEvent): HestiaAlarmUi = copy(
         events = events.map { if (it.id == event.id) event else it },

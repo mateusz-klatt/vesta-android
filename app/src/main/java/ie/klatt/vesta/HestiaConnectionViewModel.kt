@@ -532,12 +532,16 @@ internal class HestiaConnectionViewModel(
             // The password stays in this request only, for one retry after a bearer collision.
             try {
                 openSignedInInstallation(api.login(origin, user.trim(), password), revision)
+            } catch (_: RefusedBearer) {
+                refusedSignIn(origin, revision)
             } catch (_: BearerCollision) {
                 // Hestia derives a bearer from the expiry second (hestia#408), so a login a second later differs.
                 delay(CollisionRetryMillis)
                 requireCurrent(revision)
                 try {
                     openSignedInInstallation(api.login(origin, user.trim(), password), revision)
+                } catch (_: RefusedBearer) {
+                    refusedSignIn(origin, revision)
                 } catch (_: BearerCollision) {
                     throw HestiaFailure(HestiaFailureKind.InvalidResponse)
                 }
@@ -545,8 +549,17 @@ internal class HestiaConnectionViewModel(
         }
     }
 
+    /** The password was right, so the message must not ask to check it. */
+    private suspend fun refusedSignIn(origin: HestiaOrigin, revision: Long): Outcome {
+        requireCurrent(revision)
+        return Outcome(HestiaConnectionPage.SignIn(origin), message = R.string.hestia_session_ended)
+    }
+
     /** A new bearer equals one this device has queued or sent a logout for, so it may be dead. */
     private class BearerCollision : Exception("Bearer collides with a revocation")
+
+    /** Hestia accepted the password or the code, and then refused the bearer it had issued for it. */
+    private class RefusedBearer : Exception("Issued bearer refused")
 
     /** Every new bearer, from a password or a QR code, is verified and persisted the same way. */
     private suspend fun openSignedInInstallation(candidate: HestiaSession, revision: Long): Outcome {
@@ -567,8 +580,7 @@ internal class HestiaConnectionViewModel(
             if (failure is BearerCollision) throw failure
             rollBack(candidate, writeId, admitted)
             if (failure is HestiaFailure && failure.kind == HestiaFailureKind.Unauthorized) {
-                // Hestia accepted the password or code and then refused the session it gave for it.
-                return Outcome(HestiaConnectionPage.SignIn(candidate.origin), message = R.string.hestia_session_ended)
+                throw RefusedBearer()
             }
             throw failure
         }
@@ -704,6 +716,8 @@ internal class HestiaConnectionViewModel(
         if (features.qrOrigin != target) throw HestiaQrLoginFailure(HestiaQrLoginError.OriginMismatch)
         val outcome = try {
             openSignedInInstallation(api.qrLogin.redeem(target, payload.code), revision)
+        } catch (_: RefusedBearer) {
+            throw HestiaQrLoginFailure(HestiaQrLoginError.Refused)
         } catch (_: BearerCollision) {
             // The code is single-use, so a fresh scan is the retry.
             throw HestiaQrLoginFailure(HestiaQrLoginError.Failed)
@@ -1429,7 +1443,7 @@ internal class HestiaConnectionViewModel(
 
 private fun HestiaQrLoginError.message(): HestiaQrLoginMessage = when (this) {
     HestiaQrLoginError.Unsupported -> HestiaQrLoginMessage.Text(R.string.hestia_qr_unsupported)
-    HestiaQrLoginError.AmbiguousAuth -> HestiaQrLoginMessage.Text(R.string.hestia_qr_refused)
+    HestiaQrLoginError.AmbiguousAuth, HestiaQrLoginError.Refused -> HestiaQrLoginMessage.Text(R.string.hestia_qr_refused)
     HestiaQrLoginError.OriginMismatch -> HestiaQrLoginMessage.Text(R.string.hestia_qr_origin_mismatch)
     HestiaQrLoginError.InvalidCode -> HestiaQrLoginMessage.Text(R.string.hestia_qr_invalid_code)
     is HestiaQrLoginError.RateLimited -> {

@@ -103,6 +103,8 @@ internal fun HestiaConnectionScreen(
                 lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.watchHome() }
             }
         }
+        // Held here, so coming back from a category, or from the alarm opened over it, finds the budget where it was.
+        val budgetList = if (budget != null) rememberLazyListState() else null
         alarm?.takeIf { pairing?.canViewAlarm == true }?.let { screen ->
             LaunchedEffect(lifecycle, viewModel.alarm) {
                 lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.alarm.watch() }
@@ -120,8 +122,6 @@ internal fun HestiaConnectionScreen(
             return
         }
         if (pairing?.canReadNativeBudget == true && viewModel.budget.hasCurrentScope()) {
-            // Coming back from a category finds the budget where it was.
-            val budgetList = if (budget != null) rememberLazyListState() else null
             budgetCategory?.let { screen ->
                 HestiaBudgetTransactionsScreen(
                     state = screen,
@@ -274,7 +274,8 @@ internal fun HestiaConnectionScreen(
                 modifier = Modifier
                     .widthIn(max = 600.dp)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    // Sign-in starts at its top, where the message is, however far Home was scrolled.
+                    .verticalScroll(key(home == null) { rememberScrollState() })
                     .padding(horizontal = 24.dp, vertical = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
