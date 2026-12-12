@@ -33,6 +33,11 @@ internal interface AlarmPushPreferences {
     var enabled: Boolean
     /** Sets [enabled]. @return whether the next process is sure to read it: one that doesn't would drop every alert. */
     fun turnOn(): Boolean
+    /**
+     * Clears [enabled] and [registeredFingerprint] and, for [invalidate], sets [invalidationPending], in one write: a
+     * process that died between them would leave the next one to delete the token and then register a new one.
+     */
+    fun turnOff(invalidate: Boolean)
     /** A one-way key of the (origin, actor) the intent belongs to. */
     var account: String?
     var registeredFingerprint: String?
@@ -49,6 +54,11 @@ internal class MemoryAlarmPushPreferences(override val installId: String = newAl
     override fun turnOn(): Boolean {
         enabled = true
         return true
+    }
+    override fun turnOff(invalidate: Boolean) {
+        enabled = false
+        registeredFingerprint = null
+        if (invalidate) invalidationPending = true
     }
     override var account: String? = null
     override var registeredFingerprint: String? = null
@@ -216,9 +226,7 @@ internal class AlarmPushCoordinator(
         // A POST in flight is left to finish: cancelling it would not stop hestia from committing it late.
         upload = null
         refreshAgain = false
-        if (deleting) store.invalidationPending = true
-        store.enabled = false
-        store.registeredFingerprint = null
+        store.turnOff(invalidate = deleting)
         mayBeRegistered = false
         mutableUi.value = mutableUi.value.copy(enabled = false, notice = null, requestPermission = false, busy = false)
         if (!messaging.available) return null

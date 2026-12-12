@@ -168,6 +168,22 @@ class AlarmPushPlatformTest {
         assertTrue(shadowOf(notifications).allNotifications.isEmpty())
     }
 
+    @Test
+    fun turningAlertsOffAlsoRecordsTheTokenDeletion() {
+        val prefs = SharedAlarmPushPreferences(context)
+        assertTrue(prefs.turnOn())
+        prefs.registeredFingerprint = "fingerprint"
+        prefs.turnOff(invalidate = false)
+        assertFalse(prefs.enabled)
+        assertNull(prefs.registeredFingerprint)
+        assertFalse(prefs.invalidationPending)
+        assertTrue(prefs.turnOn())
+        prefs.turnOff(invalidate = true)
+        val next = SharedAlarmPushPreferences(context)
+        assertFalse(next.enabled)
+        assertTrue(next.invalidationPending)
+    }
+
     /** The token deletion is over, but hestia had already sent this one. */
     @Test
     fun anAlertIsNotShownOnceAlertsAreOff() {

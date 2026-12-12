@@ -623,7 +623,7 @@ internal class AlarmPresenceCoordinator(
     /**
      * Boot, package replacement, or a location provider change can wake this without an Activity.
      *
-     * @return false when the stored token could not be read, so a worker should try again.
+     * @return false when the stored token could not be read, or a lost fence not be replaced, so a worker should try again.
      */
     suspend fun recoverGeofence(replace: Boolean): Boolean {
         if (replace) invalidateFence()
@@ -632,7 +632,7 @@ internal class AlarmPresenceCoordinator(
         ensureCurrentBoot()
         if (credential != null) reconcile()
         if (owesDelivery()) redelivered = scheduler.deliverSoonStored()
-        return readable
+        return readable && invalidatedFence == null
     }
 
     /** Set once this process has queued a delivery that an earlier one may have lost. */
