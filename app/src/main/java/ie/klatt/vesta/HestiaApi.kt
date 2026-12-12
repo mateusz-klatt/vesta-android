@@ -34,6 +34,7 @@ internal class HestiaSession(
     val origin: HestiaOrigin,
     val user: String,
     internal val bearerToken: String,
+    val loginId: String? = null,
 )
 
 internal fun HestiaSession?.tokenFor(origin: HestiaOrigin): String? {

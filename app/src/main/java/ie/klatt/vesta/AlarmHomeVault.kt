@@ -40,32 +40,37 @@ internal class KeystoreAlarmHomeCipher(
     }
 
     override fun decrypt(sealed: ByteArray): ByteArray? {
-        if (sealed.size < 2) return null
-        val ivLength = sealed[0].toInt() and 0xff
-        if (ivLength !in 12..16 || sealed.size <= 1 + ivLength) return null
         return try {
-            val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(
-                Cipher.DECRYPT_MODE,
-                key(),
-                GCMParameterSpec(128, sealed.copyOfRange(1, 1 + ivLength)),
-            )
-            cipher.doFinal(sealed.copyOfRange(1 + ivLength, sealed.size))
+            openAlarmHome(sealed, key)
         } catch (_: Exception) {
             null
         }
     }
+}
 
-    private companion object {
-        const val TRANSFORMATION = "AES/GCM/NoPadding"
-    }
+private const val TRANSFORMATION = "AES/GCM/NoPadding"
+
+internal fun openAlarmHome(sealed: ByteArray, key: () -> SecretKey?): ByteArray? {
+    if (sealed.size < 2) return null
+    val ivLength = sealed[0].toInt() and 0xff
+    if (ivLength !in 12..16 || sealed.size <= 1 + ivLength) return null
+    val cipher = Cipher.getInstance(TRANSFORMATION)
+    cipher.init(
+        Cipher.DECRYPT_MODE,
+        key() ?: return null,
+        GCMParameterSpec(128, sealed.copyOfRange(1, 1 + ivLength)),
+    )
+    return cipher.doFinal(sealed.copyOfRange(1 + ivLength, sealed.size))
 }
 
 private const val AlarmHomeKeyAlias = "vesta-alarm-home"
+internal const val AlarmHomeFileName = "vesta-alarm-home.v1"
+
+internal fun existingAndroidKeystoreAlarmHomeKey(): SecretKey? =
+    KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.getKey(AlarmHomeKeyAlias, null) as? SecretKey
 
 private fun androidKeystoreAlarmHomeKey(): SecretKey {
-    val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-    (store.getKey(AlarmHomeKeyAlias, null) as? SecretKey)?.let { return it }
+    existingAndroidKeystoreAlarmHomeKey()?.let { return it }
     val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
     generator.init(
         KeyGenParameterSpec.Builder(AlarmHomeKeyAlias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
@@ -94,6 +99,7 @@ internal fun encodeAlarmEnrollment(enrollment: AlarmEnrollment): String = buildJ
     if (enrollment.undelivered) put("undelivered", true)
     if (enrollment.unpairing) put("unpairing", true)
     if (enrollment.enrollAsked) put("enroll_asked", true)
+    enrollment.loginId?.let { put("login_id", it) }
 }.toString()
 
 internal fun decodeAlarmEnrollment(body: String): AlarmEnrollment? {
@@ -124,8 +130,10 @@ internal fun decodeAlarmEnrollment(body: String): AlarmEnrollment? {
     val undelivered = (root["undelivered"] as? JsonPrimitive)?.booleanOrNull == true
     val unpairing = (root["unpairing"] as? JsonPrimitive)?.booleanOrNull == true
     val asked = (root["enroll_asked"] as? JsonPrimitive)?.booleanOrNull == true
+    val loginId = (root["login_id"] as? JsonPrimitive)?.takeIf { it.isString }?.content
     return AlarmEnrollment(
-        reporting, home, last, withdraw, homeId, account, fenceBoot, refused, replaced, unsettled, undelivered, unpairing, asked,
+        reporting, home, last, withdraw, homeId, account, fenceBoot, refused, replaced, unsettled, undelivered, unpairing,
+        asked, loginId,
     )
 }
 
@@ -194,8 +202,8 @@ internal class AlarmHomeVault(
         fun open(context: Context): AlarmHomeVault {
             val directory = context.noBackupFilesDir
             return AlarmHomeVault(
-                File(directory, "vesta-alarm-home.v1"),
-                File(directory, "vesta-alarm-home.v1.tmp"),
+                File(directory, AlarmHomeFileName),
+                File(directory, "$AlarmHomeFileName.tmp"),
                 KeystoreAlarmHomeCipher(),
             )
         }

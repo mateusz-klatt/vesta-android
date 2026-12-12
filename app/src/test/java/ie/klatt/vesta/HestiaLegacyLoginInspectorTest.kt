@@ -1,0 +1,343 @@
+package ie.klatt.vesta
+
+import android.app.Application
+import android.content.Context
+import android.security.keystore.UserNotAuthenticatedException
+import androidx.test.core.app.ApplicationProvider
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import java.security.MessageDigest
+import javax.crypto.Cipher
+import javax.crypto.SecretKey
+import javax.crypto.spec.SecretKeySpec
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [37], application = Application::class)
+class HestiaLegacyLoginInspectorTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    private val origin = checkNotNull(HestiaOrigin.parse("https://home.example.test"))
+    private val actor = "fixture-user"
+    private val other = "other-user"
+    private val account = alarmAccountKey(origin, actor)
+    private val otherAccount = alarmAccountKey(origin, other)
+    private val loginId = "94d0a31f-20e7-4a0f-bcd2-5076e30600a1"
+    private val noBackup by lazy { folder.newFolder("no_backup") }
+    private val files by lazy { folder.newFolder("files") }
+    private val prefs by lazy { folder.newFolder("shared_prefs") }
+    private val sessionFile get() = File(noBackup, "hestia-installation-session.v1")
+    private val homeFile get() = File(noBackup, "vesta-alarm-home.v1")
+    private val deviceFile get() = File(noBackup, "hestia-device-credential.v1")
+    private val alertsFile get() = File(prefs, "alarm_push.xml")
+    private val currentMarker get() = File(noBackup, "hestia-installation-sign-out.v1")
+    private val filesMarker get() = File(files, currentMarker.name)
+    private val sessionKey = fixtureKey(1)
+    private val homeKey = fixtureKey(2)
+    private val deviceKey = fixtureKey(3)
+    private val oldDeviceKey = fixtureKey(4)
+    private var locked = false
+    @Volatile private var inspecting = false
+    private var sessionKeyRead: () -> Unit = {}
+    private val sessions by lazy {
+        HestiaInstallationSessionStore(noBackup, object : HestiaInstallationSessionKeys {
+            override fun current(): SecretKey {
+                sessionKeyRead()
+                if (locked) throw UserNotAuthenticatedException()
+                return sessionKey
+            }
+
+            override fun getOrCreate(): SecretKey {
+                check(!inspecting)
+                return sessionKey
+            }
+            override fun delete() = error("The session key must never be repaired in this fixture")
+        }, legacySignOutDirectory = files)
+    }
+    private val devices by lazy {
+        HestiaDeviceCredentialStore(noBackup, object : HestiaDeviceCredentialKeys {
+            override fun current(): SecretKey = deviceKey
+            override fun getOrCreate(): SecretKey {
+                check(!inspecting)
+                return deviceKey
+            }
+            override fun unlockedOnly(): SecretKey {
+                if (locked) throw UserNotAuthenticatedException()
+                return oldDeviceKey
+            }
+        })
+    }
+    private val inspector by lazy {
+        HestiaLegacyLoginInspector(sessions, devices, homeFile, {
+            if (locked) throw UserNotAuthenticatedException()
+            homeKey
+        }, alertsFile)
+    }
+
+    @Test
+    fun readsThePublished210AndMasterFormatsWithoutChangingAnyBytes() = runTest {
+        for (old in listOf(true, false)) {
+            writeInstall(old)
+            File(noBackup, "${sessionFile.name}.tmp").writeText("fixture staging")
+            File(noBackup, "hestia-device-revocations.v1").mkdirs()
+            File(noBackup, "hestia-device-revocations.v1/fixture.retire").writeBytes(deviceFile.readBytes())
+            File(prefs, "alarm_presence.xml").writeText(
+                """<map><boolean name="clear_pending" value="true"/><string name="lost_fence">fixture-fence</string></map>""",
+            )
+            val read = inspectUnchanged()
+            assertEquals(HestiaLegacyLogin.Session.Saved(account, digest(sessionFile.readBytes()).toHexDigest()), read.login.session)
+            assertEquals(setOf(account), read.login.accounts)
+            assertEquals(HestiaLegacyRead.Found(HestiaLegacyRecordOwner(account, null)), read.home)
+            assertEquals(read.home, read.device)
+            assertEquals(read.home, read.alerts)
+            assertEquals(HestiaLegacyRead.Missing, read.installation.noBackupMarker)
+            assertEquals(HestiaLegacyRead.Missing, read.installation.filesMarker)
+            assertFalse(read.login.tagged)
+        }
+    }
+
+    @Test
+    fun distinguishesMissingCorruptAndAnotherAccountForEveryRecord() = runTest {
+        val paths = listOf(sessionFile, homeFile, alertsFile, deviceFile)
+        fun HestiaLegacyLoginInspection.records() = listOf(installation.session, home, alerts, device)
+        for ((index, path) in paths.withIndex()) {
+            writeInstall()
+            val original = path.readBytes()
+            assertTrue(path.delete())
+            val missing = inspectUnchanged()
+            assertEquals(if (index == 0) HestiaLegacyLogin.Session.Missing else HestiaLegacyRead.Missing, missing.records()[index])
+
+            if (path == alertsFile) {
+                path.writeText("""<map><string name="account">$account</string><string name="enabled">true</string></map>""")
+            } else {
+                original[original.lastIndex] = (original.last().toInt() xor 1).toByte()
+                path.writeBytes(original)
+            }
+            val corrupt = inspectUnchanged()
+            assertEquals(if (index == 0) HestiaLegacyLogin.Session.Corrupt else HestiaLegacyRead.Corrupt, corrupt.records()[index])
+            if (index != 0) assertNull(corrupt.login.accounts)
+
+            writeInstall(otherAt = index)
+            val foreign = inspectUnchanged()
+            if (index == 0) {
+                assertEquals(otherAccount, (foreign.login.session as HestiaLegacyLogin.Session.Saved).account)
+                assertEquals(setOf(account), foreign.login.accounts)
+            } else {
+                assertEquals(HestiaLegacyRead.Found(HestiaLegacyRecordOwner(otherAccount, null)), foreign.records()[index])
+                assertEquals(setOf(account, otherAccount), foreign.login.accounts)
+            }
+        }
+        paths.forEach { assertTrue(it.delete()) }
+        assertFalse(inspectUnchanged().login.records)
+    }
+
+    @Test
+    fun lockedLegacyKeysYieldRetryableEvidenceAndUnlockCanResolveTheRecords() = runTest {
+        writeInstall(old = true)
+        val digest = digest(sessionFile.readBytes()).toHexDigest()
+        locked = true
+        val read = inspectUnchanged()
+        assertEquals(HestiaLegacyLogin.Session.Locked(digest), read.login.session)
+        assertEquals(HestiaLegacyRead.Unavailable, read.device)
+        assertEquals(HestiaLegacyRead.Unavailable, read.home)
+        assertTrue(read.login.records)
+        assertNull(read.login.accounts)
+
+        assertTrue(sessionFile.delete())
+        val active = HestiaActiveLoginStore(noBackup)
+        val held = active.migrate(inspectUnchanged().login)
+        assertEquals(HestiaLegacyProof.Records, (held.login as HestiaActiveLogin.Unverified).proof)
+        locked = false
+        val unlocked = inspectUnchanged()
+        assertEquals(HestiaActiveLoginChange.Stored, active.resolveLegacy(held, checkNotNull(unlocked.login.accounts)))
+        assertTrue(checkNotNull(active.read()).login.owns(loginId = null, account = account))
+    }
+
+    @Test
+    fun sessionAccountAndDigestComeFromTheSameEnvelopeEvenDuringReplacement() = runTest {
+        writeInstall()
+        val firstDigest = digest(sessionFile.readBytes()).toHexDigest()
+        locked = true
+        val active = HestiaActiveLoginStore(noBackup)
+        val held = active.migrate(inspectUnchanged().login)
+        locked = false
+        val second = sessionBytes(other)
+        val replacement = File(noBackup, "replacement").apply { writeBytes(second) }
+        sessionKeyRead = {
+            Files.move(replacement.toPath(), sessionFile.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+            sessionKeyRead = {}
+        }
+        assertEquals(HestiaLegacyLogin.Session.Saved(account, firstDigest), inspector.inspect().login.session)
+        val next = inspectUnchanged().login.session as HestiaLegacyLogin.Session.Saved
+        assertEquals(HestiaLegacyLogin.Session.Saved(otherAccount, digest(second).toHexDigest()), next)
+        assertEquals(HestiaActiveLoginChange.Superseded, active.verifyLegacy(held, checkNotNull(next.digest), next.account))
+    }
+
+    @Test
+    fun readsBothMarkerLocationsAndComparesTargetedSignOutToTheSavedSession() = runTest {
+        writeInstall()
+        filesMarker.writeBytes(byteArrayOf())
+        val damaged = inspectUnchanged()
+        assertEquals(HestiaLegacyRead.Corrupt, damaged.installation.filesMarker)
+        assertTrue(damaged.login.signOutPending)
+        for ((path, flag) in listOf(filesMarker to 1, currentMarker to 2)) {
+            path.writeBytes(byteArrayOf(flag.toByte()))
+            val read = inspectUnchanged()
+            assertTrue(read.login.signOutPending)
+            val marker = if (flag == 1) read.installation.filesMarker else read.installation.noBackupMarker
+            val destination = if (flag == 1) HestiaSignOutDestination.SignIn else HestiaSignOutDestination.Address
+            assertEquals(HestiaLegacyRead.Found(HestiaLegacySignOut(destination, null, true)), marker)
+        }
+        val target = digest("${origin.address}\u0000fixture-session".encodeToByteArray())
+        currentMarker.writeBytes(byteArrayOf(2) + target)
+        assertTrue(inspectUnchanged().login.signOutPending)
+
+        locked = true
+        val active = HestiaActiveLoginStore(noBackup)
+        val unresolved = inspectUnchanged().login
+        assertTrue(unresolved.signOutUnresolved)
+        assertEquals(HestiaActiveLogin.Unreadable, active.migrate(unresolved).login)
+        assertNull(active.read())
+
+        locked = false
+        sessionFile.writeBytes(sessionBytes(actor, token = "new-fixture-session"))
+        val newer = inspectUnchanged()
+        assertEquals(
+            HestiaLegacyRead.Found(HestiaLegacySignOut(HestiaSignOutDestination.Address, target.toHexDigest(), false)),
+            newer.installation.noBackupMarker,
+        )
+        assertFalse(newer.login.signOutPending)
+        val owner = active.migrate(newer.login).login as HestiaActiveLogin.Owner
+        assertEquals(account, owner.account)
+        assertFalse(owner.owns(loginId = null, account = account))
+    }
+
+    @Test
+    fun readsAnAlertPreferenceBackupWithoutRestoringIt() = runTest {
+        writeInstall()
+        File(alertsFile.path + ".bak").writeText(alertsXml(otherAccount, loginId))
+        val read = inspectUnchanged()
+        assertEquals(HestiaLegacyRead.Found(HestiaLegacyRecordOwner(otherAccount, loginId)), read.alerts)
+        assertTrue(read.login.tagged)
+    }
+
+    @Test
+    fun taggedRecordsSurviveOrdinaryRewritesIncludingCredentialJournalAndQueue() = runTest {
+        writeInstall(old = true, tag = loginId)
+        assertTrue(inspectUnchanged().login.tagged)
+        val session = (sessions.read() as HestiaInstallationSessionRead.Found).session
+        assertEquals(loginId, session.loginId)
+        assertTrue(sessions.save(session, writeId = "fixture-rewrite"))
+        assertEquals(loginId, (sessions.read() as HestiaInstallationSessionRead.Found).session.loginId)
+
+        val home = AlarmHomeVault(homeFile, File(noBackup, "home.tmp"), KeystoreAlarmHomeCipher { homeKey })
+        assertTrue(home.update { it.copy(lastPlace = AlarmPlace.Away) })
+        assertEquals(HestiaLegacyRead.Found(HestiaLegacyRecordOwner(account, loginId)), inspectUnchanged().home)
+
+        val device = (devices.readInstalled() as HestiaDeviceCredentialRead.Found).credential
+        assertEquals(2.toByte(), deviceFile.readBytes()[0])
+        assertEquals(loginId, device.loginId)
+        assertEquals(loginId, device.asExpired().loginId)
+        assertTrue(devices.queueRevocation(device))
+        assertEquals(loginId, devices.readRevocations().credentials.single().loginId)
+        assertTrue(devices.clear())
+        assertTrue(devices.queueRevocation(device))
+        assertEquals(loginId, devices.readRevocations().credentials.single().loginId)
+        assertTrue(devices.dropRevocation(device))
+        assertTrue(devices.journalRetirement(device))
+        devices.settleRetirements()
+        assertEquals(loginId, devices.readRevocations().credentials.single().loginId)
+
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val alerts = SharedAlarmPushPreferences(context)
+        alerts.loginId = loginId
+        alerts.account = account
+        alerts.turnOff(invalidate = true)
+        assertEquals(loginId, SharedAlarmPushPreferences(context).loginId)
+        assertEquals(
+            HestiaLegacyRead.Found(HestiaLegacyRecordOwner(account, loginId)),
+            HestiaLegacyLoginInspector.open(context).inspect().alerts,
+        )
+    }
+
+    private suspend fun inspectUnchanged(): HestiaLegacyLoginInspection {
+        val ready = inspector
+        val before = filesOnDisk()
+        val read = try {
+            inspecting = true
+            ready.inspect()
+        } finally {
+            inspecting = false
+        }
+        val after = filesOnDisk()
+        assertEquals(before.keys, after.keys)
+        before.forEach { (path, bytes) -> assertArrayEquals(path, bytes, after[path]) }
+        return read
+    }
+
+    private fun filesOnDisk() = folder.root.walkTopDown().associate {
+        it.relativeTo(folder.root).path to if (it.isFile) it.readBytes() else null
+    }
+
+    private fun writeInstall(old: Boolean = false, otherAt: Int = -1, tag: String? = null) {
+        sessionFile.writeBytes(sessionBytes(if (otherAt == 0) other else actor, tag = tag))
+        val homeAccount = if (otherAt == 1) otherAccount else account
+        val homeFields = if (old) "" else ""","fence_boot":4,"undelivered":true,"enroll_asked":true"""
+        homeFile.writeBytes(seal(
+            """{"reporting":true,"latitude":47.5,"longitude":19.0,"home_id":"fixture-home","account":"$homeAccount"$homeFields${tagField(tag)}}""",
+            homeKey,
+        ))
+        alertsFile.writeText(alertsXml(if (otherAt == 2) otherAccount else account, tag))
+        val deviceActor = if (otherAt == 3) other else actor
+        deviceFile.writeBytes(seal(
+            """{"origin":"${origin.address}","actor":"$deviceActor","owner":"fixture-ledger","owner_key":"${"a".repeat(43)}","scope":"device","token_id":"fixture-slot","expires_at":"2030-04-04T09:30:45Z","issued_permissions":["budget.view","presence.report"],"token":"fixture-device"${tagField(tag)}}""",
+            if (old) oldDeviceKey else deviceKey,
+            if (old) 1 else 2,
+            "Vesta Hestia device credential v1",
+        ))
+    }
+
+    private fun sessionBytes(actor: String, token: String = "fixture-session", tag: String? = null): ByteArray = seal(
+        """{"origin":"${origin.address}","actor":"$actor","token":"$token","write":"fixture-write"${tagField(tag)}}""",
+        sessionKey, 1, "Vesta Hestia installation session v1",
+    )
+
+    private fun alertsXml(account: String, tag: String?) = """
+        <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+        <map>
+            <boolean name="enabled" value="true" />
+            <string name="account">$account</string>
+            <string name="fingerprint">fixture-fingerprint</string>
+            <string name="install_id">fixture-install</string>
+            <boolean name="invalidation_pending" value="true" />
+            <string name="unregister_owed">$account</string>
+            ${tag?.let { """<string name="login_id">$it</string>""" }.orEmpty()}
+        </map>
+    """.trimIndent()
+
+    private fun tagField(tag: String?) = tag?.let { ""","login_id":"$it"""" }.orEmpty()
+
+    private fun seal(body: String, key: SecretKey, version: Byte? = null, aad: String? = null): ByteArray {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
+            init(Cipher.ENCRYPT_MODE, key)
+            aad?.let { updateAAD(it.encodeToByteArray()) }
+        }
+        return byteArrayOf(version ?: cipher.iv.size.toByte()) + cipher.iv + cipher.doFinal(body.encodeToByteArray())
+    }
+
+    private fun fixtureKey(value: Byte): SecretKey = SecretKeySpec(ByteArray(32) { value }, "AES")
+    private fun digest(bytes: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(bytes)
+}

@@ -58,6 +58,7 @@ internal class HestiaDeviceCredential private constructor(
     val expired: Boolean,
     /** Set once this installed bearer is queued for revocation; it is no longer used. */
     val revoking: Boolean,
+    val loginId: String?,
 ) {
     /** An expired bearer has nothing left to revoke. */
     fun asExpired(): HestiaDeviceCredential = marked(expired = true, revoking = false)
@@ -65,7 +66,7 @@ internal class HestiaDeviceCredential private constructor(
     fun asRevoking(): HestiaDeviceCredential = marked(expired, revoking = true)
 
     private fun marked(expired: Boolean, revoking: Boolean) = HestiaDeviceCredential(
-        origin, actor, owner, ownerKey, scope, tokenId, expiresAt, issuedPermissions, token, expired, revoking,
+        origin, actor, owner, ownerKey, scope, tokenId, expiresAt, issuedPermissions, token, expired, revoking, loginId,
     )
 
     companion object {
@@ -82,6 +83,7 @@ internal class HestiaDeviceCredential private constructor(
                 record,
                 expired = record["expired"] == JsonPrimitive(true),
                 revoking = record["revoking"] == JsonPrimitive(true),
+                loginId = record["login_id"].stringValue(),
             )
         }
 
@@ -90,6 +92,7 @@ internal class HestiaDeviceCredential private constructor(
             body: JsonObject,
             expired: Boolean,
             revoking: Boolean = false,
+            loginId: String? = null,
         ): HestiaDeviceCredential? {
             val token = body["token"].stringValue()?.takeIf(String::isHestiaBearerValue) ?: return null
             val actor = body["actor"].stringValue()?.takeUnless(String::isBlank) ?: return null
@@ -121,7 +124,9 @@ internal class HestiaDeviceCredential private constructor(
             ) {
                 return null
             }
-            return HestiaDeviceCredential(origin, actor, owner, ownerKey, scope, tokenId, expiresAt, issuedPermissions, token, expired, revoking)
+            return HestiaDeviceCredential(
+                origin, actor, owner, ownerKey, scope, tokenId, expiresAt, issuedPermissions, token, expired, revoking, loginId,
+            )
         }
     }
 }
@@ -176,6 +181,21 @@ internal open class HestiaDeviceCredentialStore(
     /** The installed credential whatever session is signed in; for background away-alarm reports only. */
     open suspend fun readInstalled(): HestiaDeviceCredentialRead =
         storageOperation(HestiaDeviceCredentialRead.Unavailable) { readActive() }
+
+    suspend fun inspectInstalled(): HestiaLegacyRead<HestiaLegacyRecordOwner> = withContext(Dispatchers.IO) {
+        synchronized(RecordLock) {
+            inspectLegacyRecord {
+                when (val stored = readRecord(reseal = false)) {
+                    is HestiaDeviceCredentialRead.Found -> with(stored.credential) {
+                        HestiaLegacyRead.Found(HestiaLegacyRecordOwner(alarmAccountKey(origin, actor), loginId))
+                    }
+                    HestiaDeviceCredentialRead.Missing -> HestiaLegacyRead.Missing
+                    HestiaDeviceCredentialRead.Corrupt -> HestiaLegacyRead.Corrupt
+                    HestiaDeviceCredentialRead.Unavailable -> HestiaLegacyRead.Unavailable
+                }
+            }
+        }
+    }
 
     /** Expired slots kept until their owner can remove them; hestia has no such call for this app yet. */
     suspend fun readExpiredSlots(): List<HestiaDeviceCredential> = storageOperation(emptyList()) {
@@ -492,7 +512,7 @@ internal open class HestiaDeviceCredentialStore(
     }
 
     /** Reads [source]. A record still under the older key is moved to the current one while that key can be used. */
-    private fun readRecord(source: File = file): HestiaDeviceCredentialRead {
+    private fun readRecord(source: File = file, reseal: Boolean = true): HestiaDeviceCredentialRead {
         val envelope = try {
             Files.newInputStream(source.toPath()).use { it.readNBytes(MaxEnvelopeBytes + 1) }
         } catch (_: NoSuchFileException) {
@@ -502,7 +522,8 @@ internal open class HestiaDeviceCredentialStore(
             return HestiaDeviceCredentialRead.Corrupt
         }
         val unlockedOnly = envelope[0] == UnlockedOnlyFormatVersion
-        val key = (if (unlockedOnly) keys.unlockedOnly() else keys.current()) ?: return HestiaDeviceCredentialRead.Unavailable
+        val key = (if (unlockedOnly) keys.unlockedOnly() else keys.current())
+            ?: return if (reseal) HestiaDeviceCredentialRead.Unavailable else HestiaDeviceCredentialRead.Corrupt
         val cipher = newCipher().apply {
             init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TagBytes * 8, envelope, 1, IvBytes))
             updateAAD(AssociatedData)
@@ -513,7 +534,7 @@ internal open class HestiaDeviceCredentialStore(
             return HestiaDeviceCredentialRead.Corrupt
         }
         val credential = decodeCredential(plain) ?: return HestiaDeviceCredentialRead.Corrupt
-        if (unlockedOnly) moveToCurrentKey(credential, source)
+        if (unlockedOnly && reseal) moveToCurrentKey(credential, source)
         return HestiaDeviceCredentialRead.Found(credential)
     }
 
@@ -587,7 +608,7 @@ internal interface HestiaDeviceCredentialKeys {
  * token. So this key works on a locked phone. The files stay in credential-encrypted storage, which is closed until
  * the first unlock after a boot, and the key can't leave the device.
  */
-private object AndroidHestiaDeviceCredentialKeys : HestiaDeviceCredentialKeys {
+internal object AndroidHestiaDeviceCredentialKeys : HestiaDeviceCredentialKeys {
     private const val Provider = "AndroidKeyStore"
     private const val UnlockedOnlyAlias = "vesta.hestia.device-credential.v1"
     private const val Alias = "vesta.hestia.device-credential.v2"
@@ -635,6 +656,7 @@ private fun HestiaDeviceCredential.encodeRecord(): JsonObject = buildJsonObject 
     put("token", token)
     if (expired) put("expired", true)
     if (revoking) put("revoking", true)
+    loginId?.let { put("login_id", it) }
 }
 
 private val HestiaBearerPattern = Regex("[A-Za-z0-9._~+/-]+=*")

@@ -90,12 +90,17 @@ internal data class HestiaLegacyLogin(
     val accounts: Set<String>?,
     /** Whether any of them, or the session, already names a login id, so the active login was recorded once and is lost. */
     val tagged: Boolean,
+    val adoptsLegacy: Boolean = true,
+    val signOutUnresolved: Boolean = false,
 ) {
     sealed interface Session {
         /** There is none, for example as a 401 removed it. The rest then carries on for its account. */
         data object Missing : Session
+        data object Corrupt : Session
+        data object Unavailable : Session
+        /** The envelope is readable, but the session cannot be opened yet. */
         data class Locked(val digest: String) : Session
-        data class Saved(val account: String) : Session
+        data class Saved(val account: String, val digest: String? = null, val loginId: String? = null) : Session
     }
 }
 
@@ -160,6 +165,9 @@ internal class HestiaActiveLoginStore(
             note()
             return Unreadable
         }
+        if (legacy.signOutUnresolved || !legacy.signOutPending && legacy.session == HestiaLegacyLogin.Session.Unavailable) {
+            return Unreadable
+        }
         val first = HestiaActiveLoginState(legacy.owner(), newId())
         // Not recorded: nothing acts, and the next read migrates again. Should the record be lost before the first
         // change, migrating again comes to the same answer, so [recorded] is not needed yet.
@@ -169,9 +177,11 @@ internal class HestiaActiveLoginStore(
     private fun HestiaLegacyLogin.owner(): HestiaActiveLogin = when {
         signOutPending -> HestiaActiveLogin.None
         session is HestiaLegacyLogin.Session.Saved ->
-            HestiaActiveLogin.Owner(newId(), session.account, adoptsLegacy = true)
+            HestiaActiveLogin.Owner(newId(), session.account, adoptsLegacy)
         session is HestiaLegacyLogin.Session.Locked ->
             HestiaActiveLogin.Unverified(newId(), HestiaLegacyProof.SavedLogin(session.digest))
+        session == HestiaLegacyLogin.Session.Corrupt ->
+            HestiaActiveLogin.Unverified(newId(), HestiaLegacyProof.Nothing)
         !records -> HestiaActiveLogin.None
         else -> ownerNamedBy(newId(), accounts)
     }

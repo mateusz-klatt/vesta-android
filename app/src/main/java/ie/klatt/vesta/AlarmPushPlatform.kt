@@ -65,8 +65,10 @@ internal class FirebaseAlarmPushMessaging(private val context: Context) : AlarmP
     }
 }
 
+internal const val AlarmPushPreferencesName = "alarm_push"
+
 internal class SharedAlarmPushPreferences(context: Context) : AlarmPushPreferences {
-    private val prefs = context.getSharedPreferences("alarm_push", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences(AlarmPushPreferencesName, Context.MODE_PRIVATE)
 
     override var enabled: Boolean
         get() = prefs.getBoolean("enabled", false)
@@ -83,6 +85,10 @@ internal class SharedAlarmPushPreferences(context: Context) : AlarmPushPreferenc
     override var account: String?
         get() = prefs.getString("account", null)
         set(value) = prefs.edit().putString("account", value).apply()
+
+    override var loginId: String?
+        get() = prefs.getString("login_id", null)
+        set(value) = prefs.edit().putString("login_id", value).apply()
 
     override var registeredFingerprint: String?
         get() = prefs.getString("fingerprint", null)
