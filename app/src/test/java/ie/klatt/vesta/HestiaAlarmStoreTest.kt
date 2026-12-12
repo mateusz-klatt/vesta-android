@@ -598,6 +598,15 @@ class HestiaAlarmStoreTest {
         runCurrent()
         assertEquals(listOf("e0"), fixture.ids())
         assertEquals(listOf(null, "again"), fixture.cursors())
+        assertNull("Load more cannot repeat the same page", fixture.ui.nextCursor)
+
+        fixture.store.refresh()
+        runCurrent()
+        assertEquals("again", fixture.ui.nextCursor)
+        fixture.store.loadMore()
+        runCurrent()
+        assertEquals(listOf("e0"), fixture.ids())
+        assertNull(fixture.ui.nextCursor)
     }
 
     @Test

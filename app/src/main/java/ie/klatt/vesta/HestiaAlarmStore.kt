@@ -327,9 +327,11 @@ internal class HestiaAlarmStore(
                 null -> Unit
                 is HestiaAlarmRead.Loaded -> {
                     val known = now.events.map { it.id }.toSet()
+                    val newRows = read.value.events.filter { it.id !in known }
                     state.value = now.copy(
-                        events = now.events + read.value.events.filter { it.id !in known },
-                        nextCursor = read.value.nextCursor,
+                        events = now.events + newRows,
+                        // As in readRows: nothing new means the list ends here.
+                        nextCursor = read.value.nextCursor.takeIf { newRows.isNotEmpty() },
                         isLoadingMore = false,
                     )
                 }
@@ -439,9 +441,10 @@ internal class HestiaAlarmStore(
             }
             val before = rows.size
             page.events.forEach { rows.putIfAbsent(it.id, it) }
-            cursor = page.nextCursor
-            // No page limit, so a reload never drops a loaded page. One without a new row ends it.
-        } while (cursor != null && rows.size in (before + 1)..<wanted)
+            // A page without a new row ends the list, so a repeating cursor can keep neither this loop nor Load more.
+            cursor = page.nextCursor.takeIf { rows.size > before }
+            // No page limit, so a reload never drops a loaded page.
+        } while (cursor != null && rows.size < wanted)
         return HestiaAlarmRead.Loaded(status to AlarmEventsPage(rows.values.toList(), cursor))
     }
 
