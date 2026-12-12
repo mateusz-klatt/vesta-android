@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">Hindi available ang mga notification ng alarm sa server na ito.</string>
     <string name="hestia_alarm_channel_name">Alarm</string>
     <string name="hestia_alarm_notification_text">Alarm: may aktibidad sa bahay</string>
+    <string name="hestia_alarm_notification_check">May aktibidad sa alarm. Buksan ang Vesta para tingnan.</string>
 </resources>

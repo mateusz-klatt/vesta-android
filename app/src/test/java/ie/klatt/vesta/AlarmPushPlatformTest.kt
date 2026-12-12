@@ -3,18 +3,26 @@ package ie.klatt.vesta
 import android.Manifest
 import android.app.Application
 import android.app.NotificationManager
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.Bundle
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.RemoteMessage
+import java.io.File
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,9 +38,23 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [37], qualifiers = "en-rUS")
+@OptIn(ExperimentalCoroutinesApi::class)
 class AlarmPushPlatformTest {
     private val context: Application = ApplicationProvider.getApplicationContext()
     private val notifications get() = context.getSystemService(NotificationManager::class.java)
+    private val rawPrefs get() = context.getSharedPreferences(AlarmPushPreferencesName, Context.MODE_PRIVATE)
+    private val neutralText get() = context.getString(R.string.hestia_alarm_notification_check)
+
+    private fun reopenPreferences(): SharedAlarmPushPreferences {
+        val directory = File(context.dataDir, "shared_prefs")
+        val name = "alarm-push-${newAlarmInstallId()}"
+        File(directory, "$AlarmPushPreferencesName.xml").copyTo(File(directory, "$name.xml"))
+        // A fresh cache entry reads the committed XML just as a new process would.
+        return SharedAlarmPushPreferences(object : ContextWrapper(context) {
+            override fun getSharedPreferences(ignored: String, mode: Int): SharedPreferences =
+                context.getSharedPreferences(name, mode)
+        })
+    }
 
     @After
     fun tearDown() {
@@ -42,21 +64,123 @@ class AlarmPushPlatformTest {
     @Test
     fun preferencesPersistAndTheInstallIdIsStable() {
         val first = SharedAlarmPushPreferences(context)
-        first.enabled = true
+        assertTrue(first.turnOn())
         first.account = "account-key"
-        first.registeredFingerprint = "fingerprint"
+        val slot = checkNotNull(first.prepareRegistration())
+        first.rememberRegistered("fingerprint", legacy = false, probeAfter = 5000)
         first.invalidationPending = true
-        first.unregisterOwed = "account-key"
-        val id = first.installId
-        val again = SharedAlarmPushPreferences(context)
+        val debt = AlarmPushUnregister("account-key", newAlarmInstallId(), newAlarmInstallId())
+        first.unregisterOwed = debt
+        val again = reopenPreferences()
         assertTrue(again.enabled)
         assertEquals("account-key", again.account)
         assertEquals("fingerprint", again.registeredFingerprint)
         assertTrue(again.invalidationPending)
-        assertEquals("account-key", again.unregisterOwed)
-        assertEquals(id, again.installId)
-        again.account = null
+        assertEquals(debt, again.unregisterOwed)
+        assertEquals(slot, again.prepareRegistration())
+        assertTrue(again.registrationAccepted)
+        first.account = null
         assertNull(SharedAlarmPushPreferences(context).account)
+    }
+
+    @Test
+    fun everyRegistrationWriteLeavesARecoverableSnapshot() {
+        val prefs = SharedAlarmPushPreferences(context)
+        val install = newAlarmInstallId()
+        rawPrefs.edit().putString("install_id", install).putString("fingerprint", "old").putBoolean("enabled", true).commit()
+        val slot = checkNotNull(prefs.prepareRegistration())
+        assertEquals(install, slot.installId)
+        assertEquals(slot, reopenPreferences().prepareRegistration())
+        assertFalse(reopenPreferences().registrationAccepted)
+
+        assertTrue(prefs.rememberUnsupported(5_000))
+        assertTrue(reopenPreferences().legacyProtocol)
+        assertEquals(5_000L, reopenPreferences().probeAfter)
+        assertEquals("old", reopenPreferences().registeredFingerprint)
+        prefs.rememberRegistered("legacy", legacy = true, probeAfter = 5_000)
+        assertEquals("legacy", reopenPreferences().registeredFingerprint)
+        assertFalse(reopenPreferences().registrationAccepted)
+        prefs.rememberRegistered("named", legacy = false, probeAfter = 10_000)
+        assertEquals("named", reopenPreferences().registeredFingerprint)
+        assertTrue(reopenPreferences().registrationAccepted)
+        assertTrue(prefs.rememberUnsupported(15_000))
+        prefs.rememberRegistered("legacy-again", legacy = true, probeAfter = 15_000)
+        assertTrue(reopenPreferences().registrationAccepted)
+
+        prefs.turnOff(invalidate = true, unregisterAccount = "account-key")
+        val stopped = reopenPreferences()
+        val debt = AlarmPushUnregister("account-key", install, null)
+        assertFalse(stopped.enabled)
+        assertTrue(stopped.invalidationPending)
+        assertEquals(debt, stopped.unregisterOwed)
+        assertTrue(stopped.isRetired(slot.id))
+        assertNull(stopped.registrationId)
+
+        assertTrue(prefs.turnOn())
+        assertTrue(reopenPreferences().enabled)
+        assertTrue(reopenPreferences().invalidationPending)
+        val next = checkNotNull(prefs.prepareRegistration())
+        assertTrue(next.id != slot.id && next.installId != slot.installId)
+        assertTrue(prefs.finishInvalidation())
+        assertFalse(reopenPreferences().invalidationPending)
+        assertEquals(next, reopenPreferences().prepareRegistration())
+        assertEquals(debt, reopenPreferences().unregisterOwed)
+        prefs.unregisterOwed = null
+        assertNull(reopenPreferences().unregisterOwed)
+    }
+
+    @Test
+    fun anOldUnregisterDebtKeepsItsInstallWhenTheNextSlotIsCreated() {
+        val install = newAlarmInstallId()
+        rawPrefs.edit().putString("install_id", install).putString("unregister_owed", "account-key")
+            .putBoolean("enabled", true).commit()
+        val prefs = SharedAlarmPushPreferences(context)
+        val slot = checkNotNull(prefs.prepareRegistration())
+        assertTrue(slot.installId != install)
+        val restored = reopenPreferences()
+        assertTrue(restored.invalidationPending)
+        assertEquals(AlarmPushUnregister("account-key", install, null), restored.unregisterOwed)
+        assertEquals(slot, restored.prepareRegistration())
+    }
+
+    @Test
+    fun aRetryAfterACommittedPostTimedOutReusesTheDurableIds() = runTest {
+        val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example.test"))
+        val session = HestiaSession(origin, "fixture-manager", "fixture-session")
+        val store = SharedAlarmPushPreferences(context)
+        val requests = mutableListOf<String?>()
+        val api = HestiaAlarmPushApi { request ->
+            requests += request.body
+            if (requests.size == 1) {
+                val durable = reopenPreferences()
+                assertTrue(request.body.orEmpty().contains(checkNotNull(durable.registrationId)))
+                assertTrue(request.body.orEmpty().contains(checkNotNull(durable.installId)))
+                throw HestiaFailure(HestiaFailureKind.Network)
+            }
+            HestiaResponse(200, """{"ok":true}""")
+        }
+        val messaging = object : AlarmPushMessaging {
+            override val available = true
+            override suspend fun token(): String = "fixture-fcm-token"
+            override suspend fun deleteToken() = error("Unexpected token deletion")
+        }
+        fun start(prefs: AlarmPushPreferences) =
+            AlarmPushCoordinator(prefs, messaging, api, backgroundScope) { true }.apply {
+                onSession(session)
+                onAccess(session, allowed = true, known = true)
+            }
+        val first = start(store)
+        first.setEnabled(true)
+        runCurrent()
+        assertEquals(AlarmPushNotice.Failed, first.ui.value.notice)
+        val restarted = reopenPreferences()
+        val id = checkNotNull(restarted.registrationId)
+        assertFalse(restarted.registrationAccepted)
+        assertTrue(requests.single().orEmpty().contains(id))
+        start(restarted)
+        runCurrent()
+        assertEquals(listOf(requests.first(), requests.first()), requests)
+        assertTrue(restarted.registrationAccepted)
     }
 
     @Test
@@ -114,7 +238,10 @@ class AlarmPushPlatformTest {
     fun dataOnlyPushesShowHestiasCopyAndOnlyTheSameKindIsReplaced() {
         shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val service = Robolectric.buildService(VestaMessagingService::class.java).create().get()
-        SharedAlarmPushPreferences(context).enabled = true
+        val prefs = SharedAlarmPushPreferences(context)
+        assertTrue(prefs.turnOn())
+        assertNotNull(prefs.prepareRegistration())
+        prefs.rememberRegistered("legacy", legacy = true, probeAfter = 5000)
         val activity = "Alarm: activity at home"
         val idle = "Alarm: Auto mode cannot arm. There is no active presence device."
         for ((kind, body) in listOf("fired" to activity, "auto_idle" to idle, null to activity)) {
@@ -132,7 +259,7 @@ class AlarmPushPlatformTest {
     }
 
     @Test
-    fun anAlertForAnAccountThatLeftIsNotShown() {
+    fun anAlertDuringTokenDeletionIsNeutral() {
         shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val service = Robolectric.buildService(VestaMessagingService::class.java).create().get()
         val message = RemoteMessage(Bundle().apply {
@@ -144,15 +271,15 @@ class AlarmPushPlatformTest {
         prefs.invalidationPending = true
         service.onMessageReceived(message)
         shadowOf(Looper.getMainLooper()).idle()
-        assertTrue(shadowOf(notifications).allNotifications.isEmpty())
+        assertEquals(neutralText, shadowOf(notifications).allNotifications.single().extras.getString("android.text"))
         prefs.invalidationPending = false
         service.onMessageReceived(message)
         shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(1, shadowOf(notifications).allNotifications.size)
+        assertEquals(2, shadowOf(notifications).allNotifications.size)
     }
 
     @Test
-    fun anAlertThatArrivedBeforeTheDeletionEndedIsNotShownAfterIt() {
+    fun anAlertThatArrivedBeforeTheDeletionEndedStaysNeutral() {
         shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val service = Robolectric.buildService(VestaMessagingService::class.java).create().get()
         val prefs = SharedAlarmPushPreferences(context)
@@ -165,14 +292,14 @@ class AlarmPushPlatformTest {
         // The deletion ends before the main thread gets to the alert.
         prefs.invalidationPending = false
         shadowOf(Looper.getMainLooper()).idle()
-        assertTrue(shadowOf(notifications).allNotifications.isEmpty())
+        assertEquals(neutralText, shadowOf(notifications).allNotifications.single().extras.getString("android.text"))
     }
 
     @Test
     fun turningAlertsOffAlsoRecordsTheTokenDeletion() {
         val prefs = SharedAlarmPushPreferences(context)
         assertTrue(prefs.turnOn())
-        prefs.registeredFingerprint = "fingerprint"
+        prefs.rememberRegistered("fingerprint", legacy = false, probeAfter = 5000)
         prefs.turnOff(invalidate = false)
         assertFalse(prefs.enabled)
         assertNull(prefs.registeredFingerprint)
@@ -195,10 +322,87 @@ class AlarmPushPlatformTest {
         }
         receive()
         assertTrue(shadowOf(notifications).allNotifications.isEmpty())
+        assertEquals(1, rawPrefs.getInt("unshown_alarm_count", 0))
+        assertTrue(rawPrefs.getLong("unshown_alarm_time", 0) > 0)
 
         SharedAlarmPushPreferences(context).enabled = true
         receive()
         assertEquals(1, shadowOf(notifications).allNotifications.size)
+    }
+
+    @Test
+    fun aMatchingPushDuringRegistrationShowsDetailsAndItsEchoSurvivesProcessDeath() = runTest {
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val service = Robolectric.buildService(VestaMessagingService::class.java).create().get()
+        val prefs = SharedAlarmPushPreferences(context)
+        val post = CompletableDeferred<HestiaResponse>()
+        val api = HestiaAlarmPushApi { post.await() }
+        val messaging = object : AlarmPushMessaging {
+            override val available = true
+            override suspend fun token(): String = "fixture-fcm-token"
+            override suspend fun deleteToken() = error("Unexpected token deletion")
+        }
+        val push = AlarmPushCoordinator(prefs, messaging, api, backgroundScope) { true }
+        val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example.test"))
+        val session = HestiaSession(origin, "fixture-manager", "fixture-session")
+        push.onSession(session)
+        push.onAccess(session, allowed = true, known = true)
+        push.setEnabled(true)
+        runCurrent()
+        val id = checkNotNull(prefs.registrationId)
+        assertFalse(prefs.registrationAccepted)
+        service.receiveAlarm(id)
+        val posted = shadowOf(notifications).allNotifications.single()
+        assertEquals("Fixture household", posted.extras.getString("android.text"))
+        assertEquals(AlarmOpenAction, shadowOf(posted.contentIntent).savedIntent.action)
+        assertTrue(reopenPreferences().registrationAccepted)
+
+        for (unverified in listOf(null, newAlarmInstallId(), "")) {
+            notifications.cancelAll()
+            service.receiveAlarm(unverified)
+            val neutral = shadowOf(notifications).allNotifications.single()
+            assertEquals(neutralText, neutral.extras.getString("android.text"))
+            assertEquals("Vesta", neutral.extras.getString("android.title"))
+            val tap = shadowOf(neutral.contentIntent).savedIntent
+            assertEquals(MainActivity::class.java.name, tap.component?.className)
+            assertFalse(isAlarmNotificationLaunch(tap.action, tap.extras?.keySet().orEmpty()))
+        }
+        post.complete(HestiaResponse(200, """{"ok":true}"""))
+        runCurrent()
+    }
+
+    @Test
+    fun retiredAndBlockedAlarmsLeaveOnlyABoundedTrace() {
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val service = Robolectric.buildService(VestaMessagingService::class.java).create().get()
+        val prefs = SharedAlarmPushPreferences(context)
+        assertTrue(prefs.turnOn())
+        val retired = checkNotNull(prefs.prepareRegistration())
+        service.onMessageReceived(RemoteMessage(Bundle().apply { putString("registration_id", retired.id) }))
+        prefs.turnOff(invalidate = true)
+        assertTrue(prefs.turnOn())
+        prefs.invalidationPending = false
+        val current = checkNotNull(prefs.prepareRegistration())
+        val before = rawPrefs.all.keys
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(shadowOf(notifications).allNotifications.isEmpty())
+        assertEquals(setOf("unshown_alarm_count", "unshown_alarm_time"), rawPrefs.all.keys - before)
+        assertEquals(1, rawPrefs.getInt("unshown_alarm_count", 0))
+
+        rawPrefs.edit().putInt("unshown_alarm_count", 999).commit()
+        shadowOf(context).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        repeat(2) { service.receiveAlarm(current.id) }
+        assertTrue(shadowOf(notifications).allNotifications.isEmpty())
+        assertEquals(1000, rawPrefs.getInt("unshown_alarm_count", 0))
+    }
+
+    private fun VestaMessagingService.receiveAlarm(registrationId: String?) {
+        onMessageReceived(RemoteMessage(Bundle().apply {
+            registrationId?.let { putString("registration_id", it) }
+            putString("title", "Fixture alarm")
+            putString("body", "Fixture household")
+        }))
+        shadowOf(Looper.getMainLooper()).idle()
     }
 
     @Test
@@ -222,16 +426,16 @@ class AlarmPushPlatformTest {
             override suspend fun deleteToken() = Unit
         }
         val registrar = object : AlarmPushRegistrar {
-            override suspend fun register(session: HestiaSession, installId: String, token: String): AlarmPushResult {
+            override suspend fun register(session: HestiaSession, installId: String, token: String, registrationId: String?): AlarmPushResult {
                 posts += token
                 return AlarmPushResult.Done
             }
-            override suspend fun unregister(session: HestiaSession, installId: String) = AlarmPushResult.Done
+            override suspend fun unregister(session: HestiaSession, installId: String, registrationId: String?) = AlarmPushResult.Done
         }
         // As VestaApplication builds it: nothing here suspends, so each job ends inside its own start.
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val push = AlarmPushCoordinator(MemoryAlarmPushPreferences(), messaging, registrar, scope) { true }
-        val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example"))
+        val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example.test"))
         val session = HestiaSession(origin, "fixture-manager", "fixture-session")
         push.onSession(session)
         push.onAccess(session, allowed = true, known = true)

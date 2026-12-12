@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">此服务器不支持警报通知。</string>
     <string name="hestia_alarm_channel_name">警报</string>
     <string name="hestia_alarm_notification_text">警报：家中有动静</string>
+    <string name="hestia_alarm_notification_check">有警报动态。打开 Vesta 查看。</string>
 </resources>

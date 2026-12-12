@@ -47,11 +47,11 @@ internal class AlarmPushTestApplication : Application(), AlarmPushHost {
         }
     }
     private val registrar = object : AlarmPushRegistrar {
-        override suspend fun register(session: HestiaSession, installId: String, token: String): AlarmPushResult {
+        override suspend fun register(session: HestiaSession, installId: String, token: String, registrationId: String?): AlarmPushResult {
             posts += "$token ${session.user}"
             return AlarmPushResult.Done
         }
-        override suspend fun unregister(session: HestiaSession, installId: String) = AlarmPushResult.Done
+        override suspend fun unregister(session: HestiaSession, installId: String, registrationId: String?) = AlarmPushResult.Done
     }
     private val coordinator by lazy {
         AlarmPushCoordinator(
@@ -72,7 +72,7 @@ internal class AlarmPushTestApplication : Application(), AlarmPushHost {
 class AlarmPushWorkTest {
     private val app: AlarmPushTestApplication = ApplicationProvider.getApplicationContext()
     private val prefs by lazy { SharedAlarmPushPreferences(app) }
-    private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example"))
+    private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example.test"))
 
     private fun initializeWork() = WorkManagerTestInitHelper.initializeTestWorkManager(
         app,

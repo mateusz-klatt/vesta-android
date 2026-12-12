@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">Thông báo báo động không khả dụng trên máy chủ này.</string>
     <string name="hestia_alarm_channel_name">Báo động</string>
     <string name="hestia_alarm_notification_text">Báo động: có hoạt động ở nhà</string>
+    <string name="hestia_alarm_notification_check">Có hoạt động báo động. Mở Vesta để kiểm tra.</string>
 </resources>

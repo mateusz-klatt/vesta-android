@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">Tilkynningar um viðvörun eru ekki í boði á þessum þjóni.</string>
     <string name="hestia_alarm_channel_name">Viðvörunarkerfi</string>
     <string name="hestia_alarm_notification_text">Viðvörun: virkni heima</string>
+    <string name="hestia_alarm_notification_check">Virkni í viðvörunarkerfi. Opnaðu Vesta til að athuga.</string>
 </resources>

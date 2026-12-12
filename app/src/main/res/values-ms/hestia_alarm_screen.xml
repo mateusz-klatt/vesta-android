@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">Pemberitahuan penggera tidak tersedia pada pelayan ini.</string>
     <string name="hestia_alarm_channel_name">Penggera</string>
     <string name="hestia_alarm_notification_text">Penggera: aktiviti di rumah</string>
+    <string name="hestia_alarm_notification_check">Aktiviti penggera. Buka Vesta untuk menyemak.</string>
 </resources>

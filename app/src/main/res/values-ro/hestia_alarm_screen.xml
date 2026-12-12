@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">Notificările de alarmă nu sunt disponibile pe acest server.</string>
     <string name="hestia_alarm_channel_name">Alarmă</string>
     <string name="hestia_alarm_notification_text">Alarmă: activitate acasă</string>
+    <string name="hestia_alarm_notification_check">Activitatea alarmei. Deschide Vesta pentru a verifica.</string>
 </resources>

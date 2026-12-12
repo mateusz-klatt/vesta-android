@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">Oznámení alarmu nejsou na tomto serveru k dispozici.</string>
     <string name="hestia_alarm_channel_name">Alarm</string>
     <string name="hestia_alarm_notification_text">Alarm: aktivita doma</string>
+    <string name="hestia_alarm_notification_check">Aktivita alarmu. Otevřete aplikaci Vesta a zkontrolujte ji.</string>
 </resources>

@@ -13,6 +13,7 @@ import kotlinx.serialization.json.put
 
 /** Hestia contract that first accepts `/api/alarm/push-token`; hestia refuses an older header there. */
 internal const val HestiaAlarmPushContract = "0.91.0"
+internal const val HestiaAlarmPushRegistrationContract = "0.102.0"
 
 /** `/api/events` carries `alarm` frames only for this contract or newer. */
 internal const val HestiaAlarmEventsContract = "0.90.0"
@@ -258,11 +259,13 @@ internal class HestiaAlarmDevicesApi(private val transport: HestiaTransport = Ht
 }
 
 /** [SignedOut] is a 401: the session ended, and the next sign-in posts again. */
-internal enum class AlarmPushResult { Done, Retry, Rejected, Unavailable, SignedOut }
+internal enum class AlarmPushResult { Done, Retry, Rejected, Unavailable, SignedOut, RegistrationIdUnsupported }
 
 internal interface AlarmPushRegistrar {
-    suspend fun register(session: HestiaSession, installId: String, token: String): AlarmPushResult
-    suspend fun unregister(session: HestiaSession, installId: String): AlarmPushResult
+    suspend fun register(
+        session: HestiaSession, installId: String, token: String, registrationId: String? = null,
+    ): AlarmPushResult
+    suspend fun unregister(session: HestiaSession, installId: String, registrationId: String? = null): AlarmPushResult
 }
 
 /**
@@ -270,19 +273,36 @@ internal interface AlarmPushRegistrar {
  * random UUID that names this installation only; the FCM token is never logged.
  */
 internal class HestiaAlarmPushApi(private val transport: HestiaTransport = HttpsHestiaTransport()) : AlarmPushRegistrar {
-    override suspend fun register(session: HestiaSession, installId: String, token: String): AlarmPushResult {
+    override suspend fun register(
+        session: HestiaSession, installId: String, token: String, registrationId: String?,
+    ): AlarmPushResult {
+        if (registrationId != null && (token.length !in 1..4096 || token.any { it !in '!'..'~' })) {
+            return AlarmPushResult.Rejected
+        }
         val body = buildJsonObject {
             put("provider", "fcm")
             put("device_install_id", installId)
             put("token", token)
+            if (registrationId != null) put("registration_id", registrationId)
         }.toString()
-        return send(session, "POST", body)
+        return send(session, "POST", body, installId, registrationId)
     }
 
-    override suspend fun unregister(session: HestiaSession, installId: String): AlarmPushResult =
-        send(session, "DELETE", buildJsonObject { put("device_install_id", installId) }.toString())
+    override suspend fun unregister(session: HestiaSession, installId: String, registrationId: String?): AlarmPushResult {
+        val body = buildJsonObject {
+            put("device_install_id", installId)
+            if (registrationId != null) put("registration_id", registrationId)
+        }.toString()
+        return send(session, "DELETE", body, installId, registrationId)
+    }
 
-    private suspend fun send(session: HestiaSession, method: String, body: String): AlarmPushResult {
+    private suspend fun send(
+        session: HestiaSession, method: String, body: String, installId: String, registrationId: String?,
+    ): AlarmPushResult {
+        if (registrationId != null && (!PushUuid.matches(installId) || !PushUuid.matches(registrationId))) {
+            return AlarmPushResult.Rejected
+        }
+        val contract = if (registrationId == null) HestiaAlarmPushContract else HestiaAlarmPushRegistrationContract
         val response = try {
             transport.execute(
                 HestiaRequest(
@@ -291,19 +311,29 @@ internal class HestiaAlarmPushApi(private val transport: HestiaTransport = Https
                     HestiaAlarmPushTokenPath,
                     session.bearerToken,
                     body,
-                    contractVersion = HestiaAlarmPushContract,
+                    contractVersion = contract,
                 ),
             )
         } catch (failure: HestiaFailure) {
             return if (failure.kind == HestiaFailureKind.Network) AlarmPushResult.Retry else AlarmPushResult.Rejected
         }
         return when (response.status) {
-            200 -> AlarmPushResult.Done
+            200 -> if (registrationId == null || response.body.jsonObjectOrNull()?.get("ok") == JsonPrimitive(true)) {
+                AlarmPushResult.Done
+            } else AlarmPushResult.Retry
+            400 -> when (response.errorCode().takeIf { registrationId != null }) {
+                "contract_version_invalid", "alarm_invalid_request" -> AlarmPushResult.RegistrationIdUnsupported
+                else -> AlarmPushResult.Rejected
+            }
             401 -> AlarmPushResult.SignedOut
             404, 405, 410, 501 -> AlarmPushResult.Unavailable
             408, 429, 500, 502, 503, 504 -> AlarmPushResult.Retry
             else -> AlarmPushResult.Rejected
         }
+    }
+
+    private companion object {
+        val PushUuid = Regex("^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$")
     }
 }
 

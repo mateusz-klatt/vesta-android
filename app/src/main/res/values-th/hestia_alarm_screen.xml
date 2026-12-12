@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">การแจ้งเตือนสัญญาณกันขโมยไม่พร้อมใช้งานบนเซิร์ฟเวอร์นี้</string>
     <string name="hestia_alarm_channel_name">สัญญาณกันขโมย</string>
     <string name="hestia_alarm_notification_text">สัญญาณเตือน: มีความเคลื่อนไหวในบ้าน</string>
+    <string name="hestia_alarm_notification_check">มีกิจกรรมของสัญญาณเตือน เปิด Vesta เพื่อตรวจสอบ</string>
 </resources>

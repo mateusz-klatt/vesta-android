@@ -1,10 +1,16 @@
 package ie.klatt.vesta
 
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -13,7 +19,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HestiaAlarmApiTest {
-    private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example"))
+    private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example.test"))
     private val session = HestiaSession(origin, "fixture-manager", "fixture-session")
 
     @Test
@@ -169,6 +175,51 @@ class HestiaAlarmApiTest {
         reply = { throw HestiaFailure(HestiaFailureKind.Redirect) }
         assertEquals(AlarmPushResult.Rejected, api.unregister(session, install))
         assertTrue(Regex("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$").matches(newAlarmInstallId()))
+    }
+
+    @Test
+    fun namedPushWritesUse102AndOnlyRecognizeBoundedContractRefusals() = runBlocking {
+        val install = newAlarmInstallId()
+        val id = newAlarmInstallId()
+        val invalidRequest = """{"ok":false,"error":"alarm_invalid_request"}"""
+        val invalidContract = """{"ok":false,"error":"contract_version_invalid"}"""
+        val cases = listOf(
+            Triple(200, """{"ok":true}""", AlarmPushResult.Done),
+            Triple(200, """{"ok":false}""", AlarmPushResult.Retry),
+            Triple(400, invalidRequest, AlarmPushResult.RegistrationIdUnsupported),
+            Triple(400, invalidContract, AlarmPushResult.RegistrationIdUnsupported),
+            Triple(400, invalidRequest + " ".repeat(4096), AlarmPushResult.Rejected),
+            Triple(400, """{"ok":false,"error":"alarm_coordinates_forbidden"}""", AlarmPushResult.Rejected),
+            Triple(400, "Bad request", AlarmPushResult.Rejected),
+            Triple(401, invalidContract, AlarmPushResult.SignedOut),
+            Triple(403, invalidContract, AlarmPushResult.Rejected),
+            Triple(404, invalidContract, AlarmPushResult.Unavailable),
+            Triple(409, invalidContract, AlarmPushResult.Rejected),
+            Triple(408, invalidContract, AlarmPushResult.Retry),
+            Triple(429, invalidContract, AlarmPushResult.Retry),
+            Triple(503, invalidContract, AlarmPushResult.Retry),
+        )
+        for ((status, body, result) in cases) {
+            val client = HttpsHestiaTransport.defaultClient.newBuilder().addInterceptor { chain ->
+                val request = chain.request()
+                assertEquals("/api/alarm/push-token", request.url.encodedPath)
+                assertEquals("0.102.0", request.header("X-Hestia-Contract-Version"))
+                val sent = json(Buffer().also { checkNotNull(request.body).writeTo(it) }.readUtf8())
+                assertEquals(install, sent["device_install_id"]?.jsonPrimitive?.content)
+                assertEquals(id, sent["registration_id"]?.jsonPrimitive?.content)
+                if (request.method == "POST") {
+                    assertEquals(setOf("provider", "device_install_id", "token", "registration_id"), sent.keys)
+                } else {
+                    assertEquals("DELETE", request.method)
+                    assertEquals(setOf("device_install_id", "registration_id"), sent.keys)
+                }
+                Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(status)
+                    .message("Synthetic response").body(body.toResponseBody("application/json".toMediaType())).build()
+            }.build()
+            val api = HestiaAlarmPushApi(HttpsHestiaTransport(client))
+            assertEquals(result, api.register(session, install, "fixture-fcm-token", id))
+            assertEquals(result, api.unregister(session, install, id))
+        }
     }
 
     @Test

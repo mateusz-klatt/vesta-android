@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">এই সার্ভারে অ্যালার্ম বিজ্ঞপ্তি উপলভ্য নয়।</string>
     <string name="hestia_alarm_channel_name">অ্যালার্ম</string>
     <string name="hestia_alarm_notification_text">অ্যালার্ম: বাড়িতে কার্যকলাপ</string>
+    <string name="hestia_alarm_notification_check">অ্যালার্মের কার্যকলাপ। দেখতে Vesta খুলুন।</string>
 </resources>

@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">Alarmnotifikationer er ikke tilgængelige på denne server.</string>
     <string name="hestia_alarm_channel_name">Alarm</string>
     <string name="hestia_alarm_notification_text">Alarm: aktivitet i hjemmet</string>
+    <string name="hestia_alarm_notification_check">Alarmaktivitet. Åbn Vesta for at tjekke.</string>
 </resources>

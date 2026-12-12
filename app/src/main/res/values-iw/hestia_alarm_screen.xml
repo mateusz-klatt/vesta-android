@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">התראות אזעקה אינן זמינות בשרת הזה.</string>
     <string name="hestia_alarm_channel_name">אזעקה</string>
     <string name="hestia_alarm_notification_text">התראה: פעילות בבית</string>
+    <string name="hestia_alarm_notification_check">פעילות במערכת ההתראה. יש לפתוח את Vesta כדי לבדוק.</string>
 </resources>

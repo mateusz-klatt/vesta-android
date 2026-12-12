@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
@@ -74,10 +75,26 @@ internal class SharedAlarmPushPreferences(context: Context) : AlarmPushPreferenc
         get() = prefs.getBoolean("enabled", false)
         set(value) = prefs.edit().putBoolean("enabled", value).apply()
 
-    override fun turnOn(): Boolean = prefs.edit().putBoolean("enabled", true).commit()
+    override fun turnOn(): Boolean {
+        val edit = prefs.edit().putBoolean("enabled", true)
+        if (!enabled) edit.writeUnregisterOwed(unregisterOwed).remove("install_id")
+        return edit.commit()
+    }
 
-    override fun turnOff(invalidate: Boolean) {
+    override fun turnOff(invalidate: Boolean, unregisterAccount: String?) {
         val edit = prefs.edit().putBoolean("enabled", false).remove("fingerprint")
+        val install = installId
+        val id = registrationId
+        val owed = if (unregisterAccount != null && install != null) {
+            AlarmPushUnregister(unregisterAccount, install, id.takeUnless { legacyProtocol })
+        } else unregisterOwed
+        edit.writeUnregisterOwed(owed)
+            .remove("install_id").remove("registration_id").remove("registration_accepted")
+            .remove("registration_legacy").remove("registration_probe_after")
+        if (id != null) {
+            val retired = prefs.getString("retired_registrations", "").orEmpty().split(' ').filter(String::isNotEmpty)
+            edit.putString("retired_registrations", (retired + id).takeLast(16).joinToString(" "))
+        }
         if (invalidate) edit.putBoolean("invalidation_pending", true)
         edit.commit()
     }
@@ -90,9 +107,67 @@ internal class SharedAlarmPushPreferences(context: Context) : AlarmPushPreferenc
         get() = prefs.getString("login_id", null)
         set(value) = prefs.edit().putString("login_id", value).apply()
 
-    override var registeredFingerprint: String?
+    override val registeredFingerprint: String?
         get() = prefs.getString("fingerprint", null)
-        set(value) = prefs.edit().putString("fingerprint", value).apply()
+
+    override val legacyProtocol: Boolean get() = prefs.getBoolean("registration_legacy", false)
+    override val probeAfter: Long get() = prefs.getLong("registration_probe_after", 0L)
+
+    val installId: String? get() = prefs.getString("install_id", null)
+    val registrationId: String? get() = prefs.getString("registration_id", null)
+    val registrationAccepted: Boolean get() = prefs.getBoolean("registration_accepted", false)
+
+    private var registrationSaveFailed = false
+
+    override fun prepareRegistration(): AlarmPushRegistration? {
+        val current = installId
+        val id = registrationId
+        if (current != null && id != null && !registrationSaveFailed) return AlarmPushRegistration(current, id)
+        val owed = unregisterOwed
+        // An older build kept its install ID even with an unconfirmed DELETE.
+        val retireLegacyInstall = current != null && (owed?.installId == current || invalidationPending && id == null)
+        val slot = AlarmPushRegistration(current?.takeUnless { retireLegacyInstall } ?: newAlarmInstallId(), id ?: newAlarmInstallId())
+        val edit = prefs.edit().putString("install_id", slot.installId).putString("registration_id", slot.id)
+        if (retireLegacyInstall) {
+            edit.writeUnregisterOwed(owed).putBoolean("invalidation_pending", true).remove("fingerprint")
+        }
+        registrationSaveFailed = !edit.commit()
+        return slot.takeUnless { registrationSaveFailed }
+    }
+
+    override fun rememberUnsupported(probeAfter: Long): Boolean {
+        val previousLegacy = legacyProtocol
+        val previousProbe = this.probeAfter
+        if (prefs.edit().putBoolean("registration_legacy", true).putLong("registration_probe_after", probeAfter).commit()) return true
+        prefs.edit().putBoolean("registration_legacy", previousLegacy).putLong("registration_probe_after", previousProbe).apply()
+        return false
+    }
+
+    override fun rememberRegistered(fingerprint: String, legacy: Boolean, probeAfter: Long) {
+        val edit = prefs.edit().putString("fingerprint", fingerprint)
+            .putBoolean("registration_legacy", legacy).putLong("registration_probe_after", probeAfter)
+        if (!legacy) edit.putBoolean("registration_accepted", true)
+        edit.commit()
+    }
+
+    fun rememberRegistrationEcho() {
+        if (!registrationAccepted) prefs.edit().putBoolean("registration_accepted", true).commit()
+    }
+
+    fun isRetired(id: String): Boolean =
+        id.isNotEmpty() && id in prefs.getString("retired_registrations", "").orEmpty().split(' ')
+
+    fun alarmArrival(): Pair<Boolean, String?> {
+        val snapshot = prefs.all
+        val canShowDetails = snapshot["enabled"] == true && snapshot["invalidation_pending"] != true
+        return canShowDetails to (snapshot["install_id"] as? String)
+    }
+
+    fun recordUnshownAlarm() {
+        val count = prefs.getInt("unshown_alarm_count", 0).coerceIn(0, 999) + 1
+        prefs.edit().putLong("unshown_alarm_time", System.currentTimeMillis())
+            .putInt("unshown_alarm_count", count).commit()
+    }
 
     // Written at once: losing it would leave an old account's alerts coming.
     override var invalidationPending: Boolean
@@ -101,17 +176,27 @@ internal class SharedAlarmPushPreferences(context: Context) : AlarmPushPreferenc
             prefs.edit().putBoolean("invalidation_pending", value).commit()
         }
 
+    override fun finishInvalidation(): Boolean {
+        if (prefs.edit().remove("invalidation_pending").commit()) return true
+        invalidationPending = true
+        return false
+    }
+
     // Written at once: a sign-out retried in a new process must still find it.
-    override var unregisterOwed: String?
-        get() = prefs.getString("unregister_owed", null)
+    override var unregisterOwed: AlarmPushUnregister?
+        get() {
+            val account = prefs.getString("unregister_owed", null) ?: return null
+            val install = prefs.getString("unregister_install_id", null) ?: installId ?: return null
+            return AlarmPushUnregister(account, install, prefs.getString("unregister_registration_id", null))
+        }
         set(value) {
-            prefs.edit().putString("unregister_owed", value).commit()
+            prefs.edit().writeUnregisterOwed(value).commit()
         }
 
-    override val installId: String
-        @Synchronized get() = prefs.getString("install_id", null) ?: newAlarmInstallId().also {
-            prefs.edit().putString("install_id", it).apply()
-        }
+    private fun SharedPreferences.Editor.writeUnregisterOwed(value: AlarmPushUnregister?) =
+        putString("unregister_owed", value?.account)
+            .putString("unregister_install_id", value?.installId)
+            .putString("unregister_registration_id", value?.registrationId)
 }
 
 /** The high-importance channel alarm pushes use, also FCM's default for a push shown while Vesta is closed. */
@@ -142,17 +227,26 @@ internal fun isAlarmNotificationLaunch(action: String?, extras: Set<String>): Bo
  * Shows hestia's generic alert. The copy comes from hestia; Vesta adds no sensor names. Without the
  * notification permission nothing is shown. A later alert replaces only one with the same [tag].
  */
-internal fun showAlarmNotification(context: Context, title: String?, body: String?, tag: String? = null): Boolean {
+internal fun showAlarmNotification(
+    context: Context, title: String?, body: String?, tag: String? = null, openAlarm: Boolean = true,
+): Boolean {
     if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
         PackageManager.PERMISSION_GRANTED
     ) {
         return false
     }
     ensureAlarmNotificationChannel(context)
+    val manager = NotificationManagerCompat.from(context)
+    if (!manager.areNotificationsEnabled() ||
+        manager.getNotificationChannel(AlarmNotificationChannel)?.importance == NotificationManager.IMPORTANCE_NONE
+    ) return false
+    val intent = if (openAlarm) alarmOpenIntent(context) else Intent(Intent.ACTION_MAIN)
+        .setClass(context, MainActivity::class.java)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     val tap = PendingIntent.getActivity(
         context,
         0,
-        alarmOpenIntent(context),
+        intent,
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
     val notification = NotificationCompat.Builder(context, AlarmNotificationChannel)
@@ -165,7 +259,7 @@ internal fun showAlarmNotification(context: Context, title: String?, body: Strin
         .setContentIntent(tap)
         .build()
     return try {
-        NotificationManagerCompat.from(context).notify(tag, AlarmNotificationId, notification)
+        manager.notify(tag, if (openAlarm) AlarmNotificationId else NeutralAlarmNotificationId, notification)
         true
     } catch (_: SecurityException) {
         false
@@ -173,6 +267,7 @@ internal fun showAlarmNotification(context: Context, title: String?, body: Strin
 }
 
 private const val AlarmNotificationId = 4_101
+private const val NeutralAlarmNotificationId = 4_102
 
 /** The process-wide alarm push coordinator FCM reports to. */
 internal interface AlarmPushHost {
@@ -192,25 +287,34 @@ class VestaMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         val app = application
-        // Also checked on arrival, as the token deletion may finish before the main thread gets to it.
-        if (SharedAlarmPushPreferences(app).invalidationPending) return
-        // Checked and shown on the main thread, so an account change there comes wholly before or after.
+        // Token deletion or a slot change may finish before the main thread gets to this push.
+        val preferences = SharedAlarmPushPreferences(app)
+        val (detailsOnArrival, installOnArrival) = preferences.alarmArrival()
         onMainLooper {
-            // The token still belongs to an account that left this phone, so the alert is not for whoever uses it now.
-            val preferences = SharedAlarmPushPreferences(app)
-            // With alerts off there is nobody to show it to: whoever asked for it left, perhaps while this waited, and
-            // the token deletion may be over already.
-            if (preferences.invalidationPending || !preferences.enabled) return@onMainLooper
-            val notification = message.notification
-            // hestia sends the text as data from hestia#474 on, and as a notification before it. The kind keeps
-            // alerts apart (a fired alarm if hestia names none), so one about Auto mode does not replace one about activity at home.
-            showAlarmNotification(
-                app,
-                notification?.title ?: message.data["title"],
-                notification?.body ?: message.data["body"],
-                message.data["kind"] ?: "fired",
-            )
-            (app as? AlarmPushHost)?.alarmPush?.onMessageReceived()
+            val id = message.data["registration_id"]
+            val matches = id != null && id == preferences.registrationId
+            val shown = when {
+                !preferences.enabled || id != null && preferences.isRetired(id) -> false
+                !detailsOnArrival || preferences.invalidationPending ||
+                    id == null && installOnArrival != null && installOnArrival != preferences.installId ||
+                    !matches && (id != null || preferences.registrationAccepted) ->
+                    showAlarmNotification(
+                        app, null, app.getString(R.string.hestia_alarm_notification_check), openAlarm = false,
+                    )
+                else -> {
+                    if (matches) preferences.rememberRegistrationEcho()
+                    val notification = message.notification
+                    val posted = showAlarmNotification(
+                        app,
+                        notification?.title ?: message.data["title"],
+                        notification?.body ?: message.data["body"],
+                        message.data["kind"] ?: "fired",
+                    )
+                    (app as? AlarmPushHost)?.alarmPush?.onMessageReceived()
+                    posted
+                }
+            }
+            if (!shown) preferences.recordUnshownAlarm()
         }
     }
 }

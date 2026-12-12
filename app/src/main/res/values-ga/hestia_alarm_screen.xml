@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">Níl fógraí aláraim ar fáil ar an bhfreastalaí seo.</string>
     <string name="hestia_alarm_channel_name">Aláram</string>
     <string name="hestia_alarm_notification_text">Aláram: gníomhaíocht sa bhaile</string>
+    <string name="hestia_alarm_notification_check">Gníomhaíocht aláraim. Oscail Vesta chun seiceáil.</string>
 </resources>

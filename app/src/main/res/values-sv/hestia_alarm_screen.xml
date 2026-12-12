@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">Larmnotiser är inte tillgängliga på den här servern.</string>
     <string name="hestia_alarm_channel_name">Larm</string>
     <string name="hestia_alarm_notification_text">Larm: aktivitet hemma</string>
+    <string name="hestia_alarm_notification_check">Larmaktivitet. Öppna Vesta för att kontrollera.</string>
 </resources>

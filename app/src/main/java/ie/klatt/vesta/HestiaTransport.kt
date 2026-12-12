@@ -130,6 +130,9 @@ internal class HttpsHestiaTransport(
             captureReceiptWriteDenial -> setOf(HttpURLConnection.HTTP_UNAUTHORIZED)
             captureQrRedeemError -> QrRedeemErrors
             captureAlarmDevicesError -> AlarmDevicesErrors
+            request.path == HestiaAlarmPushTokenPath && request.contractVersion == HestiaAlarmPushRegistrationContract &&
+                request.bearerToken != null && request.method in setOf("POST", "DELETE") ->
+                setOf(HttpURLConnection.HTTP_BAD_REQUEST)
             else -> emptySet()
         }
         return try {

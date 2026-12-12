@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">इस सर्वर पर अलार्म सूचनाएँ उपलब्ध नहीं हैं।</string>
     <string name="hestia_alarm_channel_name">अलार्म</string>
     <string name="hestia_alarm_notification_text">अलार्म: घर पर गतिविधि</string>
+    <string name="hestia_alarm_notification_check">अलार्म की गतिविधि। जाँचने के लिए Vesta खोलें।</string>
 </resources>

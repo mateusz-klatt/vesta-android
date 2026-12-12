@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">Notifikasi alarm tidak tersedia di server ini.</string>
     <string name="hestia_alarm_channel_name">Alarm</string>
     <string name="hestia_alarm_notification_text">Alarm: aktivitas di rumah</string>
+    <string name="hestia_alarm_notification_check">Aktivitas alarm. Buka Vesta untuk memeriksa.</string>
 </resources>

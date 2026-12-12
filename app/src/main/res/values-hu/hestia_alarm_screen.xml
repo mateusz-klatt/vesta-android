@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">A riasztási értesítések ezen a szerveren nem érhetők el.</string>
     <string name="hestia_alarm_channel_name">Riasztó</string>
     <string name="hestia_alarm_notification_text">Riasztás: tevékenység otthon</string>
+    <string name="hestia_alarm_notification_check">Riasztási esemény történt. Nyisd meg a Vestát az ellenőrzéshez.</string>
 </resources>

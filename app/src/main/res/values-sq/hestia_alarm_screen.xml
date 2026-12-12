@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">Njoftimet e alarmit nuk ofrohen në këtë server.</string>
     <string name="hestia_alarm_channel_name">Alarmi</string>
     <string name="hestia_alarm_notification_text">Alarm: aktivitet në shtëpi</string>
+    <string name="hestia_alarm_notification_check">Aktivitet i alarmit. Hapni Vesta për të kontrolluar.</string>
 </resources>

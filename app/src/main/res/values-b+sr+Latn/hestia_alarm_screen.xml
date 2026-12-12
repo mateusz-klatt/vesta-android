@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">Obaveštenja alarma nisu dostupna na ovom serveru.</string>
     <string name="hestia_alarm_channel_name">Alarm</string>
     <string name="hestia_alarm_notification_text">Alarm: aktivnost kod kuće</string>
+    <string name="hestia_alarm_notification_check">Aktivnost alarma. Otvorite Vestu da proverite.</string>
 </resources>

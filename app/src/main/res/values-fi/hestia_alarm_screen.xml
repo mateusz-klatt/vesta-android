@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">Hälytysilmoitukset eivät ole käytettävissä tällä palvelimella.</string>
     <string name="hestia_alarm_channel_name">Hälytys</string>
     <string name="hestia_alarm_notification_text">Hälytys: toimintaa kotona</string>
+    <string name="hestia_alarm_notification_check">Hälytystoimintaa. Tarkista avaamalla Vesta.</string>
 </resources>

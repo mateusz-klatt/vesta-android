@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">이 서버에서는 경보 알림을 사용할 수 없습니다.</string>
     <string name="hestia_alarm_channel_name">경보</string>
     <string name="hestia_alarm_notification_text">알림: 집에서 활동 감지</string>
+    <string name="hestia_alarm_notification_check">경보 활동이 있습니다. Vesta를 열어 확인하세요.</string>
 </resources>

@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">إشعارات الإنذار غير متاحة على هذا الخادم.</string>
     <string name="hestia_alarm_channel_name">الإنذار</string>
     <string name="hestia_alarm_notification_text">تنبيه: نشاط في المنزل</string>
+    <string name="hestia_alarm_notification_check">نشاط متعلق بالإنذار. افتح Vesta للتحقق.</string>
 </resources>

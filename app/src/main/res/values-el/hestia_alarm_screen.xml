@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">Οι ειδοποιήσεις συναγερμού δεν είναι διαθέσιμες σε αυτόν τον διακομιστή.</string>
     <string name="hestia_alarm_channel_name">Συναγερμός</string>
     <string name="hestia_alarm_notification_text">Συναγερμός: δραστηριότητα στο σπίτι</string>
+    <string name="hestia_alarm_notification_check">Δραστηριότητα συναγερμού. Ανοίξτε το Vesta για να ελέγξετε.</string>
 </resources>

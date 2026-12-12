@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">اعلان‌های هشدار در این سرور در دسترس نیستند.</string>
     <string name="hestia_alarm_channel_name">هشدار</string>
     <string name="hestia_alarm_notification_text">هشدار: فعالیت در خانه</string>
+    <string name="hestia_alarm_notification_check">فعالیت هشدار. برای بررسی، Vesta را باز کنید.</string>
 </resources>

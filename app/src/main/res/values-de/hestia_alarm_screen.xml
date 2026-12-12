@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">Alarm-Mitteilungen sind auf diesem Server nicht verfügbar.</string>
     <string name="hestia_alarm_channel_name">Alarmanlage</string>
     <string name="hestia_alarm_notification_text">Alarm: Aktivität zu Hause</string>
+    <string name="hestia_alarm_notification_check">Alarmaktivität. Öffne Vesta, um nachzusehen.</string>
 </resources>

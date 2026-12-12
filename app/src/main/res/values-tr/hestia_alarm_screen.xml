@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">Alarm bildirimleri bu sunucuda kullanılamıyor.</string>
     <string name="hestia_alarm_channel_name">Alarm</string>
     <string name="hestia_alarm_notification_text">Alarm: evde hareketlilik</string>
+    <string name="hestia_alarm_notification_check">Alarm etkinliği. Kontrol etmek için Vesta’yı açın.</string>
 </resources>

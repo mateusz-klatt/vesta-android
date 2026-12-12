@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">Ահազանգի ծանուցումները հասանելի չեն այս սերվերում։</string>
     <string name="hestia_alarm_channel_name">Ահազանգ</string>
     <string name="hestia_alarm_notification_text">Ազդանշան՝ ակտիվություն տանը</string>
+    <string name="hestia_alarm_notification_check">Ազդանշանի ակտիվություն։ Ստուգելու համար բացեք Vesta-ն։</string>
 </resources>

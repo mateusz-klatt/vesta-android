@@ -46,12 +46,12 @@ class HestiaAlarmNavigationTest {
 
     private lateinit var requestScope: CoroutineScope
     private val requests = mutableListOf<HestiaRequest>()
-    private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example"))
+    private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example.test"))
     private var permissions = """["alarm.view","alarm.control","system.manage_users"]"""
     private var ownBudget = """{"can_view":true,"can_use_receipts":false,"permissions":["budget.view"]}"""
     private lateinit var viewModel: HestiaConnectionViewModel
     private lateinit var push: AlarmPushCoordinator
-    private val pushStore = MemoryAlarmPushPreferences("0b7c2f7e-1d2a-4b4e-9c55-3a1f0e2d4c6b")
+    private val pushStore = MemoryAlarmPushPreferences()
     private var fcmDeletes = 0
     private var fcmDeleteFails = false
     private var capabilitiesStatus = 200
@@ -162,13 +162,22 @@ class HestiaAlarmNavigationTest {
         compose.runOnIdle {
             val post = requests.single { it.path == HestiaAlarmPushTokenPath }
             assertEquals("POST", post.method)
-            assertEquals(HestiaAlarmPushContract, post.contractVersion)
+            assertEquals(HestiaAlarmPushRegistrationContract, post.contractVersion)
             assertEquals(Session, post.bearerToken)
         }
         compose.onNodeWithText("Unpair device").performScrollTo().performClick()
         compose.onNode(hasText("Unpair device") and hasAnyAncestor(isDialog())).performClick()
         awaitRequest { requests.any { it.path == HestiaAlarmPushTokenPath && it.method == "DELETE" } }
         awaitRequest { fcmDeletes == 1 }
+        compose.runOnIdle {
+            val (post, delete) = requests.filter { it.path == HestiaAlarmPushTokenPath }
+            val registration = Json.parseToJsonElement(checkNotNull(post.body)) as JsonObject
+            val removal = Json.parseToJsonElement(checkNotNull(delete.body)) as JsonObject
+            assertEquals(HestiaAlarmPushRegistrationContract, delete.contractVersion)
+            assertEquals(setOf("device_install_id", "registration_id"), removal.keys)
+            assertEquals(registration["device_install_id"], removal["device_install_id"])
+            assertEquals(registration["registration_id"], removal["registration_id"])
+        }
     }
 
     @Test
@@ -233,7 +242,7 @@ class HestiaAlarmNavigationTest {
             check(sessions.save(HestiaSession(origin, Actor, Session)))
             check(sessions.beginSignOut(HestiaSignOutDestination.SignIn))
         }
-        pushStore.unregisterOwed = alarmAccountKey(origin, Actor)
+        pushStore.unregisterOwed = AlarmPushUnregister(alarmAccountKey(origin, Actor), newAlarmInstallId(), null)
         show(sessions = sessions)
         awaitRequest { viewModel.ui.value.page is HestiaConnectionPage.SigningOut && !viewModel.ui.value.isBusy }
         compose.runOnIdle { viewModel.retrySignOut() }

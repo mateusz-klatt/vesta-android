@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">Le notifiche dell’allarme non sono disponibili su questo server.</string>
     <string name="hestia_alarm_channel_name">Allarme</string>
     <string name="hestia_alarm_notification_text">Allarme: attività in casa</string>
+    <string name="hestia_alarm_notification_check">Attività dell’allarme. Apri Vesta per controllare.</string>
 </resources>

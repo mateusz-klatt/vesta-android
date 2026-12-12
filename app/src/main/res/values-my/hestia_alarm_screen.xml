@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">ဤဆာဗာတွင် အချက်ပေးသံ အသိပေးချက်များ မရနိုင်ပါ။</string>
     <string name="hestia_alarm_channel_name">အချက်ပေးစနစ်</string>
     <string name="hestia_alarm_notification_text">သတိပေးချက်- အိမ်တွင် လှုပ်ရှားမှု</string>
+    <string name="hestia_alarm_notification_check">သတိပေးစနစ်တွင် လှုပ်ရှားမှုရှိသည်။ စစ်ဆေးရန် Vesta ကို ဖွင့်ပါ။</string>
 </resources>

@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">このサーバではアラーム通知を利用できません。</string>
     <string name="hestia_alarm_channel_name">アラーム</string>
     <string name="hestia_alarm_notification_text">アラーム：自宅で動きがありました</string>
+    <string name="hestia_alarm_notification_check">アラームの動作がありました。Vesta を開いて確認してください。</string>
 </resources>

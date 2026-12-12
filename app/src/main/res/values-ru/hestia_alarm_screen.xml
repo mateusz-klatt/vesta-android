@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">Уведомления сигнализации недоступны на этом сервере.</string>
     <string name="hestia_alarm_channel_name">Сигнализация</string>
     <string name="hestia_alarm_notification_text">Сигнал: активность дома</string>
+    <string name="hestia_alarm_notification_check">Активность сигнализации. Откройте Vesta, чтобы проверить.</string>
 </resources>

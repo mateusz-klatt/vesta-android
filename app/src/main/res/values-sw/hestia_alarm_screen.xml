@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">Arifa za kengele hazipatikani kwenye seva hii.</string>
     <string name="hestia_alarm_channel_name">Kengele</string>
     <string name="hestia_alarm_notification_text">Kengele: shughuli nyumbani</string>
+    <string name="hestia_alarm_notification_check">Shughuli ya kengele. Fungua Vesta ili kuangalia.</string>
 </resources>

@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">Šajā serverī signalizācijas paziņojumi nav pieejami.</string>
     <string name="hestia_alarm_channel_name">Signalizācija</string>
     <string name="hestia_alarm_notification_text">Signāls: aktivitāte mājās</string>
+    <string name="hestia_alarm_notification_check">Trauksmes signāla aktivitāte. Atveriet Vesta, lai pārbaudītu.</string>
 </resources>

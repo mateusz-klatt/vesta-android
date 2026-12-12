@@ -47,4 +47,5 @@
     <string name="hestia_alarm_notifications_unavailable">Šiame serveryje signalizacijos pranešimai nepasiekiami.</string>
     <string name="hestia_alarm_channel_name">Signalizacija</string>
     <string name="hestia_alarm_notification_text">Signalas: veikla namuose</string>
+    <string name="hestia_alarm_notification_check">Signalizacijos aktyvumas. Atidarykite „Vesta“ ir patikrinkite.</string>
 </resources>

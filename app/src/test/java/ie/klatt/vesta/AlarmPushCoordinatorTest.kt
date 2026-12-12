@@ -14,7 +14,7 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AlarmPushCoordinatorTest {
-    private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example"))
+    private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example.test"))
     private val session = HestiaSession(origin, "fixture-manager", "fixture-session")
 
     private class Messaging(override val available: Boolean = true) : AlarmPushMessaging {
@@ -39,26 +39,34 @@ class AlarmPushCoordinatorTest {
 
     private class Registrar : AlarmPushRegistrar {
         val calls = mutableListOf<String>()
+        val posts = mutableListOf<Triple<String, String?, String>>()
+        val deletes = mutableListOf<Pair<String, String?>>()
+        var supportsRegistrationId = true
         var result = AlarmPushResult.Done
         var held: CompletableDeferred<AlarmPushResult>? = null
         var heldDelete: CompletableDeferred<AlarmPushResult>? = null
-        override suspend fun register(session: HestiaSession, installId: String, token: String): AlarmPushResult {
+        override suspend fun register(session: HestiaSession, installId: String, token: String, registrationId: String?): AlarmPushResult {
             calls += "POST $token ${session.bearerToken}"
+            posts += Triple(installId, registrationId, token)
+            if (registrationId != null && !supportsRegistrationId) return AlarmPushResult.RegistrationIdUnsupported
             return held?.await() ?: result
         }
-        override suspend fun unregister(session: HestiaSession, installId: String): AlarmPushResult {
+        override suspend fun unregister(session: HestiaSession, installId: String, registrationId: String?): AlarmPushResult {
             calls += "DELETE ${session.bearerToken}"
+            deletes += installId to registrationId
+            if (registrationId != null && !supportsRegistrationId) return AlarmPushResult.RegistrationIdUnsupported
             return heldDelete?.await() ?: AlarmPushResult.Done
         }
     }
 
     private inner class Fixture(scope: CoroutineScope, available: Boolean = true) {
-        val store = MemoryAlarmPushPreferences("0b7c2f7e-1d2a-4b4e-9c55-3a1f0e2d4c6b")
+        val store = MemoryAlarmPushPreferences()
         val messaging = Messaging(available)
         val registrar = Registrar()
         var permitted = true
         var scheduled = 0
-        val push = AlarmPushCoordinator(store, messaging, registrar, scope, { scheduled++ }) { permitted }
+        var time = 10_000L
+        val push = AlarmPushCoordinator(store, messaging, registrar, scope, { scheduled++ }, { time }) { permitted }
         val ui get() = push.ui.value
     }
 
@@ -136,6 +144,89 @@ class AlarmPushCoordinatorTest {
     }
 
     @Test
+    fun compatibilityIsRememberedAndReprobedAfterAnUpgradeAndDowngrade() = runTest {
+        val fixture = Fixture(backgroundScope)
+        val registrar = fixture.registrar
+        registrar.supportsRegistrationId = false
+        fixture.push.signIn(session, allowed = true, known = true)
+        fixture.push.setEnabled(true)
+        runCurrent()
+        val slot = checkNotNull(fixture.store.registration)
+        val first = Triple<String, String?, String>(slot.installId, slot.id, "fcm-1")
+        val legacy = first.copy(second = null)
+        assertEquals(listOf(first, legacy), registrar.posts)
+        assertTrue(fixture.store.legacyProtocol)
+        fixture.push.refresh()
+        runCurrent()
+        assertEquals(2, registrar.posts.size)
+
+        registrar.supportsRegistrationId = true
+        fixture.time += AlarmPushProbeMillis
+        fixture.push.refresh()
+        runCurrent()
+        assertEquals(listOf(first, legacy, first), registrar.posts)
+        assertFalse(fixture.store.legacyProtocol)
+
+        registrar.supportsRegistrationId = false
+        fixture.time += AlarmPushProbeMillis
+        fixture.push.refresh()
+        runCurrent()
+        assertEquals(listOf(first, legacy, first, first, legacy), registrar.posts)
+        assertTrue(fixture.store.legacyProtocol)
+        assertNull(fixture.ui.notice)
+
+        fixture.messaging.token = "fcm-2"
+        fixture.push.onNewToken()
+        runCurrent()
+        assertEquals(legacy.copy(third = "fcm-2"), registrar.posts.last())
+        assertEquals(6, registrar.posts.size)
+    }
+
+    @Test
+    fun evenLateWritesFromAFormerLegacySlotSpareTheNewRegistration() = runTest {
+        val store = MemoryAlarmPushPreferences()
+        val messaging = Messaging()
+        val server = mutableMapOf<String, Pair<String?, String>>()
+        val pending = mutableListOf<() -> Unit>()
+        val api = object : AlarmPushRegistrar {
+            override suspend fun register(session: HestiaSession, installId: String, token: String, registrationId: String?): AlarmPushResult {
+                if (token == "fcm-1") {
+                    if (registrationId != null) return AlarmPushResult.RegistrationIdUnsupported
+                    pending += { server[installId] = registrationId to token }
+                    return AlarmPushResult.Retry
+                }
+                server[installId] = registrationId to token
+                return AlarmPushResult.Done
+            }
+
+            override suspend fun unregister(session: HestiaSession, installId: String, registrationId: String?): AlarmPushResult {
+                assertNull(registrationId)
+                pending += { server.remove(installId) }
+                return AlarmPushResult.Retry
+            }
+        }
+        val push = AlarmPushCoordinator(store, messaging, api, backgroundScope) { true }
+        push.signIn(session, allowed = true, known = true)
+        push.setEnabled(true)
+        runCurrent()
+        val old = checkNotNull(store.registration)
+        push.stop(session)
+        push.setEnabled(true)
+        runCurrent()
+
+        val current = checkNotNull(store.registration)
+        assertTrue(old.id != current.id && old.installId != current.installId)
+        assertEquals(1, messaging.deletes)
+        assertEquals(2, pending.size)
+        for (write in pending) {
+            write()
+            assertEquals(current.id to "fcm-after-1", server[current.installId])
+        }
+        assertEquals(setOf(current.installId), server.keys)
+        assertEquals(old.installId, store.unregisterOwed?.installId)
+    }
+
+    @Test
     fun aDeniedPermissionSendsNothing() = runTest {
         val fixture = Fixture(backgroundScope)
         fixture.permitted = false
@@ -190,6 +281,8 @@ class AlarmPushCoordinatorTest {
         fixture.push.setEnabled(false)
         runCurrent()
         assertEquals("DELETE fixture-session", fixture.registrar.calls.last())
+        val posted = fixture.registrar.posts.single()
+        assertEquals(listOf(posted.first to posted.second), fixture.registrar.deletes)
         assertEquals(1, fixture.messaging.deletes)
         assertFalse(fixture.store.enabled)
         assertNull(fixture.store.registeredFingerprint)
@@ -197,6 +290,22 @@ class AlarmPushCoordinatorTest {
         fixture.push.onNewToken()
         runCurrent()
         assertEquals(2, fixture.registrar.calls.size)
+    }
+
+    @Test
+    fun anExactDeleteRetriesWithTheLegacyBodyIfTheServerWasDowngraded() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.push.signIn(session, allowed = true, known = true)
+        fixture.push.setEnabled(true)
+        runCurrent()
+        val slot = checkNotNull(fixture.store.registration)
+
+        fixture.registrar.supportsRegistrationId = false
+        fixture.push.stop(session)
+        runCurrent()
+        assertEquals(listOf(slot.installId to slot.id, slot.installId to null), fixture.registrar.deletes)
+        assertEquals(1, fixture.messaging.deletes)
+        assertNull(fixture.store.unregisterOwed)
     }
 
     @Test
@@ -242,7 +351,7 @@ class AlarmPushCoordinatorTest {
     fun anOwedDeleteDoesNotWaitForASlowTokenDeletionButARegistrationWaitsForBoth() = runTest {
         val fixture = Fixture(backgroundScope)
         fixture.store.invalidationPending = true
-        fixture.store.unregisterOwed = alarmAccountKey(origin, "fixture-manager")
+        fixture.store.unregisterOwed = AlarmPushUnregister(alarmAccountKey(origin, "fixture-manager"), newAlarmInstallId(), null)
         val heldToken = CompletableDeferred<Unit>()
         fixture.messaging.heldDelete = heldToken
         val heldDelete = CompletableDeferred<AlarmPushResult>()
@@ -273,7 +382,7 @@ class AlarmPushCoordinatorTest {
     @Test
     fun anOwedDeleteKeepsItsPlaceBetweenRegistrations() = runTest {
         val fixture = Fixture(backgroundScope)
-        fixture.store.unregisterOwed = alarmAccountKey(origin, "fixture-manager")
+        fixture.store.unregisterOwed = AlarmPushUnregister(alarmAccountKey(origin, "fixture-manager"), newAlarmInstallId(), null)
         val heldPost = CompletableDeferred<AlarmPushResult>()
         fixture.registrar.held = heldPost
         fixture.push.signIn(session, allowed = true, known = true)
