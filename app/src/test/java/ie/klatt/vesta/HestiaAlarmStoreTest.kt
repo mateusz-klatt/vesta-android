@@ -22,9 +22,13 @@ class HestiaAlarmStoreTest {
     private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example.test"))
     private val session = HestiaSession(origin, "fixture-manager", "fixture-session")
 
-    private inner class Fixture(scope: CoroutineScope, var canControl: Boolean = true) {
+    private inner class Fixture(
+        scope: CoroutineScope,
+        var canControl: Boolean = true,
+        private val canManageUsers: Boolean = true,
+    ) {
         val sent = mutableListOf<HestiaRequest>()
-        var access: HestiaAlarmAccess? = HestiaAlarmAccess(session, canControl, canManageUsers = true)
+        var access: HestiaAlarmAccess? = HestiaAlarmAccess(session, canControl, canManageUsers)
         var denied = 0
         val expired = mutableListOf<HestiaSession>()
         val held = mutableMapOf<String, CompletableDeferred<HestiaResponse>>()
@@ -73,7 +77,7 @@ class HestiaAlarmStoreTest {
         }
 
         fun confirmAccess() {
-            access = HestiaAlarmAccess(session, canControl, canManageUsers = true)
+            access = HestiaAlarmAccess(session, canControl, canManageUsers)
             store.bind()
         }
     }
@@ -623,6 +627,87 @@ class HestiaAlarmStoreTest {
     }
 
     @Test
+    fun aMemberCanRecoverFromAFailedReloadAfterAccessWasConfirmed() = runTest {
+        val fixture = Fixture(backgroundScope, canManageUsers = false)
+        fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(403) }
+        fixture.store.open()
+        runCurrent()
+        assertEquals(Hidden, fixture.ui)
+        assertEquals(1, fixture.denied)
+
+        fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(503) }
+        fixture.confirmAccess()
+        runCurrent()
+        assertEquals(HestiaAlarmFailure.Load, fixture.ui.failure)
+        assertNull(fixture.ui.status)
+
+        fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(200, Status) }
+        fixture.store.refreshLive()
+        runCurrent()
+        assertEquals(AlarmMode.Auto, fixture.ui.status?.mode)
+        assertTrue(fixture.ui.canControl)
+        assertFalse(fixture.ui.canManageDevices)
+        assertNull(fixture.ui.failure)
+        assertEquals(1, fixture.denied)
+    }
+
+    @Test
+    fun aMemberStopsRefreshingAfterTheReloadIsRefusedAgain() = runTest {
+        val fixture = Fixture(backgroundScope, canManageUsers = false)
+        fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(403) }
+        fixture.store.open()
+        runCurrent()
+        fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(503) }
+        fixture.confirmAccess()
+        runCurrent()
+        assertEquals(HestiaAlarmFailure.Load, fixture.ui.failure)
+
+        fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(403) }
+        fixture.store.refreshLive()
+        runCurrent()
+        assertEquals(Hidden, fixture.ui)
+        repeat(3) {
+            fixture.store.refreshLive()
+            runCurrent()
+        }
+        assertEquals(3, fixture.count(HestiaAlarmStatusPath))
+        assertEquals(1, fixture.denied)
+    }
+
+    @Test
+    fun theOpenDeviceListReloadsWhenControlReturnsAfterViewing() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.replies[HestiaAlarmDevicesPath] = { HestiaResponse(200, Devices) }
+        fixture.store.open()
+        runCurrent()
+        fixture.store.devices.open()
+        runCurrent()
+        assertEquals(listOf("d1"), fixture.store.devices.ui.value?.devices?.map { it.id })
+
+        fixture.replies[HestiaAlarmEventsPath] = { HestiaResponse(403) }
+        fixture.store.refreshLive()
+        runCurrent()
+        assertEquals(HestiaAlarmDevicesFailure.Forbidden, fixture.store.devices.ui.value?.failure)
+
+        fixture.replies[HestiaAlarmEventsPath] = { HestiaResponse(200, Events) }
+        fixture.canControl = false
+        fixture.confirmAccess()
+        runCurrent()
+        assertEquals(AlarmMode.Auto, fixture.ui.status?.mode)
+        assertNull(fixture.store.devices.ui.value?.devices)
+        assertEquals(1, fixture.count(HestiaAlarmDevicesPath))
+
+        fixture.canControl = true
+        fixture.confirmAccess()
+        runCurrent()
+        fixture.store.bind()
+        runCurrent()
+        assertEquals(listOf("d1"), fixture.store.devices.ui.value?.devices?.map { it.id })
+        assertNull(fixture.store.devices.ui.value?.failure)
+        assertEquals(2, fixture.count(HestiaAlarmDevicesPath))
+    }
+
+    @Test
     fun reopeningTheScreenDoesNotClearARefusal() = runTest {
         val fixture = Fixture(backgroundScope)
         fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(403) }
@@ -948,6 +1033,35 @@ class HestiaAlarmStoreTest {
         runCurrent()
         assertTrue(watcher.isCompleted)
         assertEquals(3, fixture.count(HestiaAlarmStatusPath))
+    }
+
+    @Test
+    fun pollingReadsImmediatelyOnReturnButLeavesTheFirstReadToOpen() = runTest {
+        for (canManageUsers in listOf(false, true)) {
+            val fixture = Fixture(backgroundScope, canManageUsers = canManageUsers)
+            fixture.store.open()
+            val first = launch { fixture.store.watch(canReadEvents = false) }
+            runCurrent()
+            assertEquals(1, fixture.count(HestiaAlarmStatusPath))
+            advanceTimeBy(30_001)
+            runCurrent()
+            assertEquals(2, fixture.count(HestiaAlarmStatusPath))
+            first.cancel()
+
+            fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(200, Status.replace("auto", "armed")) }
+            val resumed = launch { fixture.store.watch(canReadEvents = false) }
+            runCurrent()
+            assertEquals(3, fixture.count(HestiaAlarmStatusPath))
+            assertEquals(AlarmMode.Armed, fixture.ui.status?.mode)
+            resumed.cancel()
+
+            fixture.store.close()
+            fixture.store.open()
+            val reopened = launch { fixture.store.watch(canReadEvents = false) }
+            runCurrent()
+            assertEquals(4, fixture.count(HestiaAlarmStatusPath))
+            reopened.cancel()
+        }
     }
 
     @Test

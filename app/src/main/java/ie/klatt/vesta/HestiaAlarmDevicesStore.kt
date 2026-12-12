@@ -62,6 +62,7 @@ internal class HestiaAlarmDevicesStore(
 
     private var loadRevision = 0L
     private var session: HestiaSession? = null
+    private var reloadAfterAccessReturns = false
     /** The removal in flight. It belongs to its login rather than to the screen, so reopening does not allow a second. */
     private var removal: Removal? = null
 
@@ -76,12 +77,13 @@ internal class HestiaAlarmDevicesStore(
     /** The screen closed or the session changed: nothing loads or changes any more. */
     fun close() {
         session = null
+        reloadAfterAccessReturns = false
         state.value = null
     }
 
     /** Applies a published capability change. */
     fun bind() {
-        stillAllowed()
+        if (reloadAfterAccessReturns) refresh() else stillAllowed()
     }
 
     /** A pull, or Try again. */
@@ -147,6 +149,7 @@ internal class HestiaAlarmDevicesStore(
     private fun reload() {
         val current = state.value ?: return
         val held = session ?: return
+        reloadAfterAccessReturns = false
         val revision = ++loadRevision
         state.value = current.copy(isLoading = true)
         scope.launch {
@@ -206,6 +209,7 @@ internal class HestiaAlarmDevicesStore(
             return false
         }
         if (access.canControl) return true
+        reloadAfterAccessReturns = true
         forbid()
         return false
     }

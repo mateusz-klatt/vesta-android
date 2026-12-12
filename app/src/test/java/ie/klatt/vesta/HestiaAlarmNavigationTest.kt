@@ -1,18 +1,22 @@
 package ie.klatt.vesta
 
+import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.Lifecycle
 import java.time.Duration
 import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
@@ -42,7 +46,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [37], qualifiers = "en-rUS-w480dp-h2000dp")
 class HestiaAlarmNavigationTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     @get:Rule val files = TemporaryFolder()
 
     private lateinit var requestScope: CoroutineScope
@@ -62,6 +66,7 @@ class HestiaAlarmNavigationTest {
     private var heldDelete: CompletableDeferred<Unit>? = null
     private var alarmStatusCode = 200
     private var alarmModeCode = 200
+    private var pushTokenCode = 200
     private var alarmStreams = 0
     private var stoppedAlarmStreams = 0
     private val devicesReplies = ArrayDeque<HestiaResponse>()
@@ -187,15 +192,7 @@ class HestiaAlarmNavigationTest {
 
     @Test
     fun aMemberRefusedByAnOlderServerSeesTheRefusalWithoutRepeatedReads() {
-        role = "viewer"
-        permissions = """["alarm.view","alarm.control"]"""
-        alarmStatusCode = 403
-        showHome()
-        awaitAction("Alarm")
-        val checks = capabilityChecks()
-        compose.onNodeWithContentDescription("Alarm").performClick()
-        awaitRequest { capabilityChecks() > checks && !isChecking() }
-        compose.onNodeWithText(NoPermission).assertIsDisplayed()
+        openRefusedMemberAlarm()
         compose.onNodeWithText("Mode").assertDoesNotExist()
         compose.onNodeWithText("Presence devices").assertDoesNotExist()
         val reads = requests.count { it.path == HestiaAlarmStatusPath }
@@ -206,6 +203,55 @@ class HestiaAlarmNavigationTest {
             assertEquals(reads, requests.count { it.path == HestiaAlarmStatusPath })
             assertEquals(setOf(HestiaAlarmStatusPath), alarmPaths())
             assertEquals(0, alarmStreams)
+        }
+    }
+
+    @Test
+    fun aRefusedMemberCanTryAgain() {
+        openRefusedMemberAlarm()
+        alarmStatusCode = 200
+        compose.onNodeWithText("Try again").performClick()
+        awaitText("The alarm is not armed")
+        compose.onNodeWithText(NoPermission).assertDoesNotExist()
+    }
+
+    @Test
+    fun aRefusedMemberCanRecoverOnForeground() {
+        openRefusedMemberAlarm()
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        alarmStatusCode = 200
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        awaitRequest { viewModel.alarm.ui.value?.status != null }
+        compose.onNodeWithText("The alarm is not armed").assertIsDisplayed()
+        compose.onNodeWithText(NoPermission).assertDoesNotExist()
+    }
+
+    @Test
+    fun refusedMemberNotificationsCanBeTurnedOnLater() {
+        role = "viewer"
+        permissions = """["alarm.view"]"""
+        pushTokenCode = 403
+        showHome()
+        awaitAction("Settings")
+        compose.onNodeWithContentDescription("Settings").performClick()
+        awaitText("Alarm notifications")
+        val toggle = compose.onNodeWithText("Alarm notifications").performScrollTo()
+        toggle.assertIsOff().performClick()
+        awaitText("Alarm notifications aren’t available on this server.")
+        awaitRequest { fcmDeletes == 1 }
+        toggle.assertIsOff()
+        compose.runOnIdle {
+            assertFalse(pushStore.enabled)
+            assertEquals(listOf("POST"), requests.filter { it.path == HestiaAlarmPushTokenPath }.map { it.method })
+            viewModel.onAppForeground()
+        }
+        pushTokenCode = 200
+        toggle.performClick()
+        awaitRequest { pushStore.registeredFingerprint != null }
+        toggle.assertIsOn()
+        compose.onNodeWithText("Alarm notifications aren’t available on this server.").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(listOf("POST", "POST"), requests.filter { it.path == HestiaAlarmPushTokenPath }.map { it.method })
         }
     }
 
@@ -544,6 +590,7 @@ class HestiaAlarmNavigationTest {
 
     @Test
     fun losingUserManagementClosesOnlyTheDeviceListAndKeepsNotifications() {
+        permissions = """["alarm.view","alarm.control","system.manage_users"]"""
         devicesReplies += HestiaResponse(200, """{"devices":[$Tablet]}""")
         showHome()
         enableAlarmNotifications()
@@ -553,9 +600,11 @@ class HestiaAlarmNavigationTest {
         compose.onNodeWithText("Remove").performClick()
         awaitText("Remove this device?")
 
-        permissions = """["ioc.view","alarm.view","alarm.control"]"""
-        compose.runOnIdle { checkNotNull(viewModel.devicePairing).refresh() }
-        awaitRequest { !isChecking() }
+        permissions = """["alarm.view","alarm.control"]"""
+        val checks = capabilityChecks()
+        compose.mainClock.advanceTimeBy(31_000)
+        awaitRequest { viewModel.alarm.devices.ui.value == null }
+        assertEquals(checks + 1, capabilityChecks())
         awaitText("The alarm is not armed")
         compose.onNodeWithText("Presence devices").assertDoesNotExist()
         compose.onNodeWithText("Remove this device?").assertDoesNotExist()
@@ -570,6 +619,10 @@ class HestiaAlarmNavigationTest {
             assertEquals(1, requests.count { it.path == HestiaAlarmDevicesPath })
             assertFalse(requests.any { it.path == HestiaAlarmDevicesUnenrollPath })
         }
+        val reads = requests.count { it.path == HestiaAlarmStatusPath }
+        compose.mainClock.advanceTimeBy(31_000)
+        awaitRequest { requests.count { it.path == HestiaAlarmStatusPath } > reads }
+        assertEquals(checks + 1, capabilityChecks())
     }
 
     @Test
@@ -657,6 +710,17 @@ class HestiaAlarmNavigationTest {
     private fun openAlarm() {
         showHome()
         openAlarmScreen()
+    }
+
+    private fun openRefusedMemberAlarm() {
+        role = "viewer"
+        permissions = """["alarm.view","alarm.control"]"""
+        alarmStatusCode = 403
+        showHome()
+        awaitAction("Alarm")
+        compose.onNodeWithContentDescription("Alarm").performClick()
+        awaitRequest { requests.count { it.path == HestiaAlarmStatusPath } == 2 && !isChecking() }
+        compose.onNodeWithText(NoPermission).assertIsDisplayed()
     }
 
     private fun openAlarmScreen() {
@@ -857,7 +921,7 @@ class HestiaAlarmNavigationTest {
             HestiaAlarmDevicesUnenrollPath -> HestiaResponse(
                 200, """{"ok":true,"device_id":"view-slot","username":"$Actor","effective_armed":true}""",
             )
-            HestiaAlarmPushTokenPath -> HestiaResponse(200, """{"ok":true}""")
+            HestiaAlarmPushTokenPath -> HestiaResponse(pushTokenCode, """{"ok":true}""")
             "/api/logout" -> HestiaResponse(200, """{"ok":true}""")
             else -> error("Unexpected route ${request.path}")
         }

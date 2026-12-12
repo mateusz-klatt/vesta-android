@@ -21,7 +21,7 @@ internal data class HestiaAlarmAccess(
     val canManageDevices: Boolean get() = canControl && canManageUsers
 }
 
-/** The capability checks that follow a 403. */
+/** Capability checks for the open alarm. */
 internal interface HestiaAlarmChecks {
     /** hestia refused an alarm request: only a check sent after this confirms the access again. */
     fun onAlarmRefused()
@@ -102,6 +102,7 @@ internal class HestiaAlarmStore(
     val ui = state.asStateFlow()
 
     private var generation = 0L
+    private var watchedGeneration: Long? = null
     private var loadRevision = 0L
     private var session: HestiaSession? = null
     private var load: Job? = null
@@ -191,9 +192,17 @@ internal class HestiaAlarmStore(
         if (!stillAllowed()) return
         when {
             current.isLoading || current.isLoadingMore -> refreshAgain = true
-            // Older hestia advertises alarm.view to members even though it refuses their alarm reads.
-            hidden -> if (currentAccess()?.canManageUsers == true) resume()
-            else -> reload()
+            hidden -> {
+                val access = currentAccess() ?: return
+                if (access.canManageUsers) {
+                    resume()
+                } else if (!access.isRefused) {
+                    // A confirmed grant lets live updates recover from a failed reload.
+                    retried = true
+                    reload(reset = true)
+                }
+            }
+            else -> reload(recheckDeviceAccess = true)
         }
     }
 
@@ -369,6 +378,9 @@ internal class HestiaAlarmStore(
     suspend fun watch(canReadEvents: Boolean = true) {
         val held = session ?: return
         val ticket = generation
+        // The first watch already has the read from open().
+        if (!canReadEvents && watchedGeneration == ticket) refreshLive()
+        watchedGeneration = ticket
         var wait = InitialRetryMillis
         while (ticket == generation) {
             if (!canReadEvents) {
@@ -401,7 +413,7 @@ internal class HestiaAlarmStore(
      * Reads the status and the events from page one until they cover the rows loaded now, or page one alone for a
      * [reset]. The list and cursor change in one step; if any read fails, the old ones stay.
      */
-    private fun reload(reset: Boolean = false) {
+    private fun reload(reset: Boolean = false, recheckDeviceAccess: Boolean = false) {
         val current = state.value ?: return
         if (hidden && currentAccess()?.isRefused != false) return
         val ticket = generation
@@ -444,7 +456,12 @@ internal class HestiaAlarmStore(
                                 it == HestiaAlarmFailure.RateLimited || it == HestiaAlarmFailure.Forbidden
                         },
                     )
-                    if (recovered) devices.refresh()
+                    if (recovered) {
+                        devices.bind()
+                    } else if (recheckDeviceAccess && devices.ui.value != null) {
+                        // A successful alarm read does not confirm access to the device list.
+                        checks?.recheckAlarm()
+                    }
                 }
             }
             // A waiting Load more goes before the next live reload.
