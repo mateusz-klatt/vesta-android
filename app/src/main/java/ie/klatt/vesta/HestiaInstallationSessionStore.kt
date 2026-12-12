@@ -107,6 +107,44 @@ internal class HestiaInstallationSessionStore(
             signOutDestination()?.let { HestiaInstallationSessionRead.PendingSignOut(it) } ?: readRecord()
         }
 
+    suspend fun inspectLegacy(): HestiaLegacySessionInspection = withContext(Dispatchers.IO) {
+        synchronized(RecordLock) {
+            val (session, saved) = inspectSession()
+            HestiaLegacySessionInspection(session, inspectMarker(signOut, saved), inspectMarker(legacySignOut, saved))
+        }
+    }
+
+    private fun inspectSession(): Pair<HestiaLegacyLogin.Session, HestiaSession?> =
+        withoutStorageErrors(HestiaLegacyLogin.Session.Unavailable to null) {
+            val envelope = readEnvelope() ?: return@withoutStorageErrors HestiaLegacyLogin.Session.Missing to null
+            val digest = MessageDigest.getInstance("SHA-256").digest(envelope).toHexDigest()
+            when (val stored = withoutStorageErrors(null) { openRecord(envelope) }) {
+                is StoredRecord.Valid -> HestiaLegacyLogin.Session.Saved(
+                    alarmAccountKey(stored.session.origin, stored.session.user), digest, stored.session.loginId,
+                ) to stored.session
+                is StoredRecord.Invalid ->
+                    (if (stored.read == HestiaInstallationSessionRead.Missing) HestiaLegacyLogin.Session.Missing
+                    else HestiaLegacyLogin.Session.Corrupt) to null
+                null -> HestiaLegacyLogin.Session.Locked(digest) to null
+            }
+        }
+
+    private fun inspectMarker(
+        file: File?,
+        saved: HestiaSession?,
+    ): HestiaLegacyRead<HestiaLegacySignOut> = inspectLegacyRecord {
+        if (file == null) return@inspectLegacyRecord HestiaLegacyRead.Missing
+        val bytes = readMarkerBytes(file)
+        if (!bytes.isSignOutMarker()) return@inspectLegacyRecord HestiaLegacyRead.Corrupt
+        val destination = if (bytes.first().toInt() == ChangeServerFlag) {
+            HestiaSignOutDestination.Address
+        } else {
+            HestiaSignOutDestination.SignIn
+        }
+        val target = bytes.takeIf { it.size != 1 }?.copyOfRange(1, bytes.size)?.toHexDigest()
+        HestiaLegacyRead.Found(HestiaLegacySignOut(destination, target, saved?.let { bytes.matches(it) }))
+    }
+
     /** Test hook: runs at the start of every storage operation, under the record lock. */
     @VisibleForTesting internal var beforeOperation: () -> Unit = {}
 
@@ -665,13 +703,17 @@ internal class HestiaInstallationSessionStore(
         is StoredRecord.Invalid -> stored.read
     }
 
-    private fun readStoredRecord(): StoredRecord {
+    private fun readStoredRecord(): StoredRecord = openRecord(readEnvelope())
+
+    private fun readEnvelope(): ByteArray? = try {
+        Files.newInputStream(file.toPath()).use { it.readNBytes(MaxEnvelopeBytes + 1) }
+    } catch (_: NoSuchFileException) {
+        null
+    }
+
+    private fun openRecord(envelope: ByteArray?): StoredRecord {
+        if (envelope == null) return StoredRecord.Invalid(HestiaInstallationSessionRead.Missing)
         val corrupt = StoredRecord.Invalid(HestiaInstallationSessionRead.Corrupt)
-        val envelope = try {
-            Files.newInputStream(file.toPath()).use { it.readNBytes(MaxEnvelopeBytes + 1) }
-        } catch (_: NoSuchFileException) {
-            return StoredRecord.Invalid(HestiaInstallationSessionRead.Missing)
-        }
         if (envelope.size !in (HeaderBytes + TagBytes)..MaxEnvelopeBytes || envelope[0] != FormatVersion) {
             return corrupt
         }
@@ -711,25 +753,29 @@ internal class HestiaInstallationSessionStore(
     private suspend fun <T> storageOperation(unavailable: T, operation: (() -> Unit) -> T): T =
         withContext(Dispatchers.IO) {
             val context = currentCoroutineContext()
-            try {
+            withoutStorageErrors(unavailable) {
                 synchronized(RecordLock) {
                     context.ensureActive()
                     beforeOperation()
                     migrateLegacySignOut()
                     operation(context::ensureActive)
                 }
-            } catch (_: IOException) {
-                unavailable
-            } catch (_: GeneralSecurityException) {
-                unavailable
-            } catch (_: AndroidKeyStoreException) {
-                unavailable
-            } catch (_: ProviderException) {
-                unavailable
-            } catch (_: SecurityException) {
-                unavailable
             }
         }
+
+    private fun <T> withoutStorageErrors(unavailable: T, operation: () -> T): T = try {
+        operation()
+    } catch (_: IOException) {
+        unavailable
+    } catch (_: GeneralSecurityException) {
+        unavailable
+    } catch (_: AndroidKeyStoreException) {
+        unavailable
+    } catch (_: ProviderException) {
+        unavailable
+    } catch (_: SecurityException) {
+        unavailable
+    }
 
     companion object {
         private const val FormatVersion: Byte = 1
@@ -849,21 +895,24 @@ private fun HestiaSession.encodeRecord(writeId: String): JsonObject = buildJsonO
     put("actor", user)
     put("token", bearerToken)
     put("write", writeId)
+    loginId?.let { put("login_id", it) }
 }
 
 /** Returns the session and the id of the write that stored it; records from before write ids have none. */
 private fun JsonObject.toInstallationSession(): Pair<HestiaSession, String?>? {
-    if (keys != setOf("origin", "actor", "token") && keys != setOf("origin", "actor", "token", "write")) return null
+    if (keys.any { it !in SessionFields }) return null
     // The write id names a marker file, so it is limited to the characters of a UUID.
     val writeId = if ("write" in keys) recordString("write")?.takeIf(WriteIdPattern::matches) ?: return null else null
     val address = recordString("origin") ?: return null
     val origin = HestiaOrigin.parse(address)?.takeIf { it.address == address } ?: return null
     val actor = recordString("actor") ?: return null
     val token = recordString("token") ?: return null
-    return HestiaSession(origin, actor, token).takeIf { it.canPersist() }?.let { it to writeId }
+    val loginId = if ("login_id" in keys) recordString("login_id") ?: return null else null
+    return HestiaSession(origin, actor, token, loginId).takeIf { it.canPersist() }?.let { it to writeId }
 }
 
 private fun JsonObject.recordString(field: String): String? =
     (this[field] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
 private val WriteIdPattern = Regex("[A-Za-z0-9-]{1,64}")
+private val SessionFields = setOf("origin", "actor", "token", "write", "login_id")

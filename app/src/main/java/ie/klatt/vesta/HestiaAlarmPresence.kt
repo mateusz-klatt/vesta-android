@@ -99,6 +99,7 @@ internal data class AlarmEnrollment(
      * refusal sets it, and a refusal clears it.
      */
     val enrollAsked: Boolean = false,
+    val loginId: String? = null,
 )
 
 /**
@@ -831,6 +832,7 @@ internal class AlarmPresenceCoordinator(
                 homeId = before.home?.let { UUID.randomUUID().toString() },
                 account = before.account,
                 fenceBoot = before.home?.let { bootCount() },
+                loginId = before.loginId,
             )
         } else {
             AlarmEnrollment()

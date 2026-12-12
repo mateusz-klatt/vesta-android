@@ -41,6 +41,7 @@ internal interface AlarmPushPreferences {
     fun turnOff(invalidate: Boolean)
     /** A one-way key of the (origin, actor) the intent belongs to. */
     var account: String?
+    var loginId: String?
     var registeredFingerprint: String?
     /** hestia may still hold a token this phone gave up: FCM must delete it before any token is registered again. */
     var invalidationPending: Boolean
@@ -62,6 +63,7 @@ internal class MemoryAlarmPushPreferences(override val installId: String = newAl
         if (invalidate) invalidationPending = true
     }
     override var account: String? = null
+    override var loginId: String? = null
     override var registeredFingerprint: String? = null
     override var invalidationPending = false
     override var unregisterOwed: String? = null
