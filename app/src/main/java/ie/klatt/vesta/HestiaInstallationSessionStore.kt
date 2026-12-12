@@ -124,7 +124,7 @@ internal class HestiaInstallationSessionStore(
                 ) to stored.session
                 is StoredRecord.Invalid ->
                     (if (stored.read == HestiaInstallationSessionRead.Missing) HestiaLegacyLogin.Session.Missing
-                    else HestiaLegacyLogin.Session.Corrupt) to null
+                    else HestiaLegacyLogin.Session.Corrupt(digest)) to null
                 null -> HestiaLegacyLogin.Session.Locked(digest) to null
             }
         }

@@ -63,7 +63,7 @@ internal sealed interface HestiaLegacyProof {
     /** There was no saved login, and some record could not be read yet. All of them together may name one account. */
     data object Records : HestiaLegacyProof
 
-    /** The records name several accounts, or none. */
+    /** The evidence is permanently damaged or cannot name a single account. */
     data object Nothing : HestiaLegacyProof
 }
 
@@ -96,7 +96,7 @@ internal data class HestiaLegacyLogin(
     sealed interface Session {
         /** There is none, for example as a 401 removed it. The rest then carries on for its account. */
         data object Missing : Session
-        data object Corrupt : Session
+        data class Corrupt(val digest: String) : Session
         data object Unavailable : Session
         /** The envelope is readable, but the session cannot be opened yet. */
         data class Locked(val digest: String) : Session
@@ -168,46 +168,42 @@ internal class HestiaActiveLoginStore(
         if (legacy.signOutUnresolved || !legacy.signOutPending && legacy.session == HestiaLegacyLogin.Session.Unavailable) {
             return Unreadable
         }
-        val first = HestiaActiveLoginState(legacy.owner(), newId())
+        val first = HestiaActiveLoginState(legacy.owner(newId()), newId())
         // Not recorded: nothing acts, and the next read migrates again. Should the record be lost before the first
         // change, migrating again comes to the same answer, so [recorded] is not needed yet.
         if (stage(first) && commit(first)) first else Unreadable
     }
 
-    private fun HestiaLegacyLogin.owner(): HestiaActiveLogin = when {
+    private fun HestiaLegacyLogin.owner(id: String): HestiaActiveLogin = when {
         signOutPending -> HestiaActiveLogin.None
         session is HestiaLegacyLogin.Session.Saved ->
-            HestiaActiveLogin.Owner(newId(), session.account, adoptsLegacy)
+            HestiaActiveLogin.Owner(id, session.account, adoptsLegacy)
         session is HestiaLegacyLogin.Session.Locked ->
-            HestiaActiveLogin.Unverified(newId(), HestiaLegacyProof.SavedLogin(session.digest))
-        session == HestiaLegacyLogin.Session.Corrupt ->
-            HestiaActiveLogin.Unverified(newId(), HestiaLegacyProof.Nothing)
+            HestiaActiveLogin.Unverified(id, HestiaLegacyProof.SavedLogin(session.digest))
+        session is HestiaLegacyLogin.Session.Corrupt ->
+            HestiaActiveLogin.Unverified(id, HestiaLegacyProof.Nothing)
         !records -> HestiaActiveLogin.None
-        else -> ownerNamedBy(newId(), accounts)
-    }
-
-    /** The one account that the records name goes on after a 401, as before. [owns] still looks at each of them. */
-    private fun ownerNamedBy(id: String, accounts: Set<String>?): HestiaActiveLogin = when {
         accounts == null -> HestiaActiveLogin.Unverified(id, HestiaLegacyProof.Records)
         accounts.size == 1 -> HestiaActiveLogin.Owner(id, accounts.single(), adoptsLegacy = true)
         else -> HestiaActiveLogin.Unverified(id, HestiaLegacyProof.Nothing)
     }
 
-    /** Every record from before login ids could be read by now, and together they name [accounts]. */
-    fun resolveLegacy(expected: HestiaActiveLoginState, accounts: Set<String>): HestiaActiveLoginChange {
-        val unverified = expected.login as? HestiaActiveLogin.Unverified
-        if (unverified?.proof != HestiaLegacyProof.Records) return HestiaActiveLoginChange.Superseded
-        return replace(expected, ownerNamedBy(unverified.id, accounts))
-    }
-
-    /**
-     * The saved login whose sealed record has the digest [savedLogin] was opened, and is [account]'s. If it is the one
-     * that was there at the update, it goes on with its own records. No server needs to confirm it.
-     */
-    fun verifyLegacy(expected: HestiaActiveLoginState, savedLogin: String, account: String): HestiaActiveLoginChange {
-        val unverified = expected.login as? HestiaActiveLogin.Unverified
-        if (unverified?.proof != HestiaLegacyProof.SavedLogin(savedLogin)) return HestiaActiveLoginChange.Superseded
-        return replace(expected, HestiaActiveLogin.Owner(unverified.id, account, adoptsLegacy = true))
+    /** Resolves a pending proof with a fresh inspection of the legacy records. */
+    fun resolveLegacy(expected: HestiaActiveLoginState, legacy: HestiaLegacyLogin): HestiaActiveLoginChange {
+        val unverified = expected.login as? HestiaActiveLogin.Unverified ?: return HestiaActiveLoginChange.Superseded
+        if (legacy.tagged || legacy.signOutUnresolved) return HestiaActiveLoginChange.Superseded
+        val matches = when (val proof = unverified.proof) {
+            HestiaLegacyProof.Records -> legacy.session == HestiaLegacyLogin.Session.Missing
+            is HestiaLegacyProof.SavedLogin -> proof.digest == when (val session = legacy.session) {
+                is HestiaLegacyLogin.Session.Saved -> session.digest
+                is HestiaLegacyLogin.Session.Corrupt -> session.digest
+                else -> null
+            }
+            HestiaLegacyProof.Nothing -> false
+        }
+        if (!matches) return HestiaActiveLoginChange.Superseded
+        val next = legacy.owner(unverified.id)
+        return if (next == unverified) HestiaActiveLoginChange.Superseded else replace(expected, next)
     }
 
     /** Starts a sign-in with an id of its own. It can only replace what is active now; null before [migrate]. */

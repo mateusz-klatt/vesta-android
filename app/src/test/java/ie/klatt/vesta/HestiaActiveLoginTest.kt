@@ -79,15 +79,17 @@ class HestiaActiveLoginTest {
         assertEquals(held, store().migrate(legacy(Session.Locked("digest-c"), setOf("account-a"))))
 
         // A signed in again meanwhile: its saved login is another record.
-        assertEquals(Superseded, store().verifyLegacy(held, "digest-a", "account-a"))
+        val newer = legacy(Session.Saved("account-a", "digest-a"))
+        val unlocked = legacy(Session.Saved("account-c", "digest-c"))
+        assertEquals(Superseded, store().resolveLegacy(held, newer))
         assertEquals(held, store().state())
 
-        assertEquals(Stored, store().verifyLegacy(held, "digest-c", "account-c"))
+        assertEquals(Stored, store().resolveLegacy(held, unlocked))
         val owner = store().login()
         assertEquals(HestiaActiveLogin.Owner(unverified.id, "account-c", adoptsLegacy = true), owner)
         assertFalse(owner.owns(loginId = null, account = "account-a"))
-        assertEquals(Superseded, store().verifyLegacy(held, "digest-c", "account-c"))
-        assertEquals(Superseded, store().verifyLegacy(store().state(), "digest-c", "account-c"))
+        assertEquals(Superseded, store().resolveLegacy(held, unlocked))
+        assertEquals(Superseded, store().resolveLegacy(store().state(), unlocked))
     }
 
     @Test
@@ -107,11 +109,12 @@ class HestiaActiveLoginTest {
             assertEquals(HestiaLegacyProof.Records, (held.login as HestiaActiveLogin.Unverified).proof)
             assertFalse(held.login.owns(loginId = null, account = "account-a"))
             assertEquals(held, store().migrate(locked))
-            assertEquals(Superseded, store().verifyLegacy(held, "digest-a", "account-a"))
+            assertEquals(Superseded, store().resolveLegacy(held, legacy(Session.Saved("account-a", "digest-a"))))
 
-            assertEquals(Stored, store().resolveLegacy(held, accounts))
+            val unlocked = legacy(accounts = accounts)
+            assertEquals(Stored, store().resolveLegacy(held, unlocked))
             assertEquals(acts, store().login().owns(loginId = null, account = "account-a"))
-            assertEquals(Superseded, store().resolveLegacy(held, accounts))
+            assertEquals(Superseded, store().resolveLegacy(held, unlocked))
         }
     }
 
@@ -123,8 +126,8 @@ class HestiaActiveLoginTest {
             val held = store.migrate(ambiguous)
             assertEquals(HestiaLegacyProof.Nothing, (held.login as HestiaActiveLogin.Unverified).proof)
             assertEquals(held, store().state())
-            assertEquals(Superseded, store.verifyLegacy(held, "digest-a", "account-a"))
-            assertEquals(Superseded, store.resolveLegacy(held, setOf("account-a")))
+            assertEquals(Superseded, store.resolveLegacy(held, legacy(Session.Saved("account-a", "digest-a"))))
+            assertEquals(Superseded, store.resolveLegacy(held, legacy(accounts = setOf("account-a"))))
             assertEquals(Stored, store.signIn("account-a"))
             assertFalse(store().login().owns(loginId = null, account = "account-a"))
         }
