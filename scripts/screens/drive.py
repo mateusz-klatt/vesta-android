@@ -54,6 +54,13 @@ def main():
     tap("Connect"); field("Username", "sample"); field("Password", "sample-pass"); adb("shell", "input", "keyevent", "KEYCODE_ESCAPE"); time.sleep(2)
     tap("Sign in", last=True); find("Home overview"); shot("01-home"); time.sleep(1)
     for _ in range(5): swipe(False)
+    tap("Alarm"); find("Mode"); shot("04-alarm")
+    t = scroll_to("Acknowledge"); swipe(); swipe()
+    hit = [n for n in nodes() if n[0] == "Acknowledge" and n[1][3] < 2300][-1]; tapb(hit[1]); time.sleep(6); shot("05-alarm-refused-while-scrolled")
+    for _ in range(4): swipe(False)
+    tap("Disarmed"); find("Disarm", "Disarm the alarm?"); shot("06-disarm-dialog"); tap("Cancel")
+    n = scroll_to("Presence devices"); tapb(n[1]); find("Sample Pixel"); shot("07-devices"); tap("Remove"); time.sleep(3); shot("08-remove-dialog"); tap("Cancel"); back()
+    find("Mode", "Alarm"); tap("Done"); find("Home overview")
     tap("Settings"); n = scroll_to("Pair device"); tapb(n[1]); find("Cancel"); tapb(max((x[1] for x in nodes() if x[0] == "Pair device"), key=lambda b: b[1]))
     find("Paired"); shot("09-settings"); [swipe(False) for _ in range(3)]
     d = [x for x in nodes() if x[0] == "Done"]; tapb(d[0][1]) if d else back()
