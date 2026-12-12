@@ -158,7 +158,7 @@ class AlarmPresenceEdgesTest {
         val coordinator = AlarmPresenceCoordinator(
             store = store,
             geofence = object : AlarmGeofenceMonitor {
-                override fun replace(home: AlarmHome, requestId: String, onFailed: () -> Unit) = true
+                override fun replace(home: AlarmHome, requestId: String, onSettled: (AlarmFenceResult) -> Unit) = true
                 override fun clear() { cleared++ }
             },
             scheduler = object : AlarmRefreshScheduler {

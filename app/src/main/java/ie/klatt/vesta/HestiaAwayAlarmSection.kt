@@ -1,6 +1,7 @@
 package ie.klatt.vesta
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -108,6 +109,25 @@ internal fun HestiaAwayAlarmSection(
             color = MaterialTheme.colorScheme.error,
         )
     }
+    if (ui.homeUnwatched) {
+        Text(
+            text = stringResource(R.string.hestia_alarm_home_unwatched),
+            modifier = Modifier.padding(horizontal = 24.dp),
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
+    if (ui.accuracyOff) {
+        Text(
+            text = stringResource(R.string.hestia_alarm_accuracy_off),
+            modifier = Modifier.padding(horizontal = 24.dp),
+        )
+    }
+    if (ui.locationSettings) {
+        TextButton(
+            onClick = { context.openDeviceLocationSettings() },
+            modifier = Modifier.padding(horizontal = 16.dp),
+        ) { Text(stringResource(R.string.hestia_alarm_open_settings)) }
+    }
     if (ui.phase == AlarmPermissionPhase.Denied) {
         Text(
             text = stringResource(R.string.hestia_alarm_permission_denied),
@@ -182,6 +202,15 @@ internal fun fineLocationGranted(result: Map<String, Boolean>): Boolean =
 
 private fun Context.hasLocation(permission: String): Boolean =
     ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+
+/** The phone's own location settings, which hold Location Accuracy. */
+private fun Context.openDeviceLocationSettings() {
+    try {
+        startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_: ActivityNotFoundException) {
+        openLocationSettings()
+    }
+}
 
 private fun Context.openLocationSettings() {
     startActivity(

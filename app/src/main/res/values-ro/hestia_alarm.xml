@@ -14,4 +14,6 @@
     <string name="hestia_alarm_pair_to_report">Asociază acest telefon ca să poată raporta prezența.</string>
     <string name="hestia_alarm_repair_to_report">Dezasociază acest telefon și asociază-l din nou ca să poată raporta prezența.</string>
     <string name="hestia_alarm_home_unavailable">Locația curentă nu este disponibilă. Încearcă din nou peste un moment.</string>
+    <string name="hestia_alarm_home_unwatched">Vesta nu poate observa când pleci de acasă.</string>
+    <string name="hestia_alarm_accuracy_off">Activează Precizia locației în setările de locație ale acestui telefon.</string>
 </resources>

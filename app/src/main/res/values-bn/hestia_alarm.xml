@@ -14,4 +14,6 @@
     <string name="hestia_alarm_pair_to_report">এই ফোনটি যুক্ত করুন যাতে এটি উপস্থিতি জানাতে পারে।</string>
     <string name="hestia_alarm_repair_to_report">এই ফোনের সংযোগ সরান এবং আবার যুক্ত করুন যাতে এটি উপস্থিতি জানাতে পারে।</string>
     <string name="hestia_alarm_home_unavailable">বর্তমান অবস্থান পাওয়া যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।</string>
+    <string name="hestia_alarm_home_unwatched">আপনি কখন বাড়ি ছাড়েন, Vesta তা বুঝতে পারছে না।</string>
+    <string name="hestia_alarm_accuracy_off">এই ফোনের অবস্থানের সেটিংসে ‘লোকেশন অ্যাকুরেসি’ চালু করুন।</string>
 </resources>
