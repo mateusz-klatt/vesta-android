@@ -6,6 +6,7 @@ import ie.klatt.vesta.HestiaActiveLoginChange.Superseded
 import ie.klatt.vesta.HestiaLegacyLogin.Session
 import java.io.File
 import java.io.IOException
+import java.io.RandomAccessFile
 import java.security.MessageDigest
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -235,6 +236,17 @@ class HestiaActiveLoginTest {
         assertEquals(HestiaActiveLogin.Unreadable, store().login())
         file.writeBytes(stored)
         assertEquals(owner, store().login())
+    }
+
+    @Test
+    fun aRecordTooLargeForMemoryCanStillBeRepaired() {
+        store().migrate(legacy())
+        // Sparse, so it takes no space.
+        RandomAccessFile(file, "rw").use { it.setLength(3L shl 30) }
+        val store = store()
+        assertEquals(HestiaActiveLogin.Unreadable, store.login())
+        assertEquals(Stored, store.signIn("account-a"))
+        assertEquals("account-a", (store().login() as HestiaActiveLogin.Owner).account)
     }
 
     @Test

@@ -335,6 +335,8 @@ internal class HestiaActiveLoginStore(
     private fun load(): HestiaActiveLoginState? {
         synchronized(admission) { known }?.let { return it }
         val stored = try {
+            // No record comes near this size, and a damaged file may be too large for memory.
+            if (Files.size(file.toPath()) > MaxRecordBytes) return Unreadable
             Files.readAllBytes(file.toPath())
         } catch (_: NoSuchFileException) {
             // Fails closed: only a name that definitely does not exist was never recorded.
@@ -409,6 +411,7 @@ internal class HestiaActiveLoginStore(
         val Unreadable = HestiaActiveLoginState(HestiaActiveLogin.Unreadable, revision = "")
 
         const val ChecksumBytes = 32
+        const val MaxRecordBytes = 64 * 1024L
 
         fun checksum(record: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(record)
     }
