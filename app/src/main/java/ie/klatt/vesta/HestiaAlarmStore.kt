@@ -346,7 +346,7 @@ internal class HestiaAlarmStore(
                     if (newRows.isEmpty()) exhaustedCursor = cursor
                     state.value = now.copy(
                         events = now.events + newRows,
-                        notAcknowledged = now.notAcknowledged.afterReading(read.value.events),
+                        notAcknowledged = now.notAcknowledged.afterReading(newRows),
                         // As in readRows: nothing new means the list ends here.
                         nextCursor = read.value.nextCursor.takeIf { newRows.isNotEmpty() },
                         isLoadingMore = false,
@@ -429,7 +429,7 @@ internal class HestiaAlarmStore(
                         nextCursor = page.nextCursor.takeIf { it != exhaustedCursor },
                         isLoading = false,
                         canControl = currentAccess()?.canControl == true,
-                        notAcknowledged = now.notAcknowledged.afterReading(page.events, status.lastEvent),
+                        notAcknowledged = now.notAcknowledged.afterReading(page.events),
                         failure = now.failure.takeUnless {
                             it == HestiaAlarmFailure.Load || it == HestiaAlarmFailure.Unavailable ||
                                 it == HestiaAlarmFailure.RateLimited || it == HestiaAlarmFailure.Forbidden
@@ -541,12 +541,11 @@ internal class HestiaAlarmStore(
         if (this.failure == HestiaAlarmFailure.Forbidden && failure != HestiaAlarmFailure.Load) this else copy(failure = failure)
 
     private fun HestiaAlarmUi.notAcknowledging(eventId: String, failure: HestiaAlarmFailure): HestiaAlarmUi =
-        if (hidden || events.any { it.resolvesAcknowledgement(eventId) } ||
-            status?.lastEvent?.resolvesAcknowledgement(eventId) == true
-        ) this else copy(notAcknowledged = notAcknowledged + (eventId to failure))
+        if (hidden || events.any { it.resolvesAcknowledgement(eventId) }) this else copy(notAcknowledged = notAcknowledged + (eventId to failure))
 
-    private fun Map<String, HestiaAlarmFailure>.afterReading(rows: List<AlarmEvent>, lastEvent: AlarmEvent? = null) =
-        filterKeys { id -> rows.none { it.resolvesAcknowledgement(id) } && lastEvent?.resolvesAcknowledgement(id) != true }
+    /** Only the list decides: the status is read before it, so its last event may be older. */
+    private fun Map<String, HestiaAlarmFailure>.afterReading(rows: List<AlarmEvent>) =
+        filterKeys { id -> rows.none { it.resolvesAcknowledgement(id) } }
 
     private fun AlarmEvent.resolvesAcknowledgement(eventId: String) = id == eventId && !canAcknowledge
 

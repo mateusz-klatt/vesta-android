@@ -378,6 +378,23 @@ class HestiaAlarmStoreTest {
     }
 
     @Test
+    fun aStatusOlderThanTheListDoesNotHideARefusal() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(200, Status.replace("fired", "pending")) }
+        fixture.store.open()
+        runCurrent()
+        assertEquals(AlarmEventState.Pending, fixture.ui.status?.lastEvent?.state)
+        fixture.replies[HestiaAlarmAckPath] = { HestiaResponse(403) }
+        fixture.store.acknowledge("e1")
+        runCurrent()
+        val refused = mapOf("e1" to HestiaAlarmFailure.AcknowledgeRefused)
+        assertEquals(refused, fixture.ui.notAcknowledged)
+        fixture.store.refreshLive()
+        runCurrent()
+        assertEquals(refused, fixture.ui.notAcknowledged)
+    }
+
+    @Test
     fun aLateRefusalIsKeptForADroppedEventButSuppressedForAnAcknowledgedEvent() = runTest {
         for ((reloaded, expected) in listOf(
             page(null, "e9") to mapOf("e1" to HestiaAlarmFailure.AcknowledgeRefused),
