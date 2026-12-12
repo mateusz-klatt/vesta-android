@@ -2,6 +2,7 @@ package ie.klatt.vesta
 
 import java.io.File
 import java.security.KeyStoreException
+import java.security.ProviderException
 import java.time.Instant
 import java.util.Base64
 import javax.crypto.SecretKey
@@ -489,17 +490,32 @@ class HestiaDeviceCredentialStoreTest {
         val original = credential()
         writeOlderRecord(original)
         val older = file.readBytes()
-        keys.unavailable = true
-        assertEquals(original.token, found(store().readInstalled()).token)
-        assertArrayEquals(older, file.readBytes())
+        for (failure in listOf(KeyStoreException("Synthetic failure"), ProviderException("Synthetic failure"))) {
+            keys.creationFailure = failure
+            assertEquals(original.token, found(store().readInstalled()).token)
+            assertArrayEquals(older, file.readBytes())
+        }
 
-        keys.unavailable = false
+        keys.creationFailure = null
         assertTrue(staging.mkdir())
         assertEquals(original.token, found(store().readInstalled()).token)
         assertArrayEquals(older, file.readBytes())
 
         assertEquals(original.token, found(store().readInstalled()).token)
         assertEquals(2.toByte(), file.readBytes()[0])
+    }
+
+    @Test
+    fun olderRecordWithoutItsKeyIsUnavailableRatherThanDiscarded() = runTest {
+        writeOlderRecord(credential())
+        val older = file.readBytes()
+        val store = HestiaDeviceCredentialStore(folder.root, object : HestiaDeviceCredentialKeys {
+            override fun current(): SecretKey? = keys.current()
+            override fun getOrCreate(): SecretKey = keys.getOrCreate()
+        })
+        assertEquals(HestiaDeviceCredentialRead.Unavailable, store.readInstalled())
+        assertFalse(store.discardCorrupt())
+        assertArrayEquals(older, file.readBytes())
     }
 
     @Test
@@ -557,6 +573,7 @@ class HestiaDeviceCredentialStoreTest {
 
         /** Android refuses the older key, and only that one, while the screen is locked. */
         var locked = false
+        var creationFailure: Exception? = null
         val older: SecretKey = SecretKeySpec(ByteArray(32) { 9 }, "AES")
 
         override fun unlockedOnly(): SecretKey {
@@ -569,7 +586,7 @@ class HestiaDeviceCredentialStoreTest {
             return key
         }
 
-        override fun getOrCreate(): SecretKey = current() ?: SecretKeySpec(ByteArray(32) { 4 }, "AES").also {
+        override fun getOrCreate(): SecretKey = creationFailure?.let { throw it } ?: current() ?: SecretKeySpec(ByteArray(32) { 4 }, "AES").also {
             creations++
             key = it
         }
