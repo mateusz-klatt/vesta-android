@@ -1,6 +1,5 @@
 package ie.klatt.vesta
 
-import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -46,33 +45,44 @@ internal suspend fun recoverHestiaSignOut(
 ): Boolean {
     if (!sessions.recordPendingSignOut(devices::recordPendingSignOut)) return false
     if (devices.owedSignOut()?.local != true) return true
-    return withContext(Dispatchers.Main.immediate) { devices.endOwedSignOut(away(), alerts()) }
+    // With no sign-out pending, a saved login is one made after it, whichever server the record spares.
+    val saved = when (val read = sessions.read()) {
+        is HestiaInstallationSessionRead.Found -> read.session
+        HestiaInstallationSessionRead.Unavailable -> return false
+        else -> null
+    }
+    return withContext(Dispatchers.Main.immediate) { devices.endOwedSignOut(away(), alerts(), saved) }
 }
 
-/** How many sign-ins this process has applied. Main thread only, like everything that a login turns on. */
+/** The login that this process has applied. */
 internal object HestiaSignIns {
-    var applied = 0L
+    /** Its [alarmAccountKey], until that person signs out. Written on the main thread, like all that a login turns on. */
+    @Volatile var account: String? = null
 }
 
 /**
  * Ends the away intent, home and alerts that a sign-out still owes, if any. Call it on the main thread, which does
  * not wait for storage.
  *
- * A sign-in settles the record first and is then applied here in one step. So if none was applied since before the
- * record was read, nothing on this phone is a later login's yet.
+ * Once a login is applied, nothing is ended here: what is on may be its own, and it ends another account's itself.
+ * What is on for [saved], the login on disk, stays too.
  *
+ * @param restoring [saved] is about to be applied, so nothing of the record may outlive this.
  * @return false when it has to be tried again.
  */
 internal suspend fun HestiaDeviceCredentialStore.endOwedSignOut(
     away: AlarmPresenceCoordinator?,
     alerts: AlarmPushCoordinator?,
+    saved: HestiaSession? = null,
+    restoring: Boolean = false,
 ): Boolean {
-    val signIns = HestiaSignIns.applied
     val owed = owedSignOut()?.takeIf { it.local } ?: return true
-    if (HestiaSignIns.applied != signIns) return false
-    if (owed.keep == null || away?.belongsToAny(owed.accounts) == true) away?.onSignedOut()
-    alerts?.endSignedOut(owed)
-    return settleLocalSignOut(owed)
+    if (HestiaSignIns.account != null) return settleLocalSignOut(owed, entirely = true)
+    val spared = saved?.let { alarmAccountKey(it.origin, it.user) }
+    val awayLeaves = owed.keep == null || away?.belongsToAny(owed.accounts) == true
+    if (awayLeaves && (spared == null || away?.belongsTo(spared) != true)) away?.onSignedOut()
+    if (saved == null || alerts?.belongsTo(saved) != true) alerts?.endSignedOut(owed)
+    return settleLocalSignOut(owed, entirely = restoring)
 }
 
 /** Whether a sign-out that this phone has recorded, but perhaps not finished, ends the alerts that [alerts] describes. */
@@ -81,12 +91,19 @@ internal fun signOutEndsAlerts(
     devices: HestiaDeviceCredentialStore,
     alerts: AlarmPushPreferences,
 ): Boolean = try {
+    val applied = HestiaSignIns.account
     // In this order, as the intent goes only once the rest is recorded.
     val pending = sessions.peekSignOut()?.takeUnless { it.loginOnly }
         ?.let { HestiaOwedSignOut(device = null, deviceKeep = it.keep, local = true, keep = it.keep, accounts = emptySet()) }
-    listOfNotNull(pending, devices.peekOwedSignOut()?.takeIf { it.local }).any(alerts::endWith)
-} catch (_: IOException) {
-    // Not known to be anyone's who left: a missed alarm is worse than one too many.
+    when {
+        applied != null && applied == alerts.account -> false
+        pending != null && alerts.endWith(pending) -> true
+        devices.peekOwedSignOut()?.let { it.local && alerts.endWith(it) } != true -> false
+        // As in the recovery, the login on disk is later than the record.
+        else -> sessions.peekLogin()?.let { alarmAccountKey(it.origin, it.user) } != alerts.account
+    }
+} catch (_: Exception) {
+    // Not known to be anyone's who left, as on a locked phone: a missed alarm is worse than one too many.
     false
 }
 

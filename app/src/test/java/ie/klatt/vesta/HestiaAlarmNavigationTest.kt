@@ -20,6 +20,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.flow
@@ -58,6 +59,7 @@ class HestiaAlarmNavigationTest {
     private var otherServerStatus = 200
     private var unreachable: HestiaOrigin? = null
     private var deviceVaultLocked = false
+    private var deviceVaultHeld: java.util.concurrent.CountDownLatch? = null
     private val pushStore = MemoryAlarmPushPreferences("0b7c2f7e-1d2a-4b4e-9c55-3a1f0e2d4c6b")
     private var fcmDeletes = 0
     private var fcmDeleteFails = false
@@ -75,6 +77,7 @@ class HestiaAlarmNavigationTest {
     @Before
     fun setUp() {
         requestScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+        HestiaSignIns.account = null
     }
 
     @After
@@ -618,6 +621,77 @@ class HestiaAlarmNavigationTest {
         }
     }
 
+    private enum class Settling { Succeeds, Fails, TimesOut }
+
+    @Test
+    fun aRestoredLoginKeepsItsAlertsWhenTheOlderRecordIsSettled() = restoreBesideAnOlderRecord(Settling.Succeeds)
+
+    @Test
+    fun aRestoredLoginKeepsItsAlertsWhenTheOlderRecordCannotBeSettled() = restoreBesideAnOlderRecord(Settling.Fails)
+
+    @Test
+    fun aRestoredLoginKeepsItsAlertsWhenSettlingTheOlderRecordTakesTooLong() = restoreBesideAnOlderRecord(Settling.TimesOut)
+
+    /**
+     * The process died after the login was saved over the one that a Connect had kept, and before what that Connect
+     * owed was settled. A recovery has read the old record, and goes on only once the login has turned alerts on.
+     */
+    private fun restoreBesideAnOlderRecord(settling: Settling) {
+        val sessions = savedLoginAt(origin)
+        val enrollment = enrolledAt(otherServer)
+        enrollment.update { it.copy(account = alarmAccountKey(origin, "fixture-left")) }
+        permissions = """["alarm.view","system.manage_users","presence.report"]"""
+        unreachable = origin
+        show(PresenceToken, sessions, presenceCoordinator(enrollment), deviceOrigin = otherServer)
+        awaitRequest { viewModel.ui.value.canRetryRestore && !viewModel.ui.value.isBusy }
+        val presence = checkNotNull(viewModel.alarmPresence)
+        runBlocking { check(devices.recordSignOut(otherServer, setOf(alarmAccountKey(origin, "fixture-left")))) }
+        val main = java.util.concurrent.LinkedBlockingQueue<Runnable>()
+        fun next() = checkNotNull(main.poll(20, java.util.concurrent.TimeUnit.SECONDS))
+        val recovery = CoroutineScope(object : kotlinx.coroutines.CoroutineDispatcher() {
+            override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) {
+                main.add(block)
+            }
+        }).async { devices.endOwedSignOut(presence, push) }
+        next().run()
+        val resumed = next()
+        val blocker = java.io.File(deviceDirectory, "hestia-sign-out-owed.v1.tmp/blocked")
+        if (settling == Settling.Fails) {
+            // The token is locked, so the record stays and has to be rewritten, which it cannot be.
+            runBlocking { check(devices.recordSignOut(otherServer, setOf(alarmAccountKey(origin, "fixture-left")))) }
+            assertTrue(blocker.mkdirs())
+            deviceVaultLocked = true
+        }
+        if (settling == Settling.TimesOut) {
+            runBlocking { check(devices.recordSignOut(otherServer, setOf(alarmAccountKey(origin, "fixture-left")))) }
+            deviceVaultHeld = java.util.concurrent.CountDownLatch(1)
+        }
+
+        unreachable = null
+        compose.runOnIdle { viewModel.connect() }
+        awaitRequest { viewModel.ui.value.page is HestiaConnectionPage.Home }
+        val before = devices.peekOwedSignOut()
+        assertEquals(settling != Settling.Succeeds, before?.local == true)
+        compose.runOnIdle {
+            turnAlertsOnAt(origin)
+            enrollment.update { enrolledAt(origin).read() }
+            resumed.run()
+        }
+        deviceVaultHeld?.countDown()
+        repeat(500) { if (!recovery.isCompleted) main.poll(10, java.util.concurrent.TimeUnit.MILLISECONDS)?.run() }
+        assertTrue(recovery.isCompleted)
+        assertTrue(pushStore.enabled)
+        assertTrue(enrollment.read().reporting)
+        assertFalse(signOutEndsAlerts(sessions, devices, pushStore))
+
+        // Nor does the next start end them, which knows the login only from disk.
+        HestiaSignIns.account = null
+        val again = CoroutineScope(Dispatchers.IO).async { recoverHestiaSignOut(sessions, devices, { presence }, { push }) }
+        awaitRequest { again.isCompleted }
+        assertTrue(pushStore.enabled)
+        assertTrue(enrollment.read().reporting)
+    }
+
     /** A login elsewhere that could not be saved paired this phone after the Connect. */
     @Test
     fun aNewProcessSettlesOnlyTheLoginOnceTheRestIsRecorded() {
@@ -1017,7 +1091,10 @@ class HestiaAlarmNavigationTest {
     ) {
         val keys = object : HestiaDeviceCredentialKeys {
             private val key = SecretKeySpec(ByteArray(32) { it.toByte() }, "AES")
-            override fun current(): SecretKey? = key.takeUnless { deviceVaultLocked }
+            override fun current(): SecretKey? {
+                deviceVaultHeld?.await()
+                return key.takeUnless { deviceVaultLocked }
+            }
             override fun getOrCreate(): SecretKey = current() ?: throw KeyStoreException("Synthetic locked key")
         }
         deviceDirectory = files.newFolder()

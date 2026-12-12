@@ -36,6 +36,7 @@ class AlarmPushPlatformTest {
 
     @After
     fun tearDown() {
+        HestiaSignIns.account = null
         FirebaseApp.getApps(context).forEach { it.delete() }
     }
 
@@ -202,7 +203,21 @@ class AlarmPushPlatformTest {
         receive()
         assertTrue(shadowOf(notifications).allNotifications.isEmpty())
 
-        runBlocking { assertTrue(HestiaInstallationSessionStore(context).finishSignOut(null)) }
+        // The alerts of the login in use, beside an older record that no one could settle yet.
+        runBlocking {
+            assertTrue(HestiaInstallationSessionStore(context).finishSignOut(null))
+            assertTrue(HestiaDeviceCredentialStore(context).recordSignOut(null, emptySet()))
+        }
+        SharedAlarmPushPreferences(context).account = "fixture-account-key"
+        HestiaSignIns.account = "fixture-account-key"
+        receive()
+        assertEquals(1, shadowOf(notifications).allNotifications.size)
+        notifications.cancelAll()
+        HestiaSignIns.account = null
+        receive()
+        assertTrue(shadowOf(notifications).allNotifications.isEmpty())
+
+        runBlocking { assertTrue(HestiaDeviceCredentialStore(context).endLocalSignOut()) }
         receive()
         assertEquals(1, shadowOf(notifications).allNotifications.size)
     }

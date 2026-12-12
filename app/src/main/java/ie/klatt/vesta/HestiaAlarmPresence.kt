@@ -442,6 +442,9 @@ internal class AlarmPresenceCoordinator(
         onAccess(false, null, paired = false)
     }
 
+    /** Whether the stored intent or home is known to be [account]'s. */
+    fun belongsTo(account: String): Boolean = currentEnrollment().account == account
+
     /** Whether the stored intent or home is one of these accounts' ([alarmAccountKey]). An older record names none. */
     fun belongsToAny(accounts: Set<String>): Boolean {
         val enrollment = currentEnrollment()

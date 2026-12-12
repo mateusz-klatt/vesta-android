@@ -343,6 +343,7 @@ internal class HestiaConnectionViewModel(
         loginOnlySignOut = intent.loginOnly
         failedSignOuts = -1
         signOutResumed = true
+        HestiaSignIns.account = null
         state.value = state.value.copy(page = page)
         if (intent.keep == null) devicePairing?.beginSignOut()
         val outcome = signOutInstallation(page, revision)
@@ -359,7 +360,9 @@ internal class HestiaConnectionViewModel(
         // revoked before its record goes. A bearer the server rejects needs no logout.
         val rejected = try {
             val identity = installationIdentity(saved, revision)
-            if (identity != null) return openVerifiedInstallation(saved, identity, revision)
+            if (identity != null) {
+                return openVerifiedInstallation(saved, identity, revision).also { settleBeforeRestore(saved, revision) }
+            }
             false
         } catch (failure: HestiaFailure) {
             if (failure.kind != HestiaFailureKind.Unauthorized) throw failure
@@ -369,6 +372,22 @@ internal class HestiaConnectionViewModel(
         forgetInstallation(saved, revoke = !rejected)
         requireCurrent(revision)
         return Outcome(HestiaConnectionPage.SignIn(saved.origin))
+    }
+
+    /**
+     * A process that died right after a sign-in was saved leaves what an earlier sign-out owed. It ends now, before
+     * this login can turn anything on. If that fails or takes too long the login is restored all the same, and
+     * [HestiaSignIns] keeps the record from ending anything of it.
+     */
+    private suspend fun settleBeforeRestore(saved: HestiaSession, revision: Long) {
+        val pairing = devicePairing ?: return
+        val settling = requests.launch { withStorage(false) { pairing.endOwedSignOut(alarmPresence, alarmPush, saved) } }
+        try {
+            withTimeoutOrNull(SettleTimeoutMillis) { settling.join() }
+        } finally {
+            settling.cancel()
+        }
+        requireCurrent(revision)
     }
 
     private fun retryableRestore(@StringRes message: Int? = null): Outcome =
@@ -818,7 +837,6 @@ internal class HestiaConnectionViewModel(
                 result
             }
             requireCurrent(revision)
-            HestiaSignIns.applied++
             saved
         }
     }
@@ -857,6 +875,7 @@ internal class HestiaConnectionViewModel(
         if (next == null) devicePairing?.beginSignOut()
         stopRequest()
         session = null
+        HestiaSignIns.account = null
         if (devicePairing == null && (previous == null || installationSessions == null)) {
             // Nothing here outlives the process, so there is no sign-out to store.
             pushCleanup = endAlerts(previous, next?.origin)
@@ -1426,6 +1445,7 @@ internal class HestiaConnectionViewModel(
                 val outcome = operation(revision)
                 requireCurrent(revision)
                 session = outcome.session
+                outcome.session?.let { HestiaSignIns.account = alarmAccountKey(it.origin, it.user) }
                 // A failed request, such as a QR sign-in that did not go through, keeps the retry. Only a definitive
                 // restore result or a sign-in that replaced the saved installation ends it.
                 when {
@@ -1571,6 +1591,7 @@ internal class HestiaConnectionViewModel(
         const val RevokeTimeoutMillis = 10_000L
         const val CollisionRetryMillis = 1_100L
         const val PushCleanupMillis = 5_000L
+        const val SettleTimeoutMillis = 5_000L
         val AmbiguousControlFailures = setOf(HestiaFailureKind.Network, HestiaFailureKind.InvalidResponse)
         val AmbiguousIrFailures = AmbiguousControlFailures + HestiaFailureKind.DeviceUnavailable
     }

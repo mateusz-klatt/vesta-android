@@ -245,13 +245,15 @@ internal open class HestiaDeviceCredentialStore(
 
     /**
      * The away intent and alerts that [applied] names are gone. A record that has changed since stays, for another
-     * run, and so does one whose locked token may still name an owner.
+     * run, and so does one whose locked token may still name an owner, unless it goes [entirely]: a login ends what
+     * is another account's itself.
      */
-    suspend fun settleLocalSignOut(applied: HestiaOwedSignOut): Boolean = storageOperation(false, settle = false) {
-        if (readOwed() != applied) return@storageOperation false
-        if (applied.keep == null || applied.device == null) writeOwed(applied.copy(local = false))
-        true
-    }
+    suspend fun settleLocalSignOut(applied: HestiaOwedSignOut, entirely: Boolean = false): Boolean =
+        storageOperation(false, settle = false) {
+            if (readOwed() != applied) return@storageOperation false
+            if (entirely || applied.keep == null || applied.device == null) writeOwed(applied.copy(local = false))
+            true
+        }
 
     /** Somebody has signed in: whatever is here from now on is theirs. */
     suspend fun endLocalSignOut(): Boolean = storageOperation(false, settle = false) {
@@ -261,10 +263,9 @@ internal open class HestiaDeviceCredentialStore(
 
     /** Takes [endLocalSignOut] back, for a sign-in that was superseded after it. [earlier] is the record before it. */
     suspend fun reopenLocalSignOut(earlier: HestiaOwedSignOut): Boolean = storageOperation(false, settle = false) {
-        val now = readOwed()
-        writeOwed(
-            earlier.copy(device = now?.device, accounts = earlier.accounts + now?.accounts.orEmpty()),
-        )
+        // The token and the server it is spared for stay as they are now, together.
+        val now = readOwed() ?: earlier.copy(device = null, deviceKeep = null)
+        writeOwed(now.copy(local = true, keep = earlier.keep, accounts = earlier.accounts + now.accounts))
         true
     }
 

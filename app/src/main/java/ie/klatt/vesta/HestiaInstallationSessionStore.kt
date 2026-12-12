@@ -311,6 +311,9 @@ internal class HestiaInstallationSessionStore(
     /** The pending sign-out, if any, without waiting for a storage operation under way. Markers are whole files. */
     fun peekSignOut(): HestiaInstallationSessionRead.PendingSignOut? = signOutIntent()?.pending()
 
+    /** The saved login, if any, likewise. Throws if it cannot be read now. */
+    fun peekLogin(): HestiaSession? = (readRecord() as? HestiaInstallationSessionRead.Found)?.session
+
     /**
      * Has [record] store what the sign-out pending now, if any, owes. No sign-in can settle or change the intent
      * meanwhile. The login is null when it cannot be read now; the rest needs no key.

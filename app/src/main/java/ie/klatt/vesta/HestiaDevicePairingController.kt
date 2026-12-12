@@ -178,8 +178,11 @@ internal class HestiaDevicePairingController(
 
     suspend fun owedSignOut(): HestiaOwedSignOut? = store.owedSignOut()
 
-    suspend fun endOwedSignOut(away: AlarmPresenceCoordinator?, alerts: AlarmPushCoordinator?): Boolean =
-        store.endOwedSignOut(away, alerts)
+    suspend fun endOwedSignOut(
+        away: AlarmPresenceCoordinator?,
+        alerts: AlarmPushCoordinator?,
+        restored: HestiaSession? = null,
+    ): Boolean = store.endOwedSignOut(away, alerts, restored, restoring = restored != null)
 
     suspend fun endLocalSignOut(): Boolean = store.endLocalSignOut()
 

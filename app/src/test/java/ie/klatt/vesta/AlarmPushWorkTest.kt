@@ -180,6 +180,7 @@ class AlarmPushStartTest {
     @Before
     fun setUp() {
         WorkManagerTestInitHelper.initializeTestWorkManager(app)
+        HestiaSignIns.account = null
         // Robolectric has already started the app once; that start ends here, with nothing owed.
         app.startupDispatcher.scheduler.runCurrent()
     }

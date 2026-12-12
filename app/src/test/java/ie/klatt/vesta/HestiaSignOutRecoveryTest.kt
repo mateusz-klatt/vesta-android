@@ -80,12 +80,17 @@ class HestiaSignOutRecoveryTest {
         ) { true }
     }
 
-    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        HestiaSignIns.account = null
+    }
 
     @After
     fun tearDown() {
         scope.cancel()
         Dispatchers.resetMain()
+        HestiaSignIns.account = null
     }
 
     private suspend fun recover() = recoverHestiaSignOut(sessions, devices, { away }, { alerts })
@@ -288,7 +293,7 @@ class HestiaSignOutRecoveryTest {
         // It has read the record by the time it is back for the main thread.
         val resumed = next()
         assertTrue(devices.endLocalSignOut())
-        HestiaSignIns.applied++
+        HestiaSignIns.account = alarmAccountKey(Origin, Actor)
         resumed.run()
         while (!recovery.isCompleted) next().run()
 
@@ -310,7 +315,51 @@ class HestiaSignOutRecoveryTest {
         // The token is queued for its revoke meanwhile, and is not owed again.
         assertEquals(1, devices.readRevocations().credentials.size)
         assertTrue(devices.reopenLocalSignOut(earlier))
-        assertEquals(earlier.copy(device = null), devices.owedSignOut())
+        assertEquals(earlier.copy(device = null, deviceKeep = null), devices.owedSignOut())
+    }
+
+    /** A later record owes the token whichever server is kept, and giving back the rest does not spare it again. */
+    @Test
+    fun givingBackWhatIsOwedKeepsTheTokenWithItsOwnServer() = runTest {
+        assertTrue(devices.save(credential(Other, "device-synthetic")))
+        keys.locked = true
+        assertTrue(devices.recordSignOut(Other, emptySet()))
+        val earlier = checkNotNull(devices.owedSignOut())
+        assertTrue(devices.recordSignOut(null, emptySet()))
+        assertTrue(devices.reopenLocalSignOut(earlier))
+        keys.locked = false
+        assertEquals(listOf("device-synthetic"), devices.readRevocations().credentials.map { it.token })
+    }
+
+    /** Killed after the login was saved, before the older record was settled: the saved login decides. */
+    @Test
+    fun whatTheSavedLoginTurnedOnOutlivesAnOlderRecord() = runTest {
+        for (keep in listOf(null, Other)) {
+            assertTrue(sessions.save(HestiaSession(Origin, Actor, "fixture-session")))
+            assertTrue(devices.recordSignOut(keep, setOf(alarmAccountKey(Origin, "fixture-left"))))
+            turnOnAt(Origin)
+            assertFalse(signOutEndsAlerts(sessions, devices, pushStore))
+            keys.locked = true
+            // Nobody can tell, so the alert is shown and the rest waits.
+            assertFalse(signOutEndsAlerts(sessions, devices, pushStore))
+            assertFalse(recover())
+            keys.locked = false
+            assertTrue(recover())
+            assertTrue(enrollment.read().reporting)
+            assertTrue(pushStore.enabled)
+            assertNull(devices.owedSignOut())
+        }
+    }
+
+    @Test
+    fun whatAnotherAccountLeftStillEndsBesideASavedLogin() = runTest {
+        assertTrue(sessions.save(HestiaSession(Other, Actor, "fixture-session")))
+        assertTrue(devices.recordSignOut(null, emptySet()))
+        turnOnAt(Origin)
+        assertTrue(signOutEndsAlerts(sessions, devices, pushStore))
+        assertTrue(recover())
+        assertEquals(AlarmEnrollment(), enrollment.read())
+        assertFalse(pushStore.enabled)
     }
 
     @Test
