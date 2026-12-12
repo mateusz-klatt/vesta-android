@@ -1025,6 +1025,15 @@ class HestiaAlarmPresenceTest {
 
     @Test
     fun aLostFenceRememberedAcrossARestartIsShownUntilItsReplacementIsRegistered() = runTest {
+        lostFenceAcrossARestart(broadcastFirst = false)
+    }
+
+    @Test
+    fun aLostFenceRememberedAcrossARestartIsShownAlsoWhenABroadcastComesFirst() = runTest {
+        lostFenceAcrossARestart(broadcastFirst = true)
+    }
+
+    private suspend fun TestScope.lostFenceAcrossARestart(broadcastFirst: Boolean) {
         val store = RefusingStore(enrolledStore())
         val gate = MemoryAlarmClearGate()
         store.refuse = true
@@ -1032,6 +1041,8 @@ class HestiaAlarmPresenceTest {
         store.refuse = false
 
         val next = harness(store, gate = gate)
+        // An app update's broadcast can come before the account is known.
+        if (broadcastFirst) next.coordinator.recoverGeofence(replace = true)
         next.coordinator.onAccess(true, credential, paired = true, account = account)
         assertNull(gate.lostFence)
         assertTrue(next.coordinator.ui.value.homeUnwatched)

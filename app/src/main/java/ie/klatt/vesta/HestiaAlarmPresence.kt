@@ -680,6 +680,8 @@ internal class AlarmPresenceCoordinator(
         installedHomeId = null
         val enrollment = currentEnrollment()
         val id = enrollment.homeId ?: return
+        // Lost earlier, maybe in a process that died: the warning stays until the replacement is registered.
+        if (id == invalidatedFence) fenceFailure = fenceFailure ?: AlarmFenceResult.Failed
         invalidatedFence = id
         // Noted first, in case the process dies before the record changes: a transition that this fence queued may be
         // the first thing the next process sees. Every later attempt writes it again, so a failed write is retried.
@@ -695,8 +697,6 @@ internal class AlarmPresenceCoordinator(
     private fun ensureCurrentBoot(): Boolean {
         val enrollment = currentEnrollment()
         val id = enrollment.homeId ?: return true
-        // Lost earlier, maybe in a process that died: the warning stays until the replacement is registered.
-        if (id == invalidatedFence) fenceFailure = fenceFailure ?: AlarmFenceResult.Failed
         if (enrollment.fenceBoot != bootCount() || id == invalidatedFence) {
             invalidateFence()
             return false
