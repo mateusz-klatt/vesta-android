@@ -34,8 +34,8 @@ internal data class HestiaAlarmDevicesUi(
 
 /**
  * The devices enrolled for alarm presence, and the removal of one (hestia #453). The screen opens over the alarm
- * screen for an account that may control the alarm. It reads on open and when asked, never on a timer, and removes
- * one device at a time.
+ * screen for an account that may control the alarm. It reads on open, when asked and along with the open alarm's live
+ * updates, and removes one device at a time.
  *
  * Every request captures the session before it suspends. A reply for a closed screen, another
  * login or a withdrawn grant changes nothing.
@@ -62,11 +62,12 @@ internal class HestiaAlarmDevicesStore(
 
     private var loadRevision = 0L
     private var session: HestiaSession? = null
+    private var reloadAfterAccessReturns = false
     /** The removal in flight. It belongs to its login rather than to the screen, so reopening does not allow a second. */
     private var removal: Removal? = null
 
     fun open() {
-        val access = currentAccess()?.takeIf { it.canControl } ?: return
+        val access = currentAccess()?.takeIf { it.canManageDevices } ?: return
         if (state.value != null && session === access.session) return
         session = access.session
         state.value = HestiaAlarmDevicesUi(removing = removing())
@@ -76,12 +77,13 @@ internal class HestiaAlarmDevicesStore(
     /** The screen closed or the session changed: nothing loads or changes any more. */
     fun close() {
         session = null
+        reloadAfterAccessReturns = false
         state.value = null
     }
 
     /** Applies a published capability change. */
     fun bind() {
-        stillAllowed()
+        if (reloadAfterAccessReturns) refresh() else stillAllowed()
     }
 
     /** A pull, or Try again. */
@@ -89,6 +91,13 @@ internal class HestiaAlarmDevicesStore(
         if (!stillAllowed()) return
         state.value = state.value?.copy(nowArmed = false, failure = null)
         reload()
+    }
+
+    /** Reads the shown list again along with the alarm. Only an answer changes it, so a failed read leaves the rows. */
+    fun refreshLive() {
+        if (!stillAllowed()) return
+        val current = state.value ?: return
+        if (current.devices != null && !current.isLoading && current.removing == null) reload(quiet = true)
     }
 
     /** A tap on Remove. Nothing is sent until [confirmRemoval]. */
@@ -144,11 +153,12 @@ internal class HestiaAlarmDevicesStore(
     private fun HestiaAlarmDevicesUi.without(device: AlarmDevice) = copy(devices = devices?.filterNot { it.id == device.id })
 
     /** Reads the list. The newest read wins, so one that started before a removal cannot bring the device back. */
-    private fun reload() {
+    private fun reload(quiet: Boolean = false) {
         val current = state.value ?: return
         val held = session ?: return
+        reloadAfterAccessReturns = false
         val revision = ++loadRevision
-        state.value = current.copy(isLoading = true)
+        if (!quiet) state.value = current.copy(isLoading = true)
         scope.launch {
             val reply = api.list(held)
             // Even a superseded read's refusal counts; only its rows do not.
@@ -160,6 +170,7 @@ internal class HestiaAlarmDevicesStore(
                     failure = settled.failure.takeUnless { it == HestiaAlarmDevicesFailure.Forbidden },
                 )
                 is AlarmDevicesReply.Refused -> {
+                    if (quiet) return@launch
                     state.value = settled
                     fail(reply.reason, HestiaAlarmDevicesFailure.Load)
                 }
@@ -195,17 +206,18 @@ internal class HestiaAlarmDevicesStore(
     }
 
     /**
-     * Whether the open screen may still read and remove. Another login or lost alarm access closes it. Without
-     * alarm.control it stays open to say so, with nothing left to act on.
+     * Another login or lost viewing or user management access closes the screen. Losing alarm.control
+     * clears the list and shows the refusal.
      */
     private fun stillAllowed(): Boolean {
         if (state.value == null) return false
         val access = currentAccess()
-        if (access == null || access.session !== session) {
+        if (access == null || access.session !== session || !access.canManageUsers) {
             close()
             return false
         }
         if (access.canControl) return true
+        reloadAfterAccessReturns = true
         forbid()
         return false
     }

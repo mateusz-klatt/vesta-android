@@ -52,10 +52,12 @@ internal data class HestiaDevicePairingState(
     val canReportPresence: Boolean = false,
     /** [canReportPresence] comes from a resolved capability check rather than the empty default. */
     val presenceKnown: Boolean = false,
-    /** The alarm screen and alarm notifications, with the session bearer: `alarm.view` and `system.manage_users`. */
+    /** The alarm screen and alarm notifications, with the session bearer: `alarm.view`. */
     val canViewAlarm: Boolean = false,
     /** Mode changes and acknowledgements: `alarm.control` on top of [canViewAlarm]. */
     val canControlAlarm: Boolean = false,
+    val canManageUsers: Boolean = false,
+    val canReadEvents: Boolean = false,
     /** [canViewAlarm] comes from a resolved capability check, which a recheck keeps until it resolves. */
     val alarmKnown: Boolean = false,
 )
@@ -156,7 +158,10 @@ internal class HestiaDevicePairingController(
         val session = binding?.session ?: return null
         val current = state.value
         return if (current.canViewAlarm) {
-            HestiaAlarmAccess(session, current.canControlAlarm, isRefused = binding?.alarmRefused == true)
+            HestiaAlarmAccess(
+                session, current.canControlAlarm, current.canManageUsers,
+                isRefused = binding?.alarmRefused == true,
+            )
         } else {
             null
         }
@@ -480,6 +485,8 @@ internal class HestiaDevicePairingController(
         // The alarm screen stays open through a recheck; the probe's result decides.
         val keepAlarm = mutableState.value.canViewAlarm
         val keepAlarmControl = mutableState.value.canControlAlarm
+        val keepManageUsers = mutableState.value.canManageUsers
+        val keepReadEvents = mutableState.value.canReadEvents
         val keepAlarmKnown = mutableState.value.alarmKnown
         val revision = ++generation
         current.generation = revision
@@ -490,6 +497,8 @@ internal class HestiaDevicePairingController(
             canReportPresence = keepPresence,
             canViewAlarm = keepAlarm,
             canControlAlarm = keepAlarmControl,
+            canManageUsers = keepManageUsers,
+            canReadEvents = keepReadEvents,
             alarmKnown = keepAlarmKnown,
         )
         probe = scope.launch {
@@ -522,6 +531,8 @@ internal class HestiaDevicePairingController(
                     denial = denial,
                     canViewAlarm = unresolved,
                     canControlAlarm = unresolved && keepAlarmControl,
+                    canManageUsers = unresolved && keepManageUsers,
+                    canReadEvents = unresolved && keepReadEvents,
                     // A failed recheck takes access away but does not undo a refusal.
                     alarmKnown = keepAlarmKnown && (unresolved || !keepAlarm),
                 )
@@ -891,6 +902,8 @@ internal class HestiaDevicePairingController(
                 presenceKnown = authorization.presenceResolved,
                 canViewAlarm = authorization.canViewAlarm,
                 canControlAlarm = authorization.canControlAlarm,
+                canManageUsers = authorization.canManageUsers,
+                canReadEvents = authorization.canReadEvents,
                 alarmKnown = true,
             )
             return
@@ -936,6 +949,8 @@ internal class HestiaDevicePairingController(
             presenceKnown = authorization.presenceResolved,
             canViewAlarm = authorization.canViewAlarm,
             canControlAlarm = authorization.canControlAlarm,
+            canManageUsers = authorization.canManageUsers,
+            canReadEvents = authorization.canReadEvents,
             alarmKnown = true,
         )
     }

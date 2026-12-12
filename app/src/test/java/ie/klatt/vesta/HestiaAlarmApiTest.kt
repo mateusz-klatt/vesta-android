@@ -13,7 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HestiaAlarmApiTest {
-    private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example"))
+    private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example.test"))
     private val session = HestiaSession(origin, "fixture-manager", "fixture-session")
 
     @Test
@@ -207,11 +207,12 @@ class HestiaAlarmApiTest {
         val controller = decode("""["alarm.view","alarm.control","system.manage_users"]""")
         assertTrue(controller.canControlAlarm)
         assertFalse(decode("""["alarm.control"]""").canControlAlarm)
-        // hestia lists each grant alone but refuses the routes without both.
-        for (partial in listOf("""["alarm.view","alarm.control"]""", """["system.manage_users","alarm.control"]""")) {
-            assertFalse(decode(partial).canViewAlarm)
-            assertFalse(decode(partial).canControlAlarm)
-        }
+        val member = decode("""["alarm.view","alarm.control"]""")
+        assertTrue(member.canViewAlarm)
+        assertTrue(member.canControlAlarm)
+        val noView = decode("""["system.manage_users","alarm.control"]""")
+        assertFalse(noView.canViewAlarm)
+        assertFalse(noView.canControlAlarm)
         assertTrue(decode("""["presence.report"]""").canReportPresence)
     }
 

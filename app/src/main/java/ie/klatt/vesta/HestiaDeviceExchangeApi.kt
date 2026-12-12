@@ -50,10 +50,13 @@ internal class HestiaDeviceAuthorization private constructor(
     internal val canReportPresence: Boolean,
     /** Whether [canReportPresence] is hestia's answer rather than a reply that could not be read. */
     internal val presenceResolved: Boolean = true,
-    /** `alarm.view` and `system.manage_users`, as iOS gates it. Absent on an older server, which hides the alarm. */
+    /** `alarm.view` allows reading the alarm and opting into notifications. */
     internal val canViewAlarm: Boolean = false,
     /** `alarm.control` on top of [canViewAlarm]. */
     internal val canControlAlarm: Boolean = false,
+    internal val canManageUsers: Boolean = false,
+    /** The shared `/api/events` stream requires `ioc.view`. */
+    internal val canReadEvents: Boolean = false,
 ) {
     val canAddReceipt: Boolean get() = ReceiptAdd in ownReceiptGrants || ReceiptAdd in delegatedReceiptGrants
 
@@ -169,7 +172,7 @@ internal class HestiaDeviceAuthorization private constructor(
             val installationField = capabilities["installation_permissions"]
             val installation = installationField.stringSet().orEmpty()
             val canReportPresence = HestiaPresenceReportPermission in installation
-            val canViewAlarm = HestiaAlarmViewPermission in installation && HestiaAlarmManagePermission in installation
+            val canViewAlarm = HestiaAlarmViewPermission in installation
             val ownReceiptGrants = if (own?.requireBoolean("can_use_receipts") == true) {
                 ownPermissions.intersect(ReceiptPermissionNames)
             } else {
@@ -201,6 +204,8 @@ internal class HestiaDeviceAuthorization private constructor(
                 presenceResolved = installationField == null || installationField.stringSet() != null,
                 canViewAlarm = canViewAlarm,
                 canControlAlarm = canViewAlarm && HestiaAlarmControlPermission in installation,
+                canManageUsers = HestiaAlarmManagePermission in installation,
+                canReadEvents = "ioc.view" in installation,
             )
         }
     }

@@ -109,8 +109,11 @@ internal fun HestiaConnectionScreen(
         // Held here, so coming back from a category, or from the alarm opened over it, finds the budget where it was.
         val budgetList = if (budget != null) rememberLazyListState() else null
         alarm?.takeIf { pairing?.canViewAlarm == true }?.let { screen ->
-            LaunchedEffect(lifecycle, viewModel.alarm) {
-                lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.alarm.watch() }
+            val canReadEvents = pairing?.canReadEvents == true
+            if (screen.failure != HestiaAlarmFailure.Forbidden || pairing?.canManageUsers == true) {
+                LaunchedEffect(lifecycle, viewModel.alarm, canReadEvents) {
+                    lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.alarm.watch(canReadEvents) }
+                }
             }
             // Held here, so coming back from the devices finds the list where it was.
             val alarmList = rememberLazyListState()

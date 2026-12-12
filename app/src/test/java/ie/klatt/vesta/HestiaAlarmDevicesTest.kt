@@ -24,12 +24,12 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HestiaAlarmDevicesTest {
-    private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example"))
+    private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example.test"))
     private val session = HestiaSession(origin, "fixture-manager", "fixture-session")
 
     private inner class Fixture(scope: CoroutineScope) {
         val sent = mutableListOf<HestiaRequest>()
-        var access: HestiaAlarmAccess? = HestiaAlarmAccess(session, true)
+        var access: HestiaAlarmAccess? = HestiaAlarmAccess(session, true, canManageUsers = true)
         var denied = 0
         val expired = mutableListOf<HestiaSession>()
         val removedIds = mutableListOf<String>()
@@ -79,7 +79,7 @@ class HestiaAlarmDevicesTest {
     }
 
     @Test
-    fun theListLoadsOnOpenAndOnAPullAndNeverOnATimer() = runTest {
+    fun theListLoadsOnOpenOnAPullAndWithALiveAlarmUpdate() = runTest {
         val fixture = Fixture(backgroundScope)
         fixture.store.open()
         assertNull(fixture.store.ui.value)
@@ -95,16 +95,20 @@ class HestiaAlarmDevicesTest {
         assertEquals("0.94.0", read.contractVersion)
         assertEquals("fixture-session", read.bearerToken)
 
-        // Neither time nor a live alarm update reads the list again; opening the open screen does not either.
+        // A live alarm update reads the list again, without a loading sign.
         fixture.alarm.refreshLive()
+        runCurrent()
+        assertEquals(2, fixture.count(HestiaAlarmDevicesPath))
+        assertFalse(fixture.ui.isLoading)
+        // Time alone does not, and neither does opening the open screen.
         advanceTimeBy(3_600_000)
         fixture.store.open()
         runCurrent()
-        assertEquals(1, fixture.count(HestiaAlarmDevicesPath))
+        assertEquals(2, fixture.count(HestiaAlarmDevicesPath))
         fixture.store.refresh()
         assertTrue(fixture.ui.isLoading)
         runCurrent()
-        assertEquals(2, fixture.count(HestiaAlarmDevicesPath))
+        assertEquals(3, fixture.count(HestiaAlarmDevicesPath))
 
         // The contract header goes on these calls only.
         assertTrue(fixture.sent.filter { it.path != HestiaAlarmDevicesPath }.all { it.contractVersion == null })
@@ -113,7 +117,7 @@ class HestiaAlarmDevicesTest {
     @Test
     fun anAccountThatCannotControlTheAlarmOpensNothing() = runTest {
         val fixture = Fixture(backgroundScope)
-        fixture.access = HestiaAlarmAccess(session, false)
+        fixture.access = HestiaAlarmAccess(session, false, canManageUsers = true)
         fixture.open()
         runCurrent()
         assertNotNull(fixture.alarm.ui.value)
@@ -310,7 +314,7 @@ class HestiaAlarmDevicesTest {
 
         // The check found alarm.control gone: the screen keeps the notice and has nothing left to act on.
         val reads = fixture.count(HestiaAlarmDevicesPath)
-        fixture.access = HestiaAlarmAccess(session, false)
+        fixture.access = HestiaAlarmAccess(session, false, canManageUsers = true)
         fixture.alarm.bind()
         assertEquals(HestiaAlarmDevicesUi(failure = HestiaAlarmDevicesFailure.Forbidden), fixture.ui)
         fixture.store.refresh()
@@ -398,7 +402,9 @@ class HestiaAlarmDevicesTest {
         fixture.held[HestiaAlarmDevicesUnenrollPath] = stale
         fixture.confirm("d1")
         runCurrent()
-        fixture.access = HestiaAlarmAccess(HestiaSession(origin, "fixture-other", "fixture-other-session"), true)
+        fixture.access = HestiaAlarmAccess(
+            HestiaSession(origin, "fixture-other", "fixture-other-session"), true, canManageUsers = true,
+        )
         stale.complete(HestiaResponse(200, removal(armed = true)))
         runCurrent()
         assertNull(fixture.store.ui.value)
@@ -454,7 +460,9 @@ class HestiaAlarmDevicesTest {
         fixture.held[HestiaAlarmDevicesUnenrollPath] = stale
         fixture.confirm("d1")
         runCurrent()
-        fixture.access = HestiaAlarmAccess(HestiaSession(origin, "fixture-other", "fixture-other-session"), true)
+        fixture.access = HestiaAlarmAccess(
+            HestiaSession(origin, "fixture-other", "fixture-other-session"), true, canManageUsers = true,
+        )
         fixture.alarm.bind()
         fixture.open()
         runCurrent()

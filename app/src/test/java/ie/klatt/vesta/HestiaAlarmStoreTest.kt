@@ -19,12 +19,16 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HestiaAlarmStoreTest {
-    private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example"))
+    private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example.test"))
     private val session = HestiaSession(origin, "fixture-manager", "fixture-session")
 
-    private inner class Fixture(scope: CoroutineScope, var canControl: Boolean = true) {
+    private inner class Fixture(
+        scope: CoroutineScope,
+        var canControl: Boolean = true,
+        private val canManageUsers: Boolean = true,
+    ) {
         val sent = mutableListOf<HestiaRequest>()
-        var access: HestiaAlarmAccess? = HestiaAlarmAccess(session, canControl)
+        var access: HestiaAlarmAccess? = HestiaAlarmAccess(session, canControl, canManageUsers)
         var denied = 0
         val expired = mutableListOf<HestiaSession>()
         val held = mutableMapOf<String, CompletableDeferred<HestiaResponse>>()
@@ -73,7 +77,7 @@ class HestiaAlarmStoreTest {
         }
 
         fun confirmAccess() {
-            access = HestiaAlarmAccess(session, canControl)
+            access = HestiaAlarmAccess(session, canControl, canManageUsers)
             store.bind()
         }
     }
@@ -84,7 +88,7 @@ class HestiaAlarmStoreTest {
         fixture.access = null
         fixture.store.open()
         assertNull(fixture.store.ui.value)
-        fixture.access = HestiaAlarmAccess(session, true)
+        fixture.access = HestiaAlarmAccess(session, true, canManageUsers = true)
         fixture.store.open()
         assertTrue(fixture.ui.isLoading)
         runCurrent()
@@ -252,11 +256,11 @@ class HestiaAlarmStoreTest {
         assertNull(fixture.ui.pendingConfirmation)
         assertEquals(0, fixture.count(HestiaAlarmModePath) + fixture.count(HestiaAlarmAckPath))
 
-        fixture.access = HestiaAlarmAccess(session, true)
+        fixture.access = HestiaAlarmAccess(session, true, canManageUsers = true)
         fixture.store.bind()
         assertTrue(fixture.ui.canControl)
         fixture.store.requestMode(AlarmMode.Armed)
-        fixture.access = HestiaAlarmAccess(session, false)
+        fixture.access = HestiaAlarmAccess(session, false, canManageUsers = true)
         fixture.store.bind()
         assertFalse(fixture.ui.canControl)
         assertNull(fixture.ui.pendingConfirmation)
@@ -289,7 +293,7 @@ class HestiaAlarmStoreTest {
         // Queued, not started: the screen reopens for another login first.
         fixture.setMode()
         fixture.store.close()
-        fixture.access = HestiaAlarmAccess(HestiaSession(origin, "other", "other-session"), true)
+        fixture.access = HestiaAlarmAccess(HestiaSession(origin, "other", "other-session"), true, canManageUsers = true)
         fixture.store.open()
         runCurrent()
         assertEquals(listOf(session), fixture.expired)
@@ -438,7 +442,7 @@ class HestiaAlarmStoreTest {
         fixture.store.requestMode(AlarmMode.Armed)
         fixture.store.confirmPendingMode()
         runCurrent()
-        fixture.access = HestiaAlarmAccess(HestiaSession(origin, "other", "other-session"), true)
+        fixture.access = HestiaAlarmAccess(HestiaSession(origin, "other", "other-session"), true, canManageUsers = true)
         mode.complete(HestiaResponse(200, """{"ok":true,"mode":"armed","effective_armed":true,"household":"empty"}"""))
         runCurrent()
         assertNull(fixture.store.ui.value)
@@ -503,9 +507,9 @@ class HestiaAlarmStoreTest {
         assertEquals(2, fixture.denied)
 
         // The check found alarm.control gone.
-        fixture.access = HestiaAlarmAccess(session, false)
+        fixture.access = HestiaAlarmAccess(session, false, canManageUsers = true)
         fixture.store.bind()
-        assertEquals(refused.copy(canControl = false), fixture.ui)
+        assertEquals(refused.copy(canControl = false, canManageDevices = false), fixture.ui)
     }
 
     @Test
@@ -620,6 +624,121 @@ class HestiaAlarmStoreTest {
         assertEquals(AlarmMode.Auto, fixture.ui.status?.mode)
         assertTrue(fixture.ui.canControl)
         assertNull(fixture.ui.failure)
+    }
+
+    @Test
+    fun aMemberCanRecoverFromAFailedReloadAfterAccessWasConfirmed() = runTest {
+        val fixture = Fixture(backgroundScope, canManageUsers = false)
+        fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(403) }
+        fixture.store.open()
+        runCurrent()
+        assertEquals(Hidden, fixture.ui)
+        assertEquals(1, fixture.denied)
+
+        fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(503) }
+        fixture.confirmAccess()
+        runCurrent()
+        assertEquals(HestiaAlarmFailure.Load, fixture.ui.failure)
+        assertNull(fixture.ui.status)
+
+        fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(200, Status) }
+        fixture.store.refreshLive()
+        runCurrent()
+        assertEquals(AlarmMode.Auto, fixture.ui.status?.mode)
+        assertTrue(fixture.ui.canControl)
+        assertFalse(fixture.ui.canManageDevices)
+        assertNull(fixture.ui.failure)
+        assertEquals(1, fixture.denied)
+    }
+
+    @Test
+    fun aMemberStopsRefreshingAfterTheReloadIsRefusedAgain() = runTest {
+        val fixture = Fixture(backgroundScope, canManageUsers = false)
+        fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(403) }
+        fixture.store.open()
+        runCurrent()
+        fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(503) }
+        fixture.confirmAccess()
+        runCurrent()
+        assertEquals(HestiaAlarmFailure.Load, fixture.ui.failure)
+
+        fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(403) }
+        fixture.store.refreshLive()
+        runCurrent()
+        assertEquals(Hidden, fixture.ui)
+        repeat(3) {
+            fixture.store.refreshLive()
+            runCurrent()
+        }
+        assertEquals(3, fixture.count(HestiaAlarmStatusPath))
+        assertEquals(1, fixture.denied)
+    }
+
+    @Test
+    fun theOpenDeviceListReloadsWhenControlReturnsAfterViewing() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.replies[HestiaAlarmDevicesPath] = { HestiaResponse(200, Devices) }
+        fixture.store.open()
+        runCurrent()
+        fixture.store.devices.open()
+        runCurrent()
+        assertEquals(listOf("d1"), fixture.store.devices.ui.value?.devices?.map { it.id })
+
+        fixture.replies[HestiaAlarmEventsPath] = { HestiaResponse(403) }
+        fixture.store.refreshLive()
+        runCurrent()
+        assertEquals(HestiaAlarmDevicesFailure.Forbidden, fixture.store.devices.ui.value?.failure)
+
+        fixture.replies[HestiaAlarmEventsPath] = { HestiaResponse(200, Events) }
+        fixture.canControl = false
+        fixture.confirmAccess()
+        runCurrent()
+        assertEquals(AlarmMode.Auto, fixture.ui.status?.mode)
+        assertNull(fixture.store.devices.ui.value?.devices)
+        assertEquals(1, fixture.count(HestiaAlarmDevicesPath))
+
+        fixture.canControl = true
+        fixture.confirmAccess()
+        runCurrent()
+        fixture.store.bind()
+        runCurrent()
+        assertEquals(listOf("d1"), fixture.store.devices.ui.value?.devices?.map { it.id })
+        assertNull(fixture.store.devices.ui.value?.failure)
+        assertEquals(2, fixture.count(HestiaAlarmDevicesPath))
+    }
+
+    @Test
+    fun aLiveUpdateReadsTheOpenDeviceListAndAFailedReadChangesNothing() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.replies[HestiaAlarmDevicesPath] = { HestiaResponse(200, Devices) }
+        fixture.store.open()
+        runCurrent()
+        fixture.store.refreshLive()
+        runCurrent()
+        assertEquals(0, fixture.count(HestiaAlarmDevicesPath))
+        fixture.store.devices.open()
+        runCurrent()
+        fixture.store.devices.requestRemoval("d1")
+        val shown = checkNotNull(fixture.store.devices.ui.value)
+        assertEquals("d1", shown.pendingRemoval?.id)
+
+        for (code in listOf(503, 404, 429)) {
+            fixture.replies[HestiaAlarmDevicesPath] = { HestiaResponse(code) }
+            fixture.store.refreshLive()
+            runCurrent()
+            assertEquals(shown, fixture.store.devices.ui.value)
+        }
+        assertEquals(0, fixture.denied)
+        assertEquals(4, fixture.count(HestiaAlarmDevicesPath))
+
+        fixture.replies[HestiaAlarmDevicesPath] = { HestiaResponse(403) }
+        fixture.store.refreshLive()
+        runCurrent()
+        assertNull(fixture.store.devices.ui.value?.devices)
+        assertNull(fixture.store.devices.ui.value?.pendingRemoval)
+        assertEquals(HestiaAlarmDevicesFailure.Forbidden, fixture.store.devices.ui.value?.failure)
+        assertEquals(AlarmMode.Auto, fixture.ui.status?.mode)
+        assertEquals(1, fixture.denied)
     }
 
     @Test
@@ -948,6 +1067,35 @@ class HestiaAlarmStoreTest {
         runCurrent()
         assertTrue(watcher.isCompleted)
         assertEquals(3, fixture.count(HestiaAlarmStatusPath))
+    }
+
+    @Test
+    fun pollingReadsImmediatelyOnReturnButLeavesTheFirstReadToOpen() = runTest {
+        for (canManageUsers in listOf(false, true)) {
+            val fixture = Fixture(backgroundScope, canManageUsers = canManageUsers)
+            fixture.store.open()
+            val first = launch { fixture.store.watch(canReadEvents = false) }
+            runCurrent()
+            assertEquals(1, fixture.count(HestiaAlarmStatusPath))
+            advanceTimeBy(30_001)
+            runCurrent()
+            assertEquals(2, fixture.count(HestiaAlarmStatusPath))
+            first.cancel()
+
+            fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(200, Status.replace("auto", "armed")) }
+            val resumed = launch { fixture.store.watch(canReadEvents = false) }
+            runCurrent()
+            assertEquals(3, fixture.count(HestiaAlarmStatusPath))
+            assertEquals(AlarmMode.Armed, fixture.ui.status?.mode)
+            resumed.cancel()
+
+            fixture.store.close()
+            fixture.store.open()
+            val reopened = launch { fixture.store.watch(canReadEvents = false) }
+            runCurrent()
+            assertEquals(4, fixture.count(HestiaAlarmStatusPath))
+            reopened.cancel()
+        }
     }
 
     @Test

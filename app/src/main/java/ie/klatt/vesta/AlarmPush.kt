@@ -89,7 +89,7 @@ internal data class AlarmPushUi(
  * Registers this phone for hestia's alarm push (#441) once the person opts in, as iOS AlarmPushRegistrar does.
  *
  * Turning the toggle on asks Android for the notification permission and, only if it is granted, posts the FCM
- * token to hestia with the manager session; a new token from FCM is posted again. Turning it off, unpairing, and
+ * token to hestia with the signed-in session; a new token from FCM is posted again. Turning it off, unpairing, and
  * signing out delete the registration on hestia first, then delete the FCM token. Writes run one at a time in
  * order, and each stop advances the generation, so a late response changes nothing.
  */
