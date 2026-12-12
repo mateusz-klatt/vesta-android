@@ -84,9 +84,9 @@ internal class HestiaLoginCandidate(val id: String, internal val basis: HestiaAc
 internal data class HestiaLegacyLogin(
     val signOutPending: Boolean,
     val session: Session,
-    /** Whether any home, alert settings, or device token is stored. */
+    /** Whether any record is live or could not be inspected. */
     val records: Boolean,
-    /** The accounts that those records name, or null while one of them cannot be read, as on a locked phone. */
+    /** Accounts that could prove ownership, empty on permanent damage and null when a retry could settle the proof. */
     val accounts: Set<String>?,
     /** Whether any of them, or the session, already names a login id, so the active login was recorded once and is lost. */
     val tagged: Boolean,

@@ -397,7 +397,7 @@ internal class HestiaDevicePairingController(
         // Until the swap, the old token stays in use, and so needs no journal.
         suspend fun keepOld(outcome: AlarmEnrollOutcome) = outcome.also { store.dropRetirement(old) }
         val result = try {
-            api.exchange(authorization, deviceName, presenceOptIn = true) { binding === current }
+            api.exchange(authorization, deviceName, presenceOptIn = true, loginId = old.loginId) { binding === current }
         } catch (failure: HestiaDeviceRequestFailure) {
             // Only hestia's own limit refusal is known to come before the insert, as for a pair.
             val limit = failure.status == 409 && failure.code == HestiaDeviceExchangeApi.DeviceLimitReached

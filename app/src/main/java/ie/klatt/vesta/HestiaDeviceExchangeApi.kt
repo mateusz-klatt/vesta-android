@@ -273,6 +273,7 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
         deviceName: String,
         prior: HestiaDeviceCredential? = null,
         presenceOptIn: Boolean = false,
+        loginId: String? = if (prior == null) authorization.session.loginId else prior.loginId,
         isCurrent: (HestiaSession) -> Boolean,
     ): HestiaDeviceExchangeResult {
         val session = authorization.session
@@ -307,7 +308,7 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
         if (response.status != HttpURLConnection.HTTP_OK) {
             throw HestiaDeviceRequestFailure(response.status, response.authErrorCode())
         }
-        val credential = HestiaDeviceCredential.fromExchange(session, response.readObject())
+        val credential = HestiaDeviceCredential.fromExchange(session, response.readObject(), loginId)
             ?: invalidReply()
         if (prior != null && (credential.tokenId != prior.tokenId || credential.owner != prior.owner ||
                 credential.ownerKey != prior.ownerKey)) {
