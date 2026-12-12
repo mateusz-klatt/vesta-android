@@ -680,6 +680,87 @@ class HestiaInstallationSessionNavigationTest {
     }
 
     @Test
+    fun signingOutAnUnsavedLoginRetiresTheSavedLoginEvenAfterRestart() = runTest {
+        assertUnsavedLoginSignOut(earlierSignOut = false)
+    }
+
+    @Test
+    fun signingOutAnUnsavedLoginFinishesAnEarlierSignOut() = runTest {
+        assertUnsavedLoginSignOut(earlierSignOut = true)
+    }
+
+    private suspend fun TestScope.assertUnsavedLoginSignOut(earlierSignOut: Boolean) {
+        val directory = folder.newFolder()
+        val keys = SessionKeys()
+        val storage = HestiaInstallationSessionStore(directory, keys)
+        val origin = checkNotNull(HestiaOrigin.parse("https://session.example.test"))
+        val oldOrigin = checkNotNull(HestiaOrigin.parse("https://old.example.test"))
+        val old = HestiaSession(oldOrigin, Actor, Bearer)
+        assertTrue(storage.save(old))
+        if (earlierSignOut) {
+            assertTrue(storage.beginSignOut(HestiaSignOutDestination.Address, old))
+            storage.beforeOperation = {
+                storage.beforeOperation = {}
+                throw IOException("Synthetic startup read failure")
+            }
+        } else {
+            assertTrue(File(directory, "hestia-installation-session.v1.tmp").mkdir())
+        }
+        val api = HestiaApi(HestiaTransport { request ->
+            when (request.path) {
+                "/api/whoami" -> when (request.bearerToken) {
+                    null -> HestiaResponse(401)
+                    Bearer -> throw HestiaFailure(HestiaFailureKind.Network)
+                    else -> HestiaResponse(200, Identity)
+                }
+                "/api/login" -> HestiaResponse(200, """{"ok":true,"user":"$Actor","token":"$NewerBearer"}""")
+                "/api/discovery" -> HestiaResponse(403)
+                "/api/logout" -> throw HestiaFailure(HestiaFailureKind.Network)
+                else -> error("Unexpected route")
+            }
+        })
+        val model = HestiaConnectionViewModel(api, backgroundScope, installationSessions = storage)
+        assertTrue(model.ui.first { !it.isBusy }.canRetryRestore)
+        model.editAddress(origin.address)
+        model.connect()
+        assertEquals(HestiaConnectionPage.SignIn(origin), model.ui.first { !it.isBusy }.page)
+        model.signIn(Actor, "fixture-password")
+        assertTrue(model.ui.first { !it.isBusy }.sessionWillNotPersist)
+        assertEquals(Bearer, (storage.readForSignOut() as HestiaInstallationSessionRead.Found).session.bearerToken)
+
+        val snapshot = folder.newFolder()
+        if (!earlierSignOut) {
+            val marker = File(directory, "hestia-installation-sign-out.v1")
+            val copiedMarker = File(snapshot, marker.name)
+            val sync = storage.forceDirectory
+            storage.forceDirectory = {
+                sync(it)
+                if (marker.exists() && !copiedMarker.exists()) {
+                    val record = File(directory, "hestia-installation-session.v1")
+                    record.copyTo(File(snapshot, record.name))
+                    marker.copyTo(copiedMarker)
+                }
+            }
+        }
+
+        model.signOut()
+        assertEquals(HestiaConnectionPage.SignIn(origin), model.ui.first { !it.isBusy }.page)
+        if (!earlierSignOut) {
+            val reopened = HestiaInstallationSessionStore(snapshot, keys)
+            assertEquals(
+                HestiaInstallationSessionRead.PendingSignOut(HestiaSignOutDestination.SignIn), reopened.read(),
+            )
+            val saved = reopened.readPendingSignOutSession() as? HestiaInstallationSessionRead.Found
+            assertEquals(Bearer, saved?.session?.bearerToken)
+            assertTrue(reopened.finishSignOut(null))
+            assertEquals(HestiaInstallationSessionRead.Missing, reopened.read())
+            assertEquals(listOf(Bearer), reopened.pendingRevocations().map { it.bearerToken })
+        }
+        assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
+        assertEquals(setOf(Bearer, NewerBearer), storage.pendingRevocations().map { it.bearerToken }.toSet())
+    }
+
+    @Test
     fun signOutRevokesTheBearerOnceAndLeavesNothingQueued() = runTest {
         val storage = storage()
         assertTrue(storage.save(Session))
@@ -1311,20 +1392,103 @@ class HestiaInstallationSessionNavigationTest {
     }
 
     @Test
-    fun aRecordOfAnotherSessionThatCannotBeQueuedIsRevokedAndTheRevokedBearerIsNotResent() = runTest {
+    fun anUnsavedLoginSignsOutBothBearersWithAnUnwritableQueue() = runTest {
+        val directory = folder.newFolder()
+        val storage = storage(directory)
+        val oldOrigin = checkNotNull(HestiaOrigin.parse("https://old.example.test"))
+        val newOrigin = checkNotNull(HestiaOrigin.parse("https://new.example.test"))
+        assertTrue(storage.save(HestiaSession(oldOrigin, Actor, Bearer)))
+        assertTrue(File(directory, "hestia-installation-revocations.v1").mkdir())
+        val logouts = mutableListOf<Pair<HestiaOrigin, String?>>()
+        val api = HestiaApi(HestiaTransport { request ->
+            when (request.path) {
+                "/api/whoami" -> when (request.bearerToken) {
+                    null -> HestiaResponse(401)
+                    Bearer -> throw HestiaFailure(HestiaFailureKind.Network)
+                    else -> HestiaResponse(200, Identity)
+                }
+                "/api/login" -> HestiaResponse(200, """{"ok":true,"user":"$Actor","token":"$NewerBearer"}""")
+                "/api/discovery" -> HestiaResponse(403)
+                "/api/logout" -> {
+                    logouts += request.origin to request.bearerToken
+                    HestiaResponse(200, """{"ok":true}""")
+                }
+                else -> error("Unexpected route")
+            }
+        })
+        val model = HestiaConnectionViewModel(api, backgroundScope, installationSessions = storage)
+        assertTrue(model.ui.first { !it.isBusy }.canRetryRestore)
+        model.editAddress(newOrigin.address)
+        model.connect()
+        assertEquals(HestiaConnectionPage.SignIn(newOrigin), model.ui.first { !it.isBusy }.page)
+        model.signIn(Actor, "fixture-password")
+        assertTrue(model.ui.first { !it.isBusy }.sessionWillNotPersist)
+        assertEquals(Bearer, (storage.readForSignOut() as HestiaInstallationSessionRead.Found).session.bearerToken)
+
+        var unlinkFailures = 1
+        storage.unlink = {
+            if (unlinkFailures-- > 0) throw IOException("Synthetic unlink failure")
+            Files.deleteIfExists(it.toPath())
+        }
+        model.signOut()
+        assertEquals(HestiaConnectionPage.SigningOut(HestiaSignOutDestination.SignIn), model.ui.first { !it.isBusy }.page)
+        val expected = listOf(newOrigin to NewerBearer, oldOrigin to Bearer)
+        assertEquals(expected, logouts)
+        model.retrySignOut()
+        assertEquals(HestiaConnectionPage.SignIn(newOrigin), model.ui.first { !it.isBusy }.page)
+        assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
+        assertEquals(expected, logouts)
+    }
+
+    @Test
+    fun aStaleSignOutOnlyRevokesTheBearerItHeldWhenTheQueueCannotBeWritten() = runTest {
         val directory = folder.newFolder()
         val storage = storage(directory)
         assertTrue(storage.save(Session))
         val logouts = mutableListOf<String?>()
-        var otherFailures = 1
         val api = HestiaApi(HestiaTransport { request ->
             when (request.path) {
                 "/api/whoami" -> HestiaResponse(200, Identity)
                 "/api/discovery" -> HestiaResponse(403)
                 "/api/logout" -> {
                     logouts += request.bearerToken
-                    if (request.bearerToken == NewerBearer && otherFailures-- > 0) {
-                        throw HestiaFailure(HestiaFailureKind.Network)
+                    HestiaResponse(200, """{"ok":true}""")
+                }
+                else -> error("Unexpected route")
+            }
+        })
+        val model = HestiaConnectionViewModel(api, backgroundScope, installationSessions = storage)
+        val passes = model.revocationPasses()
+        assertEquals(HomeWithoutRooms, model.ui.first { !it.isBusy }.page)
+        passes.first { it >= 1 }
+        // A record of another session replaced the one in memory, and the queue cannot be written.
+        assertTrue(storage.save(HestiaSession(Origin, Actor, NewerBearer)))
+        assertTrue(storage.dropRevocation(Session))
+        assertTrue(File(directory, "hestia-installation-revocations.v1").mkdir())
+
+        model.signOut()
+        assertEquals(HestiaConnectionPage.SignIn(Origin), model.ui.first { !it.isBusy }.page)
+        assertEquals(listOf<String?>(Bearer), logouts)
+        assertEquals(NewerBearer, (storage.read() as HestiaInstallationSessionRead.Found).session.bearerToken)
+    }
+
+    @Test
+    fun retryingAFailedStaleSignOutLeavesTheNewerBearerAlone() = runTest {
+        val directory = folder.newFolder()
+        val storage = storage(directory)
+        val origin = checkNotNull(HestiaOrigin.parse("https://session.example.test"))
+        val old = HestiaSession(origin, Actor, Bearer)
+        assertTrue(storage.save(old))
+        val logouts = mutableListOf<String?>()
+        val api = HestiaApi(HestiaTransport { request ->
+            when (request.path) {
+                "/api/whoami" -> HestiaResponse(200, Identity)
+                "/api/discovery" -> HestiaResponse(403)
+                "/api/logout" -> {
+                    logouts += request.bearerToken
+                    storage.beforeOperation = {
+                        storage.beforeOperation = {}
+                        throw IOException("Synthetic sign-out settlement failure")
                     }
                     HestiaResponse(200, """{"ok":true}""")
                 }
@@ -1332,21 +1496,19 @@ class HestiaInstallationSessionNavigationTest {
             }
         })
         val model = HestiaConnectionViewModel(api, backgroundScope, installationSessions = storage)
-        assertEquals(HomeWithoutRooms, model.ui.first { !it.isBusy }.page)
-        // A record of another session replaced the one in memory, and the queue cannot be written.
-        assertTrue(storage.save(HestiaSession(Origin, Actor, NewerBearer)))
+        val passes = model.revocationPasses()
+        assertTrue(model.ui.first { !it.isBusy }.page is HestiaConnectionPage.Home)
+        passes.first { it >= 1 }
+        assertTrue(storage.save(HestiaSession(origin, Actor, NewerBearer)))
+        assertTrue(storage.dropRevocation(old))
         assertTrue(File(directory, "hestia-installation-revocations.v1").mkdir())
 
         model.signOut()
-        val pending = model.ui.first { !it.isBusy }
-        assertEquals(HestiaConnectionPage.SigningOut(HestiaSignOutDestination.SignIn), pending.page)
-        assertEquals(listOf<String?>(Bearer, NewerBearer), logouts)
-
+        assertEquals(HestiaConnectionPage.SigningOut(HestiaSignOutDestination.SignIn), model.ui.first { !it.isBusy }.page)
         model.retrySignOut()
-        assertEquals(HestiaConnectionPage.SignIn(Origin), model.ui.first { !it.isBusy }.page)
-        // The bearer in memory, already revoked, is not sent again; the other record goes once its logout succeeds.
-        assertEquals(listOf<String?>(Bearer, NewerBearer, NewerBearer), logouts)
-        assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
+        assertEquals(HestiaConnectionPage.SignIn(origin), model.ui.first { !it.isBusy }.page)
+        assertEquals(listOf<String?>(Bearer), logouts)
+        assertEquals(NewerBearer, (storage.read() as HestiaInstallationSessionRead.Found).session.bearerToken)
     }
 
     @Test
@@ -1460,7 +1622,7 @@ class HestiaInstallationSessionNavigationTest {
     }
 
     @Test
-    fun theSameBearerAtAnotherOriginIsAnotherSessionToRevoke() = runTest {
+    fun theSameBearerAtAnotherOriginStaysSavedWhileTheOldBearerIsRevoked() = runTest {
         val directory = folder.newFolder()
         val storage = storage(directory)
         assertTrue(storage.save(Session))
@@ -1478,15 +1640,17 @@ class HestiaInstallationSessionNavigationTest {
             }
         })
         val model = HestiaConnectionViewModel(api, backgroundScope, installationSessions = storage)
+        val passes = model.revocationPasses()
         assertEquals(HomeWithoutRooms, model.ui.first { !it.isBusy }.page)
-        // A record for another origin holds the same bearer, and the queue cannot be written.
+        passes.first { it >= 1 }
+        // The second server issued the same bearer string independently.
         assertTrue(storage.save(HestiaSession(OtherOrigin, Actor, Bearer)))
-        assertTrue(File(directory, "hestia-installation-revocations.v1").mkdir())
 
         model.signOut()
         assertEquals(HestiaConnectionPage.SignIn(Origin), model.ui.first { !it.isBusy }.page)
-        assertEquals(listOf(Origin, OtherOrigin), logouts)
-        assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
+        passes.first { it >= 2 }
+        assertEquals(listOf(Origin), logouts)
+        assertEquals(OtherOrigin, (storage.read() as HestiaInstallationSessionRead.Found).session.origin)
     }
 
     @Test
@@ -1589,6 +1753,39 @@ class HestiaInstallationSessionNavigationTest {
         override fun delete() {
             key = null
         }
+    }
+
+    @Test
+    fun anOldRestoreRejectionLeavesTheReplacementLoginIntact() = runTest {
+        val storage = storage()
+        assertTrue(storage.save(Session))
+        val verifying = CompletableDeferred<Unit>()
+        val reject = CompletableDeferred<Unit>()
+        val logouts = mutableListOf<String?>()
+        val api = HestiaApi(HestiaTransport { request ->
+            when (request.path) {
+                "/api/whoami" -> {
+                    assertEquals(Bearer, request.bearerToken)
+                    verifying.complete(Unit)
+                    reject.await()
+                    HestiaResponse(401)
+                }
+                "/api/logout" -> {
+                    logouts += request.bearerToken
+                    HestiaResponse(401)
+                }
+                else -> error("Unexpected route")
+            }
+        })
+        val model = HestiaConnectionViewModel(api, backgroundScope, installationSessions = storage)
+        val passes = model.revocationPasses()
+        verifying.await()
+        assertTrue(storage.save(HestiaSession(Origin, Actor, NewerBearer)))
+        reject.complete(Unit)
+        assertEquals(HestiaConnectionPage.SignIn(Origin), model.ui.first { !it.isBusy }.page)
+        passes.first { it >= 1 }
+        assertEquals(NewerBearer, (storage.read() as HestiaInstallationSessionRead.Found).session.bearerToken)
+        assertEquals(listOf<String?>(Bearer), logouts)
     }
 
     private companion object {
