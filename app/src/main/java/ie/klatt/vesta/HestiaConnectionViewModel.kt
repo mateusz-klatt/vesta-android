@@ -100,6 +100,7 @@ internal class HestiaConnectionViewModel(
             alarmPush?.onSession(value)
         }
     private var signingOutSession: HestiaSession? = null
+    private var signOutStarted = false
     // Attempts of the current sign-out that left it pending.
     private var failedSignOuts = 0
     // Sessions whose bearer the current sign-out has logged out directly, so a retry never sends them again.
@@ -311,10 +312,13 @@ internal class HestiaConnectionViewModel(
                 requireCurrent(revision)
                 when (stored) {
                     is HestiaInstallationSessionRead.Found -> restoreSavedInstallation(stored.session, revision)
-                    is HestiaInstallationSessionRead.PendingSignOut -> Outcome(
-                        HestiaConnectionPage.SigningOut(stored.destination),
-                        message = R.string.hestia_sign_out_pending,
-                    )
+                    is HestiaInstallationSessionRead.PendingSignOut -> {
+                        signOutStarted = true
+                        Outcome(
+                            HestiaConnectionPage.SigningOut(stored.destination),
+                            message = R.string.hestia_sign_out_pending,
+                        )
+                    }
                     HestiaInstallationSessionRead.Unavailable -> retryableRestore()
                     else -> Outcome(HestiaConnectionPage.Address)
                 }
@@ -804,6 +808,7 @@ internal class HestiaConnectionViewModel(
         }
         afterCleanup(current) {
             signingOutSession = previous
+            signOutStarted = false
             failedSignOuts = 0
             revokedSignOuts.clear()
             state.value = HestiaConnectionUi(address = current.address, page = HestiaConnectionPage.SigningOut(destination))
@@ -819,7 +824,9 @@ internal class HestiaConnectionViewModel(
         devicePairing?.beginSignOut()
         startRequest { revision ->
             val pending = Outcome(page, message = R.string.hestia_sign_out_pending)
-            if (store != null) withStorage(false) { store.beginSignOut(page.destination) }
+            if (store != null && !signOutStarted) {
+                signOutStarted = withStorage(false) { store.beginSignOut(page.destination, signingOutSession) }
+            }
             requireCurrent(revision)
             // Like the session store, the first attempt that cannot queue the device revoke waits; an explicit
             // retry goes on, and a presence token left installed is revoked by the next account's binding.
@@ -849,12 +856,14 @@ internal class HestiaConnectionViewModel(
         revision: Long,
         pending: Outcome,
     ): Outcome {
-        val previous = signingOutSession ?: when (val stored = store.readForSignOut()) {
+        val previous = signingOutSession ?: when (val stored = store.readPendingSignOutSession()) {
             is HestiaInstallationSessionRead.Found -> stored.session
             HestiaInstallationSessionRead.Missing, HestiaInstallationSessionRead.Corrupt -> null
             else -> return abandonSignOut(store, destination, null, false, revision, pending)
         }
         requireCurrent(revision)
+        if (previous == null && !signOutStarted) return abandonSignOut(store, destination, null, false, revision, pending)
+        signingOutSession = previous
         if (previous != null) state.value = state.value.copy(address = previous.origin.address)
         // The push registration, or one an earlier process still owes, is deleted with this bearer first, never for
         // longer than the cleanup bound.
@@ -869,18 +878,7 @@ internal class HestiaConnectionViewModel(
             val stuck = pending.copy(message = failure.messageResource())
             return abandonSignOut(store, destination, previous, false, revision, stuck)
         }
-        // From here the bearer in hand is queued or already revoked.
-        // Only the store confirming that no record is left completes the sign-out. A revoked bearer does not: a
-        // record of another session, which the store could not remove, would otherwise restore later.
-        var finished = finishSignOut(store, previous)
-        if (!finished) {
-            // The store cannot queue the bearer of a record of another session: one the server confirms revoking
-            // directly is accounted for, so its record may go.
-            val other = withStorage(null) { store.readForSignOut() as? HestiaInstallationSessionRead.Found }?.session
-            if (other != null && previous?.let(other::matches) != true && accountForSignOut(store, other) == null) {
-                finished = finishSignOut(store, other)
-            }
-        }
+        val finished = finishSignOut(store, previous)
         requireCurrent(revision)
         if (!finished) return abandonSignOut(store, destination, previous, true, revision, pending)
         retryRevocations()
@@ -947,7 +945,7 @@ internal class HestiaConnectionViewModel(
         // the lock admission checks, so a sign-in that receives it meanwhile is refused.
         val (discarded, unqueued) = installationChanges.withLock {
             val result = withStorage(HestiaSignOutDiscard.Kept) {
-                store.discardForSignOut(unaccounted, live = liveBearers())
+                store.discardForSignOut(unaccounted, live = liveBearers(), target = previous)
             }
             val unqueued = unaccounted?.takeIf { result == HestiaSignOutDiscard.Discarded }
             unqueued?.let { markSent(it.bearerToken) }
@@ -1345,7 +1343,7 @@ internal class HestiaConnectionViewModel(
      * Logs out each queued bearer in the background, never waiting longer than [RevokeTimeoutMillis] per bearer.
      * A bearer leaves the queue once the server revokes or rejects it, or answers with a status that sending it
      * again cannot change; an unreachable server or a transient status keeps it for the next launch or connection.
-     * A bearer the current session uses is dropped without a logout.
+     * A bearer the current session uses stays queued.
      */
     private fun retryRevocations() {
         val store = installationSessions ?: return
@@ -1373,12 +1371,13 @@ internal class HestiaConnectionViewModel(
         for (queued in store.pendingRevocations()) {
             installationChanges.withLock {
                 val stored = when (val record = store.readForSignOut()) {
-                    is HestiaInstallationSessionRead.Found -> record.session.bearerToken
+                    is HestiaInstallationSessionRead.Found -> record.session
                     HestiaInstallationSessionRead.Missing, HestiaInstallationSessionRead.Corrupt -> null
                     else -> return
                 }
-                val inUse = listOfNotNull(stored, session?.bearerToken) + signingInBearers
-                if (inUse.any { sameBearer(it, queued.bearerToken) }) return@withLock
+                if (stored?.matchesBearer(queued) == true || session?.matchesBearer(queued) == true ||
+                    signingInBearers.any { sameBearer(it, queued.bearerToken) }
+                ) return@withLock
                 markSent(queued.bearerToken)
                 // hestia#408: until the server enforces it, a 200 from /api/logout does not revoke the
                 // bearer. Once it does, a 2xx means revoked; a 401 means the bearer was already invalid. Any other

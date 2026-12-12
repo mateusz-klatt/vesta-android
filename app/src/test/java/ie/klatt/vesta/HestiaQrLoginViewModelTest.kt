@@ -913,6 +913,57 @@ class HestiaQrLoginViewModelTest {
     }
 
     @Test
+    fun replacingASavedLoginWaitsForStorageOffTheMainThread() = runTest {
+        val main = Thread.currentThread()
+        val oldOrigin = checkNotNull(HestiaOrigin.parse("https://old.example.test"))
+        val newOrigin = checkNotNull(HestiaOrigin.parse("https://new.example.test"))
+        val oldBearer = "synthetic-old-qr-bearer"
+        val storage = HestiaInstallationSessionStore(folder.newFolder(), SessionKeys())
+        assertTrue(storage.save(HestiaSession(oldOrigin, "owner", oldBearer)))
+        serve(newOrigin)
+        routes["/api/whoami"] = {
+            if (it.origin == oldOrigin) throw HestiaFailure(HestiaFailureKind.Network)
+            identity()
+        }
+        routes["/api/logout"] = { HestiaResponse(200, """{"ok":true}""") }
+        val model = HestiaConnectionViewModel(api(), backgroundScope, installationSessions = storage)
+        val passes = MutableStateFlow(0)
+        model.afterRevocations = { passes.value++ }
+        assertTrue(model.ui.first { !it.isBusy }.canRetryRestore)
+        passes.first { it >= 1 }
+        model.editAddress(newOrigin.address)
+        assertTrue(model.ui.value.canScanQrLogin)
+
+        val held = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val sync = storage.forceDirectory
+        storage.forceDirectory = {
+            assertTrue(Thread.currentThread() != main)
+            sync(it)
+            held.countDown()
+            check(release.await(10, TimeUnit.SECONDS))
+        }
+        try {
+            model.receiveQrScan(scan(newOrigin))
+            assertEquals(newOrigin, model.ui.value.qrLogin.pendingOrigin)
+            model.confirmQrLogin()
+            runCurrent()
+            assertTrue(withContext(Dispatchers.IO) { held.await(10, TimeUnit.SECONDS) })
+            assertEquals(main, Thread.currentThread())
+            assertTrue(model.ui.value.isBusy)
+            assertTrue(requests.none { it.path == "/api/logout" })
+        } finally {
+            release.countDown()
+        }
+        assertEquals(newOrigin, (model.ui.first { !it.isBusy }.page as HestiaConnectionPage.Home).origin)
+        assertEquals(Bearer, (storage.read() as HestiaInstallationSessionRead.Found).session.bearerToken)
+        passes.first { it >= 2 }
+        val logout = requests.single { it.path == "/api/logout" }
+        assertEquals(oldOrigin, logout.origin)
+        assertEquals(oldBearer, logout.bearerToken)
+    }
+
+    @Test
     fun scanningIsOfferedOnlyOnTheAddressAndSignInPages() {
         val ready = HestiaConnectionUi()
         assertTrue(ready.canScanQrLogin)
