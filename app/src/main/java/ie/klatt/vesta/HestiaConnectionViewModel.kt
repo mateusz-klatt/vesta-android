@@ -107,6 +107,8 @@ internal class HestiaConnectionViewModel(
     // Explicit attempts of the current sign-out that left it pending. One resumed at startup is not explicit: it
     // starts at -1.
     private var failedSignOuts = 0
+    // The current sign-out began in an earlier process.
+    private var signOutResumed = false
     // The current sign-out has ended the alerts of the server being left.
     private var alertsEnded = false
     // Sessions whose bearer the current sign-out has logged out directly, so a retry never sends them again.
@@ -337,6 +339,7 @@ internal class HestiaConnectionViewModel(
         val page = HestiaConnectionPage.SigningOut(intent.destination)
         keptServer = intent.keep
         failedSignOuts = -1
+        signOutResumed = true
         state.value = state.value.copy(page = page)
         if (intent.keep == null) devicePairing?.beginSignOut()
         val outcome = signOutInstallation(page, revision)
@@ -588,6 +591,8 @@ internal class HestiaConnectionViewModel(
         return try {
             admitSignIn(candidate)
             admitted = true
+            // An earlier sign-out never clears what this login turns on.
+            if (!settleEarlierSignOut(candidate.origin)) throw HestiaFailure(HestiaFailureKind.InvalidResponse)
             val outcome = verifiedInstallation(candidate, revision)
             outcome.copy(sessionWillNotPersist = !saveInstallation(candidate, revision, writeId)).also {
                 // From here the bearer is in the stored record and, without suspending, the installed session.
@@ -633,6 +638,12 @@ internal class HestiaConnectionViewModel(
             if (logOutWithoutStore) revokeInstallation(candidate) else retryRevocations()
             afterRollback()
         }
+
+    private suspend fun settleEarlierSignOut(origin: HestiaOrigin): Boolean {
+        // First, so that a recovery under way records nothing after this has settled what was recorded.
+        HestiaSignIns.incrementAndGet()
+        return installationSessions?.keepInSignOut(origin) != false && devicePairing?.endLocalSignOut() != false
+    }
 
     private fun liveBearers(): List<String> = listOfNotNull(session?.bearerToken) + signingInBearers
 
@@ -846,6 +857,7 @@ internal class HestiaConnectionViewModel(
             pageAfterSignOut = next
             keptServer = next?.origin
             alertsEnded = false
+            signOutResumed = false
             failedSignOuts = 0
             revokedSignOuts.clear()
             state.value = HestiaConnectionUi(address = current.address, page = HestiaConnectionPage.SigningOut(destination))
@@ -862,30 +874,43 @@ internal class HestiaConnectionViewModel(
     }
 
     /**
-     * Stores the sign-out first, so that a process that dies at any later step leaves one that the next finishes.
-     * Then alerts end, the device token's revoke is queued, and only with that this phone stops watching its place.
+     * Stores the sign-out, and what it owes on this phone, before anything goes, so that a process that dies at any
+     * later step leaves one that the next finishes. Then alerts end, and this phone stops watching its place once the
+     * device token's revoke is queued or owed. A device vault that stays locked does not hold up the sign-out.
      */
     private suspend fun signOutInstallation(page: HestiaConnectionPage.SigningOut, revision: Long): Outcome {
         val store = installationSessions
         val keep = keptServer
         val pending = Outcome(page, message = R.string.hestia_sign_out_pending)
-        if (store != null) withStorage(false) { store.beginSignOut(page.destination, keep) }
+        val stored = store == null || withStorage(false) { store.beginSignOut(page.destination, keep) }
         requireCurrent(revision)
-        // Read now: a later step may remove it.
+        // Read now: a later step may remove them.
         val leaving = signingOutSession ?: store?.let { savedElsewhere(it, keep) }
+        val presenceLeaves = keep == null || presenceBelongsElsewhere(keep, leaving)
+        val accounts = if (keep == null) emptySet() else accountsElsewhere(keep, leaving)
+        // Without its intent a sign-out is not resumed, so nothing is recorded as owed for it either.
+        val recorded = stored && withStorage(false) { devicePairing?.recordSignOut(keep, accounts) != false }
         requireCurrent(revision)
+        // Nothing has gone yet. An explicit retry still ends the login.
+        if (!recorded && failedSignOuts++ <= 0) return pending
         if (!alertsEnded) {
             alertsEnded = true
             pushCleanup = endAlerts(leaving, keep)
         }
-        val presenceLeaves = keep == null || presenceBelongsElsewhere(keep, leaving)
-        // Like the session store, the first attempt that cannot queue the device revoke waits; an explicit
-        // retry goes on, and a presence token left installed is revoked by the next account's binding.
-        if (!withStorage(false) { devicePairing?.queueSignOutRevocation(keep) != false } && failedSignOuts++ <= 0) {
-            return pending
-        }
+        // Only a token held in memory that cannot be queued, or a record that could not be written, fails here. Like
+        // the session store, the first attempt then waits and an explicit retry goes on.
+        val queued = withStorage(false) { devicePairing?.queueSignOutRevocation(keep, recorded) != false }
+        if (!queued && failedSignOuts++ <= 0) return pending
         requireCurrent(revision)
-        if (devicePairing != null && presenceLeaves) alarmPresence?.onSignedOut()
+        if (devicePairing != null) {
+            if (!recorded && !queued) {
+                alarmPresence?.onSignOutIncomplete()
+            } else if (presenceLeaves) {
+                alarmPresence?.onSignedOut()
+            }
+            withStorage(false) { devicePairing.settleLocalSignOut() }
+            requireCurrent(revision)
+        }
         if (store == null) {
             val previous = signingOutSession
             logOutRemotely(previous)
@@ -916,15 +941,18 @@ internal class HestiaConnectionViewModel(
             return push.stop(previous?.takeIf(push::belongsTo))
         }
         // A resumed sign-out may have ended them in the earlier process: what that one still owes is sent later.
-        return if (failedSignOuts < 0 && !push.active) null else push.stop(previous)
+        return if (signOutResumed && !push.active) null else push.stop(previous)
     }
 
     /** Whether the away-alarm intent or home belongs to an account known to be on a server other than [origin]. */
     private suspend fun presenceBelongsElsewhere(origin: HestiaOrigin, saved: HestiaSession?): Boolean {
         val presence = alarmPresence ?: return false
-        val accounts = withStorage(null) { devicePairing?.accountsElsewhere(origin) } ?: return false
-        return presence.belongsToAny(accounts + listOfNotNull(saved?.let { alarmAccountKey(it.origin, it.user) }))
+        return devicePairing != null && presence.belongsToAny(accountsElsewhere(origin, saved))
     }
+
+    private suspend fun accountsElsewhere(origin: HestiaOrigin, saved: HestiaSession?): Set<String> =
+        withStorage(emptySet()) { devicePairing?.accountsElsewhere(origin).orEmpty() } +
+            listOfNotNull(saved?.let { alarmAccountKey(it.origin, it.user) })
 
     private suspend fun attemptSignOut(
         store: HestiaInstallationSessionStore,
@@ -1039,7 +1067,13 @@ internal class HestiaConnectionViewModel(
         }
         unqueued?.let { requests.launch { revokeWithin(it) } }
         requireCurrent(revision)
-        if (!discarded) return pending
+        if (!discarded) {
+            if (keptServer == null) return pending
+            // The record may be the kept server's, so it stays, and the intent with it: the next sign-in there, or the
+            // next start, decides once it can be read.
+            val reached = pageAfterSignOut != null
+            return signedOut(destination, previous).let { if (reached) it else it.copy(canRetryRestore = true) }
+        }
         retryRevocations()
         return signedOut(destination, previous)
     }
@@ -1051,6 +1085,7 @@ internal class HestiaConnectionViewModel(
         // The record that a retry would restore is gone.
         restoreRetryAddress = null
         alertsEnded = false
+        signOutResumed = false
         val next = pageAfterSignOut
         val kept = keptServer
         pageAfterSignOut = null

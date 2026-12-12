@@ -30,25 +30,22 @@ class HestiaSignOutDeviceCredentialTest {
     private var modern = false
 
     @Test
-    fun aLockedDeviceVaultHoldsTheFirstSignOutAttemptButNotAnExplicitRetry() = runTest {
+    fun aLockedDeviceVaultDelaysTheRevokeButNotTheSignOut() = runTest {
         assertTrue(devices.save(presenceCredential()))
         val model = homeModel()
         deviceKeys.locked = true
 
         model.signOut()
-        val pending = model.ui.first { !it.isBusy }
-        assertEquals(HestiaConnectionPage.SigningOut(HestiaSignOutDestination.SignIn), pending.page)
-        assertEquals(R.string.hestia_sign_out_pending, pending.message)
-        assertTrue(sessions.readForSignOut() is HestiaInstallationSessionRead.Found)
-
-        // Like the session store, the explicit retry goes on past the device queue it still cannot write.
-        model.retrySignOut()
         val signedOut = model.ui.first { !it.isBusy }
         assertEquals(HestiaConnectionPage.SignIn(Origin), signedOut.page)
         assertEquals(HestiaInstallationSessionRead.Missing, sessions.read())
-        // The session bearer is queued before the page changes and sent in the background.
         loggedOut.await()
-        assertEquals(0, scheduled)
+        // The worker waits for the vault, and then finds the token queued.
+        assertEquals(1, scheduled)
+        assertFalse(devices.readRevocations().complete)
+        deviceKeys.locked = false
+        assertEquals(listOf("device-synthetic"), devices.readRevocations().credentials.map { it.token })
+        assertEquals(HestiaDeviceCredentialRead.Missing, devices.readInstalled())
     }
 
     @Test
@@ -82,25 +79,6 @@ class HestiaSignOutDeviceCredentialTest {
         assertFalse(record.exists())
         assertEquals(listOf("device-synthetic"), devices.readRevocations().credentials.map { it.token })
         assertEquals(1, scheduled)
-    }
-
-    @Test
-    fun aStartWithoutAnyActivityQueuesTheRevokeOfAnInterruptedSignOut() = runTest {
-        assertTrue(devices.save(presenceCredential()))
-        queueInterruptedSignOutRevocation(sessions, devices)
-        assertTrue(devices.readRevocations().credentials.isEmpty())
-
-        assertTrue(sessions.beginSignOut(HestiaSignOutDestination.SignIn))
-        queueInterruptedSignOutRevocation(sessions, devices)
-        assertEquals(listOf("device-synthetic"), devices.readRevocations().credentials.map { it.token })
-    }
-
-    @Test
-    fun aStartWithoutAnyActivityKeepsTheTokenOfTheServerThatConnectReached() = runTest {
-        assertTrue(devices.save(presenceCredential()))
-        assertTrue(sessions.beginSignOut(HestiaSignOutDestination.Address, keep = Origin))
-        queueInterruptedSignOutRevocation(sessions, devices)
-        assertTrue(devices.readRevocations().credentials.isEmpty())
     }
 
     private suspend fun TestScope.homeModel(): HestiaConnectionViewModel {

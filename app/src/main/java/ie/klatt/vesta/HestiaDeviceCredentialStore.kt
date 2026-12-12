@@ -6,10 +6,12 @@ import android.security.keystore.KeyProperties
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.NoSuchFileException
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import java.nio.file.StandardOpenOption
 import java.nio.file.StandardOpenOption.APPEND
 import java.nio.file.StandardOpenOption.CREATE
 import java.security.GeneralSecurityException
@@ -165,6 +167,7 @@ internal open class HestiaDeviceCredentialStore(
     private val pendingRevocations = File(noBackupDirectory, "hestia-device-revocations.v1")
     /** Expired slots this installation no longer holds, which only their owner can still remove on the server. */
     private val expiredSlots = File(noBackupDirectory, "hestia-device-expired-slots.v1")
+    private val owedSignOut = File(noBackupDirectory, "hestia-sign-out-owed.v1")
 
     open suspend fun read(origin: HestiaOrigin, actor: String): HestiaDeviceCredentialRead =
         storageOperation(HestiaDeviceCredentialRead.Unavailable) {
@@ -180,6 +183,146 @@ internal open class HestiaDeviceCredentialStore(
     /** The installed credential whatever session is signed in; for background away-alarm reports only. */
     open suspend fun readInstalled(): HestiaDeviceCredentialRead =
         storageOperation(HestiaDeviceCredentialRead.Unavailable) { readActive() }
+
+    /** The accounts ([alarmAccountKey]) on servers other than [origin] that this phone holds, or still has to revoke, a token of. */
+    suspend fun accountsElsewhere(origin: HestiaOrigin): Set<String> {
+        val installed = (readInstalled() as? HestiaDeviceCredentialRead.Found)?.credential
+        return (listOfNotNull(installed) + readRevocations().credentials)
+            .filter { it.origin != origin }
+            .mapTo(mutableSetOf()) { alarmAccountKey(it.origin, it.actor) }
+    }
+
+    /**
+     * Records what a sign-out owes, before anything goes. The installed token is named by its sealed record, so a
+     * locked vault is no obstacle: whoever first reads the vault once it opens finds that token queued for its revoke.
+     *
+     * @param keep the server Connect has reached, whose own records stay.
+     * @param isCurrent checked under the record's lock, so that nothing is recorded behind a later sign-in.
+     */
+    suspend fun recordSignOut(
+        keep: HestiaOrigin?,
+        accounts: Set<String>,
+        isCurrent: () -> Boolean = { true },
+    ): Boolean =
+        storageOperation(false, settle = false) {
+            if (!isCurrent()) return@storageOperation false
+            val earlier = readOwed()
+            val device = envelopeDigest()
+            // An earlier sign-out may already owe this same token, whichever server is kept now.
+            val sameDevice = device != null && earlier?.device == device && earlier.deviceKeep != keep
+            writeOwed(
+                HestiaOwedSignOut(
+                    device = device,
+                    deviceKeep = keep.takeUnless { sameDevice },
+                    local = true,
+                    keep = keep.takeUnless { earlier != null && earlier.local && earlier.keep == null },
+                    accounts = accounts + earlier?.takeIf { it.local }?.accounts.orEmpty(),
+                ),
+            )
+            true
+        }
+
+    suspend fun owedSignOut(): HestiaOwedSignOut? = storageOperation(null, settle = false) {
+        try {
+            settleOwedDevice()
+        } catch (_: GeneralSecurityException) {
+            // Still locked: the token stays owed.
+        } catch (_: ProviderException) {
+            // Likewise.
+        }
+        readOwed()
+    }
+
+    /** The away intent and alerts are gone, as far as their owner is known: a locked token may still name one. */
+    suspend fun settleLocalSignOut(): Boolean = storageOperation(false, settle = false) {
+        val owed = readOwed()
+        if (owed != null && (owed.keep == null || owed.device == null)) writeOwed(owed.copy(local = false))
+        true
+    }
+
+    /** Somebody is signing in: whatever is here from now on is theirs. */
+    suspend fun endLocalSignOut(): Boolean = storageOperation(false, settle = false) {
+        readOwed()?.let { writeOwed(it.copy(local = false)) }
+        true
+    }
+
+    /** Queues the token that a sign-out left owed, once its record can be read. */
+    private fun settleOwedDevice() {
+        val owed = readOwed() ?: return
+        val device = owed.device ?: return
+        if (envelopeDigest() == device) {
+            val stored = readRecord()
+            if (stored == HestiaDeviceCredentialRead.Unavailable) return
+            val credential = (stored as? HestiaDeviceCredentialRead.Found)?.credential
+            if (credential != null && credential.origin != owed.deviceKeep) {
+                // First, as the rewritten record no longer matches.
+                writeOwed(owed.copy(accounts = owed.accounts + alarmAccountKey(credential.origin, credential.actor)))
+                if (credential.needsPresenceRevocation && !credential.revoking &&
+                    !writeRecord(credential.asRevoking())
+                ) {
+                    throw IOException("Device revoke not queued")
+                }
+            }
+        }
+        readOwed()?.let { writeOwed(it.copy(device = null)) }
+    }
+
+    private fun envelopeDigest(): String? = try {
+        MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(file.toPath()))
+            .joinToString("") { "%02x".format(it) }
+    } catch (_: NoSuchFileException) {
+        null
+    }
+
+    private fun readOwed(): HestiaOwedSignOut? {
+        val content = try {
+            Files.readAllBytes(owedSignOut.toPath()).decodeToString()
+        } catch (_: NoSuchFileException) {
+            return null
+        }
+        val record = try {
+            Json.parseToJsonElement(content) as? JsonObject
+        } catch (_: SerializationException) {
+            null
+        } ?: return null
+        return HestiaOwedSignOut(
+            device = record["device"].stringValue(),
+            deviceKeep = record["device_keep"].stringValue()?.let { HestiaOrigin.parse(it) },
+            local = record["local"].stringValue() == "true",
+            keep = record["keep"].stringValue()?.let { HestiaOrigin.parse(it) },
+            accounts = record["accounts"].stringValue().orEmpty().split(' ').filterTo(mutableSetOf(), String::isNotEmpty),
+        )
+    }
+
+    /** Durable before it returns. Nothing left to owe deletes the record. */
+    private fun writeOwed(owed: HestiaOwedSignOut) {
+        if (owed.device == null && !owed.local) {
+            Files.deleteIfExists(owedSignOut.toPath())
+        } else {
+            val record = buildJsonObject {
+                owed.device?.let { put("device", it) }
+                owed.deviceKeep?.let { put("device_keep", it.address) }
+                put("local", owed.local.toString())
+                owed.keep?.let { put("keep", it.address) }
+                put("accounts", owed.accounts.joinToString(" "))
+            }
+            val staging = stagingFor(owedSignOut)
+            try {
+                FileOutputStream(staging).use {
+                    it.write(record.toString().encodeToByteArray())
+                    it.fd.sync()
+                }
+                Files.move(staging.toPath(), owedSignOut.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+            } finally {
+                Files.deleteIfExists(staging.toPath())
+            }
+        }
+        try {
+            FileChannel.open(owedSignOut.toPath().parent, StandardOpenOption.READ).use { it.force(true) }
+        } catch (_: IOException) {
+            // Some file systems cannot flush a directory; the entry is still changed.
+        }
+    }
 
     /** Expired slots kept until their owner can remove them; hestia has no such call for this app yet. */
     suspend fun readExpiredSlots(): List<HestiaDeviceCredential> = storageOperation(emptyList()) {
@@ -522,10 +665,18 @@ internal open class HestiaDeviceCredentialStore(
         plain.fill(0)
     }
 
-    private suspend fun <T> storageOperation(unavailable: T, operation: () -> T): T = withContext(Dispatchers.IO) {
+    private suspend fun <T> storageOperation(
+        unavailable: T,
+        settle: Boolean = true,
+        operation: () -> T,
+    ): T = withContext(Dispatchers.IO) {
         try {
             // Separate instances in the app share the same active record and staging filename.
-            synchronized(RecordLock, operation)
+            synchronized(RecordLock) {
+                // Nobody uses a token that a sign-out has given up.
+                if (settle) settleOwedDevice()
+                operation()
+            }
         } catch (_: IOException) {
             unavailable
         } catch (_: GeneralSecurityException) {

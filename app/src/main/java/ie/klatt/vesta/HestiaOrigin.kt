@@ -1,10 +1,8 @@
 package ie.klatt.vesta
 
-import java.net.InetAddress
 import java.net.URI
 import java.net.URISyntaxException
 import java.net.URL
-import java.net.UnknownHostException
 import java.util.Locale
 
 internal class HestiaOrigin private constructor(private val uri: URI) {
@@ -12,24 +10,11 @@ internal class HestiaOrigin private constructor(private val uri: URI) {
 
     fun url(path: String): URL = URI(uri.scheme, null, uri.host, uri.port, path, null, null).toURL()
 
-    /** [address] with an IPv6 host in one spelling. The address itself keeps the one it was entered and stored with. */
-    private val canonical: String = "${uri.scheme}://${canonicalHost(uri.host)}:${uri.port}"
+    override fun equals(other: Any?): Boolean = other is HestiaOrigin && uri == other.uri
 
-    override fun equals(other: Any?): Boolean = other is HestiaOrigin && canonical == other.canonical
-
-    override fun hashCode(): Int = canonical.hashCode()
+    override fun hashCode(): Int = uri.hashCode()
 
     companion object {
-        private fun canonicalHost(host: String): String {
-            if (!host.startsWith('[')) return host
-            return try {
-                // A literal, so nothing is looked up.
-                "[${InetAddress.getByName(host.removeSurrounding("[", "]")).hostAddress}]"
-            } catch (_: UnknownHostException) {
-                host
-            }
-        }
-
         /**
          * Plain `http://` is accepted only for loopback hosts and only in debuggable builds, so local
          * UAT can reach a dev server through `adb reverse` (the same scope as `NSAllowsLocalNetworking`

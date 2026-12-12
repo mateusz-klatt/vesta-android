@@ -1,7 +1,6 @@
 package ie.klatt.vesta
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -38,18 +37,6 @@ class HestiaOriginTest {
             assertEquals("https://hestia.example", origin.address)
             assertEquals("https://hestia.example/api/events", origin.url("/api/events").toExternalForm())
             assertEquals("https://localhost:8443", HestiaOrigin.parse("https://localhost:8443", allowLoopbackHttp = allowed)?.address)
-        }
-    }
-
-    @Test
-    fun spellingsOfOneIpv6AddressAreOneOriginButKeepTheirAddress() {
-        val short = checkNotNull(HestiaOrigin.parse("https://[2001:db8::1]"))
-        val long = checkNotNull(HestiaOrigin.parse("https://[2001:0DB8:0:0:0:0:0:1]:443/"))
-        assertEquals(short, long)
-        assertEquals(short.hashCode(), long.hashCode())
-        assertEquals("https://[2001:db8:0:0:0:0:0:1]", checkNotNull(HestiaOrigin.parse("https://[2001:db8:0:0:0:0:0:1]")).address)
-        for (other in listOf("https://[2001:db8::2]", "https://[2001:db8::1]:8443", "https://hestia.example")) {
-            assertNotEquals(short, HestiaOrigin.parse(other))
         }
     }
 

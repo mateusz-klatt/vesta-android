@@ -17,7 +17,9 @@ import com.google.firebase.FirebaseOptions
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
 
 internal const val AlarmNotificationChannel = "alarm"
 internal const val AlarmOpenAction = "ie.klatt.vesta.action.OPEN_ALARM"
@@ -163,10 +165,14 @@ internal fun showAlarmNotification(context: Context, title: String?, body: Strin
 }
 
 private const val AlarmNotificationId = 4_101
+private const val RecoveryTimeoutMillis = 5_000L
 
 /** The process-wide alarm push coordinator FCM reports to. */
 internal interface AlarmPushHost {
     val alarmPush: AlarmPushCoordinator
+
+    /** Returns once this process has ended the alerts of a sign-out that an earlier one left unfinished. */
+    suspend fun awaitSignOutRecovery() = Unit
 }
 
 /** FCM calls its service on a worker thread; the coordinator belongs to the main one. */
@@ -182,6 +188,10 @@ class VestaMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         val app = application
+        // This alert may be what started the process. FCM gives a worker thread, and time enough.
+        (app as? AlarmPushHost)?.let { host ->
+            runBlocking { withTimeoutOrNull(RecoveryTimeoutMillis) { host.awaitSignOutRecovery() } }
+        }
         // Also checked on arrival, as the token deletion may finish before the main thread gets to it.
         if (SharedAlarmPushPreferences(app).invalidationPending) return
         // Checked and shown on the main thread, so an account change there comes wholly before or after.

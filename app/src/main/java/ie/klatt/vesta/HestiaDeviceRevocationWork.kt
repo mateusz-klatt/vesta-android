@@ -60,27 +60,13 @@ internal suspend fun resumeHestiaDeviceRevocations(
     if (queue.credentials.isNotEmpty() || !queue.complete) schedule()
 }
 
-/**
- * Queues the token of a sign-out that the process died in before it got that far, so that this phone does not stay
- * enrolled until Vesta is opened again. The view model finishes the rest.
- */
-internal suspend fun queueInterruptedSignOutRevocation(
-    sessions: HestiaInstallationSessionStore,
-    store: HestiaDeviceCredentialStore,
-) {
-    // Read before the intent: a token that was there while the sign-out is still pending is not a later login's.
-    val installed = (store.readInstalled() as? HestiaDeviceCredentialRead.Found)?.credential ?: return
-    val pending = sessions.read() as? HestiaInstallationSessionRead.PendingSignOut ?: return
-    if (installed.needsPresenceRevocation && installed.origin != pending.keep) store.queueRevocation(installed)
-}
-
 class HestiaDeviceRevocationWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result =
-        if (drainHestiaDeviceRevocations(HestiaDeviceCredentialStore(applicationContext), HestiaDeviceExchangeApi())) {
-            Result.success()
-        } else {
-            Result.retry()
-        }
+    override suspend fun doWork(): Result {
+        val recovered = (applicationContext as? HestiaSignOutHost)?.recoverSignOutInTime() != false
+        val drained =
+            drainHestiaDeviceRevocations(HestiaDeviceCredentialStore(applicationContext), HestiaDeviceExchangeApi())
+        return if (recovered && drained) Result.success() else Result.retry()
+    }
 }
 
 /**

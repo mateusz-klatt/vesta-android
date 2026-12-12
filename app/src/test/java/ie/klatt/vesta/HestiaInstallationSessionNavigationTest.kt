@@ -570,7 +570,8 @@ class HestiaInstallationSessionNavigationTest {
         model.signOut()
         val pending = model.ui.first { !it.isBusy }
         assertEquals(HestiaConnectionPage.SigningOut(HestiaSignOutDestination.SignIn), pending.page)
-        assertEquals(R.string.hestia_network_unavailable, pending.message)
+        assertEquals(R.string.hestia_sign_out_pending, pending.message)
+        assertEquals(listOf("/api/whoami", "/api/discovery"), paths)
         assertEquals(HestiaInstallationSessionRemoval.Unavailable, storage.clearIfCurrent(Session))
         assertFalse(missingJournalDirectory.exists())
         model.editAddress("")
@@ -590,7 +591,7 @@ class HestiaInstallationSessionNavigationTest {
 
         val restarted = HestiaConnectionViewModel(api, backgroundScope, installationSessions = storage)
         assertEquals(HestiaConnectionPage.Address, restarted.ui.first { !it.isBusy }.page)
-        assertEquals(listOf("/api/whoami", "/api/discovery", "/api/logout", "/api/logout"), paths)
+        assertEquals(listOf("/api/whoami", "/api/discovery", "/api/logout"), paths)
     }
 
     @Test
@@ -1500,10 +1501,47 @@ class HestiaInstallationSessionNavigationTest {
         storage.beforeOperation = { if (failures-- > 0) throw IllegalStateException("Synthetic unclassified failure") }
 
         model.signOut()
+        // Nothing goes before the sign-out is stored; the retry then stores it.
+        assertEquals(HestiaConnectionPage.SigningOut(HestiaSignOutDestination.SignIn), model.ui.first { !it.isBusy }.page)
+        assertEquals(0, paths.count { it == "/api/logout" })
+        model.retrySignOut()
         assertEquals(HestiaConnectionPage.SignIn(Origin), model.ui.first { !it.isBusy }.page)
         passes.first { it >= 2 }
         assertEquals(1, paths.count { it == "/api/logout" })
         assertEquals(HestiaInstallationSessionRead.Missing, storage.read())
+    }
+
+    @Test
+    fun aKeptServersLoginThatCannotBeReadSurvivesTheLastResort() = runTest {
+        val keys = SessionKeys()
+        val storage = HestiaInstallationSessionStore(folder.newFolder(), keys)
+        assertTrue(storage.save(Session))
+        assertTrue(storage.beginSignOut(HestiaSignOutDestination.Address, keep = Origin))
+        keys.available = false
+        val paths = mutableListOf<String>()
+        val model = HestiaConnectionViewModel(
+            HestiaApi(HestiaTransport { request ->
+                paths += request.path
+                if (request.path == "/api/whoami") HestiaResponse(200, Identity) else HestiaResponse(403)
+            }),
+            backgroundScope,
+            installationSessions = storage,
+        )
+        assertTrue(model.ui.first { !it.isBusy }.page is HestiaConnectionPage.SigningOut)
+        repeat(2) {
+            model.retrySignOut()
+            model.ui.first { !it.isBusy }
+        }
+        // Not held on the sign-out page, and offered its login.
+        assertEquals(HestiaConnectionPage.Address, model.ui.value.page)
+        assertTrue(model.ui.value.canRetryRestore)
+
+        keys.available = true
+        model.connect()
+        assertEquals(HomeWithoutRooms, model.ui.first { !it.isBusy }.page)
+        assertTrue(storage.read() is HestiaInstallationSessionRead.Found)
+        assertTrue(storage.pendingRevocations().isEmpty())
+        assertTrue("/api/logout" !in paths)
     }
 
     @Test

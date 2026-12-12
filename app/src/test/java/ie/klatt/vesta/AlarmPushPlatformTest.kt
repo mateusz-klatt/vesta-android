@@ -167,6 +167,16 @@ class AlarmPushPlatformTest {
     }
 
     @Test
+    @Config(application = RecoveringApplication::class)
+    fun anAlertWaitsForTheRecoveryOfAnInterruptedSignOut() {
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val service = Robolectric.buildService(VestaMessagingService::class.java).create().get()
+        service.onMessageReceived(RemoteMessage(Bundle().apply { putString("title", "Hestia") }))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(shadowOf(notifications).allNotifications.isEmpty())
+    }
+
+    @Test
     fun aTokenFromFcmsWorkerThreadReachesTheMainThread() {
         val threads = mutableListOf<Thread>()
         val worker = Thread { onMainLooper { threads += Thread.currentThread() } }
@@ -235,5 +245,14 @@ class AlarmPushPlatformTest {
     fun anFcmTapIsRecognisedFromItsExtras() {
         val tap = Intent(Intent.ACTION_MAIN).putExtra("google.message_id", "0:1")
         assertTrue(isAlarmNotificationLaunch(tap.action, tap.extras?.keySet().orEmpty()))
+    }
+}
+
+/** Its recovery ends the alerts of an account that left. */
+internal class RecoveringApplication : VestaApplication() {
+    override val startupDispatcher = kotlinx.coroutines.test.StandardTestDispatcher()
+    override suspend fun awaitSignOutRecovery() {
+        kotlinx.coroutines.delay(50)
+        SharedAlarmPushPreferences(this).invalidationPending = true
     }
 }

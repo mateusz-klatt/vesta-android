@@ -202,6 +202,19 @@ class AlarmPushStartTest {
     }
 
     @Test
+    fun theRevokeWorkerRecordsAnInterruptedSignOutAndRetriesWhileTheVaultIsLocked() = runBlocking<Unit> {
+        // The app's own start is suspended midway for good, and the worker does not wait for it. There is no Android
+        // Keystore here, so this record cannot be read.
+        java.io.File(app.noBackupFilesDir, "hestia-device-credential.v1").writeBytes(byteArrayOf(1) + ByteArray(64))
+        assertTrue(HestiaInstallationSessionStore(app).beginSignOut(HestiaSignOutDestination.SignIn))
+        val worker = TestListenableWorkerBuilder<HestiaDeviceRevocationWorker>(app).build()
+        assertEquals(ListenableWorker.Result.retry(), worker.doWork())
+        val owed = checkNotNull(HestiaDeviceCredentialStore(app).owedSignOut())
+        assertTrue(owed.device != null)
+        assertFalse(owed.local)
+    }
+
+    @Test
     fun aStartThatCannotReadTheFlagLetsTheWorkerDecide() = runBlocking {
         val locked = object : ContextWrapper(app) {
             override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =

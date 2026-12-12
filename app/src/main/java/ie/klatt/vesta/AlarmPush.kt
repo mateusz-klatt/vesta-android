@@ -207,7 +207,20 @@ internal class AlarmPushCoordinator(
      * [target] when there is one, then delete the FCM token. The token deletion is remembered until it succeeds.
      * Returns the newest pending write, which a sign-out awaits before it revokes the session it uses.
      */
-    fun stop(target: HestiaSession?): Job? {
+    fun stop(target: HestiaSession?): Job? = stop(target, owedTo = target?.let { alarmAccountKey(it.origin, it.user) })
+
+    /**
+     * Ends the alerts of a sign-out that an earlier process left unfinished. There is no session here to delete the
+     * registration with, so that stays owed until the sign-out resumes.
+     */
+    fun endSignedOut(owed: HestiaOwedSignOut) {
+        if (!active) return
+        val leaves = owed.keep == null || belongsElsewhere(owed.keep, null) ||
+            store.origin == null && store.account in owed.accounts
+        if (leaves) stop(null, owedTo = store.account)
+    }
+
+    private fun stop(target: HestiaSession?, owedTo: String?): Job? {
         val deleting = mayBeRegistered || upload != null || store.enabled
         generation++
         // A POST in flight is left to finish: cancelling it would not stop hestia from committing it late.
@@ -221,7 +234,7 @@ internal class AlarmPushCoordinator(
         if (!messaging.available) return null
         if (store.invalidationPending) {
             // Recorded before the attempt, which this process may not live to finish.
-            if (deleting && target != null) store.unregisterOwed = alarmAccountKey(target.origin, target.user)
+            if (deleting && owedTo != null) store.unregisterOwed = owedTo
             scheduleInvalidation()
             // If this fails, deleting the FCM token still ends delivery: hestia revokes a refused token.
             if (deleting && target != null) newWrite(toHestia = true) { unregister(target) }.start()

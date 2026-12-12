@@ -434,12 +434,17 @@ internal class AlarmPresenceCoordinator(
         stopReports()
     }
 
-    /** The sign-out is stored and the token's revoke queued, so this device can go silent. */
+    /** The sign-out is stored and the token's revoke queued or owed, so this device can go silent. */
     fun onSignedOut() {
         signingOut = false
         clearEnrollment()
         // The next login starts without this one's token, even before its first check resolves.
         onAccess(false, null, paired = false)
+    }
+
+    /** The sign-out ended the login only: nothing could be stored that would revoke the token, so it still reports. */
+    fun onSignOutIncomplete() {
+        signingOut = false
     }
 
     /** Whether the stored intent or home is one of these accounts' ([alarmAccountKey]). An older record names none. */

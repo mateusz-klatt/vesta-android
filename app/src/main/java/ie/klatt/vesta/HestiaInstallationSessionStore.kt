@@ -134,7 +134,12 @@ internal class HestiaInstallationSessionStore(
                 ensureActive()
                 if (!isCurrent()) throw CancellationException("Superseded installation save")
             }
-            if (!session.canPersist() || signOutIntent() != null) return@storageOperation false
+            if (!session.canPersist()) return@storageOperation false
+            signOutIntent()?.let { intent ->
+                if (intent.keep != session.origin) return@storageOperation false
+                // Connect went on past a record it could not read. It can now, or this save fails.
+                clearSignOutIntent(null, checkCurrent, intent.keep)
+            }
             val cipher = encryptionCipher(checkCurrent)
             val iv = cipher.iv
             val plain = session.encodeRecord(writeId).toString().toByteArray(Charsets.UTF_8)
@@ -244,7 +249,7 @@ internal class HestiaInstallationSessionStore(
         storageOperation(HestiaInstallationSessionRemoval.Unavailable) { checkCurrent ->
             when (val stored = readStoredRecord()) {
                 is StoredRecord.Valid -> if (stored.writeId == writeId) {
-                    discardRecord(stored.session, checkCurrent)
+                    discardRecord(HestiaInstallationSessionRead.Found(stored.session), stored.session, checkCurrent)
                 } else {
                     HestiaInstallationSessionRemoval.DifferentSession
                 }
@@ -268,8 +273,27 @@ internal class HestiaInstallationSessionStore(
     // Keep the intent independently of the key and encrypted record so either can recover later.
     suspend fun beginSignOut(destination: HestiaSignOutDestination, keep: HestiaOrigin? = null): Boolean =
         storageOperation(false) {
-            if (signOutIntent() == null) publishMarker(SignOutIntent(destination, keep))
+            // One that keeps a server may be left from an earlier Connect; the sign-out now under way decides.
+            val earlier = signOutIntent()
+            if (earlier == null || earlier.keep != null) publishMarker(SignOutIntent(destination, keep))
             true
+        }
+
+    /**
+     * Somebody is signing in at [origin] while a Connect to another server still has a login to end that it could not
+     * read: that now spares [origin] instead.
+     */
+    suspend fun keepInSignOut(origin: HestiaOrigin): Boolean = storageOperation(false) {
+        val earlier = signOutIntent()
+        if (earlier?.keep != null && earlier.keep != origin) publishMarker(SignOutIntent(earlier.destination, origin))
+        true
+    }
+
+    /** A pending sign-out, or Missing. The record itself is not read, so this needs no key. */
+    suspend fun readSignOutIntent(): HestiaInstallationSessionRead =
+        storageOperation(HestiaInstallationSessionRead.Unavailable) {
+            signOutIntent()?.let { HestiaInstallationSessionRead.PendingSignOut(it.destination, it.keep) }
+                ?: HestiaInstallationSessionRead.Missing
         }
 
     suspend fun readForSignOut(): HestiaInstallationSessionRead =
@@ -289,8 +313,11 @@ internal class HestiaInstallationSessionStore(
     /**
      * Hard invariant: a sign-out marker, in no-backup or legacy storage, is cleared only once no session record
      * file is left on disk, whichever session is being signed out. A record that cannot be queued or deleted keeps
-     * both markers, so the operation fails and the sign-out stays pending. The one exception is a readable record
-     * of the server to [keep], which is not being signed out.
+     * both markers, so the operation fails and the sign-out stays pending.
+     *
+     * With a server to [keep], only a record known to be another's goes. One that cannot be read now may be that
+     * server's, so even the last resort keeps it, and the markers. One that never can holds no login: it stays, and
+     * the markers go.
      */
     private fun clearSignOutIntent(
         accounted: HestiaSession?,
@@ -298,8 +325,15 @@ internal class HestiaInstallationSessionStore(
         keep: HestiaOrigin?,
         lastResort: Boolean = false,
     ) {
-        if (keep == null || !holdsRecordOf(keep, lastResort)) {
-            discardRecord(accounted, checkCurrent, lastResort)
+        // Read once: whose it is and what is queued for revocation are then about the same record.
+        val stored = try {
+            readRecord()
+        } catch (failure: Exception) {
+            if (!lastResort || keep != null) throw failure
+            HestiaInstallationSessionRead.Corrupt
+        }
+        if (keep == null || stored is HestiaInstallationSessionRead.Found && stored.session.origin != keep) {
+            discardRecord(stored, accounted, checkCurrent)
             // Fails closed: a record whose absence cannot be confirmed keeps the markers.
             if (!Files.notExists(file.toPath())) throw IOException("Session record still present")
         }
@@ -309,13 +343,6 @@ internal class HestiaInstallationSessionStore(
             Files.deleteIfExists(it.toPath())
             syncDirectory(it)
         }
-    }
-
-    private fun holdsRecordOf(origin: HestiaOrigin, lastResort: Boolean): Boolean = try {
-        (readRecord() as? HestiaInstallationSessionRead.Found)?.session?.origin == origin
-    } catch (failure: Exception) {
-        if (!lastResort) throw failure
-        false
     }
 
     /**
@@ -581,7 +608,7 @@ internal class HestiaInstallationSessionStore(
         HestiaInstallationSessionRead.Missing -> HestiaInstallationSessionRemoval.Missing
         is HestiaInstallationSessionRead.Found -> when {
             !stored.session.matches(expected) -> HestiaInstallationSessionRemoval.DifferentSession
-            else -> discardRecord(expected.takeUnless { revoke }, checkCurrent)
+            else -> discardRecord(stored, expected.takeUnless { revoke }, checkCurrent)
         }
         else -> HestiaInstallationSessionRemoval.Unavailable
     }
@@ -590,20 +617,13 @@ internal class HestiaInstallationSessionStore(
      * The only way a record is removed. A readable record's bearer is durably queued for revocation first, unless
      * it is [accounted]: the session whose bearer the caller has already queued or revoked. If it cannot be queued,
      * this throws and the record stays. An unreadable record, whose bearer cannot be recovered, is removed as it
-     * is, and so is a superseded one, whose bearer its sign-in's rollback queues. Only as a [lastResort] does a
-     * record that cannot be read at the moment, for example while the Keystore fails, count as unreadable.
+     * is, and so is a superseded one, whose bearer its sign-in's rollback queues.
      */
     private fun discardRecord(
+        read: HestiaInstallationSessionRead,
         accounted: HestiaSession?,
         checkCurrent: () -> Unit,
-        lastResort: Boolean = false,
     ): HestiaInstallationSessionRemoval {
-        val read = try {
-            readRecord()
-        } catch (failure: Exception) {
-            if (!lastResort) throw failure
-            HestiaInstallationSessionRead.Corrupt
-        }
         val stored = (read as? HestiaInstallationSessionRead.Found)?.session
         if (stored != null && (accounted == null || !stored.matches(accounted))) enqueueRevocation(stored)
         checkCurrent()

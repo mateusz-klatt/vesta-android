@@ -559,6 +559,59 @@ class HestiaInstallationSessionStoreTest {
     }
 
     @Test
+    fun aScopedLastResortKeepsARecordItCannotRead() = runTest {
+        val kept = session().origin
+        val store = store()
+        assertTrue(store.save(session()))
+        assertTrue(store.beginSignOut(HestiaSignOutDestination.Address, kept))
+        keys.locked = true
+        assertEquals(HestiaSignOutDiscard.Kept, store.discardForSignOut(keep = kept))
+        keys.locked = false
+        assertTrue(store.readForSignOut() is HestiaInstallationSessionRead.Found)
+        assertTrue(store.pendingRevocations().isEmpty())
+
+        // A sign-in at the kept server settles the intent.
+        assertTrue(store.save(session(bearer = ReplacementBearer)))
+        assertEquals(ReplacementBearer, (store.read() as HestiaInstallationSessionRead.Found).session.bearerToken)
+        assertTrue(store.pendingRevocations().isEmpty())
+    }
+
+    @Test
+    fun aSignInAtAThirdServerTakesOverWhatAnEarlierConnectKept() = runTest {
+        val first = checkNotNull(HestiaOrigin.parse("https://first.example.test"))
+        val third = checkNotNull(HestiaOrigin.parse("https://third.example.test"))
+        val store = store()
+        assertTrue(store.save(session()))
+        assertTrue(store.beginSignOut(HestiaSignOutDestination.Address, first))
+        assertTrue(store.keepInSignOut(third))
+        val intent = store.readSignOutIntent() as HestiaInstallationSessionRead.PendingSignOut
+        assertEquals(third, intent.keep)
+        assertTrue(store.save(HestiaSession(third, "fixture-account", ReplacementBearer)))
+        assertEquals(third, (store.read() as HestiaInstallationSessionRead.Found).session.origin)
+
+        // A sign-out of everything spares nobody.
+        assertTrue(store.beginSignOut(HestiaSignOutDestination.SignIn))
+        assertTrue(store.keepInSignOut(third))
+        assertEquals(HestiaInstallationSessionRead.PendingSignOut(HestiaSignOutDestination.SignIn), store.read())
+    }
+
+    @Test
+    fun aSignInAtTheKeptServerQueuesTheLoginOfTheOneLeftBeforeReplacingIt() = runTest {
+        val elsewhere = checkNotNull(HestiaOrigin.parse("https://other.example.test"))
+        val store = store()
+        assertTrue(store.save(session()))
+        assertTrue(store.beginSignOut(HestiaSignOutDestination.Address, elsewhere))
+        keys.locked = true
+        assertEquals(HestiaSignOutDiscard.Kept, store.discardForSignOut(keep = elsewhere))
+        assertFalse(store.save(HestiaSession(elsewhere, "fixture-account", ReplacementBearer)))
+        keys.locked = false
+        assertFalse(store.save(session()))
+        assertTrue(store.save(HestiaSession(elsewhere, "fixture-account", ReplacementBearer)))
+        assertEquals(elsewhere, (store.read() as HestiaInstallationSessionRead.Found).session.origin)
+        assertEquals(listOf(Bearer), store.pendingRevocations().map { it.bearerToken })
+    }
+
+    @Test
     fun anInvalidIntentInBothLocationsBecomesAPendingSignOut() = runTest {
         val legacy = folder.newFolder()
         assertTrue(store().save(session()))

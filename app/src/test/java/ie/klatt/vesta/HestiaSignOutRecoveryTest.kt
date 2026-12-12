@@ -1,0 +1,286 @@
+package ie.klatt.vesta
+
+import java.security.KeyStoreException
+import javax.crypto.SecretKey
+import javax.crypto.spec.SecretKeySpec
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+/** Starts with no Activity after a process died in a sign-out, with the vault locked as on a locked phone. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class HestiaSignOutRecoveryTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    private val keys = Keys()
+    private val deviceDirectory by lazy { folder.newFolder() }
+    private val devices by lazy { HestiaDeviceCredentialStore(deviceDirectory, keys) }
+    private val sessions by lazy { HestiaInstallationSessionStore(folder.newFolder(), keys) }
+    private val enrollment = MemoryAlarmEnrollmentStore()
+    private val pushStore = MemoryAlarmPushPreferences("0b7c2f7e-1d2a-4b4e-9c55-3a1f0e2d4c6b")
+    private val scope = CoroutineScope(Dispatchers.Unconfined + Job())
+    private var fenceClears = 0
+    private val revoked = mutableListOf<HestiaRequest>()
+    private val away by lazy {
+        AlarmPresenceCoordinator(
+            store = enrollment,
+            geofence = object : AlarmGeofenceMonitor {
+                override fun replace(home: AlarmHome, requestId: String, onFailed: () -> Unit) = true
+                override fun clear() { fenceClears++ }
+            },
+            scheduler = object : AlarmRefreshScheduler {
+                override fun ensure() = Unit
+                override fun cancel() = Unit
+                override fun deliverSoon() = Unit
+            },
+            locator = AlarmLocator { null },
+            reporter = AlarmPresenceReporter { _, _, _ -> AlarmReportResult.Recorded },
+            scope = scope,
+        )
+    }
+    private val alerts by lazy {
+        AlarmPushCoordinator(
+            pushStore,
+            object : AlarmPushMessaging {
+                override val available = true
+                override suspend fun token(): String = "fixture-fcm-token"
+                override suspend fun deleteToken() = Unit
+            },
+            HestiaAlarmPushApi(HestiaTransport { error("No session to send with") }),
+            scope,
+        ) { true }
+    }
+
+    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+
+    @After
+    fun tearDown() {
+        scope.cancel()
+        Dispatchers.resetMain()
+    }
+
+    private suspend fun recover() = recoverHestiaSignOut(sessions, devices, { away }, { alerts })
+
+    private suspend fun drain() = drainHestiaDeviceRevocations(
+        devices,
+        HestiaDeviceExchangeApi(HestiaTransport { request ->
+            revoked += request
+            HestiaResponse(200, """{"ok":true}""")
+        }),
+    )
+
+    @Test
+    fun aLockedStartRevokesTheTokenOnceTheSameProcessUnlocks() = runTest {
+        assertTrue(devices.save(credential(Origin, "device-synthetic")))
+        turnOnAt(Origin)
+        assertTrue(sessions.beginSignOut(HestiaSignOutDestination.SignIn))
+        keys.locked = true
+
+        assertTrue(recover())
+        // The rest does not wait for the vault, and the worker comes back for the token.
+        assertEquals(AlarmEnrollment(), enrollment.read())
+        assertFalse(pushStore.enabled)
+        assertFalse(drain())
+
+        keys.locked = false
+        assertTrue(recover())
+        assertTrue(drain())
+        assertEquals(listOf("device-synthetic"), revoked.map { it.bearerToken })
+        assertEquals(HestiaDeviceCredentialRead.Missing, devices.readInstalled())
+        assertNull(devices.owedSignOut())
+    }
+
+    @Test
+    fun alertsEndHeadlessAndTheirRegistrationStaysOwed() = runTest {
+        turnOnAt(Origin)
+        assertTrue(sessions.beginSignOut(HestiaSignOutDestination.SignIn))
+        assertTrue(recover())
+        assertFalse(pushStore.enabled)
+        assertEquals(alarmAccountKey(Origin, Actor), pushStore.unregisterOwed)
+    }
+
+    @Test
+    fun theHomeOfATokenRevokedHeadlessIsStillKnownToBeItsServers() = runTest {
+        assertTrue(devices.save(credential(Origin, "device-synthetic")))
+        turnOnAt(Origin)
+        assertTrue(sessions.beginSignOut(HestiaSignOutDestination.Address, keep = Other))
+        keys.locked = true
+        assertTrue(recover())
+        // Nobody can tell yet whose home it is.
+        assertTrue(enrollment.read().reporting)
+
+        keys.locked = false
+        // The worker drains the token before anyone clears the home.
+        assertTrue(drain())
+        assertTrue(recover())
+        assertEquals(AlarmEnrollment(), enrollment.read())
+        assertNull(devices.owedSignOut())
+    }
+
+    @Test
+    fun whatTheReachedServerOwnsSurvivesTheRecovery() = runTest {
+        assertTrue(devices.save(credential(Other, "device-synthetic")))
+        turnOnAt(Other)
+        assertTrue(sessions.beginSignOut(HestiaSignOutDestination.Address, keep = Other))
+        keys.locked = true
+        assertTrue(recover())
+        keys.locked = false
+        assertTrue(recover())
+        assertTrue(drain())
+        assertTrue(enrollment.read().reporting)
+        assertEquals(0, fenceClears)
+        assertTrue(pushStore.enabled)
+        assertTrue(devices.readInstalled() is HestiaDeviceCredentialRead.Found)
+        assertTrue(revoked.isEmpty())
+    }
+
+    @Test
+    fun aLoginMadeAfterTheSignOutWasRecordedKeepsEverythingItTurnsOn() = runTest {
+        for (keep in listOf(null, Other)) {
+            assertTrue(devices.save(credential(Origin, "device-left")))
+            assertTrue(devices.recordSignOut(keep, setOf(alarmAccountKey(Origin, Actor))))
+            // The same account signs in again, pairs afresh and turns reporting and alerts on.
+            assertTrue(devices.endLocalSignOut())
+            turnOnAt(Origin)
+            assertTrue(devices.save(credential(Origin, "device-fresh")))
+
+            assertTrue(recover())
+            assertTrue(enrollment.read().reporting)
+            assertTrue(pushStore.enabled)
+            val installed = devices.readInstalled() as HestiaDeviceCredentialRead.Found
+            assertEquals("device-fresh", installed.credential.token)
+            assertNull(devices.owedSignOut())
+        }
+    }
+
+    @Test
+    fun aTokenOwedWhileLockedIsNeverUsedAgainAndAFreshOneIsNotRevokedForIt() = runTest {
+        assertTrue(devices.save(credential(Origin, "device-left")))
+        keys.locked = true
+        assertTrue(devices.recordSignOut(null, emptySet()))
+        keys.locked = false
+        // The next login finds an empty slot.
+        assertEquals(HestiaDeviceCredentialRead.Missing, devices.read(Origin, Actor))
+        assertEquals(HestiaDeviceCredentialSave.Saved, devices.saveIfEmpty(credential(Origin, "device-fresh")))
+        assertTrue(drain())
+        assertEquals(listOf("device-left"), revoked.map { it.bearerToken })
+        assertTrue(devices.readInstalled() is HestiaDeviceCredentialRead.Found)
+    }
+
+    @Test
+    fun aLaterFullSignOutWidensWhatAnEarlierConnectStillOwes() = runTest {
+        assertTrue(devices.save(credential(Other, "device-synthetic")))
+        keys.locked = true
+        assertTrue(devices.recordSignOut(Other, emptySet()))
+        assertTrue(devices.recordSignOut(null, emptySet()))
+        keys.locked = false
+        assertEquals(listOf("device-synthetic"), devices.readRevocations().credentials.map { it.token })
+    }
+
+    /** A recovery holds nothing that a sign-in waits for, and one that the sign-in overtakes clears nothing. */
+    @Test
+    fun aSignInOvertakesARecoveryStuckOnItsWayToTheMainThread() {
+        val main = StandardTestDispatcher(TestCoroutineScheduler())
+        Dispatchers.setMain(main)
+        runBlocking {
+            turnOnAt(Origin)
+            assertTrue(sessions.beginSignOut(HestiaSignOutDestination.SignIn))
+            val recovery = async(Dispatchers.IO) { recover() }
+            withTimeout(10_000) { while (devices.owedSignOut()?.local != true) delay(5) }
+
+            withTimeout(10_000) {
+                HestiaSignIns.incrementAndGet()
+                assertTrue(devices.endLocalSignOut())
+            }
+            withTimeout(10_000) {
+                while (!recovery.isCompleted) {
+                    main.scheduler.runCurrent()
+                    delay(5)
+                }
+            }
+            assertFalse(recovery.await())
+            assertTrue(enrollment.read().reporting)
+            assertTrue(pushStore.enabled)
+            assertNull(devices.owedSignOut())
+        }
+    }
+
+    @Test
+    fun nothingIsRecordedBehindALaterSignIn() = runTest {
+        assertFalse(devices.recordSignOut(null, emptySet()) { false })
+        assertNull(devices.owedSignOut())
+    }
+
+    @Test
+    fun theWorkerGivesUpOnARecoveryThatHangsOrFails() = runTest {
+        val hangs = object : HestiaSignOutHost {
+            override suspend fun recoverSignOut(): Boolean = awaitCancellation()
+        }
+        assertFalse(hangs.recoverSignOutInTime())
+        val fails = object : HestiaSignOutHost {
+            override suspend fun recoverSignOut(): Boolean = error("Synthetic locked storage")
+        }
+        assertFalse(fails.recoverSignOutInTime())
+    }
+
+    private fun turnOnAt(origin: HestiaOrigin) {
+        enrollment.update {
+            AlarmEnrollment(
+                reporting = true, home = AlarmHome.of(10.0, 20.0), homeId = "synthetic-home",
+                account = alarmAccountKey(origin, Actor),
+            )
+        }
+        pushStore.enabled = true
+        pushStore.account = alarmAccountKey(origin, Actor)
+        pushStore.origin = origin.address
+    }
+
+    private fun credential(origin: HestiaOrigin, token: String): HestiaDeviceCredential {
+        val reply = Json.parseToJsonElement(
+            """
+            {"scope":"receipts","token":"$token","token_id":"fixture-slot","actor":"$Actor","owner":"$Actor",
+              "owner_key":"${"a".repeat(43)}","expires_at":"2035-01-02T03:04:05Z",
+              "issued_permissions":["budget.receipts.add","$HestiaPresenceReportPermission"]}
+            """.trimIndent(),
+        ) as JsonObject
+        return checkNotNull(HestiaDeviceCredential.fromExchange(HestiaSession(origin, Actor, "fixture-session"), reply))
+    }
+
+    private class Keys : HestiaDeviceCredentialKeys, HestiaInstallationSessionKeys {
+        @Volatile var locked = false
+        private val key = SecretKeySpec(ByteArray(32) { 7 }, "AES")
+        override fun current(): SecretKey = if (locked) throw KeyStoreException("Synthetic locked key") else key
+        override fun getOrCreate(): SecretKey = current()
+        override fun delete() = Unit
+    }
+
+    private companion object {
+        const val Actor = "fixture-account"
+        val Origin = requireNotNull(HestiaOrigin.parse("https://hestia.example"))
+        val Other = requireNotNull(HestiaOrigin.parse("https://other.example.test"))
+    }
+}

@@ -8,6 +8,7 @@ import androidx.work.Configuration
 import androidx.work.ExistingWorkPolicy
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,7 +25,7 @@ internal interface AlarmPresenceHost {
  * [workManagerConfiguration]. That includes a cold process that only SystemJobService or a WorkManager
  * receiver started, before any Vesta code has run.
  */
-internal open class VestaApplication : Application(), AlarmPresenceHost, AlarmPushHost, Configuration.Provider {
+internal open class VestaApplication : Application(), AlarmPresenceHost, AlarmPushHost, HestiaSignOutHost, Configuration.Provider {
     /** Runs what [onCreate] resumes. */
     open val startupDispatcher: CoroutineDispatcher get() = Dispatchers.IO
 
@@ -38,16 +39,20 @@ internal open class VestaApplication : Application(), AlarmPresenceHost, AlarmPu
         ensureAlarmNotificationChannel(this)
         // Location providers coming back is not a manifest broadcast, so a live process listens for it here.
         registerAlarmProviderRecovery(this)
-        // A start without any Activity still owes hestia the revokes an earlier process left on disk.
+        // A start without any Activity still owes hestia the revokes an earlier process left on disk, and this phone
+        // the rest of a sign-out it did not finish.
         CoroutineScope(startupDispatcher).launch {
+            // A worker running in a process this new has read every record. Appending one here would send refused
+            // revokes again each time WorkManager wakes the app for a retry.
+            val schedule = suspend { scheduleHestiaDeviceRevocations(this@VestaApplication, ExistingWorkPolicy.KEEP) }
             try {
-                val devices = HestiaDeviceCredentialStore(this@VestaApplication)
-                queueInterruptedSignOutRevocation(HestiaInstallationSessionStore(this@VestaApplication), devices)
-                resumeHestiaDeviceRevocations(devices) {
-                    // A worker running in a process this new has read every record. Appending one here would send refused
-                    // revokes again each time WorkManager wakes the app for a retry.
-                    scheduleHestiaDeviceRevocations(this@VestaApplication, ExistingWorkPolicy.KEEP)
+                val recovered = try {
+                    recoverSignOut()
+                } finally {
+                    signOutRecovered.complete(Unit)
                 }
+                resumeHestiaDeviceRevocations(HestiaDeviceCredentialStore(this@VestaApplication), schedule)
+                if (!recovered) schedule()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -65,6 +70,17 @@ internal open class VestaApplication : Application(), AlarmPresenceHost, AlarmPu
             }
         }
     }
+
+    private val signOutRecovered = CompletableDeferred<Unit>()
+
+    override suspend fun recoverSignOut(): Boolean = recoverHestiaSignOut(
+        HestiaInstallationSessionStore(this),
+        HestiaDeviceCredentialStore(this),
+        away = { alarm },
+        alerts = { alarmPush },
+    )
+
+    override suspend fun awaitSignOutRecovery() = signOutRecovered.await()
 
     override val alarmPush: AlarmPushCoordinator by lazy {
         AlarmPushCoordinator(

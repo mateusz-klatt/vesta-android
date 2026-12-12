@@ -53,6 +53,7 @@ class HestiaAlarmNavigationTest {
     private lateinit var viewModel: HestiaConnectionViewModel
     private lateinit var push: AlarmPushCoordinator
     private lateinit var devices: HestiaDeviceCredentialStore
+    private lateinit var deviceDirectory: java.io.File
     private val otherServer = checkNotNull(HestiaOrigin.parse("https://other.example.test"))
     private var otherServerStatus = 200
     private var unreachable: HestiaOrigin? = null
@@ -521,24 +522,51 @@ class HestiaAlarmNavigationTest {
     }
 
     @Test
-    fun thePhoneKeepsWatchingItsPlaceUntilItsRevokeIsQueued() {
+    fun aSignOutThatCannotBeRecordedClearsNothingAndAnExplicitRetryStillEndsTheLogin() {
         val sessions = savedLoginAt(origin)
         val enrollment = enrolledAt(origin)
-        permissions = """["presence.report"]"""
+        permissions = """["alarm.view","system.manage_users","presence.report"]"""
+        turnAlertsOnAt(origin)
         show(PresenceToken, sessions, presenceCoordinator(enrollment))
         awaitRequest { viewModel.devicePairing?.presenceCredential() != null && !isChecking() }
+        // Nothing can be staged while a directory stands in its place.
+        val blocker = java.io.File(deviceDirectory, "hestia-sign-out-owed.v1.tmp/blocked").apply { assertTrue(mkdirs()) }
         deviceVaultLocked = true
         compose.runOnIdle { viewModel.signOut() }
         awaitRequest { viewModel.ui.value.page is HestiaConnectionPage.SigningOut && !viewModel.ui.value.isBusy }
         compose.runOnIdle {
             assertTrue(enrollment.read().reporting)
             assertEquals(0, fenceClears)
+            assertTrue(pushStore.enabled)
+            assertTrue(requests.none { it.path == "/api/logout" })
+            viewModel.retrySignOut()
         }
-        deviceVaultLocked = false
-        compose.runOnIdle { viewModel.retrySignOut() }
         awaitRequest { viewModel.ui.value.page is HestiaConnectionPage.SignIn && !viewModel.ui.value.isBusy }
+        awaitRequest { requests.any { it.path == "/api/logout" } }
+        // With its token neither revoked nor owed, the phone does not go silent.
+        compose.runOnIdle {
+            assertTrue(enrollment.read().reporting)
+            assertEquals(0, fenceClears)
+            assertTrue(checkNotNull(viewModel.alarmPresence).reportingIntent)
+        }
+        assertTrue(blocker.exists())
+    }
+
+    @Test
+    fun aVaultLockedDuringConnectDoesNotHoldItUpAndLosesNothing() {
+        val sessions = savedLoginAt(origin)
+        unreachable = origin
+        val enrollment = enrolledAt(origin)
+        show(PresenceToken, sessions, presenceCoordinator(enrollment))
+        awaitRequest { viewModel.ui.value.canRetryRestore && !viewModel.ui.value.isBusy }
+        unreachable = null
+        deviceVaultLocked = true
+        connect(otherServer)
+        awaitRequest { viewModel.ui.value.page is HestiaConnectionPage.Home && requests.any { it.path == "/api/logout" } }
+        // The saved login names the account, so its home goes at once.
         compose.runOnIdle { assertEquals(AlarmEnrollment(), enrollment.read()) }
-        runBlocking { assertEquals(1, devices.readRevocations().credentials.size) }
+        deviceVaultLocked = false
+        runBlocking { assertEquals(listOf(origin), devices.readRevocations().credentials.map { it.origin }) }
     }
 
     @Test
@@ -957,7 +985,8 @@ class HestiaAlarmNavigationTest {
             override fun current(): SecretKey? = key.takeUnless { deviceVaultLocked }
             override fun getOrCreate(): SecretKey = current() ?: throw KeyStoreException("Synthetic locked key")
         }
-        val storage = HestiaDeviceCredentialStore(files.newFolder(), keys)
+        deviceDirectory = files.newFolder()
+        val storage = HestiaDeviceCredentialStore(deviceDirectory, keys)
         devices = storage
         if (deviceToken != null) {
             val session = HestiaSession(deviceOrigin, Actor, "fixture-installation")
