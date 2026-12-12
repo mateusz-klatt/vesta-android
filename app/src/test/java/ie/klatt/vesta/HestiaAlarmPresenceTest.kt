@@ -1024,6 +1024,22 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
+    fun aLostFenceRememberedAcrossARestartIsShownUntilItsReplacementIsRegistered() = runTest {
+        val store = RefusingStore(enrolledStore())
+        val gate = MemoryAlarmClearGate()
+        store.refuse = true
+        harness(store, headless = { credential }, gate = gate).coordinator.onGeofenceLost()
+        store.refuse = false
+
+        val next = harness(store, gate = gate)
+        next.coordinator.onAccess(true, credential, paired = true, account = account)
+        assertNull(gate.lostFence)
+        assertTrue(next.coordinator.ui.value.homeUnwatched)
+        checkNotNull(next.geofence.settle).invoke(AlarmFenceResult.Registered)
+        assertFalse(next.coordinator.ui.value.homeUnwatched)
+    }
+
+    @Test
     fun aLostFenceIsNotedBeforeTheRecordChangesAndAgainAfterAFailedWrite() = runTest {
         val stored = enrolledStore(AlarmPlace.Away)
         val lost = checkNotNull(stored.read().homeId)

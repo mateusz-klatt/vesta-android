@@ -695,6 +695,8 @@ internal class AlarmPresenceCoordinator(
     private fun ensureCurrentBoot(): Boolean {
         val enrollment = currentEnrollment()
         val id = enrollment.homeId ?: return true
+        // Lost earlier, maybe in a process that died: the warning stays until the replacement is registered.
+        if (id == invalidatedFence) fenceFailure = fenceFailure ?: AlarmFenceResult.Failed
         if (enrollment.fenceBoot != bootCount() || id == invalidatedFence) {
             invalidateFence()
             return false
