@@ -76,6 +76,32 @@ class HestiaAwayAlarmSectionTest {
     }
 
     @Test
+    fun anInvalidTokenExplainsTheRefusalAndAsksToPairAgain() {
+        grantLocation()
+        var response = HestiaResponse(401, """{"ok":false,"error":"device_token_invalid"}""")
+        val coordinator = coordinator(home, reporter = HestiaAlarmPresenceApi(HestiaTransport { response }))
+        val token = AlarmReporterCredential(checkNotNull(HestiaOrigin.parse("https://hestia.example.test")), "hdt1.synthetic")
+        show(coordinator)
+        compose.runOnIdle {
+            coordinator.onAccess(true, token, paired = true)
+            coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+            coordinator.setHomeHere()
+            coordinator.onPlace(AlarmPlace.Away)
+            coordinator.onForeground()
+        }
+        val refusal = compose.onNodeWithText("The server refused this phone’s presence report.")
+        val repair = compose.onNodeWithText("Unpair this phone and pair it again", substring = true)
+        refusal.assertIsDisplayed()
+        repair.assertIsDisplayed()
+        compose.runOnIdle {
+            response = HestiaResponse(200, """{"ok":true,"device_id":"synthetic","state":"away","reported_at":1,"effective_armed":false}""")
+            coordinator.onForeground()
+        }
+        refusal.assertDoesNotExist()
+        repair.assertDoesNotExist()
+    }
+
+    @Test
     fun aRemovedPhoneAsksToPairAgainAndItsOptInCanBeTurnedOff() {
         // Pair again is offered only once location access and home are there.
         grantLocation()
@@ -259,7 +285,11 @@ class HestiaAwayAlarmSectionTest {
         Manifest.permission.ACCESS_BACKGROUND_LOCATION,
     )
 
-    private fun coordinator(home: AlarmHome? = null, fence: AlarmFenceResult = AlarmFenceResult.Registered): AlarmPresenceCoordinator = AlarmPresenceCoordinator(
+    private fun coordinator(
+        home: AlarmHome? = null,
+        fence: AlarmFenceResult = AlarmFenceResult.Registered,
+        reporter: AlarmPresenceReporter = AlarmPresenceReporter { _, _, _ -> AlarmReportResult.Skipped },
+    ): AlarmPresenceCoordinator = AlarmPresenceCoordinator(
         store = MemoryAlarmEnrollmentStore(),
         geofence = object : AlarmGeofenceMonitor {
             override fun replace(home: AlarmHome, requestId: String, onSettled: (AlarmFenceResult) -> Unit): Boolean {
@@ -275,7 +305,7 @@ class HestiaAwayAlarmSectionTest {
             override fun deliverSoon() = Unit
         },
         locator = AlarmLocator { home },
-        reporter = AlarmPresenceReporter { _, _, _ -> AlarmReportResult.Skipped },
+        reporter = reporter,
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
         locationGranted = { true },
     )

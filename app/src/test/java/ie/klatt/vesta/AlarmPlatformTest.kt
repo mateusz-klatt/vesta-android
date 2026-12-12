@@ -129,6 +129,14 @@ class AlarmPlatformTest {
     }
 
     @Test
+    fun aRefusedTokenStaysRecordedForTheNextProcessUntilItIsCleared() {
+        SharedAlarmClearGate(app).unrecognizedToken = "synthetic-marker"
+        assertEquals("synthetic-marker", SharedAlarmClearGate(app).unrecognizedToken)
+        SharedAlarmClearGate(app).unrecognizedToken = null
+        assertEquals(null, SharedAlarmClearGate(app).unrecognizedToken)
+    }
+
+    @Test
     fun aRevokeNeedsNoValidatedInternetAndKeepsRetryingOften() {
         val spec = hestiaDeviceRevocationRequest().workSpec
         // A hestia on the local network is reachable while the internet is down.

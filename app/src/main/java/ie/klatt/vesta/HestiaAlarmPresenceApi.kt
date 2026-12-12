@@ -88,10 +88,15 @@ internal class HestiaAlarmPresenceApi(
             404, 405, 410, 501 -> AlarmReportResult.Unavailable
             401 -> when (response.errorCode()) {
                 HestiaDeviceTokenExpired -> AlarmReportResult.DeviceExpired
+                "device_token_invalid" -> AlarmReportResult.Unrecognized
                 "device_token_revoked" -> AlarmReportResult.Refused
                 else -> AlarmReportResult.Rejected
             }
-            403 -> if (response.errorCode() in PresenceRefusals) AlarmReportResult.Refused else AlarmReportResult.Rejected
+            403 -> when (response.errorCode()) {
+                "alarm_presence_replaced" -> AlarmReportResult.Replaced
+                in PresenceRefusals -> AlarmReportResult.Refused
+                else -> AlarmReportResult.Rejected
+            }
             400 -> AlarmReportResult.Rejected
             else -> AlarmReportResult.Retry
         }
