@@ -18,7 +18,7 @@ import org.junit.rules.TemporaryFolder
 class AlarmPresenceEdgesTest {
     @get:Rule val folder = TemporaryFolder()
 
-    private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example"))
+    private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example.test"))
     private val credential = AlarmReporterCredential(origin, "hdt1.synthetic-device-token")
     private val home = checkNotNull(AlarmHome.of(10.0, 20.0))
 
@@ -126,15 +126,16 @@ class AlarmPresenceEdgesTest {
             val api = HestiaAlarmPresenceApi(HestiaTransport { HestiaResponse(status, """{"ok":true}""") })
             assertEquals(expected, api.report(credential, AlarmPlace.Away) { true })
         }
-        // Only hestia's own codes say that it takes no more reports from this token.
+        // Only hestia's own codes identify a problem with the token.
         val refusals = listOf(
             Triple(401, "device_token_revoked", AlarmReportResult.Refused),
-            Triple(401, "device_token_invalid", AlarmReportResult.Rejected),
+            Triple(401, "device_token_invalid", AlarmReportResult.Unrecognized),
             Triple(401, "budget_forbidden", AlarmReportResult.Rejected),
             Triple(401, "device_token_expired", AlarmReportResult.DeviceExpired),
             Triple(403, "budget_forbidden", AlarmReportResult.Refused),
             Triple(403, "auth_forbidden", AlarmReportResult.Refused),
             Triple(403, "alarm_device_forbidden", AlarmReportResult.Refused),
+            Triple(403, "alarm_presence_replaced", AlarmReportResult.Rejected),
             Triple(403, "proxy_denied", AlarmReportResult.Rejected),
         )
         refusals.forEach { (status, code, expected) ->

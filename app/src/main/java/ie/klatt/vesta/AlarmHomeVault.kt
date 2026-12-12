@@ -210,6 +210,12 @@ internal class SharedAlarmClearGate(context: Context) : AlarmClearGate {
 
     override val lostFence: String? get() = prefs.getString("lost_fence", null)
 
+    override var unrecognizedToken: String?
+        get() = prefs.getString("unrecognized_token", null)
+        set(value) {
+            prefs.edit().putString("unrecognized_token", value).commit()
+        }
+
     override fun recordLostFence(id: String?): Boolean = prefs.edit().putString("lost_fence", id).commit()
 
     // Written at once: the process may not outlive the sign-out that owes the clear.

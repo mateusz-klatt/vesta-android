@@ -32,7 +32,7 @@ import kotlin.time.Duration.Companion.seconds
 class HestiaAlarmPresenceTest {
     @get:Rule val folder = TemporaryFolder()
 
-    private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example"))
+    private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example.test"))
     private val account = alarmAccountKey(origin, "synthetic-user")
     private val credential = AlarmReporterCredential(origin, "hdt1.synthetic-device-token", account)
     private val home = checkNotNull(AlarmHome.of(10.0, 20.0))
@@ -358,6 +358,190 @@ class HestiaAlarmPresenceTest {
         harness.arm()
         harness.coordinator.onPlace(AlarmPlace.Away)
         harness.statuses.add(403)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
+        assertTrue(harness.coordinator.ui.value.reporting)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(2, harness.requests.size)
+    }
+
+    @Test
+    fun anInvalidTokenThenAMissingRouteLeavesPeriodicRecoveryScheduled() = runTest {
+        val harness = harness()
+        harness.arm()
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        harness.errorCode = "device_token_invalid"
+        harness.statuses.addAll(listOf(401, 404))
+        repeat(2) { assertTrue(harness.coordinator.refreshFromWorker()) }
+
+        assertEquals(0, harness.scheduler.cancelled)
+        assertEquals(AlarmRepair.PairAgain, harness.coordinator.ui.value.repair)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(3, harness.requests.size)
+        assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
+    }
+
+    @Test
+    fun anInvalidTokenSurvivesRestartAndOpeningTheAppProbesAfterTheFenceObserves() = runTest {
+        invalidTokenOnColdOpen(sessionRestored = true)
+    }
+
+    @Test
+    fun openingTheAppWithoutASessionCanProbeTheStoredInvalidToken() = runTest {
+        invalidTokenOnColdOpen(sessionRestored = false)
+    }
+
+    private suspend fun TestScope.invalidTokenOnColdOpen(sessionRestored: Boolean) {
+        val gate = MemoryAlarmClearGate()
+        val before = harness(gate = gate)
+        before.arm()
+        before.coordinator.onAccess(true, credential, paired = true, account = account)
+        before.coordinator.onPlace(AlarmPlace.Home)
+        before.errorCode = "device_token_invalid"
+        before.statuses.add(401)
+        assertTrue(before.coordinator.refreshFromWorker())
+
+        val after = harness(before.store, headless = { credential.takeUnless { sessionRestored } }, gate = gate)
+        after.coordinator.onForeground()
+        if (sessionRestored) after.coordinator.onAccess(true, credential, paired = true, account = account)
+        assertEquals(AlarmRepair.PairAgain, after.coordinator.ui.value.repair)
+        assertFalse(after.coordinator.ui.value.reporting)
+        assertTrue(after.coordinator.ui.value.optedIn)
+        assertTrue(after.requests.isEmpty())
+        after.coordinator.onTransition(AlarmPlace.Away, listOf(checkNotNull(after.geofence.requestId)))
+        advanceUntilIdle()
+
+        assertEquals(listOf("""{"state":"away"}"""), after.bodies())
+        assertEquals(AlarmRepair.None, after.coordinator.ui.value.repair)
+        assertTrue(after.coordinator.ui.value.reporting)
+    }
+
+    @Test
+    fun anInvalidTokenIsRememberedEvenWhenTheVaultCannotWrite() = runTest {
+        val gate = MemoryAlarmClearGate()
+        val store = RefusingStore(MemoryAlarmEnrollmentStore())
+        val before = harness(store, gate = gate)
+        before.arm()
+        before.coordinator.onPlace(AlarmPlace.Away)
+        before.errorCode = "device_token_invalid"
+        before.statuses.add(401)
+        store.refuse = true
+        assertTrue(before.coordinator.refreshFromWorker())
+        assertEquals(AlarmRepair.PairAgain, before.coordinator.ui.value.repair)
+
+        val after = harness(store, gate = gate)
+        after.coordinator.onAccess(true, credential, paired = true)
+        assertEquals(AlarmRepair.PairAgain, after.coordinator.ui.value.repair)
+    }
+
+    @Test
+    fun acceptingAnInvalidTokenClearsThePromptEvenWhenTheVaultCannotWrite() = runTest {
+        val gate = MemoryAlarmClearGate()
+        val store = RefusingStore(MemoryAlarmEnrollmentStore())
+        val before = harness(store, gate = gate)
+        before.arm()
+        before.coordinator.onPlace(AlarmPlace.Away)
+        before.errorCode = "device_token_invalid"
+        before.statuses.add(401)
+        assertTrue(before.coordinator.refreshFromWorker())
+        assertEquals(AlarmRepair.PairAgain, before.coordinator.ui.value.repair)
+
+        store.refuse = true
+        before.coordinator.onForeground()
+        advanceUntilIdle()
+        assertEquals(2, before.requests.size)
+        assertEquals(AlarmRepair.None, before.coordinator.ui.value.repair)
+        val after = harness(store, gate = gate)
+        after.coordinator.onAccess(true, credential, paired = true)
+        assertEquals(AlarmRepair.None, after.coordinator.ui.value.repair)
+    }
+
+    @Test
+    fun replacingAnInvalidTokenClearsThePromptBeforeAnotherReportIsSent() = runTest {
+        val harness = harness()
+        harness.arm()
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        harness.errorCode = "device_token_invalid"
+        harness.statuses.add(401)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(AlarmRepair.PairAgain, harness.coordinator.ui.value.repair)
+
+        harness.coordinator.onAccess(true, credential.copy(token = "hdt1.synthetic-replacement"), paired = true)
+        assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
+        assertTrue(harness.coordinator.ui.value.reporting)
+        assertEquals(1, harness.requests.size)
+    }
+
+    @Test
+    fun aTransitionBeforeTheRecoveryProbeSendsDoesNotCancelItAndItUsesTheNewPlace() = runTest {
+        val harness = harness()
+        harness.arm()
+        harness.coordinator.onPlace(AlarmPlace.Home)
+        harness.errorCode = "device_token_invalid"
+        harness.statuses.add(401)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        harness.coordinator.beforeSend = {
+            entered.complete(Unit)
+            release.await()
+        }
+        val probe = async { harness.coordinator.refreshFromWorker() }
+        withTimeout(2.seconds) { entered.await() }
+        val deliveries = harness.scheduler.delivered
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        release.complete(Unit)
+
+        assertTrue(probe.await())
+        assertEquals(deliveries, harness.scheduler.delivered)
+        assertEquals(listOf("""{"state":"home"}""", """{"state":"away"}"""), harness.bodies())
+        assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
+    }
+
+    @Test
+    fun aTransitionDuringTheRecoveryRequestIsDeliveredAfterTheProbeSucceeds() = runTest {
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val bodies = mutableListOf<String>()
+        val reporter = HestiaAlarmPresenceApi(HestiaTransport { request ->
+            bodies += checkNotNull(request.body)
+            when (bodies.size) {
+                1 -> HestiaResponse(401, """{"ok":false,"error":"device_token_invalid"}""")
+                2 -> {
+                    entered.complete(Unit)
+                    release.await()
+                    HestiaResponse(200, """{"ok":true,"device_id":"synthetic","state":"home","reported_at":1,"effective_armed":false}""")
+                }
+                else -> HestiaResponse(200, """{"ok":true,"device_id":"synthetic","state":"away","reported_at":1,"effective_armed":false}""")
+            }
+        })
+        val harness = harness(reporter = reporter)
+        harness.arm()
+        harness.coordinator.onPlace(AlarmPlace.Home)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        val probe = async { harness.coordinator.refreshFromWorker() }
+        withTimeout(2.seconds) { entered.await() }
+        val deliveries = harness.scheduler.delivered
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        val deliveriesDuringProbe = harness.scheduler.delivered
+        release.complete(Unit)
+
+        assertTrue(probe.await())
+        assertEquals(deliveries, deliveriesDuringProbe)
+        assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
+        assertEquals(deliveries + 1, harness.scheduler.delivered)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(listOf("""{"state":"home"}""", """{"state":"home"}""", """{"state":"away"}"""), bodies)
+    }
+
+    @Test
+    fun anotherPhoneTakingOverDoesNotAskForPairing() = runTest {
+        val harness = harness()
+        harness.arm()
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        harness.errorCode = "alarm_presence_replaced"
+        harness.statuses.add(403)
+
         assertTrue(harness.coordinator.refreshFromWorker())
         assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
         assertTrue(harness.coordinator.ui.value.reporting)
@@ -874,9 +1058,7 @@ class HestiaAlarmPresenceTest {
         val store = MemoryAlarmEnrollmentStore()
         var onDisk = false
         var resetFails = true
-        val gate = object : AlarmClearGate {
-            override val lostFence: String? = null
-            override fun recordLostFence(id: String?) = true
+        val gate = object : AlarmClearGate by MemoryAlarmClearGate() {
             override val pending get() = onDisk
             override fun record(pending: Boolean): Boolean {
                 if (!pending && resetFails) return false

@@ -8,6 +8,7 @@ import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.ListenableWorker
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.testing.TestListenableWorkerBuilder
 import kotlinx.coroutines.runBlocking
 import androidx.work.WorkInfo
@@ -41,6 +42,7 @@ internal class AlarmHostTestApplication : Application(), AlarmPresenceHost {
     val requests = mutableListOf<HestiaRequest>()
     val store = MemoryAlarmEnrollmentStore()
     var vaultLocked = false
+    var reportStatus = 200
     override val alarm: AlarmPresenceCoordinator by lazy {
         AlarmPresenceCoordinator(
             store = store,
@@ -53,13 +55,15 @@ internal class AlarmHostTestApplication : Application(), AlarmPresenceHost {
             reporter = HestiaAlarmPresenceApi(HestiaTransport { request ->
                 synchronized(requests) { requests += request }
                 HestiaResponse(
-                    200,
-                    """{"ok":true,"device_id":"synthetic","state":"away","reported_at":1,"effective_armed":false}""",
+                    reportStatus,
+                    if (reportStatus == 401) """{"ok":false,"error":"device_token_invalid"}"""
+                    else """{"ok":true,"device_id":"synthetic","state":"away","reported_at":1,"effective_armed":false}""",
                 )
             }),
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
             locationGranted = { true },
             headlessCredential = { if (vaultLocked) throw IOException("Synthetic locked vault") else null },
+            clearGate = SharedAlarmClearGate(this),
         )
     }
 }
@@ -96,6 +100,36 @@ class AlarmWorkerPathTest {
         val sent = synchronized(app.requests) { app.requests.toList() }
         assertEquals(listOf("""{"state":"away"}"""), sent.map { it.body })
         assertTrue(sent.all { it.path == HestiaAlarmPresencePath && it.contractVersion == null })
+    }
+
+    @Test
+    fun aDeliveryQueuedBeforeTheUpdateDoesNotProbeAnInvalidToken() {
+        val app = enrolledApp()
+        val manager = WorkManager.getInstance(app)
+        val oldDelivery = OneTimeWorkRequestBuilder<AlarmPresenceRefreshWorker>().build()
+        manager.enqueue(oldDelivery).result.get()
+        val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example.test"))
+        app.alarm.onAccess(true, AlarmReporterCredential(origin, "hdt1.synthetic-device-token"), paired = true)
+        app.alarm.onPlace(AlarmPlace.Away)
+        app.reportStatus = 401
+        app.alarm.onForeground()
+        assertEquals(1, app.requests.size)
+        assertEquals(
+            alarmAccountKey(origin, "hdt1.synthetic-device-token"),
+            SharedAlarmClearGate(app).unrecognizedToken,
+        )
+
+        app.reportStatus = 200
+        val oldPeriodic = manager.getWorkInfosForUniqueWork("alarm-presence-refresh").get().single()
+        val requestCounts = runBlocking {
+            TestListenableWorkerBuilder<AlarmPresenceRefreshWorker>(app).setId(oldDelivery.id).build().doWork()
+            val afterDelivery = app.requests.size
+            TestListenableWorkerBuilder<AlarmPresenceRefreshWorker>(app).setId(oldPeriodic.id).build().doWork()
+            afterDelivery to app.requests.size
+        }
+        assertEquals(1 to 2, requestCounts)
+        assertEquals(AlarmRepair.None, app.alarm.ui.value.repair)
+        assertEquals(null, SharedAlarmClearGate(app).unrecognizedToken)
     }
 
     @Test

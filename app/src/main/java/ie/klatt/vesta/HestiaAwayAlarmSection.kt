@@ -145,6 +145,13 @@ internal fun HestiaAwayAlarmSection(
             modifier = Modifier.padding(horizontal = 24.dp),
         )
     }
+    if (ui.tokenUnrecognized) {
+        Text(
+            text = stringResource(R.string.hestia_alarm_token_unrecognized),
+            modifier = Modifier.padding(horizontal = 24.dp),
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
     when (ui.repair) {
         AlarmRepair.Pair -> Text(
             text = stringResource(R.string.hestia_alarm_pair_to_report),
