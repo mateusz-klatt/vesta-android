@@ -100,6 +100,7 @@ internal class HestiaConnectionViewModel(
             alarmPush?.onSession(value)
         }
     private var signingOutSession: HestiaSession? = null
+    private var signingOutUnsavedLogin = false
     private var signOutStarted = false
     // Attempts of the current sign-out that left it pending.
     private var failedSignOuts = 0
@@ -808,6 +809,7 @@ internal class HestiaConnectionViewModel(
         }
         afterCleanup(current) {
             signingOutSession = previous
+            signingOutUnsavedLogin = previous != null && current.sessionWillNotPersist
             signOutStarted = false
             failedSignOuts = 0
             revokedSignOuts.clear()
@@ -825,7 +827,9 @@ internal class HestiaConnectionViewModel(
         startRequest { revision ->
             val pending = Outcome(page, message = R.string.hestia_sign_out_pending)
             if (store != null && !signOutStarted) {
-                signOutStarted = withStorage(false) { store.beginSignOut(page.destination, signingOutSession) }
+                signOutStarted = withStorage(false) {
+                    store.beginSignOut(page.destination, signingOutSession, includeStored = signingOutUnsavedLogin)
+                }
             }
             requireCurrent(revision)
             // Like the session store, the first attempt that cannot queue the device revoke waits; an explicit
@@ -912,7 +916,9 @@ internal class HestiaConnectionViewModel(
 
     /** [accounted] is already queued or revoked; an unexpected storage error leaves the sign-out pending. */
     private suspend fun finishSignOut(store: HestiaInstallationSessionStore, accounted: HestiaSession?): Boolean =
-        withStorage(false) { installationChanges.withLock { store.finishSignOut(accounted) } }
+        withStorage(false) {
+            installationChanges.withLock { store.finishSignOut(accounted, includeStored = signingOutUnsavedLogin) }
+        }
 
     /** Runs a storage call; an unexpected error, which the store does not classify, yields [fallback]. */
     private suspend fun <T> withStorage(fallback: T, call: suspend () -> T): T = try {
@@ -945,7 +951,9 @@ internal class HestiaConnectionViewModel(
         // the lock admission checks, so a sign-in that receives it meanwhile is refused.
         val (discarded, unqueued) = installationChanges.withLock {
             val result = withStorage(HestiaSignOutDiscard.Kept) {
-                store.discardForSignOut(unaccounted, live = liveBearers(), target = previous)
+                store.discardForSignOut(
+                    unaccounted, live = liveBearers(), target = previous, includeStored = signingOutUnsavedLogin,
+                )
             }
             val unqueued = unaccounted?.takeIf { result == HestiaSignOutDiscard.Discarded }
             unqueued?.let { markSent(it.bearerToken) }

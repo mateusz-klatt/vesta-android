@@ -702,6 +702,95 @@ class HestiaInstallationSessionStoreTest {
     }
 
     @Test
+    fun aLastResortWithoutAMarkerOrHeldLoginRetiresTheSavedBearer() = runTest {
+        val missingJournal = File(folder.newFolder(), "missing-journal")
+        val store = HestiaInstallationSessionStore(folder.root, keys, missingJournal)
+        assertTrue(store.save(session()))
+        assertFalse(store.beginSignOut(HestiaSignOutDestination.Address))
+        assertFalse(store.beginSignOut(HestiaSignOutDestination.Address))
+
+        assertTrue(revocations.mkdir())
+        assertEquals(HestiaSignOutDiscard.Kept, store.discardForSignOut())
+        assertSession(session(), store.restored())
+        assertTrue(revocations.delete())
+
+        assertEquals(HestiaSignOutDiscard.Discarded, store.discardForSignOut())
+        assertEquals(HestiaInstallationSessionRead.Missing, store.read())
+        assertSession(session(), store.pendingRevocations().single())
+    }
+
+    @Test
+    fun completedSignOutClearsTheIntentAndOnlyKeepsAnUntargetedLogin() = runTest {
+        for (marker in SignOutMarkerState.entries) {
+            for (record in SignOutRecordState.entries) {
+                for (login in SignOutLoginState.entries) {
+                    checkCompletedSignOut(marker, record, login)
+                }
+            }
+        }
+    }
+
+    private suspend fun checkCompletedSignOut(
+        marker: SignOutMarkerState,
+        record: SignOutRecordState,
+        login: SignOutLoginState,
+    ) {
+        val context = "$marker marker, $record record, $login login"
+        val directory = folder.newFolder()
+        val keys = FixtureKeys()
+        val store = HestiaInstallationSessionStore(directory, keys)
+        val held = session()
+        val other = session(bearer = ReplacementBearer)
+        val saved = when (record) {
+            SignOutRecordState.Missing -> null
+            SignOutRecordState.Held, SignOutRecordState.Unreadable -> held
+            SignOutRecordState.Other -> other
+        }
+        if (saved != null) assertTrue(context, store.save(saved))
+        val markerFile = File(directory, SignOutMarker)
+        when (marker) {
+            SignOutMarkerState.None -> Unit
+            SignOutMarkerState.Legacy -> markerFile.writeBytes(byteArrayOf(1))
+            SignOutMarkerState.Held -> assertTrue(context, store.beginSignOut(HestiaSignOutDestination.SignIn, held))
+            SignOutMarkerState.Other -> assertTrue(context, store.beginSignOut(HestiaSignOutDestination.SignIn, other))
+        }
+        val accounted = held.takeUnless { login == SignOutLoginState.None }
+        val includeStored = login == SignOutLoginState.Unsaved
+        if (record == SignOutRecordState.Unreadable) {
+            keys.locked = true
+            assertFalse(context, store.finishSignOut(accounted, includeStored))
+            assertEquals(
+                context, HestiaSignOutDiscard.Discarded,
+                store.discardForSignOut(target = accounted, includeStored = includeStored),
+            )
+            keys.locked = false
+        } else {
+            assertTrue(context, store.finishSignOut(accounted, includeStored))
+        }
+
+        assertFalse(context, markerFile.exists())
+        val remaining = when (record) {
+            SignOutRecordState.Missing, SignOutRecordState.Unreadable -> null
+            SignOutRecordState.Held -> held.takeIf { login == SignOutLoginState.None && marker == SignOutMarkerState.Other }
+            SignOutRecordState.Other -> other.takeIf {
+                !includeStored && (marker == SignOutMarkerState.Held ||
+                    marker == SignOutMarkerState.None && login == SignOutLoginState.Saved)
+            }
+        }
+        if (remaining != null) {
+            assertEquals(context, remaining.bearerToken, store.restored().bearerToken)
+        } else {
+            assertEquals(context, HestiaInstallationSessionRead.Missing, store.read())
+        }
+        val queued = saved?.takeUnless { remaining != null || it === accounted || record == SignOutRecordState.Unreadable }
+        assertEquals(context, listOfNotNull(queued?.bearerToken), store.pendingRevocations().map { it.bearerToken })
+    }
+
+    private enum class SignOutMarkerState { None, Legacy, Held, Other }
+    private enum class SignOutRecordState { Missing, Unreadable, Held, Other }
+    private enum class SignOutLoginState { None, Saved, Unsaved }
+
+    @Test
     fun aMarkerIsKeptWhileItsRecordCannotBeDeleted() = runTest {
         val records = folder.newFolder()
         val markers = folder.newFolder()
