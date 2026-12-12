@@ -344,9 +344,14 @@ internal open class HestiaDeviceCredentialStore(
             HestiaDeviceRevocations(credentials, complete)
         }
 
+    /** One of several records. The key of an older one may be refused while the others can be read. */
     private fun readEntry(source: File): HestiaDeviceCredentialRead = try {
         readRecord(source)
     } catch (_: IOException) {
+        HestiaDeviceCredentialRead.Unavailable
+    } catch (_: GeneralSecurityException) {
+        HestiaDeviceCredentialRead.Unavailable
+    } catch (_: ProviderException) {
         HestiaDeviceCredentialRead.Unavailable
     }
 

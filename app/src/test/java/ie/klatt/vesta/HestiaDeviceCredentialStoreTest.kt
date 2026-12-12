@@ -467,16 +467,16 @@ class HestiaDeviceCredentialStoreTest {
     fun olderRecordMovesToTheCurrentKeyAtAnUnlockedReadAndThenOpensWhileLocked() = runTest {
         val original = credential()
         writeOlderRecord(original)
-        keys.locked = true
+        keys.lockedWith = KeyStoreException("Synthetic locked device")
         assertEquals(HestiaDeviceCredentialRead.Unavailable, store().readInstalled())
         assertFalse(store().discardCorrupt())
         assertEquals(1.toByte(), file.readBytes()[0])
 
-        keys.locked = false
+        keys.lockedWith = null
         assertEquals(original.token, found(store().readInstalled()).token)
         assertEquals(2.toByte(), file.readBytes()[0])
 
-        keys.locked = true
+        keys.lockedWith = KeyStoreException("Synthetic locked device")
         val restored = found(store().read(origin, actor))
         assertEquals(original.token, restored.token)
         assertEquals(original.tokenId, restored.tokenId)
@@ -525,21 +525,74 @@ class HestiaDeviceCredentialStoreTest {
         assertEquals(original.token, store().readRevocations().credentials.single().token)
         assertEquals(2.toByte(), file.readBytes()[0])
 
-        keys.locked = true
+        keys.lockedWith = KeyStoreException("Synthetic locked device")
         assertEquals(HestiaDeviceCredentialRead.Missing, store().readInstalled())
         assertEquals(original.token, store().readRevocations().credentials.single().token)
+    }
+
+    @Test
+    fun aLockedOlderEntryDoesNotHoldBackTheRevokesThatCanBeRead() = runTest {
+        val older = credential(3)
+        val newer = credential(4)
+        assertTrue(store().queueRevocation(older))
+        val olderEntry = File(folder.root, "hestia-device-revocations.v1").listFiles().orEmpty().single()
+        writeOlderRecord(older, olderEntry)
+        assertTrue(store().queueRevocation(newer))
+
+        for (refusal in listOf(KeyStoreException("Synthetic locked device"), ProviderException("Synthetic locked device"))) {
+            keys.lockedWith = refusal
+            val pending = store().readRevocations()
+            assertEquals(listOf(newer.token), pending.credentials.map { it.token })
+            assertFalse(pending.complete)
+        }
+
+        keys.lockedWith = null
+        val pending = store().readRevocations()
+        assertEquals(setOf(older.token, newer.token), pending.credentials.map { it.token }.toSet())
+        assertTrue(pending.complete)
+        assertEquals(2.toByte(), olderEntry.readBytes()[0])
+    }
+
+    @Test
+    fun olderExpiredSlotsAndRetirementsMoveToo() = runTest {
+        val expired = credential(3)
+        assertTrue(store().expire(expired))
+        val slot = File(folder.root, "hestia-device-expired-slots.v1").listFiles().orEmpty().single()
+        writeOlderRecord(expired.asExpired(), slot)
+        val retired = credential(4)
+        assertTrue(store().journalRetirement(retired))
+        val entry = File(folder.root, "hestia-device-revocations.v1").listFiles().orEmpty().single()
+        writeOlderRecord(retired, entry)
+
+        assertEquals(expired.token, store().readExpiredSlots().single().token)
+        store().settleRetirements()
+        keys.lockedWith = KeyStoreException("Synthetic locked device")
+        assertTrue(store().readExpiredSlots().single().expired)
+        assertEquals(listOf(retired.token), store().readRevocations().credentials.map { it.token })
+    }
+
+    /** Bytes made outside this app, so that a change to how records are written cannot hide one in how old ones are read. */
+    @Test
+    fun aRecordFromAnEarlierVersionIsRead() = runTest {
+        file.writeBytes(Base64.getDecoder().decode(OLDER_RECORD))
+        val restored = found(store().read(origin, actor))
+        assertEquals("future-token/older.v1=", restored.token)
+        assertEquals(tokenId, restored.tokenId)
+        assertEquals(Instant.parse(expiry), restored.expiresAt)
+        assertEquals(2.toByte(), file.readBytes()[0])
     }
 
     private fun found(read: HestiaDeviceCredentialRead) = (read as HestiaDeviceCredentialRead.Found).credential
 
     /** Version 1 differs from the current format in its first byte and in its key. */
-    private suspend fun writeOlderRecord(credential: HestiaDeviceCredential) {
+    private suspend fun writeOlderRecord(credential: HestiaDeviceCredential, destination: File = file) {
         val older = object : HestiaDeviceCredentialKeys {
             override fun current(): SecretKey = keys.older
             override fun getOrCreate(): SecretKey = keys.older
         }
-        assertTrue(HestiaDeviceCredentialStore(folder.root, older).save(credential))
-        file.writeBytes(file.readBytes().also { it[0] = 1 })
+        val directory = folder.newFolder()
+        assertTrue(HestiaDeviceCredentialStore(directory, older).save(credential))
+        destination.writeBytes(File(directory, file.name).readBytes().also { it[0] = 1 })
     }
 
     private fun store(directory: File = folder.root) = HestiaDeviceCredentialStore(directory, keys)
@@ -572,12 +625,12 @@ class HestiaDeviceCredentialStoreTest {
         var key: SecretKey? = null
 
         /** Android refuses the older key, and only that one, while the screen is locked. */
-        var locked = false
+        var lockedWith: Exception? = null
         var creationFailure: Exception? = null
         val older: SecretKey = SecretKeySpec(ByteArray(32) { 9 }, "AES")
 
         override fun unlockedOnly(): SecretKey {
-            if (locked) throw KeyStoreException("Synthetic locked device")
+            lockedWith?.let { throw it }
             return older
         }
 
@@ -592,3 +645,11 @@ class HestiaDeviceCredentialStoreTest {
         }
     }
 }
+
+/** Synthetic format 1 record: version, 12-byte IV, then AES-256-GCM under a key of 32 bytes of 9. */
+private const val OLDER_RECORD =
+    "AQABAgMEBQYHCAkKC5Fz9LBVKEOLvWwO96S3tUfpWqDK+GNIzR4gVY4npI+3P+815ryqLE3DaJOmPfakdC3IDTDkuLsCZzNUyO+Y" +
+    "lgXYSVAeG05EawBniKTSsXPdr8WgeAjy39ONWkSTOAf40nAdFUBKtEgoDk4dbCCotJe66hB6n0SpX6XqhZ10suFU/PZ8G4XzqdL6" +
+    "q43033iydiehPiswAuyQOc63Y3sJ9l7MGAoCaXcbBMObbePcTrx09nr0/Gd/sSaywNvJJcXFCSunMtomLfhe4xcuoTTBbs1VyO3C" +
+    "aeLPCpAncCZuItzrH/n535QrrGd0QfD3so9Gcg1PPW9M5//DGj3O7CGFA2f6bvmMzEfyx0lz+Di90V7vA1jVCh7/d7tjyp3znTSe" +
+    "It3ixvLq/vIeO5qlhyuAUI64Uwt1kYus2vz8csynbAZxKH13trQdldit0EB6XHW+XXU="
