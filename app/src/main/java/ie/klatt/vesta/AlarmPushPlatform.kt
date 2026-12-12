@@ -72,6 +72,14 @@ internal class SharedAlarmPushPreferences(context: Context) : AlarmPushPreferenc
         get() = prefs.getBoolean("enabled", false)
         set(value) = prefs.edit().putBoolean("enabled", value).apply()
 
+    override fun turnOn(): Boolean = prefs.edit().putBoolean("enabled", true).commit()
+
+    override fun turnOff(invalidate: Boolean) {
+        val edit = prefs.edit().putBoolean("enabled", false).remove("fingerprint")
+        if (invalidate) edit.putBoolean("invalidation_pending", true)
+        edit.commit()
+    }
+
     override var account: String?
         get() = prefs.getString("account", null)
         set(value) = prefs.edit().putString("account", value).apply()
@@ -183,7 +191,10 @@ class VestaMessagingService : FirebaseMessagingService() {
         // Checked and shown on the main thread, so an account change there comes wholly before or after.
         onMainLooper {
             // The token still belongs to an account that left this phone, so the alert is not for whoever uses it now.
-            if (SharedAlarmPushPreferences(app).invalidationPending) return@onMainLooper
+            val preferences = SharedAlarmPushPreferences(app)
+            // With alerts off there is nobody to show it to: whoever asked for it left, perhaps while this waited, and
+            // the token deletion may be over already.
+            if (preferences.invalidationPending || !preferences.enabled) return@onMainLooper
             val notification = message.notification
             // hestia sends the text as data from hestia#474 on, and as a notification before it. The kind keeps
             // alerts apart (a fired alarm if hestia names none), so one about Auto mode does not replace one about activity at home.

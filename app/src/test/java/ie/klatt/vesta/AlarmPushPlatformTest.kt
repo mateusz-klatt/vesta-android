@@ -97,6 +97,7 @@ class AlarmPushPlatformTest {
         var received = 0
         val scope = CoroutineScope(Dispatchers.Unconfined)
         val push = (context as AlarmPushHost).alarmPush
+        SharedAlarmPushPreferences(context).enabled = true
         scope.launch { push.received.collect { received++ } }
         service.onMessageReceived(RemoteMessage(extras))
         shadowOf(Looper.getMainLooper()).idle()
@@ -113,6 +114,7 @@ class AlarmPushPlatformTest {
     fun dataOnlyPushesShowHestiasCopyAndOnlyTheSameKindIsReplaced() {
         shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val service = Robolectric.buildService(VestaMessagingService::class.java).create().get()
+        SharedAlarmPushPreferences(context).enabled = true
         val activity = "Alarm: activity at home"
         val idle = "Alarm: Auto mode cannot arm. There is no active presence device."
         for ((kind, body) in listOf("fired" to activity, "auto_idle" to idle, null to activity)) {
@@ -138,6 +140,7 @@ class AlarmPushPlatformTest {
             putString("gcm.n.title", "Hestia")
         })
         val prefs = SharedAlarmPushPreferences(context)
+        prefs.enabled = true
         prefs.invalidationPending = true
         service.onMessageReceived(message)
         shadowOf(Looper.getMainLooper()).idle()
@@ -153,6 +156,7 @@ class AlarmPushPlatformTest {
         shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val service = Robolectric.buildService(VestaMessagingService::class.java).create().get()
         val prefs = SharedAlarmPushPreferences(context)
+        prefs.enabled = true
         prefs.invalidationPending = true
         service.onMessageReceived(RemoteMessage(Bundle().apply {
             putString("gcm.n.e", "1")
@@ -162,6 +166,39 @@ class AlarmPushPlatformTest {
         prefs.invalidationPending = false
         shadowOf(Looper.getMainLooper()).idle()
         assertTrue(shadowOf(notifications).allNotifications.isEmpty())
+    }
+
+    @Test
+    fun turningAlertsOffAlsoRecordsTheTokenDeletion() {
+        val prefs = SharedAlarmPushPreferences(context)
+        assertTrue(prefs.turnOn())
+        prefs.registeredFingerprint = "fingerprint"
+        prefs.turnOff(invalidate = false)
+        assertFalse(prefs.enabled)
+        assertNull(prefs.registeredFingerprint)
+        assertFalse(prefs.invalidationPending)
+        assertTrue(prefs.turnOn())
+        prefs.turnOff(invalidate = true)
+        val next = SharedAlarmPushPreferences(context)
+        assertFalse(next.enabled)
+        assertTrue(next.invalidationPending)
+    }
+
+    /** The token deletion is over, but hestia had already sent this one. */
+    @Test
+    fun anAlertIsNotShownOnceAlertsAreOff() {
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val service = Robolectric.buildService(VestaMessagingService::class.java).create().get()
+        fun receive() {
+            service.onMessageReceived(RemoteMessage(Bundle().apply { putString("title", "Hestia") }))
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+        receive()
+        assertTrue(shadowOf(notifications).allNotifications.isEmpty())
+
+        SharedAlarmPushPreferences(context).enabled = true
+        receive()
+        assertEquals(1, shadowOf(notifications).allNotifications.size)
     }
 
     @Test
