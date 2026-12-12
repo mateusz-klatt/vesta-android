@@ -137,9 +137,13 @@ internal class MemoryAlarmEnrollmentStore : AlarmEnrollmentStore {
     }
 }
 
-/** A clear still owed, kept apart from the record it clears so that it outlives the process. */
+/** What the record could not be told, kept apart from it so that it outlives the process. */
 internal interface AlarmClearGate {
+    /** A clear is still owed. */
     val pending: Boolean
+
+    /** A fence known to be lost that the record still names. */
+    var lostFence: String?
 
     /** @return whether the next process is sure to read [pending]. */
     fun record(pending: Boolean): Boolean
@@ -148,6 +152,7 @@ internal interface AlarmClearGate {
 internal class MemoryAlarmClearGate : AlarmClearGate {
     override var pending = false
         private set
+    override var lostFence: String? = null
 
     override fun record(pending: Boolean): Boolean {
         this.pending = pending
@@ -269,7 +274,7 @@ internal class AlarmPresenceCoordinator(
     private var savingHome = false
     /** The home id the geofence was last registered for in this process; null when none is registered. */
     private var installedHomeId: String? = null
-    private var invalidatedFence: String? = null
+    private var invalidatedFence: String? = clearGate.lostFence
     /** The signed-in account, from the app; null until it is known. */
     private var account: String? = null
     private var refreshScheduled = false
@@ -644,6 +649,8 @@ internal class AlarmPresenceCoordinator(
         if (updateEnrollment { it.copy(lastPlace = null, homeId = UUID.randomUUID().toString(), fenceBoot = bootCount()) }) {
             invalidatedFence = null
         }
+        // A transition that fence queued may reach the next process before anything else does.
+        if (clearGate.lostFence != invalidatedFence) clearGate.lostFence = invalidatedFence
     }
 
     private fun ensureCurrentBoot(): Boolean {
