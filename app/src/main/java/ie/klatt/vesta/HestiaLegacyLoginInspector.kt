@@ -134,7 +134,8 @@ internal class HestiaLegacyLoginInspector(
         } finally {
             plain.fill(0)
         } ?: return@inspectLegacyRecord HestiaLegacyRead.Corrupt
-        HestiaLegacyRead.Found(HestiaLegacyRecordOwner(enrollment.account, enrollment.loginId))
+        val owner = HestiaLegacyRecordOwner(enrollment.account, enrollment.loginId)
+        if (enrollment.reporting) HestiaLegacyRead.Found(owner) else HestiaLegacyRead.Inactive(owner)
     }
 
     private fun openPreferenceSnapshot(file: File): InputStream {
@@ -153,6 +154,16 @@ internal class HestiaLegacyLoginInspector(
     }
 
     private fun inspectPreferences(
+        file: File,
+        booleans: Set<String>,
+        strings: Set<String>,
+    ): HestiaLegacyRead<Map<String, String>> {
+        val first = parsePreferenceSnapshot(file, booleans, strings)
+        // A writer may have opened a new main file before publishing its complete contents.
+        return if (first == HestiaLegacyRead.Corrupt) parsePreferenceSnapshot(file, booleans, strings) else first
+    }
+
+    private fun parsePreferenceSnapshot(
         file: File,
         booleans: Set<String>,
         strings: Set<String>,
