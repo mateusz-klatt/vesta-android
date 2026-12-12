@@ -10,6 +10,7 @@ import java.nio.file.NoSuchFileException
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.nio.file.StandardOpenOption
+import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
@@ -297,7 +298,8 @@ internal class HestiaActiveLoginStore(
 
     private fun stage(state: HestiaActiveLoginState): Boolean = try {
         FileOutputStream(staging).use { output ->
-            output.write(state.encode().toString().toByteArray(Charsets.UTF_8))
+            val record = state.encode().toString().toByteArray(Charsets.UTF_8)
+            output.write(checksum(record) + record)
             output.fd.sync()
         }
         true
@@ -332,15 +334,18 @@ internal class HestiaActiveLoginStore(
     /** Only a record that was read is remembered, as a later attempt at another may succeed. */
     private fun load(): HestiaActiveLoginState? {
         synchronized(admission) { known }?.let { return it }
-        val text = try {
-            Files.readAllBytes(file.toPath()).toString(Charsets.UTF_8)
+        val stored = try {
+            Files.readAllBytes(file.toPath())
         } catch (_: NoSuchFileException) {
             // Fails closed: only a name that definitely does not exist was never recorded.
             return if (lost || !Files.notExists(recorded.toPath())) Unreadable else null
         } catch (_: IOException) {
             return Unreadable
         }
-        val state = decode(text) ?: return Unreadable
+        val record = stored.drop(ChecksumBytes).toByteArray()
+        // A damaged id would otherwise read as another login's, and make the active one look retired.
+        if (!stored.take(ChecksumBytes).toByteArray().contentEquals(checksum(record))) return Unreadable
+        val state = decode(record.toString(Charsets.UTF_8)) ?: return Unreadable
         synchronized(admission) { known = state }
         return state
     }
@@ -402,5 +407,9 @@ internal class HestiaActiveLoginStore(
     private companion object {
         /** A sign-in may still replace it; one that did makes every other that started from it late. */
         val Unreadable = HestiaActiveLoginState(HestiaActiveLogin.Unreadable, revision = "")
+
+        const val ChecksumBytes = 32
+
+        fun checksum(record: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(record)
     }
 }

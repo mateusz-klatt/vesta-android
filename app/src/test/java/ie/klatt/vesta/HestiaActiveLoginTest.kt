@@ -6,9 +6,11 @@ import ie.klatt.vesta.HestiaActiveLoginChange.Superseded
 import ie.klatt.vesta.HestiaLegacyLogin.Session
 import java.io.File
 import java.io.IOException
+import java.security.MessageDigest
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -36,6 +38,10 @@ class HestiaActiveLoginTest {
         signOutPending: Boolean = false,
         tagged: Boolean = false,
     ) = HestiaLegacyLogin(signOutPending, session, records, accounts, tagged)
+
+    /** A record with a checksum that fits, so only [record] itself can be refused. */
+    private fun writeRecord(record: String) =
+        file.writeBytes(MessageDigest.getInstance("SHA-256").digest(record.toByteArray()) + record.toByteArray())
 
     private fun HestiaActiveLoginStore.state() = checkNotNull(read())
     private fun HestiaActiveLoginStore.login() = state().login
@@ -199,10 +205,11 @@ class HestiaActiveLoginTest {
             """{"state":"unverified","login":"l","saved":"d","records":true,"revision":"r"}""",
             """{"state":"unverified","login":"l","records":false,"revision":"r"}""",
         )) {
-            file.writeText(damaged)
+            writeRecord(damaged)
+            val stored = file.readBytes()
             assertEquals(damaged, HestiaActiveLogin.Unreadable, store().login())
             assertEquals(damaged, HestiaActiveLogin.Unreadable, store().migrate(legacy()).login)
-            assertEquals(damaged, file.readText())
+            assertArrayEquals(damaged, stored, file.readBytes())
         }
         val store = store()
         val late = checkNotNull(store.candidate())
@@ -211,13 +218,32 @@ class HestiaActiveLoginTest {
         assertEquals("account-a", (store().login() as HestiaActiveLogin.Owner).account)
     }
 
+    /** An altered id would make the active login look retired, and its device token would be revoked. */
+    @Test
+    fun noDamagedByteIsReadAsAnotherLogin() {
+        val owner = store().migrate(legacy(Session.Saved("account-a"))).login as HestiaActiveLogin.Owner
+        val stored = file.readBytes()
+        for (position in stored.indices) {
+            // Another letter or digit, and a byte that is no text at all.
+            for (flipped in listOf(1, 0x80)) {
+                file.writeBytes(stored.copyOf().also { it[position] = (it[position].toInt() xor flipped).toByte() })
+                assertEquals("byte $position", HestiaActiveLogin.Unreadable, store().login())
+                assertFalse(store().isRetired(owner.id))
+            }
+        }
+        file.writeBytes(stored.copyOf(stored.size - 1))
+        assertEquals(HestiaActiveLogin.Unreadable, store().login())
+        file.writeBytes(stored)
+        assertEquals(owner, store().login())
+    }
+
     @Test
     fun aRecordThatCannotBeReadNowIsReadLater() {
         assertTrue(file.mkdir())
         val store = store()
         assertEquals(HestiaActiveLogin.Unreadable, store.login())
         assertTrue(file.delete())
-        file.writeText("""{"state":"none","revision":"r"}""")
+        writeRecord("""{"state":"none","revision":"r"}""")
         assertEquals(HestiaActiveLogin.None, store.login())
     }
 
