@@ -875,7 +875,8 @@ class HestiaAlarmPresenceTest {
         var onDisk = false
         var resetFails = true
         val gate = object : AlarmClearGate {
-            override var lostFence: String? = null
+            override val lostFence: String? = null
+            override fun recordLostFence(id: String?) = true
             override val pending get() = onDisk
             override fun record(pending: Boolean): Boolean {
                 if (!pending && resetFails) return false
@@ -1008,6 +1009,38 @@ class HestiaAlarmPresenceTest {
         assertTrue(next.coordinator.refreshFromWorker())
         assertEquals(listOf("""{"state":"home"}"""), next.bodies())
         assertNull(gate.lostFence)
+    }
+
+    @Test
+    fun aLostFenceIsNotedBeforeTheRecordChangesAndAgainAfterAFailedWrite() = runTest {
+        val stored = enrolledStore(AlarmPlace.Away)
+        val lost = checkNotNull(stored.read().homeId)
+        val steps = mutableListOf<String>()
+        var gateFails = true
+        val gate = object : AlarmClearGate by MemoryAlarmClearGate() {
+            override fun recordLostFence(id: String?): Boolean {
+                steps += "note $id"
+                return !gateFails
+            }
+        }
+        var refuse = true
+        val store = object : AlarmEnrollmentStore {
+            override fun read() = stored.read()
+            override fun update(block: (AlarmEnrollment) -> AlarmEnrollment): Boolean {
+                if (block(stored.read()).homeId != stored.read().homeId) steps += "record"
+                return !refuse && stored.update(block)
+            }
+        }
+        val harness = harness(store, headless = { credential }, gate = gate)
+        harness.coordinator.onGeofenceLost()
+        assertEquals(listOf("note $lost", "record"), steps.take(2))
+
+        steps.clear()
+        gateFails = false
+        refuse = false
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(listOf("note $lost", "record", "note null"), steps)
+        assertTrue(harness.requests.isEmpty())
     }
 
     @Test

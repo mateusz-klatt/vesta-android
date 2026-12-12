@@ -142,8 +142,11 @@ internal interface AlarmClearGate {
     /** A clear is still owed. */
     val pending: Boolean
 
-    /** A fence known to be lost that the record still names. */
-    var lostFence: String?
+    /** A fence known to be lost, which the record may still name. Home ids are never reused, so an old one is harmless. */
+    val lostFence: String?
+
+    /** @return whether the next process is sure to read [lostFence]. */
+    fun recordLostFence(id: String?): Boolean
 
     /** @return whether the next process is sure to read [pending]. */
     fun record(pending: Boolean): Boolean
@@ -153,6 +156,12 @@ internal class MemoryAlarmClearGate : AlarmClearGate {
     override var pending = false
         private set
     override var lostFence: String? = null
+        private set
+
+    override fun recordLostFence(id: String?): Boolean {
+        lostFence = id
+        return true
+    }
 
     override fun record(pending: Boolean): Boolean {
         this.pending = pending
@@ -646,11 +655,13 @@ internal class AlarmPresenceCoordinator(
         val enrollment = currentEnrollment()
         val id = enrollment.homeId ?: return
         invalidatedFence = id
+        // Noted first, in case the process dies before the record changes: a transition that this fence queued may be
+        // the first thing the next process sees. Every later attempt writes it again, so a failed write is retried.
+        clearGate.recordLostFence(id)
         if (updateEnrollment { it.copy(lastPlace = null, homeId = UUID.randomUUID().toString(), fenceBoot = bootCount()) }) {
             invalidatedFence = null
+            clearGate.recordLostFence(null)
         }
-        // A transition that fence queued may reach the next process before anything else does.
-        if (clearGate.lostFence != invalidatedFence) clearGate.lostFence = invalidatedFence
     }
 
     private fun ensureCurrentBoot(): Boolean {

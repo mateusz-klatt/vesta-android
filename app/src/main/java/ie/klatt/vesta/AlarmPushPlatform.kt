@@ -72,6 +72,8 @@ internal class SharedAlarmPushPreferences(context: Context) : AlarmPushPreferenc
         get() = prefs.getBoolean("enabled", false)
         set(value) = prefs.edit().putBoolean("enabled", value).apply()
 
+    override fun turnOn(): Boolean = prefs.edit().putBoolean("enabled", true).commit()
+
     override var account: String?
         get() = prefs.getString("account", null)
         set(value) = prefs.edit().putString("account", value).apply()

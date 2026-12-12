@@ -31,6 +31,8 @@ internal interface AlarmPushMessaging {
  */
 internal interface AlarmPushPreferences {
     var enabled: Boolean
+    /** Sets [enabled]. @return whether the next process is sure to read it: one that doesn't would drop every alert. */
+    fun turnOn(): Boolean
     /** A one-way key of the (origin, actor) the intent belongs to. */
     var account: String?
     var registeredFingerprint: String?
@@ -44,6 +46,10 @@ internal interface AlarmPushPreferences {
 
 internal class MemoryAlarmPushPreferences(override val installId: String = newAlarmInstallId()) : AlarmPushPreferences {
     override var enabled = false
+    override fun turnOn(): Boolean {
+        enabled = true
+        return true
+    }
     override var account: String? = null
     override var registeredFingerprint: String? = null
     override var invalidationPending = false
@@ -324,7 +330,11 @@ internal class AlarmPushCoordinator(
 
     private fun enable() {
         if (!allowed || session == null) return
-        store.enabled = true
+        if (!store.turnOn()) {
+            store.enabled = false
+            mutableUi.value = mutableUi.value.copy(enabled = false, notice = AlarmPushNotice.Failed)
+            return
+        }
         mutableUi.value = mutableUi.value.copy(enabled = true, notice = null)
         refresh()
     }

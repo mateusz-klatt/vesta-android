@@ -121,7 +121,7 @@ class AlarmPlatformTest {
         assertTrue(SharedAlarmClearGate(app).pending)
         assertTrue(SharedAlarmClearGate(app).record(false))
         assertFalse(SharedAlarmClearGate(app).pending)
-        SharedAlarmClearGate(app).lostFence = "synthetic-fence"
+        assertTrue(SharedAlarmClearGate(app).recordLostFence("synthetic-fence"))
         assertEquals("synthetic-fence", SharedAlarmClearGate(app).lostFence)
     }
 
