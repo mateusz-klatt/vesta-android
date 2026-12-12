@@ -262,7 +262,7 @@ class HestiaConnectionScreenTest {
     }
 
     @Test
-    @Config(qualifiers = "en-w360dp-h320dp")
+    @Config(qualifiers = "en-w360dp-h200dp")
     fun aFailedSignInScrollsItsMessageIntoView() {
         showScreen { request ->
             when (request.path) {

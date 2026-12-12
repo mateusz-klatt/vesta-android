@@ -280,7 +280,7 @@ class HestiaAlarmStoreTest {
         fixture.store.open()
         runCurrent()
         assertEquals(listOf(session), fixture.expired)
-        assertEquals(1, fixture.ui.events.size)
+        assertEquals(2, fixture.ui.events.size)
     }
 
     @Test
@@ -418,6 +418,7 @@ class HestiaAlarmStoreTest {
         val refused = before.copy(
             failure = HestiaAlarmFailure.ModeRefused,
             notAcknowledged = mapOf("e1" to HestiaAlarmFailure.AcknowledgeRefused),
+            unseenRefusals = setOf("e1"),
         )
         assertEquals(refused, fixture.ui)
         assertEquals(2, fixture.denied)
