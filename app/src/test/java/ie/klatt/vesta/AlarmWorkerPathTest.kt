@@ -45,7 +45,7 @@ internal class AlarmHostTestApplication : Application(), AlarmPresenceHost {
         AlarmPresenceCoordinator(
             store = store,
             geofence = object : AlarmGeofenceMonitor {
-                override fun replace(home: AlarmHome, requestId: String, onFailed: () -> Unit) = true
+                override fun replace(home: AlarmHome, requestId: String, onSettled: (registered: Boolean) -> Unit) = true
                 override fun clear() = Unit
             },
             scheduler = WorkAlarmRefreshScheduler(this),

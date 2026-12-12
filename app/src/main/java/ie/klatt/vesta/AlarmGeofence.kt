@@ -34,12 +34,13 @@ internal fun homeGeofenceRequest(home: AlarmHome, requestId: String): Geofencing
 
 internal class PlayAlarmGeofence(private val context: Context) : AlarmGeofenceMonitor {
     @SuppressLint("MissingPermission")
-    override fun replace(home: AlarmHome, requestId: String, onFailed: () -> Unit): Boolean = try {
+    override fun replace(home: AlarmHome, requestId: String, onSettled: (registered: Boolean) -> Unit): Boolean = try {
         val client = LocationServices.getGeofencingClient(context)
         // Drop the earlier home's geofence; a late event from it is also ignored by its request id.
         client.removeGeofences(pendingIntent())
         client.addGeofences(homeGeofenceRequest(home, requestId), pendingIntent())
-            .addOnFailureListener { onFailed() }
+            .addOnSuccessListener { onSettled(true) }
+            .addOnFailureListener { onSettled(false) }
         true
     } catch (_: Exception) {
         // Play services or a missing permission leaves monitoring off. The next reconcile tries again.

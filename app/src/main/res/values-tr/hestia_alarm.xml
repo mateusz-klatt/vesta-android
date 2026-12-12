@@ -14,4 +14,5 @@
     <string name="hestia_alarm_pair_to_report">Bu telefonu eşleyin ki varlık bildirebilsin.</string>
     <string name="hestia_alarm_repair_to_report">Bu telefonun eşlemesini kaldırıp yeniden eşleyin ki varlık bildirebilsin.</string>
     <string name="hestia_alarm_home_unavailable">Geçerli konum kullanılamıyor. Biraz sonra yeniden deneyin.</string>
+    <string name="hestia_alarm_home_unwatched">Vesta evden ne zaman çıktığınızı anlayamıyor. Bu telefonun konum ayarlarında Konum Doğruluğu’nu açın.</string>
 </resources>

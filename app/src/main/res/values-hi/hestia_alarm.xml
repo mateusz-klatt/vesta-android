@@ -14,4 +14,5 @@
     <string name="hestia_alarm_pair_to_report">इस फ़ोन को जोड़ें ताकि यह उपस्थिति बता सके।</string>
     <string name="hestia_alarm_repair_to_report">इस फ़ोन का जोड़ा हटाकर इसे फिर से जोड़ें ताकि यह उपस्थिति बता सके।</string>
     <string name="hestia_alarm_home_unavailable">वर्तमान स्थान उपलब्ध नहीं है। थोड़ी देर बाद फिर कोशिश करें।</string>
+    <string name="hestia_alarm_home_unwatched">Vesta यह नहीं जान सकता कि आप घर से कब निकलते हैं। इस फ़ोन की स्थान सेटिंग में ‘जगह की सटीक जानकारी’ चालू करें।</string>
 </resources>

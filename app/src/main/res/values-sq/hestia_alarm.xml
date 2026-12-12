@@ -14,4 +14,5 @@
     <string name="hestia_alarm_pair_to_report">Çifto këtë telefon që të mund të raportojë praninë.</string>
     <string name="hestia_alarm_repair_to_report">Shkëput çiftimin e këtij telefoni dhe çiftoje përsëri që të mund të raportojë praninë.</string>
     <string name="hestia_alarm_home_unavailable">Vendndodhja aktuale nuk është e disponueshme. Provo përsëri pas një çasti.</string>
+    <string name="hestia_alarm_home_unwatched">Vesta nuk mund të kuptojë kur del nga shtëpia. Aktivizo Saktësinë e vendndodhjes te cilësimet e vendndodhjes të këtij telefoni.</string>
 </resources>

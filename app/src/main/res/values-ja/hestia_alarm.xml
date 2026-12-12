@@ -14,4 +14,5 @@
     <string name="hestia_alarm_pair_to_report">在宅状況を知らせられるよう、この電話をペアリングしてください。</string>
     <string name="hestia_alarm_repair_to_report">この電話のペアリングを解除してから、もう一度ペアリングすると在宅状況を知らせられます。</string>
     <string name="hestia_alarm_home_unavailable">現在地を取得できません。しばらくしてからもう一度お試しください。</string>
+    <string name="hestia_alarm_home_unwatched">Vesta は、家を出たことに気づけません。この電話の位置情報の設定で「位置情報の精度」をオンにしてください。</string>
 </resources>

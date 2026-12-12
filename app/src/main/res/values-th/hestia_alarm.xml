@@ -14,4 +14,5 @@
     <string name="hestia_alarm_pair_to_report">จับคู่นี้เพื่อให้รายงานการอยู่บ้านได้</string>
     <string name="hestia_alarm_repair_to_report">เลิกจับคู่โทรศัพท์นี้แล้วจับคู่ใหม่เพื่อให้รายงานการอยู่บ้านได้</string>
     <string name="hestia_alarm_home_unavailable">ไม่สามารถใช้ตำแหน่งปัจจุบันได้ ลองอีกครั้งในอีกสักครู่</string>
+    <string name="hestia_alarm_home_unwatched">Vesta ไม่สามารถรู้ได้ว่าคุณออกจากบ้านเมื่อใด เปิด “ความแม่นยำของตำแหน่ง” ในการตั้งค่าตำแหน่งของโทรศัพท์นี้</string>
 </resources>

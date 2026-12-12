@@ -14,4 +14,5 @@
     <string name="hestia_alarm_pair_to_report">Liitä tämä puhelin, jotta se voi ilmoittaa läsnäolon.</string>
     <string name="hestia_alarm_repair_to_report">Poista puhelimen liitos ja liitä se uudelleen, jotta se voi ilmoittaa läsnäolon.</string>
     <string name="hestia_alarm_home_unavailable">Nykyinen sijainti ei ole saatavilla. Yritä hetken kuluttua uudelleen.</string>
+    <string name="hestia_alarm_home_unwatched">Vesta ei huomaa, milloin lähdet kotoa. Ota Sijainnin tarkkuus käyttöön tämän puhelimen sijaintiasetuksissa.</string>
 </resources>

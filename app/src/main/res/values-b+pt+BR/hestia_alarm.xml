@@ -14,4 +14,5 @@
     <string name="hestia_alarm_pair_to_report">Pareie este telefone para que ele possa informar a presença.</string>
     <string name="hestia_alarm_repair_to_report">Despareie este telefone e pareie de novo para que ele possa informar a presença.</string>
     <string name="hestia_alarm_home_unavailable">A localização atual não está disponível. Tente de novo em instantes.</string>
+    <string name="hestia_alarm_home_unwatched">O Vesta não consegue perceber quando você sai de casa. Ative a Precisão de local nas configurações de localização deste telefone.</string>
 </resources>

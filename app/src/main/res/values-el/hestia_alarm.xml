@@ -14,4 +14,5 @@
     <string name="hestia_alarm_pair_to_report">Συσχετίστε αυτό το τηλέφωνο για να μπορεί να αναφέρει παρουσία.</string>
     <string name="hestia_alarm_repair_to_report">Αποσυσχετίστε αυτό το τηλέφωνο και συσχετίστε το ξανά για να μπορεί να αναφέρει παρουσία.</string>
     <string name="hestia_alarm_home_unavailable">Η τρέχουσα τοποθεσία δεν είναι διαθέσιμη. Δοκιμάστε ξανά σε λίγο.</string>
+    <string name="hestia_alarm_home_unwatched">Το Vesta δεν μπορεί να καταλάβει πότε φεύγετε από το σπίτι. Ενεργοποιήστε την Ακρίβεια τοποθεσίας στις ρυθμίσεις τοποθεσίας του τηλεφώνου.</string>
 </resources>

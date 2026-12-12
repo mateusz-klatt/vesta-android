@@ -718,7 +718,7 @@ class HestiaAlarmPresenceTest {
         val coordinator = AlarmPresenceCoordinator(
             store = store,
             geofence = object : AlarmGeofenceMonitor {
-                override fun replace(home: AlarmHome, requestId: String, onFailed: () -> Unit) = true
+                override fun replace(home: AlarmHome, requestId: String, onSettled: (registered: Boolean) -> Unit) = true
                 override fun clear() { clears[0]++ }
             },
             scheduler = harness.scheduler,
@@ -808,7 +808,7 @@ class HestiaAlarmPresenceTest {
         assertEquals(store.read().homeId, cold.geofence.requestId)
 
         // A registration that fails in-process waits for the next reconcile instead of rescheduling at once.
-        checkNotNull(cold.geofence.lateFailure).invoke()
+        checkNotNull(cold.geofence.settle).invoke(false)
         assertEquals(1, cold.scheduler.reconciles)
     }
 
@@ -1015,9 +1015,39 @@ class HestiaAlarmPresenceTest {
         assertEquals(2, harness.geofence.replacements)
         harness.coordinator.refreshFromWorker()
         assertEquals(2, harness.geofence.replacements)
-        checkNotNull(harness.geofence.lateFailure).invoke()
+        checkNotNull(harness.geofence.settle).invoke(false)
         harness.coordinator.refreshFromWorker()
         assertEquals(3, harness.geofence.replacements)
+    }
+
+    @Test
+    fun aRefusedGeofenceIsShownUntilOneIsRegistered() = runTest {
+        val harness = harness()
+        harness.arm()
+        assertFalse(harness.coordinator.ui.value.homeUnwatched)
+        val first = checkNotNull(harness.geofence.settle)
+        first(false)
+        assertTrue(harness.coordinator.ui.value.homeSaved)
+        assertTrue(harness.coordinator.ui.value.homeUnwatched)
+
+        // Trying again does not hide it: only an answer does, and only the answer for the current home.
+        harness.coordinator.refreshFromWorker()
+        assertTrue(harness.coordinator.ui.value.homeUnwatched)
+        first(true)
+        assertTrue(harness.coordinator.ui.value.homeUnwatched)
+        checkNotNull(harness.geofence.settle).invoke(true)
+        assertFalse(harness.coordinator.ui.value.homeUnwatched)
+        assertEquals(2, harness.geofence.replacements)
+    }
+
+    @Test
+    fun aGeofenceRefusedAtOnceIsShownOnlyWhileReporting() = runTest {
+        val harness = harness()
+        harness.geofence.refuseNext = true
+        harness.arm()
+        assertTrue(harness.coordinator.ui.value.homeUnwatched)
+        harness.coordinator.onToggle(false, fineGranted = true, backgroundGranted = true)
+        assertFalse(harness.coordinator.ui.value.homeUnwatched)
     }
 
     @Test
@@ -1823,12 +1853,12 @@ class HestiaAlarmPresenceTest {
         var installed: AlarmHome? = null
         var replacements = 0
         var refuseNext = false
-        var lateFailure: (() -> Unit)? = null
+        var settle: ((registered: Boolean) -> Unit)? = null
         var requestId: String? = null
-        override fun replace(home: AlarmHome, requestId: String, onFailed: () -> Unit): Boolean {
+        override fun replace(home: AlarmHome, requestId: String, onSettled: (registered: Boolean) -> Unit): Boolean {
             replacements++
             this.requestId = requestId
-            lateFailure = onFailed
+            settle = onSettled
             if (refuseNext) {
                 refuseNext = false
                 return false

@@ -157,10 +157,10 @@ internal class MemoryAlarmClearGate : AlarmClearGate {
 
 internal interface AlarmGeofenceMonitor {
     /**
-     * @return false when registration failed at once. [onFailed] runs, on the main thread, when it fails
-     * later, so the next reconcile registers again.
+     * @return false when registration failed at once. Otherwise [onSettled] runs later on the main thread. Play
+     * services refuses while Location Accuracy is off, so the next reconcile registers again.
      */
-    fun replace(home: AlarmHome, requestId: String, onFailed: () -> Unit): Boolean
+    fun replace(home: AlarmHome, requestId: String, onSettled: (registered: Boolean) -> Unit): Boolean
     fun clear()
 }
 
@@ -227,6 +227,8 @@ internal data class AlarmPresenceUi(
     val repair: AlarmRepair = AlarmRepair.None,
     val savingHome: Boolean = false,
     val homeFailed: Boolean = false,
+    /** Home is saved, but Play services refused to watch it, so leaving goes unnoticed. */
+    val homeUnwatched: Boolean = false,
 )
 
 /**
@@ -269,6 +271,8 @@ internal class AlarmPresenceCoordinator(
     private var savingHome = false
     /** The home id the geofence was last registered for in this process; null when none is registered. */
     private var installedHomeId: String? = null
+    /** Play services refused the last registration it answered. */
+    private var fenceRefused = false
     private var invalidatedFence: String? = null
     /** The signed-in account, from the app; null until it is known. */
     private var account: String? = null
@@ -1025,10 +1029,14 @@ internal class AlarmPresenceCoordinator(
                 installedHomeId = homeId
                 // A registration that fails here waits for the next reconcile rather than scheduling one, which
                 // would retry at once, and fail again, while Play services or location stays unavailable.
-                val registered = geofence.replace(home, homeId) {
-                    if (installedHomeId == homeId) invalidateFence()
+                val accepted = geofence.replace(home, homeId) { registered ->
+                    if (installedHomeId == homeId) {
+                        onFenceSettled(registered)
+                        publish()
+                    }
                 }
-                if (!registered && installedHomeId == homeId) invalidateFence()
+                // The publish below shows it.
+                if (!accepted && installedHomeId == homeId) onFenceSettled(registered = false)
             }
             if (!refreshScheduled) {
                 scheduler.ensure()
@@ -1050,6 +1058,11 @@ internal class AlarmPresenceCoordinator(
             refreshScheduled = false
         }
         publish(homeFailed = homeFailed && currentEnrollment().home == null)
+    }
+
+    private fun onFenceSettled(registered: Boolean) {
+        fenceRefused = !registered
+        if (!registered) invalidateFence()
     }
 
     private fun monitoring(): Boolean {
@@ -1108,6 +1121,7 @@ internal class AlarmPresenceCoordinator(
             repair = repair,
             savingHome = savingHome,
             homeFailed = homeFailed,
+            homeUnwatched = fenceRefused && monitoring(),
         )
     }
 

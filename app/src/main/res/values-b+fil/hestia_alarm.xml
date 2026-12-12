@@ -14,4 +14,5 @@
     <string name="hestia_alarm_pair_to_report">Ipares ang teleponong ito para makapag-ulat ito ng presence.</string>
     <string name="hestia_alarm_repair_to_report">I-unpair ang teleponong ito at ipares muli para makapag-ulat ito ng presence.</string>
     <string name="hestia_alarm_home_unavailable">Hindi available ang kasalukuyang lokasyon. Subukan ulit mamaya.</string>
+    <string name="hestia_alarm_home_unwatched">Hindi mapapansin ng Vesta kapag umalis ka ng bahay. I-on ang Katumpakan ng Lokasyon sa mga setting ng lokasyon ng teleponong ito.</string>
 </resources>

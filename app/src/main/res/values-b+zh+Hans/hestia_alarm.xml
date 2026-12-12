@@ -14,4 +14,5 @@
     <string name="hestia_alarm_pair_to_report">配对这台手机，以便它报告在家情况。</string>
     <string name="hestia_alarm_repair_to_report">取消这台手机的配对并重新配对，以便它报告在家情况。</string>
     <string name="hestia_alarm_home_unavailable">当前无法取得位置。请稍后再试。</string>
+    <string name="hestia_alarm_home_unwatched">Vesta 无法判断你何时离开家。请在这台手机的位置设置中开启“位置信息精确度”。</string>
 </resources>
