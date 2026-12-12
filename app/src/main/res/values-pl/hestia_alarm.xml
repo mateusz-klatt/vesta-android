@@ -14,4 +14,6 @@
     <string name="hestia_alarm_pair_to_report">Sparuj ten telefon, aby mógł zgłaszać, czy jesteś w domu.</string>
     <string name="hestia_alarm_repair_to_report">Rozparuj ten telefon i sparuj go ponownie, aby mógł zgłaszać, czy jesteś w domu.</string>
     <string name="hestia_alarm_home_unavailable">Bieżąca lokalizacja jest niedostępna. Spróbuj za chwilę.</string>
+    <string name="hestia_alarm_home_unwatched">Vesta nie rozpozna, kiedy wychodzisz z domu.</string>
+    <string name="hestia_alarm_accuracy_off">Włącz „Dokładność lokalizacji” w ustawieniach lokalizacji tego telefonu.</string>
 </resources>

@@ -15,6 +15,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.Status
+import com.google.android.gms.location.GeofenceStatusCodes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -165,6 +168,15 @@ class AlarmPlatformTest {
         val worker = TestListenableWorkerBuilder<AlarmPresenceRefreshWorker>(app).build()
         assertEquals(ListenableWorker.Result.success(), runBlocking { worker.doWork() })
         assertEquals(AlarmEnrollment(), AlarmHomeVault.open(app).read())
+    }
+
+    @Test
+    fun onlyAnUnavailableGeofenceServiceMeansLocationAccuracyIsOff() {
+        fun result(code: Int, located: Boolean = true) = alarmFenceResult(ApiException(Status(code)), located)
+        assertEquals(AlarmFenceResult.AccuracyOff, result(GeofenceStatusCodes.GEOFENCE_NOT_AVAILABLE))
+        assertEquals(AlarmFenceResult.LocationOff, result(GeofenceStatusCodes.GEOFENCE_NOT_AVAILABLE, located = false))
+        assertEquals(AlarmFenceResult.Failed, result(GeofenceStatusCodes.GEOFENCE_TOO_MANY_GEOFENCES))
+        assertEquals(AlarmFenceResult.Failed, alarmFenceResult(SecurityException("synthetic"), true))
     }
 
     @Test

@@ -14,4 +14,6 @@
     <string name="hestia_alarm_pair_to_report">שייכו את הטלפון הזה כדי שיוכל לדווח על נוכחות.</string>
     <string name="hestia_alarm_repair_to_report">בטלו את השיוך ושייכו את הטלפון שוב כדי שיוכל לדווח על נוכחות.</string>
     <string name="hestia_alarm_home_unavailable">המיקום הנוכחי אינו זמין. נסו שוב בעוד רגע.</string>
+    <string name="hestia_alarm_home_unwatched">Vesta לא יכולה לזהות מתי יוצאים מהבית.</string>
+    <string name="hestia_alarm_accuracy_off">יש להפעיל את ”דיוק המיקום“ בהגדרות המיקום של הטלפון הזה.</string>
 </resources>

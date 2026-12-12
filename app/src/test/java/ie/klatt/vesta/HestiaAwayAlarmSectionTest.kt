@@ -2,6 +2,7 @@ package ie.klatt.vesta
 
 import android.Manifest
 import android.app.Application
+import android.provider.Settings
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
@@ -98,6 +99,27 @@ class HestiaAwayAlarmSectionTest {
             // The device token, which may still serve the budget, is left alone.
             assertEquals(0, rotations)
         }
+    }
+
+    @Test
+    fun aHomeThatPlayServicesDoesNotWatchOpensThePhonesLocationSettings() {
+        grantLocation()
+        val coordinator = coordinator(home, AlarmFenceResult.AccuracyOff)
+        show(coordinator)
+        compose.runOnIdle {
+            coordinator.onAccess(
+                allowed = true,
+                credential = AlarmReporterCredential(checkNotNull(HestiaOrigin.parse("https://hestia.example")), "hdt1.synthetic"),
+                paired = true,
+            )
+            coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+            coordinator.setHomeHere()
+        }
+        compose.onNodeWithText("Vesta can’t notice when you leave home.").assertIsDisplayed()
+        compose.onNodeWithText("Turn on Location Accuracy", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Location settings").performClick()
+        val opened = shadowOf(ApplicationProvider.getApplicationContext<Application>()).nextStartedActivity
+        assertEquals(Settings.ACTION_LOCATION_SOURCE_SETTINGS, opened.action)
     }
 
     @Test
@@ -237,10 +259,14 @@ class HestiaAwayAlarmSectionTest {
         Manifest.permission.ACCESS_BACKGROUND_LOCATION,
     )
 
-    private fun coordinator(home: AlarmHome? = null): AlarmPresenceCoordinator = AlarmPresenceCoordinator(
+    private fun coordinator(home: AlarmHome? = null, fence: AlarmFenceResult = AlarmFenceResult.Registered): AlarmPresenceCoordinator = AlarmPresenceCoordinator(
         store = MemoryAlarmEnrollmentStore(),
         geofence = object : AlarmGeofenceMonitor {
-            override fun replace(home: AlarmHome, requestId: String, onFailed: () -> Unit) = true
+            override fun replace(home: AlarmHome, requestId: String, onSettled: (AlarmFenceResult) -> Unit): Boolean {
+                onSettled(fence)
+                return true
+            }
+
             override fun clear() = Unit
         },
         scheduler = object : AlarmRefreshScheduler {

@@ -718,7 +718,7 @@ class HestiaAlarmPresenceTest {
         val coordinator = AlarmPresenceCoordinator(
             store = store,
             geofence = object : AlarmGeofenceMonitor {
-                override fun replace(home: AlarmHome, requestId: String, onFailed: () -> Unit) = true
+                override fun replace(home: AlarmHome, requestId: String, onSettled: (AlarmFenceResult) -> Unit) = true
                 override fun clear() { clears[0]++ }
             },
             scheduler = harness.scheduler,
@@ -808,7 +808,7 @@ class HestiaAlarmPresenceTest {
         assertEquals(store.read().homeId, cold.geofence.requestId)
 
         // A registration that fails in-process waits for the next reconcile instead of rescheduling at once.
-        checkNotNull(cold.geofence.lateFailure).invoke()
+        checkNotNull(cold.geofence.settle).invoke(AlarmFenceResult.Failed)
         assertEquals(1, cold.scheduler.reconciles)
     }
 
@@ -928,6 +928,18 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
+    fun aLostFenceThatCannotBeRenewedIsShownBeforeItsReconcileRuns() = runTest {
+        val store = RefusingStore(enrolledStore())
+        val harness = harness(store)
+        harness.coordinator.onAccess(true, credential, paired = true, account = account)
+        checkNotNull(harness.geofence.settle).invoke(AlarmFenceResult.Registered)
+        assertFalse(harness.coordinator.ui.value.homeUnwatched)
+        store.refuse = true
+        harness.coordinator.onGeofenceLost()
+        assertTrue(harness.coordinator.ui.value.homeUnwatched)
+    }
+
+    @Test
     fun aLostFenceWithoutAnEnrollmentSchedulesNothingAndItsReconcileRegistersNothing() = runTest {
         val noIntent = enrolledStore().apply { update { it.copy(reporting = false) } }
         val harness = harness(noIntent, headless = { credential })
@@ -1015,9 +1027,91 @@ class HestiaAlarmPresenceTest {
         assertEquals(2, harness.geofence.replacements)
         harness.coordinator.refreshFromWorker()
         assertEquals(2, harness.geofence.replacements)
-        checkNotNull(harness.geofence.lateFailure).invoke()
+        checkNotNull(harness.geofence.settle).invoke(AlarmFenceResult.Failed)
         harness.coordinator.refreshFromWorker()
         assertEquals(3, harness.geofence.replacements)
+    }
+
+    @Test
+    fun aRefusedGeofenceIsShownUntilOneIsRegistered() = runTest {
+        val harness = harness()
+        harness.arm()
+        assertFalse(harness.coordinator.ui.value.homeUnwatched)
+        val first = checkNotNull(harness.geofence.settle)
+        first(AlarmFenceResult.AccuracyOff)
+        assertTrue(harness.coordinator.ui.value.homeSaved)
+        assertTrue(harness.coordinator.ui.value.homeUnwatched)
+        assertTrue(harness.coordinator.ui.value.accuracyOff)
+
+        // Back from the phone's settings it registers again, once. That alone does not hide the warning: only
+        // the answer to this registration does.
+        harness.coordinator.refreshPermissions(fineGranted = true, backgroundGranted = true)
+        harness.coordinator.refreshPermissions(fineGranted = true, backgroundGranted = true)
+        assertEquals(2, harness.geofence.replacements)
+        first(AlarmFenceResult.Registered)
+        assertTrue(harness.coordinator.ui.value.homeUnwatched)
+        val second = checkNotNull(harness.geofence.settle)
+        second(AlarmFenceResult.Registered)
+        assertFalse(harness.coordinator.ui.value.homeUnwatched)
+        assertFalse(harness.coordinator.ui.value.accuracyOff)
+
+        // Another home: a late answer for the old one changes nothing.
+        harness.coordinator.setHomeHere()
+        advanceUntilIdle()
+        assertEquals(3, harness.geofence.replacements)
+        second(AlarmFenceResult.AccuracyOff)
+        assertFalse(harness.coordinator.ui.value.homeUnwatched)
+        harness.coordinator.refreshPermissions(fineGranted = true, backgroundGranted = true)
+        assertEquals(3, harness.geofence.replacements)
+    }
+
+    @Test
+    fun aReturnFromSettingsDuringARegistrationTriesOnceMoreIfItFails() = runTest {
+        val harness = harness()
+        harness.arm()
+        checkNotNull(harness.geofence.settle).invoke(AlarmFenceResult.AccuracyOff)
+        harness.coordinator.refreshFromWorker()
+        assertEquals(2, harness.geofence.replacements)
+        // Location Accuracy is turned on while the worker's registration, refused a moment ago, has not answered yet.
+        harness.coordinator.refreshPermissions(fineGranted = true, backgroundGranted = true)
+        assertEquals(2, harness.geofence.replacements)
+        checkNotNull(harness.geofence.settle).invoke(AlarmFenceResult.AccuracyOff)
+        assertEquals(3, harness.geofence.replacements)
+        // Only once: this one was asked for after the return.
+        checkNotNull(harness.geofence.settle).invoke(AlarmFenceResult.AccuracyOff)
+        assertEquals(3, harness.geofence.replacements)
+        assertTrue(harness.coordinator.ui.value.homeUnwatched)
+    }
+
+    @Test
+    fun theWarningStaysWhileAnotherHomeCannotBeSaved() = runTest {
+        val store = RefusingStore(enrolledStore())
+        val harness = harness(store)
+        harness.coordinator.onAccess(true, credential, paired = true, account = account)
+        checkNotNull(harness.geofence.settle).invoke(AlarmFenceResult.LocationOff)
+        assertTrue(harness.coordinator.ui.value.homeUnwatched)
+        assertFalse(harness.coordinator.ui.value.accuracyOff)
+        assertTrue(harness.coordinator.ui.value.locationSettings)
+        store.refuse = true
+        harness.coordinator.setHomeHere()
+        advanceUntilIdle()
+        assertTrue(harness.coordinator.ui.value.homeUnwatched)
+    }
+
+    @Test
+    fun aGeofenceRefusedAtOnceIsShownOnlyForItsEnrollment() = runTest {
+        val harness = harness()
+        harness.geofence.refuseNext = true
+        harness.arm()
+        assertTrue(harness.coordinator.ui.value.homeUnwatched)
+        assertFalse("The reason is not known", harness.coordinator.ui.value.accuracyOff)
+        harness.coordinator.onToggle(false, fineGranted = true, backgroundGranted = true)
+        assertFalse(harness.coordinator.ui.value.homeUnwatched)
+        harness.coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+        harness.coordinator.setHomeHere()
+        advanceUntilIdle()
+        assertEquals(home, harness.geofence.installed)
+        assertFalse(harness.coordinator.ui.value.homeUnwatched)
     }
 
     @Test
@@ -1560,6 +1654,7 @@ class HestiaAlarmPresenceTest {
         store.refuse = true
         harness.coordinator.onTransition(AlarmPlace.Home, listOf("synthetic-home"))
         assertEquals(0, harness.scheduler.cancelled)
+        assertTrue(harness.coordinator.ui.value.homeUnwatched)
 
         // Storage recovers; the periodic work, not the app, registers a new fence.
         store.refuse = false
@@ -1568,6 +1663,10 @@ class HestiaAlarmPresenceTest {
         assertTrue(renewed != "synthetic-home")
         assertEquals(renewed, harness.geofence.requestId)
         assertEquals(1, harness.requests.size)
+        // Play services has yet to answer.
+        assertTrue(harness.coordinator.ui.value.homeUnwatched)
+        checkNotNull(harness.geofence.settle).invoke(AlarmFenceResult.Registered)
+        assertFalse(harness.coordinator.ui.value.homeUnwatched)
         harness.coordinator.onTransition(AlarmPlace.Home, listOf(renewed))
         assertTrue(harness.coordinator.refreshFromWorker())
         assertEquals(listOf("""{"state":"away"}""", """{"state":"home"}"""), harness.bodies())
@@ -1823,12 +1922,12 @@ class HestiaAlarmPresenceTest {
         var installed: AlarmHome? = null
         var replacements = 0
         var refuseNext = false
-        var lateFailure: (() -> Unit)? = null
+        var settle: ((AlarmFenceResult) -> Unit)? = null
         var requestId: String? = null
-        override fun replace(home: AlarmHome, requestId: String, onFailed: () -> Unit): Boolean {
+        override fun replace(home: AlarmHome, requestId: String, onSettled: (AlarmFenceResult) -> Unit): Boolean {
             replacements++
             this.requestId = requestId
-            lateFailure = onFailed
+            settle = onSettled
             if (refuseNext) {
                 refuseNext = false
                 return false

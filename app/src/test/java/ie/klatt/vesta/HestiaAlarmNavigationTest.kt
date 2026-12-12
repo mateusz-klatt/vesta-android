@@ -585,7 +585,7 @@ class HestiaAlarmNavigationTest {
     private fun presenceCoordinator(store: AlarmEnrollmentStore = MemoryAlarmEnrollmentStore()) = AlarmPresenceCoordinator(
         store = store,
         geofence = object : AlarmGeofenceMonitor {
-            override fun replace(home: AlarmHome, requestId: String, onFailed: () -> Unit) = true.also { fences++ }
+            override fun replace(home: AlarmHome, requestId: String, onSettled: (AlarmFenceResult) -> Unit) = true.also { fences++ }
             override fun clear() {
                 fenceClears++
             }
