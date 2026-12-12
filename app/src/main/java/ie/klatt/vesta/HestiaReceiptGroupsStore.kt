@@ -183,7 +183,10 @@ internal class HestiaReceiptGroupsStore(
             } catch (failure: HestiaReceiptInboxFailure) {
                 if (endsReview(opened, failure)) return@launch
                 // Hestia no longer takes this cursor, so only the first page can be read.
-                if (failure.kind == HestiaReceiptInboxFailureKind.CursorExpired) return@launch loadList(null)
+                if (failure.kind == HestiaReceiptInboxFailureKind.CursorExpired) {
+                    updateList { it.copy(nextCursor = null) }
+                    return@launch loadList(null)
+                }
                 val reason = listFailure(failure.kind)
                 if (reason in Denials) return@launch denyList(reason)
                 updateList {

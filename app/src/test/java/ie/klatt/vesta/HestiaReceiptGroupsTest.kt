@@ -21,10 +21,14 @@ import ie.klatt.vesta.ReceiptReviewFixtures.scope
 import java.math.BigDecimal
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -429,6 +433,68 @@ class HestiaReceiptGroupsTest {
     }
 
     @Test
+    fun aFailedCursorRestartKeepsTheReceiptsAndRetriesFromTheFirstPage() = runTest {
+        val harness = Harness(this)
+        harness.routes.pages = mutableListOf(
+            page(grouped(), next = "old"),
+            ExpiredCursor,
+            HestiaResponse(503),
+            page(grouped(SecondId), next = "new"),
+            page(grouped(EvidenceId)),
+        )
+        harness.openReceipt()
+        harness.openList()
+        val groups = requireNotNull(harness.store.groups)
+        groups.loadMore()
+        runCurrent()
+        assertEquals(HestiaReceiptGroupListStatus.Unavailable, harness.list?.status)
+        assertEquals(listOf(FirstId), harness.list?.receipts?.map { it.id })
+        assertNull(harness.list?.nextCursor)
+        groups.loadMore()
+        runCurrent()
+        assertEquals(listOf(null, "old", null), harness.routes.listCursors())
+
+        groups.refreshList()
+        runCurrent()
+        assertEquals(HestiaReceiptGroupListStatus.Loaded, harness.list?.status)
+        assertEquals(listOf(SecondId), harness.list?.receipts?.map { it.id })
+        groups.loadMore()
+        runCurrent()
+        assertEquals(listOf(SecondId, EvidenceId), harness.list?.receipts?.map { it.id })
+        assertNull(harness.list?.nextCursor)
+        assertEquals(listOf(null, "old", null, null, "new"), harness.routes.listCursors())
+    }
+
+    @Test
+    fun aLatePageCannotRestoreTheCursorAfterARefresh() = runTest {
+        val routes = Routes().apply {
+            pages = mutableListOf(
+                page(grouped(), next = "old"),
+                page(grouped(EvidenceId), next = "old"),
+                page(grouped(SecondId), next = "new"),
+            )
+        }
+        val transport = HestiaTransport { request -> withContext(NonCancellable) { routes.execute(request) } }
+        val harness = Harness(this, routes, transport)
+        harness.openReceipt()
+        harness.openList()
+        val groups = requireNotNull(harness.store.groups)
+        val gate = CompletableDeferred<Unit>()
+        routes.gate = gate
+        groups.loadMore()
+        runCurrent()
+        routes.gate = null
+        groups.refreshList()
+        runCurrent()
+        gate.complete(Unit)
+        runCurrent()
+
+        assertEquals(listOf(SecondId), harness.list?.receipts?.map { it.id })
+        assertEquals("new", harness.list?.nextCursor)
+        assertEquals(listOf(null, "old", null), routes.listCursors())
+    }
+
+    @Test
     fun disabledReceiptsSaySoWithoutClosingTheReview() = runTest {
         val disabled = HestiaResponse(404, """{"ok":false,"error":"budget_receipts_disabled"}""")
         val harness = Harness(this)
@@ -470,12 +536,20 @@ class HestiaReceiptGroupsTest {
 
     private val ExpiredCursor = HestiaResponse(400, """{"ok":false,"error":"budget_receipt_invalid_request"}""")
 
-    private class Harness(private val test: TestScope, val routes: Routes = Routes()) {
+    private fun Routes.listCursors() = groupRequests.filter { it.path == ListPath }.map {
+        json(requireNotNull(it.body)).jsonObject["cursor"]?.jsonPrimitive?.content
+    }
+
+    private class Harness(
+        private val test: TestScope,
+        val routes: Routes = Routes(),
+        transport: HestiaTransport = routes,
+    ) {
         var denials = 0
         var available = true
         var generation = 1L
         var budget = true
-        private val inbox = HestiaReceiptInboxApi(routes)
+        private val inbox = HestiaReceiptInboxApi(transport)
         val store = HestiaReceiptInboxStore(
             test.backgroundScope,
             inbox,
