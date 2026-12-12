@@ -607,6 +607,22 @@ class HestiaAlarmStoreTest {
         runCurrent()
         assertEquals(listOf("e0"), fixture.ids())
         assertNull(fixture.ui.nextCursor)
+
+        fixture.store.refreshLive()
+        runCurrent()
+        assertNull("A live refresh does not bring it back", fixture.ui.nextCursor)
+
+        fixture.eventPages = { page(null) }
+        fixture.store.refreshLive()
+        runCurrent()
+        assertEquals(emptyList<String>(), fixture.ids())
+        fixture.eventPages = { page("again", "e0") }
+        fixture.store.refreshLive()
+        runCurrent()
+        assertNull("Nor does one after an empty list", fixture.ui.nextCursor)
+        fixture.store.refresh()
+        runCurrent()
+        assertEquals("A pull starts over", "again", fixture.ui.nextCursor)
     }
 
     @Test
