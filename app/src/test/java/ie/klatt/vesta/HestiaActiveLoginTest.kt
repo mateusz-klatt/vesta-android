@@ -93,6 +93,33 @@ class HestiaActiveLoginTest {
     }
 
     @Test
+    fun aSupersededSessionFileResolvesAfterUnlocking() {
+        val held = store().migrate(legacy(Session.Locked("digest-s"), setOf("account-a")))
+        val unverified = held.login as HestiaActiveLogin.Unverified
+        assertEquals(HestiaLegacyProof.SavedLogin("digest-s"), unverified.proof)
+
+        // Another superseded file does not satisfy the locked proof.
+        assertEquals(Superseded, store().resolveLegacy(held, legacy(Session.Superseded("digest-other"), setOf("account-a"))))
+        assertEquals(held, store().state())
+
+        // If records are still locked when the session unlocks, the proof advances to Records and resolves later.
+        val stillLockedRecords = legacy(Session.Superseded("digest-s"), accounts = null, records = true)
+        assertEquals(Stored, store().resolveLegacy(held, stillLockedRecords))
+        val waitingForRecords = store().state()
+        assertEquals(HestiaActiveLogin.Unverified(unverified.id, HestiaLegacyProof.Records), waitingForRecords.login)
+
+        val unlocked = legacy(Session.Superseded("digest-s"), setOf("account-a"))
+        assertEquals(Stored, store().resolveLegacy(waitingForRecords, unlocked))
+        assertEquals(HestiaActiveLogin.Owner(unverified.id, "account-a", adoptsLegacy = true), store().login())
+
+        // Without live records, a superseded session resolves as signed out.
+        folder.root.listFiles().orEmpty().forEach { it.delete() }
+        val heldEmpty = store().migrate(legacy(Session.Locked("digest-s")))
+        assertEquals(Stored, store().resolveLegacy(heldEmpty, legacy(Session.Superseded("digest-s"))))
+        assertEquals(HestiaActiveLogin.None, store().login())
+    }
+
+    @Test
     fun afterA401TheRecordsCarryOnForTheOneAccountTheyName() {
         val owner = store().migrate(legacy(accounts = setOf("account-a"))).login
         assertTrue(owner.owns(loginId = null, account = "account-a"))

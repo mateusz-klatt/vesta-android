@@ -123,7 +123,7 @@ internal class HestiaInstallationSessionStore(
                     alarmAccountKey(stored.session.origin, stored.session.user), digest, stored.session.loginId,
                 ) to stored.session
                 is StoredRecord.Invalid ->
-                    (if (stored.read == HestiaInstallationSessionRead.Missing) HestiaLegacyLogin.Session.Missing
+                    (if (stored.read == HestiaInstallationSessionRead.Missing) HestiaLegacyLogin.Session.Superseded(digest)
                     else HestiaLegacyLogin.Session.Corrupt(digest)) to null
                 null -> HestiaLegacyLogin.Session.Locked(digest) to null
             }

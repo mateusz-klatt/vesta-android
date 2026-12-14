@@ -96,6 +96,8 @@ internal data class HestiaLegacyLogin(
     sealed interface Session {
         /** There is none, for example as a 401 removed it. The rest then carries on for its account. */
         data object Missing : Session
+        /** A superseded save whose file could not be unlinked; ignored like [Missing], with its [digest] to match a locked read. */
+        data class Superseded(val digest: String) : Session
         data class Corrupt(val digest: String) : Session
         data object Unavailable : Session
         /** The envelope is readable, but the session cannot be opened yet. */
@@ -193,10 +195,13 @@ internal class HestiaActiveLoginStore(
         val unverified = expected.login as? HestiaActiveLogin.Unverified ?: return HestiaActiveLoginChange.Superseded
         if (legacy.tagged || legacy.signOutUnresolved) return HestiaActiveLoginChange.Superseded
         val matches = when (val proof = unverified.proof) {
-            HestiaLegacyProof.Records -> legacy.session == HestiaLegacyLogin.Session.Missing
+            HestiaLegacyProof.Records ->
+                legacy.session == HestiaLegacyLogin.Session.Missing ||
+                    legacy.session is HestiaLegacyLogin.Session.Superseded
             is HestiaLegacyProof.SavedLogin -> proof.digest == when (val session = legacy.session) {
                 is HestiaLegacyLogin.Session.Saved -> session.digest
                 is HestiaLegacyLogin.Session.Corrupt -> session.digest
+                is HestiaLegacyLogin.Session.Superseded -> session.digest
                 else -> null
             }
             HestiaLegacyProof.Nothing -> false

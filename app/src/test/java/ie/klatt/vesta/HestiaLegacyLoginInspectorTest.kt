@@ -283,6 +283,42 @@ class HestiaLegacyLoginInspectorTest {
     }
 
     @Test
+    fun aSupersededSessionFileLockedAtFirstStartResolvesAfterUnlocking() = runTest {
+        writeInstall(old = true)
+        val marker = File(noBackup, "hestia-installation-session.v1.superseded/fixture-write")
+        assertTrue(checkNotNull(marker.parentFile).mkdirs())
+        marker.writeBytes(ByteArray(0))
+        val digest = digest(sessionFile.readBytes()).toHexDigest()
+
+        locked = true
+        val active = HestiaActiveLoginStore(noBackup)
+        val held = active.migrate(inspectUnchanged().login)
+        val unverified = held.login as HestiaActiveLogin.Unverified
+        assertEquals(HestiaLegacyProof.SavedLogin(digest), unverified.proof)
+
+        locked = false
+        val unlocked = inspectUnchanged()
+        assertEquals(HestiaLegacyLogin.Session.Superseded(digest), unlocked.login.session)
+        val direct = HestiaActiveLoginStore(folder.newFolder()) { unverified.id }.migrate(unlocked.login).login
+        assertEquals(HestiaActiveLogin.Owner(unverified.id, account, adoptsLegacy = true), direct)
+        assertEquals(HestiaActiveLoginChange.Stored, active.resolveLegacy(held, unlocked.login))
+        assertEquals(direct, active.read()?.login)
+
+        listOf(homeFile, alertsFile, deviceFile).forEach { assertTrue(it.delete()) }
+        val emptyDir = folder.newFolder()
+        locked = true
+        val emptyStore = HestiaActiveLoginStore(emptyDir)
+        val heldEmpty = emptyStore.migrate(inspectUnchanged().login)
+        assertEquals(HestiaLegacyProof.SavedLogin(digest), (heldEmpty.login as HestiaActiveLogin.Unverified).proof)
+
+        locked = false
+        val unlockedEmpty = inspectUnchanged()
+        assertEquals(HestiaLegacyLogin.Session.Superseded(digest), unlockedEmpty.login.session)
+        assertEquals(HestiaActiveLoginChange.Stored, emptyStore.resolveLegacy(heldEmpty, unlockedEmpty.login))
+        assertEquals(HestiaActiveLogin.None, emptyStore.read()?.login)
+    }
+
+    @Test
     fun homePairingStateSurvivingSignOutIsInactiveButKeepsItsTag() = runTest {
         val pairingState = """"reporting":false,"replaced":"fixture-previous-token","enroll_unsettled":true,"unpairing":true"""
         homeFile.writeBytes(seal("{$pairingState}", homeKey))
@@ -391,6 +427,7 @@ class HestiaLegacyLoginInspectorTest {
         // Columns are no marker, one-byte sign-out, matching target, and another target. Null uses the alarm records.
         val rows = listOf(
             HestiaLegacyLogin.Session.Missing to listOf(null, none, none, none),
+            HestiaLegacyLogin.Session.Superseded("fixture-superseded-digest") to listOf(null, none, none, none),
             HestiaLegacyLogin.Session.Saved(account, "fixture-session-digest") to listOf(ownerA, none, none, ownerA.copy(adoptsLegacy = false)),
             HestiaLegacyLogin.Session.Locked("fixture-session-digest") to listOf(waitingForSession, none, unreadable, unreadable),
             HestiaLegacyLogin.Session.Corrupt("fixture-corrupt-digest") to listOf(nothing, none, none, none),
@@ -400,6 +437,7 @@ class HestiaLegacyLoginInspectorTest {
             val lockedSession = when (session) {
                 is HestiaLegacyLogin.Session.Saved -> HestiaLegacyLogin.Session.Locked(checkNotNull(session.digest))
                 is HestiaLegacyLogin.Session.Corrupt -> HestiaLegacyLogin.Session.Locked(session.digest)
+                is HestiaLegacyLogin.Session.Superseded -> HestiaLegacyLogin.Session.Locked(session.digest)
                 else -> session
             }
             fun marker(target: String?, matches: Boolean?) =
