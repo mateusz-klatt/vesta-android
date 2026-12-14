@@ -223,6 +223,49 @@ class HestiaActiveLoginTest {
     }
 
     @Test
+    fun aLostRecordWhoseTaggedEvidenceWasLockedBecomesUnreadableAfterUnlocking() {
+        val store = store()
+        val held = store.migrate(legacy(Session.Locked("digest-a"), setOf("account-a")))
+        assertTrue(held.login is HestiaActiveLogin.Unverified)
+
+        // A tagged session written by a newer candidate does not match the locked proof.
+        assertEquals(Superseded, store.resolveLegacy(held, legacy(Session.Saved("account-c", "digest-c"), tagged = true)))
+        assertEquals(held, store.state())
+
+        // Without [recorded] in place, removing the active record fails closed rather than losing the proof.
+        assertTrue(recorded.delete())
+        assertTrue(recorded.mkdir())
+        assertEquals(Failed, store.resolveLegacy(held, legacy(Session.Saved("account-a", "digest-a"), tagged = true)))
+        assertEquals(held, store.state())
+        assertTrue(recorded.delete())
+
+        assertEquals(Stored, store.resolveLegacy(held, legacy(Session.Saved("account-a", "digest-a"), tagged = true)))
+        assertEquals(HestiaActiveLogin.Unreadable, store.login())
+        assertEquals(HestiaActiveLogin.Unreadable, store().login())
+        assertFalse(store.isRetired("prior-login"))
+        assertFalse(store().isRetired("prior-login"))
+        assertEquals(Superseded, store.resolveLegacy(held, legacy(Session.Saved("account-a", "digest-a"), tagged = true)))
+        assertEquals(Stored, store.signIn("account-a"))
+        assertFalse(store().login().owns(loginId = null, account = "account-a"))
+
+        // Same when no session exists and only a locked alarm record carried a tag.
+        folder.root.listFiles().orEmpty().forEach { it.delete() }
+        val recordsStore = store()
+        val heldRecords = recordsStore.migrate(legacy(accounts = null, records = true))
+        assertEquals(HestiaLegacyProof.Records, (heldRecords.login as HestiaActiveLogin.Unverified).proof)
+        assertEquals(
+            Superseded,
+            recordsStore.resolveLegacy(heldRecords, legacy(Session.Saved("account-c", "digest-c"), tagged = true)),
+        )
+        assertEquals(heldRecords, recordsStore.state())
+
+        assertEquals(Stored, recordsStore.resolveLegacy(heldRecords, legacy(accounts = setOf("account-a"), tagged = true)))
+        assertEquals(HestiaActiveLogin.Unreadable, recordsStore.login())
+        assertEquals(HestiaActiveLogin.Unreadable, store().login())
+        assertFalse(recordsStore.isRetired("prior-login"))
+    }
+
+    @Test
     fun aDamagedRecordIsNotTakenForSignedOut() {
         for (damaged in listOf(
             "", "[]", "{}", """{"state":"none"}""", """{"state":"later","revision":"r"}""",

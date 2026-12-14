@@ -193,7 +193,6 @@ internal class HestiaActiveLoginStore(
     /** Resolves a pending proof with a fresh inspection of the legacy records. */
     fun resolveLegacy(expected: HestiaActiveLoginState, legacy: HestiaLegacyLogin): HestiaActiveLoginChange {
         val unverified = expected.login as? HestiaActiveLogin.Unverified ?: return HestiaActiveLoginChange.Superseded
-        if (legacy.tagged || legacy.signOutUnresolved) return HestiaActiveLoginChange.Superseded
         val matches = when (val proof = unverified.proof) {
             HestiaLegacyProof.Records ->
                 legacy.session == HestiaLegacyLogin.Session.Missing ||
@@ -202,11 +201,14 @@ internal class HestiaActiveLoginStore(
                 is HestiaLegacyLogin.Session.Saved -> session.digest
                 is HestiaLegacyLogin.Session.Corrupt -> session.digest
                 is HestiaLegacyLogin.Session.Superseded -> session.digest
+                is HestiaLegacyLogin.Session.Locked -> session.digest.takeIf { legacy.tagged }
                 else -> null
             }
             HestiaLegacyProof.Nothing -> false
         }
         if (!matches) return HestiaActiveLoginChange.Superseded
+        if (legacy.tagged) return markLost(expected)
+        if (legacy.signOutUnresolved) return HestiaActiveLoginChange.Superseded
         val next = legacy.owner(unverified.id)
         return if (next == unverified) HestiaActiveLoginChange.Superseded else replace(expected, next)
     }
@@ -285,6 +287,23 @@ internal class HestiaActiveLoginStore(
      */
     fun <T : Any> whileActive(login: HestiaActiveLogin.Owner, action: () -> T): T? = synchronized(admission) {
         if ((known?.login as? HestiaActiveLogin.Owner)?.id == login.id) action() else null
+    }
+
+    private fun markLost(expected: HestiaActiveLoginState): HestiaActiveLoginChange = storage.withLock {
+        if (load()?.revision != expected.revision) return HestiaActiveLoginChange.Superseded
+        // Leave [recorded] in place before removing [file], so a crash never turns a loss back into an update.
+        if (!note()) return HestiaActiveLoginChange.Failed
+        try {
+            Files.deleteIfExists(file.toPath())
+        } catch (_: IOException) {
+            return HestiaActiveLoginChange.Failed
+        }
+        synchronized(admission) { known = null }
+        lost = true
+        settled = false
+        // Best effort: [recorded] is already flushed, and [file] is unlinked.
+        note()
+        HestiaActiveLoginChange.Stored
     }
 
     private fun replace(

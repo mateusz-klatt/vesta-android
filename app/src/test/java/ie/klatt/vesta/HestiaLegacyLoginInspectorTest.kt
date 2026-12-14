@@ -319,6 +319,42 @@ class HestiaLegacyLoginInspectorTest {
     }
 
     @Test
+    fun aLostActiveLoginWithOnlyALockedTaggedRecordBecomesUnreadableAfterUnlocking() = runTest {
+        sessionFile.writeBytes(sessionBytes(actor, tag = loginId))
+        locked = true
+        val active = HestiaActiveLoginStore(noBackup)
+        val held = active.migrate(inspectUnchanged().login)
+        assertTrue(held.login is HestiaActiveLogin.Unverified)
+
+        locked = false
+        val unlocked = inspectUnchanged()
+        assertTrue(unlocked.login.tagged)
+        assertEquals(HestiaActiveLoginChange.Stored, active.resolveLegacy(held, unlocked.login))
+        assertEquals(HestiaActiveLogin.Unreadable, active.read()?.login)
+        assertEquals(HestiaActiveLogin.Unreadable, HestiaActiveLoginStore(noBackup).read()?.login)
+        assertFalse(active.isRetired(loginId))
+
+        assertTrue(sessionFile.delete())
+        homeFile.writeBytes(seal(
+            """{"reporting":true,"latitude":47.5,"longitude":19.0,"home_id":"fixture-home","account":"$account","fence_boot":4${tagField(loginId)}}""",
+            homeKey,
+        ))
+        val secondDir = folder.newFolder()
+        locked = true
+        val homeActive = HestiaActiveLoginStore(secondDir)
+        val heldHome = homeActive.migrate(inspectUnchanged().login)
+        assertEquals(HestiaLegacyProof.Records, (heldHome.login as HestiaActiveLogin.Unverified).proof)
+
+        locked = false
+        val unlockedHome = inspectUnchanged()
+        assertTrue(unlockedHome.login.tagged)
+        assertEquals(HestiaActiveLoginChange.Stored, homeActive.resolveLegacy(heldHome, unlockedHome.login))
+        assertEquals(HestiaActiveLogin.Unreadable, homeActive.read()?.login)
+        assertEquals(HestiaActiveLogin.Unreadable, HestiaActiveLoginStore(secondDir).read()?.login)
+        assertFalse(homeActive.isRetired(loginId))
+    }
+
+    @Test
     fun homePairingStateSurvivingSignOutIsInactiveButKeepsItsTag() = runTest {
         val pairingState = """"reporting":false,"replaced":"fixture-previous-token","enroll_unsettled":true,"unpairing":true"""
         homeFile.writeBytes(seal("{$pairingState}", homeKey))
