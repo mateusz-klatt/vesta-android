@@ -122,9 +122,8 @@ internal class HestiaInstallationSessionStore(
                 is StoredRecord.Valid -> HestiaLegacyLogin.Session.Saved(
                     alarmAccountKey(stored.session.origin, stored.session.user), digest, stored.session.loginId,
                 ) to stored.session
-                is StoredRecord.Invalid ->
-                    (if (stored.read == HestiaInstallationSessionRead.Missing) HestiaLegacyLogin.Session.Superseded(digest)
-                    else HestiaLegacyLogin.Session.Corrupt(digest)) to null
+                is StoredRecord.Superseded -> HestiaLegacyLogin.Session.Superseded(digest, stored.loginId) to null
+                is StoredRecord.Invalid -> HestiaLegacyLogin.Session.Corrupt(digest) to null
                 null -> HestiaLegacyLogin.Session.Locked(digest) to null
             }
         }
@@ -287,6 +286,7 @@ internal class HestiaInstallationSessionStore(
                 } else {
                     HestiaInstallationSessionRemoval.DifferentSession
                 }
+                is StoredRecord.Superseded -> HestiaInstallationSessionRemoval.Missing
                 is StoredRecord.Invalid -> if (stored.read == HestiaInstallationSessionRead.Missing) {
                     HestiaInstallationSessionRemoval.Missing
                 } else {
@@ -695,11 +695,13 @@ internal class HestiaInstallationSessionStore(
 
     private sealed interface StoredRecord {
         data class Valid(val session: HestiaSession, val writeId: String?) : StoredRecord
+        data class Superseded(val loginId: String?) : StoredRecord
         data class Invalid(val read: HestiaInstallationSessionRead) : StoredRecord
     }
 
     private fun readRecord(): HestiaInstallationSessionRead = when (val stored = readStoredRecord()) {
         is StoredRecord.Valid -> HestiaInstallationSessionRead.Found(stored.session)
+        is StoredRecord.Superseded -> HestiaInstallationSessionRead.Missing
         is StoredRecord.Invalid -> stored.read
     }
 
@@ -733,7 +735,7 @@ internal class HestiaInstallationSessionStore(
         val stored = decodeRecord(plain) ?: return corrupt
         // A superseded sign-in whose record could not be removed is never restored.
         return if (stored.writeId?.let(::isSuperseded) == true) {
-            StoredRecord.Invalid(HestiaInstallationSessionRead.Missing)
+            StoredRecord.Superseded(stored.session.loginId)
         } else {
             stored
         }

@@ -319,6 +319,38 @@ class HestiaLegacyLoginInspectorTest {
     }
 
     @Test
+    fun aTaggedSupersededSessionMarksTheActiveLoginLostInsteadOfAdoptingUntaggedAlerts() = runTest {
+        sessionFile.writeBytes(sessionBytes(actor, tag = loginId))
+        val marker = File(noBackup, "hestia-installation-session.v1.superseded/fixture-write")
+        assertTrue(checkNotNull(marker.parentFile).mkdirs())
+        marker.writeBytes(ByteArray(0))
+        alertsFile.writeText(alertsXml(account, null))
+        val digest = digest(sessionFile.readBytes()).toHexDigest()
+
+        assertEquals(HestiaInstallationSessionRead.Missing, sessions.read())
+
+        val directRead = inspectUnchanged()
+        assertEquals(HestiaLegacyLogin.Session.Superseded(digest, loginId), directRead.login.session)
+        assertTrue(directRead.login.tagged)
+        val directStore = HestiaActiveLoginStore(folder.newFolder())
+        assertEquals(HestiaActiveLogin.Unreadable, directStore.migrate(directRead.login).login)
+        assertFalse(directStore.isRetired(loginId))
+
+        locked = true
+        val active = HestiaActiveLoginStore(noBackup)
+        val held = active.migrate(inspectUnchanged().login)
+        assertEquals(HestiaLegacyProof.SavedLogin(digest), (held.login as HestiaActiveLogin.Unverified).proof)
+
+        locked = false
+        val unlocked = inspectUnchanged()
+        assertTrue(unlocked.login.tagged)
+        assertEquals(HestiaActiveLoginChange.Stored, active.resolveLegacy(held, unlocked.login))
+        assertEquals(HestiaActiveLogin.Unreadable, active.read()?.login)
+        assertEquals(HestiaActiveLogin.Unreadable, HestiaActiveLoginStore(noBackup).read()?.login)
+        assertFalse(active.isRetired(loginId))
+    }
+
+    @Test
     fun aLostActiveLoginWithOnlyALockedTaggedRecordBecomesUnreadableAfterUnlocking() = runTest {
         sessionFile.writeBytes(sessionBytes(actor, tag = loginId))
         locked = true

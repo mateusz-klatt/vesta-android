@@ -72,6 +72,7 @@ internal data class HestiaLegacyLoginInspection(
             val live = records.mapNotNull { (it as? HestiaLegacyRead.Found)?.value }
             val accounts = live.mapNotNull { it.account }.toSet()
             val tagged = (session as? HestiaLegacyLogin.Session.Saved)?.loginId != null ||
+                (session as? HestiaLegacyLogin.Session.Superseded)?.loginId != null ||
                 live.any { it.loginId != null } ||
                 records.any { (it as? HestiaLegacyRead.Inactive)?.owner?.loginId != null }
             return HestiaLegacyLogin(

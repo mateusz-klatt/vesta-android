@@ -97,7 +97,7 @@ internal data class HestiaLegacyLogin(
         /** There is none, for example as a 401 removed it. The rest then carries on for its account. */
         data object Missing : Session
         /** A superseded save whose file could not be unlinked; ignored like [Missing], with its [digest] to match a locked read. */
-        data class Superseded(val digest: String) : Session
+        data class Superseded(val digest: String, val loginId: String? = null) : Session
         data class Corrupt(val digest: String) : Session
         data object Unavailable : Session
         /** The envelope is readable, but the session cannot be opened yet. */
