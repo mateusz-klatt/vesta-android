@@ -2117,6 +2117,62 @@ class HestiaAlarmPresenceTest {
         assertFalse(harness(refusing).coordinator.onUnpairing())
     }
 
+    @Test
+    fun clearingHomeKeepsLoginIdOnlyWhilePairingStateSurvives() = runTest {
+        val file = File(folder.root, "home")
+        var encryptFails = false
+        val vault = AlarmHomeVault(file, File(folder.root, "home.tmp"), object : AlarmHomeCipher {
+            override fun encrypt(plain: ByteArray): ByteArray {
+                if (encryptFails) error("keystore unavailable")
+                return plain.map { (it.toInt() xor 0x5a).toByte() }.toByteArray()
+            }
+
+            override fun decrypt(sealed: ByteArray): ByteArray =
+                sealed.map { (it.toInt() xor 0x5a).toByte() }.toByteArray()
+        })
+        val loginId = "94d0a31f-20e7-4a0f-bcd2-5076e30600a1"
+        val base = AlarmEnrollment(reporting = true, home = home, homeId = "synthetic-home", account = account, loginId = loginId)
+
+        // When unpairing survives a clear, the login id stays until the unpair is abandoned.
+        assertTrue(vault.update { base.copy(unpairing = true) })
+        val unpairingHarness = harness(vault)
+        unpairingHarness.coordinator.clearEnrollment()
+        assertTrue(file.exists())
+        assertEquals(AlarmEnrollment(unpairing = true, loginId = loginId), vault.read())
+        encryptFails = true
+        unpairingHarness.coordinator.onUnpairAbandoned()
+        assertFalse(file.exists())
+        assertEquals(AlarmEnrollment(), vault.read())
+
+        // Replaced-token and unsettled-enrollment markers also keep the login id until unpair clears them.
+        for (surviving in listOf(
+            AlarmEnrollment(replacedToken = "synthetic-replaced", loginId = loginId),
+            AlarmEnrollment(enrollUnsettled = true, loginId = loginId),
+        )) {
+            encryptFails = false
+            assertTrue(vault.update {
+                base.copy(replacedToken = surviving.replacedToken, enrollUnsettled = surviving.enrollUnsettled)
+            })
+            val pairingHarness = harness(vault)
+            pairingHarness.coordinator.clearEnrollment()
+            assertTrue(file.exists())
+            assertEquals(surviving, vault.read())
+            encryptFails = true
+            pairingHarness.coordinator.onUnpaired()
+            assertFalse(file.exists())
+            assertEquals(AlarmEnrollment(), vault.read())
+        }
+
+        // Without pairing state, a clear drops the login id and deletes the file without needing the cipher.
+        encryptFails = false
+        assertTrue(vault.update { base })
+        assertTrue(file.exists())
+        encryptFails = true
+        harness(vault).coordinator.clearEnrollment()
+        assertFalse(file.exists())
+        assertEquals(AlarmEnrollment(), vault.read())
+    }
+
     private fun TestScope.harness(
         store: AlarmEnrollmentStore = MemoryAlarmEnrollmentStore(),
         headless: suspend () -> AlarmReporterCredential? = { null },

@@ -342,10 +342,14 @@ internal class AlarmPresenceCoordinator(
      */
     private fun pairingPart(stored: AlarmEnrollment) = AlarmEnrollment().withPairing(stored)
 
+    private fun AlarmEnrollment.hasPairingState(): Boolean =
+        replacedToken != null || enrollUnsettled || unpairing
+
     private fun AlarmEnrollment.withPairing(from: AlarmEnrollment) = copy(
         replacedToken = from.replacedToken,
         enrollUnsettled = from.enrollUnsettled,
         unpairing = from.unpairing,
+        loginId = loginId ?: from.loginId?.takeIf { from.hasPairingState() },
     )
 
     /**
@@ -355,7 +359,9 @@ internal class AlarmPresenceCoordinator(
     private fun updateEnrollment(pairing: Boolean = false, block: (AlarmEnrollment) -> AlarmEnrollment): Boolean {
         val committed = store.update { stored ->
             val next = block(if (clearPending) pairingPart(stored) else stored)
-            if (pairing) next else next.withPairing(stored)
+            val updated = if (pairing) next else next.withPairing(stored)
+            // A bare login id with no remaining state must not prevent a clean clear from deleting the file.
+            if (updated.copy(loginId = null) == AlarmEnrollment()) AlarmEnrollment() else updated
         }
         // While the next process might still find the clear owed, and so discard this update, it does not count as saved.
         if (committed && clearPending) clearPending = !clearGate.record(false)
