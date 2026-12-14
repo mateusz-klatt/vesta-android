@@ -92,6 +92,7 @@ internal data class HestiaLegacyLogin(
     val tagged: Boolean,
     val adoptsLegacy: Boolean = true,
     val signOutUnresolved: Boolean = false,
+    val recordsUnavailable: Boolean = accounts == null,
 ) {
     sealed interface Session {
         /** There is none, for example as a 401 removed it. The rest then carries on for its account. */
@@ -167,7 +168,9 @@ internal class HestiaActiveLoginStore(
             note()
             return Unreadable
         }
-        if (legacy.signOutUnresolved || !legacy.signOutPending && legacy.session == HestiaLegacyLogin.Session.Unavailable) {
+        val unresolvedSession = legacy.session == HestiaLegacyLogin.Session.Unavailable ||
+            legacy.recordsUnavailable && legacy.session is HestiaLegacyLogin.Session.Saved && legacy.session.digest == null
+        if (legacy.signOutUnresolved || unresolvedSession) {
             return Unreadable
         }
         val first = HestiaActiveLoginState(legacy.owner(newId()), newId())
@@ -177,11 +180,18 @@ internal class HestiaActiveLoginStore(
     }
 
     private fun HestiaLegacyLogin.owner(id: String): HestiaActiveLogin = when {
+        session is HestiaLegacyLogin.Session.Locked ->
+            HestiaActiveLogin.Unverified(id, HestiaLegacyProof.SavedLogin(session.digest))
+        recordsUnavailable -> when (session) {
+            is HestiaLegacyLogin.Session.Saved ->
+                HestiaActiveLogin.Unverified(id, HestiaLegacyProof.SavedLogin(requireNotNull(session.digest)))
+            is HestiaLegacyLogin.Session.Corrupt ->
+                HestiaActiveLogin.Unverified(id, HestiaLegacyProof.SavedLogin(session.digest))
+            else -> HestiaActiveLogin.Unverified(id, HestiaLegacyProof.Records)
+        }
         signOutPending -> HestiaActiveLogin.None
         session is HestiaLegacyLogin.Session.Saved ->
             HestiaActiveLogin.Owner(id, session.account, adoptsLegacy)
-        session is HestiaLegacyLogin.Session.Locked ->
-            HestiaActiveLogin.Unverified(id, HestiaLegacyProof.SavedLogin(session.digest))
         session is HestiaLegacyLogin.Session.Corrupt ->
             HestiaActiveLogin.Unverified(id, HestiaLegacyProof.Nothing)
         !records -> HestiaActiveLogin.None

@@ -89,6 +89,7 @@ internal data class HestiaLegacyLoginInspection(
                 adoptsLegacy = !targeted,
                 signOutUnresolved = marker == HestiaLegacyRead.Unavailable || targeted && matches == null &&
                     (session is HestiaLegacyLogin.Session.Locked || session == HestiaLegacyLogin.Session.Unavailable),
+                recordsUnavailable = HestiaLegacyRead.Unavailable in records,
             )
         }
 }

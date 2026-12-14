@@ -51,14 +51,23 @@ class HestiaLegacyLoginInspectorTest {
     private val homeKey = fixtureKey(2)
     private val deviceKey = fixtureKey(3)
     private val oldDeviceKey = fixtureKey(4)
-    private var locked = false
+    private var sessionLocked = false
+    private var homeLocked = false
+    private var deviceLocked = false
+    private var locked: Boolean
+        get() = sessionLocked && homeLocked && deviceLocked
+        set(value) {
+            sessionLocked = value
+            homeLocked = value
+            deviceLocked = value
+        }
     @Volatile private var inspecting = false
     private var sessionKeyRead: () -> Unit = {}
     private val sessions by lazy {
         HestiaInstallationSessionStore(noBackup, object : HestiaInstallationSessionKeys {
             override fun current(): SecretKey {
                 sessionKeyRead()
-                if (locked) throw UserNotAuthenticatedException()
+                if (sessionLocked) throw UserNotAuthenticatedException()
                 return sessionKey
             }
 
@@ -77,14 +86,14 @@ class HestiaLegacyLoginInspectorTest {
                 return deviceKey
             }
             override fun unlockedOnly(): SecretKey {
-                if (locked) throw UserNotAuthenticatedException()
+                if (deviceLocked) throw UserNotAuthenticatedException()
                 return oldDeviceKey
             }
         })
     }
     private val inspector by lazy {
         HestiaLegacyLoginInspector(sessions, devices, homeFile, {
-            if (locked) throw UserNotAuthenticatedException()
+            if (homeLocked) throw UserNotAuthenticatedException()
             homeKey
         }, alertsFile)
     }
@@ -387,6 +396,80 @@ class HestiaLegacyLoginInspectorTest {
     }
 
     @Test
+    fun independentlyUnlockingSessionAndHomeKeysStillDetectsLostActiveLogin() = runTest {
+        sessionFile.writeBytes(sessionBytes(actor, tag = null))
+        homeFile.writeBytes(seal(
+            """{"reporting":true,"latitude":47.5,"longitude":19.0,"home_id":"fixture-home","account":"$account","fence_boot":4${tagField(loginId)}}""",
+            homeKey,
+        ))
+        val digest = digest(sessionFile.readBytes()).toHexDigest()
+
+        // Both locked -> session unlocks (untagged) while Home stays locked -> Home unlocks (tagged) -> Unreadable.
+        sessionLocked = true
+        homeLocked = true
+        val active = HestiaActiveLoginStore(noBackup)
+        val held = active.migrate(inspectUnchanged().login)
+        assertEquals(HestiaLegacyProof.SavedLogin(digest), (held.login as HestiaActiveLogin.Unverified).proof)
+
+        sessionLocked = false
+        val partial = inspectUnchanged()
+        assertEquals(HestiaLegacyLogin.Session.Saved(account, digest), partial.login.session)
+        assertEquals(HestiaLegacyRead.Unavailable, partial.home)
+        assertEquals(HestiaActiveLoginChange.Superseded, active.resolveLegacy(held, partial.login))
+        assertEquals(held, active.read())
+
+        homeLocked = false
+        val unlocked = inspectUnchanged()
+        assertTrue(unlocked.login.tagged)
+        assertEquals(HestiaActiveLoginChange.Stored, active.resolveLegacy(held, unlocked.login))
+        assertEquals(HestiaActiveLogin.Unreadable, active.read()?.login)
+        assertEquals(HestiaActiveLogin.Unreadable, HestiaActiveLoginStore(noBackup).read()?.login)
+        assertFalse(active.isRetired(loginId))
+
+        // First start with session already unlocked and Home locked also defers until Home unlocks.
+        sessionLocked = false
+        homeLocked = true
+        val partialDir = folder.newFolder()
+        val partialActive = HestiaActiveLoginStore(partialDir)
+        val partialHeld = partialActive.migrate(inspectUnchanged().login)
+        assertEquals(HestiaLegacyProof.SavedLogin(digest), (partialHeld.login as HestiaActiveLogin.Unverified).proof)
+
+        homeLocked = false
+        assertEquals(HestiaActiveLoginChange.Stored, partialActive.resolveLegacy(partialHeld, inspectUnchanged().login))
+        assertEquals(HestiaActiveLogin.Unreadable, partialActive.read()?.login)
+
+        // Reverse order: Home unlocks (tagged) while session stays locked -> marks lost at once.
+        sessionLocked = true
+        homeLocked = true
+        val reverseDir = folder.newFolder()
+        val reverseActive = HestiaActiveLoginStore(reverseDir)
+        val reverseHeld = reverseActive.migrate(inspectUnchanged().login)
+        homeLocked = false
+        assertEquals(HestiaActiveLoginChange.Stored, reverseActive.resolveLegacy(reverseHeld, inspectUnchanged().login))
+        assertEquals(HestiaActiveLogin.Unreadable, reverseActive.read()?.login)
+
+        // When Home is untagged, unlocking session then Home resolves to Owner(adoptsLegacy = true).
+        homeFile.writeBytes(seal(
+            """{"reporting":true,"latitude":47.5,"longitude":19.0,"home_id":"fixture-home","account":"$account","fence_boot":4}""",
+            homeKey,
+        ))
+        sessionLocked = true
+        homeLocked = true
+        val untaggedDir = folder.newFolder()
+        val untaggedActive = HestiaActiveLoginStore(untaggedDir)
+        val untaggedHeld = untaggedActive.migrate(inspectUnchanged().login)
+        val expectedId = (untaggedHeld.login as HestiaActiveLogin.Unverified).id
+
+        sessionLocked = false
+        assertEquals(HestiaActiveLoginChange.Superseded, untaggedActive.resolveLegacy(untaggedHeld, inspectUnchanged().login))
+        assertEquals(untaggedHeld, untaggedActive.read())
+
+        homeLocked = false
+        assertEquals(HestiaActiveLoginChange.Stored, untaggedActive.resolveLegacy(untaggedHeld, inspectUnchanged().login))
+        assertEquals(HestiaActiveLogin.Owner(expectedId, account, adoptsLegacy = true), untaggedActive.read()?.login)
+    }
+
+    @Test
     fun homePairingStateSurvivingSignOutIsInactiveButKeepsItsTag() = runTest {
         val pairingState = """"reporting":false,"replaced":"fixture-previous-token","enroll_unsettled":true,"unpairing":true"""
         homeFile.writeBytes(seal("{$pairingState}", homeKey))
@@ -503,7 +586,7 @@ class HestiaLegacyLoginInspectorTest {
             HestiaLegacyLogin.Session.Missing to listOf(null, none, none, none),
             HestiaLegacyLogin.Session.Superseded("fixture-superseded-digest") to listOf(null, none, none, none),
             HestiaLegacyLogin.Session.Saved(account, "fixture-session-digest") to listOf(ownerA, none, none, ownerA.copy(adoptsLegacy = false)),
-            HestiaLegacyLogin.Session.Locked("fixture-session-digest") to listOf(waitingForSession, none, unreadable, unreadable),
+            HestiaLegacyLogin.Session.Locked("fixture-session-digest") to listOf(waitingForSession, waitingForSession, unreadable, unreadable),
             HestiaLegacyLogin.Session.Corrupt("fixture-corrupt-digest") to listOf(nothing, none, none, none),
         )
         for ((session, outcomes) in rows) {
@@ -524,9 +607,17 @@ class HestiaLegacyLoginInspectorTest {
                 } ?: signOut
                 for (home in records) for (alerts in records) for (device in records) {
                     val alarmRecords = listOf(home, alerts, device)
-                    val expected = fixedOutcome ?: when {
+                    val expected = when {
+                        fixedOutcome == unreadable -> unreadable
+                        session is HestiaLegacyLogin.Session.Locked -> waitingForSession
+                        lockedRecord in alarmRecords -> when (session) {
+                            is HestiaLegacyLogin.Session.Saved -> waitingForSession
+                            is HestiaLegacyLogin.Session.Corrupt ->
+                                HestiaActiveLogin.Unverified(id, HestiaLegacyProof.SavedLogin(session.digest))
+                            else -> waitingForRecords
+                        }
+                        fixedOutcome != null -> fixedOutcome
                         corrupt in alarmRecords || liveA in alarmRecords && liveB in alarmRecords -> nothing
-                        lockedRecord in alarmRecords -> waitingForRecords
                         liveA in alarmRecords -> ownerA
                         liveB in alarmRecords -> ownerB
                         unnamed in alarmRecords -> nothing

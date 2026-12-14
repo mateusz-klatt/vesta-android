@@ -266,6 +266,48 @@ class HestiaActiveLoginTest {
     }
 
     @Test
+    fun partialUnlockDefersOwnershipUntilUnavailableRecordsCanBeInspected() {
+        val store = store()
+        val held = store.migrate(legacy(Session.Locked("digest-a"), accounts = null, records = true))
+        val unverified = held.login as HestiaActiveLogin.Unverified
+        assertEquals(HestiaLegacyProof.SavedLogin("digest-a"), unverified.proof)
+
+        // Session unlocks untagged while another record is still unavailable: stay Unverified.
+        val partial = legacy(Session.Saved("account-a", "digest-a"), accounts = null, records = true)
+        assertEquals(Superseded, store.resolveLegacy(held, partial))
+        assertEquals(held, store.state())
+
+        // Once the unavailable record unlocks with a tag, mark lost instead of adopting.
+        assertEquals(Stored, store.resolveLegacy(held, legacy(Session.Saved("account-a", "digest-a"), setOf("account-a"), tagged = true)))
+        assertEquals(HestiaActiveLogin.Unreadable, store.login())
+        assertEquals(HestiaActiveLogin.Unreadable, store().login())
+
+        // Same when first start already has the session unlocked and a record unavailable, then untagged record unlocks.
+        folder.root.listFiles().orEmpty().forEach { it.delete() }
+        val directPartial = store()
+        val heldPartial = directPartial.migrate(partial)
+        val partialId = (heldPartial.login as HestiaActiveLogin.Unverified).id
+        assertEquals(HestiaLegacyProof.SavedLogin("digest-a"), (heldPartial.login as HestiaActiveLogin.Unverified).proof)
+        assertEquals(Stored, directPartial.resolveLegacy(heldPartial, legacy(Session.Saved("account-a", "digest-a"), setOf("account-a"))))
+        assertEquals(HestiaActiveLogin.Owner(partialId, "account-a", adoptsLegacy = true), directPartial.login())
+
+        // A corrupt session or pending sign-out also defers while records or session remain unavailable.
+        folder.root.listFiles().orEmpty().forEach { it.delete() }
+        val corruptStore = store()
+        val heldCorrupt = corruptStore.migrate(legacy(Session.Corrupt("digest-c"), accounts = null, records = true))
+        assertEquals(HestiaLegacyProof.SavedLogin("digest-c"), (heldCorrupt.login as HestiaActiveLogin.Unverified).proof)
+        assertEquals(Stored, corruptStore.resolveLegacy(heldCorrupt, legacy(Session.Corrupt("digest-c"), setOf("account-a"), tagged = true)))
+        assertEquals(HestiaActiveLogin.Unreadable, corruptStore.login())
+
+        folder.root.listFiles().orEmpty().forEach { it.delete() }
+        val signOutStore = store()
+        val heldSignOut = signOutStore.migrate(legacy(Session.Locked("digest-s"), accounts = null, records = true, signOutPending = true))
+        assertEquals(HestiaLegacyProof.SavedLogin("digest-s"), (heldSignOut.login as HestiaActiveLogin.Unverified).proof)
+        assertEquals(Stored, signOutStore.resolveLegacy(heldSignOut, legacy(Session.Saved("account-a", "digest-s"), setOf("account-a"), signOutPending = true, tagged = true)))
+        assertEquals(HestiaActiveLogin.Unreadable, signOutStore.login())
+    }
+
+    @Test
     fun aDamagedRecordIsNotTakenForSignedOut() {
         for (damaged in listOf(
             "", "[]", "{}", """{"state":"none"}""", """{"state":"later","revision":"r"}""",
