@@ -529,7 +529,7 @@ internal open class HestiaDeviceCredentialStore(
         }
         val unlockedOnly = envelope[0] == UnlockedOnlyFormatVersion
         val key = (if (unlockedOnly) keys.unlockedOnly() else keys.current())
-            ?: return if (reseal) HestiaDeviceCredentialRead.Unavailable else HestiaDeviceCredentialRead.Corrupt
+            ?: return HestiaDeviceCredentialRead.Unavailable
         val cipher = newCipher().apply {
             init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TagBytes * 8, envelope, 1, IvBytes))
             updateAAD(AssociatedData)

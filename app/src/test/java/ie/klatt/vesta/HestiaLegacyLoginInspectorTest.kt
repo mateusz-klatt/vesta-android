@@ -384,6 +384,35 @@ class HestiaLegacyLoginInspectorTest {
     }
 
     @Test
+    fun missingDeviceKeyDuringInspectionIsUnavailableAndNotClean() = runTest {
+        val missingKeyDevices = HestiaDeviceCredentialStore(noBackup, object : HestiaDeviceCredentialKeys {
+            override fun current(): SecretKey? = null
+            override fun getOrCreate(): SecretKey = error("Inspection must not create a device key")
+            override fun unlockedOnly(): SecretKey? = null
+        })
+        val missingKeyInspector = HestiaLegacyLoginInspector(sessions, missingKeyDevices, homeFile, { homeKey }, alertsFile)
+
+        for (old in listOf(true, false)) {
+            writeInstall(old = old)
+            val withSession = missingKeyInspector.inspect()
+            assertEquals(HestiaLegacyRead.Unavailable, withSession.device)
+            assertNull(withSession.login.accounts)
+            val sessionStore = HestiaActiveLoginStore(folder.newFolder())
+            val owner = sessionStore.migrate(withSession.login).login as HestiaActiveLogin.Owner
+            assertEquals(account, owner.account)
+            assertFalse(owner.adoptsLegacy)
+            assertTrue(sessionStore.isRetired(loginId = null, account = account))
+
+            assertTrue(sessionFile.delete())
+            val withoutSession = missingKeyInspector.inspect()
+            assertEquals(HestiaLegacyRead.Unavailable, withoutSession.device)
+            val noSessionStore = HestiaActiveLoginStore(folder.newFolder())
+            assertEquals(HestiaActiveLogin.None, noSessionStore.migrate(withoutSession.login).login)
+            assertTrue(noSessionStore.isRetired(loginId = null, account = account))
+        }
+    }
+
+    @Test
     fun aPreferenceRenameBetweenOpensStillFindsTheBackup() = runTest {
         alertsFile.writeText(alertsXml(account, null))
         val backup = File(alertsFile.path + ".bak")

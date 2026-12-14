@@ -519,6 +519,23 @@ class HestiaDeviceCredentialStoreTest {
     }
 
     @Test
+    fun inspectInstalledReadsMissingKeyAsUnavailableLikeRuntimeRead() = runTest {
+        val currentStore = store()
+        assertTrue(currentStore.save(credential()))
+        keys.key = null
+        assertEquals(HestiaDeviceCredentialRead.Unavailable, currentStore.readInstalled())
+        assertEquals(HestiaLegacyRead.Unavailable, currentStore.inspectInstalled())
+
+        writeOlderRecord(credential())
+        val missingOlderKeyStore = HestiaDeviceCredentialStore(folder.root, object : HestiaDeviceCredentialKeys {
+            override fun current(): SecretKey? = keys.current()
+            override fun getOrCreate(): SecretKey = keys.getOrCreate()
+        })
+        assertEquals(HestiaDeviceCredentialRead.Unavailable, missingOlderKeyStore.readInstalled())
+        assertEquals(HestiaLegacyRead.Unavailable, missingOlderKeyStore.inspectInstalled())
+    }
+
+    @Test
     fun olderRecordQueuedForRevocationKeepsItsMarkWhenMoved() = runTest {
         val original = credential()
         writeOlderRecord(original.asRevoking())
