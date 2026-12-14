@@ -82,13 +82,18 @@ internal class SharedAlarmPushPreferences(context: Context) : AlarmPushPreferenc
         edit.commit()
     }
 
-    override var account: String?
+    override val account: String?
         get() = prefs.getString("account", null)
-        set(value) = prefs.edit().putString("account", value).apply()
 
-    override var loginId: String?
+    override val loginId: String?
         get() = prefs.getString("login_id", null)
-        set(value) = prefs.edit().putString("login_id", value).apply()
+
+    override fun setOwner(account: String?, loginId: String?) {
+        prefs.edit()
+            .putString("account", account)
+            .putString("login_id", loginId)
+            .apply()
+    }
 
     override var registeredFingerprint: String?
         get() = prefs.getString("fingerprint", null)

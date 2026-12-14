@@ -3,7 +3,9 @@ package ie.klatt.vesta
 import android.Manifest
 import android.app.Application
 import android.app.NotificationManager
+import android.content.ContextWrapper
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.Bundle
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
@@ -43,7 +45,7 @@ class AlarmPushPlatformTest {
     fun preferencesPersistAndTheInstallIdIsStable() {
         val first = SharedAlarmPushPreferences(context)
         first.enabled = true
-        first.account = "account-key"
+        first.setOwner("account-key", "login-id")
         first.registeredFingerprint = "fingerprint"
         first.invalidationPending = true
         first.unregisterOwed = "account-key"
@@ -51,12 +53,64 @@ class AlarmPushPlatformTest {
         val again = SharedAlarmPushPreferences(context)
         assertTrue(again.enabled)
         assertEquals("account-key", again.account)
+        assertEquals("login-id", again.loginId)
         assertEquals("fingerprint", again.registeredFingerprint)
         assertTrue(again.invalidationPending)
         assertEquals("account-key", again.unregisterOwed)
         assertEquals(id, again.installId)
-        again.account = null
-        assertNull(SharedAlarmPushPreferences(context).account)
+        again.setOwner(null, null)
+        val cleared = SharedAlarmPushPreferences(context)
+        assertNull(cleared.account)
+        assertNull(cleared.loginId)
+    }
+
+    @Test
+    fun setOwnerWritesAccountAndLoginIdInOneEdit() {
+        val edits = mutableListOf<Map<String, String?>>()
+        val delegate = context.getSharedPreferences(AlarmPushPreferencesName, android.content.Context.MODE_PRIVATE)
+        val recording = object : SharedPreferences by delegate {
+            override fun edit(): SharedPreferences.Editor {
+                val inner = delegate.edit()
+                val batch = linkedMapOf<String, String?>()
+                return object : SharedPreferences.Editor by inner {
+                    override fun putString(key: String?, value: String?): SharedPreferences.Editor {
+                        if (key != null) batch[key] = value
+                        inner.putString(key, value)
+                        return this
+                    }
+
+                    override fun apply() {
+                        edits += batch.toMap()
+                        inner.apply()
+                    }
+
+                    override fun commit(): Boolean {
+                        edits += batch.toMap()
+                        return inner.commit()
+                    }
+                }
+            }
+        }
+        val wrapped = object : ContextWrapper(context) {
+            override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences =
+                if (name == AlarmPushPreferencesName) recording else super.getSharedPreferences(name, mode)
+        }
+        val prefs = SharedAlarmPushPreferences(wrapped)
+        prefs.setOwner("account-b", "login-b")
+        assertEquals(listOf(mapOf("account" to "account-b", "login_id" to "login-b")), edits)
+        assertEquals("account-b", prefs.account)
+        assertEquals("login-b", prefs.loginId)
+
+        prefs.setOwner(null, null)
+        assertEquals(
+            listOf(
+                mapOf("account" to "account-b", "login_id" to "login-b"),
+                mapOf("account" to null, "login_id" to null),
+            ),
+            edits,
+        )
+        assertNull(prefs.account)
+        assertNull(prefs.loginId)
     }
 
     @Test

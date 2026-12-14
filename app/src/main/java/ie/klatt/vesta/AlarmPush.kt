@@ -40,8 +40,10 @@ internal interface AlarmPushPreferences {
      */
     fun turnOff(invalidate: Boolean)
     /** A one-way key of the (origin, actor) the intent belongs to. */
-    var account: String?
-    var loginId: String?
+    val account: String?
+    val loginId: String?
+    /** Writes [account] and [loginId] in one edit so a crash cannot leave one account with another login's id. */
+    fun setOwner(account: String?, loginId: String? = null)
     var registeredFingerprint: String?
     /** hestia may still hold a token this phone gave up: FCM must delete it before any token is registered again. */
     var invalidationPending: Boolean
@@ -63,7 +65,13 @@ internal class MemoryAlarmPushPreferences(override val installId: String = newAl
         if (invalidate) invalidationPending = true
     }
     override var account: String? = null
+        private set
     override var loginId: String? = null
+        private set
+    override fun setOwner(account: String?, loginId: String?) {
+        this.account = account
+        this.loginId = loginId
+    }
     override var registeredFingerprint: String? = null
     override var invalidationPending = false
     override var unregisterOwed: String? = null
@@ -134,7 +142,7 @@ internal class AlarmPushCoordinator(
         if (session === this.session) return
         this.session = session
         allowed = false
-        if (session != null) bind(alarmAccountKey(session.origin, session.user))
+        if (session != null) bind(alarmAccountKey(session.origin, session.user), session.loginId)
         publish()
         refresh()
     }
@@ -330,13 +338,13 @@ internal class AlarmPushCoordinator(
     }
 
     /** Ties the intent to one (origin, actor): another account or server never inherits it. */
-    private fun bind(account: String) {
+    private fun bind(account: String, loginId: String?) {
         val bound = store.account
         if (bound != null && bound != account && (store.enabled || store.registeredFingerprint != null)) {
             // The old account's session is gone; deleting the FCM token ends its deliveries.
             stop(null)
         }
-        store.account = account
+        if (bound != account || loginId != null && store.loginId != loginId) store.setOwner(account, loginId)
     }
 
     private fun enable() {

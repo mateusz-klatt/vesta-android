@@ -562,8 +562,7 @@ class HestiaLegacyLoginInspectorTest {
 
         val context = ApplicationProvider.getApplicationContext<Context>()
         val alerts = SharedAlarmPushPreferences(context)
-        alerts.loginId = loginId
-        alerts.account = account
+        alerts.setOwner(account, loginId)
         alerts.turnOff(invalidate = true)
         assertEquals(loginId, SharedAlarmPushPreferences(context).loginId)
         val alertInspection = HestiaLegacyLoginInspector.open(context).inspect()

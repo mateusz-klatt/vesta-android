@@ -368,7 +368,7 @@ class HestiaAlarmNavigationTest {
         val sessions = sessionStore()
         runBlocking { check(sessions.save(HestiaSession(origin, "fixture-owner", RejectedSession))) }
         pushStore.enabled = true
-        pushStore.account = alarmAccountKey(origin, "fixture-owner")
+        pushStore.setOwner(alarmAccountKey(origin, "fixture-owner"))
         pushStore.registeredFingerprint = "fixture-fingerprint"
         fcmDeleteFails = true
         capabilitiesStatus = 500

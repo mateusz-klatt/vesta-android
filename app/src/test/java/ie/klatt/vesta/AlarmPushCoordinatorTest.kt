@@ -320,6 +320,25 @@ class AlarmPushCoordinatorTest {
     }
 
     @Test
+    fun switchingAccountsUpdatesAccountAndLoginIdTogether() = runTest {
+        val fixture = Fixture(backgroundScope)
+        val first = HestiaSession(origin, "fixture-manager", "fixture-session", loginId = "login-a")
+        fixture.push.signIn(first, allowed = true, known = true)
+        assertEquals(alarmAccountKey(origin, first.user), fixture.store.account)
+        assertEquals("login-a", fixture.store.loginId)
+
+        val second = HestiaSession(origin, "other-manager", "other-session", loginId = "login-b")
+        fixture.push.signIn(second, allowed = true, known = true)
+        assertEquals(alarmAccountKey(origin, second.user), fixture.store.account)
+        assertEquals("login-b", fixture.store.loginId)
+
+        val third = HestiaSession(origin, "third-manager", "third-session")
+        fixture.push.signIn(third, allowed = true, known = true)
+        assertEquals(alarmAccountKey(origin, third.user), fixture.store.account)
+        assertNull(fixture.store.loginId)
+    }
+
+    @Test
     fun aFailedTokenDeletionIsOwedUntilItSucceedsAndBlocksAnotherAccount() = runTest {
         val fixture = Fixture(backgroundScope)
         fixture.push.signIn(session, allowed = true, known = true)
