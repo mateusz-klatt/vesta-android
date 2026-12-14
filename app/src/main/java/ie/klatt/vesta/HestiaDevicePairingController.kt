@@ -111,15 +111,15 @@ internal class HestiaDevicePairingController(
     private var generation = 0L
     private val mutations = mutableMapOf<CredentialScope, CompletableDeferred<Unit>>()
 
-    fun bind(session: HestiaSession?): Boolean {
-        if (binding?.session === session) return false
+    fun bind(session: HestiaSession?, adoptsLegacy: Boolean = false): Boolean {
+        if (binding?.session === session && (session == null || binding?.adoptsLegacy == adoptsLegacy)) return false
         binding?.alarmRecheckQueued = false
         probe?.cancel()
         // Sign-out and a new login start without the old session's cooldowns.
         evidenceDetailCooldown.clear()
         // A lost session keeps its bearer in hand: a server change may have to revoke it after its record corrupts.
         binding?.ownedCredential?.let { departing = it }
-        binding = session?.let { Binding(it, ++generation) }
+        binding = session?.let { Binding(it, ++generation, adoptsLegacy) }
         if (session != null) departing = null
         mutableState.value = HestiaDevicePairingState()
         // Losing the session (a 401, or expiry) is not a sign-out: the device token stays valid on its own,
@@ -311,7 +311,7 @@ internal class HestiaDevicePairingController(
      */
     suspend fun rotatePresence(): Boolean {
         val current = binding ?: return false
-        val credential = current.ownedCredential ?: return false
+        val credential = current.ownedCredential?.takeIf(current::owns) ?: return false
         val authorization = current.authorization ?: return false
         if (mutableState.value.isChecking || !beginMutation(current.key)) return false
         publish(current)
@@ -336,7 +336,9 @@ internal class HestiaDevicePairingController(
         // Uncancellable from the request to the settlement: hestia retires the old bearer as soon as it answers,
         // so a sign-out meanwhile must still see the replacement either installed or revoked.
         val result = try {
-            api.exchange(authorization, deviceName, credential, presenceOptIn = keep) { binding === current }
+            api.exchange(authorization, deviceName, credential, presenceOptIn = keep, adoptsLegacy = current.adoptsLegacy) {
+                binding === current
+            }
         } catch (_: HestiaDeviceRequestFailure) {
             return@withContext false
         } catch (_: HestiaFailure) {
@@ -364,7 +366,7 @@ internal class HestiaDevicePairingController(
     suspend fun enrollPresence(begin: AlarmEnrollmentGate): AlarmEnrollOutcome {
         val notStarted = AlarmEnrollOutcome.NotStarted
         val current = binding ?: return notStarted
-        val old = current.ownedCredential?.takeUnless { it.expired } ?: return notStarted
+        val old = current.ownedCredential?.takeIf { !it.expired && current.owns(it) } ?: return notStarted
         val authorization = current.authorization ?: return notStarted
         if (!authorization.canReportPresence || !authorization.canPairDevice || authorization.exchangeContract == null) {
             return notStarted
@@ -402,7 +404,7 @@ internal class HestiaDevicePairingController(
         // Until the swap, the old token stays in use, and so needs no journal.
         suspend fun keepOld(outcome: AlarmEnrollOutcome) = outcome.also { store.dropRetirement(old) }
         val result = try {
-            api.exchange(authorization, deviceName, presenceOptIn = true, loginId = old.loginId) { binding === current }
+            api.exchange(authorization, deviceName, presenceOptIn = true) { binding === current }
         } catch (failure: HestiaDeviceRequestFailure) {
             // Only hestia's own limit refusal is known to come before the insert, as for a pair.
             val limit = failure.status == 409 && failure.code == HestiaDeviceExchangeApi.DeviceLimitReached
@@ -969,7 +971,7 @@ internal class HestiaDevicePairingController(
         val missing: Boolean,
     )
 
-    private class Binding(val session: HestiaSession, var generation: Long) {
+    private class Binding(val session: HestiaSession, var generation: Long, val adoptsLegacy: Boolean = false) {
         /** Fixed for the binding's life, unlike [generation], which each refresh advances. */
         val sessionId = generation
         val key = CredentialScope(session.origin, session.user)
@@ -993,7 +995,7 @@ internal class HestiaDevicePairingController(
         @StringRes var message: Int? = null
 
         fun owns(candidate: HestiaDeviceCredential): Boolean =
-            candidate.origin == session.origin && candidate.actor == session.user && candidate.token != session.bearerToken
+            session.ownsCredential(candidate, adoptsLegacy) && candidate.token != session.bearerToken
 
         fun permits(candidate: HestiaDeviceCredential): Boolean =
             owns(candidate) && authorization?.let {

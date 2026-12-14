@@ -1056,7 +1056,7 @@ class HestiaDevicePairingControllerTest {
             )
             fixture.intent = intent
             assertTrue(fixture.store.save(taggedCredential(listOf(ReceiptAdd, HestiaPresenceReportPermission))))
-            fixture.bindReady()
+            fixture.bindReady(HestiaSession(Origin, Actor, Session.bearerToken, loginId = LoginId))
             assertTrue(fixture.controller.presenceCredential() != null)
             assertTrue(fixture.controller.rotatePresence())
             val rotation = fixture.posts.single()
@@ -1106,7 +1106,7 @@ class HestiaDevicePairingControllerTest {
         )
         fixture.intent = true
         assertTrue(fixture.store.save(taggedCredential()))
-        fixture.bindReady()
+        fixture.bindReady(HestiaSession(Origin, Actor, Session.bearerToken, loginId = LoginId))
         assertEquals(AlarmEnrollOutcome.NotStarted, fixture.controller.enrollPresence(AlarmEnrollmentGate { _, _ -> false }))
         assertTrue(fixture.posts.isEmpty())
 
@@ -1162,7 +1162,7 @@ class HestiaDevicePairingControllerTest {
         fixture.intentSource = { presence.reportingIntent }
         fixture.readySource = { presence.enrollmentReady }
         presence.enrollPresence = { begin -> fixture.controller.enrollPresence(begin) }
-        fixture.bindReady()
+        fixture.bindReady(HestiaSession(Origin, Actor, Session.bearerToken, loginId = LoginId))
         presence.onAccess(
             fixture.current.canReportPresence,
             fixture.controller.presenceCredential(),
@@ -1186,6 +1186,73 @@ class HestiaDevicePairingControllerTest {
         runCurrent()
         assertTrue(store.read().enrollUnsettled)
         assertEquals(LoginId, store.read().pairingLoginId)
+    }
+
+    @Test
+    fun reExchangeAndEnrollmentRefuseCredentialOwnedByAnotherLogin() = runTest {
+        val otherLoginSession = HestiaSession(Origin, Actor, Session.bearerToken, loginId = "other-login-id")
+
+        // Rotating a presence token owned by LoginId under another login must be refused without sending a request.
+        val rotateFixture = Fixture(
+            backgroundScope,
+            capabilitiesReply = { presenceCapabilities(true) },
+            exchange = { exchangeReply(token = "device-synthetic-rotated", permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission)) },
+        )
+        rotateFixture.intent = true
+        assertTrue(rotateFixture.store.save(taggedCredential(listOf(ReceiptAdd, HestiaPresenceReportPermission))))
+        rotateFixture.bindReady(otherLoginSession)
+        assertFalse(rotateFixture.controller.hasPairedDevice())
+        assertEquals(HestiaDevicePairingProblem.Occupied, rotateFixture.current.problem)
+        assertFalse(rotateFixture.controller.rotatePresence())
+        assertTrue(rotateFixture.posts.isEmpty())
+
+        // Enrolling (re-exchanging) a token owned by LoginId under another login must be refused without sending a request.
+        val enrollFixture = Fixture(
+            backgroundScope,
+            capabilitiesReply = { presenceCapabilities(true) },
+            exchange = { freshReply(listOf(ReceiptAdd, HestiaPresenceReportPermission)) },
+        )
+        enrollFixture.intent = true
+        assertTrue(enrollFixture.store.save(taggedCredential()))
+        enrollFixture.bindReady(otherLoginSession)
+        assertFalse(enrollFixture.controller.hasPairedDevice())
+        assertEquals(HestiaDevicePairingProblem.Occupied, enrollFixture.current.problem)
+        assertEquals(AlarmEnrollOutcome.NotStarted, enrollFixture.controller.enrollPresence(AlarmEnrollmentGate { _, _ -> true }))
+        assertTrue(enrollFixture.posts.isEmpty())
+
+        // Non-adopting login refuses to replace an untagged credential; an adopting login tags the replacement with its own login ID.
+        val nonAdoptingRotate = Fixture(
+            backgroundScope,
+            capabilitiesReply = { presenceCapabilities(true) },
+            exchange = { exchangeReply(token = "device-synthetic-rotated", permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission)) },
+        )
+        nonAdoptingRotate.intent = true
+        assertTrue(nonAdoptingRotate.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
+        nonAdoptingRotate.bindReady(otherLoginSession)
+        assertFalse(nonAdoptingRotate.controller.rotatePresence())
+        assertTrue(nonAdoptingRotate.posts.isEmpty())
+
+        val adoptingRotate = Fixture(
+            backgroundScope,
+            capabilitiesReply = { presenceCapabilities(true) },
+            exchange = { exchangeReply(token = "device-synthetic-rotated", permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission)) },
+        )
+        adoptingRotate.intent = true
+        assertTrue(adoptingRotate.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
+        adoptingRotate.bindReady(otherLoginSession, adoptsLegacy = true)
+        assertTrue(adoptingRotate.controller.rotatePresence())
+        assertEquals("other-login-id", adoptingRotate.saved().loginId)
+
+        val adoptingEnroll = Fixture(
+            backgroundScope,
+            capabilitiesReply = { presenceCapabilities(true) },
+            exchange = { freshReply(listOf(ReceiptAdd, HestiaPresenceReportPermission)) },
+        )
+        adoptingEnroll.intent = true
+        assertTrue(adoptingEnroll.store.save(credential(Session)))
+        adoptingEnroll.bindReady(otherLoginSession, adoptsLegacy = true)
+        assertEquals(AlarmEnrollOutcome.Installed, adoptingEnroll.controller.enrollPresence(AlarmEnrollmentGate { _, _ -> true }))
+        assertEquals("other-login-id", adoptingEnroll.saved().loginId)
     }
 
     @Test
@@ -2178,8 +2245,8 @@ class HestiaDevicePairingControllerTest {
         var readySource: () -> Boolean = { ready ?: intentSource() }
         var intentSource: () -> Boolean = { intent }
 
-        suspend fun bindReady(session: HestiaSession = Session) {
-            controller.bind(session)
+        suspend fun bindReady(session: HestiaSession = Session, adoptsLegacy: Boolean = false) {
+            controller.bind(session, adoptsLegacy)
             await { it.ui != null }
         }
 

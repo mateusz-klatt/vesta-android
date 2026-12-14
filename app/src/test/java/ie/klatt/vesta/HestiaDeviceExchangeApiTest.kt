@@ -282,6 +282,52 @@ class HestiaDeviceExchangeApiTest {
     }
 
     @Test
+    fun reExchangeRefusesPriorOwnedByAnotherLoginAndTagsWithCurrentSession() = runTest {
+        val sessionA = HestiaSession(origin, user, session.bearerToken, loginId = "login-a")
+        val sessionB = HestiaSession(origin, user, "fixture-session-b", loginId = "login-b")
+        val transport = FixtureTransport(
+            features(), features(), capabilities(),
+            features(), features(), capabilities(),
+            features(), features(), capabilities(),
+            HestiaResponse(200, exchangeReply(tokenByte = 3).toString()),
+            HestiaResponse(200, exchangeReply(tokenByte = 4).toString()),
+        )
+        val api = HestiaDeviceExchangeApi(transport)
+        val authA = checkNotNull(api.probe(sessionA) { it === sessionA })
+        val authB = checkNotNull(api.probe(sessionB) { it === sessionB })
+        val authUntagged = checkNotNull(api.probe(session) { it === session })
+        val requestsAfterProbe = transport.requests.size
+
+        val priorA = requireNotNull(HestiaDeviceCredential.fromExchange(sessionA, exchangeReply(), loginId = "login-a"))
+        val priorUntagged = credential()
+
+        // Different login, untagged session over tagged prior, and non-adopting tagged session over untagged prior are refused.
+        assertEquals(
+            HestiaFailureKind.Unauthorized,
+            fails<HestiaFailure> { api.exchange(authB, "Fixture Android", priorA) { it === sessionB } }.kind,
+        )
+        assertEquals(
+            HestiaFailureKind.Unauthorized,
+            fails<HestiaFailure> { api.exchange(authUntagged, "Fixture Android", priorA) { it === session } }.kind,
+        )
+        assertEquals(
+            HestiaFailureKind.Unauthorized,
+            fails<HestiaFailure> { api.exchange(authB, "Fixture Android", priorUntagged) { it === sessionB } }.kind,
+        )
+        assertEquals(requestsAfterProbe, transport.requests.size)
+
+        // Matching login succeeds and tags with the current session's login ID.
+        val rotated = api.exchange(authA, "Fixture Android", priorA) { it === sessionA } as HestiaDeviceExchangeResult.Issued
+        assertEquals("login-a", rotated.credential.loginId)
+
+        // An adopting login rotating an untagged legacy credential tags the replacement with the current session's login ID.
+        val adopted = api.exchange(
+            authB, "Fixture Android", priorUntagged, adoptsLegacy = true,
+        ) { it === sessionB } as HestiaDeviceExchangeResult.Issued
+        assertEquals("login-b", adopted.credential.loginId)
+    }
+
+    @Test
     fun preservesValidSupersededIssuanceForCleanupAndPropagatesCancellation() = runTest {
         val sent = CompletableDeferred<Unit>()
         val finish = CompletableDeferred<HestiaResponse>()

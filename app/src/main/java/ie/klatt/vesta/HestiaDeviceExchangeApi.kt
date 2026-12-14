@@ -278,7 +278,7 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
         deviceName: String,
         prior: HestiaDeviceCredential? = null,
         presenceOptIn: Boolean = false,
-        loginId: String? = if (prior == null) authorization.session.loginId else prior.loginId,
+        adoptsLegacy: Boolean = false,
         isCurrent: (HestiaSession) -> Boolean,
     ): HestiaDeviceExchangeResult {
         val session = authorization.session
@@ -286,7 +286,7 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
         if (!authorization.canPairDevice) {
             throw HestiaFailure(HestiaFailureKind.Forbidden)
         }
-        if (prior != null && (prior.origin != session.origin || prior.actor != session.user)) {
+        if (prior != null && !session.ownsCredential(prior, adoptsLegacy)) {
             throw HestiaFailure(HestiaFailureKind.Unauthorized)
         }
         require(deviceName.isNotBlank() && deviceName.codePointCount(0, deviceName.length) <= 64 &&
@@ -313,7 +313,7 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
         if (response.status != HttpURLConnection.HTTP_OK) {
             throw HestiaDeviceRequestFailure(response.status, response.authErrorCode())
         }
-        val credential = HestiaDeviceCredential.fromExchange(session, response.readObject(), loginId)
+        val credential = HestiaDeviceCredential.fromExchange(session, response.readObject())
             ?: invalidReply()
         if (prior != null && (credential.tokenId != prior.tokenId || credential.owner != prior.owner ||
                 credential.ownerKey != prior.ownerKey)) {
@@ -493,6 +493,16 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
         }
     }
 }
+
+/**
+ * Whether this session owns [credential]: same origin and actor, and matching login ID (or an untagged legacy
+ * credential when [adoptsLegacy] is true).
+ */
+internal fun HestiaSession.ownsCredential(
+    credential: HestiaDeviceCredential,
+    adoptsLegacy: Boolean = false,
+): Boolean = credential.origin == origin && credential.actor == user &&
+    (credential.loginId == loginId || (adoptsLegacy && credential.loginId == null))
 
 private fun JsonElement?.stringValue(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
 private fun JsonElement?.unquoted(): JsonPrimitive? = (this as? JsonPrimitive)?.takeUnless { it.isString }
