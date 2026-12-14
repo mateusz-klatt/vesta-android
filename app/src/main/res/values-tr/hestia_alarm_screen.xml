@@ -47,4 +47,15 @@
     <string name="hestia_alarm_notifications_unavailable">Alarm bildirimleri bu sunucuda kullanılamıyor.</string>
     <string name="hestia_alarm_channel_name">Alarm</string>
     <string name="hestia_alarm_notification_text">Alarm: evde hareketlilik</string>
+    <string name="hestia_alarm_ack_all">Tümünü onayla</string>
+    <string name="hestia_alarm_ack_all_list_changed">Olay listesi değişti. Güncel olayları kontrol edin.</string>
+    <string name="hestia_alarm_ack_all_failed">Tüm olaylar onaylanamadı. Tekrar deneyin.</string>
+    <plurals name="hestia_alarm_confirm_ack_all">
+        <item quantity="one">%d tetiklenen olay onaylansın mı?</item>
+        <item quantity="other">%d tetiklenen olay onaylansın mı?</item>
+    </plurals>
+    <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
+        <item quantity="one">Çok fazla istek var. %d saniye sonra tekrar deneyin.</item>
+        <item quantity="other">Çok fazla istek var. %d saniye sonra tekrar deneyin.</item>
+    </plurals>
 </resources>

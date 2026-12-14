@@ -47,4 +47,17 @@
     <string name="hestia_alarm_notifications_unavailable">התראות אזעקה אינן זמינות בשרת הזה.</string>
     <string name="hestia_alarm_channel_name">אזעקה</string>
     <string name="hestia_alarm_notification_text">התראה: פעילות בבית</string>
+    <string name="hestia_alarm_ack_all">אישור הכול</string>
+    <string name="hestia_alarm_ack_all_list_changed">רשימת האירועים השתנתה. בדקו את האירועים הנוכחיים.</string>
+    <string name="hestia_alarm_ack_all_failed">לא ניתן היה לאשר את כל האירועים. נסו שוב.</string>
+    <plurals name="hestia_alarm_confirm_ack_all">
+        <item quantity="one">לאשר אירוע אזעקה אחד (%d)?</item>
+        <item quantity="two">לאשר שני אירועי אזעקה (%d)?</item>
+        <item quantity="other">לאשר %d אירועי אזעקה?</item>
+    </plurals>
+    <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
+        <item quantity="one">יותר מדי בקשות. יש לנסות שוב בעוד שנייה אחת (%d).</item>
+        <item quantity="two">יותר מדי בקשות. יש לנסות שוב בעוד שתי שניות (%d).</item>
+        <item quantity="other">יותר מדי בקשות. יש לנסות שוב בעוד %d שניות.</item>
+    </plurals>
 </resources>

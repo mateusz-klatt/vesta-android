@@ -47,4 +47,15 @@
     <string name="hestia_alarm_notifications_unavailable">Hindi available ang mga notification ng alarm sa server na ito.</string>
     <string name="hestia_alarm_channel_name">Alarm</string>
     <string name="hestia_alarm_notification_text">Alarm: may aktibidad sa bahay</string>
+    <string name="hestia_alarm_ack_all">Kumpirmahin lahat</string>
+    <string name="hestia_alarm_ack_all_list_changed">Nagbago ang listahan ng mga event. Tingnan ang mga kasalukuyang event.</string>
+    <string name="hestia_alarm_ack_all_failed">Hindi ma-acknowledge ang lahat ng event. Subukang muli.</string>
+    <plurals name="hestia_alarm_confirm_ack_all">
+        <item quantity="one">I-acknowledge ang %d na-trigger na event?</item>
+        <item quantity="other">I-acknowledge ang %d na-trigger na event?</item>
+    </plurals>
+    <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
+        <item quantity="one">Masyadong maraming kahilingan. Subukan muli pagkalipas ng %d segundo.</item>
+        <item quantity="other">Masyadong maraming kahilingan. Subukan muli pagkalipas ng %d segundo.</item>
+    </plurals>
 </resources>

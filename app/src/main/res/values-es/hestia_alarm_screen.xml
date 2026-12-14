@@ -47,4 +47,17 @@
     <string name="hestia_alarm_notifications_unavailable">Las notificaciones de la alarma no están disponibles en este servidor.</string>
     <string name="hestia_alarm_channel_name">Alarma</string>
     <string name="hestia_alarm_notification_text">Alarma: actividad en casa</string>
+    <string name="hestia_alarm_ack_all">Confirmar todo</string>
+    <string name="hestia_alarm_ack_all_list_changed">La lista de eventos cambió. Revisa los eventos actuales.</string>
+    <string name="hestia_alarm_ack_all_failed">No se pudieron confirmar todos los eventos. Inténtalo de nuevo.</string>
+    <plurals name="hestia_alarm_confirm_ack_all">
+        <item quantity="one">¿Confirmar %d evento activado?</item>
+        <item quantity="many">¿Confirmar %d de eventos activados?</item>
+        <item quantity="other">¿Confirmar %d eventos activados?</item>
+    </plurals>
+    <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
+        <item quantity="one">Demasiadas solicitudes. Vuelve a intentarlo en %d segundo.</item>
+        <item quantity="many">Demasiadas solicitudes. Vuelve a intentarlo en %d segundos.</item>
+        <item quantity="other">Demasiadas solicitudes. Vuelve a intentarlo en %d segundos.</item>
+    </plurals>
 </resources>

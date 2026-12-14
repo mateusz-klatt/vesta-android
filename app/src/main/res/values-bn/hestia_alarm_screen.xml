@@ -47,4 +47,15 @@
     <string name="hestia_alarm_notifications_unavailable">এই সার্ভারে অ্যালার্ম বিজ্ঞপ্তি উপলভ্য নয়।</string>
     <string name="hestia_alarm_channel_name">অ্যালার্ম</string>
     <string name="hestia_alarm_notification_text">অ্যালার্ম: বাড়িতে কার্যকলাপ</string>
+    <string name="hestia_alarm_ack_all">সবগুলোর প্রাপ্তি নিশ্চিত করুন</string>
+    <string name="hestia_alarm_ack_all_list_changed">ঘটনার তালিকা পরিবর্তিত হয়েছে। বর্তমান ঘটনাগুলো দেখুন।</string>
+    <string name="hestia_alarm_ack_all_failed">সব ঘটনা স্বীকার করা যায়নি। আবার চেষ্টা করুন।</string>
+    <plurals name="hestia_alarm_confirm_ack_all">
+        <item quantity="one">%dটি অ্যালার্ম ঘটনা স্বীকার করবেন?</item>
+        <item quantity="other">%dটি অ্যালার্ম ঘটনা স্বীকার করবেন?</item>
+    </plurals>
+    <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
+        <item quantity="one">অনেক বেশি অনুরোধ করা হয়েছে। %d সেকেন্ড পরে আবার চেষ্টা করুন।</item>
+        <item quantity="other">অনেক বেশি অনুরোধ করা হয়েছে। %d সেকেন্ড পরে আবার চেষ্টা করুন।</item>
+    </plurals>
 </resources>

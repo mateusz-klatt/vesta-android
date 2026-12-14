@@ -112,6 +112,9 @@ internal class HttpsHestiaTransport(
         // and a removal names a device that is already gone.
         val captureAlarmDevicesError = request.bearerToken != null && request.contractVersion != null &&
             request.path in AlarmDevicesPaths
+        // Bulk acknowledgement tells an expired boundary (404) or non-fired boundary (409) apart from an older server.
+        val captureAlarmAckAllError = request.method == "POST" && request.path == HestiaAlarmAckAllPath &&
+            request.query.isEmpty() && request.bearerToken != null && request.contractVersion != null
         // A logout's outcome is its status alone: its body is never read, so a 2xx that cannot be decoded is still done.
         val discardBody = request.method == "POST" && request.path == HestiaLogoutPath
         val capturedErrors = when {
@@ -130,6 +133,7 @@ internal class HttpsHestiaTransport(
             captureReceiptWriteDenial -> setOf(HttpURLConnection.HTTP_UNAUTHORIZED)
             captureQrRedeemError -> QrRedeemErrors
             captureAlarmDevicesError -> AlarmDevicesErrors
+            captureAlarmAckAllError -> AlarmAckAllErrors
             else -> emptySet()
         }
         return try {
@@ -261,6 +265,11 @@ internal class HttpsHestiaTransport(
         private val QrRedeemErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_UNAUTHORIZED)
         private val AlarmDevicesPaths = setOf(HestiaAlarmDevicesPath, HestiaAlarmDevicesUnenrollPath)
         private val AlarmDevicesErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_NOT_FOUND)
+        private val AlarmAckAllErrors = setOf(
+            HttpURLConnection.HTTP_BAD_REQUEST,
+            HttpURLConnection.HTTP_NOT_FOUND,
+            HttpURLConnection.HTTP_CONFLICT,
+        )
         private const val HttpTooManyRequests = 429
         private val JsonMediaType = "application/json".toMediaType()
         private val EmptyRequestBody = OneShotBody(ByteArray(0), null)

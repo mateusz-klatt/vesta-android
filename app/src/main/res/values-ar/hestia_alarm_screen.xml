@@ -47,4 +47,23 @@
     <string name="hestia_alarm_notifications_unavailable">إشعارات الإنذار غير متاحة على هذا الخادم.</string>
     <string name="hestia_alarm_channel_name">الإنذار</string>
     <string name="hestia_alarm_notification_text">تنبيه: نشاط في المنزل</string>
+    <string name="hestia_alarm_ack_all">تأكيد الكل</string>
+    <string name="hestia_alarm_ack_all_list_changed">تغيّرت قائمة الأحداث. تحقق من الأحداث الحالية.</string>
+    <string name="hestia_alarm_ack_all_failed">تعذّر تأكيد جميع الأحداث. حاول مرة أخرى.</string>
+    <plurals name="hestia_alarm_confirm_ack_all">
+        <item quantity="zero">هل تريد تأكيد %d من أحداث الإنذار؟</item>
+        <item quantity="one">هل تريد تأكيد حدث إنذار واحد (%d)؟</item>
+        <item quantity="two">هل تريد تأكيد حدثَي إنذار (%d)؟</item>
+        <item quantity="few">هل تريد تأكيد %d أحداث إنذار؟</item>
+        <item quantity="many">هل تريد تأكيد %d حدث إنذار؟</item>
+        <item quantity="other">هل تريد تأكيد %d حدث إنذار؟</item>
+    </plurals>
+    <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
+        <item quantity="zero">طلبات كثيرة جدًا. حاول مجددًا بعد %d ثانية.</item>
+        <item quantity="one">طلبات كثيرة جدًا. حاول مجددًا بعد ثانية واحدة (%d).</item>
+        <item quantity="two">طلبات كثيرة جدًا. حاول مجددًا بعد ثانيتين (%d).</item>
+        <item quantity="few">طلبات كثيرة جدًا. حاول مجددًا بعد %d ثوانٍ.</item>
+        <item quantity="many">طلبات كثيرة جدًا. حاول مجددًا بعد %d ثانية.</item>
+        <item quantity="other">طلبات كثيرة جدًا. حاول مجددًا بعد %d ثانية.</item>
+    </plurals>
 </resources>

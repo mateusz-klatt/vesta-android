@@ -47,4 +47,17 @@
     <string name="hestia_alarm_notifications_unavailable">Obavijesti alarma nisu dostupne na ovom poslužitelju.</string>
     <string name="hestia_alarm_channel_name">Alarm</string>
     <string name="hestia_alarm_notification_text">Alarm: aktivnost kod kuće</string>
+    <string name="hestia_alarm_ack_all">Potvrdi sve</string>
+    <string name="hestia_alarm_ack_all_list_changed">Popis događaja se promijenio. Provjerite trenutačne događaje.</string>
+    <string name="hestia_alarm_ack_all_failed">Nije moguće potvrditi sve događaje. Pokušajte ponovno.</string>
+    <plurals name="hestia_alarm_confirm_ack_all">
+        <item quantity="one">Potvrditi %d alarmni događaj?</item>
+        <item quantity="few">Potvrditi %d alarmna događaja?</item>
+        <item quantity="other">Potvrditi %d alarmnih događaja?</item>
+    </plurals>
+    <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
+        <item quantity="one">Previše zahtjeva. Pokušajte ponovno za %d sekundu.</item>
+        <item quantity="few">Previše zahtjeva. Pokušajte ponovno za %d sekunde.</item>
+        <item quantity="other">Previše zahtjeva. Pokušajte ponovno za %d sekundi.</item>
+    </plurals>
 </resources>

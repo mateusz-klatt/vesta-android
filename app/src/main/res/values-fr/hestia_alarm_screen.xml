@@ -47,4 +47,17 @@
     <string name="hestia_alarm_notifications_unavailable">Les notifications d’alarme ne sont pas disponibles sur ce serveur.</string>
     <string name="hestia_alarm_channel_name">Alarme</string>
     <string name="hestia_alarm_notification_text">Alarme : activité à la maison</string>
+    <string name="hestia_alarm_ack_all">Tout acquitter</string>
+    <string name="hestia_alarm_ack_all_list_changed">La liste des événements a changé. Vérifiez les événements actuels.</string>
+    <string name="hestia_alarm_ack_all_failed">Impossible d’acquitter tous les événements. Réessayez.</string>
+    <plurals name="hestia_alarm_confirm_ack_all">
+        <item quantity="one">Acquitter %d événement déclenché ?</item>
+        <item quantity="many">Acquitter %d d’événements déclenchés ?</item>
+        <item quantity="other">Acquitter %d événements déclenchés ?</item>
+    </plurals>
+    <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
+        <item quantity="one">Trop de requêtes. Réessayez dans %d seconde.</item>
+        <item quantity="many">Trop de requêtes. Réessayez dans %d secondes.</item>
+        <item quantity="other">Trop de requêtes. Réessayez dans %d secondes.</item>
+    </plurals>
 </resources>

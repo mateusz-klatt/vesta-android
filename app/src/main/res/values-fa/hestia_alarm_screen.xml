@@ -47,4 +47,15 @@
     <string name="hestia_alarm_notifications_unavailable">اعلان‌های هشدار در این سرور در دسترس نیستند.</string>
     <string name="hestia_alarm_channel_name">هشدار</string>
     <string name="hestia_alarm_notification_text">هشدار: فعالیت در خانه</string>
+    <string name="hestia_alarm_ack_all">تأیید همه</string>
+    <string name="hestia_alarm_ack_all_list_changed">فهرست رویدادها تغییر کرد. رویدادهای فعلی را بررسی کنید.</string>
+    <string name="hestia_alarm_ack_all_failed">تأیید همه رویدادها ممکن نشد. دوباره امتحان کنید.</string>
+    <plurals name="hestia_alarm_confirm_ack_all">
+        <item quantity="one">%d رویداد هشدار تأیید شود؟</item>
+        <item quantity="other">%d رویداد هشدار تأیید شوند؟</item>
+    </plurals>
+    <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
+        <item quantity="one">تعداد درخواست‌ها بیش از حد است. %d ثانیه دیگر دوباره تلاش کنید.</item>
+        <item quantity="other">تعداد درخواست‌ها بیش از حد است. %d ثانیه دیگر دوباره تلاش کنید.</item>
+    </plurals>
 </resources>

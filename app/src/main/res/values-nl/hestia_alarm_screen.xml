@@ -47,4 +47,15 @@
     <string name="hestia_alarm_notifications_unavailable">Alarmmeldingen zijn niet beschikbaar op deze server.</string>
     <string name="hestia_alarm_channel_name">Alarm</string>
     <string name="hestia_alarm_notification_text">Alarm: activiteit thuis</string>
+    <string name="hestia_alarm_ack_all">Alles bevestigen</string>
+    <string name="hestia_alarm_ack_all_list_changed">De gebeurtenissenlijst is gewijzigd. Bekijk de huidige gebeurtenissen.</string>
+    <string name="hestia_alarm_ack_all_failed">Niet alle gebeurtenissen konden worden bevestigd. Probeer het opnieuw.</string>
+    <plurals name="hestia_alarm_confirm_ack_all">
+        <item quantity="one">%d geactiveerde gebeurtenis bevestigen?</item>
+        <item quantity="other">%d geactiveerde gebeurtenissen bevestigen?</item>
+    </plurals>
+    <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
+        <item quantity="one">Te veel verzoeken. Probeer het over %d seconde opnieuw.</item>
+        <item quantity="other">Te veel verzoeken. Probeer het over %d seconden opnieuw.</item>
+    </plurals>
 </resources>

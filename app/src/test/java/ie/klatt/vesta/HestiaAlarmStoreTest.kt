@@ -26,6 +26,7 @@ class HestiaAlarmStoreTest {
         scope: CoroutineScope,
         var canControl: Boolean = true,
         private val canManageUsers: Boolean = true,
+        ackAllSupported: Boolean = false,
     ) {
         val sent = mutableListOf<HestiaRequest>()
         var access: HestiaAlarmAccess? = HestiaAlarmAccess(session, canControl, canManageUsers)
@@ -37,6 +38,10 @@ class HestiaAlarmStoreTest {
             HestiaAlarmEventsPath to { HestiaResponse(200, Events) },
             HestiaAlarmModePath to { HestiaResponse(200, """{"ok":true,"mode":"armed","effective_armed":true,"household":"empty"}""") },
             HestiaAlarmAckPath to { HestiaResponse(200, """{"ok":true,"event":${event("e1", "fired", acked = true)}}""") },
+            HestiaAlarmAckAllPath to { HestiaResponse(200, """{"ok":true,"acknowledged":2}""") },
+            HestiaAuthFeaturesPath to {
+                if (ackAllSupported) HestiaResponse(200, FeaturesAckAll) else HestiaResponse(200, FeaturesLegacy)
+            },
         )
         /** The event list by cursor, instead of one reply for every page. */
         var eventPages: ((String?) -> HestiaResponse)? = null
@@ -1116,16 +1121,255 @@ class HestiaAlarmStoreTest {
         watcher.cancel()
     }
 
+    @Test
+    fun acknowledgeAllGateRequiresSupportControlAndUnacknowledgedFiredEvent() = runTest {
+        // Unsupported server hides the button even with alarm.control and fired events.
+        val unsupported = Fixture(backgroundScope, canControl = true, ackAllSupported = false)
+        unsupported.store.open()
+        runCurrent()
+        assertFalse(unsupported.ui.ackAllSupported)
+        assertFalse(unsupported.ui.canAcknowledgeAll)
+        unsupported.store.requestAcknowledgeAll()
+        assertNull(unsupported.ui.pendingAckAll)
+
+        // Without alarm.control, the button is hidden and features are not even probed.
+        val readOnly = Fixture(backgroundScope, canControl = false, ackAllSupported = true)
+        readOnly.store.open()
+        runCurrent()
+        assertFalse(readOnly.ui.canAcknowledgeAll)
+        assertEquals(0, readOnly.count(HestiaAuthFeaturesPath))
+        readOnly.store.requestAcknowledgeAll()
+        assertNull(readOnly.ui.pendingAckAll)
+
+        // With support and control, but no unacknowledged fired event, the button stays hidden.
+        val noneFired = Fixture(backgroundScope, canControl = true, ackAllSupported = true)
+        noneFired.replies[HestiaAlarmEventsPath] = {
+            HestiaResponse(
+                200,
+                """{"events":[${event("e1", "pending")},${event("e2", "cancelled")},${event("e3", "fired", acked = true)}],"next_cursor":null}""",
+            )
+        }
+        noneFired.store.open()
+        runCurrent()
+        assertFalse(noneFired.ui.canAcknowledgeAll)
+        assertEquals(0, noneFired.ui.unacknowledgedFiredCount)
+
+        // With support, control, and unacknowledged fired events, the button is shown.
+        val supported = Fixture(backgroundScope, canControl = true, ackAllSupported = true)
+        supported.store.open()
+        runCurrent()
+        assertTrue(supported.ui.ackAllSupported)
+        assertTrue(supported.ui.canAcknowledgeAll)
+        assertEquals(2, supported.ui.unacknowledgedFiredCount)
+    }
+
+    @Test
+    fun acknowledgeAllCapturesBoundaryAtDialogOpenIsSingleFlightAndReloadsOnSuccess() = runTest {
+        val fixture = Fixture(backgroundScope, ackAllSupported = true)
+        fixture.replies[HestiaAlarmEventsPath] = {
+            HestiaResponse(
+                200,
+                """{"events":[
+                    ${event("e-cancelled", "cancelled", occurredAt = 50.0)},
+                    ${event("e-pending", "pending", occurredAt = 40.0)},
+                    ${event("e-acked-b", "fired", acked = true, occurredAt = 30.0)},
+                    ${event("e-acked-a", "fired", acked = true, occurredAt = 30.0)},
+                    ${event("e-fired-2", "fired", occurredAt = 20.0)},
+                    ${event("e-fired-1", "fired", occurredAt = 10.0)}
+                ],"next_cursor":null}""",
+            )
+        }
+        fixture.store.open()
+        runCurrent()
+        assertTrue(fixture.ui.canAcknowledgeAll)
+        assertEquals(2, fixture.ui.unacknowledgedFiredCount)
+
+        fixture.store.requestAcknowledgeAll()
+        assertEquals(HestiaAlarmAckAllConfirmation("e-acked-b", count = 2), fixture.ui.pendingAckAll)
+        assertEquals(0, fixture.count(HestiaAlarmAckAllPath))
+
+        // Cancel clears the dialog without sending.
+        fixture.store.cancelAcknowledgeAll()
+        assertNull(fixture.ui.pendingAckAll)
+
+        // Open again; a newer fired event arrives before confirmation, but the captured boundary stays put.
+        fixture.store.requestAcknowledgeAll()
+        assertEquals("e-acked-b", fixture.ui.pendingAckAll?.boundaryEventId)
+        fixture.replies[HestiaAlarmEventsPath] = {
+            HestiaResponse(
+                200,
+                """{"events":[
+                    ${event("e-newer-fired", "fired", occurredAt = 60.0)},
+                    ${event("e-acked-b", "fired", acked = true, occurredAt = 30.0)},
+                    ${event("e-fired-2", "fired", occurredAt = 20.0)},
+                    ${event("e-fired-1", "fired", occurredAt = 10.0)}
+                ],"next_cursor":null}""",
+            )
+        }
+        fixture.store.refreshLive()
+        runCurrent()
+        assertEquals("e-acked-b", fixture.ui.pendingAckAll?.boundaryEventId)
+
+        // Single-flight while in flight.
+        val ackAllReply = CompletableDeferred<HestiaResponse>()
+        fixture.held[HestiaAlarmAckAllPath] = ackAllReply
+        fixture.store.confirmAcknowledgeAll()
+        fixture.store.confirmAcknowledgeAll()
+        fixture.store.requestAcknowledgeAll()
+        runCurrent()
+        assertTrue(fixture.ui.acknowledgingAll)
+        assertNull(fixture.ui.pendingAckAll)
+        assertEquals(1, fixture.count(HestiaAlarmAckAllPath))
+        assertEquals("""{"through":"e-acked-b"}""", fixture.sent.single { it.path == HestiaAlarmAckAllPath }.body)
+
+        // On success, reloads events.
+        fixture.replies[HestiaAlarmEventsPath] = {
+            HestiaResponse(
+                200,
+                """{"events":[
+                    ${event("e-newer-fired", "fired", occurredAt = 60.0)},
+                    ${event("e-acked-b", "fired", acked = true, occurredAt = 30.0)},
+                    ${event("e-fired-2", "fired", acked = true, occurredAt = 20.0)},
+                    ${event("e-fired-1", "fired", acked = true, occurredAt = 10.0)}
+                ],"next_cursor":null}""",
+            )
+        }
+        val statusBefore = fixture.count(HestiaAlarmStatusPath)
+        ackAllReply.complete(HestiaResponse(200, """{"ok":true,"acknowledged":2}"""))
+        runCurrent()
+        assertFalse(fixture.ui.acknowledgingAll)
+        assertNull(fixture.ui.ackAllNotice)
+        assertEquals(statusBefore + 1, fixture.count(HestiaAlarmStatusPath))
+        assertEquals(1, fixture.ui.unacknowledgedFiredCount)
+    }
+
+    @Test
+    fun acknowledgeAllHidesButtonForServerOn404Or405WithoutErrorAndKeepsPerEventAck() = runTest {
+        for (fallback in listOf(HestiaResponse(404), HestiaResponse(405))) {
+            val fixture = Fixture(backgroundScope, ackAllSupported = true)
+            fixture.store.open()
+            runCurrent()
+            assertTrue(fixture.ui.canAcknowledgeAll)
+
+            fixture.replies[HestiaAlarmAckAllPath] = { fallback }
+            fixture.store.requestAcknowledgeAll()
+            fixture.store.confirmAcknowledgeAll()
+            runCurrent()
+            assertFalse(fixture.ui.ackAllSupported)
+            assertFalse(fixture.ui.canAcknowledgeAll)
+            assertFalse(fixture.ui.acknowledgingAll)
+            assertNull(fixture.ui.ackAllNotice)
+            assertNull(fixture.ui.failure)
+
+            // Refresh and reopen on the same server keep the button hidden without re-probing.
+            val probes = fixture.count(HestiaAuthFeaturesPath)
+            fixture.store.refresh()
+            runCurrent()
+            fixture.store.close()
+            fixture.store.open()
+            runCurrent()
+            assertFalse(fixture.ui.canAcknowledgeAll)
+            assertEquals(probes, fixture.count(HestiaAuthFeaturesPath))
+
+            // Per-event acknowledgement still works.
+            fixture.store.acknowledge("e1")
+            runCurrent()
+            assertTrue(fixture.ui.events.first().isAcknowledged)
+
+            // A different server is probed fresh and shows the button.
+            val otherOrigin = checkNotNull(HestiaOrigin.parse("https://other.example.test"))
+            fixture.store.close()
+            fixture.access = HestiaAlarmAccess(HestiaSession(otherOrigin, "fixture-manager", "other-session"), true, true)
+            fixture.store.open()
+            runCurrent()
+            assertTrue(fixture.ui.canAcknowledgeAll)
+        }
+    }
+
+    @Test
+    fun acknowledgeAllHandles429WaitTime409And404ListChanged403RefusalAnd401SessionExpiry() = runTest {
+        val fixture = Fixture(backgroundScope, ackAllSupported = true)
+        fixture.store.open()
+        runCurrent()
+
+        // 429 with Retry-After
+        fixture.replies[HestiaAlarmAckAllPath] = { HestiaResponse(429, retryAfter = "18") }
+        fixture.store.requestAcknowledgeAll()
+        fixture.store.confirmAcknowledgeAll()
+        runCurrent()
+        assertEquals(HestiaAlarmAckAllNotice.RateLimited(18), fixture.ui.ackAllNotice)
+        assertTrue(fixture.ui.canAcknowledgeAll)
+
+        // 429 without Retry-After
+        fixture.replies[HestiaAlarmAckAllPath] = { HestiaResponse(429) }
+        fixture.store.requestAcknowledgeAll()
+        fixture.store.confirmAcknowledgeAll()
+        runCurrent()
+        assertEquals(HestiaAlarmAckAllNotice.RateLimited(null), fixture.ui.ackAllNotice)
+
+        // 409 reloads and says the list changed, preserving the notice after reload finishes.
+        val before409 = fixture.count(HestiaAlarmStatusPath)
+        fixture.replies[HestiaAlarmAckAllPath] = { HestiaResponse(409, """{"ok":false,"error":"alarm_event_not_fired"}""") }
+        fixture.store.requestAcknowledgeAll()
+        fixture.store.confirmAcknowledgeAll()
+        runCurrent()
+        assertEquals(before409 + 1, fixture.count(HestiaAlarmStatusPath))
+        assertEquals(HestiaAlarmAckAllNotice.ListChanged, fixture.ui.ackAllNotice)
+
+        // 404 alarm_event_missing reloads and says the list changed (does NOT hide button).
+        val before404 = fixture.count(HestiaAlarmStatusPath)
+        fixture.replies[HestiaAlarmAckAllPath] = { HestiaResponse(404, """{"ok":false,"error":"alarm_event_missing"}""") }
+        fixture.store.requestAcknowledgeAll()
+        fixture.store.confirmAcknowledgeAll()
+        runCurrent()
+        assertEquals(before404 + 1, fixture.count(HestiaAlarmStatusPath))
+        assertEquals(HestiaAlarmAckAllNotice.ListChanged, fixture.ui.ackAllNotice)
+        assertTrue(fixture.ui.ackAllSupported)
+
+        // 503 shows failure without hiding the button.
+        fixture.replies[HestiaAlarmAckAllPath] = { HestiaResponse(503) }
+        fixture.store.requestAcknowledgeAll()
+        fixture.store.confirmAcknowledgeAll()
+        runCurrent()
+        assertEquals(HestiaAlarmAckAllNotice.Failed, fixture.ui.ackAllNotice)
+        assertTrue(fixture.ui.ackAllSupported)
+
+        // 403 behaves like existing ack refusal: keeps screen, sets refusal, marks refused & rechecks.
+        fixture.replies[HestiaAlarmAckAllPath] = { HestiaResponse(403) }
+        fixture.store.requestAcknowledgeAll()
+        fixture.store.confirmAcknowledgeAll()
+        runCurrent()
+        assertEquals(HestiaAlarmAckAllNotice.Refused, fixture.ui.ackAllNotice)
+        assertEquals(1, fixture.denied)
+        assertTrue(fixture.access?.isRefused == true)
+
+        // Manual refresh clears the ack-all notice.
+        fixture.confirmAccess()
+        fixture.store.refresh()
+        runCurrent()
+        assertNull(fixture.ui.ackAllNotice)
+
+        // 401 closes the screen and expires the session.
+        fixture.replies[HestiaAlarmAckAllPath] = { HestiaResponse(401) }
+        fixture.store.requestAcknowledgeAll()
+        fixture.store.confirmAcknowledgeAll()
+        runCurrent()
+        assertNull(fixture.store.ui.value)
+        assertEquals(listOf(session), fixture.expired)
+    }
+
     private companion object {
         fun page(cursor: String?, vararg ids: String) = HestiaResponse(
             200,
             """{"events":[${ids.joinToString { event(it, "fired") }}],"next_cursor":${if (cursor == null) "null" else "\"$cursor\""}}""",
         )
 
-        fun event(id: String, state: String, acked: Boolean = false) =
-            """{"id":"$id","node":1,"kind":"door","occurred_at":10,"state":"$state",
+        fun event(id: String, state: String, acked: Boolean = false, occurredAt: Double = 10.0) =
+            """{"id":"$id","node":1,"kind":"door","occurred_at":$occurredAt,"state":"$state",
                "acked_by":${if (acked) "\"fixture-manager\"" else "null"},"acked_at":${if (acked) "11" else "null"}}"""
 
+        const val FeaturesAckAll = """{"auth_contract":2,"features":["capabilities"],"qr_origin":null,"budget_native_edit":false}"""
+        const val FeaturesLegacy = """{"auth_contract":2,"features":["capabilities"],"qr_origin":null}"""
         val Status = """{"mode":"auto","mode_set_by":null,"mode_set_at":1,"effective_armed":false,"household":"occupied",
             "members":[{"username":"fixture-manager","presence":"home"}],"last_event":${event("e1", "fired")}}"""
         val Hidden = HestiaAlarmUi(failure = HestiaAlarmFailure.Forbidden)

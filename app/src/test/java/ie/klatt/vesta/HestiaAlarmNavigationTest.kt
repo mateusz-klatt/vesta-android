@@ -66,6 +66,8 @@ class HestiaAlarmNavigationTest {
     private var heldDelete: CompletableDeferred<Unit>? = null
     private var alarmStatusCode = 200
     private var alarmModeCode = 200
+    private var ackAllSupported = false
+    private var ackAllDone = false
     private var pushTokenCode = 200
     private var alarmStreams = 0
     private var stoppedAlarmStreams = 0
@@ -111,6 +113,25 @@ class HestiaAlarmNavigationTest {
         compose.onNodeWithText("Done").performClick()
         awaitAction("Alarm")
         compose.onNodeWithText("Rooms").assertIsDisplayed()
+    }
+
+    @Test
+    fun acknowledgeAllConfirmsPostsWith0103AndReloadsTheAlarmScreen() {
+        ackAllSupported = true
+        openAlarm()
+        awaitText("Acknowledge all")
+        compose.onNodeWithText("Acknowledge all").performClick()
+        awaitText("Acknowledge 1 fired event?")
+        compose.onNode(hasText("Acknowledge all") and hasAnyAncestor(isDialog())).performClick()
+        awaitText("Acknowledged", substring = true)
+        compose.onNodeWithText("Acknowledge all").assertDoesNotExist()
+        compose.runOnIdle {
+            val post = requests.single { it.path == HestiaAlarmAckAllPath }
+            assertEquals("POST", post.method)
+            assertEquals(HestiaAlarmAckAllContract, post.contractVersion)
+            assertEquals(Session, post.bearerToken)
+            assertEquals("""{"through":"e1"}""", post.body)
+        }
     }
 
     @Test
@@ -903,7 +924,11 @@ class HestiaAlarmNavigationTest {
             "/api/discovery" -> HestiaResponse(403)
             "/api/auth/features" -> HestiaResponse(
                 featuresStatus,
-                """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null}""",
+                if (ackAllSupported && request.contractVersion == HestiaAlarmAckAllContract) {
+                    """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null,"budget_native_edit":false}"""
+                } else {
+                    """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null}"""
+                },
             )
             "/api/me/capabilities" -> HestiaResponse(
                 capabilitiesStatus,
@@ -915,8 +940,15 @@ class HestiaAlarmNavigationTest {
             HestiaAlarmStatusPath -> HestiaResponse(alarmStatusCode, """{"mode":"auto","mode_set_by":null,"mode_set_at":1,
                 "effective_armed":false,"household":"occupied","members":[{"username":"$Actor","presence":"home"}],
                 "last_event":null}""")
-            HestiaAlarmEventsPath -> HestiaResponse(200, """{"events":[$Fired],"next_cursor":null}""")
+            HestiaAlarmEventsPath -> HestiaResponse(
+                200,
+                """{"events":[${if (ackAllDone) Acked else Fired}],"next_cursor":null}""",
+            )
             HestiaAlarmAckPath -> HestiaResponse(200, """{"ok":true,"event":$Acked}""")
+            HestiaAlarmAckAllPath -> {
+                ackAllDone = true
+                HestiaResponse(200, """{"ok":true,"acknowledged":1}""")
+            }
             HestiaAlarmModePath -> HestiaResponse(alarmModeCode, """{"ok":true,"mode":"armed","effective_armed":true,"household":"occupied"}""")
             HestiaAlarmDevicesPath -> devicesReplies.removeFirst()
             HestiaAlarmDevicesUnenrollPath -> HestiaResponse(

@@ -47,4 +47,19 @@
     <string name="hestia_alarm_notifications_unavailable">Upozornenia alarmu nie sú na tomto serveri dostupné.</string>
     <string name="hestia_alarm_channel_name">Alarm</string>
     <string name="hestia_alarm_notification_text">Alarm: aktivita doma</string>
+    <string name="hestia_alarm_ack_all">Potvrdiť všetky</string>
+    <string name="hestia_alarm_ack_all_list_changed">Zoznam udalostí sa zmenil. Skontrolujte aktuálne udalosti.</string>
+    <string name="hestia_alarm_ack_all_failed">Všetky udalosti sa nepodarilo potvrdiť. Skúste to znova.</string>
+    <plurals name="hestia_alarm_confirm_ack_all">
+        <item quantity="one">Potvrdiť %d spustenú udalosť?</item>
+        <item quantity="few">Potvrdiť %d spustené udalosti?</item>
+        <item quantity="many">Potvrdiť %d spustených udalostí?</item>
+        <item quantity="other">Potvrdiť %d spustených udalostí?</item>
+    </plurals>
+    <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
+        <item quantity="one">Príliš veľa požiadaviek. Skúste to znova o %d sekundu.</item>
+        <item quantity="few">Príliš veľa požiadaviek. Skúste to znova o %d sekundy.</item>
+        <item quantity="many">Príliš veľa požiadaviek. Skúste to znova o %d sekundy.</item>
+        <item quantity="other">Príliš veľa požiadaviek. Skúste to znova o %d sekúnd.</item>
+    </plurals>
 </resources>

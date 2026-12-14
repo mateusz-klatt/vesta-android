@@ -47,4 +47,19 @@
     <string name="hestia_alarm_notifications_unavailable">Сповіщення сигналізації недоступні на цьому сервері.</string>
     <string name="hestia_alarm_channel_name">Сигналізація</string>
     <string name="hestia_alarm_notification_text">Сигнал: активність удома</string>
+    <string name="hestia_alarm_ack_all">Підтвердити всі</string>
+    <string name="hestia_alarm_ack_all_list_changed">Список подій змінився. Перевірте поточні події.</string>
+    <string name="hestia_alarm_ack_all_failed">Не вдалося підтвердити всі події. Спробуйте ще раз.</string>
+    <plurals name="hestia_alarm_confirm_ack_all">
+        <item quantity="one">Підтвердити %d подію тривоги?</item>
+        <item quantity="few">Підтвердити %d події тривоги?</item>
+        <item quantity="many">Підтвердити %d подій тривоги?</item>
+        <item quantity="other">Підтвердити %d подій тривоги?</item>
+    </plurals>
+    <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
+        <item quantity="one">Забагато запитів. Спробуйте ще раз за %d секунду.</item>
+        <item quantity="few">Забагато запитів. Спробуйте ще раз за %d секунди.</item>
+        <item quantity="many">Забагато запитів. Спробуйте ще раз за %d секунд.</item>
+        <item quantity="other">Забагато запитів. Спробуйте ще раз за %d секунди.</item>
+    </plurals>
 </resources>

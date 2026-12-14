@@ -53,6 +53,16 @@ internal fun HestiaNotice(
     @DrawableRes icon: Int = R.drawable.ic_home_error,
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
+    HestiaNotice(stringResource(message), modifier, icon, color)
+}
+
+@Composable
+internal fun HestiaNotice(
+    text: String,
+    modifier: Modifier = Modifier,
+    @DrawableRes icon: Int = R.drawable.ic_home_error,
+    color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+) {
     CompositionLocalProvider(LocalContentColor provides color) {
         Row(
             modifier = modifier.fillMaxWidth(),
@@ -60,7 +70,7 @@ internal fun HestiaNotice(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(painterResource(icon), contentDescription = null)
-            Text(stringResource(message), Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
+            Text(text, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
         }
     }
 }

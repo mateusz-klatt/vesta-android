@@ -47,4 +47,15 @@
     <string name="hestia_alarm_notifications_unavailable">Alarmvarsler er ikke tilgjengelige på denne serveren.</string>
     <string name="hestia_alarm_channel_name">Alarm</string>
     <string name="hestia_alarm_notification_text">Alarm: aktivitet hjemme</string>
+    <string name="hestia_alarm_ack_all">Bekreft alle</string>
+    <string name="hestia_alarm_ack_all_list_changed">Hendelseslisten ble endret. Sjekk de gjeldende hendelsene.</string>
+    <string name="hestia_alarm_ack_all_failed">Kunne ikke kvittere for alle hendelsene. Prøv igjen.</string>
+    <plurals name="hestia_alarm_confirm_ack_all">
+        <item quantity="one">Kvittere for %d utløst hendelse?</item>
+        <item quantity="other">Kvittere for %d utløste hendelser?</item>
+    </plurals>
+    <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
+        <item quantity="one">For mange forespørsler. Prøv igjen om %d sekund.</item>
+        <item quantity="other">For mange forespørsler. Prøv igjen om %d sekunder.</item>
+    </plurals>
 </resources>

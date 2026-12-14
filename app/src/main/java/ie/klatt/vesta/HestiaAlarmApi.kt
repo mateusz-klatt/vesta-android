@@ -1,6 +1,8 @@
 package ie.klatt.vesta
 
+import java.time.Instant
 import java.util.UUID
+import kotlin.math.ceil
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -9,6 +11,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
 /** Hestia contract that first accepts `/api/alarm/push-token`; hestia refuses an older header there. */
@@ -21,7 +24,12 @@ internal const val HestiaAlarmStatusPath = "/api/alarm/status"
 internal const val HestiaAlarmEventsPath = "/api/alarm/events"
 internal const val HestiaAlarmModePath = "/api/alarm/mode"
 internal const val HestiaAlarmAckPath = "/api/alarm/events/ack"
+internal const val HestiaAlarmAckAllPath = "/api/alarm/events/ack-all"
 internal const val HestiaAlarmPushTokenPath = "/api/alarm/push-token"
+internal const val HestiaAuthFeaturesPath = "/api/auth/features"
+
+/** Hestia contract that adds `/api/alarm/events/ack-all`; hestia refuses an older header there. */
+internal const val HestiaAlarmAckAllContract = "0.103.0"
 
 /**
  * Hestia contract of the presence-device routes. Only those two calls send it: hestia refuses them without it, and
@@ -149,11 +157,48 @@ internal sealed interface HestiaAlarmWrite<out T> {
     data object Failed : HestiaAlarmWrite<Nothing>
 }
 
+/** Outcome of `POST /api/alarm/events/ack-all` (contract 0.103.0). */
+internal sealed interface HestiaAlarmAckAll {
+    data class Done(val acknowledged: Int) : HestiaAlarmAckAll
+
+    /** A hestia without 0.103.0: missing route (404 without `alarm_event_missing`, 405, 410, 501) or 400 `contract_version_invalid`. */
+    data object Unsupported : HestiaAlarmAckAll
+
+    /** 400 invalid request. */
+    data object InvalidRequest : HestiaAlarmAckAll
+
+    /** 401 authentication required. */
+    data object Unauthorized : HestiaAlarmAckAll
+
+    /** 403 permission or origin denied. */
+    data object Forbidden : HestiaAlarmAckAll
+
+    /** 404 `alarm_event_missing`: unknown or expired boundary event. */
+    data object BoundaryMissing : HestiaAlarmAckAll
+
+    /** 409 `alarm_event_not_fired`: boundary is pending or cancelled. */
+    data object NotFired : HestiaAlarmAckAll
+
+    /** 429 rate limited; [retryAfterSeconds] is positive seconds from `Retry-After` when valid. */
+    data class RateLimited(val retryAfterSeconds: Int?) : HestiaAlarmAckAll
+
+    /** 503 alarm database or authorization unavailable. */
+    data object Unavailable : HestiaAlarmAckAll
+
+    /** Network error, redirect, other 5xx, or an unreadable reply. */
+    data object Failed : HestiaAlarmAckAll
+}
+
 /**
- * The manager-session alarm routes. Hestia does not negotiate a contract version on them, so none is sent.
- * 401 and 403 are thrown as [HestiaFailure]; a route an older server lacks reads as [HestiaAlarmRead.Unavailable].
+ * The manager-session alarm routes. Hestia does not negotiate a contract version on the base routes, so none is sent;
+ * `/api/alarm/events/ack-all` and its `/api/auth/features` probe send [HestiaAlarmAckAllContract].
+ * 401 and 403 are thrown as [HestiaFailure] on the base routes; a route an older server lacks reads as [HestiaAlarmRead.Unavailable].
  */
-internal class HestiaAlarmApi(private val transport: HestiaTransport = HttpsHestiaTransport()) {
+internal class HestiaAlarmApi(
+    private val transport: HestiaTransport,
+    private val now: () -> Instant,
+) {
+    constructor(transport: HestiaTransport = HttpsHestiaTransport()) : this(transport, Instant::now)
     val devices = HestiaAlarmDevicesApi(transport)
 
     suspend fun status(session: HestiaSession): HestiaAlarmRead<AlarmStatus> {
@@ -190,6 +235,69 @@ internal class HestiaAlarmApi(private val transport: HestiaTransport = HttpsHest
         return write(response) { root -> decodeAlarmEvent(root["event"] as? JsonObject ?: throw invalid()) }
     }
 
+    /**
+     * Probes `/api/auth/features` at contract 0.103.0 without a session bearer. Hestia omits all versioned flags when
+     * asked for a contract newer than it serves, and emits them as booleans when 0.103.0 is supported.
+     */
+    suspend fun supportsAckAll(origin: HestiaOrigin): Boolean {
+        val response = try {
+            transport.execute(
+                HestiaRequest(origin, "GET", HestiaAuthFeaturesPath, contractVersion = HestiaAlarmAckAllContract),
+            )
+        } catch (_: HestiaFailure) {
+            return false
+        }
+        if (response.status != 200) return false
+        val document = response.body.jsonObjectOrNull() ?: return false
+        val contract = (document["auth_contract"] as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull
+        if (contract == null || contract < 2) return false
+        val features = (document["features"] as? JsonArray)?.map {
+            (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content ?: return false
+        } ?: return false
+        if ("alarm_ack_all" in document) return document.boolean("alarm_ack_all") == true
+        if ("alarm_ack_all" in features) return true
+        return AckAllVersionedFeatureFlags.any { document.boolean(it) != null }
+    }
+
+    suspend fun acknowledgeAll(session: HestiaSession, boundaryEventId: String): HestiaAlarmAckAll {
+        val body = buildJsonObject { put("through", boundaryEventId) }.toString()
+        val request = HestiaRequest(
+            session.origin,
+            "POST",
+            HestiaAlarmAckAllPath,
+            session.bearerToken,
+            body,
+            contractVersion = HestiaAlarmAckAllContract,
+        )
+        val response = try {
+            transport.execute(request)
+        } catch (_: HestiaFailure) {
+            return HestiaAlarmAckAll.Failed
+        }
+        val reply = response.body.jsonObjectOrNull()
+        if (response.status == 200) {
+            val acknowledged = reply?.takeIf { it["ok"] == JsonPrimitive(true) }?.nonNegativeInt("acknowledged")
+            return if (acknowledged != null) HestiaAlarmAckAll.Done(acknowledged) else HestiaAlarmAckAll.Failed
+        }
+        val code = reply?.takeIf { it["ok"] != JsonPrimitive(true) }?.string("error")
+        return when (response.status) {
+            400 -> if (code == "contract_version_invalid") HestiaAlarmAckAll.Unsupported else HestiaAlarmAckAll.InvalidRequest
+            401 -> HestiaAlarmAckAll.Unauthorized
+            403 -> HestiaAlarmAckAll.Forbidden
+            404 -> if (code == "alarm_event_missing") HestiaAlarmAckAll.BoundaryMissing else HestiaAlarmAckAll.Unsupported
+            405, 410, 501 -> HestiaAlarmAckAll.Unsupported
+            409 -> if (code == null || code == "alarm_event_not_fired") HestiaAlarmAckAll.NotFired else HestiaAlarmAckAll.Failed
+            429 -> HestiaAlarmAckAll.RateLimited(retryAfterSeconds(response.retryAfter))
+            503 -> HestiaAlarmAckAll.Unavailable
+            else -> HestiaAlarmAckAll.Failed
+        }
+    }
+
+    private fun retryAfterSeconds(header: String?): Int? {
+        val delay = HestiaQrLoginApi.retryAfter(header, now()) ?: return null
+        return if (delay > 0.0) ceil(delay).toInt() else null
+    }
+
     private fun <T> write(response: HestiaResponse, decode: (JsonObject) -> T): HestiaAlarmWrite<T> = when (response.status) {
         200 -> {
             val root = response.json()
@@ -206,6 +314,13 @@ internal class HestiaAlarmApi(private val transport: HestiaTransport = HttpsHest
 
     private companion object {
         val MissingRouteStatuses = setOf(404, 405, 410, 501)
+        val AckAllVersionedFeatureFlags = listOf(
+            "budget_native_edit",
+            "budget_delegated_read",
+            "receipt_device_group_detail",
+            "receipt_device_evidence",
+            "receipt_device_transaction_search",
+        )
     }
 }
 
@@ -428,4 +543,10 @@ private fun JsonObject.number(name: String): Double? {
     val primitive = this[name] as? JsonPrimitive ?: return null
     if (primitive.isString || primitive is JsonNull) return null
     return primitive.content.toDoubleOrNull()?.takeIf { it.isFinite() }
+}
+
+private fun JsonObject.nonNegativeInt(name: String): Int? {
+    val primitive = this[name] as? JsonPrimitive ?: return null
+    if (primitive.isString || primitive is JsonNull) return null
+    return primitive.intOrNull?.takeIf { it >= 0 }
 }

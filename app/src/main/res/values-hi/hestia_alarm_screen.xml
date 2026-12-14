@@ -47,4 +47,15 @@
     <string name="hestia_alarm_notifications_unavailable">इस सर्वर पर अलार्म सूचनाएँ उपलब्ध नहीं हैं।</string>
     <string name="hestia_alarm_channel_name">अलार्म</string>
     <string name="hestia_alarm_notification_text">अलार्म: घर पर गतिविधि</string>
+    <string name="hestia_alarm_ack_all">सभी अलार्म स्वीकार करें</string>
+    <string name="hestia_alarm_ack_all_list_changed">घटनाओं की सूची बदल गई है। मौजूदा घटनाएँ देखें।</string>
+    <string name="hestia_alarm_ack_all_failed">सभी घटनाओं की पुष्टि नहीं हो सकी। फिर से कोशिश करें।</string>
+    <plurals name="hestia_alarm_confirm_ack_all">
+        <item quantity="one">%d अलार्म घटना की पुष्टि करें?</item>
+        <item quantity="other">%d अलार्म घटनाओं की पुष्टि करें?</item>
+    </plurals>
+    <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
+        <item quantity="one">बहुत ज़्यादा अनुरोध भेजे गए हैं। %d सेकंड बाद फिर कोशिश करें।</item>
+        <item quantity="other">बहुत ज़्यादा अनुरोध भेजे गए हैं। %d सेकंड बाद फिर कोशिश करें।</item>
+    </plurals>
 </resources>

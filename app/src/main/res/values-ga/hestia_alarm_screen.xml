@@ -47,4 +47,21 @@
     <string name="hestia_alarm_notifications_unavailable">Níl fógraí aláraim ar fáil ar an bhfreastalaí seo.</string>
     <string name="hestia_alarm_channel_name">Aláram</string>
     <string name="hestia_alarm_notification_text">Aláram: gníomhaíocht sa bhaile</string>
+    <string name="hestia_alarm_ack_all">Deimhnigh gach ceann</string>
+    <string name="hestia_alarm_ack_all_list_changed">D’athraigh liosta na dteagmhas. Seiceáil na teagmhais reatha.</string>
+    <string name="hestia_alarm_ack_all_failed">Níorbh fhéidir na teagmhais go léir a admháil. Bain triail eile as.</string>
+    <plurals name="hestia_alarm_confirm_ack_all">
+        <item quantity="one">An admhaítear %d teagmhas aláraim?</item>
+        <item quantity="two">An admhaítear %d theagmhas aláraim?</item>
+        <item quantity="few">An admhaítear %d theagmhas aláraim?</item>
+        <item quantity="many">An admhaítear %d dteagmhas aláraim?</item>
+        <item quantity="other">An admhaítear %d teagmhas aláraim?</item>
+    </plurals>
+    <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
+        <item quantity="one">An iomarca iarratas. Bain triail eile as i gceann %d soicind.</item>
+        <item quantity="two">An iomarca iarratas. Bain triail eile as i gceann %d shoicind.</item>
+        <item quantity="few">An iomarca iarratas. Bain triail eile as i gceann %d shoicind.</item>
+        <item quantity="many">An iomarca iarratas. Bain triail eile as i gceann %d soicind.</item>
+        <item quantity="other">An iomarca iarratas. Bain triail eile as i gceann %d soicind.</item>
+    </plurals>
 </resources>
