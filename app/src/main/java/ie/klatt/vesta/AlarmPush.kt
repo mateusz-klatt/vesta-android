@@ -138,11 +138,11 @@ internal class AlarmPushCoordinator(
      * one's alerts even if its capability check never succeeds. A rejected session is not a sign-out: alerts stay on
      * until somebody signs in.
      */
-    fun onSession(session: HestiaSession?) {
+    fun onSession(session: HestiaSession?, adoptsLegacy: Boolean = false) {
         if (session === this.session) return
         this.session = session
         allowed = false
-        if (session != null) bind(alarmAccountKey(session.origin, session.user), session.loginId)
+        if (session != null) bind(alarmAccountKey(session.origin, session.user), session.loginId, adoptsLegacy)
         publish()
         refresh()
     }
@@ -337,14 +337,17 @@ internal class AlarmPushCoordinator(
         return false
     }
 
-    /** Ties the intent to one (origin, actor): another account or server never inherits it. */
-    private fun bind(account: String, loginId: String?) {
+    /** Ties the intent to one login: another account, server, or login never inherits it unless legacy adoption applies. */
+    private fun bind(account: String, loginId: String?, adoptsLegacy: Boolean) {
         val bound = store.account
-        if (bound != null && bound != account && (store.enabled || store.registeredFingerprint != null)) {
-            // The old account's session is gone; deleting the FCM token ends its deliveries.
+        val boundLogin = store.loginId
+        val adopted = adoptsLegacy && bound == account && boundLogin == null
+        val differentOwner = (bound != null && bound != account) || (boundLogin != loginId && !adopted)
+        if (differentOwner && (store.enabled || store.registeredFingerprint != null)) {
+            // The old login's session is gone; deleting the FCM token ends its deliveries.
             stop(null)
         }
-        if (bound != account || loginId != null && store.loginId != loginId) store.setOwner(account, loginId)
+        if (bound != account || boundLogin != loginId) store.setOwner(account, loginId)
     }
 
     private fun enable() {

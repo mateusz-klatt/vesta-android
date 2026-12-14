@@ -62,8 +62,13 @@ class AlarmPushCoordinatorTest {
         val ui get() = push.ui.value
     }
 
-    private fun AlarmPushCoordinator.signIn(session: HestiaSession?, allowed: Boolean, known: Boolean) {
-        onSession(session)
+    private fun AlarmPushCoordinator.signIn(
+        session: HestiaSession?,
+        allowed: Boolean,
+        known: Boolean,
+        adoptsLegacy: Boolean = false,
+    ) {
+        onSession(session, adoptsLegacy)
         onAccess(session, allowed, known)
     }
 
@@ -336,6 +341,83 @@ class AlarmPushCoordinatorTest {
         fixture.push.signIn(third, allowed = true, known = true)
         assertEquals(alarmAccountKey(origin, third.user), fixture.store.account)
         assertNull(fixture.store.loginId)
+    }
+
+    @Test
+    fun sameAccountWithDifferentLoginStopsAndDeletesExistingRegistration() = runTest {
+        val fixture = Fixture(backgroundScope)
+        val first = HestiaSession(origin, "fixture-manager", "fixture-session-1", loginId = "login-a")
+        fixture.push.signIn(first, allowed = true, known = true)
+        fixture.push.setEnabled(true)
+        runCurrent()
+        assertTrue(fixture.store.enabled)
+        assertNotNull(fixture.store.registeredFingerprint)
+        assertEquals("login-a", fixture.store.loginId)
+
+        val second = HestiaSession(origin, "fixture-manager", "fixture-session-2", loginId = "login-b")
+        fixture.push.signIn(second, allowed = true, known = true)
+        runCurrent()
+        assertFalse(fixture.store.enabled)
+        assertNull(fixture.store.registeredFingerprint)
+        assertEquals(1, fixture.messaging.deletes)
+        assertEquals(alarmAccountKey(origin, second.user), fixture.store.account)
+        assertEquals("login-b", fixture.store.loginId)
+    }
+
+    @Test
+    fun untaggedSettingsStopUnderNonAdoptingOwner() = runTest {
+        val fixture = Fixture(backgroundScope)
+        val account = alarmAccountKey(origin, "fixture-manager")
+        fixture.store.setOwner(account, loginId = null)
+        fixture.store.enabled = true
+        fixture.store.registeredFingerprint = "fixture-fingerprint"
+
+        val nonAdopting = HestiaSession(origin, "fixture-manager", "fixture-session", loginId = "login-b")
+        fixture.push.signIn(nonAdopting, allowed = true, known = true)
+        runCurrent()
+        assertFalse(fixture.store.enabled)
+        assertNull(fixture.store.registeredFingerprint)
+        assertEquals(1, fixture.messaging.deletes)
+        assertEquals(account, fixture.store.account)
+        assertEquals("login-b", fixture.store.loginId)
+    }
+
+    @Test
+    fun untaggedSettingsOfSameAccountAreKeptAndTaggedUnderAdoptingOwner() = runTest {
+        val fixture = Fixture(backgroundScope)
+        val account = alarmAccountKey(origin, "fixture-manager")
+        fixture.store.setOwner(account, loginId = null)
+        fixture.store.enabled = true
+        fixture.store.registeredFingerprint = "fixture-fingerprint"
+
+        val adopting = HestiaSession(origin, "fixture-manager", "fixture-session", loginId = "login-a")
+        fixture.push.signIn(adopting, allowed = true, known = true, adoptsLegacy = true)
+        runCurrent()
+        assertTrue(fixture.store.enabled)
+        assertEquals(0, fixture.messaging.deletes)
+        assertEquals(account, fixture.store.account)
+        assertEquals("login-a", fixture.store.loginId)
+
+        // Adopting still never transfers a registration tagged to another login or belonging to another account.
+        val otherLogin = HestiaSession(origin, "fixture-manager", "fixture-session-2", loginId = "login-b")
+        fixture.push.signIn(otherLogin, allowed = true, known = true, adoptsLegacy = true)
+        runCurrent()
+        assertFalse(fixture.store.enabled)
+        assertNull(fixture.store.registeredFingerprint)
+        assertEquals(1, fixture.messaging.deletes)
+        assertEquals("login-b", fixture.store.loginId)
+
+        val otherAccountFixture = Fixture(backgroundScope)
+        otherAccountFixture.store.setOwner(alarmAccountKey(origin, "other-manager"), loginId = null)
+        otherAccountFixture.store.enabled = true
+        otherAccountFixture.store.registeredFingerprint = "fixture-fingerprint"
+        otherAccountFixture.push.signIn(adopting, allowed = true, known = true, adoptsLegacy = true)
+        runCurrent()
+        assertFalse(otherAccountFixture.store.enabled)
+        assertNull(otherAccountFixture.store.registeredFingerprint)
+        assertEquals(1, otherAccountFixture.messaging.deletes)
+        assertEquals(account, otherAccountFixture.store.account)
+        assertEquals("login-a", otherAccountFixture.store.loginId)
     }
 
     @Test
