@@ -17,6 +17,8 @@ internal data class HestiaAlarmAccess(
     val canManageUsers: Boolean,
     /** hestia refused an alarm request, and no capability check that began after that has succeeded yet. */
     val isRefused: Boolean = false,
+    /** Whether `/api/auth/features` already confirmed contract 0.103.0; null probes lazily in the store. */
+    val supportsAckAll: Boolean? = null,
 ) {
     val canManageDevices: Boolean get() = canControl && canManageUsers
 }
@@ -189,7 +191,7 @@ internal class HestiaAlarmStore(
             state.value = HestiaAlarmUi(
                 canControl = access.canControl,
                 canManageDevices = access.canManageDevices,
-                ackAllSupported = ackAllSupportedFor(access.session.origin),
+                ackAllSupported = ackAllSupportedFor(access.session.origin, access.supportsAckAll),
             )
             reload()
         }
@@ -253,11 +255,13 @@ internal class HestiaAlarmStore(
         if (!stillAllowed()) return
         val access = currentAccess() ?: return
         if (!hidden) {
+            val supported = ackAllSupportedFor(access.session.origin, access.supportsAckAll)
             state.value = current.copy(
                 canControl = access.canControl,
                 canManageDevices = access.canManageDevices,
+                ackAllSupported = supported,
                 pendingConfirmation = current.pendingConfirmation.takeIf { access.canControl },
-                pendingAckAll = current.pendingAckAll.takeIf { access.canControl },
+                pendingAckAll = current.pendingAckAll.takeIf { access.canControl && supported },
             )
             syncAckAllSupport()
         } else if (!access.isRefused && !current.isLoading) {
@@ -468,8 +472,8 @@ internal class HestiaAlarmStore(
         }
     }
 
-    private fun ackAllSupportedFor(origin: HestiaOrigin): Boolean =
-        origin !in ackAllRejectedOrigins && ackAllProbedOrigins[origin] == true
+    private fun ackAllSupportedFor(origin: HestiaOrigin, advertised: Boolean? = currentAccess()?.supportsAckAll): Boolean =
+        origin !in ackAllRejectedOrigins && (advertised ?: (ackAllProbedOrigins[origin] == true))
 
     private fun syncAckAllSupport() {
         val current = state.value ?: return
@@ -479,6 +483,16 @@ internal class HestiaAlarmStore(
         if (origin in ackAllRejectedOrigins) {
             if (current.ackAllSupported || current.pendingAckAll != null) {
                 state.value = current.copy(ackAllSupported = false, pendingAckAll = null)
+            }
+            return
+        }
+        val advertised = currentAccess()?.takeIf { it.session === held }?.supportsAckAll
+        if (advertised != null) {
+            if (current.ackAllSupported != advertised) {
+                state.value = current.copy(
+                    ackAllSupported = advertised,
+                    pendingAckAll = current.pendingAckAll.takeIf { advertised },
+                )
             }
             return
         }
@@ -637,7 +651,7 @@ internal class HestiaAlarmStore(
                         isLoading = false,
                         canControl = access?.canControl == true,
                         canManageDevices = access?.canManageDevices == true,
-                        ackAllSupported = ackAllSupportedFor(held.origin),
+                        ackAllSupported = ackAllSupportedFor(held.origin, access?.supportsAckAll),
                         notAcknowledged = now.notAcknowledged.afterReading(page.events),
                         failure = now.failure.takeUnless {
                             it == HestiaAlarmFailure.Load || it == HestiaAlarmFailure.Unavailable ||

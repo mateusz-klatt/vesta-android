@@ -120,7 +120,10 @@ class HestiaDelegatedBudgetTest {
         val exchange = requests.single { it.path == ExchangePath }
         assertEquals(HestiaDelegatedBudgetContract, exchange.contractVersion)
         assertFalse(requireNotNull(exchange.body).contains("prior_token"))
-        assertEquals(listOf(null, HestiaDelegatedBudgetContract), requests.filter { it.path == FeaturesPath }.map { it.contractVersion })
+        assertEquals(
+            listOf(HestiaAlarmAckAllContract, HestiaDelegatedBudgetContract),
+            requests.filter { it.path == FeaturesPath }.map { it.contractVersion },
+        )
         assertEquals(HestiaDelegatedBudgetContract, requests.single { it.path == CapabilitiesPath }.contractVersion)
 
         var denials = 0
@@ -399,7 +402,7 @@ class HestiaDelegatedBudgetTest {
         val vault = credentialStore()
         assertTrue(vault.save(credential(ownerDeviceToken(), OwnerSession)))
         val pairing = pairing(backgroundScope, mutableListOf(), vault) { request ->
-            if (holdProbe && request.path == FeaturesPath && request.contractVersion == null) {
+            if (holdProbe && request.path == FeaturesPath && request.contractVersion == HestiaAlarmAckAllContract) {
                 started.complete(Unit)
                 release.await()
             }
@@ -593,7 +596,7 @@ class HestiaDelegatedBudgetTest {
         assertNull(requests.single { it.path == ExchangePath }.contractVersion)
         assertNull(requests.single { it.path == CapabilitiesPath }.contractVersion)
         assertEquals(
-            listOf(null, HestiaDelegatedBudgetContract),
+            listOf(HestiaAlarmAckAllContract, HestiaDelegatedBudgetContract),
             requests.filter { it.path == FeaturesPath }.map { it.contractVersion },
         )
     }
@@ -635,7 +638,7 @@ class HestiaDelegatedBudgetTest {
         assertNull(requests.single { it.path == ExchangePath }.contractVersion)
         assertNull(requests.single { it.path == CapabilitiesPath }.contractVersion)
         assertEquals(
-            listOf(null, HestiaDelegatedBudgetContract),
+            listOf(HestiaAlarmAckAllContract, HestiaDelegatedBudgetContract),
             requests.filter { it.path == FeaturesPath }.map { it.contractVersion },
         )
     }

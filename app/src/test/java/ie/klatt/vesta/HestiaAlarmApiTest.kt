@@ -199,26 +199,53 @@ class HestiaAlarmApiTest {
 
     @Test
     fun capabilitiesGateTheAlarmOnViewAndControl() {
-        fun decode(permissions: String) = HestiaDeviceAuthorization.decode(
-            session,
-            json("""{"user":"fixture-manager","installation_permissions":$permissions,"own_budget":null,"delegated_receipts":null}"""),
-            budgetReadAdvertised = false,
-        )
-        val older = decode("""["ioc.view"]""")
-        assertFalse(older.canViewAlarm)
-        assertFalse(older.canControlAlarm)
-        val viewer = decode("""["alarm.view","system.manage_users"]""")
-        assertTrue(viewer.canViewAlarm)
-        assertFalse(viewer.canControlAlarm)
-        val controller = decode("""["alarm.view","alarm.control","system.manage_users"]""")
-        assertTrue(controller.canControlAlarm)
-        assertFalse(decode("""["alarm.control"]""").canControlAlarm)
-        val member = decode("""["alarm.view","alarm.control"]""")
-        assertTrue(member.canViewAlarm)
-        assertTrue(member.canControlAlarm)
-        val noView = decode("""["system.manage_users","alarm.control"]""")
-        assertFalse(noView.canViewAlarm)
-        assertFalse(noView.canControlAlarm)
+        fun decode(permissions: String, supportsAlarm0103: Boolean? = null) =
+            if (supportsAlarm0103 == null) {
+                HestiaDeviceAuthorization.decode(
+                    session,
+                    json("""{"user":"fixture-manager","installation_permissions":$permissions,"own_budget":null,"delegated_receipts":null}"""),
+                    budgetReadAdvertised = false,
+                )
+            } else {
+                HestiaDeviceAuthorization.decode(
+                    session,
+                    json("""{"user":"fixture-manager","installation_permissions":$permissions,"own_budget":null,"delegated_receipts":null}"""),
+                    budgetReadAdvertised = false,
+                    supportsAlarm0103 = supportsAlarm0103,
+                )
+            }
+
+        // Unknown server version (default) and below 0.103.0 use the old rule: alarm.view + system.manage_users.
+        for (supported in listOf(null, false)) {
+            val older = decode("""["ioc.view"]""", supported)
+            assertFalse(older.canViewAlarm)
+            assertFalse(older.canControlAlarm)
+            val viewerAdmin = decode("""["alarm.view","system.manage_users"]""", supported)
+            assertTrue(viewerAdmin.canViewAlarm)
+            assertFalse(viewerAdmin.canControlAlarm)
+            val controllerAdmin = decode("""["alarm.view","alarm.control","system.manage_users"]""", supported)
+            assertTrue(controllerAdmin.canViewAlarm)
+            assertTrue(controllerAdmin.canControlAlarm)
+            assertFalse(decode("""["alarm.control","system.manage_users"]""", supported).canControlAlarm)
+            assertFalse(decode("""["system.manage_users","alarm.control"]""", supported).canViewAlarm)
+            val memberViewOnly = decode("""["alarm.view"]""", supported)
+            assertFalse(memberViewOnly.canViewAlarm)
+            assertFalse(memberViewOnly.canControlAlarm)
+            val memberControl = decode("""["alarm.view","alarm.control"]""", supported)
+            assertFalse(memberControl.canViewAlarm)
+            assertFalse(memberControl.canControlAlarm)
+        }
+
+        // On 0.103.0 or later, alarm.view alone gives view access and alarm.control gives control.
+        val memberView = decode("""["alarm.view"]""", true)
+        assertTrue(memberView.canViewAlarm)
+        assertFalse(memberView.canControlAlarm)
+        val memberControl = decode("""["alarm.view","alarm.control"]""", true)
+        assertTrue(memberControl.canViewAlarm)
+        assertTrue(memberControl.canControlAlarm)
+        assertFalse(decode("""["alarm.control"]""", true).canViewAlarm)
+        assertFalse(decode("""["alarm.control"]""", true).canControlAlarm)
+        assertFalse(decode("""["system.manage_users","alarm.control"]""", true).canViewAlarm)
         assertTrue(decode("""["presence.report"]""").canReportPresence)
     }
 

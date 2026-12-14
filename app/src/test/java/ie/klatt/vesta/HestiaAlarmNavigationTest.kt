@@ -118,8 +118,16 @@ class HestiaAlarmNavigationTest {
     @Test
     fun acknowledgeAllConfirmsPostsWith0103AndReloadsTheAlarmScreen() {
         ackAllSupported = true
-        openAlarm()
+        showHome()
+        awaitAction("Alarm")
+        val featuresBeforeOpen = requests.count { it.path == "/api/auth/features" }
+        compose.onNodeWithContentDescription("Alarm").performClick()
+        awaitText("The alarm is not armed")
         awaitText("Acknowledge all")
+        compose.runOnIdle {
+            // Reuses the 0.103.0 result from the capability probe without sending a new features request.
+            assertEquals(featuresBeforeOpen, requests.count { it.path == "/api/auth/features" })
+        }
         compose.onNodeWithText("Acknowledge all").performClick()
         awaitText("Acknowledge 1 fired event?")
         compose.onNode(hasText("Acknowledge all") and hasAnyAncestor(isDialog())).performClick()
@@ -135,7 +143,45 @@ class HestiaAlarmNavigationTest {
     }
 
     @Test
+    fun aMemberWithoutManageUsersHasNoAlarmAccessOrPushToggleOnAServerBelow0103() {
+        role = "viewer"
+        permissions = """["alarm.view","alarm.control"]"""
+        alarmStatusCode = 403
+        showHome()
+        assertAlarmHidden()
+        val checks = capabilityChecks()
+        compose.mainClock.advanceTimeBy(120_000)
+        repeat(5) { settle() }
+        compose.runOnIdle {
+            assertEquals(checks, capabilityChecks())
+            assertTrue(alarmPaths().isEmpty())
+            assertEquals(0, alarmStreams)
+        }
+    }
+
+    @Test
+    fun anAdminWhoLosesManageUsersOnAServerBelow0103LosesAlarmAccessAndPush() {
+        permissions = """["ioc.view","alarm.view","alarm.control","system.manage_users"]"""
+        showHome()
+        enableAlarmNotifications()
+        openAlarmScreen()
+        compose.onNodeWithText("The alarm is not armed").assertIsDisplayed()
+        compose.onNodeWithText("Acknowledge all").assertDoesNotExist()
+
+        // Losing only system.manage_users on a server below 0.103.0 removes alarm access and stops push.
+        permissions = """["ioc.view","alarm.view","alarm.control"]"""
+        compose.runOnIdle { checkNotNull(viewModel.devicePairing).refresh() }
+        awaitRequest { viewModel.alarm.ui.value == null && fcmDeletes == 1 }
+        compose.onNodeWithText(NoPermission).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Alarm").assertDoesNotExist()
+        compose.runOnIdle { assertFalse(pushStore.enabled) }
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithText("Alarm notifications").assertDoesNotExist()
+    }
+
+    @Test
     fun aMemberWithAlarmViewCanReadAndOptIntoNotifications() {
+        ackAllSupported = true
         role = "viewer"
         permissions = """["alarm.view"]"""
         showHome()
@@ -161,6 +207,7 @@ class HestiaAlarmNavigationTest {
 
     @Test
     fun aMemberWithAlarmControlCanChangeModeAndAcknowledge() {
+        ackAllSupported = true
         role = "viewer"
         permissions = """["ioc.view","alarm.view","alarm.control"]"""
         showHome()
@@ -192,6 +239,7 @@ class HestiaAlarmNavigationTest {
 
     @Test
     fun withoutAlarmPermissionsTheAlarmIsHiddenAndNotificationTapsAreDropped() {
+        ackAllSupported = true
         role = "viewer"
         permissions = """["ioc.view"]"""
         showHome()
@@ -249,6 +297,7 @@ class HestiaAlarmNavigationTest {
 
     @Test
     fun refusedMemberNotificationsCanBeTurnedOnLater() {
+        ackAllSupported = true
         role = "viewer"
         permissions = """["alarm.view"]"""
         pushTokenCode = 403
@@ -611,6 +660,7 @@ class HestiaAlarmNavigationTest {
 
     @Test
     fun losingUserManagementClosesOnlyTheDeviceListAndKeepsNotifications() {
+        ackAllSupported = true
         permissions = """["alarm.view","alarm.control","system.manage_users"]"""
         devicesReplies += HestiaResponse(200, """{"devices":[$Tablet]}""")
         showHome()
@@ -735,6 +785,7 @@ class HestiaAlarmNavigationTest {
     }
 
     private fun openRefusedMemberAlarm() {
+        ackAllSupported = true
         role = "viewer"
         permissions = """["alarm.view","alarm.control"]"""
         alarmStatusCode = 403

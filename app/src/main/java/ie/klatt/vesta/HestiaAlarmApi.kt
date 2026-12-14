@@ -40,7 +40,7 @@ internal const val HestiaAlarmDevicesPath = "/api/alarm/devices"
 internal const val HestiaAlarmDevicesUnenrollPath = "/api/alarm/devices/unenroll"
 
 internal const val HestiaAlarmViewPermission = "alarm.view"
-/** Required on top of alarm control to manage presence devices. */
+/** Required on top of alarm control to manage presence devices, and for any alarm access below contract 0.103.0. */
 internal const val HestiaAlarmManagePermission = "system.manage_users"
 internal const val HestiaAlarmControlPermission = "alarm.control"
 
@@ -248,15 +248,7 @@ internal class HestiaAlarmApi(
             return false
         }
         if (response.status != 200) return false
-        val document = response.body.jsonObjectOrNull() ?: return false
-        val contract = (document["auth_contract"] as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull
-        if (contract == null || contract < 2) return false
-        val features = (document["features"] as? JsonArray)?.map {
-            (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content ?: return false
-        } ?: return false
-        if ("alarm_ack_all" in document) return document.boolean("alarm_ack_all") == true
-        if ("alarm_ack_all" in features) return true
-        return AckAllVersionedFeatureFlags.any { document.boolean(it) != null }
+        return response.body.jsonObjectOrNull()?.supportsAlarm0103() == true
     }
 
     suspend fun acknowledgeAll(session: HestiaSession, boundaryEventId: String): HestiaAlarmAckAll {
@@ -314,14 +306,31 @@ internal class HestiaAlarmApi(
 
     private companion object {
         val MissingRouteStatuses = setOf(404, 405, 410, 501)
-        val AckAllVersionedFeatureFlags = listOf(
-            "budget_native_edit",
-            "budget_delegated_read",
-            "receipt_device_group_detail",
-            "receipt_device_evidence",
-            "receipt_device_transaction_search",
-        )
     }
+}
+
+private val Alarm0103VersionedFeatureFlags = listOf(
+    "budget_native_edit",
+    "budget_delegated_read",
+    "receipt_device_group_detail",
+    "receipt_device_evidence",
+    "receipt_device_transaction_search",
+)
+
+/**
+ * Whether a `/api/auth/features` reply requested at contract 0.103.0 confirms that the server supports 0.103.0
+ * (which includes bulk alarm acknowledgement and member alarm access without `system.manage_users`). Hestia omits all
+ * versioned flags when asked for a contract newer than it serves, and emits them as booleans when 0.103.0 is supported.
+ */
+internal fun JsonObject.supportsAlarm0103(): Boolean {
+    val contract = (this["auth_contract"] as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull
+    if (contract == null || contract < 2) return false
+    val features = (this["features"] as? JsonArray)?.map {
+        (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content ?: return false
+    } ?: return false
+    if ("alarm_ack_all" in this) return boolean("alarm_ack_all") == true
+    if ("alarm_ack_all" in features) return true
+    return Alarm0103VersionedFeatureFlags.any { boolean(it) != null }
 }
 
 /**
