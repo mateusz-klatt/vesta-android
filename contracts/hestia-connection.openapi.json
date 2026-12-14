@@ -29,6 +29,43 @@
         "title": "ActivityEvent",
         "type": "object"
       },
+      "AlarmAckAllRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "through": {
+            "description": "ID of the newest event shown as fired, ordered by occurred_at and then id. Choose it from the loaded fired events and the displayed fired alert, including acknowledged fires, before asking for confirmation. Pending and cancelled events are not eligible.",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Through",
+            "type": "string"
+          }
+        },
+        "required": [
+          "through"
+        ],
+        "title": "AlarmAckAllRequest",
+        "type": "object"
+      },
+      "AlarmAckAllResult": {
+        "properties": {
+          "acknowledged": {
+            "minimum": 0,
+            "title": "Acknowledged",
+            "type": "integer"
+          },
+          "ok": {
+            "const": true,
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "acknowledged"
+        ],
+        "title": "AlarmAckAllResult",
+        "type": "object"
+      },
       "AlarmAckRequest": {
         "additionalProperties": false,
         "properties": {
@@ -84,6 +121,12 @@
             "title": "Provider",
             "type": "string"
           },
+          "registration_id": {
+            "description": "An opaque random id that the app makes for each sign-in. POST stores it exactly as sent, and without it clears a stored one. Alerts carry it as registration_id, in the FCM data or beside aps. DELETE with it removes only the registration that has exactly this id, and still answers ok if there is none. Accepted from 0.102.0.",
+            "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+            "title": "Registration Id",
+            "type": "string"
+          },
           "token": {
             "pattern": "^[0-9a-fA-F]{64}$",
             "title": "Token",
@@ -122,6 +165,18 @@
               }
             ],
             "title": "Acked By"
+          },
+          "fire_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Fire timestamp in Unix seconds, included on event list responses from 0.103.0. For newly fired events this is when the fire was recorded. Null for pending, cancelled, or undated fired events.",
+            "title": "Fire At"
           },
           "id": {
             "title": "Id",
@@ -204,6 +259,12 @@
           "provider": {
             "const": "fcm",
             "title": "Provider",
+            "type": "string"
+          },
+          "registration_id": {
+            "description": "An opaque random id that the app makes for each sign-in. POST stores it exactly as sent, and without it clears a stored one. Alerts carry it as registration_id, in the FCM data or beside aps. DELETE with it removes only the registration that has exactly this id, and still answers ok if there is none. Accepted from 0.102.0.",
+            "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+            "title": "Registration Id",
             "type": "string"
           },
           "token": {
@@ -374,6 +435,41 @@
         "title": "AlarmPresenceResult",
         "type": "object"
       },
+      "AlarmPresenceWithdrawal": {
+        "properties": {
+          "issued_permissions": {
+            "description": "Everything the same token may still do, sorted. Empty when token_revoked is true.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Issued Permissions",
+            "type": "array"
+          },
+          "ok": {
+            "const": true,
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "token_revoked": {
+            "description": "True when no other permission was left: the server revoked the token.",
+            "title": "Token Revoked",
+            "type": "boolean"
+          },
+          "withdrawn": {
+            "description": "False when the token had no presence reporting left to give up, as on a repeat.",
+            "title": "Withdrawn",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "withdrawn",
+          "token_revoked",
+          "issued_permissions"
+        ],
+        "title": "AlarmPresenceWithdrawal",
+        "type": "object"
+      },
       "AlarmPushRegisterRequest": {
         "discriminator": {
           "mapping": {
@@ -398,6 +494,12 @@
           "device_install_id": {
             "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
             "title": "Device Install Id",
+            "type": "string"
+          },
+          "registration_id": {
+            "description": "An opaque random id that the app makes for each sign-in. POST stores it exactly as sent, and without it clears a stored one. Alerts carry it as registration_id, in the FCM data or beside aps. DELETE with it removes only the registration that has exactly this id, and still answers ok if there is none. Accepted from 0.102.0.",
+            "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+            "title": "Registration Id",
             "type": "string"
           }
         },
@@ -471,6 +573,11 @@
           },
           "quiet_hours": {
             "$ref": "#/components/schemas/AlarmQuietHours"
+          },
+          "silent_device_threshold_s": {
+            "description": "Seconds without a report (or since enrollment) after which a device is silent and leaves the presence quorum (default 604800 = 7 days). Omitted before 0.94.0.",
+            "title": "Silent Device Threshold S",
+            "type": "integer"
           }
         },
         "required": [
@@ -507,6 +614,13 @@
           },
           "quiet_hours": {
             "$ref": "#/components/schemas/AlarmQuietHours"
+          },
+          "silent_device_threshold_s": {
+            "description": "Seconds without a report (or since enrollment) after which a device is silent and leaves the presence quorum: 1 to 90 days. Accepted from 0.94.0; an older negotiated version gets 400 alarm_invalid_request.",
+            "maximum": 7776000,
+            "minimum": 86400,
+            "title": "Silent Device Threshold S",
+            "type": "integer"
           }
         },
         "title": "AlarmSettingsRequest",
@@ -536,6 +650,11 @@
           },
           "quiet_hours": {
             "$ref": "#/components/schemas/AlarmQuietHours"
+          },
+          "silent_device_threshold_s": {
+            "description": "Seconds without a report (or since enrollment) after which a device is silent and leaves the presence quorum (default 604800 = 7 days). Omitted before 0.94.0.",
+            "title": "Silent Device Threshold S",
+            "type": "integer"
           }
         },
         "required": [
@@ -550,6 +669,23 @@
       },
       "AlarmStatus": {
         "properties": {
+          "auto_idle_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "no_device",
+                  "silent_devices",
+                  "location_unknown"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why Auto mode cannot arm: no enrolled device can report presence (no_device), every device that could has been silent too long (silent_devices), or the location of at least one member is unknown (location_unknown). Null in another mode and while the household is empty or occupied. Treat an unknown value as a generic reason. Omitted before 0.96.0.",
+            "title": "Auto Idle Reason"
+          },
           "effective_armed": {
             "title": "Effective Armed",
             "type": "boolean"
@@ -7921,7 +8057,7 @@
   "paths": {
     "/api/alarm/events": {
       "get": {
-        "description": "Requires alarm.view. Available from 0.90.0.",
+        "description": "Requires alarm.view. History can omit acknowledgers whose names are outside the caller's alarm status. Available from 0.90.0.",
         "operationId": "listAlarmEvents",
         "parameters": [
           {
@@ -7983,7 +8119,7 @@
     },
     "/api/alarm/events/ack": {
       "post": {
-        "description": "Requires alarm.control. Available from 0.90.0.",
+        "description": "Requires alarm.control, which includes alarm.view. A cookie session also needs a same-origin Origin header. Available from 0.90.0.",
         "operationId": "ackAlarmEvent",
         "requestBody": {
           "content": {
@@ -8052,9 +8188,130 @@
         "x-required-role": "admin"
       }
     },
+    "/api/alarm/events/ack-all": {
+      "post": {
+        "description": "Requires alarm.control. Before confirmation, capture the newest event shown as fired. The request acknowledges retained, unacknowledged fired events up to and including that boundary in occurred_at and id order. Other events qualify only when their fire_at is known and no later than the boundary's fire_at. A boundary without fire_at can acknowledge only itself. Only five requests per minute per person. Available from 0.103.0.",
+        "operationId": "ackAllAlarmEvents",
+        "parameters": [
+          {
+            "description": "At least 0.103.0.",
+            "in": "header",
+            "name": "X-Hestia-Contract-Version",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlarmAckAllRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlarmAckAllResult"
+                }
+              }
+            },
+            "description": "number of newly acknowledged events, possibly zero"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlError"
+                }
+              }
+            },
+            "description": "invalid request or contract version"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlError"
+                }
+              }
+            },
+            "description": "authentication required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlError"
+                }
+              }
+            },
+            "description": "permission or origin denied"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlError"
+                }
+              }
+            },
+            "description": "unknown or expired boundary event"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlError"
+                }
+              }
+            },
+            "description": "alarm_event_not_fired: the boundary is pending or cancelled"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlError"
+                }
+              }
+            },
+            "description": "rate limited",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until another bulk acknowledgement is allowed.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlError"
+                }
+              }
+            },
+            "description": "alarm database or authorization unavailable"
+          }
+        },
+        "summary": "Acknowledge fired alarm events through a seen fire",
+        "x-required-permission": "alarm.control",
+        "x-required-role": "admin"
+      }
+    },
     "/api/alarm/mode": {
       "put": {
-        "description": "Requires alarm.control. Available from 0.90.0.",
+        "description": "Requires alarm.control, which includes alarm.view. A cookie session also needs a same-origin Origin header. Available from 0.90.0.",
         "operationId": "setAlarmMode",
         "requestBody": {
           "content": {
@@ -8123,9 +8380,109 @@
       }
     },
     "/api/alarm/presence": {
+      "delete": {
+        "description": "Acts on the calling device token (hdt1.) only, and needs no particular permission. The device leaves the presence quorum and its token loses presence.report, which only a fresh opt-in can bring back. The token itself stays valid while it has another permission; otherwise it is revoked. Existing alarm push registrations don't change. Audited as alarm_device_unenrolled. Available from 0.101.0.",
+        "operationId": "withdrawAlarmPresence",
+        "parameters": [
+          {
+            "description": "At least 0.101.0.",
+            "in": "header",
+            "name": "X-Hestia-Contract-Version",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlarmPresenceWithdrawal"
+                }
+              }
+            },
+            "description": "withdrawn, or nothing was left to withdraw"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlError"
+                }
+              }
+            },
+            "description": "invalid contract version"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlError"
+                }
+              }
+            },
+            "description": "device_token_revoked: the device no longer counts. device_token_expired: it can't report any more. device_token_invalid: unknown, or rotated to a new token, which must then make this call itself. auth_unauthenticated: a session, not a device token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlError"
+                }
+              }
+            },
+            "description": "a legacy receipt token"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlError"
+                }
+              }
+            },
+            "description": "rate limited",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until another withdrawal is allowed.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlError"
+                }
+              }
+            },
+            "description": "unavailable, or the database was busy: nothing changed, so try again"
+          }
+        },
+        "summary": "Stop this device reporting presence",
+        "x-required-permission": "authenticated",
+        "x-required-role": "viewer"
+      },
       "post": {
         "description": "Requires an opted-in device token (hdt1.) with presence.report. Coordinates are rejected. Available from 0.90.0.",
         "operationId": "reportAlarmPresence",
+        "parameters": [
+          {
+            "description": "From 0.99.0, a device whose reporting another device of the same person took over under 0.99.0 gets 403 alarm_presence_replaced. Older versions get 401 device_token_revoked or 403 budget_forbidden. From 0.100.0 no device is replaced any more.",
+            "in": "header",
+            "name": "X-Hestia-Contract-Version",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -8156,6 +8513,16 @@
               }
             },
             "description": "invalid body or coordinates"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlError"
+                }
+              }
+            },
+            "description": "alarm_presence_replaced when negotiated, or another refusal"
           },
           "429": {
             "content": {
@@ -8194,7 +8561,7 @@
     },
     "/api/alarm/push-token": {
       "delete": {
-        "description": "Requires a manager session with alarm.view or a presence-scoped hdt1 token whose binding ID matches device_install_id. Available from 0.91.0.",
+        "description": "Requires a session with alarm.view or a self-bound presence-scoped hdt1 token whose binding ID matches device_install_id. A cookie session needs a same-origin Origin header. Available from 0.91.0.",
         "operationId": "unregisterAlarmPushToken",
         "parameters": [
           {
@@ -8285,7 +8652,7 @@
                 }
               }
             },
-            "description": "push registration unavailable"
+            "description": "push registration or credential check unavailable"
           }
         },
         "summary": "Unregister this installation from alarm push",
@@ -8293,7 +8660,7 @@
         "x-required-role": "admin"
       },
       "post": {
-        "description": "Requires a manager session with alarm.view or a presence-scoped hdt1 token whose binding ID matches device_install_id. Available from 0.91.0.",
+        "description": "Requires a session with alarm.view or a self-bound presence-scoped hdt1 token whose binding ID matches device_install_id. A cookie session needs a same-origin Origin header. Available from 0.91.0.",
         "operationId": "registerAlarmPushToken",
         "parameters": [
           {
@@ -8394,7 +8761,7 @@
                 }
               }
             },
-            "description": "push registration unavailable"
+            "description": "push registration or credential check unavailable"
           }
         },
         "summary": "Register this installation for alarm push",
@@ -8404,7 +8771,7 @@
     },
     "/api/alarm/settings": {
       "get": {
-        "description": "Requires the admin role. Manager-only. Available from 0.90.0.",
+        "description": "Requires alarm.view. Available from 0.90.0. From 0.94.0, silent_device_threshold_s is negotiated with X-Hestia-Contract-Version.",
         "operationId": "getAlarmSettings",
         "responses": {
           "200": {
@@ -8433,7 +8800,7 @@
         "x-required-role": "admin"
       },
       "put": {
-        "description": "Requires the admin role. Manager-only. Available from 0.90.0.",
+        "description": "Requires alarm.control and system.manage_users. A cookie session needs a same-origin Origin header. Available from 0.90.0. From 0.94.0, silent_device_threshold_s is negotiated with X-Hestia-Contract-Version.",
         "operationId": "setAlarmSettings",
         "requestBody": {
           "content": {
@@ -8478,13 +8845,13 @@
           }
         },
         "summary": "Update alarm settings (partial)",
-        "x-required-permission": "alarm.control",
+        "x-required-permission": "alarm.control + system.manage_users",
         "x-required-role": "admin"
       }
     },
     "/api/alarm/status": {
       "get": {
-        "description": "Requires alarm.view. Usernames only; no coordinates. Available from 0.90.0.",
+        "description": "Requires alarm.view. Usernames only; no coordinates. Available from 0.90.0. From 0.96.0, auto_idle_reason is negotiated with X-Hestia-Contract-Version.",
         "operationId": "getAlarmStatus",
         "responses": {
           "200": {
@@ -11248,9 +11615,9 @@
     }
   },
   "x-hestia-source": {
-    "alarmCommit": "497b2cb666ddc3330a6e839e5891e4e3f578d5fc",
+    "alarmCommit": "69a8fe2628ae92467e7c12b94fd50a179ffdc9bc",
     "alarmPath": "docs/api/openapi.json",
-    "alarmSha256": "8d39cbc5e72b1fcdfbd951807a6d468777c527af7c072ac07d03314815f6c347",
+    "alarmSha256": "e571879d9ecd68ed209866830c13489bfcec193b616a0c2fdea575a73b0350f8",
     "commit": "6c5a13da78685e5f869ad1649b3db8dc19dbfee6",
     "path": "docs/api/openapi.json",
     "sha256": "1eff99375b23afa0aabc121bc14fe32527ef89cdf6d98f1a6b9f4e331611541a"

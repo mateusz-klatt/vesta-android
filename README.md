@@ -21,11 +21,11 @@ A verified installation login is restored from Android Keystore-encrypted, no-ba
 
 ## Hestia connection contract
 
-[`contracts/hestia-connection.openapi.json`](contracts/hestia-connection.openapi.json) pins the OpenAPI schemas for login, QR sign-in, session identity, discovery, events, device control, and logout. The app uses the unversioned HTTP contract for these operations. The Rooms screen reads the discovery snapshot and refreshes it when the event stream connects or reports a change. It can switch supported lights and plugs when the session permits it. Away-alarm paths from Hestia 0.91.0 are pinned as additions only; the earlier operations stay on the commit that first pinned them. The pin records both source commits and the SHA-256 of each OpenAPI file. Run the following from the Android checkout with Hestia checked out alongside it.
+[`contracts/hestia-connection.openapi.json`](contracts/hestia-connection.openapi.json) pins the OpenAPI schemas for login, QR sign-in, session identity, discovery, events, device control, and logout. The app uses the unversioned HTTP contract for these operations. The Rooms screen reads the discovery snapshot and refreshes it when the event stream connects or reports a change. It can switch supported lights and plugs when the session permits it. Away-alarm paths from Hestia 0.103.0 are pinned as additions only; the earlier operations stay on the commit that first pinned them. The pin records both source commits and the SHA-256 of each OpenAPI file. Run the following from the Android checkout with Hestia checked out alongside it.
 
 ```sh
 revision=6c5a13da78685e5f869ad1649b3db8dc19dbfee6
-alarm_revision=497b2cb666ddc3330a6e839e5891e4e3f578d5fc
+alarm_revision=69a8fe2628ae92467e7c12b94fd50a179ffdc9bc
 schema=$(mktemp)
 alarm_schema=$(mktemp)
 git -C ../hestia show "${revision}:docs/api/openapi.json" > "$schema"
