@@ -399,6 +399,12 @@ class HestiaLegacyLoginInspectorTest {
         assertEquals(HestiaLegacyRead.Inactive(HestiaLegacyRecordOwner(null, loginId)), tagged.home)
         assertTrue(tagged.login.tagged)
         assertFalse(tagged.login.records)
+
+        homeFile.writeBytes(seal("""{$pairingState,"pairing_login_id":"$loginId"}""", homeKey))
+        val pairingTagged = inspectUnchanged()
+        assertEquals(HestiaLegacyRead.Inactive(HestiaLegacyRecordOwner(null, loginId)), pairingTagged.home)
+        assertTrue(pairingTagged.login.tagged)
+        assertFalse(pairingTagged.login.records)
     }
 
     @Test

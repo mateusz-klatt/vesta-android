@@ -135,7 +135,7 @@ internal class HestiaLegacyLoginInspector(
         } finally {
             plain.fill(0)
         } ?: return@inspectLegacyRecord HestiaLegacyRead.Corrupt
-        val owner = HestiaLegacyRecordOwner(enrollment.account, enrollment.loginId)
+        val owner = HestiaLegacyRecordOwner(enrollment.account, enrollment.loginId ?: enrollment.pairingLoginId)
         if (enrollment.reporting) HestiaLegacyRead.Found(owner) else HestiaLegacyRead.Inactive(owner)
     }
 

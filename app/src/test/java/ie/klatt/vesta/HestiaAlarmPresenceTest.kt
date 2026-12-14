@@ -248,6 +248,42 @@ class HestiaAlarmPresenceTest {
 
         harness.coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
         assertEquals(other, harness.store.read().account)
+
+        // Switching accounts with a tagged pairing record must not let the new account inherit the previous login's id.
+        val priorLoginId = "94d0a31f-20e7-4a0f-bcd2-5076e30600a1"
+        val priorOwner = HestiaActiveLogin.Owner(priorLoginId, account, adoptsLegacy = true)
+        val taggedStore = enrolledStore(AlarmPlace.Home).apply {
+            update { it.copy(replacedToken = "synthetic-replaced", loginId = priorLoginId) }
+        }
+        val switched = harness(taggedStore)
+        switched.coordinator.onAccess(true, credential, paired = true, account = account)
+        switched.coordinator.clearEnrollment()
+        assertEquals("synthetic-replaced", taggedStore.read().replacedToken)
+
+        switched.coordinator.onAccess(true, null, paired = false, account = other)
+        switched.coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+        val record = taggedStore.read()
+        assertEquals(other, record.account)
+        assertEquals("synthetic-replaced", record.replacedToken)
+        assertNull(record.loginId)
+        assertEquals(priorLoginId, record.pairingLoginId)
+        assertEquals(record, decodeAlarmEnrollment(encodeAlarmEnrollment(record)))
+        assertFalse(priorOwner.owns(record.loginId, record.account))
+        switched.coordinator.onUnpaired()
+        assertEquals(AlarmEnrollment(reporting = true, account = other), taggedStore.read())
+
+        // Even an already-cleared older pairing record carrying loginId directly must not leak onto the next account.
+        val legacyClearedStore = MemoryAlarmEnrollmentStore().apply {
+            update { AlarmEnrollment(replacedToken = "synthetic-replaced", loginId = priorLoginId) }
+        }
+        val fromLegacyCleared = harness(legacyClearedStore)
+        fromLegacyCleared.coordinator.onAccess(true, null, paired = false, account = other)
+        fromLegacyCleared.coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+        val migrated = legacyClearedStore.read()
+        assertEquals(other, migrated.account)
+        assertNull(migrated.loginId)
+        assertEquals(priorLoginId, migrated.pairingLoginId)
+        assertFalse(priorOwner.owns(migrated.loginId, migrated.account))
     }
 
     @Test
@@ -2133,21 +2169,21 @@ class HestiaAlarmPresenceTest {
         val loginId = "94d0a31f-20e7-4a0f-bcd2-5076e30600a1"
         val base = AlarmEnrollment(reporting = true, home = home, homeId = "synthetic-home", account = account, loginId = loginId)
 
-        // When unpairing survives a clear, the login id stays until the unpair is abandoned.
+        // When unpairing survives a clear, the pairing login id stays until the unpair is abandoned.
         assertTrue(vault.update { base.copy(unpairing = true) })
         val unpairingHarness = harness(vault)
         unpairingHarness.coordinator.clearEnrollment()
         assertTrue(file.exists())
-        assertEquals(AlarmEnrollment(unpairing = true, loginId = loginId), vault.read())
+        assertEquals(AlarmEnrollment(unpairing = true, pairingLoginId = loginId), vault.read())
         encryptFails = true
         unpairingHarness.coordinator.onUnpairAbandoned()
         assertFalse(file.exists())
         assertEquals(AlarmEnrollment(), vault.read())
 
-        // Replaced-token and unsettled-enrollment markers also keep the login id until unpair clears them.
+        // Replaced-token and unsettled-enrollment markers also keep the pairing login id until unpair clears them.
         for (surviving in listOf(
-            AlarmEnrollment(replacedToken = "synthetic-replaced", loginId = loginId),
-            AlarmEnrollment(enrollUnsettled = true, loginId = loginId),
+            AlarmEnrollment(replacedToken = "synthetic-replaced", pairingLoginId = loginId),
+            AlarmEnrollment(enrollUnsettled = true, pairingLoginId = loginId),
         )) {
             encryptFails = false
             assertTrue(vault.update {

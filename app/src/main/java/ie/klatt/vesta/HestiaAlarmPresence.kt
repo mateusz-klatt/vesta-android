@@ -100,6 +100,8 @@ internal data class AlarmEnrollment(
      */
     val enrollAsked: Boolean = false,
     val loginId: String? = null,
+    /** Login id of the retained pairing state ([replacedToken], [enrollUnsettled], [unpairing]), separate from [loginId]. */
+    val pairingLoginId: String? = null,
 )
 
 /**
@@ -349,7 +351,7 @@ internal class AlarmPresenceCoordinator(
         replacedToken = from.replacedToken,
         enrollUnsettled = from.enrollUnsettled,
         unpairing = from.unpairing,
-        loginId = loginId ?: from.loginId?.takeIf { from.hasPairingState() },
+        pairingLoginId = if (from.hasPairingState()) from.pairingLoginId ?: from.loginId else null,
     )
 
     /**
@@ -360,8 +362,9 @@ internal class AlarmPresenceCoordinator(
         val committed = store.update { stored ->
             val next = block(if (clearPending) pairingPart(stored) else stored)
             val updated = if (pairing) next else next.withPairing(stored)
+            val normalized = if (updated.hasPairingState()) updated else updated.copy(pairingLoginId = null)
             // A bare login id with no remaining state must not prevent a clean clear from deleting the file.
-            if (updated.copy(loginId = null) == AlarmEnrollment()) AlarmEnrollment() else updated
+            if (normalized.copy(loginId = null) == AlarmEnrollment()) AlarmEnrollment() else normalized
         }
         // While the next process might still find the clear owed, and so discard this update, it does not count as saved.
         if (committed && clearPending) clearPending = !clearGate.record(false)
@@ -870,7 +873,14 @@ internal class AlarmPresenceCoordinator(
         stopReports()
         // Until it settles, nothing is watched, recorded or sent. A crash leaves this set: the next process finishes
         // the unpair once it finds the token gone, or waits for another tap on Unpair.
-        val committed = updateEnrollment(pairing = true) { it.copy(unpairing = true, lastPlace = null, undelivered = false) }
+        val committed = updateEnrollment(pairing = true) {
+            it.copy(
+                unpairing = true,
+                lastPlace = null,
+                undelivered = false,
+                pairingLoginId = it.pairingLoginId ?: it.loginId,
+            )
+        }
         reconcile()
         return committed
     }
@@ -957,12 +967,22 @@ internal class AlarmPresenceCoordinator(
         }
         if (!commit) return true
         // Written before anything is sent, so a lost reply or a crash leaves the attempt unsettled.
-        return updateEnrollment(pairing = true) { it.copy(replacedToken = key, enrollUnsettled = true, enrollAsked = false) }
+        return updateEnrollment(pairing = true) {
+            it.copy(replacedToken = key, enrollUnsettled = true, enrollAsked = false, pairingLoginId = it.loginId)
+        }
     }
 
     private fun enableMonitoring() {
         locationReady = true
-        updateEnrollment { it.copy(reporting = true, account = it.account ?: account, withdrawPending = false) }
+        updateEnrollment {
+            val fresh = !it.reporting
+            it.copy(
+                reporting = true,
+                account = if (fresh) account else it.account ?: account,
+                withdrawPending = false,
+                loginId = if (fresh) null else it.loginId,
+            )
+        }
         phase(AlarmPermissionPhase.Ready, homeFailed = false)
         reconcile()
         enrollIfReady()

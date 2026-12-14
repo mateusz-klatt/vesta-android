@@ -100,6 +100,7 @@ internal fun encodeAlarmEnrollment(enrollment: AlarmEnrollment): String = buildJ
     if (enrollment.unpairing) put("unpairing", true)
     if (enrollment.enrollAsked) put("enroll_asked", true)
     enrollment.loginId?.let { put("login_id", it) }
+    enrollment.pairingLoginId?.let { put("pairing_login_id", it) }
 }.toString()
 
 internal fun decodeAlarmEnrollment(body: String): AlarmEnrollment? {
@@ -131,9 +132,10 @@ internal fun decodeAlarmEnrollment(body: String): AlarmEnrollment? {
     val unpairing = (root["unpairing"] as? JsonPrimitive)?.booleanOrNull == true
     val asked = (root["enroll_asked"] as? JsonPrimitive)?.booleanOrNull == true
     val loginId = (root["login_id"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+    val pairingLoginId = (root["pairing_login_id"] as? JsonPrimitive)?.takeIf { it.isString }?.content
     return AlarmEnrollment(
         reporting, home, last, withdraw, homeId, account, fenceBoot, refused, replaced, unsettled, undelivered, unpairing,
-        asked, loginId,
+        asked, loginId, pairingLoginId,
     )
 }
 
