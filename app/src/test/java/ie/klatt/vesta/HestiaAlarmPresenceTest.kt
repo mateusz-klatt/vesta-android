@@ -253,7 +253,7 @@ class HestiaAlarmPresenceTest {
         val priorLoginId = "94d0a31f-20e7-4a0f-bcd2-5076e30600a1"
         val priorOwner = HestiaActiveLogin.Owner(priorLoginId, account, adoptsLegacy = true)
         val taggedStore = enrolledStore(AlarmPlace.Home).apply {
-            update { it.copy(replacedToken = "synthetic-replaced", loginId = priorLoginId) }
+            update { it.copy(replacedToken = "synthetic-replaced", loginId = priorLoginId, pairingLoginId = priorLoginId) }
         }
         val switched = harness(taggedStore)
         switched.coordinator.onAccess(true, credential, paired = true, account = account)
@@ -272,9 +272,13 @@ class HestiaAlarmPresenceTest {
         switched.coordinator.onUnpaired()
         assertEquals(AlarmEnrollment(reporting = true, account = other), taggedStore.read())
 
-        // Even an already-cleared older pairing record carrying loginId directly must not leak onto the next account.
+        // Even an already-cleared older pairing record from before pairing_login_id existed must not leak onto the next account.
+        val decodedLegacyCleared = checkNotNull(
+            decodeAlarmEnrollment("""{"reporting":false,"replaced":"synthetic-replaced","login_id":"$priorLoginId"}"""),
+        )
+        assertEquals(priorLoginId, decodedLegacyCleared.pairingLoginId)
         val legacyClearedStore = MemoryAlarmEnrollmentStore().apply {
-            update { AlarmEnrollment(replacedToken = "synthetic-replaced", loginId = priorLoginId) }
+            update { decodedLegacyCleared }
         }
         val fromLegacyCleared = harness(legacyClearedStore)
         fromLegacyCleared.coordinator.onAccess(true, null, paired = false, account = other)
@@ -2170,7 +2174,7 @@ class HestiaAlarmPresenceTest {
         val base = AlarmEnrollment(reporting = true, home = home, homeId = "synthetic-home", account = account, loginId = loginId)
 
         // When unpairing survives a clear, the pairing login id stays until the unpair is abandoned.
-        assertTrue(vault.update { base.copy(unpairing = true) })
+        assertTrue(vault.update { base.copy(unpairing = true, pairingLoginId = loginId) })
         val unpairingHarness = harness(vault)
         unpairingHarness.coordinator.clearEnrollment()
         assertTrue(file.exists())
@@ -2187,7 +2191,11 @@ class HestiaAlarmPresenceTest {
         )) {
             encryptFails = false
             assertTrue(vault.update {
-                base.copy(replacedToken = surviving.replacedToken, enrollUnsettled = surviving.enrollUnsettled)
+                base.copy(
+                    replacedToken = surviving.replacedToken,
+                    enrollUnsettled = surviving.enrollUnsettled,
+                    pairingLoginId = loginId,
+                )
             })
             val pairingHarness = harness(vault)
             pairingHarness.coordinator.clearEnrollment()
@@ -2282,6 +2290,62 @@ class HestiaAlarmPresenceTest {
         assertTrue(freshStore.read().enrollUnsettled)
         assertEquals(alarmAccountKey(origin, differentUntagged.token), freshStore.read().replacedToken)
         assertNull(freshStore.read().pairingLoginId)
+    }
+
+    @Test
+    fun ordinaryRewriteAndUnpairingKeepExplicitlyUntaggedPairingUntagged() = runTest {
+        val loginA = "94d0a31f-20e7-4a0f-bcd2-5076e30600a1"
+        val loginB = "94d0a31f-20e7-4a0f-bcd2-5076e30600b2"
+        val oldTokenDigest = alarmAccountKey(origin, credential.token)
+        val differentUntagged = AlarmReporterCredential(origin, "hdt1.synthetic-other-untagged", account)
+        val differentDigest = alarmAccountKey(origin, differentUntagged.token)
+        val store = MemoryAlarmEnrollmentStore().apply {
+            update {
+                AlarmEnrollment(
+                    reporting = true,
+                    home = home,
+                    homeId = "synthetic-home",
+                    account = account,
+                    replacedToken = oldTokenDigest,
+                    loginId = loginB,
+                    pairingLoginId = loginA,
+                )
+            }
+        }
+        val harness = harness(store)
+        harness.coordinator.enrollPresence = { gate ->
+            if (!gate.allows(differentUntagged) || !gate.commit(differentUntagged)) {
+                AlarmEnrollOutcome.NotStarted
+            } else {
+                AlarmEnrollOutcome.Unknown
+            }
+        }
+        harness.coordinator.onAccess(true, null, paired = true, grantKnown = true, account = account)
+        assertEquals(differentDigest, store.read().replacedToken)
+        assertTrue(store.read().enrollUnsettled)
+        assertEquals(loginB, store.read().loginId)
+        assertNull(store.read().pairingLoginId)
+
+        // An ordinary Home rewrite must not copy reporting login B onto the explicitly untagged pairing.
+        harness.coordinator.setHomeHere()
+        assertEquals(differentDigest, store.read().replacedToken)
+        assertEquals(loginB, store.read().loginId)
+        assertNull(store.read().pairingLoginId)
+        assertEquals(store.read(), decodeAlarmEnrollment(encodeAlarmEnrollment(store.read())))
+
+        // Starting an unpair must likewise keep the untagged pairing untagged.
+        assertTrue(harness.coordinator.onUnpairing())
+        assertTrue(store.read().unpairing)
+        assertEquals(loginB, store.read().loginId)
+        assertNull(store.read().pairingLoginId)
+
+        // Clearing enrollment retains the untagged pairing without tagging it with login B.
+        harness.coordinator.clearEnrollment()
+        assertEquals(differentDigest, store.read().replacedToken)
+        assertTrue(store.read().enrollUnsettled)
+        assertTrue(store.read().unpairing)
+        assertNull(store.read().loginId)
+        assertNull(store.read().pairingLoginId)
     }
 
     private fun TestScope.harness(

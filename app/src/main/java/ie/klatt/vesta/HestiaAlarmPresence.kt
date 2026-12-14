@@ -352,7 +352,7 @@ internal class AlarmPresenceCoordinator(
         replacedToken = from.replacedToken,
         enrollUnsettled = from.enrollUnsettled,
         unpairing = from.unpairing,
-        pairingLoginId = if (from.hasPairingState()) from.pairingLoginId ?: from.loginId else null,
+        pairingLoginId = if (from.hasPairingState()) from.pairingLoginId else null,
     )
 
     /**
@@ -879,7 +879,6 @@ internal class AlarmPresenceCoordinator(
                 unpairing = true,
                 lastPlace = null,
                 undelivered = false,
-                pairingLoginId = it.pairingLoginId ?: it.loginId,
             )
         }
         reconcile()

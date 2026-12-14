@@ -133,9 +133,15 @@ internal fun decodeAlarmEnrollment(body: String): AlarmEnrollment? {
     val asked = (root["enroll_asked"] as? JsonPrimitive)?.booleanOrNull == true
     val loginId = if ("login_id" in root) root.nonBlankString("login_id") ?: return null else null
     val pairingLoginId = if ("pairing_login_id" in root) root.nonBlankString("pairing_login_id") ?: return null else null
+    // Earlier records written before pairing_login_id existed stored a retained pairing's tag in login_id once
+    // reporting had been cleared. Restore it into pairingLoginId here so later rewrites keep the tag without
+    // copying a reporting login's id onto an explicitly untagged pairing.
+    val hasPairing = replaced != null || unsettled || unpairing
+    val resolvedPairingLoginId = pairingLoginId
+        ?: loginId?.takeIf { !reporting && account == null && home == null && hasPairing }
     return AlarmEnrollment(
         reporting, home, last, withdraw, homeId, account, fenceBoot, refused, replaced, unsettled, undelivered, unpairing,
-        asked, loginId, pairingLoginId,
+        asked, loginId, resolvedPairingLoginId,
     )
 }
 
