@@ -117,14 +117,12 @@ internal class HestiaInstallationSessionStore(
     private fun inspectSession(): Pair<HestiaLegacyLogin.Session, HestiaSession?> =
         withoutStorageErrors(HestiaLegacyLogin.Session.Unavailable to null) {
             val envelope = readEnvelope() ?: return@withoutStorageErrors HestiaLegacyLogin.Session.Missing to null
-            val digest = MessageDigest.getInstance("SHA-256").digest(envelope).toHexDigest()
-            when (val stored = withoutStorageErrors(null) { openRecord(envelope) }) {
+            when (val stored = openRecord(envelope)) {
                 is StoredRecord.Valid -> HestiaLegacyLogin.Session.Saved(
-                    alarmAccountKey(stored.session.origin, stored.session.user), digest, stored.session.loginId,
+                    alarmAccountKey(stored.session.origin, stored.session.user), stored.session.loginId,
                 ) to stored.session
-                is StoredRecord.Superseded -> HestiaLegacyLogin.Session.Superseded(digest, stored.loginId) to null
-                is StoredRecord.Invalid -> HestiaLegacyLogin.Session.Corrupt(digest) to null
-                null -> HestiaLegacyLogin.Session.Locked(digest) to null
+                is StoredRecord.Superseded -> HestiaLegacyLogin.Session.Superseded(stored.loginId) to null
+                is StoredRecord.Invalid -> HestiaLegacyLogin.Session.Corrupt to null
             }
         }
 

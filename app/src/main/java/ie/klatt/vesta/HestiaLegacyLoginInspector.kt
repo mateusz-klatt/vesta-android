@@ -55,7 +55,7 @@ internal data class HestiaLegacyLoginInspection(
     val homeDebts: HestiaLegacyRead<HestiaLegacyHomeDebts> = HestiaLegacyRead.Missing,
     val alertDebts: HestiaLegacyRead<HestiaLegacyAlertDebts> = HestiaLegacyRead.Missing,
 ) {
-    /** Honor sign-out, then the saved session, then unanimous live records. Retry only while ownership can still be proven. */
+    /** Honor sign-out, then a clean saved login or unanimous live records. Anything else never adopts legacy records. */
     val login: HestiaLegacyLogin
         get() {
             val (session, noBackup, files) = installation
@@ -70,26 +70,20 @@ internal data class HestiaLegacyLoginInspection(
             val matches = signOut?.matchesSession
             val records = listOf(home, alerts, device)
             val live = records.mapNotNull { (it as? HestiaLegacyRead.Found)?.value }
-            val accounts = live.mapNotNull { it.account }.toSet()
+            val readable = records.none { it == HestiaLegacyRead.Unavailable || it == HestiaLegacyRead.Corrupt } &&
+                live.all { it.account != null }
             val tagged = (session as? HestiaLegacyLogin.Session.Saved)?.loginId != null ||
                 (session as? HestiaLegacyLogin.Session.Superseded)?.loginId != null ||
                 live.any { it.loginId != null } ||
                 records.any { (it as? HestiaLegacyRead.Inactive)?.owner?.loginId != null }
             return HestiaLegacyLogin(
-                signOutPending = marker == HestiaLegacyRead.Corrupt || signOut != null && (!targeted || matches != false),
+                signOutPending = marker == HestiaLegacyRead.Corrupt ||
+                    marker == HestiaLegacyRead.Unavailable ||
+                    signOut != null && (!targeted || matches != false),
                 session = session,
-                records = records.any { it != HestiaLegacyRead.Missing && it !is HestiaLegacyRead.Inactive },
-                accounts = when {
-                    HestiaLegacyRead.Corrupt in records -> emptySet()
-                    accounts.size > 1 -> accounts
-                    HestiaLegacyRead.Unavailable in records -> null
-                    else -> accounts
-                },
+                accounts = if (readable) live.mapNotNull { it.account }.toSet() else null,
                 tagged = tagged,
                 adoptsLegacy = !targeted,
-                signOutUnresolved = marker == HestiaLegacyRead.Unavailable || targeted && matches == null &&
-                    (session is HestiaLegacyLogin.Session.Locked || session == HestiaLegacyLogin.Session.Unavailable),
-                recordsUnavailable = HestiaLegacyRead.Unavailable in records,
             )
         }
 }
@@ -110,8 +104,25 @@ internal class HestiaLegacyLoginInspector(
         val homeDebts = inspectPreferences(presence, setOf("clear_pending"), setOf("lost_fence")).whenFound {
             HestiaLegacyRead.Found(HestiaLegacyHomeDebts(it["clear_pending"] == "true", it["lost_fence"]))
         }
-        val enrollment = if (homeDebts == HestiaLegacyRead.Missing) inspectHome() else homeDebts.whenFound {
-            if (it.clearPending) HestiaLegacyRead.Inactive() else inspectHome()
+        val homeRead = inspectHome()
+        val enrollment = when (homeDebts) {
+            HestiaLegacyRead.Missing -> homeRead
+            is HestiaLegacyRead.Found -> if (homeDebts.value.clearPending) {
+                when (homeRead) {
+                    is HestiaLegacyRead.Found -> HestiaLegacyRead.Inactive(
+                        homeRead.value.loginId?.let { HestiaLegacyRecordOwner(null, it) },
+                    )
+                    is HestiaLegacyRead.Inactive -> homeRead
+                    HestiaLegacyRead.Missing -> HestiaLegacyRead.Inactive()
+                    HestiaLegacyRead.Unavailable -> HestiaLegacyRead.Unavailable
+                    HestiaLegacyRead.Corrupt -> HestiaLegacyRead.Corrupt
+                }
+            } else {
+                homeRead
+            }
+            is HestiaLegacyRead.Inactive -> homeDebts
+            HestiaLegacyRead.Unavailable -> HestiaLegacyRead.Unavailable
+            HestiaLegacyRead.Corrupt -> HestiaLegacyRead.Corrupt
         }
         val settings = inspectPreferences(
             alerts,
