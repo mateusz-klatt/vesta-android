@@ -123,7 +123,7 @@ internal fun decodeAlarmEnrollment(body: String): AlarmEnrollment? {
     }
     val withdraw = (root["withdraw"] as? JsonPrimitive)?.booleanOrNull == true
     val homeId = (root["home_id"] as? JsonPrimitive)?.takeIf { it.isString }?.content
-    val account = (root["account"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+    val account = if ("account" in root) root.nonBlankString("account") ?: return null else null
     val fenceBoot = (root["fence_boot"] as? JsonPrimitive)?.intOrNull
     val refused = (root["refused"] as? JsonPrimitive)?.takeIf { it.isString }?.content
     val replaced = (root["replaced"] as? JsonPrimitive)?.takeIf { it.isString }?.content
@@ -131,8 +131,8 @@ internal fun decodeAlarmEnrollment(body: String): AlarmEnrollment? {
     val undelivered = (root["undelivered"] as? JsonPrimitive)?.booleanOrNull == true
     val unpairing = (root["unpairing"] as? JsonPrimitive)?.booleanOrNull == true
     val asked = (root["enroll_asked"] as? JsonPrimitive)?.booleanOrNull == true
-    val loginId = (root["login_id"] as? JsonPrimitive)?.takeIf { it.isString }?.content
-    val pairingLoginId = (root["pairing_login_id"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+    val loginId = if ("login_id" in root) root.nonBlankString("login_id") ?: return null else null
+    val pairingLoginId = if ("pairing_login_id" in root) root.nonBlankString("pairing_login_id") ?: return null else null
     return AlarmEnrollment(
         reporting, home, last, withdraw, homeId, account, fenceBoot, refused, replaced, unsettled, undelivered, unpairing,
         asked, loginId, pairingLoginId,
@@ -233,6 +233,9 @@ internal class SharedAlarmClearGate(context: Context) : AlarmClearGate {
     // Written at once: the process may not outlive the sign-out that owes the clear.
     override fun record(pending: Boolean): Boolean = prefs.edit().putBoolean("clear_pending", pending).commit()
 }
+
+private fun JsonObject.nonBlankString(field: String): String? =
+    (this[field] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeUnless(String::isBlank)
 
 private fun kotlinx.serialization.json.JsonElement?.strictFinite(): Double? {
     val primitive = this as? JsonPrimitive ?: return null

@@ -141,8 +141,14 @@ internal class HestiaLegacyLoginInspector(
             setOf("account", "login_id", "fingerprint", "install_id", "unregister_owed"),
         )
         val alertOwner = settings.whenFound {
-            val owner = HestiaLegacyRecordOwner(it["account"], it["login_id"])
-            if (it["enabled"] == "true") HestiaLegacyRead.Found(owner) else HestiaLegacyRead.Inactive(owner)
+            val account = it["account"]
+            val loginId = it["login_id"]
+            if (account != null && account.isBlank() || loginId != null && loginId.isBlank()) {
+                HestiaLegacyRead.Corrupt
+            } else {
+                val owner = HestiaLegacyRecordOwner(account, loginId)
+                if (it["enabled"] == "true") HestiaLegacyRead.Found(owner) else HestiaLegacyRead.Inactive(owner)
+            }
         }
         val alertDebts = settings.whenFound {
             HestiaLegacyRead.Found(HestiaLegacyAlertDebts(it["invalidation_pending"] == "true", it["unregister_owed"]))

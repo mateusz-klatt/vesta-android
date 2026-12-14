@@ -871,7 +871,8 @@ private fun Throwable.isUnusableInstallationKey(): Boolean = when (this) {
 
 private fun HestiaSession.canPersist(): Boolean =
     origin.address.length <= 2_048 && user.length <= 1_024 &&
-        user.isNotBlank() && user.none(Char::isISOControl) && bearerToken.isHestiaBearerValue()
+        user.isNotBlank() && user.none(Char::isISOControl) && bearerToken.isHestiaBearerValue() &&
+        (loginId == null || loginId.isNotBlank())
 
 /** Compares bearers in constant time for equal lengths, without logging or keeping either. */
 internal fun sameBearer(first: String, second: String): Boolean =
@@ -907,7 +908,7 @@ private fun JsonObject.toInstallationSession(): Pair<HestiaSession, String?>? {
     val origin = HestiaOrigin.parse(address)?.takeIf { it.address == address } ?: return null
     val actor = recordString("actor") ?: return null
     val token = recordString("token") ?: return null
-    val loginId = if ("login_id" in keys) recordString("login_id") ?: return null else null
+    val loginId = if ("login_id" in keys) recordString("login_id")?.takeUnless(String::isBlank) ?: return null else null
     return HestiaSession(origin, actor, token, loginId).takeIf { it.canPersist() }?.let { it to writeId }
 }
 

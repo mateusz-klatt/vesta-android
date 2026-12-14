@@ -556,6 +556,72 @@ class HestiaLegacyLoginInspectorTest {
     }
 
     @Test
+    fun malformedOwnershipFieldsAreReadAsCorruptAfterReopeningStores() = runTest {
+        val malformedJsonValues = listOf("123", "true", "null", "\"\"", "\"   \"", "[]", "{}")
+
+        // 1. Home vault: malformed account, login_id, or pairing_login_id in a validly sealed record.
+        for (field in listOf("account", "login_id", "pairing_login_id")) {
+            for (bad in malformedJsonValues) {
+                writeInstall()
+                val baseAccount = if (field == "account") "" else ""","account":"$account""""
+                val body = """{"reporting":true,"latitude":47.5,"longitude":19.0,"home_id":"fixture-home","fence_boot":4$baseAccount,"$field":$bad}"""
+                homeFile.writeBytes(seal(body, homeKey))
+                val reopenedVault = AlarmHomeVault(homeFile, File(noBackup, "home.tmp"), KeystoreAlarmHomeCipher { homeKey })
+                assertEquals("vault $field=$bad", AlarmEnrollment(), reopenedVault.read())
+                val freshInspector = HestiaLegacyLoginInspector(sessions, devices, homeFile, { homeKey }, alertsFile)
+                assertEquals("inspector home $field=$bad", HestiaLegacyRead.Corrupt, freshInspector.inspect().home)
+            }
+        }
+
+        // 2. Device credential store: malformed login_id in a validly sealed record.
+        for (bad in malformedJsonValues) {
+            writeInstall()
+            val body = """{"origin":"${origin.address}","actor":"$actor","owner":"fixture-ledger","owner_key":"${"a".repeat(43)}","scope":"device","token_id":"fixture-slot","expires_at":"2030-04-04T09:30:45Z","issued_permissions":["budget.view","presence.report"],"token":"fixture-device","login_id":$bad}"""
+            deviceFile.writeBytes(seal(body, deviceKey, 2, "Vesta Hestia device credential v1"))
+            val reopenedDevices = HestiaDeviceCredentialStore(noBackup, object : HestiaDeviceCredentialKeys {
+                override fun current(): SecretKey = deviceKey
+                override fun getOrCreate(): SecretKey = error("Must not create key")
+            })
+            assertEquals("device read $bad", HestiaDeviceCredentialRead.Corrupt, reopenedDevices.readInstalled())
+            assertEquals("device inspect $bad", HestiaLegacyRead.Corrupt, reopenedDevices.inspectInstalled())
+            val freshInspector = HestiaLegacyLoginInspector(sessions, reopenedDevices, homeFile, { homeKey }, alertsFile)
+            assertEquals("inspector device $bad", HestiaLegacyRead.Corrupt, freshInspector.inspect().device)
+        }
+
+        // 3. Session store: malformed login_id in a validly sealed record.
+        for (bad in malformedJsonValues) {
+            writeInstall()
+            val body = """{"origin":"${origin.address}","actor":"$actor","token":"fixture-session","write":"fixture-write","login_id":$bad}"""
+            sessionFile.writeBytes(seal(body, sessionKey, 1, "Vesta Hestia installation session v1"))
+            val reopenedSessions = HestiaInstallationSessionStore(noBackup, object : HestiaInstallationSessionKeys {
+                override fun current(): SecretKey = sessionKey
+                override fun getOrCreate(): SecretKey = error("Must not create key")
+                override fun delete() = error("Must not delete key")
+            }, legacySignOutDirectory = files)
+            assertEquals("session inspect $bad", HestiaLegacyLogin.Session.Corrupt, reopenedSessions.inspectLegacy().session)
+            assertEquals("session read $bad", HestiaInstallationSessionRead.Corrupt, reopenedSessions.read())
+        }
+
+        // 4. Alerts preferences: blank account or blank/non-string login_id is Corrupt.
+        for (xml in listOf(
+            """<map><boolean name="enabled" value="true"/><string name="account"></string></map>""",
+            """<map><boolean name="enabled" value="true"/><string name="account">   </string></map>""",
+            """<map><boolean name="enabled" value="false"/><string name="account"></string></map>""",
+            """<map><boolean name="enabled" value="true"/><string name="account">$account</string><string name="login_id"></string></map>""",
+            """<map><boolean name="enabled" value="true"/><string name="account">$account</string><string name="login_id">   </string></map>""",
+            """<map><boolean name="enabled" value="true"/><string name="account">$account</string><int name="login_id" value="7"/></map>""",
+        )) {
+            listOf(sessionFile, homeFile, deviceFile, presenceFile).forEach { it.delete() }
+            alertsFile.writeText(xml)
+            val freshInspector = HestiaLegacyLoginInspector(sessions, devices, homeFile, { homeKey }, alertsFile)
+            val read = freshInspector.inspect()
+            assertEquals("alerts $xml", HestiaLegacyRead.Corrupt, read.alerts)
+            assertNull("accounts $xml", read.login.accounts)
+            assertEquals(HestiaActiveLogin.None, HestiaActiveLoginStore(folder.newFolder()).migrateUnlocked(read.login).login)
+        }
+    }
+
+    @Test
     fun migrationMatrixForSessionsMarkersAndAlarmRecords() {
         val directory = folder.newFolder()
         val id = "fixture-active"

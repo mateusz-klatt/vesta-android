@@ -83,12 +83,17 @@ internal class HestiaDeviceCredential private constructor(
 
         internal fun restore(record: JsonObject): HestiaDeviceCredential? {
             val origin = record["origin"].stringValue()?.let(HestiaOrigin::parse) ?: return null
+            val loginId = if ("login_id" in record) {
+                record["login_id"].stringValue()?.takeUnless(String::isBlank) ?: return null
+            } else {
+                null
+            }
             return decode(
                 origin,
                 record,
                 expired = record["expired"] == JsonPrimitive(true),
                 revoking = record["revoking"] == JsonPrimitive(true),
-                loginId = record["login_id"].stringValue(),
+                loginId = loginId,
             )
         }
 
@@ -99,6 +104,7 @@ internal class HestiaDeviceCredential private constructor(
             revoking: Boolean = false,
             loginId: String? = null,
         ): HestiaDeviceCredential? {
+            if (loginId != null && loginId.isBlank()) return null
             val token = body["token"].stringValue()?.takeIf(String::isHestiaBearerValue) ?: return null
             val actor = body["actor"].stringValue()?.takeUnless(String::isBlank) ?: return null
             val owner = body["owner"].stringValue()?.takeUnless(String::isBlank) ?: return null
