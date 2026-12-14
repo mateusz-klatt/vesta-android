@@ -267,12 +267,12 @@ internal class HestiaActiveLoginStore(
     fun isRetired(id: String): Boolean = storage.withLock {
         // Both under the lock, so that no change comes between them.
         settle() && synchronized(admission) {
-            val active = when (val login = known?.login) {
-                is HestiaActiveLogin.Owner -> login.id
-                is HestiaActiveLogin.Unverified -> login.id
-                else -> null
+            when (val login = known?.login) {
+                is HestiaActiveLogin.Owner -> id != login.id && id !in reserved
+                is HestiaActiveLogin.Unverified -> !login.migrationPending() && id != login.id && id !in reserved
+                HestiaActiveLogin.None -> id !in reserved
+                HestiaActiveLogin.Unreadable, null -> false
             }
-            id != active && id !in reserved
         }
     }
 
@@ -283,10 +283,14 @@ internal class HestiaActiveLoginStore(
      * revoked or deleted, as that login could come back.
      */
     fun settle(): Boolean = storage.withLock {
-        if (load()?.login.let { it == null || it == HestiaActiveLogin.Unreadable }) return false
+        val login = load()?.login
+        if (login == null || login == HestiaActiveLogin.Unreadable || login.migrationPending()) return false
         if (!settled) settled = note()
         settled
     }
+
+    private fun HestiaActiveLogin.migrationPending(): Boolean =
+        this is HestiaActiveLogin.Unverified && proof != HestiaLegacyProof.Nothing
 
     /**
      * Runs [action] if [login], which came from [read], is still the active one; it cannot change meanwhile. For
@@ -301,6 +305,7 @@ internal class HestiaActiveLoginStore(
 
     private fun markLost(expected: HestiaActiveLoginState): HestiaActiveLoginChange = storage.withLock {
         if (load()?.revision != expected.revision) return HestiaActiveLoginChange.Superseded
+        settled = false
         // Leave [recorded] in place before removing [file], so a crash never turns a loss back into an update.
         if (!note()) return HestiaActiveLoginChange.Failed
         try {
@@ -310,7 +315,6 @@ internal class HestiaActiveLoginStore(
         }
         synchronized(admission) { known = null }
         lost = true
-        settled = false
         // Best effort: [recorded] is already flushed, and [file] is unlinked.
         note()
         HestiaActiveLoginChange.Stored

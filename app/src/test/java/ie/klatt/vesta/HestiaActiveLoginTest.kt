@@ -227,6 +227,9 @@ class HestiaActiveLoginTest {
         val store = store()
         val held = store.migrate(legacy(Session.Locked("digest-a"), setOf("account-a")))
         assertTrue(held.login is HestiaActiveLogin.Unverified)
+        assertFalse(store.settle())
+        assertFalse(store.isRetired("prior-login"))
+        assertFalse(store().isRetired("prior-login"))
 
         // A tagged session written by a newer candidate does not match the locked proof.
         assertEquals(Superseded, store.resolveLegacy(held, legacy(Session.Saved("account-c", "digest-c"), tagged = true)))
@@ -237,7 +240,21 @@ class HestiaActiveLoginTest {
         assertTrue(recorded.mkdir())
         assertEquals(Failed, store.resolveLegacy(held, legacy(Session.Saved("account-a", "digest-a"), tagged = true)))
         assertEquals(held, store.state())
+        assertFalse(store.settle())
+        assertFalse(store.isRetired("prior-login"))
+        assertFalse(store().isRetired("prior-login"))
         assertTrue(recorded.delete())
+
+        // If the sentinel writes but unlinking the active record fails, prior logins still cannot be retired.
+        val savedRecord = file.readBytes()
+        assertTrue(file.delete())
+        assertTrue(File(file, "blocked").mkdirs())
+        assertEquals(Failed, store.resolveLegacy(held, legacy(Session.Saved("account-a", "digest-a"), tagged = true)))
+        assertEquals(held, store.state())
+        assertFalse(store.settle())
+        assertFalse(store.isRetired("prior-login"))
+        assertTrue(file.deleteRecursively())
+        file.writeBytes(savedRecord)
 
         assertEquals(Stored, store.resolveLegacy(held, legacy(Session.Saved("account-a", "digest-a"), tagged = true)))
         assertEquals(HestiaActiveLogin.Unreadable, store.login())
@@ -253,6 +270,9 @@ class HestiaActiveLoginTest {
         val recordsStore = store()
         val heldRecords = recordsStore.migrate(legacy(accounts = null, records = true))
         assertEquals(HestiaLegacyProof.Records, (heldRecords.login as HestiaActiveLogin.Unverified).proof)
+        assertFalse(recordsStore.settle())
+        assertFalse(recordsStore.isRetired("prior-login"))
+        assertFalse(store().isRetired("prior-login"))
         assertEquals(
             Superseded,
             recordsStore.resolveLegacy(heldRecords, legacy(Session.Saved("account-c", "digest-c"), tagged = true)),
@@ -499,6 +519,15 @@ class HestiaActiveLoginTest {
         recorded.delete()
         val held = store().migrate(legacy(Session.Locked("digest-a"), setOf("account-a"))).login
         assertFalse(store().isRetired((held as HestiaActiveLogin.Unverified).id))
+        assertFalse(store().isRetired(a))
+
+        file.delete()
+        recorded.delete()
+        val unresolvableStore = store()
+        val unresolvable = unresolvableStore.migrate(legacy(accounts = setOf("account-a", "account-b"))).login as HestiaActiveLogin.Unverified
+        assertEquals(HestiaLegacyProof.Nothing, unresolvable.proof)
+        assertFalse(unresolvableStore.isRetired(unresolvable.id))
+        assertTrue(unresolvableStore.isRetired(a))
     }
 
     @Test
