@@ -109,5 +109,6 @@ internal fun storedPresenceCredential(read: HestiaDeviceCredentialRead): AlarmRe
         credential.origin,
         credential.token,
         alarmAccountKey(credential.origin, credential.actor),
+        credential.loginId,
     )
 }

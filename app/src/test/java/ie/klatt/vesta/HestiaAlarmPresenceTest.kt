@@ -2209,6 +2209,81 @@ class HestiaAlarmPresenceTest {
         assertEquals(AlarmEnrollment(), vault.read())
     }
 
+    @Test
+    fun reEnrollmentKeepsRetainedPairingLoginIdWhenRetryingSameToken() = runTest {
+        val priorLoginId = "94d0a31f-20e7-4a0f-bcd2-5076e30600a1"
+        val tokenDigest = alarmAccountKey(origin, credential.token)
+        val store = MemoryAlarmEnrollmentStore().apply {
+            update {
+                AlarmEnrollment(
+                    reporting = true,
+                    home = home,
+                    homeId = "synthetic-home",
+                    account = account,
+                    replacedToken = tokenDigest,
+                    loginId = priorLoginId,
+                    pairingLoginId = priorLoginId,
+                )
+            }
+        }
+        val harness = harness(store)
+        var attempts = 0
+        harness.coordinator.enrollPresence = { gate ->
+            if (!gate.allows(credential) || !gate.commit(credential)) {
+                AlarmEnrollOutcome.NotStarted
+            } else {
+                attempts++
+                AlarmEnrollOutcome.Unknown
+            }
+        }
+        harness.coordinator.onAccess(true, null, paired = true, grantKnown = true, account = account)
+        assertEquals(0, attempts)
+
+        // Reporting off and back on clears loginId while pairing state and pairingLoginId survive.
+        harness.coordinator.onToggle(false, fineGranted = true, backgroundGranted = true)
+        assertEquals(priorLoginId, store.read().pairingLoginId)
+        harness.coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+        assertNull(store.read().loginId)
+        assertEquals(priorLoginId, store.read().pairingLoginId)
+
+        // Re-enrolling the same token with an unsettled outcome must keep pairingLoginId.
+        harness.coordinator.setHomeHere()
+        assertEquals(1, attempts)
+        assertTrue(store.read().enrollUnsettled)
+        assertEquals(tokenDigest, store.read().replacedToken)
+        assertEquals(priorLoginId, store.read().pairingLoginId)
+
+        // Enrolling a different untagged token must not inherit the old token's pairingLoginId.
+        val differentUntagged = AlarmReporterCredential(origin, "hdt1.synthetic-other-untagged", account)
+        val freshStore = MemoryAlarmEnrollmentStore().apply {
+            update {
+                AlarmEnrollment(
+                    reporting = true,
+                    home = home,
+                    homeId = "synthetic-home",
+                    account = account,
+                    replacedToken = tokenDigest,
+                    pairingLoginId = priorLoginId,
+                )
+            }
+        }
+        val differentHarness = harness(freshStore)
+        var differentAttempts = 0
+        differentHarness.coordinator.enrollPresence = { gate ->
+            if (!gate.allows(differentUntagged) || !gate.commit(differentUntagged)) {
+                AlarmEnrollOutcome.NotStarted
+            } else {
+                differentAttempts++
+                AlarmEnrollOutcome.Unknown
+            }
+        }
+        differentHarness.coordinator.onAccess(true, null, paired = true, grantKnown = true, account = account)
+        assertEquals(1, differentAttempts)
+        assertTrue(freshStore.read().enrollUnsettled)
+        assertEquals(alarmAccountKey(origin, differentUntagged.token), freshStore.read().replacedToken)
+        assertNull(freshStore.read().pairingLoginId)
+    }
+
     private fun TestScope.harness(
         store: AlarmEnrollmentStore = MemoryAlarmEnrollmentStore(),
         headless: suspend () -> AlarmReporterCredential? = { null },

@@ -1128,6 +1128,67 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
+    fun reEnrollingATaggedCredentialPreservesItsPairingLoginId() = runTest {
+        var exchanges = 0
+        val fixture = Fixture(
+            backgroundScope,
+            capabilitiesReply = { presenceCapabilities(true) },
+            exchange = {
+                if (++exchanges == 1) {
+                    HestiaResponse(409, """{"error":{"code":"device_token_limit_reached"}}""")
+                } else {
+                    HestiaResponse(503)
+                }
+            },
+        )
+        assertTrue(fixture.store.save(taggedCredential()))
+        val store = MemoryAlarmEnrollmentStore()
+        val presence = AlarmPresenceCoordinator(
+            store = store,
+            geofence = object : AlarmGeofenceMonitor {
+                override fun replace(home: AlarmHome, requestId: String, onSettled: (AlarmFenceResult) -> Unit) = true
+                override fun clear() = Unit
+            },
+            scheduler = object : AlarmRefreshScheduler {
+                override fun ensure() = Unit
+                override fun cancel() = Unit
+                override fun deliverSoon() = Unit
+            },
+            locator = AlarmLocator { AlarmHome.of(10.0, 20.0) },
+            reporter = AlarmPresenceReporter { _, _, _ -> AlarmReportResult.Recorded },
+            scope = backgroundScope,
+            locationGranted = { true },
+        )
+        fixture.intentSource = { presence.reportingIntent }
+        fixture.readySource = { presence.enrollmentReady }
+        presence.enrollPresence = { begin -> fixture.controller.enrollPresence(begin) }
+        fixture.bindReady()
+        presence.onAccess(
+            fixture.current.canReportPresence,
+            fixture.controller.presenceCredential(),
+            fixture.controller.hasPairedDevice(),
+            grantKnown = fixture.current.presenceKnown,
+            account = alarmAccountKey(Origin, Actor),
+        )
+
+        // First enrollment derives pairingLoginId from the tagged device credential being replaced.
+        presence.onToggle(true, fineGranted = true, backgroundGranted = true)
+        presence.setHomeHere()
+        fixture.await { exchanges == 1 && it.ui?.isBusy == false }
+        runCurrent()
+        assertEquals(LoginId, store.read().pairingLoginId)
+
+        // Toggling reporting off and on clears loginId, then setting Home re-enrolls with a lost reply.
+        presence.onToggle(false, fineGranted = true, backgroundGranted = true)
+        presence.onToggle(true, fineGranted = true, backgroundGranted = true)
+        presence.setHomeHere()
+        fixture.await { exchanges == 2 && it.ui?.isBusy == false }
+        runCurrent()
+        assertTrue(store.read().enrollUnsettled)
+        assertEquals(LoginId, store.read().pairingLoginId)
+    }
+
+    @Test
     fun enrollingKeepsTheOldTokenWhenHestiaRefuses() = runTest {
         val replies = listOf<Pair<AlarmEnrollOutcome, () -> HestiaResponse>>(
             AlarmEnrollOutcome.Refused to { HestiaResponse(409, "{\"error\":{\"code\":\"device_token_limit_reached\"}}") },

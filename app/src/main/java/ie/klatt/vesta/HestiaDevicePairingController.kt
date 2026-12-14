@@ -143,7 +143,7 @@ internal class HestiaDevicePairingController(
         binding?.ownedCredential?.takeIf { it.tokenId == tokenId }?.asReporter()
 
     private fun HestiaDeviceCredential.asReporter() =
-        AlarmReporterCredential(origin, token, alarmAccountKey(origin, actor))
+        AlarmReporterCredential(origin, token, alarmAccountKey(origin, actor), loginId)
 
     fun hasPairedDevice(): Boolean = binding?.ownedCredential != null
 

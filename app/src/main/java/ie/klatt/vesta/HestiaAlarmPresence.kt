@@ -60,6 +60,7 @@ internal data class AlarmReporterCredential(
     val origin: HestiaOrigin,
     val token: String,
     val account: String? = null,
+    val loginId: String? = null,
 )
 
 /**
@@ -968,7 +969,8 @@ internal class AlarmPresenceCoordinator(
         if (!commit) return true
         // Written before anything is sent, so a lost reply or a crash leaves the attempt unsettled.
         return updateEnrollment(pairing = true) {
-            it.copy(replacedToken = key, enrollUnsettled = true, enrollAsked = false, pairingLoginId = it.loginId)
+            val pairingLoginId = bearer.loginId ?: if (it.replacedToken == key) it.pairingLoginId else null
+            it.copy(replacedToken = key, enrollUnsettled = true, enrollAsked = false, pairingLoginId = pairingLoginId)
         }
     }
 
