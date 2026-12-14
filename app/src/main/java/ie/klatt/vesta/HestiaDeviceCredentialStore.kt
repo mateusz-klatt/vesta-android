@@ -143,6 +143,15 @@ internal sealed interface HestiaDeviceCredentialRead {
     data object Unavailable : HestiaDeviceCredentialRead
 }
 
+internal data class HestiaLegacyDeviceInspection(
+    val installed: HestiaLegacyRead<HestiaLegacyRecordOwner>,
+    /**
+     * Read-only tag evidence from retirement journals, revocation queue entries, and expired slots.
+     * Never names a live account.
+     */
+    val retained: HestiaLegacyRead<Nothing> = HestiaLegacyRead.Missing,
+)
+
 /** @param complete false when an entry or the queue could not be read, so another run is needed. */
 internal class HestiaDeviceRevocations(val credentials: List<HestiaDeviceCredential>, val complete: Boolean)
 
@@ -188,19 +197,60 @@ internal open class HestiaDeviceCredentialStore(
         storageOperation(HestiaDeviceCredentialRead.Unavailable) { readActive() }
 
     suspend fun inspectInstalled(): HestiaLegacyRead<HestiaLegacyRecordOwner> = withContext(Dispatchers.IO) {
+        synchronized(RecordLock) { inspectInstalledUnlocked() }
+    }
+
+    suspend fun inspectLegacy(): HestiaLegacyDeviceInspection = withContext(Dispatchers.IO) {
         synchronized(RecordLock) {
-            inspectLegacyRecord {
-                when (val stored = readRecord(reseal = false)) {
-                    is HestiaDeviceCredentialRead.Found -> with(stored.credential) {
-                        val owner = HestiaLegacyRecordOwner(alarmAccountKey(origin, actor), loginId)
-                        if (revoking) HestiaLegacyRead.Inactive(owner) else HestiaLegacyRead.Found(owner)
+            HestiaLegacyDeviceInspection(inspectInstalledUnlocked(), inspectRetainedUnlocked())
+        }
+    }
+
+    private fun inspectInstalledUnlocked(): HestiaLegacyRead<HestiaLegacyRecordOwner> = inspectLegacyRecord {
+        when (val stored = readRecord(reseal = false)) {
+            is HestiaDeviceCredentialRead.Found -> with(stored.credential) {
+                val owner = HestiaLegacyRecordOwner(alarmAccountKey(origin, actor), loginId)
+                if (revoking) HestiaLegacyRead.Inactive(owner) else HestiaLegacyRead.Found(owner)
+            }
+            HestiaDeviceCredentialRead.Missing -> HestiaLegacyRead.Missing
+            HestiaDeviceCredentialRead.Corrupt -> HestiaLegacyRead.Corrupt
+            HestiaDeviceCredentialRead.Unavailable -> HestiaLegacyRead.Unavailable
+        }
+    }
+
+    private fun inspectRetainedUnlocked(): HestiaLegacyRead<Nothing> {
+        var problem: HestiaLegacyRead<Nothing>? = null
+        val sources = listOf(
+            pendingRevocations to setOf(RetirementSuffix, RevocationSuffix),
+            expiredSlots to setOf(SlotSuffix),
+        )
+        for ((directory, suffixes) in sources) {
+            if (Files.notExists(directory.toPath())) continue
+            val entries = directory.listFiles { _, name -> suffixes.any(name::endsWith) }
+            if (entries == null) {
+                problem = problem ?: HestiaLegacyRead.Unavailable
+                continue
+            }
+            for (entry in entries.sortedBy { it.name }) {
+                val read = inspectLegacyRecord {
+                    when (val stored = readRecord(entry, reseal = false)) {
+                        is HestiaDeviceCredentialRead.Found -> HestiaLegacyRead.Found(stored.credential.loginId)
+                        HestiaDeviceCredentialRead.Missing -> HestiaLegacyRead.Missing
+                        HestiaDeviceCredentialRead.Corrupt -> HestiaLegacyRead.Corrupt
+                        HestiaDeviceCredentialRead.Unavailable -> HestiaLegacyRead.Unavailable
                     }
-                    HestiaDeviceCredentialRead.Missing -> HestiaLegacyRead.Missing
-                    HestiaDeviceCredentialRead.Corrupt -> HestiaLegacyRead.Corrupt
-                    HestiaDeviceCredentialRead.Unavailable -> HestiaLegacyRead.Unavailable
+                }
+                when (read) {
+                    is HestiaLegacyRead.Found -> read.value?.let {
+                        return HestiaLegacyRead.Inactive(HestiaLegacyRecordOwner(null, it))
+                    }
+                    HestiaLegacyRead.Unavailable -> problem = HestiaLegacyRead.Unavailable
+                    HestiaLegacyRead.Corrupt -> if (problem != HestiaLegacyRead.Unavailable) problem = HestiaLegacyRead.Corrupt
+                    is HestiaLegacyRead.Inactive, HestiaLegacyRead.Missing -> Unit
                 }
             }
         }
+        return problem ?: HestiaLegacyRead.Missing
     }
 
     /** Expired slots kept until their owner can remove them; hestia has no such call for this app yet. */

@@ -293,6 +293,62 @@ class HestiaLegacyLoginInspectorTest {
     }
 
     @Test
+    fun taggedDeviceRecordsOutsideInstalledSlotMarkLoginLostWithoutNamingALiveAccount() = runTest {
+        val revocationsDir = File(noBackup, "hestia-device-revocations.v1")
+        val expiredDir = File(noBackup, "hestia-device-expired-slots.v1")
+        fun deviceBytes(actorName: String, tag: String?, old: Boolean = false) = seal(
+            """{"origin":"${origin.address}","actor":"$actorName","owner":"fixture-ledger","owner_key":"${"a".repeat(43)}","scope":"device","token_id":"fixture-slot","expires_at":"2030-04-04T09:30:45Z","issued_permissions":["budget.view","presence.report"],"token":"fixture-device"${tagField(tag)}}""",
+            if (old) oldDeviceKey else deviceKey,
+            if (old) 1 else 2,
+            "Vesta Hestia device credential v1",
+        )
+        val locations = listOf(
+            File(revocationsDir, "fixture.retire"),
+            File(revocationsDir, "fixture.revoke"),
+            File(expiredDir, "fixture.slot"),
+        )
+        for (target in locations) {
+            listOf(sessionFile, homeFile, deviceFile, alertsFile, presenceFile).forEach { it.delete() }
+            revocationsDir.deleteRecursively()
+            expiredDir.deleteRecursively()
+            alertsFile.writeText(alertsXml(account, null))
+            assertTrue(checkNotNull(target.parentFile).mkdirs())
+
+            // Tagged auxiliary record (even under the older v1 key) is read-only tag evidence and never names a live account.
+            target.writeBytes(deviceBytes(other, loginId, old = true))
+            val tagged = inspectUnchanged()
+            assertEquals(target.name, HestiaLegacyRead.Missing, tagged.device)
+            assertEquals(target.name, setOf(account), tagged.login.accounts)
+            assertTrue(target.name, tagged.login.tagged)
+            assertEquals(
+                target.name,
+                HestiaActiveLogin.Unreadable,
+                HestiaActiveLoginStore(folder.newFolder()).migrateUnlocked(tagged.login).login,
+            )
+
+            // An untagged auxiliary record for another account neither marks tagged nor names a live account.
+            target.writeBytes(deviceBytes(other, tag = null, old = true))
+            val untagged = inspectUnchanged()
+            assertFalse(target.name, untagged.login.tagged)
+            assertEquals(target.name, setOf(account), untagged.login.accounts)
+            val owner = HestiaActiveLoginStore(folder.newFolder()).migrateUnlocked(untagged.login).login as HestiaActiveLogin.Owner
+            assertEquals(account, owner.account)
+            assertTrue(owner.adoptsLegacy)
+
+            // A corrupt auxiliary record fails closed without quarantining or mutating files on disk.
+            target.writeText("damaged fixture")
+            val corrupt = inspectUnchanged()
+            assertFalse(target.name, corrupt.login.tagged)
+            assertNull(target.name, corrupt.login.accounts)
+            assertEquals(
+                target.name,
+                HestiaActiveLogin.None,
+                HestiaActiveLoginStore(folder.newFolder()).migrateUnlocked(corrupt.login).login,
+            )
+        }
+    }
+
+    @Test
     fun aTaggedSupersededSessionMarksTheActiveLoginLostInsteadOfAdoptingUntaggedAlerts() = runTest {
         sessionFile.writeBytes(sessionBytes(actor, tag = loginId))
         val marker = File(noBackup, "hestia-installation-session.v1.superseded/fixture-write")

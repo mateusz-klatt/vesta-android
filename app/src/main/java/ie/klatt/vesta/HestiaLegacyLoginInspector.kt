@@ -55,6 +55,7 @@ internal data class HestiaLegacyLoginInspection(
     val homeDebts: HestiaLegacyRead<HestiaLegacyHomeDebts> = HestiaLegacyRead.Missing,
     val alertDebts: HestiaLegacyRead<HestiaLegacyAlertDebts> = HestiaLegacyRead.Missing,
     val homePairingLoginId: String? = null,
+    val deviceRetained: HestiaLegacyRead<Nothing> = HestiaLegacyRead.Missing,
 ) {
     /** Honor sign-out, then a clean saved login or unanimous live records. Anything else never adopts legacy records. */
     val login: HestiaLegacyLogin
@@ -69,7 +70,7 @@ internal data class HestiaLegacyLoginInspection(
             val signOut = (marker as? HestiaLegacyRead.Found)?.value
             val targeted = signOut?.targetDigest != null
             val matches = signOut?.matchesSession
-            val records = listOf(home, alerts, device)
+            val records = listOf(home, alerts, device, deviceRetained)
             val live = records.mapNotNull { (it as? HestiaLegacyRead.Found)?.value }
             val readable = records.none { it == HestiaLegacyRead.Unavailable || it == HestiaLegacyRead.Corrupt } &&
                 live.all { it.account != null }
@@ -146,8 +147,10 @@ internal class HestiaLegacyLoginInspector(
         val alertDebts = settings.whenFound {
             HestiaLegacyRead.Found(HestiaLegacyAlertDebts(it["invalidation_pending"] == "true", it["unregister_owed"]))
         }
+        val deviceInspection = devices.inspectLegacy()
         HestiaLegacyLoginInspection(
-            installation, enrollment, alertOwner, devices.inspectInstalled(), homeDebts, alertDebts, pairingTag,
+            installation, enrollment, alertOwner, deviceInspection.installed, homeDebts, alertDebts, pairingTag,
+            deviceInspection.retained,
         )
     }
 
