@@ -154,7 +154,7 @@ class HestiaLegacyLoginInspectorTest {
     }
 
     @Test
-    fun lockedFirstStartIsFinalAndNeverAdoptsLegacyRecords() = runTest {
+    fun lockedFirstStartWritesNothingAndDefersDecisionUntilUnlocked() = runTest {
         writeInstall(old = true)
         locked = true
         val read = inspectUnchanged()
@@ -163,30 +163,52 @@ class HestiaLegacyLoginInspectorTest {
         assertEquals(HestiaLegacyRead.Unavailable, read.home)
         assertNull(read.login.accounts)
 
-        val active = HestiaActiveLoginStore(noBackup)
-        val first = active.migrate(read.login)
-        assertEquals(HestiaActiveLogin.None, first.login)
-        assertTrue(active.settle())
-        assertTrue(active.isRetired(loginId = null, account = account))
+        val activeDir = folder.newFolder()
+        val active = HestiaActiveLoginStore(activeDir)
+        assertNull(active.migrate(read.login, unlocked = false))
+        assertNull(active.read())
+        assertFalse(active.settle())
+        assertFalse(active.isRetired(loginId = null, account = account))
+        assertTrue(activeDir.listFiles().orEmpty().isEmpty())
 
-        // Unlocking later does not re-migrate or adopt the legacy records.
+        // Once unlocked, migration decides as before and adopts clean legacy records.
         locked = false
         val unlocked = inspectUnchanged()
-        assertEquals(first, active.migrate(unlocked.login))
-        assertEquals(HestiaActiveLogin.None, HestiaActiveLoginStore(noBackup).read()?.login)
-        assertFalse(checkNotNull(active.read()).login.owns(loginId = null, account = account))
+        val decided = checkNotNull(active.migrate(unlocked.login, unlocked = true))
+        val owner = decided.login as HestiaActiveLogin.Owner
+        assertEquals(account, owner.account)
+        assertTrue(owner.adoptsLegacy)
+        assertEquals(decided, HestiaActiveLoginStore(activeDir).read())
+        assertTrue(owner.owns(loginId = null, account = account))
 
-        // Session readable while an old device key is still locked: non-adopting Owner, final at first start.
+        // Even after a 401 when Home and the v2 device key stay readable on a locked phone, a locked start writes nothing.
+        writeInstall(old = false)
+        assertTrue(sessionFile.delete())
+        sessionLocked = true
+        val post401Dir = folder.newFolder()
+        val post401 = HestiaActiveLoginStore(post401Dir)
+        val post401Read = inspectUnchanged()
+        assertEquals(setOf(account), post401Read.login.accounts)
+        assertNull(post401.migrate(post401Read.login, unlocked = false))
+        assertNull(post401.read())
+        assertTrue(post401Dir.listFiles().orEmpty().isEmpty())
+        sessionLocked = false
+        val post401Owner = checkNotNull(post401.migrate(inspectUnchanged().login, unlocked = true)).login as HestiaActiveLogin.Owner
+        assertEquals(account, post401Owner.account)
+        assertTrue(post401Owner.adoptsLegacy)
+
+        // Session readable while an old device key is still unavailable on an unlocked start: non-adopting Owner, final.
+        writeInstall(old = true)
         deviceLocked = true
         val partialDir = folder.newFolder()
         val partialActive = HestiaActiveLoginStore(partialDir)
-        val partialOwner = partialActive.migrate(inspectUnchanged().login).login as HestiaActiveLogin.Owner
+        val partialOwner = partialActive.migrateUnlocked(inspectUnchanged().login).login as HestiaActiveLogin.Owner
         assertEquals(account, partialOwner.account)
         assertFalse(partialOwner.adoptsLegacy)
         assertFalse(partialOwner.owns(loginId = null, account = account))
         assertTrue(partialActive.isRetired(loginId = null, account = account))
         deviceLocked = false
-        assertEquals(partialOwner, partialActive.migrate(inspectUnchanged().login).login)
+        assertEquals(partialOwner, partialActive.migrateUnlocked(inspectUnchanged().login).login)
     }
 
     @Test
@@ -208,12 +230,14 @@ class HestiaLegacyLoginInspectorTest {
         currentMarker.writeBytes(byteArrayOf(2) + target)
         assertTrue(inspectUnchanged().login.signOutPending)
 
-        // While locked, the targeted sign-out cannot be ruled out and fails closed as final None.
+        // While locked, migration does nothing; on an unlocked start where the session stays unavailable it fails closed.
         locked = true
         val lockedStore = HestiaActiveLoginStore(folder.newFolder())
         val lockedLogin = inspectUnchanged().login
         assertTrue(lockedLogin.signOutPending)
-        assertEquals(HestiaActiveLogin.None, lockedStore.migrate(lockedLogin).login)
+        assertNull(lockedStore.migrate(lockedLogin, unlocked = false))
+        assertFalse(lockedStore.isRetired(loginId = null, account = account))
+        assertEquals(HestiaActiveLogin.None, lockedStore.migrateUnlocked(lockedLogin).login)
         assertTrue(lockedStore.isRetired(loginId = null, account = account))
 
         locked = false
@@ -225,7 +249,7 @@ class HestiaLegacyLoginInspectorTest {
         )
         assertFalse(newer.login.signOutPending)
         val active = HestiaActiveLoginStore(noBackup)
-        val owner = active.migrate(newer.login).login as HestiaActiveLogin.Owner
+        val owner = active.migrateUnlocked(newer.login).login as HestiaActiveLogin.Owner
         assertEquals(account, owner.account)
         assertFalse(owner.adoptsLegacy)
         assertFalse(owner.owns(loginId = null, account = account))
@@ -247,7 +271,7 @@ class HestiaLegacyLoginInspectorTest {
         val read = inspectUnchanged()
         assertEquals(HestiaLegacyRead.Inactive(HestiaLegacyRecordOwner(account, null)), read.alerts)
         assertEquals(HestiaLegacyRead.Found(HestiaLegacyAlertDebts(false, null)), read.alertDebts)
-        assertEquals(HestiaActiveLogin.None, HestiaActiveLoginStore(noBackup).migrate(read.login).login)
+        assertEquals(HestiaActiveLogin.None, HestiaActiveLoginStore(noBackup).migrateUnlocked(read.login).login)
 
         alertsFile.writeText(alertsXml(account, null, enabled = false))
         val withDebt = inspectUnchanged()
@@ -265,7 +289,7 @@ class HestiaLegacyLoginInspectorTest {
         assertEquals(HestiaDeviceCredentialRead.Missing, devices.readInstalled())
         val read = inspectUnchanged()
         assertEquals(HestiaLegacyRead.Inactive(HestiaLegacyRecordOwner(account, null)), read.device)
-        assertEquals(HestiaActiveLogin.None, HestiaActiveLoginStore(noBackup).migrate(read.login).login)
+        assertEquals(HestiaActiveLogin.None, HestiaActiveLoginStore(noBackup).migrateUnlocked(read.login).login)
     }
 
     @Test
@@ -282,7 +306,7 @@ class HestiaLegacyLoginInspectorTest {
         assertEquals(HestiaLegacyLogin.Session.Superseded(loginId), directRead.login.session)
         assertTrue(directRead.login.tagged)
         val directStore = HestiaActiveLoginStore(folder.newFolder())
-        assertEquals(HestiaActiveLogin.Unreadable, directStore.migrate(directRead.login).login)
+        assertEquals(HestiaActiveLogin.Unreadable, directStore.migrateUnlocked(directRead.login).login)
         assertFalse(directStore.isRetired(loginId))
         assertFalse(directStore.isRetired(loginId = null, account = account))
 
@@ -291,7 +315,7 @@ class HestiaLegacyLoginInspectorTest {
         val untaggedRead = inspectUnchanged()
         assertEquals(HestiaLegacyLogin.Session.Superseded(null), untaggedRead.login.session)
         assertFalse(untaggedRead.login.tagged)
-        val cleanOwner = HestiaActiveLoginStore(folder.newFolder()).migrate(untaggedRead.login).login as HestiaActiveLogin.Owner
+        val cleanOwner = HestiaActiveLoginStore(folder.newFolder()).migrateUnlocked(untaggedRead.login).login as HestiaActiveLogin.Owner
         assertEquals(account, cleanOwner.account)
         assertTrue(cleanOwner.adoptsLegacy)
     }
@@ -301,7 +325,7 @@ class HestiaLegacyLoginInspectorTest {
         val pairingState = """"reporting":false,"replaced":"fixture-previous-token","enroll_unsettled":true,"unpairing":true"""
         homeFile.writeBytes(seal("{$pairingState}", homeKey))
         val read = inspectUnchanged()
-        assertEquals(HestiaActiveLogin.None, HestiaActiveLoginStore(noBackup).migrate(read.login).login)
+        assertEquals(HestiaActiveLogin.None, HestiaActiveLoginStore(noBackup).migrateUnlocked(read.login).login)
         assertEquals(HestiaLegacyRead.Inactive(HestiaLegacyRecordOwner(null, null)), read.home)
 
         homeFile.writeBytes(seal("{$pairingState${tagField(loginId)}}", homeKey))
@@ -309,7 +333,7 @@ class HestiaLegacyLoginInspectorTest {
         assertEquals(HestiaLegacyRead.Inactive(HestiaLegacyRecordOwner(null, loginId)), tagged.home)
         assertTrue(tagged.login.tagged)
         assertEquals(emptySet<String>(), tagged.login.accounts)
-        assertEquals(HestiaActiveLogin.Unreadable, HestiaActiveLoginStore(folder.newFolder()).migrate(tagged.login).login)
+        assertEquals(HestiaActiveLogin.Unreadable, HestiaActiveLoginStore(folder.newFolder()).migrateUnlocked(tagged.login).login)
 
         homeFile.writeBytes(seal("""{$pairingState,"pairing_login_id":"$loginId"}""", homeKey))
         val pairingTagged = inspectUnchanged()
@@ -317,7 +341,7 @@ class HestiaLegacyLoginInspectorTest {
         assertEquals(loginId, pairingTagged.homePairingLoginId)
         assertTrue(pairingTagged.login.tagged)
         assertEquals(emptySet<String>(), pairingTagged.login.accounts)
-        assertEquals(HestiaActiveLogin.Unreadable, HestiaActiveLoginStore(folder.newFolder()).migrate(pairingTagged.login).login)
+        assertEquals(HestiaActiveLogin.Unreadable, HestiaActiveLoginStore(folder.newFolder()).migrateUnlocked(pairingTagged.login).login)
     }
 
     @Test
@@ -330,7 +354,7 @@ class HestiaLegacyLoginInspectorTest {
         val read = inspectUnchanged()
         assertEquals(HestiaLegacyRead.Inactive(), read.home)
         assertEquals(HestiaLegacyRead.Found(HestiaLegacyHomeDebts(true, "fixture-fence")), read.homeDebts)
-        assertEquals(HestiaActiveLogin.None, HestiaActiveLoginStore(noBackup).migrate(read.login).login)
+        assertEquals(HestiaActiveLogin.None, HestiaActiveLoginStore(noBackup).migrateUnlocked(read.login).login)
     }
 
     @Test
@@ -342,13 +366,13 @@ class HestiaLegacyLoginInspectorTest {
 
         val tagged = inspectUnchanged()
         assertTrue(tagged.login.tagged)
-        assertEquals(HestiaActiveLogin.Unreadable, HestiaActiveLoginStore(folder.newFolder()).migrate(tagged.login).login)
+        assertEquals(HestiaActiveLogin.Unreadable, HestiaActiveLoginStore(folder.newFolder()).migrateUnlocked(tagged.login).login)
 
         homeLocked = true
         val lockedRead = inspectUnchanged()
         assertEquals(HestiaLegacyRead.Unavailable, lockedRead.home)
         val lockedStore = HestiaActiveLoginStore(folder.newFolder())
-        assertEquals(HestiaActiveLogin.None, lockedStore.migrate(lockedRead.login).login)
+        assertEquals(HestiaActiveLogin.None, lockedStore.migrateUnlocked(lockedRead.login).login)
         assertTrue(lockedStore.isRetired(loginId = null, account = account))
     }
 
@@ -366,7 +390,7 @@ class HestiaLegacyLoginInspectorTest {
         assertEquals(HestiaLegacyRead.Found(HestiaLegacyRecordOwner(otherAccount, null)), mixed.home)
         assertEquals(loginId, mixed.homePairingLoginId)
         assertTrue(mixed.login.tagged)
-        assertEquals(HestiaActiveLogin.Unreadable, HestiaActiveLoginStore(folder.newFolder()).migrate(mixed.login).login)
+        assertEquals(HestiaActiveLogin.Unreadable, HestiaActiveLoginStore(folder.newFolder()).migrateUnlocked(mixed.login).login)
         val mixedOwner = (mixed.home as HestiaLegacyRead.Found).value
         assertFalse(ownerA.owns(mixedOwner.loginId, mixedOwner.account))
 
@@ -377,7 +401,7 @@ class HestiaLegacyLoginInspectorTest {
         ))
         val contradictory = inspectUnchanged()
         assertTrue(contradictory.login.tagged)
-        assertEquals(HestiaActiveLogin.Unreadable, HestiaActiveLoginStore(folder.newFolder()).migrate(contradictory.login).login)
+        assertEquals(HestiaActiveLogin.Unreadable, HestiaActiveLoginStore(folder.newFolder()).migrateUnlocked(contradictory.login).login)
         val contradictoryOwner = (contradictory.home as HestiaLegacyRead.Found).value
         assertFalse(ownerA.owns(contradictoryOwner.loginId, contradictoryOwner.account))
         assertFalse(ownerB.owns(contradictoryOwner.loginId, contradictoryOwner.account))
@@ -398,7 +422,7 @@ class HestiaLegacyLoginInspectorTest {
             assertEquals(HestiaLegacyRead.Unavailable, withSession.device)
             assertNull(withSession.login.accounts)
             val sessionStore = HestiaActiveLoginStore(folder.newFolder())
-            val owner = sessionStore.migrate(withSession.login).login as HestiaActiveLogin.Owner
+            val owner = sessionStore.migrateUnlocked(withSession.login).login as HestiaActiveLogin.Owner
             assertEquals(account, owner.account)
             assertFalse(owner.adoptsLegacy)
             assertTrue(sessionStore.isRetired(loginId = null, account = account))
@@ -407,7 +431,7 @@ class HestiaLegacyLoginInspectorTest {
             val withoutSession = missingKeyInspector.inspect()
             assertEquals(HestiaLegacyRead.Unavailable, withoutSession.device)
             val noSessionStore = HestiaActiveLoginStore(folder.newFolder())
-            assertEquals(HestiaActiveLogin.None, noSessionStore.migrate(withoutSession.login).login)
+            assertEquals(HestiaActiveLogin.None, noSessionStore.migrateUnlocked(withoutSession.login).login)
             assertTrue(noSessionStore.isRetired(loginId = null, account = account))
         }
     }
@@ -462,7 +486,7 @@ class HestiaLegacyLoginInspectorTest {
 
             val withSession = inspectUnchanged()
             val sessionStore = HestiaActiveLoginStore(folder.newFolder())
-            val owner = sessionStore.migrate(withSession.login).login as HestiaActiveLogin.Owner
+            val owner = sessionStore.migrateUnlocked(withSession.login).login as HestiaActiveLogin.Owner
             assertEquals(account, owner.account)
             assertFalse(owner.adoptsLegacy)
             assertTrue(sessionStore.isRetired(loginId = null, account = account))
@@ -470,7 +494,7 @@ class HestiaLegacyLoginInspectorTest {
             assertTrue(sessionFile.delete())
             val withoutSession = inspectUnchanged()
             val active = HestiaActiveLoginStore(folder.newFolder())
-            assertEquals(HestiaActiveLogin.None, active.migrate(withoutSession.login).login)
+            assertEquals(HestiaActiveLogin.None, active.migrateUnlocked(withoutSession.login).login)
             assertTrue(active.isRetired(loginId = null, account = account))
         }
     }
@@ -541,22 +565,24 @@ class HestiaLegacyLoginInspectorTest {
                     )
                     val row = "$session / $signOut / $alarmRecords"
                     val directStore = freshStore()
-                    val direct = directStore.migrate(inspection.login).login
+                    val direct = directStore.migrateUnlocked(inspection.login).login
                     assertEquals(row, expected, direct)
                     assertEquals("Retire A: $row", !direct.owns(null, account), directStore.isRetired(null, account))
                     assertEquals("Retire B: $row", !direct.owns(null, otherAccount), directStore.isRetired(null, otherAccount))
 
-                    // A locked first start is final: anything locked yields None and unlocking never re-migrates.
+                    // A locked first start writes nothing and retires nothing; the next unlocked start decides as before.
                     val lockedInspection = inspection.copy(
                         installation = HestiaLegacySessionInspection(lockedSession, lockedMarker, missing),
                         home = whileLocked(home),
                         device = whileLocked(device),
                     )
                     val active = freshStore()
-                    val firstLocked = active.migrate(lockedInspection.login).login
-                    val nothingLocked = session == HestiaLegacyLogin.Session.Missing && home == missing && device == missing
-                    assertEquals("Locked first: $row", if (nothingLocked) direct else none, firstLocked)
-                    assertEquals("Final after unlock: $row", firstLocked, active.migrate(inspection.login).login)
+                    assertNull("Locked first: $row", active.migrate(lockedInspection.login, unlocked = false))
+                    assertNull("Unread while locked: $row", active.read())
+                    assertFalse("No retire A while locked: $row", active.isRetired(null, account))
+                    assertFalse("No retire B while locked: $row", active.isRetired(null, otherAccount))
+                    assertEquals("Decides on unlock: $row", direct, active.migrateUnlocked(inspection.login).login)
+                    assertEquals("Stable on later lock: $row", direct, active.migrate(lockedInspection.login, unlocked = false)?.login)
                 }
             }
         }
@@ -601,6 +627,9 @@ class HestiaLegacyLoginInspectorTest {
         )
         assertEquals(HestiaLegacyRead.Found(HestiaLegacyAlertDebts(true, null)), alertInspection.alertDebts)
     }
+
+    private fun HestiaActiveLoginStore.migrateUnlocked(legacy: HestiaLegacyLogin) =
+        checkNotNull(migrate(legacy, unlocked = true))
 
     private suspend fun inspectUnchanged(): HestiaLegacyLoginInspection {
         val ready = inspector

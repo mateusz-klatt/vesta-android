@@ -47,19 +47,21 @@ class HestiaActiveLoginTest {
     private fun HestiaActiveLoginStore.state() = checkNotNull(read())
     private fun HestiaActiveLoginStore.login() = state().login
     private fun HestiaActiveLoginStore.signIn(account: String) = signIn(checkNotNull(candidate()), account)
+    private fun HestiaActiveLoginStore.migrateUnlocked(legacy: HestiaLegacyLogin) =
+        checkNotNull(migrate(legacy, unlocked = true))
 
     @Test
     fun aFreshInstallationHasNobodySignedIn() {
         assertNull(store().read())
         assertNull(store().candidate())
-        assertEquals(HestiaActiveLogin.None, store().migrate(legacy()).login)
+        assertEquals(HestiaActiveLogin.None, store().migrateUnlocked(legacy()).login)
         assertEquals(HestiaActiveLogin.None, store().login())
     }
 
     @Test
     fun aCleanSavedLoginAdoptsItsOlderRecordsWhileANonCleanOneDoesNot() {
         val cleanStore = store()
-        val owner = cleanStore.migrate(legacy(Session.Saved("account-c"), setOf("account-c"))).login
+        val owner = cleanStore.migrateUnlocked(legacy(Session.Saved("account-c"), setOf("account-c"))).login
         assertEquals("account-c", (owner as HestiaActiveLogin.Owner).account)
         assertTrue(owner.adoptsLegacy)
         assertEquals(owner, store().login())
@@ -80,7 +82,7 @@ class HestiaActiveLoginTest {
         )) {
             folder.root.listFiles().orEmpty().forEach { it.delete() }
             val store = store()
-            val nonAdopting = store.migrate(nonClean).login as HestiaActiveLogin.Owner
+            val nonAdopting = store.migrateUnlocked(nonClean).login as HestiaActiveLogin.Owner
             assertEquals("account-c", nonAdopting.account)
             assertFalse(nonAdopting.adoptsLegacy)
             assertFalse(nonAdopting.owns(loginId = null, account = "account-c"))
@@ -102,9 +104,35 @@ class HestiaActiveLoginTest {
     }
 
     @Test
-    fun aLockedOrUnavailableFirstStartIsFinalAndRetiresLegacyRecords() {
+    fun aLockedFirstStartWritesNothingAndDefersDecisionUntilUnlocked() {
         val store = store()
-        val first = store.migrate(legacy(Session.Unavailable, accounts = null))
+        for (input in listOf(
+            legacy(Session.Saved("account-a"), setOf("account-a")),
+            legacy(Session.Missing, setOf("account-a")),
+            legacy(Session.Unavailable, accounts = null),
+            legacy(Session.Saved("account-a"), setOf("account-a"), tagged = true),
+        )) {
+            assertNull(store.migrate(input, unlocked = false))
+            assertNull(store.read())
+            assertNull(store.peek())
+            assertNull(store.candidate())
+            assertFalse(store.settle())
+            assertFalse(store.isRetired(loginId = null, account = "account-a"))
+            assertFalse(store.isRetired("prior-login"))
+            assertTrue(folder.root.listFiles().orEmpty().isEmpty())
+        }
+
+        val decided = checkNotNull(store.migrate(legacy(Session.Saved("account-a"), setOf("account-a")), unlocked = true))
+        val owner = decided.login as HestiaActiveLogin.Owner
+        assertEquals("account-a", owner.account)
+        assertTrue(owner.adoptsLegacy)
+        assertEquals(decided, store().migrate(legacy(Session.Unavailable, accounts = null), unlocked = false))
+    }
+
+    @Test
+    fun anUnavailableUnlockedFirstStartIsFinalAndRetiresLegacyRecords() {
+        val store = store()
+        val first = store.migrateUnlocked(legacy(Session.Unavailable, accounts = null))
         assertEquals(HestiaActiveLogin.None, first.login)
         assertEquals(first, store().state())
         assertFalse(first.login.owns(loginId = null, account = "account-a"))
@@ -112,8 +140,8 @@ class HestiaActiveLoginTest {
         assertTrue(store.isRetired(loginId = null, account = "account-a"))
         assertTrue(store.isRetired("prior-login"))
 
-        // Unlocking later does not re-run migration or adopt the legacy records.
-        assertEquals(first, store().migrate(legacy(Session.Saved("account-a"), setOf("account-a"))))
+        // A later start does not re-run migration or adopt the legacy records.
+        assertEquals(first, store().migrateUnlocked(legacy(Session.Saved("account-a"), setOf("account-a"))))
         assertEquals(Stored, store.signIn("account-a"))
         val signedIn = store().login() as HestiaActiveLogin.Owner
         assertFalse(signedIn.adoptsLegacy)
@@ -123,18 +151,18 @@ class HestiaActiveLoginTest {
 
     @Test
     fun anUntaggedSupersededSessionAdoptsCleanRecordsWhileATaggedOneIsLost() {
-        val clean = store().migrate(legacy(Session.Superseded(), setOf("account-a"))).login as HestiaActiveLogin.Owner
+        val clean = store().migrateUnlocked(legacy(Session.Superseded(), setOf("account-a"))).login as HestiaActiveLogin.Owner
         assertEquals("account-a", clean.account)
         assertTrue(clean.adoptsLegacy)
 
         folder.root.listFiles().orEmpty().forEach { it.delete() }
-        assertEquals(HestiaActiveLogin.None, store().migrate(legacy(Session.Superseded(), emptySet())).login)
+        assertEquals(HestiaActiveLogin.None, store().migrateUnlocked(legacy(Session.Superseded(), emptySet())).login)
 
         folder.root.listFiles().orEmpty().forEach { it.delete() }
         val lostStore = store()
         assertEquals(
             HestiaActiveLogin.Unreadable,
-            lostStore.migrate(legacy(Session.Superseded("prior-id"), setOf("account-a"), tagged = true)).login,
+            lostStore.migrateUnlocked(legacy(Session.Superseded("prior-id"), setOf("account-a"), tagged = true)).login,
         )
         assertFalse(lostStore.settle())
         assertFalse(lostStore.isRetired("prior-id"))
@@ -143,7 +171,7 @@ class HestiaActiveLoginTest {
 
     @Test
     fun afterA401TheRecordsCarryOnForTheOneAccountTheyName() {
-        val owner = store().migrate(legacy(accounts = setOf("account-a"))).login
+        val owner = store().migrateUnlocked(legacy(accounts = setOf("account-a"))).login
         assertTrue(owner.owns(loginId = null, account = "account-a"))
         assertFalse(owner.owns(loginId = null, account = null))
     }
@@ -157,7 +185,7 @@ class HestiaActiveLoginTest {
         )) {
             folder.root.listFiles().orEmpty().forEach { it.delete() }
             val store = store()
-            val first = store.migrate(unclean)
+            val first = store.migrateUnlocked(unclean)
             assertEquals(HestiaActiveLogin.None, first.login)
             assertEquals(first, store().state())
             assertTrue(store.isRetired(loginId = null, account = "account-a"))
@@ -170,7 +198,7 @@ class HestiaActiveLoginTest {
     @Test
     fun aLaterLoginNeverAdoptsOlderRecords() {
         val store = store()
-        val first = store.migrate(legacy(Session.Saved("account-a"), setOf("account-a")))
+        val first = store.migrateUnlocked(legacy(Session.Saved("account-a"), setOf("account-a")))
         assertEquals(Stored, store.signOut(first))
         assertEquals(Stored, store.signIn("account-a"))
         val again = store().login() as HestiaActiveLogin.Owner
@@ -182,7 +210,7 @@ class HestiaActiveLoginTest {
     fun anUnfinishedSignOutStaysASignOut() {
         val legacy = legacy(Session.Saved("account-a"), setOf("account-a"), signOutPending = true)
         val store = store()
-        assertEquals(HestiaActiveLogin.None, store.migrate(legacy).login)
+        assertEquals(HestiaActiveLogin.None, store.migrateUnlocked(legacy).login)
         assertFalse(HestiaActiveLogin.None.owns(loginId = null, account = "account-a"))
         assertTrue(store.isRetired(loginId = null, account = "account-a"))
     }
@@ -192,10 +220,10 @@ class HestiaActiveLoginTest {
     fun aLostRecordNeverBringsASignedOutLoginBack() {
         val legacy = legacy(Session.Saved("account-a"), setOf("account-a"))
         val store = store()
-        assertEquals(Stored, store.signOut(store.migrate(legacy)))
+        assertEquals(Stored, store.signOut(store.migrateUnlocked(legacy)))
         assertTrue(file.delete())
         assertEquals(HestiaActiveLogin.Unreadable, store().login())
-        assertEquals(HestiaActiveLogin.Unreadable, store().migrate(legacy).login)
+        assertEquals(HestiaActiveLogin.Unreadable, store().migrateUnlocked(legacy).login)
         assertFalse(store().settle())
 
         assertEquals(Stored, store().signIn("account-b"))
@@ -206,7 +234,7 @@ class HestiaActiveLoginTest {
     @Test
     fun noChangeTakesEffectUnlessALaterLossWouldBeNoticed() {
         val store = store()
-        val before = store.migrate(legacy(Session.Saved("account-a"), setOf("account-a")))
+        val before = store.migrateUnlocked(legacy(Session.Saved("account-a"), setOf("account-a")))
         // Nothing can be written there.
         assertTrue(recorded.delete())
         assertTrue(recorded.mkdir())
@@ -222,7 +250,7 @@ class HestiaActiveLoginTest {
     fun tagsWithoutARecordAreALossThatASignInRepairs() {
         val legacy = legacy(Session.Saved("account-a"), setOf("account-a"), tagged = true)
         val store = store()
-        assertEquals(HestiaActiveLogin.Unreadable, store.migrate(legacy).login)
+        assertEquals(HestiaActiveLogin.Unreadable, store.migrateUnlocked(legacy).login)
         assertEquals(HestiaActiveLogin.Unreadable, store().login())
         assertFalse(store.isRetired(loginId = null, account = "account-a"))
         // This process remembers the loss even if it could not be noted.
@@ -248,7 +276,7 @@ class HestiaActiveLoginTest {
             writeRecord(damaged)
             val stored = file.readBytes()
             assertEquals(damaged, HestiaActiveLogin.Unreadable, store().login())
-            assertEquals(damaged, HestiaActiveLogin.Unreadable, store().migrate(legacy()).login)
+            assertEquals(damaged, HestiaActiveLogin.Unreadable, store().migrateUnlocked(legacy()).login)
             assertArrayEquals(damaged, stored, file.readBytes())
         }
         val store = store()
@@ -261,7 +289,7 @@ class HestiaActiveLoginTest {
     /** An altered id would make the active login look retired, and its device token would be revoked. */
     @Test
     fun noDamagedByteIsReadAsAnotherLogin() {
-        val owner = store().migrate(legacy(Session.Saved("account-a"))).login as HestiaActiveLogin.Owner
+        val owner = store().migrateUnlocked(legacy(Session.Saved("account-a"))).login as HestiaActiveLogin.Owner
         val stored = file.readBytes()
         for (position in stored.indices) {
             // Another letter or digit, and a byte that is no text at all.
@@ -279,7 +307,7 @@ class HestiaActiveLoginTest {
 
     @Test
     fun aRecordTooLargeForMemoryCanStillBeRepaired() {
-        store().migrate(legacy())
+        store().migrateUnlocked(legacy())
         // Sparse, so it takes no space.
         RandomAccessFile(file, "rw").use { it.setLength(3L shl 30) }
         val store = store()
@@ -301,7 +329,7 @@ class HestiaActiveLoginTest {
     @Test
     fun aSignInIsLateOnceAnythingChangedEvenIfNobodyIsSignedInAgain() {
         val store = store()
-        store.migrate(legacy())
+        store.migrateUnlocked(legacy())
         val b = checkNotNull(store.candidate())
         val c = checkNotNull(store.candidate())
         assertNotEquals(b.id, c.id)
@@ -319,7 +347,7 @@ class HestiaActiveLoginTest {
     @Test
     fun aSignInIsEitherAbandonedOrTakesEffect() {
         val store = store()
-        val before = store.migrate(legacy(Session.Saved("account-a")))
+        val before = store.migrateUnlocked(legacy(Session.Saved("account-a")))
         val early = checkNotNull(store.candidate())
         store.beforeCommit = { assertTrue(store.abandon(early)) }
         assertEquals(Superseded, store.signIn(early, "account-c"))
@@ -339,7 +367,7 @@ class HestiaActiveLoginTest {
     @Test(timeout = 30_000)
     fun abandoningASignInBetweenItsDecisionAndItsEffectIsTooLate() {
         val store = store()
-        store.migrate(legacy(Session.Saved("account-a")))
+        store.migrateUnlocked(legacy(Session.Saved("account-a")))
         val a = store.login() as HestiaActiveLogin.Owner
         val candidate = checkNotNull(store.candidate())
         val decided = CountDownLatch(1)
@@ -370,7 +398,7 @@ class HestiaActiveLoginTest {
     @Test(timeout = 30_000)
     fun aSecondAttemptWaitsUntilTheFirstIsOver() {
         val store = store()
-        store.migrate(legacy())
+        store.migrateUnlocked(legacy())
         val candidate = checkNotNull(store.candidate())
         val changes = java.util.concurrent.LinkedBlockingQueue<HestiaActiveLoginChange>()
         val staged = CountDownLatch(1)
@@ -395,7 +423,7 @@ class HestiaActiveLoginTest {
     @Test
     fun onlyALoginThatCannotComeBackIsRetired() {
         val store = store()
-        val a = (store.migrate(legacy(Session.Saved("account-a"))).login as HestiaActiveLogin.Owner).id
+        val a = (store.migrateUnlocked(legacy(Session.Saved("account-a"))).login as HestiaActiveLogin.Owner).id
         assertFalse(store.isRetired(a))
         val c = checkNotNull(store.candidate())
         val given = checkNotNull(store.candidate())
@@ -423,14 +451,14 @@ class HestiaActiveLoginTest {
         file.delete()
         recorded.delete()
         val lockedStore = store()
-        assertEquals(HestiaActiveLogin.None, lockedStore.migrate(legacy(Session.Unavailable, setOf("account-a"))).login)
+        assertEquals(HestiaActiveLogin.None, lockedStore.migrateUnlocked(legacy(Session.Unavailable, setOf("account-a"))).login)
         assertTrue(lockedStore.isRetired(a))
         assertTrue(lockedStore.isRetired(loginId = null, account = "account-a"))
 
         file.delete()
         recorded.delete()
         val nonAdoptingStore = store()
-        val nonAdopting = nonAdoptingStore.migrate(legacy(Session.Saved("account-a"), accounts = null)).login as HestiaActiveLogin.Owner
+        val nonAdopting = nonAdoptingStore.migrateUnlocked(legacy(Session.Saved("account-a"), accounts = null)).login as HestiaActiveLogin.Owner
         assertFalse(nonAdopting.adoptsLegacy)
         assertFalse(nonAdoptingStore.isRetired(nonAdopting.id))
         assertTrue(nonAdoptingStore.isRetired(a))
@@ -440,7 +468,7 @@ class HestiaActiveLoginTest {
     @Test
     fun aFailedChangeLeavesTheActiveLogin() {
         val store = store()
-        val before = store.migrate(legacy(Session.Saved("account-a")))
+        val before = store.migrateUnlocked(legacy(Session.Saved("account-a")))
         assertTrue(File(staging, "blocked").mkdirs())
         assertEquals(Failed, store.signIn("account-c"))
         assertEquals(before, store.state())
@@ -470,11 +498,11 @@ class HestiaActiveLoginTest {
     fun aMigrationThatCannotBeRecordedLetsNothingActAndRunsAgain() {
         assertTrue(File(staging, "blocked").mkdirs())
         val store = store()
-        assertEquals(HestiaActiveLogin.Unreadable, store.migrate(legacy(Session.Saved("account-a"))).login)
+        assertEquals(HestiaActiveLogin.Unreadable, store.migrateUnlocked(legacy(Session.Saved("account-a"))).login)
         assertNull(store.read())
         assertFalse(store.settle())
         assertTrue(staging.deleteRecursively())
-        assertTrue(store.migrate(legacy(Session.Saved("account-a"))).login is HestiaActiveLogin.Owner)
+        assertTrue(store.migrateUnlocked(legacy(Session.Saved("account-a"))).login is HestiaActiveLogin.Owner)
     }
 
     /** Until then a power loss could bring the earlier login back, with its enrollment revoked. */
@@ -482,7 +510,7 @@ class HestiaActiveLoginTest {
     fun aChangeIsSettledOnlyOnceItIsFlushedAlsoInALaterProcess() {
         val failing: (File) -> Unit = { throw IOException("Synthetic failure") }
         val store = store()
-        store.migrate(legacy())
+        store.migrateUnlocked(legacy())
         store.beforeCommit = { store.forceDirectory = failing }
         assertEquals(Stored, store.signIn("account-a"))
         assertFalse(store.settle())
@@ -501,7 +529,7 @@ class HestiaActiveLoginTest {
     @Test
     fun onlyTheActiveLoginActs() {
         val store = store()
-        store.migrate(legacy(Session.Saved("account-a")))
+        store.migrateUnlocked(legacy(Session.Saved("account-a")))
         val a = store.login() as HestiaActiveLogin.Owner
         assertEquals("sent", store.whileActive(a) { "sent" })
         assertEquals(Stored, store.signIn("account-a"))
@@ -515,7 +543,7 @@ class HestiaActiveLoginTest {
     @Test(timeout = 30_000)
     fun slowStorageHoldsUpNeitherAnAlertNorARead() {
         val store = store()
-        store.migrate(legacy(Session.Saved("account-a")))
+        store.migrateUnlocked(legacy(Session.Saved("account-a")))
         val a = store.login() as HestiaActiveLogin.Owner
         val staged = CountDownLatch(1)
         val flushing = CountDownLatch(1)
@@ -548,7 +576,7 @@ class HestiaActiveLoginTest {
     @Test(timeout = 30_000)
     fun aChangeWaitsForWhatWasAdmittedBeforeIt() {
         val store = store()
-        store.migrate(legacy(Session.Saved("account-a")))
+        store.migrateUnlocked(legacy(Session.Saved("account-a")))
         val a = store.login() as HestiaActiveLogin.Owner
         var change: Thread? = null
         val stillActive = store.whileActive(a) {

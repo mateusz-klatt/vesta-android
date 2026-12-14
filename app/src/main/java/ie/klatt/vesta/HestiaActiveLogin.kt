@@ -130,17 +130,23 @@ internal class HestiaActiveLoginStore(
     @VisibleForTesting internal var beforeCommit: () -> Unit = {}
 
     /**
-     * The active login, or null when none was ever recorded here: [migrate] comes first. It may read the disk, or wait
-     * for a change under way, so the main thread uses [peek].
+     * The active login, or null when none was decided yet: while this returns null, nothing acts and nothing is
+     * retired, and [migrate] on an unlocked start comes first. It may read the disk, or wait for a change under way,
+     * so the main thread uses [peek].
      */
     fun read(): HestiaActiveLoginState? = peek() ?: storage.withLock { load() }
 
-    /** What this process has read or recorded last. Null says nothing but that [read] found no readable record yet. */
+    /** What this process has read or recorded last. Null means not decided or read yet; nothing acts. */
     fun peek(): HestiaActiveLoginState? = synchronized(admission) { known }
 
-    /** Records the first active login of this installation. One that was recorded before is returned as it is. */
-    fun migrate(legacy: HestiaLegacyLogin): HestiaActiveLoginState = storage.withLock {
+    /**
+     * Records the first active login of this installation. One that was recorded before is returned as it is.
+     * When [unlocked] is false and nothing was recorded yet, it does nothing and returns null: no record, no
+     * decision, and nothing retired, so the next unlocked start decides.
+     */
+    fun migrate(legacy: HestiaLegacyLogin, unlocked: Boolean): HestiaActiveLoginState? = storage.withLock {
         load()?.let { return it }
+        if (!unlocked) return null
         if (legacy.tagged) {
             lost = true
             // Best effort: the tags stay as evidence.
