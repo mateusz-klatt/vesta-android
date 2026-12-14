@@ -27,6 +27,7 @@ class HestiaActiveLoginTest {
     private val file get() = File(folder.root, "hestia-active-login.v1")
     private val staging get() = File(folder.root, "hestia-active-login.v1.tmp")
     private val recorded get() = File(folder.root, "hestia-active-login.v1.recorded")
+    private val migrating get() = File(folder.root, "hestia-active-login.v1.migrating")
     private var ids = 0
 
     /** A store as a new process would open it. */
@@ -255,6 +256,7 @@ class HestiaActiveLoginTest {
         assertFalse(store.isRetired(loginId = null, account = "account-a"))
         // This process remembers the loss even if it could not be noted.
         assertTrue(recorded.delete())
+        assertTrue(migrating.delete())
         assertEquals(HestiaActiveLogin.Unreadable, store.login())
         assertEquals(Stored, store.signIn("account-a"))
         assertFalse(store().login().owns(loginId = null, account = "account-a"))
@@ -450,6 +452,7 @@ class HestiaActiveLoginTest {
         assertFalse(store().isRetired(loginId = null, account = "account-a"))
         file.delete()
         recorded.delete()
+        migrating.delete()
         val lockedStore = store()
         assertEquals(HestiaActiveLogin.None, lockedStore.migrateUnlocked(legacy(Session.Unavailable, setOf("account-a"))).login)
         assertTrue(lockedStore.isRetired(a))
@@ -457,6 +460,7 @@ class HestiaActiveLoginTest {
 
         file.delete()
         recorded.delete()
+        migrating.delete()
         val nonAdoptingStore = store()
         val nonAdopting = nonAdoptingStore.migrateUnlocked(legacy(Session.Saved("account-a"), accounts = null)).login as HestiaActiveLogin.Owner
         assertFalse(nonAdopting.adoptsLegacy)
@@ -495,14 +499,77 @@ class HestiaActiveLoginTest {
     }
 
     @Test
-    fun aMigrationThatCannotBeRecordedLetsNothingActAndRunsAgain() {
-        assertTrue(File(staging, "blocked").mkdirs())
-        val store = store()
-        assertEquals(HestiaActiveLogin.Unreadable, store.migrateUnlocked(legacy(Session.Saved("account-a"))).login)
-        assertNull(store.read())
-        assertFalse(store.settle())
-        assertTrue(staging.deleteRecursively())
-        assertTrue(store.migrateUnlocked(legacy(Session.Saved("account-a"))).login is HestiaActiveLogin.Owner)
+    fun aFailedFirstMigrationWriteNeverLeadsToAMorePermissiveRetry() {
+        val clean = legacy(Session.Saved("account-a"), setOf("account-a"))
+
+        // 1. Write failure on an unavailable or sign-out-pending migration, then retry with cleaner evidence + fresh store.
+        for (initial in listOf(
+            legacy(Session.Unavailable, accounts = null),
+            legacy(Session.Saved("account-a"), setOf("account-a"), signOutPending = true),
+        )) {
+            folder.root.listFiles().orEmpty().forEach { it.deleteRecursively() }
+            assertTrue(File(staging, "blocked").mkdirs())
+            val store = store()
+            assertEquals(HestiaActiveLogin.Unreadable, store.migrateUnlocked(initial).login)
+            assertTrue(migrating.exists())
+            assertEquals(HestiaActiveLogin.Unreadable, store.read()?.login)
+            assertFalse(store.settle())
+            assertFalse(store.isRetired(loginId = null, account = "account-a"))
+
+            assertTrue(staging.deleteRecursively())
+            assertEquals(HestiaActiveLogin.Unreadable, store.migrateUnlocked(clean).login)
+            val fresh = store()
+            assertEquals(HestiaActiveLogin.Unreadable, fresh.read()?.login)
+            assertEquals(HestiaActiveLogin.Unreadable, fresh.migrateUnlocked(clean).login)
+            assertFalse(fresh.isRetired(loginId = null, account = "account-a"))
+
+            // Signing in again repairs the unreadable state without adopting legacy records.
+            assertEquals(Stored, fresh.signIn("account-a"))
+            val signedIn = store().login() as HestiaActiveLogin.Owner
+            assertFalse(signedIn.adoptsLegacy)
+            assertFalse(signedIn.owns(loginId = null, account = "account-a"))
+        }
+
+        // 2. Tagged (lost) path when noting .recorded fails, then last tag removed and fresh store opened.
+        folder.root.listFiles().orEmpty().forEach { it.deleteRecursively() }
+        var flushes = 0
+        val taggedStore = store().apply {
+            forceDirectory = {
+                if (++flushes > 1) throw IOException("Synthetic .recorded flush failure")
+            }
+        }
+        assertEquals(
+            HestiaActiveLogin.Unreadable,
+            taggedStore.migrateUnlocked(legacy(Session.Saved("account-a"), setOf("account-a"), tagged = true)).login,
+        )
+        assertTrue(migrating.exists())
+        recorded.delete()
+        assertEquals(HestiaActiveLogin.Unreadable, store().read()?.login)
+        assertEquals(HestiaActiveLogin.Unreadable, store().migrateUnlocked(clean).login)
+
+        // 3. Failing to durably flush the migration sentinel returns Unreadable for this process and decides nothing.
+        folder.root.listFiles().orEmpty().forEach { it.deleteRecursively() }
+        val failingDirStore = store().apply { forceDirectory = { throw IOException("Synthetic failure") } }
+        assertEquals(HestiaActiveLogin.Unreadable, failingDirStore.migrateUnlocked(clean).login)
+        assertFalse(file.exists())
+        failingDirStore.forceDirectory = {}
+        assertEquals(HestiaActiveLogin.Unreadable, failingDirStore.read()?.login)
+        assertEquals(HestiaActiveLogin.Unreadable, failingDirStore.migrateUnlocked(clean).login)
+
+        // 4. Even when the sentinel file itself cannot be created (e.g. read-only directory), this process stays Unreadable.
+        folder.root.listFiles().orEmpty().forEach { it.deleteRecursively() }
+        val readOnlyDir = folder.newFolder("readonly-dir")
+        assertTrue(readOnlyDir.setWritable(false))
+        try {
+            val readOnlyStore = HestiaActiveLoginStore(readOnlyDir) { "id-${++ids}" }
+            assertEquals(HestiaActiveLogin.Unreadable, readOnlyStore.migrateUnlocked(clean).login)
+            assertTrue(readOnlyDir.listFiles().orEmpty().isEmpty())
+            assertTrue(readOnlyDir.setWritable(true))
+            assertEquals(HestiaActiveLogin.Unreadable, readOnlyStore.read()?.login)
+            assertEquals(HestiaActiveLogin.Unreadable, readOnlyStore.migrateUnlocked(clean).login)
+        } finally {
+            readOnlyDir.setWritable(true)
+        }
     }
 
     /** Until then a power loss could bring the earlier login back, with its enrollment revoked. */

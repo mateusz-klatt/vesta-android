@@ -109,6 +109,8 @@ internal class HestiaActiveLoginStore(
     private val staging = File(noBackupDirectory, "hestia-active-login.v1.tmp")
     /** Outlives [file], so that one that is gone is not taken for an update from a version without login ids. */
     private val recorded = File(noBackupDirectory, "hestia-active-login.v1.recorded")
+    /** Written durably before the first migration decides anything, so a failed first write fails closed. */
+    private val migrating = File(noBackupDirectory, "hestia-active-login.v1.migrating")
 
     /** Serializes changes and disk access. Never taken while [admission] is held. */
     private val storage = ReentrantLock()
@@ -147,15 +149,23 @@ internal class HestiaActiveLoginStore(
     fun migrate(legacy: HestiaLegacyLogin, unlocked: Boolean): HestiaActiveLoginState? = storage.withLock {
         load()?.let { return it }
         if (!unlocked) return null
+        if (!note(migrating)) {
+            lost = true
+            return Unreadable
+        }
         if (legacy.tagged) {
             lost = true
-            // Best effort: the tags stay as evidence.
+            // Best effort: the sentinel and tags stay as evidence.
             note()
             return Unreadable
         }
         val first = HestiaActiveLoginState(legacy.owner(newId()), newId())
-        // If staging or committing fails, nothing acts and the next start migrates again.
-        if (stage(first) && commit(first)) first else Unreadable
+        if (stage(first) && commit(first)) {
+            first
+        } else {
+            lost = true
+            Unreadable
+        }
     }
 
     private fun HestiaLegacyLogin.owner(id: String): HestiaActiveLogin = when {
@@ -304,9 +314,9 @@ internal class HestiaActiveLoginStore(
         return true
     }
 
-    /** Leaves [recorded] beside the record and flushes both names. */
-    private fun note(): Boolean = try {
-        FileOutputStream(recorded, true).use { it.fd.sync() }
+    /** Leaves [marker] beside the record and flushes both names. */
+    private fun note(marker: File = recorded): Boolean = try {
+        FileOutputStream(marker, true).use { it.fd.sync() }
         forceDirectory(checkNotNull(file.parentFile))
         true
     } catch (_: IOException) {
@@ -321,8 +331,12 @@ internal class HestiaActiveLoginStore(
             if (Files.size(file.toPath()) > MaxRecordBytes) return Unreadable
             Files.readAllBytes(file.toPath())
         } catch (_: NoSuchFileException) {
-            // Fails closed: only a name that definitely does not exist was never recorded.
-            return if (lost || !Files.notExists(recorded.toPath())) Unreadable else null
+            // Fails closed: only a name that definitely does not exist was never recorded or migrated.
+            return if (lost || !Files.notExists(recorded.toPath()) || !Files.notExists(migrating.toPath())) {
+                Unreadable
+            } else {
+                null
+            }
         } catch (_: IOException) {
             return Unreadable
         }
