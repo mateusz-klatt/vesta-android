@@ -51,7 +51,7 @@ internal class KeystoreAlarmHomeCipher(
 private const val TRANSFORMATION = "AES/GCM/NoPadding"
 
 internal fun openAlarmHome(sealed: ByteArray, key: () -> SecretKey?): ByteArray? {
-    if (sealed.size < 2) return null
+    if (sealed.size < 2 || sealed.size > AlarmHomeMaxBytes) return null
     val ivLength = sealed[0].toInt() and 0xff
     if (ivLength !in 12..16 || sealed.size <= 1 + ivLength) return null
     val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -65,6 +65,7 @@ internal fun openAlarmHome(sealed: ByteArray, key: () -> SecretKey?): ByteArray?
 
 private const val AlarmHomeKeyAlias = "vesta-alarm-home"
 internal const val AlarmHomeFileName = "vesta-alarm-home.v1"
+internal const val AlarmHomeMaxBytes = 16 * 1024
 
 internal fun existingAndroidKeystoreAlarmHomeKey(): SecretKey? =
     KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.getKey(AlarmHomeKeyAlias, null) as? SecretKey
@@ -198,10 +199,11 @@ internal class AlarmHomeVault(
 
     private fun readUnlocked(): AlarmEnrollment {
         val sealed = try {
-            file.readBytes()
+            Files.newInputStream(file.toPath()).use { it.readNBytes(AlarmHomeMaxBytes + 1) }
         } catch (_: Exception) {
             return AlarmEnrollment()
         }
+        if (sealed.size > AlarmHomeMaxBytes) return AlarmEnrollment()
         val plain = cipher.decrypt(sealed) ?: return AlarmEnrollment()
         return decodeAlarmEnrollment(plain.decodeToString()) ?: AlarmEnrollment()
     }

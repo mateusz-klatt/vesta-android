@@ -168,7 +168,8 @@ internal class HestiaLegacyLoginInspector(
     private fun inspectHome(): HomeInspection {
         var pairingLoginId: String? = null
         val owner = inspectLegacyRecord {
-            val sealed = Files.readAllBytes(home.toPath())
+            val sealed = Files.newInputStream(home.toPath()).use { it.readNBytes(AlarmHomeMaxBytes + 1) }
+            if (sealed.size > AlarmHomeMaxBytes) return@inspectLegacyRecord HestiaLegacyRead.Corrupt
             val plain = openAlarmHome(sealed, homeKey) ?: return@inspectLegacyRecord HestiaLegacyRead.Corrupt
             val enrollment = try {
                 decodeAlarmEnrollment(plain.decodeToString(throwOnInvalidSequence = true))

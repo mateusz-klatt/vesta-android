@@ -5,6 +5,7 @@ import android.content.Context
 import android.security.keystore.UserNotAuthenticatedException
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
+import java.io.RandomAccessFile
 import java.nio.file.Files
 import java.nio.file.NoSuchFileException
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
@@ -619,6 +620,24 @@ class HestiaLegacyLoginInspectorTest {
             assertNull("accounts $xml", read.login.accounts)
             assertEquals(HestiaActiveLogin.None, HestiaActiveLoginStore(folder.newFolder()).migrateUnlocked(read.login).login)
         }
+    }
+
+    @Test
+    fun anOversizedHomeFileIsReadAsCorruptWithoutExhaustingMemory() = runTest {
+        writeInstall()
+        assertTrue(homeFile.delete())
+        // Sparse, so it takes no disk space and fails any unbounded read with OutOfMemoryError.
+        RandomAccessFile(homeFile, "rw").use { it.setLength(3L shl 30) }
+        val sparseRead = inspector.inspect()
+        assertEquals(HestiaLegacyRead.Corrupt, sparseRead.home)
+        assertNull(sparseRead.login.accounts)
+        val reopenedVault = AlarmHomeVault(homeFile, File(noBackup, "home.tmp"), KeystoreAlarmHomeCipher { homeKey })
+        assertEquals(AlarmEnrollment(), reopenedVault.read())
+
+        // Even a single byte over the maximum envelope size is Corrupt.
+        assertTrue(homeFile.delete())
+        RandomAccessFile(homeFile, "rw").use { it.setLength(16L * 1024 + 1) }
+        assertEquals(HestiaLegacyRead.Corrupt, inspector.inspect().home)
     }
 
     @Test
