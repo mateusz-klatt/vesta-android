@@ -54,6 +54,7 @@ internal data class HestiaLegacyLoginInspection(
     val device: HestiaLegacyRead<HestiaLegacyRecordOwner>,
     val homeDebts: HestiaLegacyRead<HestiaLegacyHomeDebts> = HestiaLegacyRead.Missing,
     val alertDebts: HestiaLegacyRead<HestiaLegacyAlertDebts> = HestiaLegacyRead.Missing,
+    val homePairingLoginId: String? = null,
 ) {
     /** Honor sign-out, then a clean saved login or unanimous live records. Anything else never adopts legacy records. */
     val login: HestiaLegacyLogin
@@ -75,7 +76,8 @@ internal data class HestiaLegacyLoginInspection(
             val tagged = (session as? HestiaLegacyLogin.Session.Saved)?.loginId != null ||
                 (session as? HestiaLegacyLogin.Session.Superseded)?.loginId != null ||
                 live.any { it.loginId != null } ||
-                records.any { (it as? HestiaLegacyRead.Inactive)?.owner?.loginId != null }
+                records.any { (it as? HestiaLegacyRead.Inactive)?.owner?.loginId != null } ||
+                homePairingLoginId != null
             return HestiaLegacyLogin(
                 signOutPending = marker == HestiaLegacyRead.Corrupt ||
                     marker == HestiaLegacyRead.Unavailable ||
@@ -106,23 +108,31 @@ internal class HestiaLegacyLoginInspector(
         }
         val homeRead = inspectHome()
         val enrollment = when (homeDebts) {
-            HestiaLegacyRead.Missing -> homeRead
+            HestiaLegacyRead.Missing -> homeRead.owner
             is HestiaLegacyRead.Found -> if (homeDebts.value.clearPending) {
-                when (homeRead) {
+                when (val read = homeRead.owner) {
                     is HestiaLegacyRead.Found -> HestiaLegacyRead.Inactive(
-                        homeRead.value.loginId?.let { HestiaLegacyRecordOwner(null, it) },
+                        read.value.loginId?.let { HestiaLegacyRecordOwner(null, it) },
                     )
-                    is HestiaLegacyRead.Inactive -> homeRead
+                    is HestiaLegacyRead.Inactive -> read
                     HestiaLegacyRead.Missing -> HestiaLegacyRead.Inactive()
                     HestiaLegacyRead.Unavailable -> HestiaLegacyRead.Unavailable
                     HestiaLegacyRead.Corrupt -> HestiaLegacyRead.Corrupt
                 }
             } else {
-                homeRead
+                homeRead.owner
             }
             is HestiaLegacyRead.Inactive -> homeDebts
             HestiaLegacyRead.Unavailable -> HestiaLegacyRead.Unavailable
             HestiaLegacyRead.Corrupt -> HestiaLegacyRead.Corrupt
+        }
+        val pairingTag = homeRead.pairingLoginId ?: if (
+            enrollment == HestiaLegacyRead.Unavailable || enrollment == HestiaLegacyRead.Corrupt
+        ) {
+            (homeRead.owner as? HestiaLegacyRead.Found)?.value?.loginId
+                ?: (homeRead.owner as? HestiaLegacyRead.Inactive)?.owner?.loginId
+        } else {
+            null
         }
         val settings = inspectPreferences(
             alerts,
@@ -136,19 +146,31 @@ internal class HestiaLegacyLoginInspector(
         val alertDebts = settings.whenFound {
             HestiaLegacyRead.Found(HestiaLegacyAlertDebts(it["invalidation_pending"] == "true", it["unregister_owed"]))
         }
-        HestiaLegacyLoginInspection(installation, enrollment, alertOwner, devices.inspectInstalled(), homeDebts, alertDebts)
+        HestiaLegacyLoginInspection(
+            installation, enrollment, alertOwner, devices.inspectInstalled(), homeDebts, alertDebts, pairingTag,
+        )
     }
 
-    private fun inspectHome(): HestiaLegacyRead<HestiaLegacyRecordOwner> = inspectLegacyRecord {
-        val sealed = Files.readAllBytes(home.toPath())
-        val plain = openAlarmHome(sealed, homeKey) ?: return@inspectLegacyRecord HestiaLegacyRead.Corrupt
-        val enrollment = try {
-            decodeAlarmEnrollment(plain.decodeToString(throwOnInvalidSequence = true))
-        } finally {
-            plain.fill(0)
-        } ?: return@inspectLegacyRecord HestiaLegacyRead.Corrupt
-        val owner = HestiaLegacyRecordOwner(enrollment.account, enrollment.loginId ?: enrollment.pairingLoginId)
-        if (enrollment.reporting) HestiaLegacyRead.Found(owner) else HestiaLegacyRead.Inactive(owner)
+    private data class HomeInspection(
+        val owner: HestiaLegacyRead<HestiaLegacyRecordOwner>,
+        val pairingLoginId: String? = null,
+    )
+
+    private fun inspectHome(): HomeInspection {
+        var pairingLoginId: String? = null
+        val owner = inspectLegacyRecord {
+            val sealed = Files.readAllBytes(home.toPath())
+            val plain = openAlarmHome(sealed, homeKey) ?: return@inspectLegacyRecord HestiaLegacyRead.Corrupt
+            val enrollment = try {
+                decodeAlarmEnrollment(plain.decodeToString(throwOnInvalidSequence = true))
+            } finally {
+                plain.fill(0)
+            } ?: return@inspectLegacyRecord HestiaLegacyRead.Corrupt
+            pairingLoginId = enrollment.pairingLoginId
+            val owner = HestiaLegacyRecordOwner(enrollment.account, enrollment.loginId)
+            if (enrollment.reporting) HestiaLegacyRead.Found(owner) else HestiaLegacyRead.Inactive(owner)
+        }
+        return HomeInspection(owner, pairingLoginId)
     }
 
     private fun openPreferenceSnapshot(file: File): InputStream {

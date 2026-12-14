@@ -93,6 +93,15 @@ class HestiaActiveLoginTest {
     }
 
     @Test
+    fun contradictoryLoginIdAndAccountAreNeverOwned() {
+        val owner = HestiaActiveLogin.Owner("login-a", "account-a", adoptsLegacy = true)
+        assertTrue(owner.owns(loginId = "login-a", account = "account-a"))
+        assertTrue(owner.owns(loginId = "login-a", account = null))
+        assertFalse(owner.owns(loginId = "login-a", account = "account-b"))
+        assertFalse(owner.owns(loginId = "login-b", account = "account-a"))
+    }
+
+    @Test
     fun aLockedOrUnavailableFirstStartIsFinalAndRetiresLegacyRecords() {
         val store = store()
         val first = store.migrate(legacy(Session.Unavailable, accounts = null))

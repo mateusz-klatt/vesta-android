@@ -313,7 +313,8 @@ class HestiaLegacyLoginInspectorTest {
 
         homeFile.writeBytes(seal("""{$pairingState,"pairing_login_id":"$loginId"}""", homeKey))
         val pairingTagged = inspectUnchanged()
-        assertEquals(HestiaLegacyRead.Inactive(HestiaLegacyRecordOwner(null, loginId)), pairingTagged.home)
+        assertEquals(HestiaLegacyRead.Inactive(HestiaLegacyRecordOwner(null, null)), pairingTagged.home)
+        assertEquals(loginId, pairingTagged.homePairingLoginId)
         assertTrue(pairingTagged.login.tagged)
         assertEquals(emptySet<String>(), pairingTagged.login.accounts)
         assertEquals(HestiaActiveLogin.Unreadable, HestiaActiveLoginStore(folder.newFolder()).migrate(pairingTagged.login).login)
@@ -349,6 +350,37 @@ class HestiaLegacyLoginInspectorTest {
         val lockedStore = HestiaActiveLoginStore(folder.newFolder())
         assertEquals(HestiaActiveLogin.None, lockedStore.migrate(lockedRead.login).login)
         assertTrue(lockedStore.isRetired(loginId = null, account = account))
+    }
+
+    @Test
+    fun mixedReportingOwnerAndRetainedPairingTagAreNotMerged() = runTest {
+        val ownerA = HestiaActiveLogin.Owner(loginId, account, adoptsLegacy = true)
+        val ownerB = HestiaActiveLogin.Owner("other-login-id", otherAccount, adoptsLegacy = true)
+
+        // Reporting enrollment for B plus retained pairing state for A must not merge into (B, A).
+        homeFile.writeBytes(seal(
+            """{"reporting":true,"latitude":47.5,"longitude":19.0,"home_id":"fixture-home","account":"$otherAccount","fence_boot":4,"replaced":"fixture-previous-token","pairing_login_id":"$loginId"}""",
+            homeKey,
+        ))
+        val mixed = inspectUnchanged()
+        assertEquals(HestiaLegacyRead.Found(HestiaLegacyRecordOwner(otherAccount, null)), mixed.home)
+        assertEquals(loginId, mixed.homePairingLoginId)
+        assertTrue(mixed.login.tagged)
+        assertEquals(HestiaActiveLogin.Unreadable, HestiaActiveLoginStore(folder.newFolder()).migrate(mixed.login).login)
+        val mixedOwner = (mixed.home as HestiaLegacyRead.Found).value
+        assertFalse(ownerA.owns(mixedOwner.loginId, mixedOwner.account))
+
+        // An old file with reporting=true, account=B, and login_id=A is not clean and owned by neither A nor B.
+        homeFile.writeBytes(seal(
+            """{"reporting":true,"latitude":47.5,"longitude":19.0,"home_id":"fixture-home","account":"$otherAccount","fence_boot":4${tagField(loginId)}}""",
+            homeKey,
+        ))
+        val contradictory = inspectUnchanged()
+        assertTrue(contradictory.login.tagged)
+        assertEquals(HestiaActiveLogin.Unreadable, HestiaActiveLoginStore(folder.newFolder()).migrate(contradictory.login).login)
+        val contradictoryOwner = (contradictory.home as HestiaLegacyRead.Found).value
+        assertFalse(ownerA.owns(contradictoryOwner.loginId, contradictoryOwner.account))
+        assertFalse(ownerB.owns(contradictoryOwner.loginId, contradictoryOwner.account))
     }
 
     @Test

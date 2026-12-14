@@ -40,12 +40,12 @@ internal sealed interface HestiaActiveLogin {
 }
 
 /**
- * Whether a record tagged [loginId], or an untagged one of [account], is this login's. One without either proves
- * nothing, so it is not.
+ * Whether a record tagged [loginId], or an untagged one of [account], is this login's. One without either, or with a
+ * contradictory [account], proves nothing, so it is not.
  */
 internal fun HestiaActiveLogin.owns(loginId: String?, account: String?): Boolean = when {
     this !is HestiaActiveLogin.Owner -> false
-    loginId != null -> loginId == id
+    loginId != null -> loginId == id && (account == null || account == this.account)
     else -> adoptsLegacy && account == this.account
 }
 
