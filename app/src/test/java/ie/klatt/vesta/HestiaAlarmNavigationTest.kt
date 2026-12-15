@@ -886,6 +886,12 @@ class HestiaAlarmNavigationTest {
         capabilitiesStatus = 200
         compose.onNodeWithText("Try again").performClick()
         awaitText("The alarm is not armed")
+        awaitRequest { pushStore.registeredFingerprint != null }
+        compose.runOnIdle {
+            assertTrue(pushStore.enabled)
+            val methods = requests.filter { it.path == HestiaAlarmPushTokenPath }.map { it.method }
+            assertEquals(listOf("POST", "DELETE", "POST"), methods)
+        }
         compose.onNodeWithText("Acknowledge").performClick()
         awaitText("Acknowledged", substring = true)
     }
