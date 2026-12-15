@@ -915,7 +915,7 @@ internal class HestiaDevicePairingController(
                 canManageUsers = authorization.canManageUsers,
                 supportsAlarm0103 = authorization.supportsAlarm0103,
                 canReadEvents = authorization.canReadEvents,
-                alarmKnown = true,
+                alarmKnown = authorization.alarmResolved,
             )
             return
         }
@@ -963,7 +963,7 @@ internal class HestiaDevicePairingController(
             canManageUsers = authorization.canManageUsers,
             supportsAlarm0103 = authorization.supportsAlarm0103,
             canReadEvents = authorization.canReadEvents,
-            alarmKnown = true,
+            alarmKnown = authorization.alarmResolved,
         )
     }
 

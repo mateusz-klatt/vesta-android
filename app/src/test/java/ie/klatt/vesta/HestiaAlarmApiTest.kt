@@ -220,9 +220,11 @@ class HestiaAlarmApiTest {
             val older = decode("""["ioc.view"]""", supported)
             assertFalse(older.canViewAlarm)
             assertFalse(older.canControlAlarm)
+            assertTrue(older.alarmResolved)
             val viewerAdmin = decode("""["alarm.view","system.manage_users"]""", supported)
             assertTrue(viewerAdmin.canViewAlarm)
             assertFalse(viewerAdmin.canControlAlarm)
+            assertTrue(viewerAdmin.alarmResolved)
             val controllerAdmin = decode("""["alarm.view","alarm.control","system.manage_users"]""", supported)
             assertTrue(controllerAdmin.canViewAlarm)
             assertTrue(controllerAdmin.canControlAlarm)
@@ -231,6 +233,7 @@ class HestiaAlarmApiTest {
             val memberViewOnly = decode("""["alarm.view"]""", supported)
             assertFalse(memberViewOnly.canViewAlarm)
             assertFalse(memberViewOnly.canControlAlarm)
+            assertEquals(supported == false, memberViewOnly.alarmResolved)
             val memberControl = decode("""["alarm.view","alarm.control"]""", supported)
             assertFalse(memberControl.canViewAlarm)
             assertFalse(memberControl.canControlAlarm)
@@ -246,6 +249,7 @@ class HestiaAlarmApiTest {
         assertFalse(decode("""["alarm.control"]""", true).canViewAlarm)
         assertFalse(decode("""["alarm.control"]""", true).canControlAlarm)
         assertFalse(decode("""["system.manage_users","alarm.control"]""", true).canViewAlarm)
+        assertFalse(decode("\"alarm.view\"", true).alarmResolved)
         assertTrue(decode("""["presence.report"]""").canReportPresence)
     }
 

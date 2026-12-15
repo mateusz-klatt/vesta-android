@@ -248,7 +248,7 @@ internal class HestiaAlarmApi(
             return false
         }
         if (response.status != 200) return false
-        return response.body.jsonObjectOrNull()?.supportsAlarm0103() == true
+        return response.body.jsonObjectOrNull()?.alarm0103Support() == true
     }
 
     suspend fun acknowledgeAll(session: HestiaSession, boundaryEventId: String): HestiaAlarmAckAll {
@@ -318,18 +318,21 @@ private val Alarm0103VersionedFeatureFlags = listOf(
 )
 
 /**
- * Whether a `/api/auth/features` reply requested at contract 0.103.0 confirms that the server supports 0.103.0
- * (which includes bulk alarm acknowledgement and member alarm access without `system.manage_users`). Hestia omits all
- * versioned flags when asked for a contract newer than it serves, and emits them as booleans when 0.103.0 is supported.
+ * Support for contract 0.103.0, or null when the features reply leaves it unresolved. Hestia omits all versioned
+ * flags when asked for a contract newer than it serves, and emits them as booleans when 0.103.0 is supported.
  */
-internal fun JsonObject.supportsAlarm0103(): Boolean {
+internal fun JsonObject.alarm0103Support(): Boolean? {
     val contract = (this["auth_contract"] as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull
-    if (contract == null || contract < 2) return false
-    val features = this["features"] as? JsonArray ?: return false
-    if (features.any { it !is JsonPrimitive || !it.isString }) return false
+    if (contract == null || contract < 2) return null
+    val features = this["features"] as? JsonArray ?: return null
+    if (features.any { it !is JsonPrimitive || !it.isString }) return null
     val origin = this["qr_origin"]
-    if (origin != JsonNull && (origin !is JsonPrimitive || !origin.isString)) return false
-    return Alarm0103VersionedFeatureFlags.all { boolean(it) != null }
+    if (origin != JsonNull && (origin !is JsonPrimitive || !origin.isString)) return null
+    return when {
+        Alarm0103VersionedFeatureFlags.none(::containsKey) -> false
+        Alarm0103VersionedFeatureFlags.all { boolean(it) != null } -> true
+        else -> null
+    }
 }
 
 /**

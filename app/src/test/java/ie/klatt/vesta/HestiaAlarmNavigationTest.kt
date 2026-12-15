@@ -62,6 +62,7 @@ class HestiaAlarmNavigationTest {
     private var fcmDeleteFails = false
     private var capabilitiesStatus = 200
     private var featuresStatus = 200
+    private var receiptDeviceEvidence = "false"
     private var heldCapabilities: CompletableDeferred<Unit>? = null
     private var heldDelete: CompletableDeferred<Unit>? = null
     private var alarmStatusCode = 200
@@ -328,6 +329,40 @@ class HestiaAlarmNavigationTest {
     @Test
     fun anUnavailableForegroundCapabilityCheckKeepsAlarmNotificationsOn() {
         assertForegroundCapabilityFailureKeepsAlarmNotificationsOn(503)
+    }
+
+    @Test
+    fun aMalformedFeaturesCheckKeepsExistingMemberNotifications() {
+        ackAllSupported = true
+        role = "viewer"
+        permissions = """["alarm.view","alarm.control"]"""
+        showHome()
+        enableAlarmNotifications()
+        awaitRequest { pushStore.registeredFingerprint != null }
+        val fingerprint = checkNotNull(pushStore.registeredFingerprint)
+
+        receiptDeviceEvidence = "0"
+        recheckOnForeground()
+        compose.runOnIdle {
+            val access = checkNotNull(viewModel.devicePairing).state.value
+            assertFalse(access.canViewAlarm)
+            assertFalse(access.alarmKnown)
+            assertTrue(pushStore.enabled)
+            assertEquals(fingerprint, pushStore.registeredFingerprint)
+            assertEquals(0, fcmDeletes)
+        }
+
+        receiptDeviceEvidence = "false"
+        recheckOnForeground()
+        compose.runOnIdle {
+            val access = checkNotNull(viewModel.devicePairing).state.value
+            assertTrue(access.canViewAlarm)
+            assertTrue(access.alarmKnown)
+            assertTrue(pushStore.enabled)
+            assertEquals(fingerprint, pushStore.registeredFingerprint)
+            assertEquals(0, fcmDeletes)
+            assertEquals(listOf("POST"), requests.filter { it.path == HestiaAlarmPushTokenPath }.map { it.method })
+        }
     }
 
     @Test
@@ -1088,7 +1123,7 @@ class HestiaAlarmNavigationTest {
             "/api/auth/features" -> HestiaResponse(
                 featuresStatus,
                 if (ackAllSupported && request.contractVersion == HestiaAlarmAckAllContract) {
-                    """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null,"budget_native_edit":false,"budget_delegated_read":false,"receipt_device_group_detail":false,"receipt_device_evidence":false,"receipt_device_transaction_search":false}"""
+                    """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null,"budget_native_edit":false,"budget_delegated_read":false,"receipt_device_group_detail":false,"receipt_device_evidence":$receiptDeviceEvidence,"receipt_device_transaction_search":false}"""
                 } else {
                     """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null}"""
                 },

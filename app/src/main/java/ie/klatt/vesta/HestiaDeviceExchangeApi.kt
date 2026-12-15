@@ -52,6 +52,8 @@ internal class HestiaDeviceAuthorization private constructor(
     internal val presenceResolved: Boolean = true,
     /** `alarm.view` (plus `system.manage_users` on servers below 0.103.0) allows reading the alarm and alerts. */
     internal val canViewAlarm: Boolean = false,
+    /** Whether the capability and features replies settle alarm view access. */
+    internal val alarmResolved: Boolean,
     /** `alarm.control` on top of [canViewAlarm]. */
     internal val canControlAlarm: Boolean = false,
     internal val canManageUsers: Boolean = false,
@@ -159,7 +161,7 @@ internal class HestiaDeviceAuthorization private constructor(
             budgetReadAdvertised: Boolean,
             budgetDelegatedRead: Boolean = false,
             exchangeContract: String? = HestiaDelegatedBudgetContract,
-            supportsAlarm0103: Boolean = false,
+            supportsAlarm0103: Boolean? = null,
         ): HestiaDeviceAuthorization {
             if (capabilities["user"].stringValue() != session.user) {
                 throw HestiaFailure(HestiaFailureKind.Unauthorized)
@@ -173,11 +175,13 @@ internal class HestiaDeviceAuthorization private constructor(
             val delegatedBudgetPermissions = delegatedBudget?.requireStringSet("permissions").orEmpty()
             val delegatedBudgetCanUseReceipts = delegatedBudget?.requireBoolean("can_use_receipts") == true
             val installationField = capabilities["installation_permissions"]
-            val installation = installationField.stringSet().orEmpty()
+            val installationPermissions = installationField.stringSet()
+            val installation = installationPermissions.orEmpty()
             val canReportPresence = HestiaPresenceReportPermission in installation
             val canManageUsers = HestiaAlarmManagePermission in installation
+            val alarmViewGranted = HestiaAlarmViewPermission in installation
             // Below 0.103.0 (or when the server version is unknown), hestia gates every alarm route on system.manage_users too.
-            val canViewAlarm = HestiaAlarmViewPermission in installation && (supportsAlarm0103 || canManageUsers)
+            val canViewAlarm = alarmViewGranted && (supportsAlarm0103 == true || canManageUsers)
             val ownReceiptGrants = if (own?.requireBoolean("can_use_receipts") == true) {
                 ownPermissions.intersect(ReceiptPermissionNames)
             } else {
@@ -206,11 +210,13 @@ internal class HestiaDeviceAuthorization private constructor(
                 exchangeContract = exchangeContract,
                 canReportPresence = canReportPresence,
                 // Absent on an older server, which has no presence; present but malformed says nothing either way.
-                presenceResolved = installationField == null || installationField.stringSet() != null,
+                presenceResolved = installationField == null || installationPermissions != null,
                 canViewAlarm = canViewAlarm,
+                alarmResolved = installationPermissions != null &&
+                    (!alarmViewGranted || canViewAlarm || supportsAlarm0103 == false),
                 canControlAlarm = canViewAlarm && HestiaAlarmControlPermission in installation,
                 canManageUsers = canManageUsers,
-                supportsAlarm0103 = supportsAlarm0103,
+                supportsAlarm0103 = supportsAlarm0103 == true,
                 canReadEvents = "ioc.view" in installation,
             )
         }
@@ -252,7 +258,7 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
         val authContract = advertised["auth_contract"].unquoted()?.intOrNull ?: invalidReply()
         val names = advertised.requireStringSet("features")
         if (authContract < 2 || !names.containsAll(ModernFeatures)) return null
-        val supportsAlarm0103 = advertised.supportsAlarm0103()
+        val alarm0103Support = advertised.alarm0103Support()
         // The 0.87.0 flag is a separate probe. A refusal leaves native budget as it is today, and the
         // capabilities query and the later exchange use the legacy contract so a receipt token is not
         // minted with budget.view and then rejected.
@@ -279,7 +285,7 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
             "budget_native_read" in names,
             negotiation.enabled,
             negotiation.contract,
-            supportsAlarm0103 = supportsAlarm0103,
+            supportsAlarm0103 = alarm0103Support,
         )
     }
 
