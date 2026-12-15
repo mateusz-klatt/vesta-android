@@ -2,6 +2,7 @@ package ie.klatt.vesta
 
 import java.math.BigDecimal
 import java.text.Normalizer
+import java.util.Locale
 
 private const val RECEIPT_REGEX_SPACE = """[\p{Z}\t-\r\u0085]"""
 private const val RECEIPT_REGEX_WORD = """[\p{L}\p{Nl}\p{M}\p{Nd}\p{Pc}\u200C\u200D]"""
@@ -32,7 +33,7 @@ internal fun String.stripReceiptDiacritics(): String {
 // POSIX comparison without case or diacritics. JVM lowercasing retains
 // sharp s and final sigma, which Unicode case folding maps to ss and sigma.
 internal fun String.foldReceiptName(): String =
-    stripReceiptDiacritics().lowercase().replace("ß", "ss").replace('ς', 'σ')
+    stripReceiptDiacritics().lowercase(Locale.ROOT).replace("ß", "ss").replace('ς', 'σ')
 
 // Swift Decimal equality ignores scale. Canonicalizing parsed values makes
 // BigDecimal equality and map keys agree for e.g. 4.00 and 4.0000.

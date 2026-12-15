@@ -1,5 +1,6 @@
 package ie.klatt.vesta
 
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -45,6 +46,22 @@ class ReceiptSlopeRoleTest {
         rows[11] = "OPAKOWANIA ZWROTNE 5UMA" to rows[11].second
         rows[12] = "D0 ZAP1ATY" to "106,00"
         assertPaired(rows)
+    }
+
+    @Test
+    fun testMixedCasePurchaseNamesAndFiscalHeaderInTurkishLocale() {
+        val previous = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"))
+            assertEquals("piwo", "PIWO".foldReceiptName())
+            val rows = slip.toMutableList()
+            rows[0] = "Paragon fiskalny" to null
+            rows[3] = "PIWO" to rows[3].second
+            rows[4] = "Opust piwo" to rows[4].second
+            assertPaired(rows)
+        } finally {
+            Locale.setDefault(previous)
+        }
     }
 
     @Test

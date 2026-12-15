@@ -1,6 +1,7 @@
 package ie.klatt.vesta
 
 import java.math.BigDecimal
+import java.util.Locale
 import kotlin.math.abs
 
 /** An axis-aligned box in normalized image coordinates with its origin at the bottom left. */
@@ -742,7 +743,7 @@ internal object ReceiptLineOrdering {
                 depositTotal.matches(name) -> LabelRole.DepositTotal
                 deposit.containsMatchIn(name) -> LabelRole.Deposit
                 total.matches(name) -> LabelRole.Total
-                returnHeading.containsMatchIn(name) || name.uppercase() == "PARAGON FISKALNY" -> LabelRole.Other
+                returnHeading.containsMatchIn(name) || name.uppercase(Locale.ROOT) == "PARAGON FISKALNY" -> LabelRole.Other
                 else -> {
                     item = index
                     LabelRole.Item

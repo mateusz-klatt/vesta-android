@@ -2,6 +2,7 @@ package ie.klatt.vesta
 
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.util.Locale
 
 /** Compares printed readings using arithmetic without reconstructing any amount. */
 internal class ReceiptOCRAssessment(lines: List<String>) {
@@ -19,7 +20,7 @@ internal class ReceiptOCRAssessment(lines: List<String>) {
 
     init {
         for ((index, line) in lines.withIndex()) {
-            val label = line.uppercase().stripReceiptDiacritics().replace('Ł', 'L').trimReceiptWhitespace()
+            val label = line.uppercase(Locale.ROOT).stripReceiptDiacritics().replace('Ł', 'L').trimReceiptWhitespace()
             val total = totalPattern.matchEntire(label)
             val printed = total?.groupValues?.get(2)?.receiptDecimal()
             if (printed != null) {
