@@ -140,6 +140,8 @@ internal class HestiaAlarmStore(
     private val ackAllRejectedOrigins = mutableSetOf<HestiaOrigin>()
     /** Cached result of the 0.103.0 `/api/auth/features` probe per server origin. */
     private val ackAllProbedOrigins = mutableMapOf<HestiaOrigin, Boolean>()
+    /** A bulk write belongs to the login and continues when its screen closes. */
+    private val ackAllInFlight = mutableSetOf<HestiaSession>()
     /** A reload back to page one was asked for; a reload that replaces it carries it out. */
     private var resetRequested = false
     /** A cursor whose page brought nothing new. A live reload doesn't offer it again; a reload from page one does. */
@@ -186,14 +188,16 @@ internal class HestiaAlarmStore(
         generation++
         exhaustedCursor = null
         session = access.session
+        val acknowledgingAll = access.session in ackAllInFlight
         if (hidden) {
-            state.value = HestiaAlarmUi(failure = HestiaAlarmFailure.Forbidden)
+            state.value = HestiaAlarmUi(acknowledgingAll = acknowledgingAll, failure = HestiaAlarmFailure.Forbidden)
             resume()
         } else {
             state.value = HestiaAlarmUi(
                 canControl = access.canControl,
                 canManageDevices = access.canManageDevices,
                 ackAllSupported = ackAllSupportedFor(access.session.origin, access.supportsAckAll),
+                acknowledgingAll = acknowledgingAll,
             )
             reload()
         }
@@ -404,41 +408,50 @@ internal class HestiaAlarmStore(
     fun confirmAcknowledgeAll() {
         val current = state.value ?: return
         val pending = current.pendingAckAll ?: return
-        if (!current.canControl || !current.ackAllSupported || current.acknowledgingAll) return
+        if (!current.canControl || !current.ackAllSupported) return
         val ticket = generation
         val held = controlSession() ?: return
+        if (!ackAllInFlight.add(held)) return
         state.value = current.copy(
             pendingAckAll = null,
             acknowledgingAll = true,
             ackAllNotice = null,
         )
         scope.launch {
-            val result = api.acknowledgeAll(held, pending.boundaryEventId)
+            val result = try {
+                api.acknowledgeAll(held, pending.boundaryEventId)
+            } finally {
+                ackAllInFlight.remove(held)
+                if (session === held) state.value = state.value?.copy(acknowledgingAll = false)
+            }
             if (result == HestiaAlarmAckAll.Unauthorized) {
                 if (ticket == generation) close()
                 onSessionExpired(held)
                 return@launch
             }
-            if (ticket != generation || session !== held || !stillAllowed()) return@launch
+            if (session !== held || !stillAllowed()) return@launch
+            if (ticket != generation) {
+                // The reopened screen may have read before the write finished.
+                if (result is HestiaAlarmAckAll.Done) reload()
+                return@launch
+            }
             val now = state.value ?: return@launch
             if (result == HestiaAlarmAckAll.Unsupported) {
                 ackAllRejectedOrigins += held.origin
                 ackAllProbedOrigins[held.origin] = false
                 state.value = now.copy(
-                    acknowledgingAll = false,
                     ackAllSupported = false,
                     pendingAckAll = null,
                     ackAllNotice = null,
                 )
                 return@launch
             }
-            val settled = now.copy(acknowledgingAll = false)
             when (result) {
                 is HestiaAlarmAckAll.Done -> {
                     // A read that started before this write may hold the state from before it.
                     loadRevision++
                     load?.cancel()
-                    state.value = settled.copy(
+                    state.value = now.copy(
                         ackAllNotice = null,
                         failure = now.failure.takeIf { now.modeFailure != null || it == HestiaAlarmFailure.Forbidden },
                         isLoading = false,
@@ -446,20 +459,18 @@ internal class HestiaAlarmStore(
                     reload()
                 }
                 HestiaAlarmAckAll.BoundaryMissing, HestiaAlarmAckAll.NotFired -> {
-                    state.value = if (hidden) settled else settled.copy(ackAllNotice = HestiaAlarmAckAllNotice.ListChanged)
+                    if (!hidden) state.value = now.copy(ackAllNotice = HestiaAlarmAckAllNotice.ListChanged)
                     reload(reset = true)
                 }
                 is HestiaAlarmAckAll.RateLimited -> {
-                    state.value = if (hidden) settled else settled.copy(
+                    if (!hidden) state.value = now.copy(
                         ackAllNotice = HestiaAlarmAckAllNotice.RateLimited(result.retryAfterSeconds),
                     )
                 }
                 HestiaAlarmAckAll.Forbidden -> {
                     checks?.onAlarmRefused()
-                    state.value = if (hidden) {
-                        settled
-                    } else {
-                        settled.copy(
+                    if (!hidden) {
+                        state.value = now.copy(
                             pendingConfirmation = null,
                             pendingAckAll = null,
                             ackAllNotice = HestiaAlarmAckAllNotice.Refused,
@@ -470,7 +481,7 @@ internal class HestiaAlarmStore(
                 HestiaAlarmAckAll.InvalidRequest,
                 HestiaAlarmAckAll.Unavailable,
                 HestiaAlarmAckAll.Failed -> {
-                    state.value = if (hidden) settled else settled.copy(ackAllNotice = HestiaAlarmAckAllNotice.Failed)
+                    if (!hidden) state.value = now.copy(ackAllNotice = HestiaAlarmAckAllNotice.Failed)
                 }
                 HestiaAlarmAckAll.Unauthorized, HestiaAlarmAckAll.Unsupported -> Unit
             }

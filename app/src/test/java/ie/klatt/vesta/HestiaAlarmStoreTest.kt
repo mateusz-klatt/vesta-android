@@ -1314,6 +1314,41 @@ class HestiaAlarmStoreTest {
     }
 
     @Test
+    fun reopeningTheSameSessionKeepsBulkAcknowledgementSingleFlightUntilTheWriteSettles() = runTest {
+        val fixture = Fixture(backgroundScope, ackAllSupported = true)
+        fixture.store.open()
+        runCurrent()
+
+        val reply = CompletableDeferred<HestiaResponse>()
+        fixture.held[HestiaAlarmAckAllPath] = reply
+        fixture.store.requestAcknowledgeAll()
+        fixture.store.confirmAcknowledgeAll()
+        runCurrent()
+        assertEquals(1, fixture.count(HestiaAlarmAckAllPath))
+
+        fixture.store.close()
+        fixture.store.open()
+        runCurrent()
+        fixture.store.requestAcknowledgeAll()
+        fixture.store.confirmAcknowledgeAll()
+        runCurrent()
+        assertEquals(1, fixture.count(HestiaAlarmAckAllPath))
+        assertTrue(fixture.ui.acknowledgingAll)
+        assertNull(fixture.ui.pendingAckAll)
+
+        val reads = fixture.count(HestiaAlarmStatusPath)
+        reply.complete(HestiaResponse(200, """{"ok":true,"acknowledged":1}"""))
+        runCurrent()
+        assertFalse(fixture.ui.acknowledgingAll)
+        assertEquals(reads + 1, fixture.count(HestiaAlarmStatusPath))
+        fixture.held.remove(HestiaAlarmAckAllPath)
+        fixture.store.requestAcknowledgeAll()
+        fixture.store.confirmAcknowledgeAll()
+        runCurrent()
+        assertEquals(2, fixture.count(HestiaAlarmAckAllPath))
+    }
+
+    @Test
     fun acknowledgeAllHandles429WaitTime409And404ListChanged403RefusalAnd401SessionExpiry() = runTest {
         val fixture = Fixture(backgroundScope, ackAllSupported = true)
         fixture.store.open()
