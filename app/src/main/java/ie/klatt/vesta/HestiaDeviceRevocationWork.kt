@@ -13,9 +13,14 @@ import androidx.work.WorkerParameters
 import androidx.work.await
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 private const val RevocationWork = "hestia-device-revocations"
 private const val MaxRefusals = 8
+
+/** Serializes drains with a foreground reset while a request still has an outstanding reservation. */
+internal val hestiaDeviceRevocationLock = Mutex()
 
 /** An answer that trying again is unlikely to change, such as a 404 or a redirect. */
 private val HestiaDeviceRequestFailure.isRefusal: Boolean
@@ -70,26 +75,29 @@ class HestiaDeviceRevocationWorker(context: Context, params: WorkerParameters) :
 }
 
 /**
- * A revoke hestia has refused [MaxRefusals] times stays on disk and is not sent again until the next start or
- * foreground. One that could not reach hestia is always retried.
+ * A revoke hestia has refused [MaxRefusals] times stays on disk until the next foreground resets its budget.
+ * Requests that could not reach hestia return their reservation and can retry.
  *
  * @return false when the worker should try again.
  */
 internal suspend fun drainHestiaDeviceRevocations(
     store: HestiaDeviceCredentialStore,
     api: HestiaDeviceExchangeApi,
-): Boolean {
+): Boolean = hestiaDeviceRevocationLock.withLock {
     val pending = store.readRevocations()
     var settled = pending.complete
     for (credential in pending.credentials) {
-        if (store.refusals(credential) >= MaxRefusals) continue
+        val attempt = store.reserveRevocationAttempt(credential, MaxRefusals) ?: continue
         val outcome = try {
             api.revoke(credential)
-        } catch (_: HestiaFailure) {
-            settled = false
+        } catch (failure: HestiaFailure) {
+            val retry = if (failure.kind == HestiaFailureKind.Redirect) attempt < MaxRefusals
+                else store.refundRevocationAttempt(credential, attempt)
+            if (retry) settled = false
             continue
         } catch (failure: HestiaDeviceRequestFailure) {
-            if (!failure.isRefusal || store.recordRefusal(credential) < MaxRefusals) settled = false
+            val retry = if (failure.isRefusal) attempt < MaxRefusals else store.refundRevocationAttempt(credential, attempt)
+            if (retry) settled = false
             continue
         }
         val recorded = when (outcome) {
@@ -97,9 +105,9 @@ internal suspend fun drainHestiaDeviceRevocations(
                 store.clearIfCurrent(credential) != HestiaDeviceCredentialRemoval.Unavailable
             HestiaDeviceRevocation.Expired -> store.expire(credential)
         }
-        if (!recorded || !store.dropRevocation(credential)) settled = false
+        if ((!recorded || !store.dropRevocation(credential)) && store.refundRevocationAttempt(credential, attempt)) {
+            settled = false
+        }
     }
-    // This worker is done, so the one a later start schedules may try again.
-    if (settled) store.resetRefusals()
-    return settled
+    settled
 }

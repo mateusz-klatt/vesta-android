@@ -6,12 +6,13 @@ import android.security.keystore.KeyProperties
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.RandomAccessFile
+import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.NoSuchFileException
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
-import java.nio.file.StandardOpenOption.APPEND
-import java.nio.file.StandardOpenOption.CREATE
+import java.nio.file.StandardOpenOption.WRITE
 import java.security.GeneralSecurityException
 import java.security.KeyStore
 import java.security.KeyStoreException
@@ -399,17 +400,27 @@ internal open class HestiaDeviceCredentialStore(
         true
     }
 
-    /** How often hestia has refused to revoke [credential] since [resetRefusals]. */
-    suspend fun refusals(credential: HestiaDeviceCredential): Int = storageOperation(0) {
-        revocationFile(credential, RefusalSuffix).length().toInt()
-    }
-
-    /** The count is the length of a file, so that it outlives the process. @return the new count, or 0 if unrecorded. */
-    suspend fun recordRefusal(credential: HestiaDeviceCredential): Int = storageOperation(0) {
+    /** A request may be sent only after reserving a possible refusal. A full or unwritable counter pauses it. */
+    suspend fun reserveRevocationAttempt(credential: HestiaDeviceCredential, limit: Int): Int? = storageOperation(null) {
         val count = revocationFile(credential, RefusalSuffix)
         Files.createDirectories(pendingRevocations.toPath())
-        Files.write(count.toPath(), byteArrayOf(0), CREATE, APPEND)
-        count.length().toInt()
+        RandomAccessFile(count, "rw").use { file ->
+            val attempts = file.length()
+            if (attempts >= limit) return@storageOperation null
+            file.seek(attempts)
+            file.write(0)
+            file.fd.sync()
+            attempts.toInt() + 1
+        }
+    }
+
+    /** An attempt that did not end in a permanent refusal does not consume the budget. */
+    suspend fun refundRevocationAttempt(credential: HestiaDeviceCredential, attempt: Int): Boolean = storageOperation(false) {
+        FileChannel.open(revocationFile(credential, RefusalSuffix).toPath(), WRITE).use {
+            it.truncate(attempt.toLong() - 1)
+            it.force(true)
+        }
+        true
     }
 
     suspend fun resetRefusals() = storageOperation(Unit) {

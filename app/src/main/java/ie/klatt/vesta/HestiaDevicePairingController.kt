@@ -267,10 +267,10 @@ internal class HestiaDevicePairingController(
         queueDurableRevoke(stored)
     }
 
-    /** Retries revocations that failed earlier, at each start and foreground, including any left on disk or refused. */
+    /** On foreground, retries revocations left on disk or refused earlier. */
     fun retryPendingRevokes() {
         scope.launch {
-            store.resetRefusals()
+            hestiaDeviceRevocationLock.withLock { store.resetRefusals() }
             if (pendingRevokes.isNotEmpty()) drainRevokes()
             resumeRevocations()
         }

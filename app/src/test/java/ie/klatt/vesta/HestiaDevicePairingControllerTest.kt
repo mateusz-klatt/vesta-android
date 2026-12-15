@@ -1,5 +1,6 @@
 package ie.klatt.vesta
 
+import java.nio.file.Files
 import java.security.KeyStoreException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -588,13 +589,33 @@ class HestiaDevicePairingControllerTest {
             assertTrue(fixture.store.queueRevocation(credential(Session)))
             repeat(7) { assertFalse(fixture.drainRevocations()) }
             assertTrue(fixture.drainRevocations())
+            // WorkManager may already have queued a successor when the eighth refusal arrives.
+            assertTrue(fixture.drainRevocations(fixture.reopenStore()))
             assertEquals(8, fixture.posts.size)
+            assertEquals(listOf(OneDevice), fixture.store.readRevocations().credentials.map { it.token })
         }
         for (transient in listOf(408, 429, 503)) {
             val fixture = Fixture(backgroundScope, revoke = { HestiaResponse(transient) })
             assertTrue(fixture.store.queueRevocation(credential(Session)))
             repeat(10) { assertFalse(fixture.drainRevocations()) }
         }
+    }
+
+    @Test
+    fun aRevokeWithUnwritableRefusalBookkeepingIsLeftQueued() = runTest {
+        val blocked = "device-blocked"
+        val fixture = Fixture(backgroundScope, revoke = {
+            if (it.bearerToken == blocked) HestiaResponse(404) else HestiaResponse(503)
+        })
+        assertTrue(fixture.store.queueRevocation(credential(Session, token = blocked)))
+        val queued = fixture.pendingFiles().single()
+        val counter = queued.resolveSibling(queued.nameWithoutExtension + ".refused")
+        Files.createSymbolicLink(counter.toPath(), queued.resolveSibling("missing/count").toPath())
+        assertTrue(fixture.store.queueRevocation(credential(Session)))
+
+        repeat(10) { assertFalse(fixture.drainRevocations(fixture.reopenStore())) }
+        assertEquals(List(10) { OneDevice }, fixture.posts.map { it.bearerToken })
+        assertEquals(setOf(blocked, OneDevice), fixture.store.readRevocations().credentials.map { it.token }.toSet())
     }
 
     @Test
@@ -620,13 +641,13 @@ class HestiaDevicePairingControllerTest {
         repeat(12) { assertFalse(fixture.drainRevocations()) }
         assertEquals(16, sent(OneDevice))
 
-        // The other one goes through, which ends this worker; a later start's worker may try again.
+        // The other one goes through, which ends this worker. Its successor still sees the exhausted budget.
         busyReply = Revoked
         assertTrue(fixture.drainRevocations())
         assertEquals(16, sent(OneDevice))
         assertEquals(listOf(OneDevice), fixture.store.readRevocations().credentials.map { it.token })
-        assertFalse(fixture.drainRevocations())
-        assertEquals(17, sent(OneDevice))
+        assertTrue(fixture.drainRevocations())
+        assertEquals(16, sent(OneDevice))
     }
 
     @Test
