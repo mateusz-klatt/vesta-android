@@ -183,9 +183,7 @@ internal class HestiaConnectionViewModel(
     /** The alarm screen does not just disappear when hestia takes its access away: Home says why. */
     private fun explainLostAlarm() {
         val access = devicePairing?.state?.value ?: return
-        val refused = access.alarmKnown && !access.canViewAlarm ||
-            access.denial == HestiaDevicePairingDenial.Forbidden || access.requiresUpdate
-        if (refused && state.value.page is HestiaConnectionPage.Home) {
+        if (access.alarmKnown && !access.canViewAlarm && state.value.page is HestiaConnectionPage.Home) {
             explainsLostAlarm = true
             state.value = state.value.copy(message = R.string.hestia_control_forbidden)
         }

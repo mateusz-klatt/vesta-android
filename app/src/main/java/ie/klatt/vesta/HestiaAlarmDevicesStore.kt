@@ -49,7 +49,7 @@ internal class HestiaAlarmDevicesStore(
     /** hestia refused this session: both screens close and the login expires. */
     private val onUnauthorized: (HestiaSession) -> Unit,
     /** hestia refused the grant: the capability check runs again. */
-    private val onForbidden: () -> Unit,
+    private val onForbidden: (write: Boolean) -> Unit,
     /** The removal of the device with this id is about to be sent. The result runs once hestia confirms it. */
     private val onRemoving: (String) -> () -> Unit,
     /** A device left this login's quorum, so the alarm may have armed. */
@@ -130,7 +130,7 @@ internal class HestiaAlarmDevicesStore(
                 confirmed()
                 onRemoved(held)
             }
-            if (lostAccess(held, reply) || session !== held || !stillAllowed()) return@launch
+            if (lostAccess(held, reply, write = true) || session !== held || !stillAllowed()) return@launch
             val settled = state.value?.copy(removing = null) ?: return@launch
             when {
                 reply is AlarmDevicesReply.Done -> {
@@ -162,7 +162,7 @@ internal class HestiaAlarmDevicesStore(
         scope.launch {
             val reply = api.list(held)
             // Even a superseded read's refusal counts; only its rows do not.
-            if (lostAccess(held, reply) || session !== held || revision != loadRevision || !stillAllowed()) return@launch
+            if (lostAccess(held, reply, write = false) || session !== held || revision != loadRevision || !stillAllowed()) return@launch
             val settled = state.value?.copy(isLoading = false) ?: return@launch
             when (reply) {
                 is AlarmDevicesReply.Done -> state.value = settled.copy(
@@ -183,12 +183,12 @@ internal class HestiaAlarmDevicesStore(
      * the screen closed, and a refused grant clears the open one's rows.
      * @return whether [reply] was such a refusal.
      */
-    private fun lostAccess(held: HestiaSession, reply: AlarmDevicesReply<*>): Boolean {
+    private fun lostAccess(held: HestiaSession, reply: AlarmDevicesReply<*>, write: Boolean): Boolean {
         when ((reply as? AlarmDevicesReply.Refused)?.reason) {
             AlarmDevicesRefusal.Unauthorized -> onUnauthorized(held)
             AlarmDevicesRefusal.Forbidden -> if (session === held) {
                 forbid()
-                onForbidden()
+                onForbidden(write)
             }
             else -> return false
         }

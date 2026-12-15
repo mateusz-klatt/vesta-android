@@ -349,6 +349,54 @@ class HestiaAlarmNavigationTest {
     }
 
     @Test
+    fun anUnavailableForegroundCapabilityCheckKeepsAlarmNotificationsOn() {
+        assertForegroundCapabilityFailureKeepsAlarmNotificationsOn(503)
+    }
+
+    @Test
+    fun aRejectedForegroundCapabilityCheckKeepsAlarmNotificationsOn() {
+        assertForegroundCapabilityFailureKeepsAlarmNotificationsOn(401)
+    }
+
+    private fun assertForegroundCapabilityFailureKeepsAlarmNotificationsOn(code: Int) {
+        ackAllSupported = true
+        role = "viewer"
+        permissions = """["alarm.view","alarm.control"]"""
+        showHome()
+        enableAlarmNotifications()
+        awaitRequest { pushStore.registeredFingerprint != null }
+        openAlarmScreen()
+
+        capabilitiesStatus = code
+        recheckOnForeground()
+        compose.runOnIdle {
+            assertTrue(pushStore.enabled)
+            assertFalse(checkNotNull(viewModel.devicePairing).state.value.alarmKnown)
+            assertNull(viewModel.alarm.ui.value)
+        }
+        compose.onNodeWithText(NoPermission).assertDoesNotExist()
+
+        capabilitiesStatus = 200
+        recheckOnForeground()
+        openAlarmScreen()
+        val reads = requests.count { it.path == HestiaAlarmStatusPath }
+        compose.runOnIdle { push.onMessageReceived() }
+        awaitRequest { requests.count { it.path == HestiaAlarmStatusPath } > reads }
+        compose.runOnIdle {
+            assertTrue(pushStore.enabled)
+            assertEquals(0, fcmDeletes)
+            assertEquals(listOf("POST"), requests.filter { it.path == HestiaAlarmPushTokenPath }.map { it.method })
+        }
+    }
+
+    private fun recheckOnForeground() {
+        val checks = capabilityChecks()
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        awaitRequest { capabilityChecks() > checks && !isChecking() }
+    }
+
+    @Test
     fun aNotificationTapOpensTheAlarmScreenOnceAccessResolves() {
         showHome(beforeSignIn = { viewModel.openAlarmFromNotification() })
         awaitText("The alarm is not armed")
@@ -775,7 +823,9 @@ class HestiaAlarmNavigationTest {
 
     @Test
     fun aFailedCheckAfterARefusalKeepsTheScreenOpenUntilOneSucceeds() {
-        openAlarm()
+        showHome()
+        enableAlarmNotifications()
+        openAlarmScreen()
         alarmStatusCode = 403
         capabilitiesStatus = 500
         val checks = capabilityChecks()
@@ -783,6 +833,10 @@ class HestiaAlarmNavigationTest {
         awaitRequest { capabilityChecks() > checks && !isChecking() }
         compose.onNodeWithText(NoPermission).assertIsDisplayed()
         compose.onNodeWithText("Mode").assertDoesNotExist()
+        compose.runOnIdle {
+            assertTrue(pushStore.enabled)
+            assertEquals(0, fcmDeletes)
+        }
 
         alarmStatusCode = 200
         capabilitiesStatus = 200

@@ -191,8 +191,10 @@ internal class HestiaDevicePairingController(
         if (current.key in mutations) current.refreshAfterMutation = true else refresh()
     }
 
-    override fun onAlarmRefused() {
-        binding?.let { it.alarmRefusals++ }
+    override fun onAlarmRefused(write: Boolean) {
+        val current = binding ?: return
+        current.alarmRefusals++
+        if (write) current.lastAlarmWriteRefusal = current.alarmRefusals
     }
 
     override fun canRetryAlarm(session: HestiaSession): Boolean =
@@ -542,7 +544,8 @@ internal class HestiaDevicePairingController(
                 mutableState.value = HestiaDevicePairingState(
                     requiresUpdate = legacy,
                     denial = denial,
-                    alarmKnown = keepAlarmKnown || legacy || denial != null,
+                    alarmKnown = legacy || denial == HestiaDevicePairingDenial.Forbidden ||
+                        (retryAlarm && current.lastAlarmWriteRefusal > current.confirmedRefusals),
                     alarmRecheckRequired = retryAlarm,
                 )
                 onUnavailable?.invoke()
@@ -997,6 +1000,7 @@ internal class HestiaDevicePairingController(
         var refreshAfterMutation = false
         /** Refused alarm requests so far, and how many of them came before the last check sent and confirmed. */
         var alarmRefusals = 0
+        var lastAlarmWriteRefusal = 0
         var probedRefusals = 0
         var confirmedRefusals = 0
         var alarmRecheckQueued = false
