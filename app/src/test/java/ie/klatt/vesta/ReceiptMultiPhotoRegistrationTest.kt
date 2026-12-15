@@ -3,7 +3,6 @@ package ie.klatt.vesta
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReceiptMultiPhotoRegistrationTest {
@@ -15,10 +14,7 @@ class ReceiptMultiPhotoRegistrationTest {
             this[14] = drink
         }
         val result = recognizeFixtureCrops(rows, listOf(0, 12, 24))
-        val recovered = result.text.lines().filter(rows.toSet()::contains)
-        assertTrue(recovered.size in rows.size - 2..rows.size)
-        assertEquals(2, recovered.count { it == drink })
-        assertEquals(rows.filter(recovered.toSet()::contains), recovered)
+        assertEquals(rows, result.text.lines())
         assertNull(result.overlapReview)
     }
 

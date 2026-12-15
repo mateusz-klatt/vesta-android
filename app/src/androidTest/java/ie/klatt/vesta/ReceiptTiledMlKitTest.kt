@@ -42,6 +42,7 @@ class ReceiptTiledMlKitTest {
                     write(page, rows.subList(start, start + 16), baseline = 39, fontSize = 37f)
                 }
                 val result = runBlocking { withTimeout(120_000) { scanner.recognizePages(pages) } }
+                assertTrue(result.text.lines().size <= rows.size)
                 val expected = rows.toSet()
                 val recovered = result.text.lineSequence().map(::normalize).filter(expected::contains).toList()
                 assertTrue("Recognized ${recovered.size} rows", recovered.size in rows.size - 2..rows.size)
