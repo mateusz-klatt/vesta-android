@@ -1244,6 +1244,33 @@ class HestiaAlarmStoreTest {
     }
 
     @Test
+    fun lateUnsupportedAckAllFromAnOldSessionDoesNotDisableItsReplacementOnTheSameServer() = runTest {
+        for (code in listOf(404, 405)) {
+            val fixture = Fixture(backgroundScope, ackAllSupported = true)
+            fixture.store.open()
+            runCurrent()
+
+            val oldReply = CompletableDeferred<HestiaResponse>()
+            fixture.held[HestiaAlarmAckAllPath] = oldReply
+            fixture.store.requestAcknowledgeAll()
+            fixture.store.confirmAcknowledgeAll()
+            runCurrent()
+            assertEquals(1, fixture.count(HestiaAlarmAckAllPath))
+
+            fixture.store.close()
+            fixture.access = HestiaAlarmAccess(HestiaSession(origin, "fixture-manager", "replacement"), true, true)
+            fixture.store.open()
+            runCurrent()
+            assertTrue(fixture.ui.canAcknowledgeAll)
+
+            oldReply.complete(HestiaResponse(code))
+            runCurrent()
+            fixture.store.bind()
+            assertTrue("Late HTTP $code disabled the replacement session", fixture.ui.canAcknowledgeAll)
+        }
+    }
+
+    @Test
     fun acknowledgeAllHidesButtonForServerOn404Or405WithoutErrorAndKeepsPerEventAck() = runTest {
         for (fallback in listOf(HestiaResponse(404), HestiaResponse(405))) {
             val fixture = Fixture(backgroundScope, ackAllSupported = true)

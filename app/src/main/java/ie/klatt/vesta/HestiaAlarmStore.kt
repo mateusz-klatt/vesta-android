@@ -419,11 +419,11 @@ internal class HestiaAlarmStore(
                 onSessionExpired(held)
                 return@launch
             }
+            if (ticket != generation || session !== held || !stillAllowed()) return@launch
+            val now = state.value ?: return@launch
             if (result == HestiaAlarmAckAll.Unsupported) {
                 ackAllRejectedOrigins += held.origin
                 ackAllProbedOrigins[held.origin] = false
-                if (ticket != generation || !stillAllowed()) return@launch
-                val now = state.value ?: return@launch
                 state.value = now.copy(
                     acknowledgingAll = false,
                     ackAllSupported = false,
@@ -432,8 +432,6 @@ internal class HestiaAlarmStore(
                 )
                 return@launch
             }
-            if (ticket != generation || !stillAllowed()) return@launch
-            val now = state.value ?: return@launch
             val settled = now.copy(acknowledgingAll = false)
             when (result) {
                 is HestiaAlarmAckAll.Done -> {
@@ -519,11 +517,11 @@ internal class HestiaAlarmStore(
         featuresJob?.cancel()
         featuresJob = scope.launch {
             val supported = api.supportsAckAll(origin)
-            if (probingOrigin == origin) probingOrigin = null
+            if (ticket != generation || session !== held || currentAccess()?.session !== held || hidden) return@launch
+            val now = state.value ?: return@launch
+            probingOrigin = null
             val effective = supported && origin !in ackAllRejectedOrigins
             ackAllProbedOrigins[origin] = effective
-            val now = state.value
-            if (ticket != generation || now == null || session?.origin != origin || hidden) return@launch
             state.value = now.copy(
                 ackAllSupported = effective,
                 pendingAckAll = now.pendingAckAll.takeIf { effective },
