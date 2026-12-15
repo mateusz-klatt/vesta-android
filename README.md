@@ -19,6 +19,12 @@ Debug builds also trust user-installed CAs, so they can reach a local Hestia dev
 
 A verified installation login is restored from Android Keystore-encrypted, no-backup storage. The app verifies the stored bearer and account with Hestia before opening Home. If verification is temporarily unavailable, use Try again on the connection screen. A pending sign-out or Change Server action blocks automatic restoration and can be retried after restart.
 
+## CI sideloads
+
+Use the `vesta-debug` artifact for a standard debug sideload. To update an existing fleet-signed installation in place, download the `vesta-fleet` artifact, extract it, and run `adb install -r vesta-fleet.apk`.
+
+The `fleet-apk` CI job signs `vesta-debug` and publishes `vesta-fleet` after a successful build on pushes to `master`. Configure the `fleet-sideload` GitHub Actions environment to allow deployments from `master` only and store `FLEET_SIDELOAD_KEYSTORE_B64`, `FLEET_SIDELOAD_STORE_PASSWORD`, `FLEET_SIDELOAD_KEY_ALIAS`, and `FLEET_SIDELOAD_KEY_PASSWORD` there. If any secret is missing, the job succeeds without publishing a fleet APK.
+
 ## Hestia connection contract
 
 [`contracts/hestia-connection.openapi.json`](contracts/hestia-connection.openapi.json) pins the OpenAPI schemas for login, QR sign-in, session identity, discovery, events, device control, and logout. The app uses the unversioned HTTP contract for these operations. The Rooms screen reads the discovery snapshot and refreshes it when the event stream connects or reports a change. It can switch supported lights and plugs when the session permits it. Away-alarm paths from Hestia 0.91.0 are pinned as additions only; the earlier operations stay on the commit that first pinned them. The pin records both source commits and the SHA-256 of each OpenAPI file. Run the following from the Android checkout with Hestia checked out alongside it.
