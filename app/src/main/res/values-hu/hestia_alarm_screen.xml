@@ -52,7 +52,7 @@
     <string name="hestia_alarm_ack_all_failed">Nem sikerült minden eseményt nyugtázni. Próbáld újra.</string>
     <string name="hestia_alarm_confirm_ack_all">Nyugtázod az összes eddigi riasztási eseményt, beleértve a listában nem látható régebbieket is?</string>
     <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
-        <item quantity="one">Túl sok kérés. Próbálja újra %d másodperc múlva.</item>
-        <item quantity="other">Túl sok kérés. Próbálja újra %d másodperc múlva.</item>
+        <item quantity="one">Túl sok kérés. Próbáld újra %d másodperc múlva.</item>
+        <item quantity="other">Túl sok kérés. Próbáld újra %d másodperc múlva.</item>
     </plurals>
 </resources>

@@ -306,6 +306,19 @@ class HestiaAlarmScreensTest {
     }
 
     @Test
+    @Config(sdk = [37], qualifiers = "hu-rHU-w411dp-h891dp")
+    fun hungarianBulkRateLimitUsesInformalAddress() {
+        var ui by mutableStateOf(HestiaAlarmUi(status = status))
+        compose.setContent {
+            MaterialTheme { HestiaAlarmScreen(ui, alarmActions()) }
+        }
+        for (seconds in listOf(1, 5)) {
+            ui = ui.copy(ackAllNotice = HestiaAlarmAckAllNotice.RateLimited(seconds))
+            compose.onNodeWithText("Túl sok kérés. Próbáld újra $seconds másodperc múlva.").assertIsDisplayed()
+        }
+    }
+
+    @Test
     fun acknowledgeAllButtonDialogDisabledStateAndNotices() {
         var ui by mutableStateOf(
             HestiaAlarmUi(
