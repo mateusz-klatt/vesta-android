@@ -36,7 +36,7 @@ class ReceiptScanViewModelTest {
 
     @Test
     fun onlyADenialWithoutARationaleOffersSettingsAndACameraFailureKeepsThePlainMessage() {
-        val scan = ReceiptScanViewModel(application, SavedStateHandle()) { "Unused fixture" }
+        val scan = ReceiptScanViewModel(application, SavedStateHandle()) { ReceiptPagesText("Unused fixture", null) }
 
         scan.onCameraPermissionDenied(withoutRationale = false)
         assertEquals(R.string.camera_unavailable, scan.ui.message)
@@ -63,7 +63,7 @@ class ReceiptScanViewModelTest {
 
     @Test
     fun restoredCameraAccessAndANewRequestClearOnlyTheSettingsHint() {
-        val scan = ReceiptScanViewModel(application, SavedStateHandle()) { "Unused fixture" }
+        val scan = ReceiptScanViewModel(application, SavedStateHandle()) { ReceiptPagesText("Unused fixture", null) }
         scan.onTextRecognized("Fixture line")
         scan.onCameraPermissionDenied(withoutRationale = true)
         scan.onCameraAccessRestored()
@@ -81,11 +81,23 @@ class ReceiptScanViewModelTest {
     }
 
     @Test
+    fun singlePhotoShowsTheUnresolvedPricesNoteInTheEditor() {
+        val scan = ReceiptScanViewModel(application, SavedStateHandle()) {
+            ReceiptPagesText("MLEKO\n11,00 A", ReceiptOverlapReview.UnresolvedPrices)
+        }
+        assertTrue(scan.preparePhotoPicker())
+        scan.onPhotoPicked(firstPhoto)
+
+        assertEquals("MLEKO\n11,00 A", scan.ui.text)
+        assertEquals(R.string.receipt_photos_unresolved_prices, scan.ui.overlapReview)
+    }
+
+    @Test
     fun abandonedOcrCannotReplaceALaterAddAttemptOrClearOfflineText() {
         val resumes = mutableMapOf<Uri, Continuation<String>>()
         val scan = ReceiptScanViewModel(application, SavedStateHandle()) { uri ->
             // Deliberately ignore cancellation until the model's completion arrives.
-            suspendCoroutine { resumes[uri] = it }
+            ReceiptPagesText(suspendCoroutine { resumes[uri] = it }, null)
         }
         scan.onTextRecognized("Offline fixture")
         scan.beginSubmission(1)
@@ -114,7 +126,7 @@ class ReceiptScanViewModelTest {
         val recognized = mutableListOf<Uri>()
         val scan = ReceiptScanViewModel(application, SavedStateHandle()) { uri ->
             recognized += uri
-            "Current fixture"
+            ReceiptPagesText("Current fixture", null)
         }
         scan.beginSubmission(3)
         val abandoned = checkNotNull(scan.prepareCamera())
@@ -143,7 +155,7 @@ class ReceiptScanViewModelTest {
         val recognized = mutableListOf<Uri>()
         val scan = ReceiptScanViewModel(application, SavedStateHandle()) { uri ->
             recognized += uri
-            "Current fixture"
+            ReceiptPagesText("Current fixture", null)
         }
         scan.beginSubmission(5)
         assertTrue(scan.preparePhotoPicker())
@@ -172,7 +184,7 @@ class ReceiptScanViewModelTest {
         val recognized = mutableListOf<Uri>()
         val replacement = ReceiptScanViewModel(application, copyOf(state)) { uri ->
             recognized += uri
-            "Offline fixture"
+            ReceiptPagesText("Offline fixture", null)
         }
         assertNull(replacement.submissionGeneration)
         assertNull(replacement.ui.text)
@@ -195,7 +207,7 @@ class ReceiptScanViewModelTest {
         val recognized = mutableListOf<Uri>()
         val replacement = ReceiptScanViewModel(application, copyOf(state)) { uri ->
             recognized += uri
-            "Offline fixture"
+            ReceiptPagesText("Offline fixture", null)
         }
         assertTrue(replacement.ui.isWaitingForPhoto)
         replacement.onCameraResult(saved = true)

@@ -7,6 +7,7 @@ import android.graphics.ColorSpace
 import android.graphics.ImageDecoder
 import android.net.Uri
 import androidx.core.content.FileProvider
+import com.google.android.gms.tasks.Task
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -76,7 +77,11 @@ internal class ReceiptScanner(context: Context) : Closeable {
         return name.takeIf { uri == expected }
     }
 
-    suspend fun recognize(uri: Uri): String = withContext(Dispatchers.IO) { PANRedactor.redact(readText(uri)) }
+    suspend fun recognize(uri: Uri): ReceiptPagesText = withContext(Dispatchers.IO) {
+        val page = readText(uri)
+        val review = ReceiptOverlapReview.UnresolvedPrices.takeIf { page.needsReview }
+        ReceiptPagesText(PANRedactor.redact(page.text), review)
+    }
 
     /** OCR the photos one at a time, in order, then merge and redact the receipt text. */
     suspend fun recognizePages(uris: List<Uri>): ReceiptPagesText = withContext(Dispatchers.IO) {
@@ -93,9 +98,10 @@ internal class ReceiptScanner(context: Context) : Closeable {
         }
     }
 
-    private suspend fun readText(uri: Uri): String = ocrQueue.read { withContext(Dispatchers.IO) { startReading(uri) } }
+    private suspend fun readText(uri: Uri): ReceiptPageText =
+        ocrQueue.read { withContext(Dispatchers.IO) { startReading(uri) } }
 
-    private fun startReading(uri: Uri): Deferred<String> {
+    private fun startReading(uri: Uri): Deferred<ReceiptPageText> {
         val source = ImageDecoder.createSource(appContext.contentResolver, uri)
         val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
@@ -106,23 +112,17 @@ internal class ReceiptScanner(context: Context) : Closeable {
             }
         }
 
+        val width = bitmap.width
+        val height = bitmap.height
         val recognition = try {
             recognizer.process(InputImage.fromBitmap(bitmap, 0))
         } catch (failure: RuntimeException) {
             bitmap.recycle()
             throw failure
         }
-        // Cancelling the coroutine stops waiting, but the model can still read this bitmap.
-        val text = CompletableDeferred<String>()
-        recognition.addOnCompleteListener(DIRECT_EXECUTOR) { task ->
-            bitmap.recycle()
-            if (task.isSuccessful) {
-                text.complete(task.result.text)
-            } else {
-                text.completeExceptionally(task.exception ?: IOException("Text recognition failed"))
-            }
+        return recognition.completeReceiptRead(releaseBitmap = bitmap::recycle) { recognized ->
+            recognized.orderedReceiptText(width, height)
         }
-        return text
     }
 
     override fun close() {
@@ -132,8 +132,30 @@ internal class ReceiptScanner(context: Context) : Closeable {
     private companion object {
         val captureStore = ReceiptCaptureStore()
         val ocrQueue = ReceiptOcrQueue()
-        val DIRECT_EXECUTOR = Executor { command -> command.run() }
     }
+}
+
+private val receiptCompletionExecutor = Executor { command -> command.run() }
+
+internal fun <T> Task<T>.completeReceiptRead(
+    releaseBitmap: () -> Unit,
+    orderText: (T) -> ReceiptPageText,
+): Deferred<ReceiptPageText> {
+    // Cancelling the caller can leave ML Kit still reading the bitmap.
+    val text = CompletableDeferred<ReceiptPageText>()
+    addOnCompleteListener(receiptCompletionExecutor) { task ->
+        try {
+            releaseBitmap()
+            if (task.isSuccessful) {
+                text.complete(orderText(task.result))
+            } else {
+                text.completeExceptionally(task.exception ?: IOException("Text recognition failed"))
+            }
+        } catch (failure: Throwable) {
+            text.completeExceptionally(failure)
+        }
+    }
+    return text
 }
 
 private const val MAX_DECODED_EDGE = 4096

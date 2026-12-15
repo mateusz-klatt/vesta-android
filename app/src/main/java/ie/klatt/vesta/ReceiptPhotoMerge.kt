@@ -5,14 +5,23 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
-/** Why the merged text of several receipt photos needs a closer look. */
-internal enum class ReceiptOverlapReview(@StringRes val message: Int) {
+/** Why recognized receipt text needs a closer look. */
+internal enum class ReceiptOverlapReview(@StringRes val message: Int, @StringRes val additionalMessage: Int? = null) {
     /** A unique run of priced lines was dropped once at a photo seam. */
     TextAlignment(R.string.receipt_photos_overlap_estimated),
 
     /** No safe overlap was found, so every line of a seam was kept. */
     Uncertain(R.string.receipt_photos_overlap_uncertain),
+
+    UnresolvedPrices(R.string.receipt_photos_unresolved_prices),
+    TextAlignmentWithUnresolvedPrices(R.string.receipt_photos_overlap_estimated, UnresolvedPrices.message),
+    UncertainWithUnresolvedPrices(R.string.receipt_photos_overlap_uncertain, UnresolvedPrices.message),
 }
+
+internal data class ReceiptPageText(val text: String, val needsReview: Boolean = false)
+
+internal fun ReceiptLineOrdering.Ordering.toReceiptPageText(): ReceiptPageText =
+    ReceiptPageText(lines.joinToString("\n", transform = TextFragment::text), needsReview)
 
 /**
  * The merged, redacted text of a long receipt.
@@ -29,24 +38,33 @@ internal data class ReceiptPagesText(
 )
 
 /** Read each page before loading the next, then merge the photo seams and redact card data. */
-internal suspend fun <T> recognizeReceiptPages(pages: List<T>, readPage: suspend (T) -> String): ReceiptPagesText {
-    val texts = pages.map { page ->
+internal suspend fun <T> recognizeReceiptPages(pages: List<T>, readPage: suspend (T) -> ReceiptPageText): ReceiptPagesText {
+    val recognized = pages.map { page ->
         currentCoroutineContext().ensureActive()
         try {
             readPage(page)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            ""
+            ReceiptPageText("")
         }
     }
     currentCoroutineContext().ensureActive()
-    val unreadable = texts.indices.filter { texts[it].isBlank() }
+    val unreadable = recognized.indices.filter { recognized[it].text.isBlank() }
     if (unreadable.isNotEmpty()) return ReceiptPagesText("", null, unreadablePages = unreadable)
     val merger = ReceiptPageMerger()
-    texts.forEach { merger.add(it.lines()) }
+    recognized.forEach { merger.add(it.text.lines()) }
     val merged = merger.result()
-    return merged.copy(text = PANRedactor.redact(merged.text))
+    val review = if (recognized.any(ReceiptPageText::needsReview)) {
+        when (merged.overlapReview) {
+            ReceiptOverlapReview.TextAlignment -> ReceiptOverlapReview.TextAlignmentWithUnresolvedPrices
+            ReceiptOverlapReview.Uncertain -> ReceiptOverlapReview.UncertainWithUnresolvedPrices
+            else -> ReceiptOverlapReview.UnresolvedPrices
+        }
+    } else {
+        merged.overlapReview
+    }
+    return merged.copy(text = PANRedactor.redact(merged.text), overlapReview = review)
 }
 
 /**

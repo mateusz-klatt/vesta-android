@@ -32,6 +32,7 @@ internal data class ReceiptScanUi(
     val unreadablePhotos: Set<Uri> = emptySet(),
     /** The 1-based upper photo of each seam where repeated lines were removed. */
     val trimmedSeams: List<Int> = emptyList(),
+    @StringRes val additionalOverlapReview: Int? = null,
 ) {
     val isBusy: Boolean get() = isWaitingForPhoto || isReading
     val offersCameraSettings: Boolean get() = message == R.string.receipt_camera_access_off
@@ -42,7 +43,7 @@ internal class ReceiptScanViewModel(
     application: Application,
     private val savedState: SavedStateHandle,
     recognizePages: (suspend (List<Uri>) -> ReceiptPagesText)? = null,
-    recognize: (suspend (Uri) -> String)?,
+    recognize: (suspend (Uri) -> ReceiptPagesText)?,
 ) : AndroidViewModel(application) {
     constructor(application: Application, savedState: SavedStateHandle) : this(application, savedState, null, null)
 
@@ -315,7 +316,7 @@ internal class ReceiptScanViewModel(
                 }
                 updateStaged(scan, null)
                 pages.forEach(::deleteIfCapture)
-                scan.ui = recognizedText(result.text, result.overlapReview?.message, result.trimmedSeams)
+                scan.ui = recognizedText(result.text, result.overlapReview, result.trimmedSeams)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -468,9 +469,9 @@ internal class ReceiptScanViewModel(
         // Take ownership of the capture before suspension so cancellation also reclaims it.
         scan.ocr = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
-                val text = recognizePhoto(uri)
+                val result = recognizePhoto(uri)
                 currentCoroutineContext().ensureActive()
-                if (isCurrent(scan)) scan.ui = recognizedText(text)
+                if (isCurrent(scan)) scan.ui = recognizedText(result.text, result.overlapReview)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -483,7 +484,7 @@ internal class ReceiptScanViewModel(
 
     private fun recognizedText(
         text: String,
-        @StringRes overlapReview: Int? = null,
+        overlapReview: ReceiptOverlapReview? = null,
         trimmedSeams: List<Int> = emptyList(),
     ): ReceiptScanUi = if (text.isBlank()) {
         ReceiptScanUi(message = R.string.receipt_no_text)
@@ -491,8 +492,9 @@ internal class ReceiptScanViewModel(
         ReceiptScanUi(
             text = text,
             message = R.string.receipt_text_too_long.takeIf { exceedsSubmissionLimits(text) },
-            overlapReview = overlapReview,
+            overlapReview = overlapReview?.message,
             trimmedSeams = trimmedSeams,
+            additionalOverlapReview = overlapReview?.additionalMessage,
         )
     }
 

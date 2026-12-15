@@ -197,7 +197,9 @@ class ReceiptLongScanViewModelTest {
     @Test
     fun aBlankPhotoBetweenReadableOnesIsKeptAndMarkedUntilRemoved() {
         val texts = mapOf(picked[0] to "SHOP\nRICE 2.00", picked[1] to " \n ", picked[2] to "TOTAL 2.00")
-        val scan = viewModel { pages -> recognizeReceiptPages(pages) { texts[it] ?: throw IOException("Missing") } }
+        val scan = viewModel { pages ->
+            recognizeReceiptPages(pages) { ReceiptPageText(texts[it] ?: throw IOException("Missing")) }
+        }
         scan.startStaging()
         val capture = checkNotNull(scan.prepareCamera())
         scan.onCameraResult(saved = true)
