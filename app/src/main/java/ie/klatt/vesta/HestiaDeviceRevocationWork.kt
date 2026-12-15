@@ -120,8 +120,13 @@ internal suspend fun drainHestiaDeviceRevocations(
                 is HestiaDeviceRequestFailure -> failure.isRefusal
                 else -> throw failure
             }
-            refund = !refused
-            if (!refused || attempt != MaxRefusals) settled = false
+            if (refused) {
+                refund = false
+                val confirmed = withContext(NonCancellable) { store.confirmRevocationRefusal(credential, attempt) }
+                if (!confirmed || attempt != MaxRefusals) settled = false
+            } else {
+                settled = false
+            }
         } finally {
             if (refund) {
                 withContext(NonCancellable) { store.refundRevocationAttempt(credential, attempt) }

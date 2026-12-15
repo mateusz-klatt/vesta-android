@@ -7,6 +7,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.RandomAccessFile
+import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.NoSuchFileException
@@ -406,7 +407,7 @@ internal open class HestiaDeviceCredentialStore(
         true
     }
 
-    /** Reserves a possible refusal on disk before the request. */
+    /** Reserves a possible refusal, reusing any provisional byte left by an interrupted attempt. */
     suspend fun reserveRevocationAttempt(
         credential: HestiaDeviceCredential,
         limit: Int,
@@ -415,12 +416,28 @@ internal open class HestiaDeviceCredentialStore(
             val count = revocationFile(credential, RefusalSuffix)
             Files.createDirectories(pendingRevocations.toPath())
             RandomAccessFile(count, "rw").use { file ->
-                val attempts = file.length()
-                if (attempts >= limit) return@storageOperation HestiaDeviceRevocationReservation.Exhausted
-                file.seek(attempts)
-                file.write(0)
+                var refusals = file.length()
+                if (refusals > 0) {
+                    file.seek(refusals - 1)
+                    if (file.read() == ProvisionalRefusal) refusals--
+                }
+                if (refusals >= limit) return@storageOperation HestiaDeviceRevocationReservation.Exhausted
+                file.seek(refusals)
+                file.write(ProvisionalRefusal)
                 file.fd.sync()
-                HestiaDeviceRevocationReservation.Reserved(attempts.toInt() + 1)
+                HestiaDeviceRevocationReservation.Reserved(refusals.toInt() + 1)
+            }
+        }
+
+    /** Confirms the reservation after a permanent refusal. */
+    suspend fun confirmRevocationRefusal(credential: HestiaDeviceCredential, attempt: Int): Boolean =
+        storageOperation(false) {
+            FileChannel.open(revocationFile(credential, RefusalSuffix).toPath(), WRITE).use {
+                if (it.write(ByteBuffer.wrap(byteArrayOf(ConfirmedRefusal)), attempt.toLong() - 1) != 1) {
+                    return@storageOperation false
+                }
+                it.force(true)
+                true
             }
         }
 
@@ -584,6 +601,9 @@ internal open class HestiaDeviceCredentialStore(
         private const val MaxEnvelopeBytes = 16 * 1024
         private const val RevocationSuffix = ".revoke"
         private const val RefusalSuffix = ".refused"
+        // Existing counters already use zero bytes for confirmed refusals.
+        private const val ConfirmedRefusal: Byte = 0
+        private const val ProvisionalRefusal = 1
         private const val RetirementSuffix = ".retire"
         private const val SlotSuffix = ".slot"
         private const val QuarantineSuffix = ".corrupt"

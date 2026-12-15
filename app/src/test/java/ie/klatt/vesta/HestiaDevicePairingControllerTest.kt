@@ -648,22 +648,54 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
-    fun aRevokeWithAnUnrefundableAttemptIsRetried() = runTest {
+    fun anUnrefundableEighthAttemptIsRetriedAfterATransientResponse() = runTest {
+        assertEighthAttemptIsRetried(backgroundScope, HestiaResponse(503))
+    }
+
+    @Test
+    fun anUnrefundableEighthAttemptIsRetriedAfterIncompleteLocalCleanup() = runTest {
+        assertEighthAttemptIsRetried(backgroundScope, Revoked, blockCleanup = true)
+    }
+
+    private suspend fun assertEighthAttemptIsRetried(
+        scope: CoroutineScope,
+        eighthReply: HestiaResponse,
+        blockCleanup: Boolean = false,
+    ) {
         lateinit var counter: Path
-        val fixture = Fixture(backgroundScope, revoke = {
-            Files.move(counter, counter.resolveSibling("saved-counter"))
-            Files.createDirectory(counter)
-            HestiaResponse(503)
+        lateinit var keys: Keys
+        var requests = 0
+        val fixture = Fixture(scope, revoke = {
+            when (++requests) {
+                in 1..7 -> HestiaResponse(404)
+                8 -> {
+                    Files.move(counter, counter.resolveSibling("saved-counter"))
+                    Files.createDirectory(counter)
+                    if (blockCleanup) keys.locked = true
+                    eighthReply
+                }
+                else -> Revoked
+            }
         })
-        assertTrue(fixture.store.queueRevocation(credential(Session)))
+        keys = fixture.keys
+        val device = credential(Session)
+        assertTrue(fixture.store.queueRevocation(device))
+        assertTrue(fixture.store.save(device.asRevoking()))
         val queued = fixture.pendingFiles().single()
         counter = queued.resolveSibling(queued.nameWithoutExtension + ".refused").toPath()
 
-        val settled = fixture.drainRevocations()
-        assertEquals(1, fixture.posts.size)
-        assertEquals(1L, Files.size(counter.resolveSibling("saved-counter")))
-        assertFalse(settled)
-        assertEquals(listOf(OneDevice), fixture.store.readRevocations().credentials.map { it.token })
+        repeat(7) { assertFalse(fixture.drainRevocations()) }
+        assertFalse(fixture.drainRevocations())
+        assertEquals(8, fixture.posts.size)
+        assertEquals(8L, Files.size(counter.resolveSibling("saved-counter")))
+
+        Files.delete(counter)
+        Files.move(counter.resolveSibling("saved-counter"), counter)
+        keys.locked = false
+        assertEquals(listOf(OneDevice, OneDevice), fixture.store.readRevocations().credentials.map { it.token })
+        assertTrue(fixture.drainRevocations(fixture.reopenStore()))
+        assertEquals(9, fixture.posts.size)
+        assertTrue(fixture.store.readRevocations().credentials.isEmpty())
     }
 
     @Test
