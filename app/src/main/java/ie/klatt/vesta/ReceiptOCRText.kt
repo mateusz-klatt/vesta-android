@@ -3,6 +3,7 @@ package ie.klatt.vesta
 import java.math.BigDecimal
 import java.text.Normalizer
 import java.util.Locale
+import java.util.regex.Pattern
 
 private const val RECEIPT_REGEX_SPACE = """[\p{Z}\t-\r\u0085]"""
 private const val RECEIPT_REGEX_WORD = """[\p{L}\p{Nl}\p{M}\p{Nd}\p{Pc}\u200C\u200D]"""
@@ -13,7 +14,8 @@ private const val RECEIPT_REGEX_BOUNDARY =
 // engine and the JVM, which have different defaults for whitespace and boundaries.
 internal fun receiptRegex(pattern: String, ignoreCase: Boolean = false): Regex {
     val unicodePattern = pattern.replace("""\s""", RECEIPT_REGEX_SPACE).replace("""\b""", RECEIPT_REGEX_BOUNDARY)
-    return if (ignoreCase) Regex(unicodePattern, RegexOption.IGNORE_CASE) else Regex(unicodePattern)
+    val flags = if (ignoreCase) Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE else 0
+    return Pattern.compile(unicodePattern, flags).toRegex()
 }
 
 // Foundation's .whitespaces includes horizontal separators and tab.
