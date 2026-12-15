@@ -349,6 +349,13 @@ internal fun HestiaConnectionScreen(
                     }
 
                     is HestiaConnectionPage.Home -> {
+                        (page.identity as? HestiaIdentity.User)?.let { user ->
+                            Text(
+                                stringResource(R.string.hestia_signed_in_as, user.name),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
                         if (pairing?.budgetNeedsPairing == true) {
                             Text(
                                 stringResource(

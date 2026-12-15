@@ -18,6 +18,7 @@
     <string name="hestia_device_total">Ierīces: %1$d</string>
     <string name="hestia_confirmed">Apstiprinātas: %1$d</string>
     <string name="hestia_unknown">Nezināmas: %1$d</string>
+    <string name="hestia_signed_in_as">Aktīvais konts: %1$s</string>
     <string name="hestia_invalid_address">Ievadiet servera HTTPS adresi, piemēram, https://hestia.example.</string>
     <string name="hestia_unauthorized">Neizdevās pieteikties Hestia. Pārbaudiet lietotājvārdu un paroli.</string>
     <string name="hestia_session_ended">Jūsu sesija ir beigusies. Pierakstieties vēlreiz.</string>

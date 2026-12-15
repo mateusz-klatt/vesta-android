@@ -18,6 +18,7 @@
     <string name="hestia_device_total">Appareils : %1$d</string>
     <string name="hestia_confirmed">Confirmés : %1$d</string>
     <string name="hestia_unknown">Inconnus : %1$d</string>
+    <string name="hestia_signed_in_as">Connecté en tant que %1$s</string>
     <string name="hestia_invalid_address">Saisissez l’adresse HTTPS du serveur, par exemple https://hestia.example.</string>
     <string name="hestia_unauthorized">La connexion à votre compte Hestia a échoué. Vérifiez votre nom d’utilisateur et votre mot de passe.</string>
     <string name="hestia_session_ended">Votre session a pris fin. Reconnectez-vous.</string>

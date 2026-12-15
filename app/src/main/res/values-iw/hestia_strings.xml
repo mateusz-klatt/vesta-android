@@ -18,6 +18,7 @@
     <string name="hestia_device_total">מכשירים: %1$d</string>
     <string name="hestia_confirmed">מאושרים: %1$d</string>
     <string name="hestia_unknown">לא מוכרים: %1$d</string>
+    <string name="hestia_signed_in_as">מחובר בתור %1$s</string>
     <string name="hestia_invalid_address">הזן את כתובת ה-HTTPS של השרת, לדוגמה https://hestia.example.</string>
     <string name="hestia_unauthorized">הכניסה ל-Hestia נכשלה. בדוק את שם המשתמש והסיסמה.</string>
     <string name="hestia_session_ended">ההפעלה שלך הסתיימה. יש להיכנס שוב.</string>

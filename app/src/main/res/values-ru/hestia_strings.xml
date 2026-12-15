@@ -18,6 +18,7 @@
     <string name="hestia_device_total">Устройств: %1$d</string>
     <string name="hestia_confirmed">Подтверждённых: %1$d</string>
     <string name="hestia_unknown">Неизвестных: %1$d</string>
+    <string name="hestia_signed_in_as">Вы вошли как %1$s</string>
     <string name="hestia_invalid_address">Введите HTTPS-адрес сервера, например https://hestia.example.</string>
     <string name="hestia_unauthorized">Не удалось войти в Hestia. Проверьте имя пользователя и пароль.</string>
     <string name="hestia_session_ended">Ваш сеанс завершён. Войдите снова.</string>

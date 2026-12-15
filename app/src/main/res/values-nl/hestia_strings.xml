@@ -18,6 +18,7 @@
     <string name="hestia_device_total">Apparaten: %1$d</string>
     <string name="hestia_confirmed">Bevestigd: %1$d</string>
     <string name="hestia_unknown">Onbekend: %1$d</string>
+    <string name="hestia_signed_in_as">Ingelogd als %1$s</string>
     <string name="hestia_invalid_address">Voer het HTTPS-adres van de server in, bijvoorbeeld https://hestia.example.</string>
     <string name="hestia_unauthorized">Inloggen bij Hestia is niet gelukt. Controleer je gebruikersnaam en wachtwoord.</string>
     <string name="hestia_session_ended">Je sessie is beëindigd. Log opnieuw in.</string>

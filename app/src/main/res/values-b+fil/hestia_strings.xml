@@ -18,6 +18,7 @@
     <string name="hestia_device_total">Mga device: %1$d</string>
     <string name="hestia_confirmed">Nakumpirma: %1$d</string>
     <string name="hestia_unknown">Hindi kilala: %1$d</string>
+    <string name="hestia_signed_in_as">Naka-sign in bilang %1$s</string>
     <string name="hestia_invalid_address">Ilagay ang HTTPS address ng server, halimbawa https://hestia.example.</string>
     <string name="hestia_unauthorized">Hindi ka na-sign in sa Hestia. Suriin ang pangalan ng gumagamit at password mo.</string>
     <string name="hestia_session_ended">Natapos na ang iyong session. Mag-sign in muli.</string>

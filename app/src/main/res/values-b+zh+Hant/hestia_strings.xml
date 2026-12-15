@@ -18,6 +18,7 @@
     <string name="hestia_device_total">裝置：%1$d</string>
     <string name="hestia_confirmed">已確認：%1$d</string>
     <string name="hestia_unknown">未知：%1$d</string>
+    <string name="hestia_signed_in_as">已登入為 %1$s</string>
     <string name="hestia_invalid_address">請輸入伺服器的 HTTPS 位址，例如 https://hestia.example。</string>
     <string name="hestia_unauthorized">無法登入 Hestia。請檢查使用者名稱和密碼。</string>
     <string name="hestia_session_ended">工作階段已結束，請重新登入。</string>

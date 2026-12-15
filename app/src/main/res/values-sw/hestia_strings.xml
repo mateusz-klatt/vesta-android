@@ -18,6 +18,7 @@
     <string name="hestia_device_total">Vifaa: %1$d</string>
     <string name="hestia_confirmed">Vilivyothibitishwa: %1$d</string>
     <string name="hestia_unknown">Visivyojulikana: %1$d</string>
+    <string name="hestia_signed_in_as">Umeingia kama %1$s</string>
     <string name="hestia_invalid_address">Weka anwani ya HTTPS ya seva, kwa mfano https://hestia.example.</string>
     <string name="hestia_unauthorized">Haikuwezekana kuingia kwenye Hestia. Hakiki jina la mtumiaji na nenosiri.</string>
     <string name="hestia_session_ended">Kipindi chako kimekwisha. Ingia tena.</string>

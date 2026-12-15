@@ -18,6 +18,7 @@
     <string name="hestia_device_total">Dispozitive: %1$d</string>
     <string name="hestia_confirmed">Confirmate: %1$d</string>
     <string name="hestia_unknown">Necunoscute: %1$d</string>
+    <string name="hestia_signed_in_as">Autentificat ca %1$s</string>
     <string name="hestia_invalid_address">Introdu adresa HTTPS a serverului, de exemplu https://hestia.example.</string>
     <string name="hestia_unauthorized">Nu te-ai putut autentifica în Hestia. Verifică numele de utilizator și parola.</string>
     <string name="hestia_session_ended">Sesiunea ta s-a încheiat. Conectează-te din nou.</string>

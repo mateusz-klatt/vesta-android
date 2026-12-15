@@ -18,6 +18,7 @@
     <string name="hestia_device_total">Zariadenia: %1$d</string>
     <string name="hestia_confirmed">Potvrdené: %1$d</string>
     <string name="hestia_unknown">Neznáme: %1$d</string>
+    <string name="hestia_signed_in_as">Prihlásený používateľ: %1$s</string>
     <string name="hestia_invalid_address">Zadajte adresu HTTPS servera, napríklad https://hestia.example.</string>
     <string name="hestia_unauthorized">Nepodarilo sa prihlásiť do systému Hestia. Skontrolujte používateľské meno a heslo.</string>
     <string name="hestia_session_ended">Vaša relácia sa skončila. Prihláste sa znova.</string>

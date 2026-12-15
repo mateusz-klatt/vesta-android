@@ -18,6 +18,7 @@
     <string name="hestia_device_total">Uređaji: %1$d</string>
     <string name="hestia_confirmed">Potvrđeni: %1$d</string>
     <string name="hestia_unknown">Nepoznati: %1$d</string>
+    <string name="hestia_signed_in_as">Prijavljeni korisnik: %1$s</string>
     <string name="hestia_invalid_address">Unesi HTTPS adresu servera, na primjer https://hestia.example.</string>
     <string name="hestia_unauthorized">Prijava na Hestiju nije uspjela. Provjeri korisničko ime i lozinku.</string>
     <string name="hestia_session_ended">Vaša sesija je završena. Prijavite se ponovo.</string>

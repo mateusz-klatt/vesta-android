@@ -18,6 +18,7 @@
     <string name="hestia_device_total">ডিভাইস: %1$d</string>
     <string name="hestia_confirmed">নিশ্চিত: %1$d</string>
     <string name="hestia_unknown">অজানা: %1$d</string>
+    <string name="hestia_signed_in_as">সাইন ইন করা হয়েছে: %1$s</string>
     <string name="hestia_invalid_address">সার্ভারের HTTPS ঠিকানা লিখুন, যেমন https://hestia.example।</string>
     <string name="hestia_unauthorized">Hestia-তে সাইন ইন করা যায়নি। ব্যবহারকারীর নাম ও পাসওয়ার্ড পরীক্ষা করুন।</string>
     <string name="hestia_session_ended">আপনার সেশন শেষ হয়েছে। আবার সাইন ইন করুন।</string>

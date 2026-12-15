@@ -18,6 +18,7 @@
     <string name="hestia_device_total">Eszközök: %1$d</string>
     <string name="hestia_confirmed">Megerősített: %1$d</string>
     <string name="hestia_unknown">Ismeretlen: %1$d</string>
+    <string name="hestia_signed_in_as">Bejelentkezve mint %1$s</string>
     <string name="hestia_invalid_address">Adja meg a szerver HTTPS-címét, például: https://hestia.example.</string>
     <string name="hestia_unauthorized">Nem sikerült bejelentkezni a Hestiába. Ellenőrizze a felhasználónevet és a jelszót.</string>
     <string name="hestia_session_ended">A munkamenet véget ért. Jelentkezz be újra.</string>
