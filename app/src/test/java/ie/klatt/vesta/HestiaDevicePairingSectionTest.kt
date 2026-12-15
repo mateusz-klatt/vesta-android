@@ -48,7 +48,8 @@ class HestiaDevicePairingSectionTest {
 
     @Test
     fun pairedSettingsOfferRePairingDirectlyAndConfirmBeforeUnpairing() {
-        show(HestiaDevicePairingUi(HestiaDevicePairingStatus.Paired))
+        // Real controller state sets canPair = false while paired; Pair again is governed by ui.canPairAgain.
+        show(HestiaDevicePairingUi(HestiaDevicePairingStatus.Paired, canPairAgain = true), canPair = false)
         compose.onNodeWithText("Paired").assertIsDisplayed()
         compose.onNodeWithText("Pair again").performClick()
         compose.onNode(isDialog()).assertDoesNotExist()
@@ -130,7 +131,7 @@ class HestiaDevicePairingSectionTest {
 
     private fun confirmation(label: String) = compose.onNode(hasText(label) and hasAnyAncestor(isDialog()))
 
-    private fun show(initial: HestiaDevicePairingUi? = null, requiresUpdate: Boolean = false) {
+    private fun show(initial: HestiaDevicePairingUi? = null, requiresUpdate: Boolean = false, canPair: Boolean = true) {
         state.value = initial
         compose.setContent {
             MaterialTheme {
@@ -139,6 +140,7 @@ class HestiaDevicePairingSectionTest {
                     onPair = { actions += "pair" },
                     onUnpair = { actions += "unpair" },
                     onSignInAgain = { actions += "sign in" },
+                    canPair = canPair,
                     requiresUpdate = requiresUpdate,
                 )
             }

@@ -40,7 +40,7 @@ import androidx.compose.ui.unit.dp
  * Cancel, the pairing notice, the device-limit details, then Pair device (or Pair again) or Sign in.
  * Opening this screen is the confirmation iOS asks for; nothing is sent until the Pair button is tapped.
  *
- * Android cannot rotate a credential in place, so a paired device offers Unpair here before it can pair again.
+ * When a paired device cannot rotate in place (e.g. a narrow delegated token), it offers Unpair here instead.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,12 +55,28 @@ internal fun HestiaDevicePairingScreen(
     val ui = state.ui
     val busy = ui?.isBusy == true
     val status = ui?.status ?: HestiaDevicePairingStatus.NotPaired
-    // Like iOS, close once a pairing this screen started has completed.
+    // Like iOS, close once a pairing or rotation this screen started has completed.
     var requested by rememberSaveable { mutableStateOf(false) }
+    var sawBusy by rememberSaveable { mutableStateOf(false) }
+    var requestedFromPaired by rememberSaveable { mutableStateOf(false) }
+    var requestedFromGeneration by rememberSaveable { mutableStateOf(0L) }
     var confirmUnpair by rememberSaveable(ui?.accessGeneration, status) { mutableStateOf(false) }
     var confirmReset by rememberSaveable(ui?.accessGeneration, status, state.canResetAttempt) { mutableStateOf(false) }
-    LaunchedEffect(requested, status, busy) {
-        if (requested && !busy && status == HestiaDevicePairingStatus.Paired) onClose()
+    val currentGeneration = ui?.accessGeneration ?: 0L
+    LaunchedEffect(requested, sawBusy, requestedFromPaired, requestedFromGeneration, status, currentGeneration, busy) {
+        if (!requested) return@LaunchedEffect
+        if (busy) {
+            sawBusy = true
+            return@LaunchedEffect
+        }
+        val completed = status == HestiaDevicePairingStatus.Paired &&
+            (!requestedFromPaired || currentGeneration != requestedFromGeneration)
+        if (completed) {
+            onClose()
+        } else if (sawBusy) {
+            requested = false
+            sawBusy = false
+        }
     }
     // Pairing is unavailable without a reason to show (no grant, or the server could not be checked).
     // A denial stays on screen so the user can sign in or see why pairing is off.
@@ -108,7 +124,7 @@ internal fun HestiaDevicePairingScreen(
                         ui.needsSignIn -> Button(onClick = onSignInAgain, enabled = !busy) {
                             Text(stringResource(R.string.hestia_sign_in))
                         }
-                        status == HestiaDevicePairingStatus.Paired -> {
+                        status == HestiaDevicePairingStatus.Paired && !ui.canPairAgain -> {
                             Text(
                                 stringResource(R.string.hestia_pairing_paired),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -117,10 +133,13 @@ internal fun HestiaDevicePairingScreen(
                         }
                         else -> Button(
                             onClick = {
+                                requestedFromPaired = status == HestiaDevicePairingStatus.Paired
+                                requestedFromGeneration = ui.accessGeneration
                                 requested = true
+                                sawBusy = false
                                 onPair()
                             },
-                            enabled = !busy && state.canPair,
+                            enabled = !busy && if (status == HestiaDevicePairingStatus.Paired) ui.canPairAgain else state.canPair,
                         ) {
                             Text(stringResource(title))
                         }

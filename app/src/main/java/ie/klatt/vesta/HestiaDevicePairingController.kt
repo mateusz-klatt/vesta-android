@@ -589,7 +589,16 @@ internal class HestiaDevicePairingController(
     fun pair() {
         val current = binding ?: return
         val authorization = current.authorization?.takeIf { it.canPairDevice } ?: return
-        if (!mutableState.value.canPair) return
+        val snapshot = mutableState.value
+        val prior = current.ownedCredential?.takeUnless { it.expired }
+        if (prior != null) {
+            if (snapshot.ui?.canPairAgain != true || snapshot.ui.isBusy) return
+            mutate(current) {
+                rotateExisting(current, authorization, prior)
+            }
+            return
+        }
+        if (!snapshot.canPair) return
         mutate(current) {
             // Acquire the lease without a cancellation gap that could leak the open lock.
             when (val start = withContext(NonCancellable) {
@@ -609,6 +618,115 @@ internal class HestiaDevicePairingController(
                 HestiaPairingAttemptStart.Unavailable -> current.problem = HestiaDevicePairingProblem.Storage
             }
             current.attempt = readAttempt(current)
+        }
+    }
+
+    private suspend fun rotateExisting(
+        current: Binding,
+        authorization: HestiaDeviceAuthorization,
+        prior: HestiaDeviceCredential,
+    ) {
+        val attempt = readAttempt(current)
+        current.attempt = attempt
+        if (binding !== current || current.ownedCredential !== prior || attempt != HestiaPairingAttemptRead.Missing) return
+        val keep = presenceIntent() && HestiaPresenceReportPermission in prior.issuedPermissions
+        val result = try {
+            withContext(NonCancellable) {
+                api.exchange(authorization, deviceName, prior, presenceOptIn = keep) { binding === current }
+            }
+        } catch (failure: HestiaDeviceRequestFailure) {
+            when (failure.status) {
+                401 -> current.needsSignIn = true
+                403 -> {
+                    current.problem = HestiaDevicePairingProblem.RequestRejected
+                    current.grantsStale = true
+                }
+                409 -> if (failure.code == HestiaDeviceExchangeApi.PriorTokenInvalid) {
+                    replaceInvalidPrior(current, authorization, prior)
+                    return
+                } else {
+                    current.problem = HestiaDevicePairingProblem.RequestRejected
+                }
+                in 400..499 -> current.problem = HestiaDevicePairingProblem.RequestRejected
+            }
+            current.message = if (failure.status == 403) R.string.hestia_control_forbidden else failure.redirectMessage()
+            return
+        } catch (failure: HestiaFailure) {
+            current.message = failure.messageResource()
+            return
+        }
+        installReplacement(current, authorization, prior, result)
+    }
+
+    private suspend fun replaceInvalidPrior(
+        current: Binding,
+        authorization: HestiaDeviceAuthorization,
+        prior: HestiaDeviceCredential,
+    ) {
+        val optIn = presenceReady() && authorization.canReportPresence
+        val result = try {
+            withContext(NonCancellable) {
+                api.exchange(authorization, deviceName, presenceOptIn = optIn) { binding === current }
+            }
+        } catch (failure: HestiaDeviceRequestFailure) {
+            when (failure.status) {
+                401 -> current.needsSignIn = true
+                403 -> {
+                    current.problem = HestiaDevicePairingProblem.RequestRejected
+                    current.grantsStale = true
+                }
+                409 -> if (failure.code == HestiaDeviceExchangeApi.DeviceLimitReached) {
+                    current.deviceLimit = HestiaDeviceLimit(deviceName, null, authorization.pairsOwnSlot)
+                } else {
+                    current.problem = HestiaDevicePairingProblem.RequestRejected
+                }
+                in 400..499 -> current.problem = HestiaDevicePairingProblem.RequestRejected
+            }
+            current.message = if (failure.status == 403) R.string.hestia_control_forbidden else failure.redirectMessage()
+            return
+        } catch (failure: HestiaFailure) {
+            current.message = failure.messageResource()
+            return
+        }
+        installReplacement(current, authorization, prior, result)
+    }
+
+    private suspend fun installReplacement(
+        current: Binding,
+        authorization: HestiaDeviceAuthorization,
+        prior: HestiaDeviceCredential,
+        result: HestiaDeviceExchangeResult,
+    ) = withContext(NonCancellable) {
+        val replacement = when (result) {
+            is HestiaDeviceExchangeResult.Issued -> result.credential
+            is HestiaDeviceExchangeResult.Superseded -> {
+                revokeStranded(result.credential)
+                return@withContext
+            }
+            is HestiaDeviceExchangeResult.RejectedIssuance -> {
+                if (binding === current) current.problem = HestiaDevicePairingProblem.RequestRejected
+                revokeStranded(result.credential)
+                return@withContext
+            }
+        }
+        if (binding === current && current.ownedCredential === prior && current.permits(replacement) &&
+            store.replaceIfCurrent(prior, replacement)
+        ) {
+            current.ownedCredential = replacement
+            current.generation = ++generation
+            current.deviceLimit = null
+            if (!presenceIntent() && HestiaPresenceReportPermission in replacement.issuedPermissions) {
+                rotate(current, authorization, replacement, keep = false)
+            }
+        } else {
+            if (binding === current) {
+                current.problem = if (current.permits(replacement)) {
+                    HestiaDevicePairingProblem.Storage
+                } else {
+                    HestiaDevicePairingProblem.RequestRejected
+                }
+            }
+            revokeStranded(replacement)
         }
     }
 
@@ -919,14 +1037,18 @@ internal class HestiaDevicePairingController(
         val deviceAccess = current.pairedAccess()
         val readsBudget = deviceAccess?.let { authorization.allowsBudget(it.credential) } == true
         val needsPairing = authorization.hasDelegatedBudgetGrant && !readsBudget
+        val lacksPresence = presenceReady() && authorization.canReportPresence &&
+            current.ownedCredential?.let { HestiaPresenceReportPermission !in it.issuedPermissions } == true
+        // Mirrors iOS offersRotatingDevicePair: rotation keeps the token's permission ceiling, so it cannot
+        // add budget.view or presence.report to a bound slot that lacks either grant.
+        val canPairAgain = paired && authorization.canPairDevice && !current.needsSignIn &&
+            problem == null && !current.grantsStale && !needsPairing && !lacksPresence
         mutableState.value = HestiaDevicePairingState(
             ui = HestiaDevicePairingUi(
                 status = status,
                 isBusy = busy,
                 needsSignIn = current.needsSignIn,
-                // Rotation sends prior_token and keeps the permission ceiling, so it cannot add budget.view.
-                // Settings offers Unpair, then a fresh Pair, for a bound slot that is missing that grant.
-                canPairAgain = false,
+                canPairAgain = canPairAgain,
                 message = current.message ?: R.string.hestia_pairing_pair_again.takeIf { hasExpiredDevice() },
                 accessGeneration = current.generation,
                 budgetOnly = !authorization.canAddReceipt && authorization.canReadBudget,
@@ -942,7 +1064,7 @@ internal class HestiaDevicePairingController(
             canReviewReceipts = deviceAccess?.grants?.containsAll(ReceiptReviewPermissions) == true,
             canSubmitReceipt = deviceAccess?.grants?.contains(ReceiptAdd) == true,
             canReadNativeBudget = readsBudget,
-            deviceLimit = current.deviceLimit.takeUnless { paired },
+            deviceLimit = current.deviceLimit,
             budgetNeedsPairing = needsPairing,
             budgetNeedsUnpair = needsPairing && paired,
             canReportPresence = authorization.canReportPresence,

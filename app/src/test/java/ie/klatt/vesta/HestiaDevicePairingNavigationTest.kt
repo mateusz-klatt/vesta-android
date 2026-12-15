@@ -64,9 +64,23 @@ class HestiaDevicePairingNavigationTest {
         compose.runOnIdle { assertFalse(requests.any { it.path == Exchange }) }
         pairOnScreen()
         awaitText("Paired")
-        compose.onNodeWithText("Pair again").assertDoesNotExist()
+        compose.onNodeWithText("Pair again").performScrollTo().assertIsDisplayed()
         val credential = runBlocking { storage.read(origin, Actor) } as HestiaDeviceCredentialRead.Found
         assertEquals(DeviceBearer, credential.credential.token)
+
+        // Pair again in Settings opens the confirmation screen; Cancel sends nothing, confirming rotates in place.
+        compose.onNodeWithText("Pair again").performScrollTo().performClick()
+        awaitPairAgainButton()
+        compose.onNodeWithText("Cancel").performClick()
+        awaitText("Paired")
+        compose.runOnIdle { assertEquals(1, requests.count { it.path == Exchange }) }
+
+        compose.onNodeWithText("Pair again").performScrollTo().performClick()
+        awaitPairAgainButton()
+        compose.onNode(hasText("Pair again") and hasClickAction()).performClick()
+        awaitText("Paired")
+        val rotated = runBlocking { storage.read(origin, Actor) } as HestiaDeviceCredentialRead.Found
+        assertEquals(RotatedBearer, rotated.credential.token)
 
         compose.onNodeWithText("Unpair device").performScrollTo().performClick()
         compose.runOnIdle { assertFalse(requests.any { it.path == Revoke }) }
@@ -75,15 +89,24 @@ class HestiaDevicePairingNavigationTest {
         assertEquals(HestiaDeviceCredentialRead.Missing, runBlocking { storage.read(origin, Actor) })
 
         compose.runOnIdle {
-            val mint = requests.single { it.path == Exchange }
+            val exchanges = requests.filter { it.path == Exchange }
+            assertEquals(2, exchanges.size)
+            val mint = exchanges[0]
             assertEquals(InstallationBearer, mint.bearerToken)
             assertEquals(origin, mint.origin)
             assertEquals(
                 Json.parseToJsonElement("""{"device_name":"Vesta Android"}"""),
                 Json.parseToJsonElement(checkNotNull(mint.body)),
             )
+            val rotate = exchanges[1]
+            assertEquals(InstallationBearer, rotate.bearerToken)
+            assertEquals(origin, rotate.origin)
+            assertEquals(
+                Json.parseToJsonElement("""{"device_name":"Vesta Android","prior_token":"$DeviceBearer"}"""),
+                Json.parseToJsonElement(checkNotNull(rotate.body)),
+            )
             val revoke = requests.single { it.path == Revoke }
-            assertEquals(DeviceBearer, revoke.bearerToken)
+            assertEquals(RotatedBearer, revoke.bearerToken)
             assertEquals(origin, revoke.origin)
             assertEquals(
                 Json.parseToJsonElement("""{"token_id":"test-slot"}"""),
@@ -198,17 +221,16 @@ class HestiaDevicePairingNavigationTest {
 
         awaitText("Pair again")
         compose.onNodeWithText("Pair again").performClick()
-        awaitText("Unpair device")
-        compose.runOnIdle { assertTrue(viewModel.receiptSubmission.value == null) }
-        compose.onNodeWithText("Unpair device").performClick()
-        confirmation("Unpair device").performClick()
-        awaitPairButton()
-        compose.runOnIdle { rejectDevice = false }
-        pairOnScreen()
+        awaitPairAgainButton()
+        compose.runOnIdle {
+            assertTrue(viewModel.receiptSubmission.value == null)
+            rejectDevice = false
+        }
+        compose.onNode(hasText("Pair again") and hasClickAction()).performClick()
         awaitAction("Add receipt")
         compose.runOnIdle {
             assertEquals(2, requests.count { it.path == Exchange })
-            assertEquals(1, requests.count { it.path == Revoke })
+            assertEquals(0, requests.count { it.path == Revoke })
         }
     }
 
@@ -379,11 +401,14 @@ class HestiaDevicePairingNavigationTest {
                 {"user":"$Actor","own_budget":null,"delegated_receipts":
                    {"can_use":true,"permissions":$grants}}
             """.trimIndent())
-            Exchange -> HestiaResponse(200, """
-                {"token":"$DeviceBearer","token_id":"test-slot","scope":"receipts","actor":"$Actor","owner":"fixture-owner",
-                   "owner_key":"${"a".repeat(43)}","issued_permissions":$grants,
-                   "expires_at":"2099-01-02T00:00:00Z"}
-            """.trimIndent())
+            Exchange -> {
+                val bearer = if (request.body?.contains("prior_token") == true) RotatedBearer else DeviceBearer
+                HestiaResponse(200, """
+                    {"token":"$bearer","token_id":"test-slot","scope":"receipts","actor":"$Actor","owner":"fixture-owner",
+                       "owner_key":"${"a".repeat(43)}","issued_permissions":$grants,
+                       "expires_at":"2099-01-02T00:00:00Z"}
+                """.trimIndent())
+            }
             Revoke, "/api/logout" -> HestiaResponse(200, """{"ok":true}""")
             ParseReceipt -> if (rejectDevice) HestiaResponse(401, """{"ok":false,"error":"device_token_revoked"}""") else HestiaResponse(200, """
                 {"receipt_id":"$ReceiptId","version":1,"draft":{"receipt_id":"$ReceiptId","version":1,
@@ -432,6 +457,12 @@ class HestiaDevicePairingNavigationTest {
         }
     }
 
+    private fun awaitPairAgainButton() {
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(hasText("Pair again") and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     private fun awaitAction(label: String) {
         compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty() }
     }
@@ -444,6 +475,7 @@ class HestiaDevicePairingNavigationTest {
         const val Actor = "fixture-delegate"
         const val InstallationBearer = "fixture-installation-token"
         val DeviceBearer = "hdt1.${"A".repeat(43)}"
+        val RotatedBearer = "hdt1.${"B".repeat(43)}"
         const val ReceiptId = "1a2b3c4d-1234-4567-89ab-cdef12345678"
         const val ListReceipts = "/api/budget/receipts/list"
         const val DetailReceipt = "/api/budget/receipts/detail"
