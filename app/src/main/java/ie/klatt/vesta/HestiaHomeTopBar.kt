@@ -2,32 +2,22 @@ package ie.klatt.vesta
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 
 internal enum class HomeAction(@StringRes val label: Int, @DrawableRes val icon: Int) {
@@ -72,69 +62,30 @@ internal fun homeToolbarItems(
     add(HomeToolbarItem(HomeAction.Settings, onSettings))
 }
 
-private val ActionSize = 48.dp
-// Material3 TopAppBar chrome without a navigation icon: a 12dp title inset plus three 4dp paddings.
-// Each is rounded to pixels separately, exactly as the layout does, so fractional densities can't overfill.
-private val TitleInset = 12.dp
-private val BarPadding = 4.dp
-private const val BarPaddingCount = 3
-
-internal fun Density.homeBarChromePx(): Int = TitleInset.roundToPx() + BarPaddingCount * BarPadding.roundToPx()
-
-// Largest prefix of actions that fits; one slot is given to the overflow button only when something overflows.
-internal fun inlineActionCount(availablePx: Int, actionPx: Int, total: Int): Int {
-    val slots = if (actionPx <= 0) 0 else (availablePx / actionPx).coerceAtLeast(0)
-    return if (total <= slots) total else (slots - 1).coerceAtLeast(0)
-}
-
 @Composable
-internal fun HestiaHomeTopBar(items: List<HomeToolbarItem>, modifier: Modifier = Modifier) {
-    val title = stringResource(R.string.hestia_rooms)
-    val titleStyle = MaterialTheme.typography.titleLarge
-    val measurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    val layoutDirection = LocalLayoutDirection.current
-    val insets = TopAppBarDefaults.windowInsets.asPaddingValues()
-    val titlePx = remember(title, titleStyle, density, layoutDirection) {
-        measurer.measure(title, titleStyle, maxLines = 1, softWrap = false).size.width
-    }
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val inline = with(density) {
-            val insetsPx = insets.calculateStartPadding(layoutDirection).roundToPx() +
-                insets.calculateEndPadding(layoutDirection).roundToPx()
-            val available = constraints.maxWidth - insetsPx - homeBarChromePx() - titlePx
-            inlineActionCount(available, ActionSize.roundToPx(), items.size)
-        }
-        TopAppBar(
-            title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            actions = {
-                items.take(inline).forEach { item ->
-                    IconButton(onClick = item.onClick) {
+internal fun HestiaHomeTopBar(
+    items: List<HomeToolbarItem>,
+    scrollBehavior: TopAppBarScrollBehavior? = null,
+) {
+    val colors = MaterialTheme.colorScheme
+    // Like the iOS navigation bar, give the expanded title its own line below the actions.
+    LargeTopAppBar(
+        title = { Text(stringResource(R.string.hestia_rooms), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = colors.background,
+            scrolledContainerColor = colors.surface,
+            actionIconContentColor = colors.primary,
+        ),
+        scrollBehavior = scrollBehavior,
+        actions = {
+            // If a window is narrower than the touch targets, the same row stays reachable by scrolling.
+            Row(Modifier.horizontalScroll(rememberScrollState())) {
+                items.forEach { item ->
+                    IconButton(onClick = item.onClick, modifier = Modifier.size(48.dp)) {
                         Icon(painterResource(item.action.icon), stringResource(item.action.label))
                     }
                 }
-                if (items.size > inline) HomeOverflowMenu(items.drop(inline))
-            },
-        )
-    }
-}
-
-@Composable
-private fun HomeOverflowMenu(items: List<HomeToolbarItem>) {
-    var expanded by remember { mutableStateOf(false) }
-    IconButton(onClick = { expanded = true }) {
-        Icon(painterResource(R.drawable.ic_home_more), stringResource(R.string.hestia_home_more_actions))
-    }
-    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-        items.forEach { item ->
-            DropdownMenuItem(
-                text = { Text(stringResource(item.action.label)) },
-                leadingIcon = { Icon(painterResource(item.action.icon), contentDescription = null) },
-                onClick = {
-                    expanded = false
-                    item.onClick()
-                },
-            )
-        }
-    }
+            }
+        },
+    )
 }

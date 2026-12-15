@@ -42,6 +42,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -53,6 +54,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -243,16 +245,13 @@ internal fun HestiaConnectionScreen(
             },
             devicePairing = viewModel.devicePairing,
             onOpenPairing = viewModel::openDevicePairingScreen,
-            alarm = viewModel.alarmPresence,
-            alarmPush = viewModel.alarmPush,
-        )
-        return
-    }
+              val homeBarScroll = if (home != null) TopAppBarDefaults.exitUntilCollapsedScrollBehavior() else null
     Scaffold(
+        modifier = if (homeBarScroll != null) Modifier.nestedScroll(homeBarScroll.nestedScrollConnection) else Modifier,
         topBar = {
             if (home != null) {
                 HestiaHomeTopBar(
-                    homeToolbarItems(
+                    items = homeToolbarItems(
                         canReviewReceipts = pairing?.canReviewReceipts == true,
                         canReadBudget = pairing?.canReadNativeBudget == true,
                         canAddReceipt = pairing?.canSubmitReceipt == true && onAddReceipt != null,
@@ -269,6 +268,13 @@ internal fun HestiaConnectionScreen(
                         onSettings = {
                             viewModel.openDevicePairing()
                             showSettings = true
+                        },
+                    ),
+                    scrollBehavior = homeBarScroll,
+                )
+            }
+        },
+owSettings = true
                         },
                     ),
                 )
