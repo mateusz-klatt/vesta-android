@@ -50,12 +50,9 @@ internal class ReceiptPhotoDecoder(private val resolver: ContentResolver, privat
     fun decode(strip: ReceiptOCRStrip?, resampling: Boolean): Bitmap {
         val bitmap = if (strip == null) {
             decodeWhole { actual ->
-                val downsampled = receiptDownsampleSize(actual.width, actual.height)
-                when {
-                    downsampled != null -> ReceiptImageSize(downsampled.first, downsampled.second)
-                    ReceiptOCRStrip.shouldTile(actual.width, actual.height) -> actual.scaled(0.5)
-                    else -> actual
-                }
+                receiptDownsampleSize(actual.width, actual.height)?.let { (width, height) ->
+                    ReceiptImageSize(width, height)
+                } ?: actual
             }
         } else {
             val decoder = checkNotNull(region)
