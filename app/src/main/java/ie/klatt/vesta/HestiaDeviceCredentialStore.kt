@@ -407,7 +407,7 @@ internal open class HestiaDeviceCredentialStore(
         true
     }
 
-    /** Reserves a possible refusal, reusing any provisional byte left by an interrupted attempt. */
+    /** Reserves a possible refusal. A provisional byte still counts if the prior attempt could not settle it. */
     suspend fun reserveRevocationAttempt(
         credential: HestiaDeviceCredential,
         limit: Int,
@@ -416,16 +416,12 @@ internal open class HestiaDeviceCredentialStore(
             val count = revocationFile(credential, RefusalSuffix)
             Files.createDirectories(pendingRevocations.toPath())
             RandomAccessFile(count, "rw").use { file ->
-                var refusals = file.length()
-                if (refusals > 0) {
-                    file.seek(refusals - 1)
-                    if (file.read() == ProvisionalRefusal) refusals--
-                }
-                if (refusals >= limit) return@storageOperation HestiaDeviceRevocationReservation.Exhausted
-                file.seek(refusals)
+                val usedAttempts = file.length()
+                if (usedAttempts >= limit) return@storageOperation HestiaDeviceRevocationReservation.Exhausted
+                file.seek(usedAttempts)
                 file.write(ProvisionalRefusal)
                 file.fd.sync()
-                HestiaDeviceRevocationReservation.Reserved(refusals.toInt() + 1)
+                HestiaDeviceRevocationReservation.Reserved(usedAttempts.toInt() + 1)
             }
         }
 

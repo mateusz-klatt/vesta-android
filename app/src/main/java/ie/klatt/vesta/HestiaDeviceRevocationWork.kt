@@ -79,9 +79,10 @@ class HestiaDeviceRevocationWorker(context: Context, params: WorkerParameters) :
 }
 
 /**
- * A revoke hestia has refused [MaxRefusals] times stays on disk until the next foreground resets its budget.
+ * A revoke with [MaxRefusals] spent reservations stays on disk until the next foreground resets its budget.
  * If the counter is unavailable, defer the request until WorkManager retries.
- * Transient failures and incomplete local cleanup retry even if the reservation cannot be refunded.
+ * Transient failures and incomplete local cleanup leave the drain unsettled. If a refund fails, its
+ * reservation still counts against the automatic retry budget.
  *
  * @return false when the worker should try again.
  */

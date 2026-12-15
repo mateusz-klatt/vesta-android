@@ -682,16 +682,75 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
-    fun anUnrefundableEighthAttemptIsRetriedAfterATransientResponse() = runTest {
-        assertEighthAttemptIsRetried(backgroundScope, HestiaResponse(503))
+    fun aFailedEighthConfirmationDoesNotPermitAnotherAutomaticRequest() = runTest {
+        lateinit var counter: Path
+        var refusals = 0
+        val fixture = Fixture(backgroundScope, revoke = {
+            if (++refusals == 8) hideRefusalCounter(counter)
+            HestiaResponse(404)
+        })
+        assertTrue(fixture.store.queueRevocation(credential(Session)))
+        val queued = fixture.pendingFiles().single()
+        counter = queued.resolveSibling(queued.nameWithoutExtension + ".refused").toPath()
+
+        repeat(8) { assertFalse(fixture.drainRevocations()) }
+        assertEquals(8, fixture.posts.size)
+        assertFalse(fixture.drainRevocations(fixture.reopenStore()))
+        restoreRefusalCounter(counter)
+
+        assertTrue(fixture.drainRevocations(fixture.reopenStore()))
+        assertEquals(8, fixture.posts.size)
+        assertEquals(listOf(OneDevice), fixture.store.readRevocations().credentials.map { it.token })
+
+        fixture.retryRevocationsOnForeground(backgroundScope)
+        assertFalse(fixture.drainRevocations(fixture.reopenStore()))
+        assertEquals(9, fixture.posts.size)
     }
 
     @Test
-    fun anUnrefundableEighthAttemptIsRetriedAfterIncompleteLocalCleanup() = runTest {
-        assertEighthAttemptIsRetried(backgroundScope, Revoked, blockCleanup = true)
+    fun repeatedConfirmationFailuresConsumeTheAutomaticRequestBudget() = runTest {
+        lateinit var counter: Path
+        val fixture = Fixture(backgroundScope, revoke = {
+            hideRefusalCounter(counter)
+            HestiaResponse(404)
+        })
+        assertTrue(fixture.store.queueRevocation(credential(Session)))
+        val queued = fixture.pendingFiles().single()
+        counter = queued.resolveSibling(queued.nameWithoutExtension + ".refused").toPath()
+
+        repeat(8) {
+            assertFalse(fixture.drainRevocations(fixture.reopenStore()))
+            restoreRefusalCounter(counter)
+        }
+        repeat(4) {
+            val settled = fixture.drainRevocations(fixture.reopenStore())
+            if (Files.isDirectory(counter)) restoreRefusalCounter(counter)
+            assertEquals(8, fixture.posts.size)
+            assertTrue(settled)
+        }
     }
 
-    private suspend fun assertEighthAttemptIsRetried(
+    private fun hideRefusalCounter(counter: Path) {
+        Files.move(counter, counter.resolveSibling("saved-counter"))
+        Files.createDirectory(counter)
+    }
+
+    private fun restoreRefusalCounter(counter: Path) {
+        Files.delete(counter)
+        Files.move(counter.resolveSibling("saved-counter"), counter)
+    }
+
+    @Test
+    fun aFailedEighthRefundAfterATransientResponseLeavesTheDrainUnsettled() = runTest {
+        assertFailedEighthRefundUsesLastAttempt(backgroundScope, HestiaResponse(503))
+    }
+
+    @Test
+    fun aFailedEighthRefundAfterIncompleteLocalCleanupLeavesTheDrainUnsettled() = runTest {
+        assertFailedEighthRefundUsesLastAttempt(backgroundScope, Revoked, blockCleanup = true)
+    }
+
+    private suspend fun assertFailedEighthRefundUsesLastAttempt(
         scope: CoroutineScope,
         eighthReply: HestiaResponse,
         blockCleanup: Boolean = false,
@@ -703,8 +762,7 @@ class HestiaDevicePairingControllerTest {
             when (++requests) {
                 in 1..7 -> HestiaResponse(404)
                 8 -> {
-                    Files.move(counter, counter.resolveSibling("saved-counter"))
-                    Files.createDirectory(counter)
+                    hideRefusalCounter(counter)
                     if (blockCleanup) keys.locked = true
                     eighthReply
                 }
@@ -723,13 +781,24 @@ class HestiaDevicePairingControllerTest {
         assertEquals(8, fixture.posts.size)
         assertEquals(8L, Files.size(counter.resolveSibling("saved-counter")))
 
-        Files.delete(counter)
-        Files.move(counter.resolveSibling("saved-counter"), counter)
+        restoreRefusalCounter(counter)
         keys.locked = false
         assertEquals(listOf(OneDevice, OneDevice), fixture.store.readRevocations().credentials.map { it.token })
         assertTrue(fixture.drainRevocations(fixture.reopenStore()))
+        assertEquals(8, fixture.posts.size)
+
+        fixture.retryRevocationsOnForeground(scope)
+        assertTrue(fixture.drainRevocations(fixture.reopenStore()))
         assertEquals(9, fixture.posts.size)
         assertTrue(fixture.store.readRevocations().credentials.isEmpty())
+    }
+
+    private suspend fun Fixture.retryRevocationsOnForeground(scope: CoroutineScope) {
+        val scheduled = CompletableDeferred<Unit>()
+        HestiaDevicePairingController(
+            scope, store, attempts, scheduleRevocations = { scheduled.complete(Unit) },
+        ).retryPendingRevokes()
+        scheduled.await()
     }
 
     @Test
