@@ -113,6 +113,24 @@ class AlarmPushCoordinatorTest {
     }
 
     @Test
+    fun confirmedAccessLossUnregistersWithTheSessionEvenWhenTheServerRefuses() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.push.signIn(session, allowed = true, known = true)
+        fixture.push.setEnabled(true)
+        runCurrent()
+
+        fixture.registrar.heldDelete = CompletableDeferred(AlarmPushResult.Rejected)
+        fixture.push.onAccess(session, allowed = false, known = true)
+        assertFalse(fixture.store.enabled)
+        assertFalse(fixture.ui.visible)
+        runCurrent()
+
+        assertEquals(listOf("POST fcm-1 fixture-session", "DELETE fixture-session"), fixture.registrar.calls)
+        assertEquals(1, fixture.messaging.deletes)
+        assertFalse(fixture.store.invalidationPending)
+    }
+
+    @Test
     fun turningOnRegistersTheTokenAndANewTokenIsPostedAgain() = runTest {
         val fixture = Fixture(backgroundScope)
         fixture.push.signIn(session, allowed = true, known = true)

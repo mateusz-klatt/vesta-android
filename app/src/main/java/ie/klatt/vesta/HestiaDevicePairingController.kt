@@ -60,7 +60,7 @@ internal data class HestiaDevicePairingState(
     /** Server confirmed contract 0.103.0 or later via `/api/auth/features`. */
     val supportsAlarm0103: Boolean = false,
     val canReadEvents: Boolean = false,
-    /** [canViewAlarm] comes from a resolved capability check, which a recheck keeps until it resolves. */
+    /** A check resolved the alarm grant or withdrew a previously checked grant. */
     val alarmKnown: Boolean = false,
     /** A refusal could not be verified and the open alarm screen can only ask to check again. */
     val alarmRecheckRequired: Boolean = false,
@@ -542,7 +542,7 @@ internal class HestiaDevicePairingController(
                 mutableState.value = HestiaDevicePairingState(
                     requiresUpdate = legacy,
                     denial = denial,
-                    alarmKnown = keepAlarmKnown && (retryAlarm || !keepAlarm),
+                    alarmKnown = keepAlarmKnown || legacy || denial != null,
                     alarmRecheckRequired = retryAlarm,
                 )
                 onUnavailable?.invoke()

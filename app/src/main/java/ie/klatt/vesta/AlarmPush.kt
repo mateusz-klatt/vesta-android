@@ -138,15 +138,15 @@ internal class AlarmPushCoordinator(
     }
 
     /**
-     * Whether [session]'s capabilities grant the alarm. [known] is a resolved check, so a missing grant stops push
-     * locally (hestia would refuse the delete without it).
+     * Whether [session]'s capabilities grant the alarm. A check that withdraws the grant ends push and uses
+     * the current session to try deleting the registration.
      */
     fun onAccess(session: HestiaSession?, allowed: Boolean, known: Boolean) {
         if (session == null || session !== this.session) return
         // On a cold start the grant resolves after the session.
         val granted = allowed && !this.allowed
         this.allowed = allowed
-        if (known && !allowed && store.enabled) stop(null)
+        if (known && !allowed && (store.enabled || mayBeRegistered || upload != null)) stop(session)
         publish()
         if (granted) refresh()
     }

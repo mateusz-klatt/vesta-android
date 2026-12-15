@@ -326,6 +326,29 @@ class HestiaAlarmNavigationTest {
     }
 
     @Test
+    fun aLegacyFeaturesRecheckTurnsOffMemberPushAndUsesTheCurrentSessionToUnregister() {
+        ackAllSupported = true
+        role = "viewer"
+        permissions = """["alarm.view","alarm.control"]"""
+        showHome()
+        enableAlarmNotifications()
+
+        featuresStatus = 404
+        compose.runOnIdle { checkNotNull(viewModel.devicePairing).refresh() }
+        awaitRequest { !isChecking() }
+        compose.runOnIdle {
+            assertFalse(pushStore.enabled)
+            assertFalse(push.ui.value.visible)
+        }
+        awaitRequest { fcmDeletes == 1 }
+        compose.runOnIdle {
+            val unregister = requests.single { it.path == HestiaAlarmPushTokenPath && it.method == "DELETE" }
+            assertEquals(Session, unregister.bearerToken)
+            assertNull(pushStore.registeredFingerprint)
+        }
+    }
+
+    @Test
     fun aNotificationTapOpensTheAlarmScreenOnceAccessResolves() {
         showHome(beforeSignIn = { viewModel.openAlarmFromNotification() })
         awaitText("The alarm is not armed")
@@ -359,7 +382,7 @@ class HestiaAlarmNavigationTest {
     }
 
     @Test
-    fun losingAlarmViewWithoutAPairedDeviceStopsPushLocally() {
+    fun losingAlarmViewWithoutAPairedDeviceUnregistersAndStopsPush() {
         ownBudget = """{"can_view":false,"can_use_receipts":false,"permissions":[]}"""
         showHome()
         awaitAction("Settings")
@@ -373,8 +396,10 @@ class HestiaAlarmNavigationTest {
         awaitRequest { fcmDeletes == 1 }
         compose.waitForIdle()
 
-        // Hestia would refuse the delete, so only the FCM token goes; the toggle is hidden.
-        compose.runOnIdle { assertEquals(1, requests.count { it.path == HestiaAlarmPushTokenPath }) }
+        compose.runOnIdle {
+            val unregister = requests.single { it.path == HestiaAlarmPushTokenPath && it.method == "DELETE" }
+            assertEquals(Session, unregister.bearerToken)
+        }
         compose.onNodeWithText("Alarm notifications").assertDoesNotExist()
     }
 
@@ -774,6 +799,7 @@ class HestiaAlarmNavigationTest {
         role = "viewer"
         permissions = """["alarm.view","alarm.control"]"""
         showHome()
+        enableAlarmNotifications()
         openAlarmScreen()
 
         alarmModeCode = 403
@@ -798,6 +824,8 @@ class HestiaAlarmNavigationTest {
             viewModel.alarm.confirmAcknowledgeAll()
             assertEquals(before, requests.size)
         }
+        awaitRequest { fcmDeletes == 1 }
+        compose.runOnIdle { assertFalse(pushStore.enabled) }
         compose.onNodeWithText("Door opened").assertDoesNotExist()
         compose.onNodeWithText(NoPermission).assertIsDisplayed()
 
