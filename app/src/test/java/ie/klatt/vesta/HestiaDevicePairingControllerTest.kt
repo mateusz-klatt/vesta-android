@@ -604,16 +604,8 @@ class HestiaDevicePairingControllerTest {
     @Test
     fun aDifferentAccountQueuesThePreviousPresenceTokenIfTheRecordIsCorrupt() = runTest {
         val fixture = Fixture(backgroundScope, capabilitiesReply = { presenceCapabilities(true) })
-        assertTrue(fixture.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
-        fixture.controller.bind(Session)
-        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired }
-
-        assertTrue(fixture.controller.bind(null))
-        fixture.credentialFile().writeBytes(ByteArray(10))
-        val next = HestiaSession(OtherOrigin, "synthetic-next", "installer-next")
-        fixture.capabilitiesReply = { capabilities(receipts = true, permissions = listOf(ReceiptAdd), user = next.user) }
         fixture.failSchedule = true
-        assertTrue(fixture.controller.bind(next))
+        fixture.switchAccountWithCorruptInstalledCredential()
         assertEquals(HestiaDevicePairingProblem.Storage, fixture.await { !it.isChecking }.problem)
 
         val reopened = fixture.reopenStore()
@@ -633,6 +625,67 @@ class HestiaDevicePairingControllerTest {
         assertEquals(OneDevice, fixture.posts.single().bearerToken)
         assertEquals(Origin, fixture.posts.single().origin)
         assertTrue(reopened.readRevocations().credentials.isEmpty())
+    }
+
+    @Test
+    fun aCorruptCredentialIsDiscardedOnRefreshAfterSchedulingSucceeded() = runTest {
+        val fixture = Fixture(backgroundScope, capabilitiesReply = { presenceCapabilities(true) })
+        val installed = fixture.credentialFile().toPath()
+        val saved = installed.resolveSibling("saved-installed")
+        fixture.onSchedule = {
+            Files.move(installed, saved)
+            Files.createDirectory(installed)
+        }
+        fixture.switchAccountWithCorruptInstalledCredential()
+        assertEquals(HestiaDevicePairingProblem.Storage, fixture.await { !it.isChecking }.problem)
+        assertEquals(1, fixture.scheduledRevocations)
+        assertEquals(listOf(OneDevice), fixture.store.readRevocations().credentials.map { it.token })
+
+        Files.delete(installed)
+        Files.move(saved, installed)
+        fixture.onSchedule = {}
+        fixture.controller.refresh()
+        assertTrue(fixture.await { !it.isChecking }.canPair)
+        assertEquals(HestiaDeviceCredentialRead.Missing, fixture.store.readInstalled())
+        assertTrue(fixture.drainRevocations())
+        assertEquals(OneDevice, fixture.posts.single().bearerToken)
+    }
+
+    @Test
+    fun aQueuedRevokeLetsEitherTheWorkerOrTheControllerDiscardCorruptionAfterRestart() = runTest {
+        for (workerFirst in listOf(false, true)) {
+            val fixture = Fixture(backgroundScope, capabilitiesReply = { presenceCapabilities(true) })
+            fixture.failSchedule = true
+            val next = fixture.switchAccountWithCorruptInstalledCredential()
+            assertEquals(HestiaDevicePairingProblem.Storage, fixture.await { !it.isChecking }.problem)
+
+            val reopened = fixture.reopenStore()
+            assertEquals(HestiaDeviceCredentialRead.Corrupt, reopened.readInstalled())
+            assertEquals(listOf(OneDevice), reopened.readRevocations().credentials.map { it.token })
+            fixture.failSchedule = false
+            if (workerFirst) assertTrue(fixture.drainRevocations(reopened))
+
+            val controller = fixture.newController(backgroundScope, vault = reopened)
+            assertTrue(controller.bind(next))
+            assertTrue(controller.state.first { !it.isChecking }.canPair)
+            assertEquals(HestiaDeviceCredentialRead.Missing, reopened.readInstalled())
+            assertTrue(fixture.drainRevocations(reopened))
+            assertEquals(OneDevice, fixture.posts.single().bearerToken)
+            assertTrue(reopened.readRevocations().credentials.isEmpty())
+        }
+    }
+
+    private suspend fun Fixture.switchAccountWithCorruptInstalledCredential(): HestiaSession {
+        assertTrue(store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
+        controller.bind(Session)
+        await { it.ui?.status == HestiaDevicePairingStatus.Paired }
+
+        assertTrue(controller.bind(null))
+        credentialFile().writeBytes(ByteArray(10))
+        val next = HestiaSession(OtherOrigin, "synthetic-next", "installer-next")
+        capabilitiesReply = { capabilities(receipts = true, permissions = listOf(ReceiptAdd), user = next.user) }
+        assertTrue(controller.bind(next))
+        return next
     }
 
     @Test
@@ -2343,6 +2396,7 @@ class HestiaDevicePairingControllerTest {
         })
         var scheduledRevocations = 0
         var failSchedule = false
+        var onSchedule: () -> Unit = {}
 
         fun reopenStore() = HestiaDeviceCredentialStore(storage, keys)
 
@@ -2361,12 +2415,14 @@ class HestiaDevicePairingControllerTest {
         fun newController(
             scope: CoroutineScope,
             attemptStore: HestiaDevicePairingAttemptStore = FileHestiaDevicePairingAttemptStore(storage),
+            vault: HestiaDeviceCredentialStore = store,
         ) = HestiaDevicePairingController(
-            scope, store, attemptStore, api,
+            scope, vault, attemptStore, api,
             presenceIntent = { intentSource() },
             presenceReady = { readySource() },
             scheduleRevocations = {
                 if (failSchedule) error("Synthetic enqueue failure")
+                onSchedule()
                 scheduledRevocations++
             },
         )

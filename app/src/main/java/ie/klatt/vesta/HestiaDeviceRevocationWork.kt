@@ -90,7 +90,7 @@ internal suspend fun drainHestiaDeviceRevocations(
     store: HestiaDeviceCredentialStore,
     api: HestiaDeviceExchangeApi,
 ): Boolean = hestiaDeviceRevocationLock.withLock {
-    val pending = store.readRevocations()
+    val pending = store.readRevocations(recoverCorruptInstalled = true)
     var settled = pending.complete
     for (credential in pending.credentials.distinctBy { it.origin to it.token }) {
         currentCoroutineContext().ensureActive()

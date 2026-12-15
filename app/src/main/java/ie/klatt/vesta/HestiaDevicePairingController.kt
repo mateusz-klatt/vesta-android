@@ -215,7 +215,7 @@ internal class HestiaDevicePairingController(
             // The record holds no readable bearer, so the one in memory is revoked. Removing it lets sign-out finish.
             HestiaDeviceCredentialRead.Corrupt -> {
                 val held = departing?.takeIf { it.needsPresenceRevocation }
-                if (held != null && !queueDurableRevoke(held)) return false
+                if (held != null && !queueDurableRevoke(held, discardCorruptInstalled = true)) return false
                 return store.discardCorrupt() && (held != null || resumeRevocations())
             }
             HestiaDeviceCredentialRead.Unavailable -> return false
@@ -238,8 +238,11 @@ internal class HestiaDevicePairingController(
     private val HestiaDeviceCredential.needsPresenceRevocation: Boolean
         get() = !expired && HestiaPresenceReportPermission in issuedPermissions
 
-    private suspend fun queueDurableRevoke(credential: HestiaDeviceCredential): Boolean = try {
-        if (store.queueRevocation(credential)) {
+    private suspend fun queueDurableRevoke(
+        credential: HestiaDeviceCredential,
+        discardCorruptInstalled: Boolean = false,
+    ): Boolean = try {
+        if (store.queueRevocation(credential, discardCorruptInstalled)) {
             scheduleRevocations()
             pendingRevokes.remove(credential.token)
             if (departing?.origin == credential.origin && departing?.token == credential.token) departing = null
@@ -260,10 +263,14 @@ internal class HestiaDevicePairingController(
      * retired on disk before anything is sent: its owner may sign in again before the revoke goes through, and
      * must then pair afresh rather than use a token that a later retry would take away.
      */
-    private suspend fun revokeForeignPresence(current: Binding, stored: HestiaDeviceCredential?): Boolean {
+    private suspend fun revokeForeignPresence(
+        current: Binding,
+        stored: HestiaDeviceCredential?,
+        discardCorruptInstalled: Boolean = false,
+    ): Boolean {
         if (stored == null || !stored.needsPresenceRevocation) return false
         if (stored.origin == current.session.origin && stored.actor == current.session.user) return false
-        return queueDurableRevoke(stored)
+        return queueDurableRevoke(stored, discardCorruptInstalled)
     }
 
     /** On foreground, retries revocations left on disk or refused earlier. */
@@ -852,7 +859,12 @@ internal class HestiaDevicePairingController(
                 store.availability().problem().also { missing = it == null }
             }
             HestiaDeviceCredentialRead.Corrupt -> {
-                missing = revokeForeignPresence(current, departing) && store.discardCorrupt()
+                val held = departing
+                missing = if (held == null) {
+                    resumeRevocations() && store.discardCorrupt(requireQueuedRecovery = true)
+                } else {
+                    revokeForeignPresence(current, held, discardCorruptInstalled = true) && store.discardCorrupt()
+                }
                 if (missing) null else HestiaDevicePairingProblem.Storage
             }
             HestiaDeviceCredentialRead.Unavailable -> HestiaDevicePairingProblem.Storage
