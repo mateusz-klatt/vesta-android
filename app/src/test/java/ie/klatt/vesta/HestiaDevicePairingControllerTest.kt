@@ -563,6 +563,25 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
+    fun aVaultReadFailureBeforeASession401DoesNotLoseTheChangeServerFallback() = runTest {
+        val fixture = Fixture(backgroundScope)
+        assertTrue(fixture.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
+        fixture.controller.bind(Session)
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired }
+
+        fixture.keys.locked = true
+        fixture.controller.refresh()
+        fixture.await { it.problem == HestiaDevicePairingProblem.Storage && !it.isChecking }
+        fixture.controller.bind(null)
+        fixture.credentialFile().writeBytes(ByteArray(10))
+        fixture.keys.locked = false
+
+        fixture.controller.beginSignOut()
+        assertTrue(fixture.controller.queueSignOutRevocation())
+        assertEquals(listOf(OneDevice), fixture.store.readRevocations().credentials.map { it.token })
+    }
+
+    @Test
     fun aRefusedRevokeStopsAtEightRequestsButAnUnavailableServerIsRetried() = runTest {
         for (refusal in listOf(404, 302, 403)) {
             val fixture = Fixture(backgroundScope, revoke = { HestiaResponse(refusal) })

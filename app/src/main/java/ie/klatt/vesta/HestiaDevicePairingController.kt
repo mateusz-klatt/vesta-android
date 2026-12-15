@@ -120,7 +120,6 @@ internal class HestiaDevicePairingController(
         // A lost session keeps its bearer in hand: a server change may have to revoke it after its record corrupts.
         binding?.ownedCredential?.let { departing = it }
         binding = session?.let { Binding(it, ++generation) }
-        if (session != null) departing = null
         mutableState.value = HestiaDevicePairingState()
         // Losing the session (a 401, or expiry) is not a sign-out: the device token stays valid on its own,
         // and with it the away-alarm intent, home and reports. Only [beginSignOut] clears them.
@@ -243,6 +242,7 @@ internal class HestiaDevicePairingController(
         if (store.queueRevocation(credential)) {
             scheduleRevocations()
             pendingRevokes.remove(credential.token)
+            if (departing?.origin == credential.origin && departing?.token == credential.token) departing = null
             true
         } else {
             false
@@ -560,10 +560,7 @@ internal class HestiaDevicePairingController(
             current.needsSignIn = false
             current.grantsStale = false
             current.message = null
-            current.ownedCredential = stored.credential
-            current.credentialMissing = stored.missing
-            current.problem = stored.problem
-            current.attempt = stored.attempt
+            applyInstalled(current, stored)
             publish(current)
             if (binding === current && currentCoroutineContext().isActive) onVerified?.invoke()
         }.also { check -> check.invokeOnCompletion { runQueuedAlarmRecheck(current) } }
@@ -819,6 +816,16 @@ internal class HestiaDevicePairingController(
     private suspend fun restore(current: Binding) {
         val stored = readInstalled(current)
         if (binding !== current) return
+        applyInstalled(current, stored)
+    }
+
+    private fun applyInstalled(current: Binding, stored: InstalledCredential) {
+        // An unreadable record takes the token out of use, but sign-out may still need its last readable bearer.
+        if (stored.credential != null) {
+            departing = null
+        } else if (stored.problem == HestiaDevicePairingProblem.Storage) {
+            current.ownedCredential?.let { departing = it }
+        }
         current.ownedCredential = stored.credential
         current.credentialMissing = stored.missing
         current.problem = stored.problem
