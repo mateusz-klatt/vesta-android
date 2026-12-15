@@ -44,6 +44,17 @@ class ReceiptMlKitTextTest {
     }
 
     @Test
+    fun holdsTextWhenEitherImageDimensionIsNonPositive() {
+        val dimensions = listOf(-200 to 400, 200 to -400, 0 to 400, 200 to 0)
+        for ((width, height) in dimensions) {
+            val fragment = receiptTextFragment("SKLEP", Rect(), null, width, height)
+            assertTrue("Unexpected finite box for $width × $height", !fragment.hasFiniteBox)
+            assertTrue(fragment.box.x.isNaN())
+            assertTrue(fragment.box.y.isNaN())
+        }
+    }
+
+    @Test
     fun holdsTextWithoutPositionAndRequestsReview() {
         val positioned = receiptTextFragment("SKLEP", Rect(10, 20, 90, 50), null, 200, 400)
         val unpositioned = receiptTextFragment("SUMA", null, null, 200, 400)

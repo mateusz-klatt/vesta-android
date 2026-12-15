@@ -8,16 +8,21 @@ internal fun Text.orderedReceiptText(width: Int, height: Int): ReceiptPageText {
     val fragments = textBlocks.flatMap { block ->
         block.lines.map { line -> receiptTextFragment(line.text, line.boundingBox, line.cornerPoints, width, height) }
     }
-    return ReceiptLineOrdering.ordering(fragments, imageAspectRatio = height.toDouble() / width).toReceiptPageText()
+    val aspectRatio = if (width > 0 && height > 0) height.toDouble() / width else 1.0
+    return ReceiptLineOrdering.ordering(fragments, imageAspectRatio = aspectRatio).toReceiptPageText()
 }
 
 internal fun receiptTextFragment(
     text: String, bounds: Rect?, corners: Array<Point>?, imageWidth: Int, imageHeight: Int,
 ): TextFragment {
-    val box = bounds ?: corners?.takeIf { it.size == 4 }?.let { points ->
-        Rect(points.minOf { it.x }, points.minOf { it.y }, points.maxOf { it.x }, points.maxOf { it.y })
+    val box = if (imageWidth <= 0 || imageHeight <= 0) {
+        null
+    } else {
+        bounds ?: corners?.takeIf { it.size == 4 }?.let { points ->
+            Rect(points.minOf { it.x }, points.minOf { it.y }, points.maxOf { it.x }, points.maxOf { it.y })
+        }
     }
-    // A missing box goes through the ordering's held-fragment path.
+    // Missing geometry and invalid image dimensions go through the held-fragment path.
     if (box == null) return TextFragment(text, ReceiptTextBox(Double.NaN, Double.NaN, 0.0, 0.0))
 
     val width = imageWidth.toDouble()
