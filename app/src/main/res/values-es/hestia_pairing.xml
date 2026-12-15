@@ -6,6 +6,6 @@
     <string name="hestia_pairing_pair_again">Volver a enlazar</string>
     <string name="hestia_pairing_cancel">Cancelar</string>
     <string name="hestia_pairing_pair_device">Enlazar dispositivo</string>
-    <string name="hestia_pairing_unpair_device">Desenlazar dispositivo</string>
+    <string name="hestia_pairing_unpair_device">Desenlazar teléfono</string>
     <string name="hestia_pairing_unpair_consequence">Este dispositivo perderá el acceso a los tickets.</string>
 </resources>

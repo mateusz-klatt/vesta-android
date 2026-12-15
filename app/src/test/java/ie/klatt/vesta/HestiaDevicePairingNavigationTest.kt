@@ -68,9 +68,9 @@ class HestiaDevicePairingNavigationTest {
         val credential = runBlocking { storage.read(origin, Actor) } as HestiaDeviceCredentialRead.Found
         assertEquals(DeviceBearer, credential.credential.token)
 
-        compose.onNodeWithText("Unpair device").performScrollTo().performClick()
+        compose.onNodeWithText("Unpair phone").performScrollTo().performClick()
         compose.runOnIdle { assertFalse(requests.any { it.path == Revoke }) }
-        confirmation("Unpair device").performClick()
+        confirmation("Unpair phone").performClick()
         awaitText("Not paired")
         assertEquals(HestiaDeviceCredentialRead.Missing, runBlocking { storage.read(origin, Actor) })
 

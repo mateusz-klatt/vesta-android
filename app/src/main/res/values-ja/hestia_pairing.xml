@@ -6,6 +6,6 @@
     <string name="hestia_pairing_pair_again">再ペアリング</string>
     <string name="hestia_pairing_cancel">キャンセル</string>
     <string name="hestia_pairing_pair_device">デバイスをペアリング</string>
-    <string name="hestia_pairing_unpair_device">デバイスのペアリングを解除</string>
+    <string name="hestia_pairing_unpair_device">電話のペアリングを解除</string>
     <string name="hestia_pairing_unpair_consequence">このデバイスからレシートにアクセスできなくなります。</string>
 </resources>

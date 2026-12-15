@@ -6,6 +6,6 @@
     <string name="hestia_pairing_pair_again">Opnieuw koppelen</string>
     <string name="hestia_pairing_cancel">Annuleer</string>
     <string name="hestia_pairing_pair_device">Apparaat koppelen</string>
-    <string name="hestia_pairing_unpair_device">Apparaat ontkoppelen</string>
+    <string name="hestia_pairing_unpair_device">Telefoon ontkoppelen</string>
     <string name="hestia_pairing_unpair_consequence">Dit apparaat heeft hierna geen toegang meer tot bonnen.</string>
 </resources>

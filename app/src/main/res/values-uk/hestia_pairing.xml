@@ -6,6 +6,6 @@
     <string name="hestia_pairing_pair_again">Створити пару знову</string>
     <string name="hestia_pairing_cancel">Скасувати</string>
     <string name="hestia_pairing_pair_device">Створити пару з пристроєм</string>
-    <string name="hestia_pairing_unpair_device">Розірвати пару з пристроєм</string>
+    <string name="hestia_pairing_unpair_device">Розірвати пару з телефоном</string>
     <string name="hestia_pairing_unpair_consequence">Цей пристрій втратить доступ до чеків.</string>
 </resources>

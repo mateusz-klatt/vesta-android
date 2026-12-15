@@ -6,6 +6,6 @@
     <string name="hestia_pairing_pair_again">Pair again</string>
     <string name="hestia_pairing_cancel">Cancel</string>
     <string name="hestia_pairing_pair_device">Pair device</string>
-    <string name="hestia_pairing_unpair_device">Unpair device</string>
+    <string name="hestia_pairing_unpair_device">Unpair phone</string>
     <string name="hestia_pairing_unpair_consequence">This device will lose access to receipts.</string>
 </resources>

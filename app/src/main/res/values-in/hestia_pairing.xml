@@ -6,6 +6,6 @@
     <string name="hestia_pairing_pair_again">Pasangkan lagi</string>
     <string name="hestia_pairing_cancel">Batal</string>
     <string name="hestia_pairing_pair_device">Pasangkan perangkat</string>
-    <string name="hestia_pairing_unpair_device">Lepas pemasangan perangkat</string>
+    <string name="hestia_pairing_unpair_device">Lepas pemasangan ponsel</string>
     <string name="hestia_pairing_unpair_consequence">Perangkat ini tidak akan lagi dapat mengakses struk.</string>
 </resources>

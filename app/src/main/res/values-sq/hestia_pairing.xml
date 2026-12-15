@@ -6,6 +6,6 @@
     <string name="hestia_pairing_pair_again">Çifto përsëri</string>
     <string name="hestia_pairing_cancel">Anulo</string>
     <string name="hestia_pairing_pair_device">Çifto pajisjen</string>
-    <string name="hestia_pairing_unpair_device">Hiq çiftimin e pajisjes</string>
+    <string name="hestia_pairing_unpair_device">Hiq çiftimin e telefonit</string>
     <string name="hestia_pairing_unpair_consequence">Kjo pajisje nuk do të ketë më qasje te faturat.</string>
 </resources>

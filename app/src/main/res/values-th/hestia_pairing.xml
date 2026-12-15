@@ -6,6 +6,6 @@
     <string name="hestia_pairing_pair_again">จับคู่อีกครั้ง</string>
     <string name="hestia_pairing_cancel">ยกเลิก</string>
     <string name="hestia_pairing_pair_device">จับคู่อุปกรณ์</string>
-    <string name="hestia_pairing_unpair_device">เลิกจับคู่อุปกรณ์</string>
+    <string name="hestia_pairing_unpair_device">เลิกจับคู่โทรศัพท์</string>
     <string name="hestia_pairing_unpair_consequence">อุปกรณ์นี้จะไม่สามารถเข้าถึงใบเสร็จได้อีก</string>
 </resources>
