@@ -30,7 +30,7 @@ internal data class ReceiptScanUi(
     @StringRes val overlapReview: Int? = null,
     /** Staged photos that could not be read. They must be removed or replaced before reading. */
     val unreadablePhotos: Set<Uri> = emptySet(),
-    /** The 1-based upper photo of each seam where repeated lines were removed. */
+    /** The 1-based upper photo of each seam trimmed using text alone. */
     val trimmedSeams: List<Int> = emptyList(),
     @StringRes val additionalOverlapReview: Int? = null,
 ) {

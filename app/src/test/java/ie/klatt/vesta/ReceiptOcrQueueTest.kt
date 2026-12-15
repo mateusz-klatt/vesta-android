@@ -4,6 +4,7 @@ import com.google.android.gms.tasks.TaskCompletionSource
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -16,28 +17,28 @@ import org.junit.Test
 
 class ReceiptOcrQueueTest {
     @Test
-    fun anOrderingErrorFailsTheReadAndReleasesTheQueue() = runTest {
+    fun aFragmentExtractionErrorFailsTheReadAndReleasesTheQueue() = runTest {
         val queue = ReceiptOcrQueue()
         val recognition = TaskCompletionSource<String>()
-        val error = AssertionError("Synthetic ordering failure")
+        val error = AssertionError("Synthetic fragment extraction failure")
         val events = mutableListOf<String>()
-        val text = recognition.task.completeReceiptRead(releaseBitmap = { events += "release bitmap" }) {
-            events += "order text"
+        val fragments: Deferred<List<TextFragment>> = recognition.task.completeReceiptRead(releaseBitmap = { events += "release bitmap" }) {
+            events += "extract fragments"
             throw error
         }
-        val read = async { runCatching { queue.read { text } } }
+        val read = async { runCatching { queue.read { fragments } } }
         runCurrent()
         try {
             recognition.setResult("OCR text")
-            assertTrue(text.isCompleted)
+            assertTrue(fragments.isCompleted)
         } finally {
-            if (!text.isCompleted) text.cancel()
+            if (!fragments.isCompleted) fragments.cancel()
         }
 
         val failure = read.await().exceptionOrNull()
         assertTrue(failure is AssertionError)
         assertEquals(error.message, failure?.message)
-        assertEquals(listOf("release bitmap", "order text"), events)
+        assertEquals(listOf("release bitmap", "extract fragments"), events)
         val retry = ReceiptPageText("Retry text")
         assertEquals(retry, queue.read { CompletableDeferred(retry) })
     }

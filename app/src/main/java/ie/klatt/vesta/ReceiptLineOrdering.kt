@@ -34,8 +34,6 @@ internal object ReceiptLineOrdering {
     const val bandTolerance = 0.5
     private const val slopeNeighborhood = 0.075
     private const val priceColumnTolerance = 0.03
-    private const val tilingAspectRatio = 3.0
-    private const val maxStripAspectRatio = 0.75
     private val smallTaxedDepositLimit = BigDecimal.ONE
 
     data class Ordering(val lines: List<TextFragment>, val needsReview: Boolean)
@@ -61,7 +59,7 @@ internal object ReceiptLineOrdering {
         if (usable.isEmpty()) return Ordering(held, held.isNotEmpty())
 
         val heights = usable.map { it.box.height }.sorted()
-        val verticalScale = orderingScale(imageAspectRatio)
+        val verticalScale = ReceiptOCRStrip.orderingScale(imageAspectRatio)
         val tolerance = maxOf(heights[heights.size / 2] * bandTolerance, 0.002 * verticalScale)
         val text = usable.map(TextFragment::text)
         val centers = alignRows(usable, verticalScale)
@@ -79,10 +77,6 @@ internal object ReceiptLineOrdering {
         }
         return Ordering(lines + held, invalidSlope || held.isNotEmpty() || needsReview)
     }
-
-    // ReceiptOCRStrip.orderingScale on iOS also applies to whole-image ordering.
-    private fun orderingScale(aspectRatio: Double): Double =
-        if (aspectRatio > tilingAspectRatio) maxStripAspectRatio / aspectRatio else 1.0
 
     private fun bands(centers: List<Double>, tolerance: Double): List<List<Int>> {
         val sorted = centers.indices.sortedWith { a, b -> compareReceiptCoordinates(centers[b], centers[a]) }

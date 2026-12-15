@@ -10,7 +10,7 @@ internal enum class ReceiptOverlapReview(@StringRes val message: Int, @StringRes
     /** A unique run of priced lines was dropped once at a photo seam. */
     TextAlignment(R.string.receipt_photos_overlap_estimated),
 
-    /** No safe overlap was found, so every line of a seam was kept. */
+    /** The overlap was inconclusive or contained rows with no corresponding reading. */
     Uncertain(R.string.receipt_photos_overlap_uncertain),
 
     UnresolvedPrices(R.string.receipt_photos_unresolved_prices),
@@ -26,7 +26,7 @@ internal fun ReceiptLineOrdering.Ordering.toReceiptPageText(): ReceiptPageText =
 /**
  * The merged, redacted text of a long receipt.
  *
- * @property trimmedSeams the 1-based number of the upper photo at each seam where repeated lines were removed.
+ * @property trimmedSeams the 1-based number of the upper photo at each seam trimmed using text alone.
  * @property unreadablePages the 0-based positions of photos that could not be read or had no text. When
  *   any photo is unreadable, nothing is merged: an incomplete receipt must not look complete.
  */
@@ -37,108 +37,131 @@ internal data class ReceiptPagesText(
     val unreadablePages: List<Int> = emptyList(),
 )
 
-/** Read each page before loading the next, then merge the photo seams and redact card data. */
-internal suspend fun <T> recognizeReceiptPages(pages: List<T>, readPage: suspend (T) -> ReceiptPageText): ReceiptPagesText {
-    val recognized = pages.map { page ->
+/** Text-only callers use the same seam decisions when a preview is unavailable. */
+internal suspend fun <T> recognizeReceiptPages(pages: List<T>, readPage: suspend (T) -> ReceiptPageText): ReceiptPagesText =
+    recognizeReceiptPhotos(pages) { page ->
+        val reading = readPage(page)
+        textOnlyPage(reading.text.lines(), reading.needsReview)
+    }
+
+/** Read one photo at a time and retain only the last photo's preview and geometry. */
+internal suspend fun <T> recognizeReceiptPhotos(
+    pages: List<T>, translator: ReceiptPhotoTranslator = ReceiptPreviewTranslation, readPage: suspend (T) -> ReceiptPhotoPage,
+): ReceiptPagesText {
+    val unreadable = mutableListOf<Int>()
+    val merger = ReceiptPageMerger()
+    for ((index, page) in pages.withIndex()) {
         currentCoroutineContext().ensureActive()
-        try {
+        val current = try {
             readPage(page)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            ReceiptPageText("")
+            null
         }
+        currentCoroutineContext().ensureActive()
+        if (current == null || current.lines.all { it.text.isBlank() }) unreadable += index
+        if (current != null && unreadable.isEmpty()) merger.add(current, translator)
     }
     currentCoroutineContext().ensureActive()
-    val unreadable = recognized.indices.filter { recognized[it].text.isBlank() }
     if (unreadable.isNotEmpty()) return ReceiptPagesText("", null, unreadablePages = unreadable)
-    val merger = ReceiptPageMerger()
-    recognized.forEach { merger.add(it.text.lines()) }
     val merged = merger.result()
-    val review = if (recognized.any(ReceiptPageText::needsReview)) {
-        when (merged.overlapReview) {
-            ReceiptOverlapReview.TextAlignment -> ReceiptOverlapReview.TextAlignmentWithUnresolvedPrices
-            ReceiptOverlapReview.Uncertain -> ReceiptOverlapReview.UncertainWithUnresolvedPrices
-            else -> ReceiptOverlapReview.UnresolvedPrices
-        }
-    } else {
-        merged.overlapReview
-    }
-    return merged.copy(text = PANRedactor.redact(merged.text), overlapReview = review)
+    return merged.copy(text = PANRedactor.redact(merged.text))
 }
 
-/**
- * Joins the recognised lines of consecutive photos, top to bottom. A seam drops
- * lines only when the end of one photo and the start of the next share a unique
- * run of at least [MIN_ALIGNED_LINES] priced lines that appears nowhere else in
- * either photo. Otherwise every line is kept and the result asks for review.
- */
 internal class ReceiptPageMerger {
-    private var previous: List<String> = emptyList()
-    private var pending: List<String> = emptyList()
+    private var previous: ReceiptPhotoPage? = null
+    private var pending = emptyList<Int>()
     private val completed = mutableListOf<String>()
+    private var consumedPrefixBottom: Double? = null
     private var pageCount = 0
     private var review: ReceiptOverlapReview? = null
+    private var needsPriceReview = false
     private val trimmedSeams = mutableListOf<Int>()
 
-    fun add(lines: List<String>) {
-        val current = lines.filter(String::isNotBlank)
-        if (pageCount > 0) {
-            val overlap = alignedOverlap(previous, current)
-            if (overlap == 0) {
-                review = ReceiptOverlapReview.Uncertain
-            } else {
-                // Identical purchases at a seam cannot be told apart from the overlap, so say where lines went.
-                trimmedSeams += pageCount
-                if (review == null) review = ReceiptOverlapReview.TextAlignment
-            }
-            completed += pending
-            pending = current.drop(overlap)
+    fun add(lines: List<String>) = add(textOnlyPage(lines), registration = null)
+
+    suspend fun add(current: ReceiptPhotoPage, translator: ReceiptPhotoTranslator) {
+        val registration = previous?.let { ReceiptPhotoRegistration.between(it, current, translator) }
+        currentCoroutineContext().ensureActive()
+        add(current, registration)
+    }
+
+    private fun add(current: ReceiptPhotoPage, registration: ReceiptPhotoRegistration?) {
+        val last = previous
+        if (last == null) {
+            pending = current.lines.indices.toList()
         } else {
-            pending = current
+            val seam = registration?.stitch(last.lines, pending, current.lines, consumedPrefixBottom)
+            if (seam != null) {
+                completed += seam.completed
+                pending = seam.pending
+                consumedPrefixBottom = seam.consumedPrefixBottom
+                if (seam.keptUnmatchedRows) review = ReceiptOverlapReview.Uncertain
+            } else {
+                // Compare both complete readings, including rows already emitted at an earlier seam.
+                val overlap = alignedOverlap(last.lines, current.lines)
+                if (overlap == 0) {
+                    review = ReceiptOverlapReview.Uncertain
+                } else {
+                    trimmedSeams += pageCount
+                    if (review == null) review = ReceiptOverlapReview.TextAlignment
+                }
+                completed += pending.map { last.lines[it].text }
+                pending = current.lines.indices.drop(overlap)
+                consumedPrefixBottom = current.lines.take(overlap).minOfOrNull { it.box.midY }
+            }
         }
         previous = current
+        needsPriceReview = needsPriceReview || current.reading.ordering.needsReview
         pageCount++
     }
 
-    fun result(): ReceiptPagesText =
-        ReceiptPagesText((completed + pending).joinToString("\n"), review, trimmedSeams.toList())
-
-    private companion object {
-        const val MIN_ALIGNED_LINES = 3
-
-        fun alignedOverlap(upper: List<String>, lower: List<String>): Int {
-            val maximum = minOf(upper.size, lower.size)
-            if (maximum < MIN_ALIGNED_LINES) return 0
-            val first = upper.map(::normalizedLine)
-            val second = lower.map(::normalizedLine)
-            for (count in maximum downTo MIN_ALIGNED_LINES) {
-                val run = second.subList(0, count)
-                if (first.subList(first.size - count, first.size) != run || run.any { it.amount == null }) continue
-                // The longest matching run decides. A shorter run cannot match as well:
-                // that would repeat a line inside this run, which is already refused.
-                return if (run.toSet().size != count || repeats(first, second, run)) 0 else count
+    fun result(): ReceiptPagesText {
+        val last = previous?.lines.orEmpty()
+        val text = (completed + pending.map { last[it].text }).joinToString("\n")
+        val combinedReview = if (needsPriceReview) {
+            when (review) {
+                ReceiptOverlapReview.TextAlignment -> ReceiptOverlapReview.TextAlignmentWithUnresolvedPrices
+                ReceiptOverlapReview.Uncertain -> ReceiptOverlapReview.UncertainWithUnresolvedPrices
+                else -> ReceiptOverlapReview.UnresolvedPrices
             }
-            return 0
+        } else {
+            review
         }
-
-        private fun repeats(first: List<NormalizedLine>, second: List<NormalizedLine>, run: List<NormalizedLine>): Boolean {
-            val count = run.size
-            val inUpper = (0 until first.size - count).any { first.subList(it, it + count) == run }
-            val inLower = (1 until second.size - count + 1).any { second.subList(it, it + count) == run }
-            return inUpper || inLower
-        }
+        return ReceiptPagesText(text, combinedReview, trimmedSeams.toList())
     }
 }
 
+private fun textOnlyPage(lines: List<String>, needsReview: Boolean = false): ReceiptPhotoPage {
+    val fragments = lines.filter(String::isNotBlank).map { TextFragment(it, ReceiptTextBox.zero) }
+    return ReceiptPhotoPage(ReceiptReading(fragments, ReceiptLineOrdering.Ordering(fragments, needsReview)))
+}
+
+private fun alignedOverlap(upper: List<TextFragment>, lower: List<TextFragment>): Int {
+    val first = upper.map { normalizedLine(it.text) }
+    val second = lower.map { normalizedLine(it.text) }
+    val maximum = minOf(first.size, second.size)
+    for (count in maximum downTo 3) {
+        val run = second.take(count)
+        val start = first.size - count
+        if (first.subList(start, first.size) != run || run.any { it.amount == null }) continue
+        // A shorter matching run would repeat lines within this run, which is already refused.
+        val repeats = (0 until start).any { first.subList(it, it + count) == run } ||
+            (1..second.size - count).any { second.subList(it, it + count) == run }
+        return if (run.toSet().size == count && !repeats) count else 0
+    }
+    return 0
+}
+
 /** Case, spacing, minus sign and decimal comma differences do not stop two lines from matching. */
-private data class NormalizedLine(val text: String, val amount: String?)
+internal data class NormalizedLine(val text: String, val amount: String?)
 
 private const val UNICODE_MINUS = '\u2212'
 private val whitespace = Regex("\\p{IsWhite_Space}+")
 private val priceTail = Regex("(?:^|\\s)([+-]?[0-9]{1,9}[.,][0-9]{2})(?:\\s*PLN)?(?:\\s*[A-G])?$")
 
-private fun normalizedLine(line: String): NormalizedLine {
+internal fun normalizedLine(line: String): NormalizedLine {
     val normalized = line.uppercase().replace(UNICODE_MINUS, '-')
         .trim().split(whitespace).joinToString(" ")
     val price = priceTail.find(normalized)?.groups?.get(1) ?: return NormalizedLine(normalized, null)
