@@ -60,6 +60,67 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
+  fleet-apk:
+    needs: build-test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    environment: fleet-sideload
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      FLEET_SIGNING_AVAILABLE: >-
+        ${{ secrets.FLEET_SIDELOAD_KEYSTORE_B64 != '' &&
+            secrets.FLEET_SIDELOAD_STORE_PASSWORD != '' &&
+            secrets.FLEET_SIDELOAD_KEY_ALIAS != '' &&
+            secrets.FLEET_SIDELOAD_KEY_PASSWORD != '' && 'yes' || 'no' }}
+    steps:
+      - name: Download debug APK
+        if: env.FLEET_SIGNING_AVAILABLE == 'yes'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: vesta-debug
+          path: ${{ runner.temp }}/vesta-debug
+
+      - name: Install Android Build Tools
+        if: env.FLEET_SIGNING_AVAILABLE == 'yes'
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: 'build-tools;36.0.0'
+
+      - name: Sign fleet APK
+        id: fleet-signing
+        if: env.FLEET_SIGNING_AVAILABLE == 'yes'
+        env:
+          FLEET_SIDELOAD_KEYSTORE_B64: ${{ secrets.FLEET_SIDELOAD_KEYSTORE_B64 }}
+          FLEET_SIDELOAD_STORE_PASSWORD: ${{ secrets.FLEET_SIDELOAD_STORE_PASSWORD }}
+          FLEET_SIDELOAD_KEY_ALIAS: ${{ secrets.FLEET_SIDELOAD_KEY_ALIAS }}
+          FLEET_SIDELOAD_KEY_PASSWORD: ${{ secrets.FLEET_SIDELOAD_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          umask 077
+          keystore="$RUNNER_TEMP/vesta-fleet.keystore"
+          fleet_apk="$RUNNER_TEMP/vesta-fleet.apk"
+          apksigner="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          base64 --decode <<< "$FLEET_SIDELOAD_KEYSTORE_B64" > "$keystore"
+          "$apksigner" sign --ks "$keystore" --ks-key-alias "$FLEET_SIDELOAD_KEY_ALIAS" \
+            --ks-pass env:FLEET_SIDELOAD_STORE_PASSWORD --key-pass env:FLEET_SIDELOAD_KEY_PASSWORD \
+            --out "$fleet_apk" "$RUNNER_TEMP/vesta-debug/app-debug.apk"
+          "$apksigner" verify --print-certs "$fleet_apk" 2>&1 \
+            | grep -E '^Signer #[0-9]+ certificate SHA-256 digest: '
+
+      - name: Upload fleet APK
+        if: steps.fleet-signing.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vesta-fleet
+          path: ${{ runner.temp }}/vesta-fleet.apk
+          if-no-files-found: error
+
+      - name: Delete fleet keystore
+        if: always() && env.FLEET_SIGNING_AVAILABLE == 'yes'
+        run: rm -f -- "$RUNNER_TEMP/vesta-fleet.keystore"
+
   sonar-baseline:
     name: SonarCloud baseline
     if: >-
