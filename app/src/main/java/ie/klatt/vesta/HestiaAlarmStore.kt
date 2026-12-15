@@ -322,15 +322,17 @@ internal class HestiaAlarmStore(
         // A repeated failure is a new message, also for TalkBack.
         state.value = current.copy(changingMode = mode, failure = current.failure.takeIf { current.modeFailure == null })
         scope.launch {
-            val result = guarded(held, ticket, HestiaAlarmFailure.Mode, { it.copy(changingMode = null) }) {
-                api.setMode(held, mode)
+            val settle: (HestiaAlarmUi) -> HestiaAlarmUi = { it.copy(changingMode = null) }
+            val result = try {
+                guarded(held, ticket, HestiaAlarmFailure.Mode, settle) { api.setMode(held, mode) }
+            } finally {
+                if (ticket == generation && session === held) state.value = state.value?.let(settle)
             } ?: return@launch
             val now = state.value ?: return@launch
-            val settled = now.copy(changingMode = null)
             when (result) {
                 is HestiaAlarmWrite.Done -> {
-                    state.value = settled.copy(
-                        status = settled.status?.copy(
+                    state.value = now.copy(
+                        status = now.status?.copy(
                             mode = result.value.mode,
                             effectiveArmed = result.value.effectiveArmed,
                             household = result.value.household,
@@ -340,8 +342,8 @@ internal class HestiaAlarmStore(
                     // Who set it and when come from hestia's status.
                     reload()
                 }
-                HestiaAlarmWrite.RateLimited -> state.value = settled.failing(HestiaAlarmFailure.RateLimited)
-                HestiaAlarmWrite.Stale, HestiaAlarmWrite.Failed -> state.value = settled.failing(HestiaAlarmFailure.Mode)
+                HestiaAlarmWrite.RateLimited -> state.value = now.failing(HestiaAlarmFailure.RateLimited)
+                HestiaAlarmWrite.Stale, HestiaAlarmWrite.Failed -> state.value = now.failing(HestiaAlarmFailure.Mode)
             }
         }
     }
@@ -357,29 +359,29 @@ internal class HestiaAlarmStore(
             notAcknowledged = current.notAcknowledged - eventId,
         )
         scope.launch {
-            val result = guarded(
-                held,
-                ticket,
-                HestiaAlarmFailure.Acknowledge,
-                { it.copy(acknowledging = it.acknowledging - eventId) },
-                show = { notAcknowledging(eventId, it) },
-            ) { api.acknowledge(held, eventId) } ?: return@launch
+            val settle: (HestiaAlarmUi) -> HestiaAlarmUi = { it.copy(acknowledging = it.acknowledging - eventId) }
+            val result = try {
+                guarded(held, ticket, HestiaAlarmFailure.Acknowledge, settle, show = { notAcknowledging(eventId, it) }) {
+                    api.acknowledge(held, eventId)
+                }
+            } finally {
+                if (ticket == generation && session === held) state.value = state.value?.let(settle)
+            } ?: return@launch
             val now = state.value ?: return@launch
-            val settled = now.copy(acknowledging = now.acknowledging - eventId)
             state.value = when (result) {
                 is HestiaAlarmWrite.Done -> {
                     // A read that started before this write may hold the state from before it.
                     loadRevision++
                     load?.cancel()
-                    settled.replacing(result.value).copy(
+                    now.replacing(result.value).copy(
                         failure = now.failure.takeIf { now.modeFailure != null || it == HestiaAlarmFailure.Forbidden },
                         isLoading = false,
                     )
                 }
                 // Already acknowledged elsewhere, or no longer acknowledgeable: show hestia's current list.
-                HestiaAlarmWrite.Stale -> settled
-                HestiaAlarmWrite.RateLimited -> settled.notAcknowledging(eventId, HestiaAlarmFailure.RateLimited)
-                HestiaAlarmWrite.Failed -> settled.notAcknowledging(eventId, HestiaAlarmFailure.Acknowledge)
+                HestiaAlarmWrite.Stale -> now
+                HestiaAlarmWrite.RateLimited -> now.notAcknowledging(eventId, HestiaAlarmFailure.RateLimited)
+                HestiaAlarmWrite.Failed -> now.notAcknowledging(eventId, HestiaAlarmFailure.Acknowledge)
             }
             // Show hestia's current list from the start.
             if (result == HestiaAlarmWrite.Stale) reload(reset = true)

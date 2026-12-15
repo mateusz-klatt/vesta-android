@@ -31,6 +31,7 @@ class HestiaAlarmStoreTest {
         val sent = mutableListOf<HestiaRequest>()
         var access: HestiaAlarmAccess? = HestiaAlarmAccess(session, canControl, canManageUsers)
         var denied = 0
+        var retryAlarm = false
         val expired = mutableListOf<HestiaSession>()
         val held = mutableMapOf<String, CompletableDeferred<HestiaResponse>>()
         val replies = mutableMapOf<String, () -> HestiaResponse>(
@@ -71,6 +72,8 @@ class HestiaAlarmStoreTest {
                 override fun recheckAlarm() {
                     denied++
                 }
+
+                override fun canRetryAlarm(session: HestiaSession) = retryAlarm
             },
         )
         val ui: HestiaAlarmUi get() = checkNotNull(store.ui.value)
@@ -796,6 +799,49 @@ class HestiaAlarmStoreTest {
         ack.complete(HestiaResponse(403))
         runCurrent()
         assertEquals(Hidden, fixture.ui)
+    }
+
+    @Test
+    fun modeAndAcknowledgementStopBeingBusyAfterAFailedRecheck() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.store.open()
+        runCurrent()
+        val mode = CompletableDeferred<HestiaResponse>()
+        val ack = CompletableDeferred<HestiaResponse>()
+        fixture.held[HestiaAlarmModePath] = mode
+        fixture.held[HestiaAlarmAckPath] = ack
+        fixture.setMode()
+        fixture.store.acknowledge("e1")
+        runCurrent()
+
+        fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(403) }
+        fixture.store.refresh()
+        runCurrent()
+        assertEquals(1, fixture.denied)
+        fixture.access = null
+        fixture.retryAlarm = true
+        fixture.store.bind()
+        assertEquals(Hidden.copy(changingMode = AlarmMode.Armed, acknowledging = setOf("e1")), fixture.ui)
+
+        mode.complete(fixture.replies.getValue(HestiaAlarmModePath)())
+        ack.complete(fixture.replies.getValue(HestiaAlarmAckPath)())
+        runCurrent()
+        fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(200, Status) }
+        fixture.retryAlarm = false
+        fixture.confirmAccess()
+        runCurrent()
+        assertTrue(fixture.ui.canControl)
+        assertNull(fixture.ui.changingMode)
+        assertTrue(fixture.ui.acknowledging.isEmpty())
+        assertEquals(AlarmMode.Auto, fixture.ui.status?.mode)
+        assertFalse(fixture.ui.events.first().isAcknowledged)
+
+        fixture.held.clear()
+        fixture.setMode()
+        fixture.store.acknowledge("e1")
+        runCurrent()
+        assertEquals(2, fixture.count(HestiaAlarmModePath))
+        assertEquals(2, fixture.count(HestiaAlarmAckPath))
     }
 
     @Test
