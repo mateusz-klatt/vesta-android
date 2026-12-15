@@ -59,7 +59,9 @@ internal class ReceiptPhotoDecoder(private val resolver: ContentResolver, privat
             }
         } else {
             val decoder = checkNotNull(region)
-            decoder.decodeRegion(rawRegion(strip, decoder.width, decoder.height), BitmapFactory.Options().apply {
+            val crop = rawRegion(strip, decoder.width, decoder.height)
+            decoder.decodeRegion(crop, BitmapFactory.Options().apply {
+                inSampleSize = receiptStripSampleSize(maxOf(crop.width(), crop.height()))
                 inPreferredConfig = Bitmap.Config.ARGB_8888
                 inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
             }) ?: throw IOException("Could not decode receipt strip")

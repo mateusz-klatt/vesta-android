@@ -175,6 +175,12 @@ private const val MAX_THUMBNAIL_EDGE = 144
 internal fun receiptDownsampleSize(width: Int, height: Int): Pair<Int, Int>? =
     downsampleSize(width, height, MAX_DECODED_EDGE)
 
+internal fun receiptStripSampleSize(longEdge: Int): Int {
+    var sampleSize = 1
+    while (longEdge > MAX_DECODED_EDGE.toLong() * sampleSize) sampleSize *= 2
+    return sampleSize
+}
+
 internal fun receiptThumbnailSize(width: Int, height: Int): Pair<Int, Int>? =
     downsampleSize(width, height, MAX_THUMBNAIL_EDGE)
 

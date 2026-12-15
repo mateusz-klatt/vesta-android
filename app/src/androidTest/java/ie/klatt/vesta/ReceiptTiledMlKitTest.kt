@@ -55,6 +55,46 @@ class ReceiptTiledMlKitTest {
     }
 
     @Test
+    fun regionDecoderCapsStripsOfAWideTallReceipt() {
+        val width = 4100
+        val height = 12400
+        ReceiptScanner(context).use { scanner ->
+            val uri = scanner.createCapture()
+            try {
+                val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565)
+                try {
+                    bitmap.eraseColor(Color.BLUE)
+                    Canvas(bitmap).drawRect(0f, 0f, width.toFloat(), height / 2f, Paint().apply { color = Color.RED })
+                    checkNotNull(context.contentResolver.openOutputStream(uri)).use { output ->
+                        check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output))
+                    }
+                } finally {
+                    bitmap.recycle()
+                }
+                ReceiptPhotoDecoder(context.contentResolver, uri).use { decoder ->
+                    assertEquals(ReceiptImageSize(width, height), decoder.size)
+                    assertTrue(decoder.canReadStrips)
+                    val strips = ReceiptOCRStrip.plan(width, height)
+                    for ((strip, color) in listOf(strips.first() to Color.RED, strips.last() to Color.BLUE)) {
+                        for (resampling in listOf(false, true)) {
+                            val crop = decoder.decode(strip, resampling)
+                            try {
+                                assertTrue("Decoded ${crop.width}×${crop.height}", maxOf(crop.width, crop.height) <= 4096)
+                                assertEquals(strip.height.toDouble() / width, crop.height.toDouble() / crop.width, 0.001)
+                                assertEquals(color, crop.getPixel(crop.width / 2, crop.height / 2))
+                            } finally {
+                                crop.recycle()
+                            }
+                        }
+                    }
+                }
+            } finally {
+                scanner.deleteCapture(uri)
+            }
+        }
+    }
+
+    @Test
     fun regionDecoderReadsExifRotatedReceiptFromItsUprightTop() {
         ReceiptScanner(context).use { scanner ->
             val uri = scanner.createCapture()
