@@ -2,6 +2,7 @@ package ie.klatt.vesta
 
 import android.graphics.Point
 import android.graphics.Rect
+import com.google.mlkit.vision.text.Text
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -54,13 +55,23 @@ class ReceiptMlKitTextTest {
     }
 
     @Test
-    fun testRecognizeOrdersAndRedactsBeforeShowing() = runTest {
-        val fragments = listOf(
-            TextFragment("4111111111111111", ReceiptTextBox(0.1, 0.2, 0.5, 0.02)),
-            TextFragment("SKLEP", ReceiptTextBox(0.1, 0.9, 0.3, 0.02)),
-        )
-        val result = recognizeReceiptPages(listOf(fragments)) { ReceiptLineOrdering.ordering(it).toReceiptPageText() }
+    fun ordersShuffledMlKitBlocksAndLinesOnATallReceiptBeforeRedaction() = runTest {
+        val recognized = Text("Raw OCR order", listOf(
+            block(line("4111111111111111", 25, 300, 150), line("3,49 A", 170, 41, 50)),
+            block(line("MLEKO", 25, 41, 60), line("SKLEP", 25, 40, 60)),
+        ))
 
-        assertEquals("SKLEP\n[REDACTED]", result.text)
+        // The tall-image scale keeps the two rows one pixel apart in separate bands.
+        val page = recognized.orderedReceiptText(width = 250, height = 1000)
+        val result = recognizeReceiptPages(listOf(recognized)) { it.orderedReceiptText(width = 250, height = 1000) }
+
+        assertEquals("SKLEP\nMLEKO 3,49 A\n4111111111111111", page.text)
+        assertEquals("SKLEP\nMLEKO 3,49 A\n[REDACTED]", result.text)
     }
+
+    private fun block(vararg lines: Text.Line): Text.TextBlock =
+        Text.TextBlock("Raw block order", Rect(), emptyList<Point>(), "pl", null, lines.toList())
+
+    private fun line(text: String, x: Int, y: Int, width: Int): Text.Line =
+        Text.Line(text, Rect(x, y, x + width, y + 1), emptyList<Point>(), "pl", null, emptyList<Text.Element>(), 1f, 0f)
 }
