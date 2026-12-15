@@ -59,7 +59,7 @@ class ReceiptMlKitTextTest {
             TextFragment("4111111111111111", ReceiptTextBox(0.1, 0.2, 0.5, 0.02)),
             TextFragment("SKLEP", ReceiptTextBox(0.1, 0.9, 0.3, 0.02)),
         )
-        val result = recognizeReceiptPages(listOf(fragments)) { ReceiptLineOrdering.lines(it).joinToString("\n") }
+        val result = recognizeReceiptPages(listOf(fragments)) { ReceiptLineOrdering.ordering(it).toReceiptPageText() }
 
         assertEquals("SKLEP\n[REDACTED]", result.text)
     }

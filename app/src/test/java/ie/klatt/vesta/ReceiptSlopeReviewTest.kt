@@ -1,5 +1,6 @@
 package ie.klatt.vesta
 
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -382,7 +383,7 @@ class ReceiptSlopeReviewTest {
     }
 
     @Test
-    fun testSingleRowAlternativeKeepsBandsAndRequestsReview() {
+    fun testSingleRowAlternativeKeepsBandsAndSurfacesAReviewNote() = runTest {
         // Moving 11,00 A from SER to CHLEB alone adds 0.000631 to its
         // residual under the accepted fit, inside the 0.00125 margin.
         val fragments = fixedWidthFragments(
@@ -407,6 +408,10 @@ class ReceiptSlopeReviewTest {
         val ordering = ReceiptLineOrdering.ordering(fragments)
         assertEquals(expected, ordering.lines.map(TextFragment::text))
         assertTrue(ordering.needsReview)
+
+        val photo = recognizeReceiptPages(listOf(fragments)) { ReceiptLineOrdering.ordering(it).toReceiptPageText() }
+        assertEquals(expected.joinToString("\n"), photo.text)
+        assertEquals(ReceiptOverlapReview.UnresolvedPrices, photo.overlapReview)
     }
 
     @Test

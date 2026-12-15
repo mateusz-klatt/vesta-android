@@ -4,11 +4,11 @@ import android.graphics.Point
 import android.graphics.Rect
 import com.google.mlkit.vision.text.Text
 
-internal fun Text.orderedReceiptText(width: Int, height: Int): String {
+internal fun Text.orderedReceiptText(width: Int, height: Int): ReceiptPageText {
     val fragments = textBlocks.flatMap { block ->
         block.lines.map { line -> receiptTextFragment(line.text, line.boundingBox, line.cornerPoints, width, height) }
     }
-    return ReceiptLineOrdering.lines(fragments, imageAspectRatio = height.toDouble() / width).joinToString("\n")
+    return ReceiptLineOrdering.ordering(fragments, imageAspectRatio = height.toDouble() / width).toReceiptPageText()
 }
 
 internal fun receiptTextFragment(

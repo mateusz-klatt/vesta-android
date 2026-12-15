@@ -145,7 +145,7 @@ class ReceiptPhotoMergeTest {
         val read = mutableListOf<String>()
         val result = recognizeReceiptPages(listOf("first", "second")) { page ->
             read += page
-            pages.getValue(page)
+            ReceiptPageText(pages.getValue(page))
         }
         assertEquals(listOf("first", "second"), read)
         assertFalse(result.text.contains("4111"))
@@ -155,10 +155,26 @@ class ReceiptPhotoMergeTest {
     }
 
     @Test
+    fun priceReviewFromAnyPhotoSurvivesBothKindsOfSeam() = runTest {
+        val shared = "RICE 2.00\nHAM 3.00\nMILK 4.00"
+        val first = ReceiptPageText("SHOP\n$shared", needsReview = true)
+        val aligned = ReceiptPageText("$shared\nTOTAL 9.00")
+        val uncertain = ReceiptPageText("TOTAL 9.00", needsReview = true)
+
+        val estimated = recognizeReceiptPages(listOf(first, aligned)) { it }
+        val kept = recognizeReceiptPages(listOf(first.copy(needsReview = false), uncertain)) { it }
+
+        assertEquals(ReceiptOverlapReview.TextAlignmentWithUnresolvedPrices, estimated.overlapReview)
+        assertEquals(listOf(1), estimated.trimmedSeams)
+        assertEquals(ReceiptOverlapReview.UncertainWithUnresolvedPrices, kept.overlapReview)
+        assertEquals(emptyList<Int>(), kept.trimmedSeams)
+    }
+
+    @Test
     fun aBlankOrFailedPhotoStopsTheMergeAndIsReported() = runTest {
         val pages = mapOf("first" to "SHOP\nRICE 2.00", "second" to " \n", "fourth" to "TOTAL 2.00")
         val result = recognizeReceiptPages(listOf("first", "second", "third", "fourth")) { page ->
-            pages[page] ?: throw IOException("Unreadable fixture")
+            ReceiptPageText(pages[page] ?: throw IOException("Unreadable fixture"))
         }
         assertEquals(ReceiptPagesText("", null, unreadablePages = listOf(1, 2)), result)
     }
@@ -180,7 +196,7 @@ class ReceiptPhotoMergeTest {
                     recognizeReceiptPages(listOf("first", "second")) { page ->
                         read += page
                         this@runBlocking.cancel()
-                        "RICE 2.00"
+                        ReceiptPageText("RICE 2.00")
                     }
                 }
                 job.await()

@@ -444,6 +444,7 @@ private fun ReceiptOverlapNotice(state: ReceiptScanUi) {
     val review = state.overlapReview ?: return
     Column(modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
         Text(stringResource(review))
+        state.additionalOverlapReview?.let { Text(stringResource(it)) }
         state.trimmedSeams.forEach { upper ->
             Text(stringResource(R.string.receipt_photos_seam_trimmed, upper, upper + 1))
         }

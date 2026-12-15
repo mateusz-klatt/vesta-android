@@ -76,7 +76,11 @@ internal class ReceiptScanner(context: Context) : Closeable {
         return name.takeIf { uri == expected }
     }
 
-    suspend fun recognize(uri: Uri): String = withContext(Dispatchers.IO) { PANRedactor.redact(readText(uri)) }
+    suspend fun recognize(uri: Uri): ReceiptPagesText = withContext(Dispatchers.IO) {
+        val page = readText(uri)
+        val review = ReceiptOverlapReview.UnresolvedPrices.takeIf { page.needsReview }
+        ReceiptPagesText(PANRedactor.redact(page.text), review)
+    }
 
     /** OCR the photos one at a time, in order, then merge and redact the receipt text. */
     suspend fun recognizePages(uris: List<Uri>): ReceiptPagesText = withContext(Dispatchers.IO) {
@@ -93,9 +97,10 @@ internal class ReceiptScanner(context: Context) : Closeable {
         }
     }
 
-    private suspend fun readText(uri: Uri): String = ocrQueue.read { withContext(Dispatchers.IO) { startReading(uri) } }
+    private suspend fun readText(uri: Uri): ReceiptPageText =
+        ocrQueue.read { withContext(Dispatchers.IO) { startReading(uri) } }
 
-    private fun startReading(uri: Uri): Deferred<String> {
+    private fun startReading(uri: Uri): Deferred<ReceiptPageText> {
         val source = ImageDecoder.createSource(appContext.contentResolver, uri)
         val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
@@ -115,7 +120,7 @@ internal class ReceiptScanner(context: Context) : Closeable {
             throw failure
         }
         // Cancelling the coroutine stops waiting, but the model can still read this bitmap.
-        val text = CompletableDeferred<String>()
+        val text = CompletableDeferred<ReceiptPageText>()
         recognition.addOnCompleteListener(DIRECT_EXECUTOR) { task ->
             bitmap.recycle()
             if (task.isSuccessful) {
