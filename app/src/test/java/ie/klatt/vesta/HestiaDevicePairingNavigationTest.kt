@@ -198,10 +198,10 @@ class HestiaDevicePairingNavigationTest {
 
         awaitText("Pair again")
         compose.onNodeWithText("Pair again").performClick()
-        awaitText("Unpair device")
+        awaitText("Unpair phone")
         compose.runOnIdle { assertTrue(viewModel.receiptSubmission.value == null) }
-        compose.onNodeWithText("Unpair device").performClick()
-        confirmation("Unpair device").performClick()
+        compose.onNodeWithText("Unpair phone").performClick()
+        confirmation("Unpair phone").performClick()
         awaitPairButton()
         compose.runOnIdle { rejectDevice = false }
         pairOnScreen()
