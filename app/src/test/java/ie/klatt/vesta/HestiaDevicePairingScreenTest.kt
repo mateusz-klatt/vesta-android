@@ -73,9 +73,9 @@ class HestiaDevicePairingScreenTest {
         show(HestiaDevicePairingState(ui = HestiaDevicePairingUi(HestiaDevicePairingStatus.Paired)))
         compose.onNodeWithText("Pair again").assertIsDisplayed()
         compose.onNodeWithText("Paired").assertIsDisplayed()
-        compose.onNodeWithText("Unpair device").performClick()
+        compose.onNodeWithText("Unpair phone").performClick()
         compose.runOnIdle { assertEquals(emptyList<String>(), actions) }
-        compose.onNode(hasText("Unpair device") and hasAnyAncestor(isDialog())).performClick()
+        compose.onNode(hasText("Unpair phone") and hasAnyAncestor(isDialog())).performClick()
         compose.runOnIdle { assertEquals(listOf("unpair"), actions) }
     }
 

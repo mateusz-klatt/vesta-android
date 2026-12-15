@@ -6,6 +6,6 @@
     <string name="hestia_pairing_pair_again">Sparuj ponownie</string>
     <string name="hestia_pairing_cancel">Anuluj</string>
     <string name="hestia_pairing_pair_device">Sparuj urządzenie</string>
-    <string name="hestia_pairing_unpair_device">Rozparuj urządzenie</string>
+    <string name="hestia_pairing_unpair_device">Rozparuj telefon</string>
     <string name="hestia_pairing_unpair_consequence">To urządzenie straci dostęp do paragonów.</string>
 </resources>

@@ -18,6 +18,7 @@
     <string name="hestia_device_total">စက်များ: %1$d</string>
     <string name="hestia_confirmed">အတည်ပြုပြီး: %1$d</string>
     <string name="hestia_unknown">မသိရသေး: %1$d</string>
+    <string name="hestia_signed_in_as">%1$s အဖြစ် ဝင်ရောက်ထားသည်</string>
     <string name="hestia_invalid_address">ဆာဗာ၏ HTTPS လိပ်စာကို ထည့်ပါ။ ဥပမာ https://hestia.example ဖြစ်သည်။</string>
     <string name="hestia_unauthorized">Hestia သို့ ဝင်ရောက်၍ မရပါ။ အသုံးပြုသူအမည်နှင့် စကားဝှက်ကို စစ်ဆေးပါ။</string>
     <string name="hestia_session_ended">သင့်စက်ရှင် ပြီးဆုံးသွားပါပြီ။ ထပ်မံ ဝင်ရောက်ပါ။</string>

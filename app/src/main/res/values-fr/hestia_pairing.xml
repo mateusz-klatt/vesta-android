@@ -6,6 +6,6 @@
     <string name="hestia_pairing_pair_again">Jumeler à nouveau</string>
     <string name="hestia_pairing_cancel">Annuler</string>
     <string name="hestia_pairing_pair_device">Jumeler l’appareil</string>
-    <string name="hestia_pairing_unpair_device">Déjumeler l’appareil</string>
+    <string name="hestia_pairing_unpair_device">Déjumeler le téléphone</string>
     <string name="hestia_pairing_unpair_consequence">Cet appareil n’aura plus accès aux tickets.</string>
 </resources>

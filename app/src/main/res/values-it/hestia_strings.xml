@@ -18,6 +18,7 @@
     <string name="hestia_device_total">Dispositivi: %1$d</string>
     <string name="hestia_confirmed">Confermati: %1$d</string>
     <string name="hestia_unknown">Sconosciuti: %1$d</string>
+    <string name="hestia_signed_in_as">Accesso effettuato come %1$s</string>
     <string name="hestia_invalid_address">Inserisci l’indirizzo HTTPS del server, ad esempio https://hestia.example.</string>
     <string name="hestia_unauthorized">Accesso a Hestia non riuscito. Controlla il nome utente e la password.</string>
     <string name="hestia_session_ended">La sessione è terminata. Accedi di nuovo.</string>

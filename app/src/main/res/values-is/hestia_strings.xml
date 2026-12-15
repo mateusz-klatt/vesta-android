@@ -18,6 +18,7 @@
     <string name="hestia_device_total">Tæki: %1$d</string>
     <string name="hestia_confirmed">Staðfest: %1$d</string>
     <string name="hestia_unknown">Óþekkt: %1$d</string>
+    <string name="hestia_signed_in_as">Skráð inn sem %1$s</string>
     <string name="hestia_invalid_address">Sláðu inn HTTPS-vistfang þjónsins, til dæmis https://hestia.example.</string>
     <string name="hestia_unauthorized">Ekki tókst að skrá þig inn á Hestia. Athugaðu notandanafn og lykilorð.</string>
     <string name="hestia_session_ended">Lotunni þinni er lokið. Skráðu þig inn aftur.</string>

@@ -41,7 +41,7 @@ class HestiaDevicePairingSectionTest {
         show(requiresUpdate = true)
         compose.onNodeWithText("Receipts").assertIsDisplayed()
         compose.onNodeWithText("Not paired").assertIsDisplayed()
-        compose.onNodeWithText("Unpair device").assertDoesNotExist()
+        compose.onNodeWithText("Unpair phone").assertDoesNotExist()
         compose.onNodeWithText("Pair device").performClick()
         compose.runOnIdle { assertEquals(listOf("pair"), actions) }
     }
@@ -53,13 +53,13 @@ class HestiaDevicePairingSectionTest {
         compose.onNodeWithText("Pair again").performClick()
         compose.onNode(isDialog()).assertDoesNotExist()
 
-        compose.onNodeWithText("Unpair device").performClick()
+        compose.onNodeWithText("Unpair phone").performClick()
         confirmation("This device will lose access to receipts.").assertIsDisplayed()
         confirmation("Cancel").performClick()
         compose.runOnIdle { assertEquals(listOf("pair"), actions) }
 
-        compose.onNodeWithText("Unpair device").performClick()
-        confirmation("Unpair device").performClick()
+        compose.onNodeWithText("Unpair phone").performClick()
+        confirmation("Unpair phone").performClick()
         compose.runOnIdle { assertEquals(listOf("pair", "unpair"), actions) }
     }
 
@@ -67,11 +67,11 @@ class HestiaDevicePairingSectionTest {
     fun busyDisablesActionsAndAccessChangesClearAnOpenConfirmation() {
         val paired = HestiaDevicePairingUi(HestiaDevicePairingStatus.Paired)
         show(paired)
-        compose.onNodeWithText("Unpair device").performClick()
+        compose.onNodeWithText("Unpair phone").performClick()
         compose.runOnIdle { state.value = paired.copy(isBusy = true) }
-        confirmation("Unpair device").assertIsNotEnabled()
+        confirmation("Unpair phone").assertIsNotEnabled()
         compose.runOnIdle { state.value = paired.copy(accessGeneration = 1) }
-        confirmation("Unpair device").assertDoesNotExist()
+        confirmation("Unpair phone").assertDoesNotExist()
 
         compose.runOnIdle {
             state.value = paired.copy(
@@ -81,7 +81,7 @@ class HestiaDevicePairingSectionTest {
             )
         }
         compose.onNodeWithText("Pair again").assertIsNotEnabled()
-        compose.onNodeWithText("Unpair device").assertIsNotEnabled()
+        compose.onNodeWithText("Unpair phone").assertIsNotEnabled()
         compose.onNodeWithText("Could not reach Hestia over HTTPS. Check the address and network connection.")
             .assertIsDisplayed()
         compose.runOnIdle { assertEquals(emptyList<String>(), actions) }
@@ -102,7 +102,7 @@ class HestiaDevicePairingSectionTest {
             state.value = HestiaDevicePairingUi(HestiaDevicePairingStatus.Paired, canPairAgain = false)
         }
         compose.onNodeWithText("Pair again").assertDoesNotExist()
-        compose.onNodeWithText("Unpair device").assertIsDisplayed()
+        compose.onNodeWithText("Unpair phone").assertIsDisplayed()
     }
 
     @Test

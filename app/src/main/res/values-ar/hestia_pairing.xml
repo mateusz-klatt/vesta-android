@@ -6,6 +6,6 @@
     <string name="hestia_pairing_pair_again">إقران مرة أخرى</string>
     <string name="hestia_pairing_cancel">إلغاء</string>
     <string name="hestia_pairing_pair_device">إقران الجهاز</string>
-    <string name="hestia_pairing_unpair_device">إلغاء إقران الجهاز</string>
+    <string name="hestia_pairing_unpair_device">إلغاء إقران الهاتف</string>
     <string name="hestia_pairing_unpair_consequence">سيفقد هذا الجهاز إمكانية الوصول إلى الإيصالات.</string>
 </resources>

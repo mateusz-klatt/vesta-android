@@ -282,8 +282,8 @@ class HestiaAlarmNavigationTest {
             assertEquals(HestiaAlarmPushContract, post.contractVersion)
             assertEquals(Session, post.bearerToken)
         }
-        compose.onNodeWithText("Unpair device").performScrollTo().performClick()
-        compose.onNode(hasText("Unpair device") and hasAnyAncestor(isDialog())).performClick()
+        compose.onNodeWithText("Unpair phone").performScrollTo().performClick()
+        compose.onNode(hasText("Unpair phone") and hasAnyAncestor(isDialog())).performClick()
         awaitRequest { requests.any { it.path == HestiaAlarmPushTokenPath && it.method == "DELETE" } }
         awaitRequest { fcmDeletes == 1 }
     }

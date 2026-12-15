@@ -6,6 +6,6 @@
     <string name="hestia_pairing_pair_again">Koble sammen på nytt</string>
     <string name="hestia_pairing_cancel">Avbryt</string>
     <string name="hestia_pairing_pair_device">Koble til enheten</string>
-    <string name="hestia_pairing_unpair_device">Fjern sammenkoblingen</string>
+    <string name="hestia_pairing_unpair_device">Fjern sammenkobling av telefonen</string>
     <string name="hestia_pairing_unpair_consequence">Denne enheten mister tilgang til kvitteringene.</string>
 </resources>

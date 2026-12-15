@@ -18,6 +18,7 @@
     <string name="hestia_device_total">Laitteet: %1$d</string>
     <string name="hestia_confirmed">Vahvistetut: %1$d</string>
     <string name="hestia_unknown">Tuntemattomat: %1$d</string>
+    <string name="hestia_signed_in_as">Kirjautunut käyttäjänä %1$s</string>
     <string name="hestia_invalid_address">Anna palvelimen HTTPS-osoite, esimerkiksi https://hestia.example.</string>
     <string name="hestia_unauthorized">Hestiaan kirjautuminen epäonnistui. Tarkista käyttäjänimesi ja salasanasi.</string>
     <string name="hestia_session_ended">Istuntosi päättyi. Kirjaudu uudelleen sisään.</string>

@@ -132,9 +132,10 @@ class HestiaConnectionScreenTest {
         node(R.string.hestia_sign_in).performClick()
 
         node(R.string.hestia_summary).assertIsDisplayed()
-        // As on iOS, Home names neither the server nor the account; Settings shows the server.
+        // Home shows one "Signed in as …" line and no server URL; Settings shows the server.
         compose.onNodeWithText(Server, substring = true).assertDoesNotExist()
-        compose.onNodeWithText("viewer", substring = true).assertDoesNotExist()
+        compose.onAllNodesWithText(string(R.string.hestia_signed_in_as, "viewer")).assertCountEquals(1)
+        node(R.string.hestia_signed_in_as, "viewer").assertIsDisplayed()
         node(R.string.hestia_device_total, 3).assertIsDisplayed()
         node(R.string.hestia_confirmed, 2).assertIsDisplayed()
         node(R.string.hestia_unknown, 1).assertIsDisplayed()
@@ -169,6 +170,8 @@ class HestiaConnectionScreenTest {
         enterServer()
         node(R.string.hestia_connect).performClick()
         node(R.string.hestia_device_total, 1).assertIsDisplayed()
+        compose.onNodeWithText(Server, substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Signed in as", substring = true).assertDoesNotExist()
         node(R.string.hestia_mode, "home").assertIsDisplayed()
         action(R.string.display_settings_title).performClick()
         node(R.string.hestia_disconnect).performScrollTo().performClick()
@@ -224,6 +227,8 @@ class HestiaConnectionScreenTest {
         field(R.string.hestia_username).performTextInput("viewer")
         field(R.string.hestia_password).performTextInput("fake-password")
         node(R.string.hestia_sign_in).performClick()
+        node(R.string.hestia_signed_in_as, "viewer").assertIsDisplayed()
+        compose.onNodeWithText(Server, substring = true).assertDoesNotExist()
         node(R.string.hestia_no_room_access).assertIsDisplayed()
         node(R.string.hestia_summary).assertDoesNotExist()
         compose.runOnIdle { assertEquals(0, streamsOpened) }
@@ -250,6 +255,8 @@ class HestiaConnectionScreenTest {
             discovery = HestiaResponse(403)
         }
         node(R.string.hestia_refresh_home).performScrollTo().performClick()
+        node(R.string.hestia_signed_in_as, "viewer").assertIsDisplayed()
+        compose.onNodeWithText(Server, substring = true).assertDoesNotExist()
         node(R.string.hestia_no_room_access).assertIsDisplayed()
         node(R.string.hestia_device_total, 1).assertDoesNotExist()
         node(R.string.hestia_scene_all_lights).assertDoesNotExist()

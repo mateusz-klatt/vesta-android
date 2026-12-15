@@ -18,6 +18,7 @@
     <string name="hestia_device_total">Cihazlar: %1$d</string>
     <string name="hestia_confirmed">Doğrulanan: %1$d</string>
     <string name="hestia_unknown">Bilinmeyen: %1$d</string>
+    <string name="hestia_signed_in_as">Oturum açan kullanıcı: %1$s</string>
     <string name="hestia_invalid_address">Sunucunun HTTPS adresini girin. Örnek: https://hestia.example.</string>
     <string name="hestia_unauthorized">Hestia’da oturum açılamadı. Kullanıcı adınızı ve parolanızı kontrol edin.</string>
     <string name="hestia_session_ended">Oturumunuz sona erdi. Yeniden oturum açın.</string>

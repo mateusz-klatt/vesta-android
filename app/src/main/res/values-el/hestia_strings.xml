@@ -18,6 +18,7 @@
     <string name="hestia_device_total">Συσκευές: %1$d</string>
     <string name="hestia_confirmed">Επιβεβαιωμένες: %1$d</string>
     <string name="hestia_unknown">Άγνωστες: %1$d</string>
+    <string name="hestia_signed_in_as">Συνδεδεμένος χρήστης: %1$s</string>
     <string name="hestia_invalid_address">Εισαγάγετε τη διεύθυνση HTTPS του διακομιστή, για παράδειγμα https://hestia.example.</string>
     <string name="hestia_unauthorized">Δεν ήταν δυνατή η σύνδεσή σας στο Hestia. Ελέγξτε το όνομα χρήστη και τον κωδικό πρόσβασής σας.</string>
     <string name="hestia_session_ended">Η συνεδρία σας έληξε. Συνδεθείτε ξανά.</string>

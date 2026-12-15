@@ -6,6 +6,6 @@
     <string name="hestia_pairing_pair_again">Erneut koppeln</string>
     <string name="hestia_pairing_cancel">Abbrechen</string>
     <string name="hestia_pairing_pair_device">Gerät koppeln</string>
-    <string name="hestia_pairing_unpair_device">Gerät entkoppeln</string>
+    <string name="hestia_pairing_unpair_device">Telefon entkoppeln</string>
     <string name="hestia_pairing_unpair_consequence">Dieses Gerät verliert den Zugriff auf Belege.</string>
 </resources>

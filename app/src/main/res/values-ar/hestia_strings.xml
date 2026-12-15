@@ -18,6 +18,7 @@
     <string name="hestia_device_total">الأجهزة: %1$d</string>
     <string name="hestia_confirmed">المؤكدة: %1$d</string>
     <string name="hestia_unknown">غير المعروفة: %1$d</string>
+    <string name="hestia_signed_in_as">تم تسجيل الدخول باسم %1$s</string>
     <string name="hestia_invalid_address">أدخل عنوان HTTPS للخادم، مثل https://hestia.example.</string>
     <string name="hestia_unauthorized">تعذّر تسجيل دخولك إلى Hestia. تحقق من اسم المستخدم وكلمة المرور.</string>
     <string name="hestia_session_ended">انتهت جلستك. سجّل الدخول مجددًا.</string>

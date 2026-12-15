@@ -18,6 +18,7 @@
     <string name="hestia_device_total">デバイス数: %1$d</string>
     <string name="hestia_confirmed">確認済み: %1$d</string>
     <string name="hestia_unknown">不明: %1$d</string>
+    <string name="hestia_signed_in_as">%1$sとしてサインイン中</string>
     <string name="hestia_invalid_address">サーバーのHTTPSアドレスを入力してください。例: https://hestia.example</string>
     <string name="hestia_unauthorized">Hestiaにサインインできませんでした。ユーザー名とパスワードを確認してください。</string>
     <string name="hestia_session_ended">セッションが終了しました。もう一度サインインしてください。</string>

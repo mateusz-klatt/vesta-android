@@ -18,6 +18,7 @@
     <string name="hestia_device_total">Įrenginiai: %1$d</string>
     <string name="hestia_confirmed">Patvirtinti: %1$d</string>
     <string name="hestia_unknown">Nežinomi: %1$d</string>
+    <string name="hestia_signed_in_as">Prisijungta kaip %1$s</string>
     <string name="hestia_invalid_address">Įveskite serverio HTTPS adresą, pavyzdžiui, https://hestia.example.</string>
     <string name="hestia_unauthorized">Nepavyko prisijungti prie „Hestia“ paskyros. Patikrinkite naudotojo vardą ir slaptažodį.</string>
     <string name="hestia_session_ended">Jūsų sesija baigėsi. Prisijunkite iš naujo.</string>

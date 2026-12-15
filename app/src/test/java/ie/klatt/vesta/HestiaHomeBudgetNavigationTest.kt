@@ -135,7 +135,7 @@ class HestiaHomeBudgetNavigationTest {
         awaitText("Paired")
         compose.onNodeWithText("Paired").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Pair again").assertDoesNotExist()
-        compose.onNodeWithText("Unpair device").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Unpair phone").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -150,7 +150,7 @@ class HestiaHomeBudgetNavigationTest {
         compose.onNodeWithContentDescription("Settings").performClick()
         awaitText("Not paired")
         compose.onNodeWithText("Pair device").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Unpair device").assertDoesNotExist()
+        compose.onNodeWithText("Unpair phone").assertDoesNotExist()
     }
 
     @Test
@@ -163,8 +163,8 @@ class HestiaHomeBudgetNavigationTest {
         compose.onNodeWithContentDescription("Settings").performClick()
         awaitText("Paired")
         compose.onNodeWithText("Pair again").assertDoesNotExist()
-        compose.onNodeWithText("Unpair device").performScrollTo().performClick()
-        compose.onNode(hasText("Unpair device") and hasAnyAncestor(isDialog())).performClick()
+        compose.onNodeWithText("Unpair phone").performScrollTo().performClick()
+        compose.onNode(hasText("Unpair phone") and hasAnyAncestor(isDialog())).performClick()
         awaitText("Not paired")
         compose.onNodeWithText("Pair device").performScrollTo().performClick()
         val pairButton = hasText("Pair device") and hasClickAction()
@@ -194,7 +194,7 @@ class HestiaHomeBudgetNavigationTest {
         compose.onNodeWithContentDescription("Settings").performClick()
         awaitText("Paired")
         compose.onNodeWithText("Paired").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Unpair device").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Unpair phone").performScrollTo().assertIsDisplayed()
     }
 
     private var actorName = Actor

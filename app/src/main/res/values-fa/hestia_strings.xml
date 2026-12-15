@@ -18,6 +18,7 @@
     <string name="hestia_device_total">دستگاه‌ها: %1$d</string>
     <string name="hestia_confirmed">تأییدشده: %1$d</string>
     <string name="hestia_unknown">ناشناخته: %1$d</string>
+    <string name="hestia_signed_in_as">با نام کاربری %1$s وارد شده‌اید</string>
     <string name="hestia_invalid_address">نشانی HTTPS سرور را وارد کنید؛ برای مثال https://hestia.example.</string>
     <string name="hestia_unauthorized">ورود به Hestia ممکن نشد. نام کاربری و رمز عبور را بررسی کنید.</string>
     <string name="hestia_session_ended">نشست شما پایان یافت. دوباره وارد شوید.</string>

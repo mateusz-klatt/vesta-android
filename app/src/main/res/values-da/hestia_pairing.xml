@@ -6,6 +6,6 @@
     <string name="hestia_pairing_pair_again">Dan par igen</string>
     <string name="hestia_pairing_cancel">Annuller</string>
     <string name="hestia_pairing_pair_device">Par enheden</string>
-    <string name="hestia_pairing_unpair_device">Ophæv pardannelse med enheden</string>
+    <string name="hestia_pairing_unpair_device">Ophæv pardannelse med telefonen</string>
     <string name="hestia_pairing_unpair_consequence">Denne enhed mister adgangen til kvitteringer.</string>
 </resources>

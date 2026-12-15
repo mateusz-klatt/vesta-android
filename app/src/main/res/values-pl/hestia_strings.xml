@@ -18,6 +18,7 @@
     <string name="hestia_device_total">Urządzenia: %1$d</string>
     <string name="hestia_confirmed">Potwierdzone: %1$d</string>
     <string name="hestia_unknown">Nieznane: %1$d</string>
+    <string name="hestia_signed_in_as">Zalogowano jako %1$s</string>
     <string name="hestia_invalid_address">Podaj adres HTTPS serwera, np. https://hestia.example.</string>
     <string name="hestia_unauthorized">Logowanie do Hestii się nie powiodło. Sprawdź nazwę użytkownika i hasło.</string>
     <string name="hestia_session_ended">Twoja sesja wygasła. Zaloguj się ponownie.</string>

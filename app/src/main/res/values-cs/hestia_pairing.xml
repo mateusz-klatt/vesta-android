@@ -6,6 +6,6 @@
     <string name="hestia_pairing_pair_again">Spárovat znovu</string>
     <string name="hestia_pairing_cancel">Zrušit</string>
     <string name="hestia_pairing_pair_device">Spárovat zařízení</string>
-    <string name="hestia_pairing_unpair_device">Zrušit spárování zařízení</string>
+    <string name="hestia_pairing_unpair_device">Zrušit spárování telefonu</string>
     <string name="hestia_pairing_unpair_consequence">Toto zařízení už nebude mít přístup k účtenkám.</string>
 </resources>

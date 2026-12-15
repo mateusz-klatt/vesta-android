@@ -6,6 +6,6 @@
     <string name="hestia_pairing_pair_again">I-pair ulit</string>
     <string name="hestia_pairing_cancel">Kanselahin</string>
     <string name="hestia_pairing_pair_device">I-pair ang device</string>
-    <string name="hestia_pairing_unpair_device">I-unpair ang device</string>
+    <string name="hestia_pairing_unpair_device">I-unpair ang telepono</string>
     <string name="hestia_pairing_unpair_consequence">Mawawalan ng access sa mga resibo ang device na ito.</string>
 </resources>

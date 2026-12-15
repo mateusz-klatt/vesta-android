@@ -18,6 +18,7 @@
     <string name="hestia_device_total">Enheter: %1$d</string>
     <string name="hestia_confirmed">Bekreftet: %1$d</string>
     <string name="hestia_unknown">Ukjent: %1$d</string>
+    <string name="hestia_signed_in_as">Logget inn som %1$s</string>
     <string name="hestia_invalid_address">Skriv inn serverens HTTPS-adresse, for eksempel https://hestia.example.</string>
     <string name="hestia_unauthorized">Kunne ikke logge deg inn på Hestia. Sjekk brukernavn og passord.</string>
     <string name="hestia_session_ended">Økten din er avsluttet. Logg inn på nytt.</string>
