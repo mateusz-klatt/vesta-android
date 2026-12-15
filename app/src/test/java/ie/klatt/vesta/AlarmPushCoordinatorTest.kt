@@ -326,15 +326,17 @@ class AlarmPushCoordinatorTest {
         runCurrent()
         assertFalse(fixture.store.enabled)
         assertEquals(1, fixture.messaging.deletes)
-        assertFalse(fixture.registrar.calls.any { it.startsWith("DELETE") })
+        assertEquals(listOf("DELETE fixture-session"), fixture.registrar.calls.filter { it.startsWith("DELETE") })
 
         fixture.push.signIn(session, allowed = true, known = true)
         fixture.push.setEnabled(true)
         runCurrent()
+        val beforeSwitch = fixture.registrar.calls.toList()
         fixture.push.signIn(HestiaSession(origin, "other-manager", "other-session"), allowed = true, known = true)
         runCurrent()
         assertFalse(fixture.store.enabled)
         assertEquals(2, fixture.messaging.deletes)
+        assertEquals(beforeSwitch, fixture.registrar.calls)
     }
 
     @Test
