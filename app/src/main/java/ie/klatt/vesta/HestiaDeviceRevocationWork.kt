@@ -76,7 +76,8 @@ class HestiaDeviceRevocationWorker(context: Context, params: WorkerParameters) :
 
 /**
  * A revoke hestia has refused [MaxRefusals] times stays on disk until the next foreground resets its budget.
- * Requests that could not reach hestia return their reservation and can retry.
+ * If the counter is unavailable, this run sends one request and leaves a refusal for WorkManager's backoff.
+ * Transient failures and incomplete local cleanup retry even if the reservation cannot be refunded.
  *
  * @return false when the worker should try again.
  */
@@ -86,26 +87,33 @@ internal suspend fun drainHestiaDeviceRevocations(
 ): Boolean = hestiaDeviceRevocationLock.withLock {
     val pending = store.readRevocations()
     var settled = pending.complete
-    for (credential in pending.credentials) {
-        val attempt = store.reserveRevocationAttempt(credential, MaxRefusals) ?: continue
-        val outcome = try {
-            api.revoke(credential)
-        } catch (failure: HestiaFailure) {
-            val retry = if (failure.kind == HestiaFailureKind.Redirect) attempt < MaxRefusals
-                else store.refundRevocationAttempt(credential, attempt)
-            if (retry) settled = false
-            continue
-        } catch (failure: HestiaDeviceRequestFailure) {
-            val retry = if (failure.isRefusal) attempt < MaxRefusals else store.refundRevocationAttempt(credential, attempt)
-            if (retry) settled = false
-            continue
+    for (credential in pending.credentials.distinctBy { it.origin to it.token }) {
+        val attempt = when (val reservation = store.reserveRevocationAttempt(credential, MaxRefusals)) {
+            is HestiaDeviceRevocationReservation.Reserved -> reservation.attempt
+            HestiaDeviceRevocationReservation.Exhausted -> continue
+            HestiaDeviceRevocationReservation.Unavailable -> null
         }
-        val recorded = when (outcome) {
-            HestiaDeviceRevocation.Done ->
-                store.clearIfCurrent(credential) != HestiaDeviceCredentialRemoval.Unavailable
-            HestiaDeviceRevocation.Expired -> store.expire(credential)
+        val completed = try {
+            val recorded = when (api.revoke(credential)) {
+                HestiaDeviceRevocation.Done ->
+                    store.clearIfCurrent(credential) != HestiaDeviceCredentialRemoval.Unavailable
+                HestiaDeviceRevocation.Expired -> store.expire(credential)
+            }
+            recorded && store.dropRevocation(credential)
+        } catch (failure: Exception) {
+            val refused = when (failure) {
+                is HestiaFailure -> failure.kind == HestiaFailureKind.Redirect
+                is HestiaDeviceRequestFailure -> failure.isRefusal
+                else -> throw failure
+            }
+            if (refused) {
+                if (attempt != MaxRefusals) settled = false
+                continue
+            }
+            false
         }
-        if ((!recorded || !store.dropRevocation(credential)) && store.refundRevocationAttempt(credential, attempt)) {
+        if (!completed) {
+            if (attempt != null) store.refundRevocationAttempt(credential, attempt)
             settled = false
         }
     }

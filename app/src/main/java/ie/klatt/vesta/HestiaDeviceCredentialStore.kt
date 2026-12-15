@@ -137,6 +137,12 @@ internal sealed interface HestiaDeviceCredentialRead {
 /** @param complete false when an entry or the queue could not be read, so another run is needed. */
 internal class HestiaDeviceRevocations(val credentials: List<HestiaDeviceCredential>, val complete: Boolean)
 
+internal sealed interface HestiaDeviceRevocationReservation {
+    data class Reserved(val attempt: Int) : HestiaDeviceRevocationReservation
+    data object Exhausted : HestiaDeviceRevocationReservation
+    data object Unavailable : HestiaDeviceRevocationReservation
+}
+
 internal enum class HestiaDeviceCredentialRemoval {
     Cleared, Missing, DifferentCredential, Unavailable,
 }
@@ -400,27 +406,30 @@ internal open class HestiaDeviceCredentialStore(
         true
     }
 
-    /** A request may be sent only after reserving a possible refusal. A full or unwritable counter pauses it. */
-    suspend fun reserveRevocationAttempt(credential: HestiaDeviceCredential, limit: Int): Int? = storageOperation(null) {
-        val count = revocationFile(credential, RefusalSuffix)
-        Files.createDirectories(pendingRevocations.toPath())
-        RandomAccessFile(count, "rw").use { file ->
-            val attempts = file.length()
-            if (attempts >= limit) return@storageOperation null
-            file.seek(attempts)
-            file.write(0)
-            file.fd.sync()
-            attempts.toInt() + 1
+    /** Reserves a possible refusal on disk before the request. */
+    suspend fun reserveRevocationAttempt(
+        credential: HestiaDeviceCredential,
+        limit: Int,
+    ): HestiaDeviceRevocationReservation =
+        storageOperation(HestiaDeviceRevocationReservation.Unavailable) {
+            val count = revocationFile(credential, RefusalSuffix)
+            Files.createDirectories(pendingRevocations.toPath())
+            RandomAccessFile(count, "rw").use { file ->
+                val attempts = file.length()
+                if (attempts >= limit) return@storageOperation HestiaDeviceRevocationReservation.Exhausted
+                file.seek(attempts)
+                file.write(0)
+                file.fd.sync()
+                HestiaDeviceRevocationReservation.Reserved(attempts.toInt() + 1)
+            }
         }
-    }
 
-    /** An attempt that did not end in a permanent refusal does not consume the budget. */
-    suspend fun refundRevocationAttempt(credential: HestiaDeviceCredential, attempt: Int): Boolean = storageOperation(false) {
+    /** Returns the reservation after a non-refusal when the counter is writable. */
+    suspend fun refundRevocationAttempt(credential: HestiaDeviceCredential, attempt: Int) = storageOperation(Unit) {
         FileChannel.open(revocationFile(credential, RefusalSuffix).toPath(), WRITE).use {
             it.truncate(attempt.toLong() - 1)
             it.force(true)
         }
-        true
     }
 
     suspend fun resetRefusals() = storageOperation(Unit) {

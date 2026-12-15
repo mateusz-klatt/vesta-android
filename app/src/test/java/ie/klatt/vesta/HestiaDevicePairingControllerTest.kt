@@ -1,6 +1,7 @@
 package ie.klatt.vesta
 
 import java.nio.file.Files
+import java.nio.file.Path
 import java.security.KeyStoreException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -603,19 +604,48 @@ class HestiaDevicePairingControllerTest {
 
     @Test
     fun aRevokeWithUnwritableRefusalBookkeepingIsLeftQueued() = runTest {
-        val blocked = "device-blocked"
-        val fixture = Fixture(backgroundScope, revoke = {
-            if (it.bearerToken == blocked) HestiaResponse(404) else HestiaResponse(503)
-        })
-        assertTrue(fixture.store.queueRevocation(credential(Session, token = blocked)))
+        var reply = HestiaResponse(404)
+        val fixture = Fixture(backgroundScope, revoke = { reply })
+        assertTrue(fixture.store.queueRevocation(credential(Session)))
         val queued = fixture.pendingFiles().single()
         val counter = queued.resolveSibling(queued.nameWithoutExtension + ".refused")
         Files.createSymbolicLink(counter.toPath(), queued.resolveSibling("missing/count").toPath())
-        assertTrue(fixture.store.queueRevocation(credential(Session)))
 
-        repeat(10) { assertFalse(fixture.drainRevocations(fixture.reopenStore())) }
-        assertEquals(List(10) { OneDevice }, fixture.posts.map { it.bearerToken })
-        assertEquals(setOf(blocked, OneDevice), fixture.store.readRevocations().credentials.map { it.token }.toSet())
+        repeat(3) { completed ->
+            val settled = fixture.drainRevocations(fixture.reopenStore())
+            assertEquals(List(completed + 1) { OneDevice }, fixture.posts.map { it.bearerToken })
+            assertFalse(settled)
+        }
+        assertEquals(listOf(OneDevice), fixture.store.readRevocations().credentials.map { it.token })
+
+        // An interrupted replacement can leave the queued bearer in both records.
+        assertTrue(fixture.store.save(credential(Session).asRevoking()))
+        assertFalse(fixture.drainRevocations(fixture.reopenStore()))
+        assertEquals(4, fixture.posts.size)
+
+        reply = Revoked
+        assertTrue(fixture.drainRevocations(fixture.reopenStore()))
+        assertEquals(5, fixture.posts.size)
+        assertTrue(fixture.store.readRevocations().credentials.isEmpty())
+    }
+
+    @Test
+    fun aRevokeWithAnUnrefundableAttemptIsRetried() = runTest {
+        lateinit var counter: Path
+        val fixture = Fixture(backgroundScope, revoke = {
+            Files.move(counter, counter.resolveSibling("saved-counter"))
+            Files.createDirectory(counter)
+            HestiaResponse(503)
+        })
+        assertTrue(fixture.store.queueRevocation(credential(Session)))
+        val queued = fixture.pendingFiles().single()
+        counter = queued.resolveSibling(queued.nameWithoutExtension + ".refused").toPath()
+
+        val settled = fixture.drainRevocations()
+        assertEquals(1, fixture.posts.size)
+        assertEquals(1L, Files.size(counter.resolveSibling("saved-counter")))
+        assertFalse(settled)
+        assertEquals(listOf(OneDevice), fixture.store.readRevocations().credentials.map { it.token })
     }
 
     @Test
