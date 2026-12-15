@@ -5,11 +5,12 @@ import android.graphics.Rect
 import com.google.mlkit.vision.text.Text
 
 internal fun Text.orderedReceiptText(width: Int, height: Int): ReceiptPageText {
-    val fragments = textBlocks.flatMap { block ->
-        block.lines.map { line -> receiptTextFragment(line.text, line.boundingBox, line.cornerPoints, width, height) }
-    }
     val aspectRatio = if (width > 0 && height > 0) height.toDouble() / width else 1.0
-    return ReceiptLineOrdering.ordering(fragments, imageAspectRatio = aspectRatio).toReceiptPageText()
+    return ReceiptLineOrdering.ordering(receiptFragments(width, height), imageAspectRatio = aspectRatio).toReceiptPageText()
+}
+
+internal fun Text.receiptFragments(width: Int, height: Int): List<TextFragment> = textBlocks.flatMap { block ->
+    block.lines.map { line -> receiptTextFragment(line.text, line.boundingBox, line.cornerPoints, width, height) }
 }
 
 internal fun receiptTextFragment(

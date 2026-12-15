@@ -24,6 +24,15 @@ class ReceiptDecodeSizeTest {
     }
 
     @Test
+    fun usesTheSmallestPowerOfTwoThatFitsTheStripBudget() {
+        assertEquals(1, receiptStripSampleSize(4096))
+        assertEquals(2, receiptStripSampleSize(4097))
+        assertEquals(2, receiptStripSampleSize(8192))
+        assertEquals(4, receiptStripSampleSize(8193))
+        assertEquals(524288, receiptStripSampleSize(Int.MAX_VALUE))
+    }
+
+    @Test
     fun scalesThumbnailsToTheirLongerEdge() {
         assertNull(receiptThumbnailSize(100, 144))
         assertEquals(72 to 144, receiptThumbnailSize(400, 800))

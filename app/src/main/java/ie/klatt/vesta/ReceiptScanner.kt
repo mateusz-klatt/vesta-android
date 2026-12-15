@@ -3,7 +3,6 @@ package ie.klatt.vesta
 import android.content.ContentResolver
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.ColorSpace
 import android.graphics.ImageDecoder
 import android.net.Uri
 import androidx.core.content.FileProvider
@@ -17,9 +16,12 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.util.concurrent.Executor
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
@@ -78,14 +80,14 @@ internal class ReceiptScanner(context: Context) : Closeable {
     }
 
     suspend fun recognize(uri: Uri): ReceiptPagesText = withContext(Dispatchers.IO) {
-        val page = readText(uri)
+        val page = readPhoto(uri, register = false).reading.ordering.toReceiptPageText()
         val review = ReceiptOverlapReview.UnresolvedPrices.takeIf { page.needsReview }
         ReceiptPagesText(PANRedactor.redact(page.text), review)
     }
 
     /** OCR the photos one at a time, in order, then merge and redact the receipt text. */
     suspend fun recognizePages(uris: List<Uri>): ReceiptPagesText = withContext(Dispatchers.IO) {
-        recognizeReceiptPages(uris, ::readText)
+        recognizeReceiptPhotos(uris) { uri -> readPhoto(uri, register = uris.size > 1) }
     }
 
     suspend fun loadThumbnail(uri: Uri): Bitmap = withContext(Dispatchers.IO) {
@@ -98,20 +100,29 @@ internal class ReceiptScanner(context: Context) : Closeable {
         }
     }
 
-    private suspend fun readText(uri: Uri): ReceiptPageText =
-        ocrQueue.read { withContext(Dispatchers.IO) { startReading(uri) } }
-
-    private fun startReading(uri: Uri): Deferred<ReceiptPageText> {
-        val source = ImageDecoder.createSource(appContext.contentResolver, uri)
-        val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
-
-            receiptDownsampleSize(info.size.width, info.size.height)?.let { (width, height) ->
-                decoder.setTargetSize(width, height)
+    private suspend fun readPhoto(uri: Uri, register: Boolean): ReceiptPhotoPage {
+        ReceiptPhotoDecoder(appContext.contentResolver, uri).use { decoder ->
+            val (width, height) = decoder.size
+            val reading = readReceiptText(width, height, { strip, resampling ->
+                ocrQueue.read { startReading(decoder.decode(strip, resampling)) }
+            }, allowStrips = decoder.canReadStrips)
+            val preview = if (register && reading.ordering.lines.isNotEmpty()) {
+                currentCoroutineContext().ensureActive()
+                try {
+                    decoder.preview()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                }
+            } else {
+                null
             }
+            return ReceiptPhotoPage(reading, preview)
         }
+    }
 
+    private fun startReading(bitmap: Bitmap): Deferred<List<TextFragment>> {
         val width = bitmap.width
         val height = bitmap.height
         val recognition = try {
@@ -121,7 +132,7 @@ internal class ReceiptScanner(context: Context) : Closeable {
             throw failure
         }
         return recognition.completeReceiptRead(releaseBitmap = bitmap::recycle) { recognized ->
-            recognized.orderedReceiptText(width, height)
+            recognized.receiptFragments(width, height)
         }
     }
 
@@ -137,25 +148,25 @@ internal class ReceiptScanner(context: Context) : Closeable {
 
 private val receiptCompletionExecutor = Executor { command -> command.run() }
 
-internal fun <T> Task<T>.completeReceiptRead(
+internal fun <T, R> Task<T>.completeReceiptRead(
     releaseBitmap: () -> Unit,
-    orderText: (T) -> ReceiptPageText,
-): Deferred<ReceiptPageText> {
+    readResult: (T) -> R,
+): Deferred<R> {
     // Cancelling the caller can leave ML Kit still reading the bitmap.
-    val text = CompletableDeferred<ReceiptPageText>()
+    val result = CompletableDeferred<R>()
     addOnCompleteListener(receiptCompletionExecutor) { task ->
         try {
             releaseBitmap()
             if (task.isSuccessful) {
-                text.complete(orderText(task.result))
+                result.complete(readResult(task.result))
             } else {
-                text.completeExceptionally(task.exception ?: IOException("Text recognition failed"))
+                result.completeExceptionally(task.exception ?: IOException("Text recognition failed"))
             }
         } catch (failure: Throwable) {
-            text.completeExceptionally(failure)
+            result.completeExceptionally(failure)
         }
     }
-    return text
+    return result
 }
 
 private const val MAX_DECODED_EDGE = 4096
@@ -163,6 +174,12 @@ private const val MAX_THUMBNAIL_EDGE = 144
 
 internal fun receiptDownsampleSize(width: Int, height: Int): Pair<Int, Int>? =
     downsampleSize(width, height, MAX_DECODED_EDGE)
+
+internal fun receiptStripSampleSize(longEdge: Int): Int {
+    var sampleSize = 1
+    while (longEdge > MAX_DECODED_EDGE.toLong() * sampleSize) sampleSize *= 2
+    return sampleSize
+}
 
 internal fun receiptThumbnailSize(width: Int, height: Int): Pair<Int, Int>? =
     downsampleSize(width, height, MAX_THUMBNAIL_EDGE)
