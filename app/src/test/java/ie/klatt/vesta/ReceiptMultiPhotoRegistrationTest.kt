@@ -1,5 +1,6 @@
 package ie.klatt.vesta
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -16,6 +17,29 @@ class ReceiptMultiPhotoRegistrationTest {
         val result = recognizeFixtureCrops(rows, listOf(0, 12, 24))
         assertEquals(rows, result.text.lines())
         assertNull(result.overlapReview)
+    }
+
+    @Test
+    fun translationFailureUsesTextAlignment() = runTest {
+        val rows = sampleRows(16)
+        val fragments = listOf(geometricRows(rows, 0, 10), geometricRows(rows, 6, 16))
+
+        val result = readFragments(fragments) { error("Fixture translator failure") }
+
+        assertEquals(rows, result.text.lines())
+        assertEquals(ReceiptOverlapReview.TextAlignment, result.overlapReview)
+        assertEquals(listOf(1), result.trimmedSeams)
+    }
+
+    @Test
+    fun translationCancellationPropagates() = runTest {
+        val rows = sampleRows(16)
+        val fragments = listOf(geometricRows(rows, 0, 10), geometricRows(rows, 6, 16))
+        val cancelled = CancellationException("Fixture translator cancelled")
+
+        val failure = runCatching { readFragments(fragments) { throw cancelled } }.exceptionOrNull()
+
+        assertEquals(cancelled, failure)
     }
 
     @Test

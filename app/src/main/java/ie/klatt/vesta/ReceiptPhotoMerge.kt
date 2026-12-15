@@ -82,7 +82,13 @@ internal class ReceiptPageMerger {
     fun add(lines: List<String>) = add(textOnlyPage(lines), registration = null)
 
     suspend fun add(current: ReceiptPhotoPage, translator: ReceiptPhotoTranslator) {
-        val registration = previous?.let { ReceiptPhotoRegistration.between(it, current, translator) }
+        val registration = try {
+            previous?.let { ReceiptPhotoRegistration.between(it, current, translator) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
         currentCoroutineContext().ensureActive()
         add(current, registration)
     }

@@ -5,8 +5,10 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
 internal data class ReceiptImageSize(val width: Int, val height: Int) {
     fun scaled(scale: Double) = ReceiptImageSize(
@@ -70,7 +72,7 @@ internal fun interface ReceiptPhotoTranslator {
 
 /** Finds a translation by matching intensities in the overlapping part of the previews. */
 internal object ReceiptPreviewTranslation : ReceiptPhotoTranslator {
-    override suspend fun translate(grid: ReceiptPhotoGrid): ReceiptPhotoShift? {
+    override suspend fun translate(grid: ReceiptPhotoGrid): ReceiptPhotoShift? = withContext(Dispatchers.Default) {
         val (upper, lower) = grid
         val upperRows = rowProfile(upper)
         val lowerRows = rowProfile(lower)
@@ -104,9 +106,11 @@ internal object ReceiptPreviewTranslation : ReceiptPhotoTranslator {
             }
             best
         }
-        val best = results.maxByOrNull { it.score } ?: return null
-        if (best.score < 0.65 || results.any { abs(it.down - best.down) > 4 && it.score >= best.score - 0.04 }) return null
-        return ReceiptPhotoShift(best.x.toDouble(), best.down.toDouble())
+        val best = results.maxByOrNull { it.score } ?: return@withContext null
+        if (best.score < 0.65 || results.any { abs(it.down - best.down) > 4 && it.score >= best.score - 0.04 }) {
+            return@withContext null
+        }
+        ReceiptPhotoShift(best.x.toDouble(), best.down.toDouble())
     }
 
     private data class Candidate(val x: Int, val down: Int, val score: Double)
