@@ -10,7 +10,7 @@ class ReceiptLineOrderingTest {
 
     @Test
     fun testTopToBottomLeftToRight() {
-        // Shuffled on purpose = Vision gives no reading order.
+        // The fragments are shuffled across rows and within a row.
         val fragments = listOf(
             frag("3,49 A", x = 0.7, y = 0.80),
             frag("SKLEP", x = 0.1, y = 0.90),
