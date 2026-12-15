@@ -52,7 +52,7 @@ class HestiaAlarmDevicesTest {
             currentAccess = { access },
             events = HestiaAlarmEventSource { _, _ -> flow { awaitCancellation() } },
             checks = object : HestiaAlarmChecks {
-                override fun onAlarmRefused(write: Boolean) = Unit
+                override fun onAlarmRefused() = Unit
                 override fun recheckAlarm() {
                     denied++
                 }

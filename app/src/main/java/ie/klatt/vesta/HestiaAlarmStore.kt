@@ -26,7 +26,7 @@ internal data class HestiaAlarmAccess(
 /** The capability checks that follow a 403. */
 internal interface HestiaAlarmChecks {
     /** hestia refused an alarm request: only a check sent after this confirms the access again. */
-    fun onAlarmRefused(write: Boolean = false)
+    fun onAlarmRefused()
 
     /** Sends a check, or leaves it to one that is running or queued and answers the last refusal. */
     fun recheckAlarm()
@@ -171,8 +171,8 @@ internal class HestiaAlarmStore(
             if (expired === session) close()
             onSessionExpired(expired)
         },
-        onForbidden = { write ->
-            checks?.onAlarmRefused(write)
+        onForbidden = {
+            checks?.onAlarmRefused()
             checks?.recheckAlarm()
         },
         onRemoving = onRemovingDevice,
@@ -445,7 +445,7 @@ internal class HestiaAlarmStore(
                 return@launch
             }
             if (result == HestiaAlarmAckAll.Forbidden) {
-                checks?.onAlarmRefused(write = true)
+                checks?.onAlarmRefused()
                 if (ticket == generation && !hidden) {
                     state.value = state.value?.copy(
                         pendingConfirmation = null,
@@ -749,7 +749,7 @@ internal class HestiaAlarmStore(
                     onSessionExpired(login)
                 }
                 HestiaFailureKind.Forbidden -> {
-                    checks?.onAlarmRefused(write = failure != HestiaAlarmFailure.Load)
+                    checks?.onAlarmRefused()
                     val again = failure == HestiaAlarmFailure.Load && retried
                     if (failure == HestiaAlarmFailure.Load) {
                         hide()

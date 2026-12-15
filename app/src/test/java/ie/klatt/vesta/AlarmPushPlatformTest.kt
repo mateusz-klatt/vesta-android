@@ -184,68 +184,6 @@ class AlarmPushPlatformTest {
         assertTrue(next.invalidationPending)
     }
 
-    @Test
-    fun restoredAccessResumesNotificationsAfterRestartOnlyForTheSameAccount() {
-        val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example"))
-        val session = HestiaSession(origin, "fixture-manager", "fixture-session")
-        val other = HestiaSession(origin, "other-manager", "other-session")
-        val calls = mutableListOf<String>()
-        var token = "initial"
-        val messaging = object : AlarmPushMessaging {
-            override val available = true
-            override suspend fun token() = token
-            override suspend fun deleteToken() {
-                calls += "delete FCM"
-                token = "replacement"
-            }
-        }
-        val registrar = object : AlarmPushRegistrar {
-            override suspend fun register(session: HestiaSession, installId: String, token: String): AlarmPushResult {
-                calls += "POST $token ${session.bearerToken}"
-                return AlarmPushResult.Done
-            }
-
-            override suspend fun unregister(session: HestiaSession, installId: String): AlarmPushResult {
-                calls += "DELETE ${session.bearerToken}"
-                return AlarmPushResult.Done
-            }
-        }
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-        try {
-            fun coordinator() =
-                AlarmPushCoordinator(SharedAlarmPushPreferences(context), messaging, registrar, scope) { true }
-            val push = coordinator()
-            push.onSession(session)
-            push.onAccess(session, allowed = true, known = true)
-            push.setEnabled(true)
-            push.onAccess(session, allowed = false, known = true)
-            assertFalse(SharedAlarmPushPreferences(context).enabled)
-
-            val restored = coordinator()
-            restored.onSession(session)
-            restored.onAccess(session, allowed = false, known = false)
-            assertFalse(SharedAlarmPushPreferences(context).enabled)
-            restored.onAccess(session, allowed = true, known = true)
-            assertTrue(SharedAlarmPushPreferences(context).enabled)
-            assertEquals(
-                listOf("POST initial fixture-session", "DELETE fixture-session", "delete FCM", "POST replacement fixture-session"),
-                calls,
-            )
-
-            restored.onAccess(session, allowed = false, known = true)
-            calls.clear()
-            val switched = coordinator()
-            switched.onSession(other)
-            switched.onAccess(other, allowed = true, known = true)
-            switched.onSession(session)
-            switched.onAccess(session, allowed = true, known = true)
-            assertFalse(SharedAlarmPushPreferences(context).enabled)
-            assertTrue(calls.isEmpty())
-        } finally {
-            scope.cancel()
-        }
-    }
-
     /** The token deletion is over, but hestia had already sent this one. */
     @Test
     fun anAlertIsNotShownOnceAlertsAreOff() {

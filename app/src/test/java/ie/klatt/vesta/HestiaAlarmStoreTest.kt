@@ -65,7 +65,7 @@ class HestiaAlarmStoreTest {
             },
             onSessionExpired = { expired += it },
             checks = object : HestiaAlarmChecks {
-                override fun onAlarmRefused(write: Boolean) {
+                override fun onAlarmRefused() {
                     access = access?.copy(isRefused = true)
                 }
 

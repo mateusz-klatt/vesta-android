@@ -60,7 +60,7 @@ internal data class HestiaDevicePairingState(
     /** Server confirmed contract 0.103.0 or later via `/api/auth/features`. */
     val supportsAlarm0103: Boolean = false,
     val canReadEvents: Boolean = false,
-    /** A check resolved the alarm grant or withdrew a previously checked grant. */
+    /** [canViewAlarm] comes from a resolved capability check, which a recheck keeps until it resolves. */
     val alarmKnown: Boolean = false,
     /** A refusal could not be verified and the open alarm screen can only ask to check again. */
     val alarmRecheckRequired: Boolean = false,
@@ -191,10 +191,8 @@ internal class HestiaDevicePairingController(
         if (current.key in mutations) current.refreshAfterMutation = true else refresh()
     }
 
-    override fun onAlarmRefused(write: Boolean) {
-        val current = binding ?: return
-        current.alarmRefusals++
-        if (write) current.lastAlarmWriteRefusal = current.alarmRefusals
+    override fun onAlarmRefused() {
+        binding?.let { it.alarmRefusals++ }
     }
 
     override fun canRetryAlarm(session: HestiaSession): Boolean =
@@ -544,8 +542,8 @@ internal class HestiaDevicePairingController(
                 mutableState.value = HestiaDevicePairingState(
                     requiresUpdate = legacy,
                     denial = denial,
-                    alarmKnown = legacy || denial == HestiaDevicePairingDenial.Forbidden ||
-                        (retryAlarm && current.lastAlarmWriteRefusal > current.confirmedRefusals),
+                    // A failed check only preserves a denial already confirmed by a capability check.
+                    alarmKnown = keepAlarmKnown && !keepAlarm,
                     alarmRecheckRequired = retryAlarm,
                 )
                 onUnavailable?.invoke()
@@ -1000,7 +998,6 @@ internal class HestiaDevicePairingController(
         var refreshAfterMutation = false
         /** Refused alarm requests so far, and how many of them came before the last check sent and confirmed. */
         var alarmRefusals = 0
-        var lastAlarmWriteRefusal = 0
         var probedRefusals = 0
         var confirmedRefusals = 0
         var alarmRecheckQueued = false

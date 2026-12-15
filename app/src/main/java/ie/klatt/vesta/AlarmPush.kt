@@ -31,15 +31,14 @@ internal interface AlarmPushMessaging {
  */
 internal interface AlarmPushPreferences {
     var enabled: Boolean
-    /** Sets [enabled] and clears [suspendedByAccessLoss]. @return whether the next process is sure to read it. */
+    /** Sets [enabled]. @return whether the next process is sure to read it: one that doesn't would drop every alert. */
     fun turnOn(): Boolean
     /**
      * Clears [enabled] and [registeredFingerprint] and, for [invalidate], sets [invalidationPending], in one write: a
      * process that died between them would leave the next one to delete the token and then register a new one.
-     * Saves [suspendForAccess] in the same write so the account's choice survives a lost grant.
+     * Alerts are off in this process in any case, and every later write here stores that too.
      */
-    fun turnOff(invalidate: Boolean, suspendForAccess: Boolean = false)
-    val suspendedByAccessLoss: Boolean
+    fun turnOff(invalidate: Boolean)
     /** A one-way key of the (origin, actor) the intent belongs to. */
     var account: String?
     var registeredFingerprint: String?
@@ -53,16 +52,12 @@ internal interface AlarmPushPreferences {
 
 internal class MemoryAlarmPushPreferences(override val installId: String = newAlarmInstallId()) : AlarmPushPreferences {
     override var enabled = false
-    override var suspendedByAccessLoss = false
-        private set
     override fun turnOn(): Boolean {
         enabled = true
-        suspendedByAccessLoss = false
         return true
     }
-    override fun turnOff(invalidate: Boolean, suspendForAccess: Boolean) {
+    override fun turnOff(invalidate: Boolean) {
         enabled = false
-        suspendedByAccessLoss = suspendForAccess
         registeredFingerprint = null
         if (invalidate) invalidationPending = true
     }
@@ -143,21 +138,17 @@ internal class AlarmPushCoordinator(
     }
 
     /**
-     * Whether [session]'s capabilities grant the alarm. A check that withdraws the grant ends push and uses
-     * the current session to try deleting the registration.
+     * Whether [session]'s capabilities grant the alarm. [known] is a resolved check, so a missing grant stops push
+     * locally (hestia would refuse the delete without it).
      */
     fun onAccess(session: HestiaSession?, allowed: Boolean, known: Boolean) {
         if (session == null || session !== this.session) return
         // On a cold start the grant resolves after the session.
         val granted = allowed && !this.allowed
         this.allowed = allowed
-        if (known && !allowed && (store.enabled || mayBeRegistered || upload != null)) {
-            stop(session, suspendForAccess = store.enabled)
-        }
+        if (known && !allowed && store.enabled) stop(null)
         publish()
-        if (!granted) return
-        if (!store.suspendedByAccessLoss) refresh()
-        else if (keepsPermission()) enable()
+        if (granted) refresh()
     }
 
     /** The **Alarm notifications** toggle. */
@@ -226,17 +217,17 @@ internal class AlarmPushCoordinator(
     }
 
     /**
-     * Toggle off, unpair, sign-out, or a removed grant: turn alerts off, delete the registration on hestia with
-     * [target] when there is one, then delete the FCM token. A removed grant can suspend the intent for later.
+     * Toggle off, unpair, sign-out, or a removed grant: clear the intent, delete the registration on hestia with
+     * [target] when there is one, then delete the FCM token. The token deletion is remembered until it succeeds.
      * Returns the newest pending write, which a sign-out awaits before it revokes the session it uses.
      */
-    fun stop(target: HestiaSession?, suspendForAccess: Boolean = false): Job? {
+    fun stop(target: HestiaSession?): Job? {
         val deleting = mayBeRegistered || upload != null || store.enabled
         generation++
         // A POST in flight is left to finish: cancelling it would not stop hestia from committing it late.
         upload = null
         refreshAgain = false
-        store.turnOff(invalidate = deleting, suspendForAccess = suspendForAccess)
+        store.turnOff(invalidate = deleting)
         mayBeRegistered = false
         mutableUi.value = mutableUi.value.copy(enabled = false, notice = null, requestPermission = false, busy = false)
         if (!messaging.available) return null
@@ -339,9 +330,7 @@ internal class AlarmPushCoordinator(
     /** Ties the intent to one (origin, actor): another account or server never inherits it. */
     private fun bind(account: String) {
         val bound = store.account
-        if (bound != null && bound != account &&
-            (store.enabled || store.suspendedByAccessLoss || store.registeredFingerprint != null)
-        ) {
+        if (bound != null && bound != account && (store.enabled || store.registeredFingerprint != null)) {
             // The old account's session is gone; deleting the FCM token ends its deliveries.
             stop(null)
         }

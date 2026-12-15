@@ -326,29 +326,6 @@ class HestiaAlarmNavigationTest {
     }
 
     @Test
-    fun aLegacyFeaturesRecheckTurnsOffMemberPushAndUsesTheCurrentSessionToUnregister() {
-        ackAllSupported = true
-        role = "viewer"
-        permissions = """["alarm.view","alarm.control"]"""
-        showHome()
-        enableAlarmNotifications()
-
-        featuresStatus = 404
-        compose.runOnIdle { checkNotNull(viewModel.devicePairing).refresh() }
-        awaitRequest { !isChecking() }
-        compose.runOnIdle {
-            assertFalse(pushStore.enabled)
-            assertFalse(push.ui.value.visible)
-        }
-        awaitRequest { fcmDeletes == 1 }
-        compose.runOnIdle {
-            val unregister = requests.single { it.path == HestiaAlarmPushTokenPath && it.method == "DELETE" }
-            assertEquals(Session, unregister.bearerToken)
-            assertNull(pushStore.registeredFingerprint)
-        }
-    }
-
-    @Test
     fun anUnavailableForegroundCapabilityCheckKeepsAlarmNotificationsOn() {
         assertForegroundCapabilityFailureKeepsAlarmNotificationsOn(503)
     }
@@ -430,7 +407,7 @@ class HestiaAlarmNavigationTest {
     }
 
     @Test
-    fun losingAlarmViewWithoutAPairedDeviceUnregistersAndStopsPush() {
+    fun losingAlarmViewWithoutAPairedDeviceStopsPushLocally() {
         ownBudget = """{"can_view":false,"can_use_receipts":false,"permissions":[]}"""
         showHome()
         awaitAction("Settings")
@@ -444,10 +421,8 @@ class HestiaAlarmNavigationTest {
         awaitRequest { fcmDeletes == 1 }
         compose.waitForIdle()
 
-        compose.runOnIdle {
-            val unregister = requests.single { it.path == HestiaAlarmPushTokenPath && it.method == "DELETE" }
-            assertEquals(Session, unregister.bearerToken)
-        }
+        // Hestia would refuse the delete, so only the FCM token goes; the toggle is hidden.
+        compose.runOnIdle { assertEquals(1, requests.count { it.path == HestiaAlarmPushTokenPath }) }
         compose.onNodeWithText("Alarm notifications").assertDoesNotExist()
     }
 
@@ -878,19 +853,20 @@ class HestiaAlarmNavigationTest {
             viewModel.alarm.confirmAcknowledgeAll()
             assertEquals(before, requests.size)
         }
-        awaitRequest { fcmDeletes == 1 }
-        compose.runOnIdle { assertFalse(pushStore.enabled) }
+        compose.runOnIdle {
+            assertTrue(pushStore.enabled)
+            assertEquals(0, fcmDeletes)
+        }
         compose.onNodeWithText("Door opened").assertDoesNotExist()
         compose.onNodeWithText(NoPermission).assertIsDisplayed()
 
         capabilitiesStatus = 200
         compose.onNodeWithText("Try again").performClick()
         awaitText("The alarm is not armed")
-        awaitRequest { pushStore.registeredFingerprint != null }
         compose.runOnIdle {
             assertTrue(pushStore.enabled)
             val methods = requests.filter { it.path == HestiaAlarmPushTokenPath }.map { it.method }
-            assertEquals(listOf("POST", "DELETE", "POST"), methods)
+            assertEquals(listOf("POST"), methods)
         }
         compose.onNodeWithText("Acknowledge").performClick()
         awaitText("Acknowledged", substring = true)
@@ -899,12 +875,20 @@ class HestiaAlarmNavigationTest {
     @Test
     fun aRefusedCapabilityCheckClosesTheAlarmAndHomeSaysWhy() {
         alarmModeCode = 403
-        openAlarm()
+        showHome()
+        enableAlarmNotifications()
+        awaitRequest { pushStore.registeredFingerprint != null }
+        openAlarmScreen()
         capabilitiesStatus = 403
         compose.onNodeWithText("Armed").performClick()
         compose.onNode(hasText("Arm") and hasAnyAncestor(isDialog())).performClick()
         awaitRequest { viewModel.alarm.ui.value == null }
         compose.onNodeWithText(NoPermission).assertIsDisplayed()
+        compose.runOnIdle {
+            assertTrue(pushStore.enabled)
+            assertEquals(0, fcmDeletes)
+            assertEquals(listOf("POST"), requests.filter { it.path == HestiaAlarmPushTokenPath }.map { it.method })
+        }
     }
 
     private fun openAlarm() {

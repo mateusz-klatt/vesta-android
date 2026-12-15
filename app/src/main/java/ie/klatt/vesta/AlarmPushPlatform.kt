@@ -72,14 +72,10 @@ internal class SharedAlarmPushPreferences(context: Context) : AlarmPushPreferenc
         get() = prefs.getBoolean("enabled", false)
         set(value) = prefs.edit().putBoolean("enabled", value).apply()
 
-    override val suspendedByAccessLoss: Boolean
-        get() = prefs.getBoolean("suspended_by_access_loss", false)
+    override fun turnOn(): Boolean = prefs.edit().putBoolean("enabled", true).commit()
 
-    override fun turnOn(): Boolean = prefs.edit().putBoolean("enabled", true).remove("suspended_by_access_loss").commit()
-
-    override fun turnOff(invalidate: Boolean, suspendForAccess: Boolean) {
+    override fun turnOff(invalidate: Boolean) {
         val edit = prefs.edit().putBoolean("enabled", false).remove("fingerprint")
-            .putBoolean("suspended_by_access_loss", suspendForAccess)
         if (invalidate) edit.putBoolean("invalidation_pending", true)
         edit.commit()
     }
