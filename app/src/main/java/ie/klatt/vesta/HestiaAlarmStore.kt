@@ -30,6 +30,8 @@ internal interface HestiaAlarmChecks {
 
     /** Sends a check, or leaves it to one that is running or queued and answers the last refusal. */
     fun recheckAlarm()
+
+    fun canRetryAlarm(session: HestiaSession): Boolean = false
 }
 
 /** As iOS AlarmStore.Failure. */
@@ -216,7 +218,12 @@ internal class HestiaAlarmStore(
 
     /** The user asked: the list starts over from page one. After a refused read, the access is checked first. */
     fun refresh() {
-        if (state.value == null || !stillAllowed()) return
+        val held = session ?: return
+        if (checks?.canRetryAlarm(held) == true) {
+            checks.recheckAlarm()
+            return
+        }
+        if (!stillAllowed()) return
         session?.origin?.let { origin ->
             if (origin !in ackAllRejectedOrigins && ackAllProbedOrigins[origin] == false) {
                 ackAllProbedOrigins.remove(origin)
@@ -538,7 +545,7 @@ internal class HestiaAlarmStore(
 
     private fun readMore() {
         val current = state.value ?: return
-        if (!current.isLoadingMore) return
+        if (!current.isLoadingMore || !stillAllowed()) return
         val cursor = current.nextCursor
         val held = session
         if (cursor == null || held == null) {
@@ -789,11 +796,16 @@ internal class HestiaAlarmStore(
     )
 
     private fun controlSession(): HestiaSession? =
-        currentAccess()?.takeIf { it.session === session && it.canControl }?.session
+        currentAccess()?.takeIf { it.session === session && it.canControl && (!it.isRefused || it.canManageUsers) }?.session
 
     private fun stillAllowed(): Boolean {
         val access = currentAccess()
         if (access == null || access.session !== session) {
+            val held = session
+            if (held != null && checks?.canRetryAlarm(held) == true) {
+                if (!hidden) hide()
+                return false
+            }
             close()
             onAccessLost()
             return false

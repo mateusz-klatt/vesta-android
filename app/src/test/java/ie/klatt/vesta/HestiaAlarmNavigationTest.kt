@@ -769,6 +769,46 @@ class HestiaAlarmNavigationTest {
     }
 
     @Test
+    fun aFailedRecheckAfterAMemberWriteRefusalWithdrawsReadAndControlUntilRetrySucceeds() {
+        ackAllSupported = true
+        role = "viewer"
+        permissions = """["alarm.view","alarm.control"]"""
+        showHome()
+        openAlarmScreen()
+
+        alarmModeCode = 403
+        capabilitiesStatus = 503
+        val checks = capabilityChecks()
+        compose.onNodeWithText("Armed").performClick()
+        compose.onNode(hasText("Arm") and hasAnyAncestor(isDialog())).performClick()
+        awaitRequest { capabilityChecks() > checks && !isChecking() }
+        compose.runOnIdle {
+            val pairing = checkNotNull(viewModel.devicePairing)
+            val state = pairing.state.value
+            assertFalse(state.canViewAlarm)
+            assertFalse(state.canControlAlarm)
+            assertFalse(state.supportsAlarm0103)
+            assertNull(pairing.alarmAccess())
+            val before = requests.size
+            viewModel.alarm.refreshLive()
+            viewModel.alarm.acknowledge("e1")
+            viewModel.alarm.requestMode(AlarmMode.Armed)
+            viewModel.alarm.confirmPendingMode()
+            viewModel.alarm.requestAcknowledgeAll()
+            viewModel.alarm.confirmAcknowledgeAll()
+            assertEquals(before, requests.size)
+        }
+        compose.onNodeWithText("Door opened").assertDoesNotExist()
+        compose.onNodeWithText(NoPermission).assertIsDisplayed()
+
+        capabilitiesStatus = 200
+        compose.onNodeWithText("Try again").performClick()
+        awaitText("The alarm is not armed")
+        compose.onNodeWithText("Acknowledge").performClick()
+        awaitText("Acknowledged", substring = true)
+    }
+
+    @Test
     fun aRefusedCapabilityCheckClosesTheAlarmAndHomeSaysWhy() {
         alarmModeCode = 403
         openAlarm()
