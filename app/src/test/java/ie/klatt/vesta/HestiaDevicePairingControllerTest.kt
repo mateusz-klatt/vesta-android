@@ -579,6 +579,56 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
+    fun anExhaustedQueueSurvivesSettledDrainsAndStartupWithoutScheduling() = runTest {
+        val fixture = Fixture(backgroundScope, revoke = { HestiaResponse(404) })
+        assertTrue(fixture.store.queueRevocation(credential(Session)))
+        repeat(8) { fixture.drainRevocations(fixture.reopenStore()) }
+        assertEquals(8, fixture.posts.size)
+        var scheduled = 0
+        resumeHestiaDeviceRevocations(fixture.reopenStore()) { scheduled++ }
+        fixture.drainRevocations(fixture.reopenStore())
+        assertEquals(0, scheduled)
+        assertEquals(8, fixture.posts.size)
+    }
+
+    @Test
+    fun aLostReplyConsumesTheDurableBudgetAcrossReopenedStores() = runTest {
+        val fixture = Fixture(backgroundScope, revoke = { throw HestiaFailure(HestiaFailureKind.InvalidResponse) })
+        assertTrue(fixture.store.queueRevocation(credential(Session)))
+        repeat(12) { fixture.drainRevocations(fixture.reopenStore()) }
+        assertEquals(8, fixture.posts.size)
+    }
+
+    @Test
+    fun anInFlightRevokeLeavesOtherInstallsFreeButNoSecondSender() = runTest {
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val fixture = Fixture(backgroundScope, revoke = {
+            if (it.bearerToken == OneDevice) {
+                started.complete(Unit)
+                release.await()
+            }
+            HestiaResponse(404)
+        })
+        val retired = credential(Session)
+        val replacement = credential(Session, token = "synthetic-replacement")
+        assertTrue(fixture.store.save(retired))
+        assertTrue(fixture.store.queueRevocation(retired))
+        val firstDrain = async { fixture.drainRevocations() }
+        started.await()
+        try {
+            assertEquals(HestiaDeviceCredentialRead.Missing, fixture.store.readInstalled())
+            assertEquals(HestiaDeviceCredentialSave.Saved, fixture.store.saveIfEmpty(replacement))
+            assertTrue(fixture.store.queueRevocation(replacement))
+            assertFalse(fixture.drainRevocations(fixture.reopenStore()))
+            assertEquals(listOf(OneDevice), fixture.posts.map { it.bearerToken })
+        } finally {
+            release.complete(Unit)
+        }
+        firstDrain.await()
+    }
+
+    @Test
     fun aRefusedRevokeIsNotSentAgainForAnotherOnesRetriesUntilTheNextForegroundOrStart() = runTest {
         val busy = "device-busy"
         var busyReply = HestiaResponse(503)

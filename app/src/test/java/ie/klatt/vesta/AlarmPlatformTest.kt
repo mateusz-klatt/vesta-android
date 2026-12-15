@@ -129,6 +129,28 @@ class AlarmPlatformTest {
     }
 
     @Test
+    fun anUnreadableLegacyBackupMasksPresenceUntilTheBackupCanBeImported() {
+        val directory = java.io.File(app.applicationInfo.dataDir, "shared_prefs").apply { mkdirs() }
+        val primary = java.io.File(directory, "alarm_presence.xml").apply {
+            writeText("""<map><boolean name="clear_pending" value="false"/><string name="lost_fence">primary</string></map>""")
+        }
+        val backup = java.io.File(directory, "alarm_presence.xml.bak").apply { mkdir() }
+        val gate = SharedAlarmClearGate(app)
+        assertTrue(gate.pending)
+        assertFalse(gate.recordLostFence("blocked"))
+        assertTrue(primary.isFile)
+        assertTrue(backup.isDirectory)
+
+        assertTrue(backup.delete())
+        backup.writeText("""<map><boolean name="clear_pending" value="true"/><string name="lost_fence">backup</string><string name="unrecognized_token">synthetic-token</string></map>""")
+        assertTrue(SharedAlarmClearGate(app).pending)
+        assertEquals("backup", SharedAlarmClearGate(app).lostFence)
+        assertEquals("synthetic-token", SharedAlarmClearGate(app).unrecognizedToken)
+        assertFalse(primary.exists())
+        assertFalse(backup.exists())
+    }
+
+    @Test
     fun aRefusedTokenStaysRecordedForTheNextProcessUntilItIsCleared() {
         SharedAlarmClearGate(app).unrecognizedToken = "synthetic-marker"
         assertEquals("synthetic-marker", SharedAlarmClearGate(app).unrecognizedToken)

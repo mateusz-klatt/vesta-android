@@ -136,6 +136,31 @@ class AlarmPushCoordinatorTest {
     }
 
     @Test
+    fun aRefusedTokenRefreshPreservesPushUntilCurrentCapabilitiesConfirmViewLoss() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.push.signIn(session, allowed = true, known = true)
+        fixture.push.setEnabled(true)
+        runCurrent()
+        val fingerprint = fixture.store.registeredFingerprint
+
+        fixture.messaging.token = "synthetic-rotated-token"
+        fixture.registrar.result = AlarmPushResult.Rejected
+        fixture.push.onNewToken()
+        runCurrent()
+        fixture.push.onAccess(session, allowed = false, known = false)
+        runCurrent()
+        assertTrue(fixture.store.enabled)
+        assertEquals(fingerprint, fixture.store.registeredFingerprint)
+        assertEquals(0, fixture.messaging.deletes)
+        assertEquals(2, fixture.registrar.calls.size)
+
+        fixture.push.onAccess(session, allowed = false, known = true)
+        runCurrent()
+        assertFalse(fixture.store.enabled)
+        assertEquals(1, fixture.messaging.deletes)
+    }
+
+    @Test
     fun aDeniedPermissionSendsNothing() = runTest {
         val fixture = Fixture(backgroundScope)
         fixture.permitted = false
