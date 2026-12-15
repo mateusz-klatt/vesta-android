@@ -585,6 +585,23 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
+    fun aReloginAfterASession401KeepsTheChangeServerFallbackIfTheRecordIsCorrupt() = runTest {
+        val fixture = Fixture(backgroundScope)
+        assertTrue(fixture.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
+        fixture.controller.bind(Session)
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired }
+
+        assertTrue(fixture.controller.bind(null))
+        fixture.credentialFile().writeBytes(ByteArray(10))
+        assertTrue(fixture.controller.bind(HestiaSession(Origin, Actor, "installer-relogin")))
+        fixture.await { it.problem == HestiaDevicePairingProblem.Storage && !it.isChecking }
+
+        fixture.controller.beginSignOut()
+        assertTrue(fixture.controller.queueSignOutRevocation())
+        assertEquals(listOf(OneDevice), fixture.store.readRevocations().credentials.map { it.token })
+    }
+
+    @Test
     fun aRefusedRevokeStopsAtEightRequestsButAnUnavailableServerIsRetried() = runTest {
         for (refusal in listOf(404, 302, 403)) {
             val fixture = Fixture(backgroundScope, revoke = { HestiaResponse(refusal) })
