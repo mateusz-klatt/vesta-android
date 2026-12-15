@@ -1,5 +1,7 @@
 package ie.klatt.vesta
 
+import com.google.android.gms.tasks.TaskCompletionSource
+
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
@@ -13,6 +15,33 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReceiptOcrQueueTest {
+    @Test
+    fun anOrderingErrorFailsTheReadAndReleasesTheQueue() = runTest {
+        val queue = ReceiptOcrQueue()
+        val recognition = TaskCompletionSource<String>()
+        val error = AssertionError("Synthetic ordering failure")
+        val events = mutableListOf<String>()
+        val text = recognition.task.completeReceiptRead(releaseBitmap = { events += "release bitmap" }) {
+            events += "order text"
+            throw error
+        }
+        val read = async { runCatching { queue.read { text } } }
+        runCurrent()
+        try {
+            recognition.setResult("OCR text")
+            assertTrue(text.isCompleted)
+        } finally {
+            if (!text.isCompleted) text.cancel()
+        }
+
+        val failure = read.await().exceptionOrNull()
+        assertTrue(failure is AssertionError)
+        assertEquals(error.message, failure?.message)
+        assertEquals(listOf("release bitmap", "order text"), events)
+        val retry = ReceiptPageText("Retry text")
+        assertEquals(retry, queue.read { CompletableDeferred(retry) })
+    }
+
     @Test
     fun aRetryDecodesOnlyAfterTheCancelledRecognitionReleasedItsBitmap() = runTest {
         val queue = ReceiptOcrQueue()

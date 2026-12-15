@@ -7,6 +7,7 @@ import android.graphics.ColorSpace
 import android.graphics.ImageDecoder
 import android.net.Uri
 import androidx.core.content.FileProvider
+import com.google.android.gms.tasks.Task
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -119,21 +120,9 @@ internal class ReceiptScanner(context: Context) : Closeable {
             bitmap.recycle()
             throw failure
         }
-        // Cancelling the coroutine stops waiting, but the model can still read this bitmap.
-        val text = CompletableDeferred<ReceiptPageText>()
-        recognition.addOnCompleteListener(DIRECT_EXECUTOR) { task ->
-            bitmap.recycle()
-            if (task.isSuccessful) {
-                try {
-                    text.complete(task.result.orderedReceiptText(width, height))
-                } catch (failure: RuntimeException) {
-                    text.completeExceptionally(failure)
-                }
-            } else {
-                text.completeExceptionally(task.exception ?: IOException("Text recognition failed"))
-            }
+        return recognition.completeReceiptRead(releaseBitmap = bitmap::recycle) { recognized ->
+            recognized.orderedReceiptText(width, height)
         }
-        return text
     }
 
     override fun close() {
@@ -143,8 +132,30 @@ internal class ReceiptScanner(context: Context) : Closeable {
     private companion object {
         val captureStore = ReceiptCaptureStore()
         val ocrQueue = ReceiptOcrQueue()
-        val DIRECT_EXECUTOR = Executor { command -> command.run() }
     }
+}
+
+private val receiptCompletionExecutor = Executor { command -> command.run() }
+
+internal fun <T> Task<T>.completeReceiptRead(
+    releaseBitmap: () -> Unit,
+    orderText: (T) -> ReceiptPageText,
+): Deferred<ReceiptPageText> {
+    // Cancelling the caller can leave ML Kit still reading the bitmap.
+    val text = CompletableDeferred<ReceiptPageText>()
+    addOnCompleteListener(receiptCompletionExecutor) { task ->
+        try {
+            releaseBitmap()
+            if (task.isSuccessful) {
+                text.complete(orderText(task.result))
+            } else {
+                text.completeExceptionally(task.exception ?: IOException("Text recognition failed"))
+            }
+        } catch (failure: Throwable) {
+            text.completeExceptionally(failure)
+        }
+    }
+    return text
 }
 
 private const val MAX_DECODED_EDGE = 4096
