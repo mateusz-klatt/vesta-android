@@ -12,9 +12,13 @@ import androidx.work.WorkRequest
 import androidx.work.WorkerParameters
 import androidx.work.await
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 private const val RevocationWork = "hestia-device-revocations"
 private const val MaxRefusals = 8
@@ -88,33 +92,37 @@ internal suspend fun drainHestiaDeviceRevocations(
     val pending = store.readRevocations()
     var settled = pending.complete
     for (credential in pending.credentials.distinctBy { it.origin to it.token }) {
-        val attempt = when (val reservation = store.reserveRevocationAttempt(credential, MaxRefusals)) {
+        currentCoroutineContext().ensureActive()
+        // Keep the reservation result if cancellation arrives after the counter was written.
+        val reservation = withContext(NonCancellable) {
+            store.reserveRevocationAttempt(credential, MaxRefusals)
+        }
+        val attempt = when (reservation) {
             is HestiaDeviceRevocationReservation.Reserved -> reservation.attempt
             HestiaDeviceRevocationReservation.Exhausted -> continue
             HestiaDeviceRevocationReservation.Unavailable -> null
         }
-        val completed = try {
+        var refund = true
+        try {
             val recorded = when (api.revoke(credential)) {
                 HestiaDeviceRevocation.Done ->
                     store.clearIfCurrent(credential) != HestiaDeviceCredentialRemoval.Unavailable
                 HestiaDeviceRevocation.Expired -> store.expire(credential)
             }
-            recorded && store.dropRevocation(credential)
+            refund = !recorded || !store.dropRevocation(credential)
+            if (refund) settled = false
         } catch (failure: Exception) {
             val refused = when (failure) {
                 is HestiaFailure -> failure.kind == HestiaFailureKind.Redirect
                 is HestiaDeviceRequestFailure -> failure.isRefusal
                 else -> throw failure
             }
-            if (refused) {
-                if (attempt != MaxRefusals) settled = false
-                continue
+            refund = !refused
+            if (!refused || attempt != MaxRefusals) settled = false
+        } finally {
+            if (refund && attempt != null) {
+                withContext(NonCancellable) { store.refundRevocationAttempt(credential, attempt) }
             }
-            false
-        }
-        if (!completed) {
-            if (attempt != null) store.refundRevocationAttempt(credential, attempt)
-            settled = false
         }
     }
     settled

@@ -14,6 +14,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
@@ -645,6 +646,46 @@ class HestiaDevicePairingControllerTest {
         assertEquals(1, fixture.posts.size)
         assertEquals(1L, Files.size(counter.resolveSibling("saved-counter")))
         assertFalse(settled)
+        assertEquals(listOf(OneDevice), fixture.store.readRevocations().credentials.map { it.token })
+    }
+
+    @Test
+    fun cancellingARevokeReturnsItsReservation() = runTest {
+        val started = CompletableDeferred<Unit>()
+        var replyAvailable = false
+        val fixture = Fixture(backgroundScope, revoke = {
+            if (!replyAvailable) {
+                started.complete(Unit)
+                awaitCancellation()
+            }
+            Revoked
+        })
+        assertTrue(fixture.store.queueRevocation(credential(Session)))
+        val queued = fixture.pendingFiles().single()
+        val counter = queued.resolveSibling(queued.nameWithoutExtension + ".refused")
+
+        val drain = async { fixture.drainRevocations() }
+        started.await()
+        assertEquals(1L, counter.length())
+        drain.cancelAndJoin()
+        assertEquals(0L, counter.length())
+        assertEquals(listOf(OneDevice), fixture.store.readRevocations().credentials.map { it.token })
+
+        replyAvailable = true
+        assertTrue(fixture.drainRevocations(fixture.reopenStore()))
+        assertTrue(fixture.store.readRevocations().credentials.isEmpty())
+    }
+
+    @Test
+    fun anUnexpectedRevokeErrorPropagatesAndReturnsItsReservation() = runTest {
+        val failure = IllegalStateException("Synthetic transport failure")
+        val fixture = Fixture(backgroundScope, revoke = { throw failure })
+        assertTrue(fixture.store.queueRevocation(credential(Session)))
+        val queued = fixture.pendingFiles().single()
+        val counter = queued.resolveSibling(queued.nameWithoutExtension + ".refused")
+
+        assertEquals(failure, runCatching { fixture.drainRevocations() }.exceptionOrNull())
+        assertEquals(0L, Files.size(counter.toPath()))
         assertEquals(listOf(OneDevice), fixture.store.readRevocations().credentials.map { it.token })
     }
 
