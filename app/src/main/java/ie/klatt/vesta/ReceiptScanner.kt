@@ -106,6 +106,8 @@ internal class ReceiptScanner(context: Context) : Closeable {
             }
         }
 
+        val width = bitmap.width
+        val height = bitmap.height
         val recognition = try {
             recognizer.process(InputImage.fromBitmap(bitmap, 0))
         } catch (failure: RuntimeException) {
@@ -117,7 +119,11 @@ internal class ReceiptScanner(context: Context) : Closeable {
         recognition.addOnCompleteListener(DIRECT_EXECUTOR) { task ->
             bitmap.recycle()
             if (task.isSuccessful) {
-                text.complete(task.result.text)
+                try {
+                    text.complete(task.result.orderedReceiptText(width, height))
+                } catch (failure: RuntimeException) {
+                    text.completeExceptionally(failure)
+                }
             } else {
                 text.completeExceptionally(task.exception ?: IOException("Text recognition failed"))
             }
