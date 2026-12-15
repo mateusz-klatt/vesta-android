@@ -739,7 +739,7 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
-    fun aRefusedRevokeIsNotSentAgainForAnotherOnesRetriesUntilTheNextForegroundOrStart() = runTest {
+    fun aRefusedRevokeStaysExhaustedAcrossWorkersUntilTheNextForeground() = runTest {
         val busy = "device-busy"
         var busyReply = HestiaResponse(503)
         val fixture = Fixture(backgroundScope, revoke = { if (it.bearerToken == busy) busyReply else HestiaResponse(404) })
