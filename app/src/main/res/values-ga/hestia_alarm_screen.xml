@@ -50,13 +50,7 @@
     <string name="hestia_alarm_ack_all">Deimhnigh gach ceann</string>
     <string name="hestia_alarm_ack_all_list_changed">D’athraigh liosta na dteagmhas. Seiceáil na teagmhais reatha.</string>
     <string name="hestia_alarm_ack_all_failed">Níorbh fhéidir na teagmhais go léir a admháil. Bain triail eile as.</string>
-    <plurals name="hestia_alarm_confirm_ack_all">
-        <item quantity="one">An admhaítear %d teagmhas aláraim?</item>
-        <item quantity="two">An admhaítear %d theagmhas aláraim?</item>
-        <item quantity="few">An admhaítear %d theagmhas aláraim?</item>
-        <item quantity="many">An admhaítear %d dteagmhas aláraim?</item>
-        <item quantity="other">An admhaítear %d teagmhas aláraim?</item>
-    </plurals>
+    <string name="hestia_alarm_confirm_ack_all">Ar mhaith leat gach teagmhas aláraim a tharla go dtí seo a dheimhniú, na teagmhais níos sine nach dtaispeántar anseo san áireamh?</string>
     <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
         <item quantity="one">An iomarca iarratas. Bain triail eile as i gceann %d soicind.</item>
         <item quantity="two">An iomarca iarratas. Bain triail eile as i gceann %d shoicind.</item>

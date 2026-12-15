@@ -50,12 +50,7 @@
     <string name="hestia_alarm_ack_all">Підтвердити всі</string>
     <string name="hestia_alarm_ack_all_list_changed">Список подій змінився. Перевірте поточні події.</string>
     <string name="hestia_alarm_ack_all_failed">Не вдалося підтвердити всі події. Спробуйте ще раз.</string>
-    <plurals name="hestia_alarm_confirm_ack_all">
-        <item quantity="one">Підтвердити %d подію тривоги?</item>
-        <item quantity="few">Підтвердити %d події тривоги?</item>
-        <item quantity="many">Підтвердити %d подій тривоги?</item>
-        <item quantity="other">Підтвердити %d подій тривоги?</item>
-    </plurals>
+    <string name="hestia_alarm_confirm_ack_all">Підтвердити всі спрацювання сигналізації до цього моменту, включно з попередніми, яких тут не видно?</string>
     <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
         <item quantity="one">Забагато запитів. Спробуйте ще раз за %d секунду.</item>
         <item quantity="few">Забагато запитів. Спробуйте ще раз за %d секунди.</item>

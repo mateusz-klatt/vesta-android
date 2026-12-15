@@ -129,7 +129,7 @@ class HestiaAlarmNavigationTest {
             assertEquals(featuresBeforeOpen, requests.count { it.path == "/api/auth/features" })
         }
         compose.onNodeWithText("Acknowledge all").performClick()
-        awaitText("Acknowledge 1 fired event?")
+        awaitText("Acknowledge all fired events up to now, including older events that aren’t shown?")
         compose.onNode(hasText("Acknowledge all") and hasAnyAncestor(isDialog())).performClick()
         awaitText("Acknowledged", substring = true)
         compose.onNodeWithText("Acknowledge all").assertDoesNotExist()

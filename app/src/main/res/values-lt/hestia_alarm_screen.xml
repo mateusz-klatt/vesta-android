@@ -50,12 +50,7 @@
     <string name="hestia_alarm_ack_all">Patvirtinti visus</string>
     <string name="hestia_alarm_ack_all_list_changed">Įvykių sąrašas pasikeitė. Patikrinkite dabartinius įvykius.</string>
     <string name="hestia_alarm_ack_all_failed">Nepavyko patvirtinti visų įvykių. Bandykite dar kartą.</string>
-    <plurals name="hestia_alarm_confirm_ack_all">
-        <item quantity="one">Patvirtinti %d suveikusį įvykį?</item>
-        <item quantity="few">Patvirtinti %d suveikusius įvykius?</item>
-        <item quantity="many">Patvirtinti %d suveikusių įvykių?</item>
-        <item quantity="other">Patvirtinti %d suveikusių įvykių?</item>
-    </plurals>
+    <string name="hestia_alarm_confirm_ack_all">Patvirtinti visus iki šiol suveikusius pavojaus signalus, įskaitant senesnius, kurie čia nerodomi?</string>
     <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
         <item quantity="one">Per daug užklausų. Bandykite dar kartą po %d sekundės.</item>
         <item quantity="few">Per daug užklausų. Bandykite dar kartą po %d sekundžių.</item>

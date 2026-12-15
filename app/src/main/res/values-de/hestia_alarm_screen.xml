@@ -50,10 +50,7 @@
     <string name="hestia_alarm_ack_all">Alle bestätigen</string>
     <string name="hestia_alarm_ack_all_list_changed">Die Ereignisliste hat sich geändert. Prüfe die aktuellen Ereignisse.</string>
     <string name="hestia_alarm_ack_all_failed">Nicht alle Ereignisse konnten bestätigt werden. Versuche es erneut.</string>
-    <plurals name="hestia_alarm_confirm_ack_all">
-        <item quantity="one">%d ausgelöstes Ereignis bestätigen?</item>
-        <item quantity="other">%d ausgelöste Ereignisse bestätigen?</item>
-    </plurals>
+    <string name="hestia_alarm_confirm_ack_all">Alle bisher ausgelösten Alarmereignisse bestätigen, auch ältere, die hier nicht angezeigt werden?</string>
     <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
         <item quantity="one">Zu viele Anfragen. Versuche es in %d Sekunde erneut.</item>
         <item quantity="other">Zu viele Anfragen. Versuche es in %d Sekunden erneut.</item>

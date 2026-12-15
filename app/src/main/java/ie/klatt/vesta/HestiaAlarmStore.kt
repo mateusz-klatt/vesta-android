@@ -51,7 +51,6 @@ internal enum class HestiaAlarmFailure(@StringRes val message: Int) {
 /** Captured when the "Acknowledge all" confirmation dialog opens; later arrivals do not shift the boundary. */
 internal data class HestiaAlarmAckAllConfirmation(
     val boundaryEventId: String,
-    val count: Int,
 )
 
 internal sealed interface HestiaAlarmAckAllNotice {
@@ -392,10 +391,7 @@ internal class HestiaAlarmStore(
         if (!current.canAcknowledgeAll || current.acknowledgingAll || current.pendingAckAll != null) return
         val boundary = newestFiredEvent(current.events) ?: return
         state.value = current.copy(
-            pendingAckAll = HestiaAlarmAckAllConfirmation(
-                boundaryEventId = boundary.id,
-                count = current.unacknowledgedFiredCount,
-            ),
+            pendingAckAll = HestiaAlarmAckAllConfirmation(boundaryEventId = boundary.id),
         )
     }
 

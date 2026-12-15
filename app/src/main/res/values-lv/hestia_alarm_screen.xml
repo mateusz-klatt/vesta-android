@@ -50,11 +50,7 @@
     <string name="hestia_alarm_ack_all">Apstiprināt visas</string>
     <string name="hestia_alarm_ack_all_list_changed">Notikumu saraksts mainījās. Pārbaudiet pašreizējos notikumus.</string>
     <string name="hestia_alarm_ack_all_failed">Neizdevās apstiprināt visus notikumus. Mēģiniet vēlreiz.</string>
-    <plurals name="hestia_alarm_confirm_ack_all">
-        <item quantity="zero">Apstiprināt %d trauksmes notikumus?</item>
-        <item quantity="one">Apstiprināt %d trauksmes notikumu?</item>
-        <item quantity="other">Apstiprināt %d trauksmes notikumus?</item>
-    </plurals>
+    <string name="hestia_alarm_confirm_ack_all">Apstiprināt visus līdz šim aktivizētos trauksmes notikumus, tostarp senākus, kas šeit nav redzami?</string>
     <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
         <item quantity="zero">Pārāk daudz pieprasījumu. Mēģiniet vēlreiz pēc %d sekundēm.</item>
         <item quantity="one">Pārāk daudz pieprasījumu. Mēģiniet vēlreiz pēc %d sekundes.</item>

@@ -50,9 +50,7 @@
     <string name="hestia_alarm_ack_all">Sahkan semua</string>
     <string name="hestia_alarm_ack_all_list_changed">Senarai peristiwa telah berubah. Semak peristiwa semasa.</string>
     <string name="hestia_alarm_ack_all_failed">Tidak dapat mengakui semua peristiwa. Cuba lagi.</string>
-    <plurals name="hestia_alarm_confirm_ack_all">
-        <item quantity="other">Akui %d peristiwa penggera?</item>
-    </plurals>
+    <string name="hestia_alarm_confirm_ack_all">Sahkan semua peristiwa penggera yang tercetus setakat ini, termasuk peristiwa lama yang tidak dipaparkan di sini?</string>
     <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
         <item quantity="other">Terlalu banyak permintaan. Cuba lagi dalam %d saat.</item>
     </plurals>

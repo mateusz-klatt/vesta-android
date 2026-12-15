@@ -50,9 +50,7 @@
     <string name="hestia_alarm_ack_all">အားလုံးကို အသိအမှတ်ပြုရန်</string>
     <string name="hestia_alarm_ack_all_list_changed">ဖြစ်ရပ်စာရင်း ပြောင်းလဲသွားပါပြီ။ လက်ရှိဖြစ်ရပ်များကို စစ်ဆေးပါ။</string>
     <string name="hestia_alarm_ack_all_failed">ဖြစ်ရပ်အားလုံးကို အတည်ပြု၍ မရပါ။ ထပ်စမ်းကြည့်ပါ။</string>
-    <plurals name="hestia_alarm_confirm_ack_all">
-        <item quantity="other">အချက်ပေးဖြစ်ရပ် %d ခုကို အတည်ပြုမလား?</item>
-    </plurals>
+    <string name="hestia_alarm_confirm_ack_all">ယခုအချိန်အထိ ဖြစ်ပေါ်ခဲ့သော အချက်ပေးဖြစ်ရပ်အားလုံးကို အတည်ပြုမလား။ ဤနေရာတွင် မပြထားသော ယခင်ဖြစ်ရပ်များလည်း ပါဝင်သည်။</string>
     <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
         <item quantity="other">တောင်းဆိုမှု များလွန်းပါသည်။ %d စက္ကန့်ကြာလျှင် ထပ်စမ်းကြည့်ပါ။</item>
     </plurals>

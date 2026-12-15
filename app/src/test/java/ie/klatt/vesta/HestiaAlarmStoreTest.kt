@@ -1185,7 +1185,7 @@ class HestiaAlarmStoreTest {
         assertEquals(2, fixture.ui.unacknowledgedFiredCount)
 
         fixture.store.requestAcknowledgeAll()
-        assertEquals(HestiaAlarmAckAllConfirmation("e-acked-b", count = 2), fixture.ui.pendingAckAll)
+        assertEquals(HestiaAlarmAckAllConfirmation("e-acked-b"), fixture.ui.pendingAckAll)
         assertEquals(0, fixture.count(HestiaAlarmAckAllPath))
 
         // Cancel clears the dialog without sending.

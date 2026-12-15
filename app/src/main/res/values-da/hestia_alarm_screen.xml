@@ -50,10 +50,7 @@
     <string name="hestia_alarm_ack_all">Kvittér alle</string>
     <string name="hestia_alarm_ack_all_list_changed">Hændelseslisten er ændret. Tjek de aktuelle hændelser.</string>
     <string name="hestia_alarm_ack_all_failed">Alle hændelser kunne ikke kvitteres. Prøv igen.</string>
-    <plurals name="hestia_alarm_confirm_ack_all">
-        <item quantity="one">Kvittér %d udløst hændelse?</item>
-        <item quantity="other">Kvittér %d udløste hændelser?</item>
-    </plurals>
+    <string name="hestia_alarm_confirm_ack_all">Vil du kvittere for alle alarmer, der er udløst indtil nu, også de ældre, der ikke vises her?</string>
     <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
         <item quantity="one">For mange anmodninger. Prøv igen om %d sekund.</item>
         <item quantity="other">For mange anmodninger. Prøv igen om %d sekunder.</item>

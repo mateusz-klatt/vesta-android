@@ -50,10 +50,7 @@
     <string name="hestia_alarm_ack_all">Հաստատել բոլորը</string>
     <string name="hestia_alarm_ack_all_list_changed">Իրադարձությունների ցանկը փոխվել է։ Ստուգեք ընթացիկ իրադարձությունները։</string>
     <string name="hestia_alarm_ack_all_failed">Չհաջողվեց հաստատել բոլոր իրադարձությունները։ Կրկին փորձեք։</string>
-    <plurals name="hestia_alarm_confirm_ack_all">
-        <item quantity="one">Հաստատե՞լ %d ահազանգի իրադարձություն։</item>
-        <item quantity="other">Հաստատե՞լ %d ահազանգի իրադարձություն։</item>
-    </plurals>
+    <string name="hestia_alarm_confirm_ack_all">Հաստատե՞լ մինչ այժմ տեղի ունեցած բոլոր ահազանգերը, ներառյալ այստեղ չցուցադրվող ավելի վաղ ահազանգերը։</string>
     <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
         <item quantity="one">Չափազանց շատ հարցումներ։ Կրկին փորձեք %d վայրկյանից։</item>
         <item quantity="other">Չափազանց շատ հարցումներ։ Կրկին փորձեք %d վայրկյանից։</item>

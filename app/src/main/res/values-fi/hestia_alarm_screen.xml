@@ -50,10 +50,7 @@
     <string name="hestia_alarm_ack_all">Kuittaa kaikki</string>
     <string name="hestia_alarm_ack_all_list_changed">Tapahtumaluettelo muuttui. Tarkista nykyiset tapahtumat.</string>
     <string name="hestia_alarm_ack_all_failed">Kaikkia tapahtumia ei voitu kuitata. Yritä uudelleen.</string>
-    <plurals name="hestia_alarm_confirm_ack_all">
-        <item quantity="one">Kuitataanko %d hälytystapahtuma?</item>
-        <item quantity="other">Kuitataanko %d hälytystapahtumaa?</item>
-    </plurals>
+    <string name="hestia_alarm_confirm_ack_all">Kuitataanko kaikki tähän mennessä lauenneet hälytykset, myös vanhemmat, jotka eivät näy tässä?</string>
     <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
         <item quantity="one">Liian monta pyyntöä. Yritä uudelleen %d sekunnin kuluttua.</item>
         <item quantity="other">Liian monta pyyntöä. Yritä uudelleen %d sekunnin kuluttua.</item>

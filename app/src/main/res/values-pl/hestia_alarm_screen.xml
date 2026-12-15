@@ -50,12 +50,7 @@
     <string name="hestia_alarm_ack_all">Potwierdź wszystkie</string>
     <string name="hestia_alarm_ack_all_list_changed">Lista zdarzeń się zmieniła. Sprawdź bieżące zdarzenia.</string>
     <string name="hestia_alarm_ack_all_failed">Nie udało się potwierdzić wszystkich zdarzeń. Spróbuj ponownie.</string>
-    <plurals name="hestia_alarm_confirm_ack_all">
-        <item quantity="one">Potwierdzić %d zdarzenie alarmowe?</item>
-        <item quantity="few">Potwierdzić %d zdarzenia alarmowe?</item>
-        <item quantity="many">Potwierdzić %d zdarzeń alarmowych?</item>
-        <item quantity="other">Potwierdzić %d zdarzeń alarmowych?</item>
-    </plurals>
+    <string name="hestia_alarm_confirm_ack_all">Potwierdzić wszystkie dotychczasowe zdarzenia alarmowe, w tym starsze zdarzenia, których tu nie widać?</string>
     <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
         <item quantity="one">Zbyt wiele żądań. Spróbuj ponownie za %d sekundę.</item>
         <item quantity="few">Zbyt wiele żądań. Spróbuj ponownie za %d sekundy.</item>

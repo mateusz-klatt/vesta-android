@@ -50,10 +50,7 @@
     <string name="hestia_alarm_ack_all">Thibitisha zote</string>
     <string name="hestia_alarm_ack_all_list_changed">Orodha ya matukio imebadilika. Angalia matukio ya sasa.</string>
     <string name="hestia_alarm_ack_all_failed">Imeshindikana kuthibitisha matukio yote. Jaribu tena.</string>
-    <plurals name="hestia_alarm_confirm_ack_all">
-        <item quantity="one">Thibitisha tukio %d la kengele?</item>
-        <item quantity="other">Thibitisha matukio %d ya kengele?</item>
-    </plurals>
+    <string name="hestia_alarm_confirm_ack_all">Unataka kuthibitisha matukio yote ya kengele yaliyotokea hadi sasa, pamoja na yale ya awali ambayo hayaonyeshwi hapa?</string>
     <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
         <item quantity="one">Maombi mengi kupita kiasi. Jaribu tena baada ya sekunde %d.</item>
         <item quantity="other">Maombi mengi kupita kiasi. Jaribu tena baada ya sekunde %d.</item>

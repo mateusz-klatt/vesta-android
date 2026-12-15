@@ -50,11 +50,7 @@
     <string name="hestia_alarm_ack_all">Tout acquitter</string>
     <string name="hestia_alarm_ack_all_list_changed">La liste des événements a changé. Vérifiez les événements actuels.</string>
     <string name="hestia_alarm_ack_all_failed">Impossible d’acquitter tous les événements. Réessayez.</string>
-    <plurals name="hestia_alarm_confirm_ack_all">
-        <item quantity="one">Acquitter %d événement déclenché ?</item>
-        <item quantity="many">Acquitter %d d’événements déclenchés ?</item>
-        <item quantity="other">Acquitter %d événements déclenchés ?</item>
-    </plurals>
+    <string name="hestia_alarm_confirm_ack_all">Acquitter tous les événements d’alarme déclenchés jusqu’à présent, y compris les plus anciens qui ne sont pas affichés ici ?</string>
     <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
         <item quantity="one">Trop de requêtes. Réessayez dans %d seconde.</item>
         <item quantity="many">Trop de requêtes. Réessayez dans %d secondes.</item>

@@ -50,10 +50,7 @@
     <string name="hestia_alarm_ack_all">تأیید همه</string>
     <string name="hestia_alarm_ack_all_list_changed">فهرست رویدادها تغییر کرد. رویدادهای فعلی را بررسی کنید.</string>
     <string name="hestia_alarm_ack_all_failed">تأیید همه رویدادها ممکن نشد. دوباره امتحان کنید.</string>
-    <plurals name="hestia_alarm_confirm_ack_all">
-        <item quantity="one">%d رویداد هشدار تأیید شود؟</item>
-        <item quantity="other">%d رویداد هشدار تأیید شوند؟</item>
-    </plurals>
+    <string name="hestia_alarm_confirm_ack_all">همهٔ رویدادهای هشداری را که تا این لحظه رخ داده‌اند تأیید می‌کنید، حتی رویدادهای قدیمی‌تری که اینجا نمایش داده نمی‌شوند؟</string>
     <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
         <item quantity="one">تعداد درخواست‌ها بیش از حد است. %d ثانیه دیگر دوباره تلاش کنید.</item>
         <item quantity="other">تعداد درخواست‌ها بیش از حد است. %d ثانیه دیگر دوباره تلاش کنید.</item>

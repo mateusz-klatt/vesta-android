@@ -198,12 +198,10 @@ internal fun HestiaAlarmScreen(
             },
         )
     }
-    state.pendingAckAll?.let { pending ->
+    if (state.pendingAckAll != null) {
         AlertDialog(
             onDismissRequest = actions.onCancelAcknowledgeAll,
-            text = {
-                Text(pluralStringResource(R.plurals.hestia_alarm_confirm_ack_all, pending.count, pending.count))
-            },
+            text = { Text(stringResource(R.string.hestia_alarm_confirm_ack_all)) },
             confirmButton = {
                 TextButton(onClick = actions.onConfirmAcknowledgeAll) {
                     Text(stringResource(R.string.hestia_alarm_ack_all))

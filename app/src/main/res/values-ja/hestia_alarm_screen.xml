@@ -50,9 +50,7 @@
     <string name="hestia_alarm_ack_all">すべて確認済みにする</string>
     <string name="hestia_alarm_ack_all_list_changed">イベント一覧が変更されました。現在のイベントを確認してください。</string>
     <string name="hestia_alarm_ack_all_failed">すべてのイベントを確認済みにできませんでした。もう一度お試しください。</string>
-    <plurals name="hestia_alarm_confirm_ack_all">
-        <item quantity="other">%d件の警報イベントを確認済みにしますか？</item>
-    </plurals>
+    <string name="hestia_alarm_confirm_ack_all">これまでに発生したすべての警報イベントを確認済みにしますか？ここに表示されていない過去のイベントも含まれます。</string>
     <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
         <item quantity="other">リクエストが多すぎます。%d秒後にもう一度お試しください。</item>
     </plurals>
