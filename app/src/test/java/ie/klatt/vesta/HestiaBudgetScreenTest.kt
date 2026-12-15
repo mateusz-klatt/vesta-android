@@ -88,6 +88,41 @@ class HestiaBudgetScreenTest {
     }
 
     @Test
+    fun plnAmountsSeparateCodeFromDigitsAndOneOffRowsDoNotOpen() {
+        val groceries = HestiaBudgetCategory(
+            categoryId = "groceries",
+            name = "Groceries",
+            netSpending = BigDecimal("49.99"),
+            limit = HestiaBudgetCategoryLimit(BigDecimal("200"), BigDecimal("24"), isOver = false),
+        )
+        val oneOff = HestiaBudgetCategory(
+            categoryId = null,
+            name = "One-off repair",
+            netSpending = BigDecimal("12.50"),
+            isOneOff = true,
+        )
+        val opened = mutableListOf<HestiaBudgetCategory>()
+        val monthly = sampleBudget(currency = "PLN").copy(
+            summary = HestiaBudgetSummary(BigDecimal("200"), BigDecimal("49.99"), BigDecimal("150.01")),
+            categories = listOf(groceries, oneOff),
+        )
+        compose.setContent {
+            MaterialTheme {
+                HestiaBudgetScreen(
+                    HestiaBudgetUi(HestiaBudgetContent.Loaded(monthly)),
+                    {}, {}, {}, {}, {}, onCategory = { opened += it },
+                )
+            }
+        }
+        compose.onAllNodesWithText("PLN\u00A049.99").assertCountEquals(2)
+        compose.onNodeWithText("/ PLN\u00A0200.00").assertIsDisplayed()
+        compose.onNodeWithText("PLN49.99", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Groceries").performClick()
+        compose.onNodeWithText("One-off repair").performClick()
+        compose.runOnIdle { assertEquals(listOf(groceries), opened) }
+    }
+
+    @Test
     fun doneIsAtTheStartAndACategoryOpensFromItsRow() {
         val food = HestiaBudgetCategory(categoryId = "sample-food", name = "Sample food", netSpending = BigDecimal("75"))
         val opened = mutableListOf<HestiaBudgetCategory>()
