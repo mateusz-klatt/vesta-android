@@ -132,22 +132,63 @@ class AlarmPlatformTest {
 
     @Test
     fun thePendingHomeClearSurvivesARefusedPreferencesWrite() {
-        val prefs = app.getSharedPreferences("alarm_presence", Context.MODE_PRIVATE)
-        val failingContext = object : ContextWrapper(app) {
-            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
-                object : SharedPreferences by prefs {
-                    override fun edit(): SharedPreferences.Editor = object : SharedPreferences.Editor by prefs.edit() {
-                        override fun putBoolean(key: String, value: Boolean): SharedPreferences.Editor = this
-                        override fun commit(): Boolean = false
-                    }
-                }
-        }
-
-        assertTrue(SharedAlarmClearGate(failingContext).record(true))
+        assertTrue(SharedAlarmClearGate(contextWithRefusedPreferenceWrites()).record(true))
         val restarted = SharedAlarmClearGate(app)
         assertTrue(restarted.pending)
         assertTrue(restarted.record(false))
         assertFalse(SharedAlarmClearGate(app).pending)
+    }
+
+    @Test
+    fun aMarkerOnlyClearCanFinishWhilePreferencesRefuseWrites() {
+        val prefs = app.getSharedPreferences("alarm_presence", Context.MODE_PRIVATE)
+        assertTrue(prefs.edit().putBoolean("clear_pending", false).commit())
+        val gate = SharedAlarmClearGate(contextWithRefusedPreferenceWrites())
+        assertTrue(gate.record(true))
+        assertTrue(gate.pending)
+        assertTrue(gate.record(false))
+        assertFalse(SharedAlarmClearGate(app).pending)
+    }
+
+    @Test
+    fun aClearOwedInPreferencesStaysPendingAfterAFailedCommitChangesTheInMemoryValue() {
+        val prefs = app.getSharedPreferences("alarm_presence", Context.MODE_PRIVATE)
+        assertTrue(prefs.edit().putBoolean("clear_pending", true).commit())
+        val gate = SharedAlarmClearGate(contextWithRefusedPreferenceWrites())
+
+        assertTrue(gate.pending)
+        repeat(2) {
+            assertFalse(gate.record(false))
+            assertTrue(gate.pending)
+        }
+        assertTrue(SharedAlarmClearGate(app).pending)
+    }
+
+    private fun contextWithRefusedPreferenceWrites(): Context {
+        val prefs = app.getSharedPreferences("alarm_presence", Context.MODE_PRIVATE)
+        var inMemoryPending = prefs.getBoolean("clear_pending", false)
+        return object : ContextWrapper(app) {
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
+                object : SharedPreferences by prefs {
+                    override fun getBoolean(key: String, defValue: Boolean): Boolean =
+                        if (key == "clear_pending") inMemoryPending else prefs.getBoolean(key, defValue)
+
+                    override fun edit(): SharedPreferences.Editor = object : SharedPreferences.Editor by prefs.edit() {
+                        private var pending = inMemoryPending
+
+                        override fun putBoolean(key: String, value: Boolean): SharedPreferences.Editor {
+                            check(key == "clear_pending")
+                            pending = value
+                            return this
+                        }
+
+                        override fun commit(): Boolean {
+                            inMemoryPending = pending
+                            return false
+                        }
+                    }
+                }
+        }
     }
 
     @Test

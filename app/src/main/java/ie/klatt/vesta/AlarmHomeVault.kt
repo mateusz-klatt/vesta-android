@@ -209,9 +209,11 @@ internal class AlarmHomeVault(
 internal class SharedAlarmClearGate(context: Context) : AlarmClearGate {
     private val prefs = context.getSharedPreferences("alarm_presence", Context.MODE_PRIVATE)
     private val pendingClear = File(context.noBackupFilesDir, "vesta-alarm-home-clear.v1")
+    // A failed commit can update the in-memory preference while leaving the old value on disk.
+    private var preferenceClearFailed = false
 
     override val pending: Boolean
-        get() = !Files.notExists(pendingClear.toPath()) || prefs.getBoolean("clear_pending", false)
+        get() = !Files.notExists(pendingClear.toPath()) || preferenceClearFailed || prefs.getBoolean("clear_pending", false)
 
     override val lostFence: String? get() = prefs.getString("lost_fence", null)
 
@@ -228,7 +230,10 @@ internal class SharedAlarmClearGate(context: Context) : AlarmClearGate {
     override fun record(pending: Boolean): Boolean = if (pending) {
         recordMarker(true) || prefs.edit().putBoolean("clear_pending", true).commit()
     } else {
-        prefs.edit().putBoolean("clear_pending", false).commit() && recordMarker(false)
+        if (preferenceClearFailed || prefs.getBoolean("clear_pending", false)) {
+            preferenceClearFailed = !prefs.edit().putBoolean("clear_pending", false).commit()
+        }
+        !preferenceClearFailed && recordMarker(false)
     }
 
     private fun recordMarker(pending: Boolean): Boolean = try {
