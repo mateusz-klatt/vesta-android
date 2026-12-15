@@ -7,6 +7,7 @@ import java.util.regex.Pattern
 
 private const val RECEIPT_REGEX_SPACE = """[\p{Z}\t-\r\u0085]"""
 private const val RECEIPT_REGEX_WORD = """[\p{L}\p{Nl}\p{M}\p{Nd}\p{Pc}\u200C\u200D]"""
+// Swift Regex uses UAX #29 boundaries, which can include punctuation inside a word.
 private const val RECEIPT_REGEX_BOUNDARY =
     "(?:(?<=$RECEIPT_REGEX_WORD)(?!$RECEIPT_REGEX_WORD)|(?<!$RECEIPT_REGEX_WORD)(?=$RECEIPT_REGEX_WORD))"
 
@@ -22,6 +23,7 @@ internal fun receiptRegex(pattern: String, ignoreCase: Boolean = false): Regex {
 internal fun String.trimReceiptWhitespace(): String =
     trim { it == '\t' || Character.getType(it) == Character.SPACE_SEPARATOR.toInt() }
 
+// Swift Character.isLetter also accepts alphabetic letter numbers and some marks.
 private val receiptLetter = Regex("""\p{L}""")
 private val receiptDiacritics = Regex("""\p{M}""")
 
