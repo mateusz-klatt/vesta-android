@@ -62,7 +62,7 @@ class LocalReceiptOcrTest {
                     bitmap.recycle()
                 }
 
-                val text = runBlocking { withTimeout(30_000) { scanner.recognize(receipt) } }
+                val text = runBlocking { withTimeout(30_000) { scanner.recognize(receipt) } }.text
                 assertTrue("The OCR output should include the receipt header", text.contains("PARAGON"))
                 assertTrue("The OCR output should include the deposit", text.contains("1,00"))
                 assertTrue("The OCR output should include the payable amount", text.contains("119,42"))
