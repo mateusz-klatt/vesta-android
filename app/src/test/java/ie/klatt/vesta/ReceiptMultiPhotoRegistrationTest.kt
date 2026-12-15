@@ -43,6 +43,26 @@ class ReceiptMultiPhotoRegistrationTest {
     }
 
     @Test
+    fun impossibleTranslationsUseTextAlignment() = runTest {
+        val rows = sampleRows(16)
+        val fragments = listOf(geometricRows(rows, 0, 10), geometricRows(rows, 6, 16))
+        val shifts = listOf(
+            ReceiptPhotoShift(Double.NaN, 600.0),
+            ReceiptPhotoShift(0.0, Double.POSITIVE_INFINITY),
+            ReceiptPhotoShift(0.0, -600.0),
+            ReceiptPhotoShift(46.0, 600.0),
+        )
+
+        for (shift in shifts) {
+            val result = readFragments(fragments) { shift }
+
+            assertEquals(rows, result.text.lines())
+            assertEquals(ReceiptOverlapReview.TextAlignment, result.overlapReview)
+            assertEquals(listOf(1), result.trimmedSeams)
+        }
+    }
+
+    @Test
     fun registeredSeamPreservesRowMissedByItsOwningPhoto() = runTest {
         val rows = sampleRows(26).toMutableList().apply { this[15] = "OATS 35.95" }
         val result = recognizeFixtureCrops(rows, listOf(0, 10), skipSecondPageRow = 5)
