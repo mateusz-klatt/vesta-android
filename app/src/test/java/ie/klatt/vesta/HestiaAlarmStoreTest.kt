@@ -1368,7 +1368,7 @@ class HestiaAlarmStoreTest {
             """{"id":"$id","node":1,"kind":"door","occurred_at":$occurredAt,"state":"$state",
                "acked_by":${if (acked) "\"fixture-manager\"" else "null"},"acked_at":${if (acked) "11" else "null"}}"""
 
-        const val FeaturesAckAll = """{"auth_contract":2,"features":["capabilities"],"qr_origin":null,"budget_native_edit":false}"""
+        const val FeaturesAckAll = """{"auth_contract":2,"features":["capabilities"],"qr_origin":null,"budget_native_edit":false,"budget_delegated_read":false,"receipt_device_group_detail":false,"receipt_device_evidence":false,"receipt_device_transaction_search":false}"""
         const val FeaturesLegacy = """{"auth_contract":2,"features":["capabilities"],"qr_origin":null}"""
         val Status = """{"mode":"auto","mode_set_by":null,"mode_set_at":1,"effective_armed":false,"household":"occupied",
             "members":[{"username":"fixture-manager","presence":"home"}],"last_event":${event("e1", "fired")}}"""

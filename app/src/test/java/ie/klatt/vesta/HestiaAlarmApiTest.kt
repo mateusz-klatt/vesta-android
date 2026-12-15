@@ -310,7 +310,7 @@ class HestiaAlarmApiTest {
         var reply: () -> HestiaResponse = {
             HestiaResponse(
                 200,
-                """{"auth_contract":2,"features":["capabilities"],"qr_origin":null,"budget_native_edit":false}""",
+                """{"auth_contract":2,"features":["capabilities"],"qr_origin":null,"budget_native_edit":false,"budget_delegated_read":false,"receipt_device_group_detail":false,"receipt_device_evidence":false,"receipt_device_transaction_search":false}""",
             )
         }
         val api = HestiaAlarmApi { request -> sent += request; reply() }
@@ -324,15 +324,6 @@ class HestiaAlarmApiTest {
 
         // Older hestia drops versioned flags when asked for 0.103.0.
         reply = { HestiaResponse(200, """{"auth_contract":2,"features":["capabilities"],"qr_origin":null}""") }
-        assertFalse(api.supportsAckAll(origin))
-
-        // Explicit flag false disables even when other versioned flags are present.
-        reply = {
-            HestiaResponse(
-                200,
-                """{"auth_contract":2,"features":["capabilities"],"qr_origin":null,"budget_native_edit":true,"alarm_ack_all":false}""",
-            )
-        }
         assertFalse(api.supportsAckAll(origin))
 
         for (response in listOf(

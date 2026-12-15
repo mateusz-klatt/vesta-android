@@ -976,7 +976,7 @@ class HestiaAlarmNavigationTest {
             "/api/auth/features" -> HestiaResponse(
                 featuresStatus,
                 if (ackAllSupported && request.contractVersion == HestiaAlarmAckAllContract) {
-                    """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null,"budget_native_edit":false}"""
+                    """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null,"budget_native_edit":false,"budget_delegated_read":false,"receipt_device_group_detail":false,"receipt_device_evidence":false,"receipt_device_transaction_search":false}"""
                 } else {
                     """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null}"""
                 },

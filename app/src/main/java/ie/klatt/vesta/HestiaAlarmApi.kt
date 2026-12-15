@@ -325,12 +325,11 @@ private val Alarm0103VersionedFeatureFlags = listOf(
 internal fun JsonObject.supportsAlarm0103(): Boolean {
     val contract = (this["auth_contract"] as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull
     if (contract == null || contract < 2) return false
-    val features = (this["features"] as? JsonArray)?.map {
-        (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content ?: return false
-    } ?: return false
-    if ("alarm_ack_all" in this) return boolean("alarm_ack_all") == true
-    if ("alarm_ack_all" in features) return true
-    return Alarm0103VersionedFeatureFlags.any { boolean(it) != null }
+    val features = this["features"] as? JsonArray ?: return false
+    if (features.any { it !is JsonPrimitive || !it.isString }) return false
+    val origin = this["qr_origin"]
+    if (origin != JsonNull && (origin !is JsonPrimitive || !origin.isString)) return false
+    return Alarm0103VersionedFeatureFlags.all { boolean(it) != null }
 }
 
 /**
