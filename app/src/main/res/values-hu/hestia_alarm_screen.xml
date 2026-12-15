@@ -51,8 +51,8 @@
     <string name="hestia_alarm_ack_all_list_changed">Az eseménylista megváltozott. Ellenőrizd az aktuális eseményeket.</string>
     <string name="hestia_alarm_ack_all_failed">Nem sikerült minden eseményt nyugtázni. Próbáld újra.</string>
     <plurals name="hestia_alarm_confirm_ack_all">
-        <item quantity="one">Nyugtázod ezt az %d riasztási eseményt?</item>
-        <item quantity="other">Nyugtázod ezt a %d riasztási eseményt?</item>
+        <item quantity="one">Nyugtázol %d riasztási eseményt?</item>
+        <item quantity="other">Nyugtázol %d riasztási eseményt?</item>
     </plurals>
     <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
         <item quantity="one">Túl sok kérés. Próbálja újra %d másodperc múlva.</item>

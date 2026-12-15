@@ -270,6 +270,22 @@ class HestiaAlarmScreensTest {
     }
 
     @Test
+    @Config(sdk = [37], qualifiers = "hu-rHU-w411dp-h891dp")
+    fun hungarianBulkConfirmationHasNoArticleBeforeTheNumber() {
+        val ui = HestiaAlarmUi(
+            status = status,
+            events = List(5) { event(it) },
+            canControl = true,
+            ackAllSupported = true,
+            pendingAckAll = HestiaAlarmAckAllConfirmation("e4", count = 5),
+        )
+        compose.setContent {
+            MaterialTheme { HestiaAlarmScreen(ui, alarmActions()) }
+        }
+        compose.onNodeWithText("Nyugtázol 5 riasztási eseményt?").assertIsDisplayed()
+    }
+
+    @Test
     fun acknowledgeAllButtonDialogDisabledStateAndNotices() {
         var ui by mutableStateOf(
             HestiaAlarmUi(
