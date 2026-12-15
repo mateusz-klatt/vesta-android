@@ -1,7 +1,9 @@
 package ie.klatt.vesta
 
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
+import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.CoroutineWorker
 import androidx.work.ListenableWorker
@@ -126,6 +128,26 @@ class AlarmPlatformTest {
         assertFalse(SharedAlarmClearGate(app).pending)
         assertTrue(SharedAlarmClearGate(app).recordLostFence("synthetic-fence"))
         assertEquals("synthetic-fence", SharedAlarmClearGate(app).lostFence)
+    }
+
+    @Test
+    fun thePendingHomeClearSurvivesARefusedPreferencesWrite() {
+        val prefs = app.getSharedPreferences("alarm_presence", Context.MODE_PRIVATE)
+        val failingContext = object : ContextWrapper(app) {
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
+                object : SharedPreferences by prefs {
+                    override fun edit(): SharedPreferences.Editor = object : SharedPreferences.Editor by prefs.edit() {
+                        override fun putBoolean(key: String, value: Boolean): SharedPreferences.Editor = this
+                        override fun commit(): Boolean = false
+                    }
+                }
+        }
+
+        assertTrue(SharedAlarmClearGate(failingContext).record(true))
+        val restarted = SharedAlarmClearGate(app)
+        assertTrue(restarted.pending)
+        assertTrue(restarted.record(false))
+        assertFalse(SharedAlarmClearGate(app).pending)
     }
 
     @Test

@@ -5,9 +5,12 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
+import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import java.nio.file.StandardOpenOption.READ
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -205,8 +208,10 @@ internal class AlarmHomeVault(
 /** In its own file, which can be written when the vault's cannot be deleted. */
 internal class SharedAlarmClearGate(context: Context) : AlarmClearGate {
     private val prefs = context.getSharedPreferences("alarm_presence", Context.MODE_PRIVATE)
+    private val pendingClear = File(context.noBackupFilesDir, "vesta-alarm-home-clear.v1")
 
-    override val pending: Boolean get() = prefs.getBoolean("clear_pending", false)
+    override val pending: Boolean
+        get() = !Files.notExists(pendingClear.toPath()) || prefs.getBoolean("clear_pending", false)
 
     override val lostFence: String? get() = prefs.getString("lost_fence", null)
 
@@ -218,8 +223,23 @@ internal class SharedAlarmClearGate(context: Context) : AlarmClearGate {
 
     override fun recordLostFence(id: String?): Boolean = prefs.edit().putString("lost_fence", id).commit()
 
-    // Written at once: the process may not outlive the sign-out that owes the clear.
-    override fun record(pending: Boolean): Boolean = prefs.edit().putBoolean("clear_pending", pending).commit()
+    // Keep the marker independent of both the vault and the preferences file. Older installs may still owe a
+    // clear in preferences, which also serves as a fallback if the marker cannot be created.
+    override fun record(pending: Boolean): Boolean = if (pending) {
+        recordMarker(true) || prefs.edit().putBoolean("clear_pending", true).commit()
+    } else {
+        prefs.edit().putBoolean("clear_pending", false).commit() && recordMarker(false)
+    }
+
+    private fun recordMarker(pending: Boolean): Boolean = try {
+        if (pending) pendingClear.createNewFile() else Files.deleteIfExists(pendingClear.toPath())
+        FileChannel.open(pendingClear.toPath().parent, READ).use { it.force(true) }
+        true
+    } catch (_: IOException) {
+        false
+    } catch (_: SecurityException) {
+        false
+    }
 }
 
 private fun kotlinx.serialization.json.JsonElement?.strictFinite(): Double? {
