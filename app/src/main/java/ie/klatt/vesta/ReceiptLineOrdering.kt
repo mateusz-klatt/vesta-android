@@ -102,7 +102,7 @@ internal object ReceiptLineOrdering {
     }
 
     private val signedPrice = receiptRegex("""^[-−][0-9]{1,9}[.,][0-9]{2}(?:\s*P[L1IŁ]N)?(?:\s*[A-G])?$""", ignoreCase = true)
-    private val amountTail = receiptRegex("""(?:^|\s)[+−-]?[0-9]{1,9}[.,][0-9]{2}(?:\s*P[L1IŁ]N)?(?:\s*[A-G])?$""", ignoreCase = true)
+    private val amountTail = receiptRegex("""(?:^|\s)[+−-]?[0-9]{1,9}[.,][0-9]{2}(?:\s*P[L1IŁ]N)?(?:\s*[A-G])?\z""", ignoreCase = true)
     private val discountName = receiptRegex("""^(?:[O0U]PU[S5]T|RABAT)(?:\s+(.+))?$""", ignoreCase = true)
     private val discountPrefix = receiptRegex("""^(?:[O0U]PU[S5]T|RABAT)\b""", ignoreCase = true)
     private val calculation = receiptRegex(
@@ -206,7 +206,7 @@ internal object ReceiptLineOrdering {
         ignoreCase = true,
     )
     private val vatLetter = receiptRegex("""^[A-G]$""", ignoreCase = true)
-    private val taxedAmount = receiptRegex("""[0-9][.,][0-9]{2}(?:\s*P[L1IŁ]N)?\s*[A-G]$""", ignoreCase = true)
+    private val taxedAmount = receiptRegex("""[0-9][.,][0-9]{2}(?:\s*P[L1IŁ]N)?\s*[A-G]\z""", ignoreCase = true)
     private val lineTotal = receiptRegex("""^[0-9]{1,9}[.,][0-9]{2}(?:\s*P[L1IŁ]N)?(?:\s*[A-G])?$""", ignoreCase = true)
 
     /**

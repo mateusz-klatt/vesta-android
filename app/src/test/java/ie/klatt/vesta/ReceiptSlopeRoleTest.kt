@@ -79,6 +79,15 @@ class ReceiptSlopeRoleTest {
     fun testDetachedVATLetterMovesWithTheAmount() = assertPaired(slip, splitVATAt = 2)
 
     @Test
+    fun testPriceBeforeFinalLineBreakDoesNotExcludeLabelFromPairing() {
+        for (ending in listOf("\n", "\r\n")) {
+            val rows = slip.toMutableList()
+            rows[1] = "PALIWO 4,50$ending" to rows[1].second
+            assertPaired(rows)
+        }
+    }
+
+    @Test
     fun testUnbalancedIsolatedDepositKeepsItsBandsWhilePurchasesAreRepaired() {
         val purchases = listOf(
             "MLEKO" to 0.91, "SER" to 0.85, "CHLEB" to 0.755, "SOK" to 0.684, "WODA" to 0.59, "MASŁO" to 0.525,
