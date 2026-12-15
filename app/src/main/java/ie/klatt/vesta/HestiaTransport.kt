@@ -4,12 +4,17 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.nio.charset.CharacterCodingException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import okhttp3.Authenticator
+import okhttp3.EventListener
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.CookieJar
@@ -38,6 +43,7 @@ internal class HestiaRequest(
     val query: Map<String, String> = emptyMap(),
     val captureDeviceRevocationDenial: Boolean = false,
     val contractVersion: String? = null,
+    val automaticDeviceRevoke: Boolean = false,
 ) {
     fun url(): HttpUrl = origin.url(path).toExternalForm().toHttpUrl().newBuilder().apply {
         query.forEach { (name, value) -> addQueryParameter(name, value) }
@@ -65,11 +71,14 @@ internal fun interface HestiaTransport {
     suspend fun execute(request: HestiaRequest): HestiaResponse
 }
 
+internal class HestiaProvenPreSendFailure : IOException("Automatic revoke failed before request headers")
+
 internal class HttpsHestiaTransport(
     private val callFactory: Call.Factory? = null,
 ) : HestiaTransport {
     override suspend fun execute(request: HestiaRequest): HestiaResponse {
         val client = when {
+            request.automaticDeviceRevoke -> revokeClient
             request.method != "POST" -> defaultClient
             // A queued IR transmission can take up to 120 seconds on Hestia.
             request.path == "/api/ir" -> irClient
@@ -136,10 +145,27 @@ internal class HttpsHestiaTransport(
             captureAlarmAckAllError -> AlarmAckAllErrors
             else -> emptySet()
         }
+        val admission = HestiaDeviceTransportAdmission.verify(request)
+        val httpRequest = request.toHttpRequest(admission)
         return try {
+            if (request.automaticDeviceRevoke) {
+                val stage = AtomicBoolean()
+                return withContext(Dispatchers.IO) {
+                    val call = factory.newCall(httpRequest.newBuilder().tag(AtomicBoolean::class.java, stage).build())
+                    val response = try {
+                        call.execute()
+                    } catch (failure: IOException) {
+                        if (callFactory == null && !stage.get()) throw HestiaProvenPreSendFailure()
+                        throw failure
+                    }
+                    response.use { it.readBounded(it.code in capturedErrors, responseLimit) }
+                }
+            }
             // Include time queued by the HTTP dispatcher in the deadline.
-            withTimeoutOrNull(timeoutMillis) { awaitResponse(factory, request.toHttpRequest(), capturedErrors, responseLimit, discardBody) }
+            withTimeoutOrNull(timeoutMillis) { awaitResponse(factory, httpRequest, capturedErrors, responseLimit, discardBody) }
                 ?: throw HestiaFailure(HestiaFailureKind.Network)
+        } catch (failure: HestiaProvenPreSendFailure) {
+            throw failure
         } catch (_: CharacterCodingException) {
             throw HestiaFailure(HestiaFailureKind.InvalidResponse)
         } catch (_: IOException) {
@@ -147,7 +173,7 @@ internal class HttpsHestiaTransport(
         }
     }
 
-    private fun HestiaRequest.toHttpRequest(): Request {
+    private fun HestiaRequest.toHttpRequest(admission: HestiaDeviceTransportAdmission.Proof?): Request {
         val requestBody = when {
             body != null -> OneShotBody(body.encodeToByteArray(), JsonMediaType)
             method == "POST" -> EmptyRequestBody
@@ -157,6 +183,7 @@ internal class HttpsHestiaTransport(
             .url(url())
             .method(method, requestBody)
             .header("Accept", "application/json")
+            .tag(HestiaDeviceTransportAdmission.Proof::class.java, admission)
         bearerToken?.let { builder.header("Authorization", "Bearer $it") }
         contractVersion?.let { builder.header("X-Hestia-Contract-Version", it) }
         if (path == HestiaQrRedeemPath) builder.header("Cache-Control", "no-store")
@@ -277,9 +304,25 @@ internal class HttpsHestiaTransport(
             .followRedirects(false)
             .followSslRedirects(false)
             .retryOnConnectionFailure(false)
+            .authenticator(Authenticator.NONE)
+            .proxyAuthenticator(Authenticator.NONE)
+            .addNetworkInterceptor { chain ->
+                val request = chain.request()
+                if (request.tag(HestiaDeviceTransportAdmission.Proof::class.java)?.current() == false) {
+                    throw IOException("Device bearer admission changed")
+                }
+                chain.proceed(request)
+            }
             .cookieJar(CookieJar.NO_COOKIES)
             .proxySelector(LoopbackDirectProxySelector)
             .callTimeout(TimeoutMillis, TimeUnit.MILLISECONDS)
+            .build()
+        private val revokeClient = defaultClient.newBuilder()
+            .eventListener(object : EventListener() {
+                override fun requestHeadersStart(call: Call) {
+                    call.request().tag(AtomicBoolean::class.java)?.set(true)
+                }
+            })
             .build()
         internal val sceneClient = defaultClient.newBuilder()
             .readTimeout(SceneTimeoutMillis, TimeUnit.MILLISECONDS)

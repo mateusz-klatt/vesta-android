@@ -629,6 +629,81 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
+    fun anUncommittedHandoffDoesNotSendAndItsLateCallbackCannotReinsertIt() = runTest {
+        val fixture = Fixture(backgroundScope)
+        val bearer = credential(Session)
+        val transfer = HestiaRevocationHandoff(bearer, null)
+        val queue = fixture.revocationDirectory()
+        queue.writeText("synthetic storage obstruction")
+        assertFalse(fixture.store.handoff(transfer))
+        assertFalse(fixture.drainRevocations())
+        assertTrue(fixture.posts.isEmpty())
+
+        assertTrue(queue.delete())
+        assertTrue(fixture.drainRevocations(fixture.reopenStore()))
+        assertEquals(1, fixture.posts.size)
+        assertTrue(fixture.store.handoff(transfer))
+        assertTrue(fixture.drainRevocations())
+        assertEquals(1, fixture.posts.size)
+    }
+
+    @Test
+    fun anUnavailableLegacyCounterBlocksOnlyItsOwnSendUntilStorageRecovers() = runTest {
+        val fixture = Fixture(backgroundScope)
+        assertTrue(fixture.store.queueRevocation(credential(Session)))
+        val queued = fixture.pendingFiles().single()
+        val counter = queued.resolveSibling(queued.nameWithoutExtension + ".refused")
+        assertTrue(counter.mkdir())
+        assertTrue(fixture.store.queueRevocation(credential(Session, token = "synthetic-independent")))
+        assertFalse(fixture.drainRevocations())
+        assertEquals(listOf("synthetic-independent"), fixture.posts.map { it.bearerToken })
+
+        assertTrue(counter.delete())
+        assertTrue(fixture.drainRevocations())
+        assertEquals(OneDevice, fixture.posts.last().bearerToken)
+    }
+
+    @Test
+    fun anUnleasedJournalSettlesWhileAnotherReplacementHoldsItsJournal() = runTest {
+        val fixture = Fixture(backgroundScope)
+        val held = credential(Session)
+        val retired = credential(Session, token = "synthetic-retired-journal")
+        assertTrue(fixture.store.save(held))
+        assertTrue(fixture.store.leaseRetirement(held))
+        assertTrue(fixture.store.journalRetirement(retired))
+        assertFalse(fixture.drainRevocations(fixture.reopenStore()))
+        assertEquals(listOf(retired.token), fixture.posts.map { it.bearerToken })
+        assertEquals(1, fixture.journalFiles().size)
+
+        fixture.store.releaseRetirement(held)
+        assertTrue(fixture.drainRevocations())
+        assertTrue(fixture.journalFiles().isEmpty())
+        assertEquals(listOf(retired.token), fixture.posts.map { it.bearerToken })
+    }
+
+    @Test
+    fun aQuarantinedKeyImportsAHealthyJournalAtEightUntilForegroundReset() = runTest {
+        val fixture = Fixture(backgroundScope)
+        val bearer = credential(Session)
+        assertTrue(fixture.store.queueRevocation(bearer))
+        fixture.pendingFiles().single().writeBytes(byteArrayOf(2, 0))
+        assertTrue(fixture.store.journalRetirement(bearer))
+
+        assertFalse(fixture.drainRevocations())
+        assertTrue(fixture.posts.isEmpty())
+        assertTrue(fixture.journalFiles().isEmpty())
+        assertEquals(listOf(bearer.token), fixture.store.readRevocations().credentials.map { it.token })
+        assertEquals(1, fixture.revocationDirectory().listFiles().orEmpty().count { it.name.endsWith(".queue.corrupt") })
+        var scheduled = 0
+        resumeHestiaDeviceRevocations(fixture.reopenStore()) { scheduled++ }
+        assertEquals(0, scheduled)
+
+        fixture.store.requestForegroundReset()
+        assertFalse(fixture.drainRevocations())
+        assertEquals(listOf(bearer.token), fixture.posts.map { it.bearerToken })
+    }
+
+    @Test
     fun aRefusedRevokeIsNotSentAgainForAnotherOnesRetriesUntilTheNextForegroundOrStart() = runTest {
         val busy = "device-busy"
         var busyReply = HestiaResponse(503)
@@ -2134,6 +2209,8 @@ class HestiaDevicePairingControllerTest {
         fun reopenStore() = HestiaDeviceCredentialStore(storage, keys)
 
         fun pendingFiles() = storage.walkTopDown().filter { it.extension == "revoke" }
+
+        fun revocationDirectory() = java.io.File(storage, "hestia-device-revocations.v1")
 
         fun journalFiles() = storage.walkTopDown().filter { it.extension == "retire" }.toList()
 

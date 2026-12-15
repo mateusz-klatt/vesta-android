@@ -54,6 +54,7 @@ internal class HestiaDeviceAuthorization private constructor(
     internal val canViewAlarm: Boolean = false,
     /** Whether the capability and features replies settle alarm view access. */
     internal val alarmResolved: Boolean,
+    internal val alarmViewLost: Boolean = false,
     /** `alarm.control` on top of [canViewAlarm]. */
     internal val canControlAlarm: Boolean = false,
     internal val canManageUsers: Boolean = false,
@@ -214,6 +215,7 @@ internal class HestiaDeviceAuthorization private constructor(
                 canViewAlarm = canViewAlarm,
                 alarmResolved = installationPermissions != null &&
                     (!alarmViewGranted || canViewAlarm || supportsAlarm0103 == false),
+                alarmViewLost = installationPermissions != null && !alarmViewGranted,
                 canControlAlarm = canViewAlarm && HestiaAlarmControlPermission in installation,
                 canManageUsers = canManageUsers,
                 supportsAlarm0103 = supportsAlarm0103 == true,
@@ -252,7 +254,6 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
             session,
             isCurrent,
         )
-        // Legacy installations can protect an unknown route with the old auth middleware.
         if (features.status in MissingFeaturesStatuses) return null
         val advertised = features.readObject()
         val authContract = advertised["auth_contract"].unquoted()?.intOrNull ?: invalidReply()
@@ -346,13 +347,14 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
         }
     }
 
-    suspend fun revoke(credential: HestiaDeviceCredential): HestiaDeviceRevocation {
+    suspend fun revoke(credential: HestiaDeviceCredential, automatic: Boolean = false): HestiaDeviceRevocation {
         currentCoroutineContext().ensureActive()
         val body = buildJsonObject { put("token_id", credential.tokenId) }.toString()
         val response = transport.execute(
             HestiaRequest(
                 credential.origin, "POST", HestiaDeviceSelfRevokePath, credential.token, body,
                 captureDeviceRevocationDenial = true,
+                automaticDeviceRevoke = automatic,
             ),
         )
         currentCoroutineContext().ensureActive()
@@ -472,7 +474,7 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
             "receipt_device_evidence",
             "receipt_device_transaction_search",
         )
-        private val MissingFeaturesStatuses = setOf(401, 403, 404, 405, 501)
+        private val MissingFeaturesStatuses = setOf(404, 405, 501)
 
         private suspend fun requireCurrent(session: HestiaSession, isCurrent: (HestiaSession) -> Boolean) {
             currentCoroutineContext().ensureActive()

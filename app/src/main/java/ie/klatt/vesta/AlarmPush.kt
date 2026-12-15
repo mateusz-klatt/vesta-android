@@ -141,12 +141,17 @@ internal class AlarmPushCoordinator(
      * Whether [session]'s capabilities grant the alarm. [known] is a resolved check, so a missing grant stops push
      * locally (hestia would refuse the delete without it).
      */
-    fun onAccess(session: HestiaSession?, allowed: Boolean, known: Boolean) {
+    fun onAccess(
+        session: HestiaSession?,
+        allowed: Boolean,
+        known: Boolean,
+        viewLost: Boolean = known && !allowed,
+    ) {
         if (session == null || session !== this.session) return
         // On a cold start the grant resolves after the session.
         val granted = allowed && !this.allowed
         this.allowed = allowed
-        if (known && !allowed && store.enabled) stop(null)
+        if (viewLost && store.enabled) stop(null)
         publish()
         if (granted) refresh()
     }
@@ -376,11 +381,11 @@ internal class AlarmPushCoordinator(
                 if (session?.origin == target.origin) store.registeredFingerprint = fingerprint
                 mutableUi.value = mutableUi.value.copy(notice = null)
             }
-            AlarmPushResult.Unavailable, AlarmPushResult.Rejected -> {
-                // An older hestia, or no grant: nothing to deliver to this phone.
-                stop(null)
+            AlarmPushResult.Unavailable -> {
+                if (store.registeredFingerprint == null) stop(null)
                 mutableUi.value = mutableUi.value.copy(notice = AlarmPushNotice.Unavailable)
             }
+            AlarmPushResult.Rejected -> mutableUi.value = mutableUi.value.copy(notice = AlarmPushNotice.Failed)
             // The session ended; the next sign-in posts again.
             AlarmPushResult.SignedOut -> Unit
             // Transient: the next foreground posts again.

@@ -206,7 +206,9 @@ internal class HestiaConnectionViewModel(
         if (pairing != null) {
             requests.launch {
                 pairing.state.collect { snapshot ->
-                    alarmPush?.onAccess(pairing.boundSession(), snapshot.canViewAlarm, snapshot.alarmKnown)
+                    alarmPush?.onAccess(
+                        pairing.boundSession(), snapshot.canViewAlarm, snapshot.alarmKnown, viewLost = snapshot.alarmViewLost,
+                    )
                     alarm.bind()
                     if (snapshot.canViewAlarm) clearLostAlarm()
                     if (pendingAlarmScreen && pairing.alarmAccess() != null) {
@@ -255,10 +257,11 @@ internal class HestiaConnectionViewModel(
             }
         }
         if (pairing != null && presence != null) {
-            pairing.onSignedOut = {
-                presence.clearEnrollment()
+            pairing.confirmSignOutClear = {
+                val confirmed = presence.clearEnrollment()
                 // The next login starts without this one's token, even before its first check resolves.
                 presence.onAccess(false, null, paired = false)
+                confirmed || presence.confirmClear()
             }
             // The reporter marked the stored token expired; re-read it so Settings offers Pair again.
             presence.onCredentialExpired = { pairing.onCredentialExpired() }
@@ -801,8 +804,8 @@ internal class HestiaConnectionViewModel(
         leaveInstallation(HestiaSignOutDestination.SignIn)
     }
 
-    fun onAppForeground() {
-        devicePairing?.retryPendingRevokes()
+    fun onAppForeground(resetRevokeBudget: Boolean = true) {
+        if (resetRevokeBudget) devicePairing?.retryPendingRevokes()
         alarmPresence?.onForeground()
         alarmPush?.refresh()
     }
@@ -841,7 +844,7 @@ internal class HestiaConnectionViewModel(
         val page = current.page as? HestiaConnectionPage.SigningOut ?: return
         val store = installationSessions
         if (current.isBusy) return
-        devicePairing?.beginSignOut()
+        val clearConfirmed = devicePairing?.beginSignOut() != false
         startRequest { revision ->
             val pending = Outcome(page, message = R.string.hestia_sign_out_pending)
             if (store != null && !signOutStarted) {
@@ -850,6 +853,7 @@ internal class HestiaConnectionViewModel(
                 }
             }
             requireCurrent(revision)
+            if (!clearConfirmed) return@startRequest pending
             // Like the session store, the first attempt that cannot queue the device revoke waits; an explicit
             // retry goes on, and a presence token left installed is revoked by the next account's binding.
             if (!withStorage(false) { devicePairing?.queueSignOutRevocation() != false } && failedSignOuts++ == 0) {

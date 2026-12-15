@@ -4,19 +4,14 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.file.Files
-import java.nio.file.NoSuchFileException
-import java.nio.file.StandardCopyOption.ATOMIC_MOVE
-import java.nio.file.StandardCopyOption.REPLACE_EXISTING
-import java.nio.file.StandardOpenOption.APPEND
-import java.nio.file.StandardOpenOption.CREATE
 import java.security.GeneralSecurityException
 import java.security.KeyStore
 import java.security.KeyStoreException
 import java.security.MessageDigest
 import java.security.ProviderException
+import java.util.UUID
 import java.time.Instant
 import java.time.format.DateTimeParseException
 import javax.crypto.AEADBadTagException
@@ -25,6 +20,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -58,6 +54,7 @@ internal class HestiaDeviceCredential private constructor(
     val expired: Boolean,
     /** Set once this installed bearer is queued for revocation; it is no longer used. */
     val revoking: Boolean,
+    val installGeneration: String? = null,
 ) {
     /** An expired bearer has nothing left to revoke. */
     fun asExpired(): HestiaDeviceCredential = marked(expired = true, revoking = false)
@@ -65,7 +62,11 @@ internal class HestiaDeviceCredential private constructor(
     fun asRevoking(): HestiaDeviceCredential = marked(expired, revoking = true)
 
     private fun marked(expired: Boolean, revoking: Boolean) = HestiaDeviceCredential(
-        origin, actor, owner, ownerKey, scope, tokenId, expiresAt, issuedPermissions, token, expired, revoking,
+        origin, actor, owner, ownerKey, scope, tokenId, expiresAt, issuedPermissions, token, expired, revoking, installGeneration,
+    )
+
+    fun installedAs(generation: String) = HestiaDeviceCredential(
+        origin, actor, owner, ownerKey, scope, tokenId, expiresAt, issuedPermissions, token, expired, revoking, generation,
     )
 
     companion object {
@@ -152,427 +153,944 @@ internal enum class HestiaDeviceCredentialSave {
 internal val HestiaDeviceReplacementLock = kotlinx.coroutines.sync.Mutex()
 
 internal open class HestiaDeviceCredentialStore(
-    noBackupDirectory: File,
+    private val directory: File,
     private val keys: HestiaDeviceCredentialKeys,
 ) {
-    constructor(context: Context) : this(context.noBackupFilesDir, AndroidHestiaDeviceCredentialKeys)
+    constructor(context: Context) : this(context.noBackupFilesDir, AndroidHestiaDeviceCredentialKeys) {
+        enforceTransportAdmission = true
+    }
 
-    private val file = File(noBackupDirectory, "hestia-device-credential.v1")
-    private val pendingRevocations = File(noBackupDirectory, "hestia-device-revocations.v1")
-    /** Expired slots this installation no longer holds, which only their owner can still remove on the server. */
-    private val expiredSlots = File(noBackupDirectory, "hestia-device-expired-slots.v1")
+    private var enforceTransportAdmission = false
+
+    private val file = File(directory, "hestia-device-credential.v1")
+    private val installed = File(directory, "hestia-device-installed.v2")
+    private val activeRef = File(installed, "active-ref")
+    private val migration = File(installed, "migration-complete")
+    private val pendingRevocations = File(directory, "hestia-device-revocations.v1")
+    private val expiredSlots = File(directory, "hestia-device-expired-slots.v1")
+    private val attemptStore = FileHestiaDevicePairingAttemptStore(directory)
+    internal val coordinator = synchronized(Coordinators) {
+        Coordinators.getOrPut(directory.absoluteFile.normalize()) { HestiaDeviceRevocationCoordinator() }
+    }
+
+    private data class Install(
+        val generation: String?,
+        val read: HestiaDeviceCredentialRead,
+        val corruptDigest: String? = null,
+    )
 
     open suspend fun read(origin: HestiaOrigin, actor: String): HestiaDeviceCredentialRead =
         storageOperation(HestiaDeviceCredentialRead.Unavailable) {
-            val stored = readActive()
-            if (stored is HestiaDeviceCredentialRead.Found && (stored.credential.origin != origin ||
-                    stored.credential.actor != actor)) {
-                HestiaDeviceCredentialRead.Missing
-            } else {
-                stored
-            }
+            val result = readActive()
+            if (result is HestiaDeviceCredentialRead.Found &&
+                (result.credential.origin != origin || result.credential.actor != actor)
+            ) HestiaDeviceCredentialRead.Missing else result
         }
 
-    /** The installed credential whatever session is signed in; for background away-alarm reports only. */
     open suspend fun readInstalled(): HestiaDeviceCredentialRead =
         storageOperation(HestiaDeviceCredentialRead.Unavailable) { readActive() }
 
-    /** Expired slots kept until their owner can remove them; hestia has no such call for this app yet. */
     suspend fun readExpiredSlots(): List<HestiaDeviceCredential> = storageOperation(emptyList()) {
-        expiredSlots.listFiles { _, name -> name.endsWith(SlotSuffix) }.orEmpty()
-            .mapNotNull { (readEntry(it) as? HestiaDeviceCredentialRead.Found)?.credential }
+        list(expiredSlots).filter { it.name.endsWith(SlotSuffix) }
+            .mapNotNull { (readRecord(it) as? HestiaDeviceCredentialRead.Found)?.credential }
     }
 
-    /**
-     * Deletes an installed record that cannot be decrypted or decoded. It holds no bearer this app can send,
-     * so there is nothing to revoke. A record that has since become readable, or a locked key, is left alone.
-     */
     suspend fun discardCorrupt(): Boolean = storageOperation(false) {
-        when (readRecord()) {
-            HestiaDeviceCredentialRead.Corrupt -> {
-                deleteFiles()
-                true
-            }
-            HestiaDeviceCredentialRead.Missing -> true
-            is HestiaDeviceCredentialRead.Found, HestiaDeviceCredentialRead.Unavailable -> false
-        }
+        readInstall().read == HestiaDeviceCredentialRead.Missing
     }
 
     suspend fun clearIfCurrent(expected: HestiaDeviceCredential): HestiaDeviceCredentialRemoval =
         storageOperation(HestiaDeviceCredentialRemoval.Unavailable) {
-            when (val stored = readRecord()) {
+            val current = readInstall()
+            when (val stored = current.read) {
                 HestiaDeviceCredentialRead.Missing -> HestiaDeviceCredentialRemoval.Missing
                 HestiaDeviceCredentialRead.Corrupt, HestiaDeviceCredentialRead.Unavailable ->
                     HestiaDeviceCredentialRemoval.Unavailable
-                is HestiaDeviceCredentialRead.Found -> {
-                    if (stored.credential.matchesBearer(expected)) {
-                        deleteFiles()
-                        HestiaDeviceCredentialRemoval.Cleared
-                    } else {
-                        HestiaDeviceCredentialRemoval.DifferentCredential
-                    }
+                is HestiaDeviceCredentialRead.Found -> if (!stored.credential.matchesBearer(expected) ||
+                    (expected.installGeneration != null && expected.installGeneration != current.generation)
+                ) {
+                    HestiaDeviceCredentialRemoval.DifferentCredential
+                } else if (coordinator.sendLease?.key == key(expected)) {
+                    HestiaDeviceCredentialRemoval.Unavailable
+                } else {
+                    removeInstall(checkNotNull(current.generation))
+                    HestiaDeviceCredentialRemoval.Cleared
                 }
             }
         }
 
-    /** An expired record, or one queued for revocation, no longer holds the slot: a fresh pair may replace it. */
     suspend fun availability(verifyWritable: Boolean = false): HestiaDeviceCredentialAvailability =
         storageOperation(HestiaDeviceCredentialAvailability.Unavailable) {
-            when (val stored = readActive()) {
-                HestiaDeviceCredentialRead.Missing -> emptyAvailability(verifyWritable)
-                is HestiaDeviceCredentialRead.Found -> if (stored.credential.expired) {
-                    emptyAvailability(verifyWritable)
-                } else {
-                    HestiaDeviceCredentialAvailability.Present
-                }
-                HestiaDeviceCredentialRead.Corrupt, HestiaDeviceCredentialRead.Unavailable ->
+            val current = readInstall()
+            val found = current.read as? HestiaDeviceCredentialRead.Found
+            val gate = found?.let { gate(it.credential) }
+            when {
+                gate == QueueGate.Unknown -> HestiaDeviceCredentialAvailability.Unavailable
+                found == null && current.read != HestiaDeviceCredentialRead.Missing ->
                     HestiaDeviceCredentialAvailability.Unavailable
+                found != null && !found.credential.expired && gate != QueueGate.Retired ->
+                    HestiaDeviceCredentialAvailability.Present
+                verifyWritable && (!Files.isWritable(directory.toPath()) || encryptionCipher().iv.size != IvBytes) ->
+                    HestiaDeviceCredentialAvailability.Unavailable
+                else -> HestiaDeviceCredentialAvailability.Empty
             }
         }
 
-    private fun emptyAvailability(verifyWritable: Boolean): HestiaDeviceCredentialAvailability =
-        if (verifyWritable && (!Files.isWritable(file.toPath().parent) || encryptionCipher().iv.size != IvBytes)) {
-            HestiaDeviceCredentialAvailability.Unavailable
-        } else {
-            HestiaDeviceCredentialAvailability.Empty
-        }
-
-    /**
-     * Installs [credential] in an empty slot. An expired record is replaced, and its slot identity is kept in a
-     * separate record for owner cleanup. A record already queued for revocation first moves to its own queue entry.
-     */
     suspend fun saveIfEmpty(credential: HestiaDeviceCredential): HestiaDeviceCredentialSave =
         storageOperation(HestiaDeviceCredentialSave.Unavailable) {
-            when (val stored = readRecord()) {
-                HestiaDeviceCredentialRead.Missing -> saved(writeRecord(credential))
-                is HestiaDeviceCredentialRead.Found -> {
-                    val current = stored.credential
-                    when {
-                        current.matchesBearer(credential) -> HestiaDeviceCredentialSave.AlreadyInstalled
-                        current.revoking -> saved(writeRevocation(current) && writeRecord(credential))
-                        current.expired -> saved(writeExpiredSlot(current) && writeRecord(credential))
-                        else -> HestiaDeviceCredentialSave.DifferentCredential
-                    }
-                }
-                HestiaDeviceCredentialRead.Corrupt, HestiaDeviceCredentialRead.Unavailable ->
-                    HestiaDeviceCredentialSave.Unavailable
+            val current = readInstall()
+            val found = (current.read as? HestiaDeviceCredentialRead.Found)?.credential
+            val gate = found?.let(::gate)
+            if (gate(credential) != QueueGate.Open || gate == QueueGate.Unknown) {
+                return@storageOperation HestiaDeviceCredentialSave.Unavailable
             }
+            if (found != null && gate == QueueGate.Open && !found.expired) {
+                return@storageOperation if (found.matchesBearer(credential)) {
+                    HestiaDeviceCredentialSave.AlreadyInstalled
+                } else {
+                    HestiaDeviceCredentialSave.DifferentCredential
+                }
+            }
+            if (found == null && current.read != HestiaDeviceCredentialRead.Missing) {
+                return@storageOperation HestiaDeviceCredentialSave.Unavailable
+            }
+            if (found?.expired == true) writeExpiredSlot(found)
+            publishInstall(credential)
+            HestiaDeviceCredentialSave.Saved
         }
 
-    /** Compare-and-swap: writes [replacement] only while the store still holds [expected]. */
     suspend fun replaceIfCurrent(expected: HestiaDeviceCredential, replacement: HestiaDeviceCredential): Boolean =
         storageOperation(false) {
-            val stored = readRecord()
-            stored is HestiaDeviceCredentialRead.Found && !stored.credential.revoking &&
-                stored.credential.matchesBearer(expected) && writeRecord(replacement)
+            val current = (readInstall().read as? HestiaDeviceCredentialRead.Found)?.credential
+            if (current == null || !current.matchesBearer(expected) || gate(current) != QueueGate.Open ||
+                gate(replacement) != QueueGate.Open
+            ) return@storageOperation false
+            publishInstall(replacement)
+            true
         }
 
-    /** Records that hestia reported [credential] expired, keeping its slot identity whether or not it is installed. */
     suspend fun expire(credential: HestiaDeviceCredential): Boolean = storageOperation(false) {
-        when (val stored = readRecord()) {
-            HestiaDeviceCredentialRead.Unavailable -> false
-            HestiaDeviceCredentialRead.Missing, HestiaDeviceCredentialRead.Corrupt ->
-                writeExpiredSlot(credential.asExpired())
-            is HestiaDeviceCredentialRead.Found -> if (stored.credential.matchesBearer(credential)) {
-                writeRecord(stored.credential.asExpired())
-            } else {
-                writeExpiredSlot(credential.asExpired())
-            }
+        val current = readInstall()
+        if (current.read == HestiaDeviceCredentialRead.Unavailable) return@storageOperation false
+        writeExpiredSlot(credential.asExpired())
+        if ((current.read as? HestiaDeviceCredentialRead.Found)?.credential?.matchesBearer(credential) == true) {
+            publishInstall(credential.asExpired())
         }
+        true
     }
 
-    private fun writeExpiredSlot(credential: HestiaDeviceCredential): Boolean {
-        Files.createDirectories(expiredSlots.toPath())
-        val name = digest("${credential.origin.address}\n${credential.ownerKey}\n${credential.tokenId}") + SlotSuffix
-        return writeRecord(credential, File(expiredSlots, name))
-    }
-
-    /** Retains the slot identity for owner-side cleanup. A delayed denial cannot mark a replacement. */
     suspend fun markExpired(origin: HestiaOrigin, token: String): Boolean = storageOperation(false) {
-        when (val stored = readRecord()) {
+        when (val stored = readInstall().read) {
             HestiaDeviceCredentialRead.Missing -> true
             HestiaDeviceCredentialRead.Corrupt, HestiaDeviceCredentialRead.Unavailable -> false
             is HestiaDeviceCredentialRead.Found -> {
                 val current = stored.credential
-                current.origin != origin || current.token != token || current.expired || writeRecord(current.asExpired())
+                if (current.origin == origin && current.token == token && !current.expired &&
+                    gate(current) == QueueGate.Open
+                ) publishInstall(current.asExpired())
+                true
             }
         }
     }
 
-    /**
-     * Commits a bearer to the revoke queue. The installed record is flagged in place, in one atomic write: it is then
-     * both the queue entry and hidden from use, so neither can be lost without the other. Any other bearer gets
-     * its own record.
-     */
-    suspend fun queueRevocation(credential: HestiaDeviceCredential): Boolean = storageOperation(false) {
-        val stored = readRecord()
-        if (stored is HestiaDeviceCredentialRead.Found && stored.credential.matchesBearer(credential)) {
-            stored.credential.revoking || writeRecord(stored.credential.asRevoking())
-        } else {
-            writeRevocation(credential)
-        }
+    private fun writeExpiredSlot(credential: HestiaDeviceCredential) {
+        val name = digest("${credential.origin.address}\n${credential.ownerKey}\n${credential.tokenId}") + SlotSuffix
+        writeRecord(credential, File(expiredSlots, name))
     }
 
-    private fun writeRevocation(credential: HestiaDeviceCredential): Boolean {
-        Files.createDirectories(pendingRevocations.toPath())
-        return writeRecord(credential, revocationFile(credential))
-    }
-
-    /**
-     * Every bearer still to revoke. An entry that cannot be read now leaves the queue incomplete, so the worker
-     * drains the others and retries. One that cannot be decrypted or decoded holds no bearer: it is set aside.
-     */
-    suspend fun readRevocations(): HestiaDeviceRevocations =
-        storageOperation(HestiaDeviceRevocations(emptyList(), complete = false)) {
-            val credentials = mutableListOf<HestiaDeviceCredential>()
-            var complete = true
-            when (val installed = readEntry(file)) {
-                is HestiaDeviceCredentialRead.Found -> if (installed.credential.revoking) credentials += installed.credential
-                HestiaDeviceCredentialRead.Unavailable -> complete = false
-                HestiaDeviceCredentialRead.Missing, HestiaDeviceCredentialRead.Corrupt -> Unit
-            }
-            val files = pendingRevocations.listFiles { _, name -> name.endsWith(RevocationSuffix) }
-            if (files == null && Files.exists(pendingRevocations.toPath())) complete = false
-            for (pending in files.orEmpty().sortedBy { it.name }) {
-                when (val entry = readEntry(pending)) {
-                    is HestiaDeviceCredentialRead.Found -> credentials += entry.credential
-                    HestiaDeviceCredentialRead.Unavailable -> complete = false
-                    HestiaDeviceCredentialRead.Corrupt -> quarantine(pending)
-                    HestiaDeviceCredentialRead.Missing -> Unit
-                }
-            }
-            HestiaDeviceRevocations(credentials, complete)
-        }
-
-    /** One of several records. The key of an older one may be refused while the others can be read. */
-    private fun readEntry(source: File): HestiaDeviceCredentialRead = try {
-        readRecord(source)
-    } catch (_: IOException) {
-        HestiaDeviceCredentialRead.Unavailable
-    } catch (_: GeneralSecurityException) {
-        HestiaDeviceCredentialRead.Unavailable
-    } catch (_: ProviderException) {
-        HestiaDeviceCredentialRead.Unavailable
-    }
-
-    private fun quarantine(pending: File) {
-        try {
-            val aside = File(pending.parentFile, pending.name.removeSuffix(RevocationSuffix) + QuarantineSuffix)
-            Files.move(pending.toPath(), aside.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
-        } catch (_: IOException) {
-            // Left in place: it is skipped again on the next run.
-        }
-    }
-
-    /**
-     * Records [credential], about to be replaced, so that it is revoked even if the process dies after the swap.
-     * The revoke worker ignores it until [settleRetirements].
-     */
-    suspend fun journalRetirement(credential: HestiaDeviceCredential): Boolean = storageOperation(false) {
-        Files.createDirectories(pendingRevocations.toPath())
-        writeRecord(credential, revocationFile(credential, RetirementSuffix))
-    }
-
-    suspend fun dropRetirement(credential: HestiaDeviceCredential): Boolean = storageOperation(false) {
-        Files.deleteIfExists(revocationFile(credential, RetirementSuffix).toPath())
-        true
-    }
-
-    /** A journalled token still installed was never replaced; any other is queued for revocation. */
-    suspend fun settleRetirements() = storageOperation(Unit) {
-        val installed = readRecord()
-        if (installed == HestiaDeviceCredentialRead.Unavailable) return@storageOperation
-        for (entry in pendingRevocations.listFiles { _, name -> name.endsWith(RetirementSuffix) }.orEmpty()) {
-            val retired = (readEntry(entry) as? HestiaDeviceCredentialRead.Found)?.credential ?: continue
-            if (installed is HestiaDeviceCredentialRead.Found && installed.credential.matchesBearer(retired)) {
-                Files.deleteIfExists(entry.toPath())
-            } else {
-                val queued = File(entry.parentFile, entry.name.removeSuffix(RetirementSuffix) + RevocationSuffix)
-                Files.move(entry.toPath(), queued.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
-            }
-        }
-    }
-
-    suspend fun dropRevocation(credential: HestiaDeviceCredential): Boolean = storageOperation(false) {
-        Files.deleteIfExists(revocationFile(credential).toPath())
-        Files.deleteIfExists(revocationFile(credential, RefusalSuffix).toPath())
-        true
-    }
-
-    /** How often hestia has refused to revoke [credential] since [resetRefusals]. */
-    suspend fun refusals(credential: HestiaDeviceCredential): Int = storageOperation(0) {
-        revocationFile(credential, RefusalSuffix).length().toInt()
-    }
-
-    /** The count is the length of a file, so that it outlives the process. @return the new count, or 0 if unrecorded. */
-    suspend fun recordRefusal(credential: HestiaDeviceCredential): Int = storageOperation(0) {
-        val count = revocationFile(credential, RefusalSuffix)
-        Files.createDirectories(pendingRevocations.toPath())
-        Files.write(count.toPath(), byteArrayOf(0), CREATE, APPEND)
-        count.length().toInt()
-    }
-
-    suspend fun resetRefusals() = storageOperation(Unit) {
-        pendingRevocations.listFiles { _, name -> name.endsWith(RefusalSuffix) }.orEmpty()
-            .forEach { Files.deleteIfExists(it.toPath()) }
-    }
-
-    private fun revocationFile(credential: HestiaDeviceCredential, suffix: String = RevocationSuffix): File {
-        return File(pendingRevocations, digest("${credential.origin.address}\n${credential.token}") + suffix)
-    }
-
-    private fun digest(key: String): String = MessageDigest.getInstance("SHA-256")
-        .digest(key.encodeToByteArray()).joinToString("") { "%02x".format(it) }
-
-    /**
-     * The installed record as the app may use it. One queued for revocation (sign-out) is already given up,
-     * so it is ignored while the revoke worker has yet to run.
-     */
     private fun readActive(): HestiaDeviceCredentialRead {
-        val stored = readRecord()
-        return if (stored is HestiaDeviceCredentialRead.Found && stored.credential.revoking) {
-            HestiaDeviceCredentialRead.Missing
-        } else {
-            stored
+        val snapshot = coordinator.admission.get()
+        val current = readInstall()
+        val credential = (current.read as? HestiaDeviceCredentialRead.Found)?.credential
+        if (credential == null) {
+            coordinator.admission.compareAndSet(snapshot, HestiaDeviceRevocationCoordinator.Admission(snapshot.revision))
+            return current.read
+        }
+        if (enforceTransportAdmission) HestiaDeviceTransportAdmission.remember(this, credential)
+        return when (gate(credential)) {
+            QueueGate.Open -> {
+                if (!credential.expired) coordinator.admission.compareAndSet(
+                    snapshot, snapshot.copy(key = key(credential), generation = current.generation),
+                )
+                current.read
+            }
+            QueueGate.Retired -> {
+                coordinator.invalidate(key(credential))
+                HestiaDeviceCredentialRead.Missing
+            }
+            QueueGate.Unknown -> {
+                coordinator.invalidate(key(credential))
+                HestiaDeviceCredentialRead.Unavailable
+            }
         }
     }
 
-    private fun saved(written: Boolean): HestiaDeviceCredentialSave =
-        if (written) HestiaDeviceCredentialSave.Saved else HestiaDeviceCredentialSave.Unavailable
+    fun cachedAdmission(credential: HestiaDeviceCredential): Boolean = coordinator.admission.get().let {
+        it.key == key(credential) && (credential.installGeneration == null || it.generation == credential.installGeneration)
+    }
+
+    /** Validate on disk again immediately before an ordinary device request. */
+    suspend fun authorize(origin: HestiaOrigin, token: String): HestiaDeviceRevocationCoordinator.Admission? =
+        storageOperation(null) {
+            val found = (readActive() as? HestiaDeviceCredentialRead.Found)?.credential
+            if (found == null || found.expired || found.origin != origin || found.token != token) return@storageOperation null
+            coordinator.admission.get().takeIf { it.key == key(found) && it.generation == found.installGeneration }
+        }
+
+    private enum class QueueGate { Open, Retired, Unknown }
+
+    private fun gate(credential: HestiaDeviceCredential): QueueGate {
+        val key = key(credential)
+        if (credential.revoking) {
+            return if (merge(key, HestiaRevocationEntry(credential, installs = setOfNotNull(credential.installGeneration)))) {
+                QueueGate.Retired
+            } else {
+                QueueGate.Unknown
+            }
+        }
+        if (coordinator.handoffs.values.any { key(it.credential) == key }) return QueueGate.Retired
+        val files = try { list(pendingRevocations) } catch (_: IOException) { return QueueGate.Unknown }
+        if (files.any { archivedKey(it) == key }) return QueueGate.Retired
+        return when (readQueue(key)) {
+            is DurableRead.Ok, DurableRead.Corrupt -> QueueGate.Retired
+            DurableRead.Unavailable -> QueueGate.Unknown
+            DurableRead.Missing -> when {
+                files.any { it.name == key + RefusalSuffix } -> QueueGate.Unknown
+                files.any { it.name == key + RetirementSuffix } && key !in coordinator.replacementLeases ->
+                    QueueGate.Unknown
+                else -> QueueGate.Open
+            }
+        }
+    }
 
     suspend fun save(credential: HestiaDeviceCredential): Boolean = storageOperation(false) {
-        writeRecord(credential)
+        if (readInstall().read == HestiaDeviceCredentialRead.Unavailable) return@storageOperation false
+        publishInstall(credential)
+        true
     }
 
     suspend fun clear(): Boolean = storageOperation(false) {
-        deleteFiles()
+        val current = readInstall()
+        if (current.read == HestiaDeviceCredentialRead.Missing) return@storageOperation true
+        if (current.read !is HestiaDeviceCredentialRead.Found) return@storageOperation false
+        removeInstall(checkNotNull(current.generation))
         true
     }
 
-    private fun writeRecord(credential: HestiaDeviceCredential, destination: File = file): Boolean {
-        val staging = stagingFor(destination)
-        val cipher = encryptionCipher()
-        val iv = cipher.iv
-        val plain = credential.encodeRecord().toString().toByteArray(Charsets.UTF_8)
-        val encrypted = try {
-            if (iv.size != IvBytes || plain.size > MaxEnvelopeBytes - IvBytes - TagBytes - 1) {
-                return false
+    private fun readInstall(): Install {
+        val ref = readPointer()
+        when (val completion = DurableFiles.read(migration, 8)) {
+            is DurableRead.Ok -> {
+                if (!completion.value.contentEquals(MigrationComplete)) return Install(null, HestiaDeviceCredentialRead.Unavailable)
+                DurableFiles.verify(migration)
             }
-            cipher.doFinal(plain)
-        } finally {
-            plain.fill(0)
-        }
-        try {
-            FileOutputStream(staging).use { output ->
-                output.write(FormatVersion.toInt())
-                output.write(iv)
-                output.write(encrypted)
-                output.fd.sync()
+            DurableRead.Missing -> {
+                when (ref) {
+                    DurableRead.Missing -> {
+                        when (val legacy = readRecord(file)) {
+                            HestiaDeviceCredentialRead.Missing -> Unit
+                            is HestiaDeviceCredentialRead.Found -> return migrateInstall(legacy.credential)
+                            else -> return Install(null, legacy)
+                        }
+                    }
+                    is DurableRead.Ok -> {
+                        val record = readRecord(record(ref.value))
+                        if (record !is HestiaDeviceCredentialRead.Found) return Install(ref.value, HestiaDeviceCredentialRead.Unavailable)
+                        DurableFiles.verify(record(ref.value))
+                        DurableFiles.verify(activeRef)
+                    }
+                    else -> return Install(null, HestiaDeviceCredentialRead.Unavailable)
+                }
+                finishMigration()
             }
-            Files.move(staging.toPath(), destination.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
-        } finally {
-            Files.deleteIfExists(staging.toPath())
+            else -> return Install(null, HestiaDeviceCredentialRead.Unavailable)
         }
+        return when (ref) {
+            DurableRead.Missing -> {
+                sweepInstalls(null)
+                Install(null, HestiaDeviceCredentialRead.Missing)
+            }
+            is DurableRead.Ok -> {
+                DurableFiles.verify(activeRef)
+                val target = record(ref.value)
+                when (val record = readRecord(target)) {
+                    is HestiaDeviceCredentialRead.Found -> {
+                        DurableFiles.verify(target)
+                        sweepInstalls(ref.value)
+                        Install(ref.value, HestiaDeviceCredentialRead.Found(record.credential.installedAs(ref.value)))
+                    }
+                    HestiaDeviceCredentialRead.Missing -> {
+                        removeInstall(ref.value)
+                        Install(null, HestiaDeviceCredentialRead.Missing)
+                    }
+                    HestiaDeviceCredentialRead.Corrupt -> {
+                        val bytes = (DurableFiles.read(target, MaxEnvelopeBytes) as? DurableRead.Ok)?.value
+                        Install(ref.value, record, bytes?.let(::digest))
+                    }
+                    HestiaDeviceCredentialRead.Unavailable -> Install(ref.value, record)
+                }
+            }
+            DurableRead.Corrupt -> Install(null, HestiaDeviceCredentialRead.Corrupt)
+            DurableRead.Unavailable -> Install(null, HestiaDeviceCredentialRead.Unavailable)
+        }
+    }
+
+    private fun migrateInstall(credential: HestiaDeviceCredential): Install {
+        val generation = publishInstall(credential, sweep = false)
+        finishMigration()
+        sweepInstalls(generation)
+        return Install(generation, HestiaDeviceCredentialRead.Found(credential.installedAs(generation)))
+    }
+
+    private fun finishMigration() {
+        DurableFiles.remove(File(directory, "${file.name}.tmp"))
+        DurableFiles.remove(file)
+        DurableFiles.write(migration, MigrationComplete)
+    }
+
+    private fun publishInstall(credential: HestiaDeviceCredential, sweep: Boolean = true): String {
+        coordinator.invalidate()
+        val generation = UUID.randomUUID().toString()
+        writeRecord(credential, record(generation))
+        DurableFiles.write(activeRef, generation.encodeToByteArray())
+        if (sweep) sweepInstalls(generation)
+        if (enforceTransportAdmission) HestiaDeviceTransportAdmission.remember(this, credential)
+        if (!credential.expired && !credential.revoking) {
+            coordinator.admission.updateAndGet { it.copy(key = key(credential), generation = generation) }
+        }
+        return generation
+    }
+
+    private fun removeInstall(generation: String) {
+        when (val current = readPointer()) {
+            is DurableRead.Ok -> if (current.value == generation) {
+                coordinator.invalidate()
+                DurableFiles.remove(activeRef)
+            }
+            DurableRead.Missing -> Unit
+            else -> throw IOException("Installed reference unavailable")
+        }
+        DurableFiles.remove(record(generation))
+    }
+
+    private fun sweepInstalls(current: String?) {
+        list(installed).filter { candidate ->
+            val name = candidate.name.removeSuffix(".tmp")
+            name.startsWith("record-") && isGeneration(name.removePrefix("record-")) && name != "record-$current"
+        }.forEach(DurableFiles::remove)
+    }
+
+    private fun record(generation: String) = File(installed, "record-$generation")
+
+    private fun readPointer(): DurableRead<String> = when (val pointer = DurableFiles.read(activeRef, 36)) {
+        is DurableRead.Ok -> pointer.value.decodeToString().takeIf(::isGeneration)
+            ?.let { DurableRead.Ok(it) } ?: DurableRead.Corrupt
+        DurableRead.Missing -> DurableRead.Missing
+        else -> DurableRead.Unavailable
+    }
+
+    suspend fun handoff(transfer: HestiaRevocationHandoff): Boolean {
+        coordinator.invalidate(key(transfer.credential))
+        return withContext(NonCancellable) {
+            storageOperation(false) {
+                if (transfer.committed) return@storageOperation true
+                coordinator.handoffs[transfer.id] = transfer
+                adopt(transfer)
+            }
+        }
+    }
+
+    suspend fun queueRevocation(credential: HestiaDeviceCredential): Boolean =
+        handoff(HestiaRevocationHandoff(credential, null))
+
+    private fun adopt(handoff: HestiaRevocationHandoff): Boolean {
+        val key = key(handoff.credential)
+        if (leased(key) || handoff.recoverPairing != null) return false
+        val current = recover(Install(null, HestiaDeviceCredentialRead.Unavailable), ::readInstall)
+        val installed = (current.read as? HestiaDeviceCredentialRead.Found)?.credential
+        val generation = current.generation
+        val targets = if (generation != null && generation == handoff.credential.installGeneration &&
+            current.read == HestiaDeviceCredentialRead.Corrupt && current.corruptDigest != null
+        ) setOf(CorruptInstalledTarget(generation, current.corruptDigest)) else emptySet()
+        val installs = setOfNotNull(generation.takeIf { installed?.matchesBearer(handoff.credential) == true })
+        if (!merge(key, HestiaRevocationEntry(
+                credential = handoff.credential,
+                terminal = handoff.terminal,
+                installs = installs,
+                corruptTargets = targets,
+                pairing = setOfNotNull(handoff.pairing),
+            ))) return false
+        handoff.committed = true
+        coordinator.handoffs.remove(handoff.id)
         return true
     }
 
-    private fun encryptionCipher(): Cipher = newCipher().apply {
+    /** Test and legacy callers can leave an unleased journal for startup recovery. */
+    suspend fun journalRetirement(credential: HestiaDeviceCredential): Boolean = storageOperation(false) {
+        writeRecord(credential, queueFile(key(credential), RetirementSuffix))
+        true
+    }
+
+    suspend fun leaseRetirement(credential: HestiaDeviceCredential): Boolean = storageOperation(false) {
+        val key = key(credential)
+        if (!coordinator.replacementLeases.add(key)) return@storageOperation false
+        try {
+            writeRecord(credential, queueFile(key, RetirementSuffix))
+            true
+        } catch (failure: Exception) {
+            coordinator.replacementLeases.remove(key)
+            throw failure
+        }
+    }
+
+    suspend fun releaseRetirement(credential: HestiaDeviceCredential) = storageOperation(Unit) {
+        coordinator.replacementLeases.remove(key(credential))
+        Unit
+    }
+
+    suspend fun dropRetirement(credential: HestiaDeviceCredential): Boolean = storageOperation(false) {
+        DurableFiles.remove(queueFile(key(credential), RetirementSuffix))
+        true
+    }
+
+    suspend fun settleRetirements() {
+        reconcileRevocations(cleanup = false)
+    }
+
+    suspend fun dropRevocation(credential: HestiaDeviceCredential): Boolean = storageOperation(false) {
+        val key = key(credential)
+        if (leased(key)) return@storageOperation false
+        DurableFiles.remove(queueFile(key))
+        DurableFiles.remove(queueFile(key, RefusalSuffix))
+        true
+    }
+
+    suspend fun readRevocations(): HestiaDeviceRevocations {
+        val pass = reconcileRevocations(cleanup = false)
+        return HestiaDeviceRevocations(pass.entries.values.map { it.credential }, !pass.retry && !pass.quarantined)
+    }
+
+    suspend fun requestForegroundReset() {
+        val pass = reconcileRevocations(cleanup = false)
+        storageOperation(Unit) {
+            pass.entries.forEach { (key, entry) ->
+                if (entry.terminal == null && entry.charged >= HestiaRevocationBudget) {
+                    coordinator.foregroundResets[key] = entry.generation
+                }
+            }
+        }
+        reconcileRevocations()
+    }
+
+    private fun leased(key: String) = coordinator.sendLease?.key == key || key in coordinator.outcomes
+
+    suspend fun reserveRevocation(key: String): HestiaRevocationReservation? = storageOperation(null) {
+        if (coordinator.sendLease != null || key in coordinator.outcomes || key in coordinator.replacementLeases) {
+            return@storageOperation null
+        }
+        val pass = reconcileLocked()
+        val entry = pass.entries[key] ?: return@storageOperation null
+        if (entry.terminal != null || entry.charged >= HestiaRevocationBudget ||
+            coordinator.handoffs.values.any { key(it.credential) == key } ||
+            DurableFiles.exists(queueFile(key, RetirementSuffix)) != DurableRead.Missing ||
+            DurableFiles.exists(queueFile(key, RefusalSuffix)) != DurableRead.Missing
+        ) return@storageOperation null
+        val charged = entry.copy(charged = entry.charged + 1, reservation = UUID.randomUUID())
+        // A failed sync cannot grant a wire request, even if the new entry becomes visible.
+        writeQueue(key, charged)
+        val checked = (readQueue(key) as? DurableRead.Ok)?.value ?: return@storageOperation null
+        val reservation = HestiaRevocationReservation(key, charged)
+        if (!reservation.matches(checked)) return@storageOperation null
+        coordinator.sendLease = reservation
+        reservation
+    }
+
+    suspend fun completeRevocation(reservation: HestiaRevocationReservation, outcome: HestiaRevocationOutcome) {
+        storageOperation(Unit) {
+            if (coordinator.sendLease != reservation) return@storageOperation
+            coordinator.outcomes[reservation.key] = reservation to outcome
+            coordinator.sendLease = null
+            settleOutcome(reservation.key)
+        }
+    }
+
+    private fun settleOutcome(key: String): Boolean {
+        val (reservation, outcome) = coordinator.outcomes[key] ?: return true
+        val current = (readQueue(key) as? DurableRead.Ok)?.value ?: return false
+        val intended = when (outcome) {
+            is HestiaRevocationOutcome.Terminal -> reservation.entry.copy(terminal = outcome.value, reservation = null)
+            HestiaRevocationOutcome.Refund -> reservation.entry.copy(charged = reservation.entry.charged - 1, reservation = null)
+            HestiaRevocationOutcome.Charged -> reservation.entry.copy(reservation = null)
+        }
+        if (reservation.matches(current)) {
+            writeQueue(key, intended)
+        } else if (current.generation != intended.generation || current.reservation != null ||
+            current.charged != intended.charged || current.terminal != intended.terminal
+        ) {
+            return false
+        } else {
+            DurableFiles.verify(queueFile(key))
+        }
+        coordinator.outcomes.remove(key)
+        return true
+    }
+
+    suspend fun reconcileRevocations(cleanup: Boolean = true): HestiaRevocationPass {
+        val pendingPairing = storageOperation(emptyList()) {
+            coordinator.handoffs.values.mapNotNull { handoff -> handoff.recoverPairing?.let { handoff to it } }
+        }
+        for ((handoff, recover) in pendingPairing) {
+            val pairing = recover() ?: continue
+            storageOperation(Unit) {
+                if (coordinator.handoffs[handoff.id] === handoff) {
+                    handoff.pairing = pairing
+                    handoff.recoverPairing = null
+                }
+            }
+        }
+        val pass = storageOperation(HestiaRevocationPass(retry = true)) { reconcileLocked() }
+        if (!cleanup) return pass
+        val ready = pass.entries.filter { (key, entry) -> entry.terminal == HestiaDeviceRevocation.Done && key in readyForPairingCleanup }
+        var retryPairing = false
+        ready.forEach { (key, entry) ->
+            val cleared = entry.pairing.all { link ->
+                attemptStore.clearIfIdle(entry.credential.origin, link.actor, link.marker) in
+                    setOf(HestiaPairingAttemptClear.Cleared, HestiaPairingAttemptClear.NotCurrent)
+            }
+            if (cleared) {
+                storageOperation(Unit) {
+                    val current = (readQueue(key) as? DurableRead.Ok)?.value
+                    if (current?.generation == entry.generation && current.pairing == entry.pairing &&
+                        current.terminal == entry.terminal && !leased(key) &&
+                        coordinator.handoffs.values.none { key(it.credential) == key } &&
+                        DurableFiles.exists(queueFile(key, RetirementSuffix)) == DurableRead.Missing
+                    ) DurableFiles.remove(queueFile(key))
+                }
+            } else {
+                retryPairing = true
+            }
+        }
+        if (ready.isEmpty()) return pass
+        val final = storageOperation(HestiaRevocationPass(retry = true)) { reconcileLocked() }
+        return final.copy(retry = final.retry || retryPairing)
+    }
+
+    private val readyForPairingCleanup get() = synchronized(coordinator.lock) { readyPairing.toSet() }
+    private val readyPairing = mutableSetOf<String>()
+
+    private fun reconcileLocked(): HestiaRevocationPass {
+        var retry = false
+        var waiting = coordinator.sendLease != null || coordinator.replacementLeases.isNotEmpty()
+        var quarantine = false
+        val entries = linkedMapOf<String, HestiaRevocationEntry>()
+        readyPairing.clear()
+        for (key in coordinator.outcomes.keys.toList()) if (!recover { settleOutcome(key) }) retry = true
+        for (handoff in coordinator.handoffs.values.toList()) {
+            if (leased(key(handoff.credential))) waiting = true
+            else if (!recover { adopt(handoff) }) retry = true
+        }
+        val install = recover(Install(null, HestiaDeviceCredentialRead.Unavailable), ::readInstall)
+        if (install.read == HestiaDeviceCredentialRead.Unavailable) retry = true
+        val active = (install.read as? HestiaDeviceCredentialRead.Found)?.credential
+        if (active?.revoking == true) {
+            val key = key(active)
+            coordinator.invalidate(key)
+            if (leased(key)) waiting = true
+            else if (!recover { merge(key, HestiaRevocationEntry(active, installs = setOfNotNull(install.generation))) }) retry = true
+        }
+        val files = list(pendingRevocations)
+        val keys = files.mapNotNull { candidate ->
+            val name = candidate.name
+            when {
+                name.endsWith(RevocationSuffix) -> name.removeSuffix(RevocationSuffix)
+                name.endsWith(RetirementSuffix) -> name.removeSuffix(RetirementSuffix)
+                name.endsWith(RefusalSuffix) -> name.removeSuffix(RefusalSuffix)
+                else -> null
+            }
+        }.distinct()
+        quarantine = files.any { it.name.endsWith(".corrupt") }
+        for (key in keys) {
+            val queue = readQueue(key)
+            if (leased(key)) {
+                if (queue is DurableRead.Ok) entries[key] = queue.value
+                waiting = true
+                continue
+            }
+            val queueFile = queueFile(key)
+            when (queue) {
+                DurableRead.Corrupt -> {
+                    coordinator.invalidate(key)
+                    if (recover { quarantine(queueFile, key, "queue") }) quarantine = true else retry = true
+                }
+                DurableRead.Unavailable -> {
+                    coordinator.invalidate(key)
+                    retry = true
+                    continue
+                }
+                else -> Unit
+            }
+            val journal = queueFile(key, RetirementSuffix)
+            if (key in coordinator.replacementLeases) {
+                if (queue is DurableRead.Ok) entries[key] = queue.value
+                waiting = true
+                continue
+            }
+            val journalRead = readRecord(journal)
+            when (journalRead) {
+                HestiaDeviceCredentialRead.Corrupt -> {
+                    if (recover { quarantine(journal, key, "retire") }) quarantine = true else retry = true
+                }
+                HestiaDeviceCredentialRead.Unavailable -> {
+                    retry = true
+                    continue
+                }
+                is HestiaDeviceCredentialRead.Found -> {
+                    val old = journalRead.credential
+                    val redundant = queue !is DurableRead.Ok && active != null &&
+                        (active.matchesBearer(old) || active.sameSlot(old) && !active.expired)
+                    val comparable = active != null || install.read == HestiaDeviceCredentialRead.Missing
+                    if (!recover {
+                            when {
+                                key(old) != key -> false
+                                redundant -> { DurableFiles.remove(journal); true }
+                                queue is DurableRead.Ok || comparable -> {
+                                    if (!merge(key, HestiaRevocationEntry(old))) false
+                                    else { DurableFiles.remove(journal); true }
+                                }
+                                else -> false
+                            }
+                        }) {
+                        retry = true
+                        continue
+                    }
+                }
+                else -> Unit
+            }
+            val current = (readQueue(key) as? DurableRead.Ok)?.value
+            if (current == null) {
+                if (active?.let(::key) != key && coordinator.handoffs.values.none { key(it.credential) == key } &&
+                    install.read != HestiaDeviceCredentialRead.Unavailable &&
+                    DurableFiles.exists(journal) == DurableRead.Missing
+                ) {
+                    if (!recover { DurableFiles.remove(queueFile(key, RefusalSuffix)); true }) retry = true
+                }
+                continue
+            }
+            var entry: HestiaRevocationEntry = current
+            if (!recover {
+                    val count = legacyCount(key)
+                    if (count != null) {
+                        entry = entry.copy(charged = maxOf(entry.charged, count))
+                        writeQueue(key, entry)
+                        DurableFiles.remove(queueFile(key, RefusalSuffix))
+                    }
+                    DurableFiles.verify(queueFile)
+                    if (entry.charged < HestiaRevocationBudget) coordinator.foregroundResets.remove(key)
+                    if (entry.corruptTargets.isNotEmpty()) entry = reconcileCorruptTargets(key, entry)
+                    if (entry.terminal != null || entry.charged >= HestiaRevocationBudget) {
+                        if (entry.terminal == HestiaDeviceRevocation.Expired) writeExpiredSlot(entry.credential.asExpired())
+                        if (!cleanupInstall(entry)) return@recover false
+                        if (entry.terminal != null) {
+                            coordinator.foregroundResets.remove(key)
+                            if (entry.terminal == HestiaDeviceRevocation.Expired || entry.pairing.isEmpty()) {
+                                DurableFiles.remove(queueFile)
+                                return@recover true
+                            }
+                            readyPairing += key
+                        } else if (coordinator.foregroundResets[key] == entry.generation) {
+                            val reset = entry.copy(charged = 0, reservation = null)
+                            writeQueue(key, reset)
+                            entry = reset
+                            coordinator.foregroundResets.remove(key)
+                        }
+                    }
+                    entries[key] = entry
+                    true
+                }) retry = true
+        }
+        return HestiaRevocationPass(entries, retry, quarantine, waiting)
+    }
+
+    private fun reconcileCorruptTargets(key: String, original: HestiaRevocationEntry): HestiaRevocationEntry {
+        var entry = original
+        for (target in original.corruptTargets) {
+            val current = readInstall()
+            if (current.generation == target.generation) {
+                when (val read = current.read) {
+                    HestiaDeviceCredentialRead.Corrupt -> {
+                        val observed = current.corruptDigest ?: throw IOException("Corrupt record unavailable")
+                        if (observed != target.digest) {
+                            entry = entry.copy(corruptTargets = entry.corruptTargets - target +
+                                CorruptInstalledTarget(target.generation, observed))
+                            writeQueue(key, entry)
+                        }
+                        removeInstall(target.generation)
+                    }
+                    is HestiaDeviceCredentialRead.Found -> if (read.credential.matchesBearer(original.credential)) {
+                        entry = entry.copy(installs = entry.installs + target.generation)
+                    }
+                    HestiaDeviceCredentialRead.Unavailable -> throw IOException("Installed credential unavailable")
+                    HestiaDeviceCredentialRead.Missing -> Unit
+                }
+            } else if (readPointer() == DurableRead.Missing || readPointer() is DurableRead.Ok) {
+                DurableFiles.remove(record(target.generation))
+            } else {
+                throw IOException("Installed credential ownership unavailable")
+            }
+            entry = entry.copy(corruptTargets = entry.corruptTargets.filterNot { it.generation == target.generation }.toSet())
+            writeQueue(key, entry)
+        }
+        return entry
+    }
+
+    private fun cleanupInstall(entry: HestiaRevocationEntry): Boolean {
+        val current = readInstall()
+        val found = (current.read as? HestiaDeviceCredentialRead.Found)?.credential
+        if (found?.matchesBearer(entry.credential) == true &&
+            (entry.installs.isEmpty() || current.generation in entry.installs)
+        ) removeInstall(checkNotNull(current.generation))
+        return current.read != HestiaDeviceCredentialRead.Unavailable &&
+            (current.read != HestiaDeviceCredentialRead.Corrupt || (current.generation != null && current.generation !in entry.installs))
+    }
+
+    private fun merge(key: String, source: HestiaRevocationEntry): Boolean {
+        val file = queueFile(key)
+        val existing = when (val read = readQueue(key)) {
+            is DurableRead.Ok -> read.value
+            DurableRead.Missing -> null
+            DurableRead.Corrupt -> if (quarantine(file, key, "queue")) null else return false
+            DurableRead.Unavailable -> return false
+        }
+        val count = legacyCount(key) ?: 0
+        val base = existing ?: source.copy(charged = if (list(pendingRevocations).any { archivedKey(it) == key }) {
+            HestiaRevocationBudget
+        } else { count })
+        val next = base.copy(
+            charged = maxOf(base.charged, count),
+            terminal = base.terminal ?: source.terminal,
+            reservation = base.reservation.takeIf { source.terminal == null },
+            installs = base.installs + source.installs,
+            corruptTargets = base.corruptTargets + source.corruptTargets,
+            pairing = base.pairing + source.pairing,
+        )
+        if (existing == next) DurableFiles.verify(file) else writeQueue(key, next)
+        return true
+    }
+
+    private fun legacyCount(key: String): Int? = when (val read = DurableFiles.read(queueFile(key, RefusalSuffix), HestiaRevocationBudget)) {
+        DurableRead.Missing -> null
+        is DurableRead.Ok -> if (read.value.any { it != 0.toByte() && it != 1.toByte() }) HestiaRevocationBudget
+            else read.value.size.coerceAtMost(HestiaRevocationBudget)
+        DurableRead.Corrupt -> HestiaRevocationBudget
+        DurableRead.Unavailable -> throw IOException("Legacy revocation count unavailable")
+    }
+
+    private fun quarantine(file: File, key: String, type: String): Boolean {
+        val before = (DurableFiles.read(file, MaxEnvelopeBytes) as? DurableRead.Ok)?.value ?: return false
+        val corrupt = if (type == "queue") readQueue(key) == DurableRead.Corrupt
+            else readRecord(file) == HestiaDeviceCredentialRead.Corrupt
+        val after = (DurableFiles.read(file, MaxEnvelopeBytes) as? DurableRead.Ok)?.value ?: return false
+        if (!corrupt || !before.contentEquals(after)) return false
+        val archive = File(pendingRevocations, "$key.${UUID.randomUUID()}.$type.corrupt")
+        DurableFiles.moveAside(file, archive)
+        return true
+    }
+
+    private fun archivedKey(file: File): String? = when {
+        file.name.endsWith(".queue.corrupt") -> file.name.substringBefore('.')
+        file.name.endsWith(".retire.corrupt") -> null
+        file.name.endsWith(".corrupt") -> file.name.removeSuffix(".corrupt")
+        else -> null
+    }
+
+    private fun queueFile(key: String, suffix: String = RevocationSuffix): File = File(pendingRevocations, key + suffix)
+    private fun key(credential: HestiaDeviceCredential): String = digest("${credential.origin.address}\n${credential.token}")
+    private fun digest(value: String): String = digest(value.encodeToByteArray())
+    private fun digest(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256")
+        .digest(bytes).joinToString("") { "%02x".format(it) }
+
+    private fun list(dir: File): List<File> = when (val listed = DurableFiles.list(dir)) {
+        is DurableRead.Ok -> listed.value
+        DurableRead.Missing -> emptyList()
+        else -> throw IOException("Directory unavailable")
+    }
+
+    private fun isGeneration(value: String): Boolean =
+        value.length == 36 && runCatching { UUID.fromString(value).toString() == value }.getOrDefault(false)
+
+    private fun writeQueue(key: String, entry: HestiaRevocationEntry) = writeEnvelope(queueFile(key), buildJsonObject {
+        put("credential", entry.credential.encodeRecord())
+        put("generation", entry.generation.toString())
+        put("charged", entry.charged)
+        entry.reservation?.let { put("reservation", it.toString()) }
+        entry.terminal?.let { put("terminal", it.name) }
+        put("installs", JsonArray(entry.installs.map(::JsonPrimitive)))
+        put("corrupt_targets", JsonArray(entry.corruptTargets.map { target ->
+            buildJsonObject {
+                put("generation", target.generation)
+                put("digest", target.digest)
+            }
+        }))
+        put("pairing", JsonArray(entry.pairing.map { link ->
+            buildJsonObject {
+                put("actor", link.actor)
+                put("id", link.marker.id.toString())
+                link.marker.verifiedSlot?.let { put("slot", it) }
+            }
+        }))
+    })
+
+    private fun readQueue(key: String): DurableRead<HestiaRevocationEntry> = when (val read = readEnvelope(queueFile(key))) {
+        is DurableRead.Ok -> {
+            val entry = decodeQueue(read.value, key)
+            if (entry != null) DurableRead.Ok(entry) else DurableRead.Corrupt
+        }
+        DurableRead.Missing -> DurableRead.Missing
+        DurableRead.Corrupt -> DurableRead.Corrupt
+        DurableRead.Unavailable -> DurableRead.Unavailable
+    }
+
+    private fun decodeQueue(body: JsonObject, key: String): HestiaRevocationEntry? {
+        // Legacy .revoke files held only a credential. Use a stable synthetic generation until rewritten.
+        if ("credential" !in body) {
+            val old = HestiaDeviceCredential.restore(body)?.takeIf { key(it) == key } ?: return null
+            return HestiaRevocationEntry(old, UUID.nameUUIDFromBytes(key.encodeToByteArray()))
+        }
+        val credential = (body["credential"] as? JsonObject)?.let(HestiaDeviceCredential::restore)
+            ?.takeIf { key(it) == key } ?: return null
+        val generation = uuid(body["generation"]) ?: return null
+        val charged = (body["charged"] as? JsonPrimitive)?.takeUnless(JsonPrimitive::isString)
+            ?.content?.toIntOrNull()?.takeIf { it in 0..HestiaRevocationBudget } ?: return null
+        val reservation = if ("reservation" in body) uuid(body["reservation"]) ?: return null else null
+        val terminal = if ("terminal" in body) {
+            HestiaDeviceRevocation.entries.firstOrNull { it.name == body["terminal"].stringValue() } ?: return null
+        } else null
+        if (reservation != null && (charged == 0 || terminal != null)) return null
+        val installs = (body["installs"] as? JsonArray)?.map {
+            it.stringValue()?.takeIf(::isGeneration) ?: return null
+        }?.toSet() ?: return null
+        val targets = (body["corrupt_targets"] as? JsonArray)?.map {
+            val target = it as? JsonObject ?: return null
+            CorruptInstalledTarget(
+                target["generation"].stringValue()?.takeIf(::isGeneration) ?: return null,
+                target["digest"].stringValue()?.takeIf(DigestPattern::matches) ?: return null,
+            )
+        }?.toSet() ?: return null
+        val links = (body["pairing"] as? JsonArray)?.map {
+            val link = it as? JsonObject ?: return null
+            val actor = link["actor"].stringValue()?.takeIf { it == credential.actor } ?: return null
+            val id = uuid(link["id"]) ?: return null
+            val slot = if ("slot" in link) link["slot"].stringValue()?.takeIf(DigestPattern::matches) ?: return null else null
+            LinkedPairingAttempt(actor, HestiaPairingAttempt(id, slot))
+        }?.toSet() ?: return null
+        return HestiaRevocationEntry(credential, generation, charged, reservation, terminal, installs, targets, links)
+    }
+
+    private fun uuid(value: JsonElement?): UUID? = value.stringValue()?.takeIf(::isGeneration)?.let(UUID::fromString)
+
+    private fun readRecord(path: File): HestiaDeviceCredentialRead = when (val read = readEnvelope(path)) {
+        is DurableRead.Ok -> HestiaDeviceCredential.restore(read.value)?.let(HestiaDeviceCredentialRead::Found)
+            ?: HestiaDeviceCredentialRead.Corrupt
+        DurableRead.Missing -> HestiaDeviceCredentialRead.Missing
+        DurableRead.Corrupt -> HestiaDeviceCredentialRead.Corrupt
+        DurableRead.Unavailable -> HestiaDeviceCredentialRead.Unavailable
+    }
+
+    private fun writeRecord(credential: HestiaDeviceCredential, destination: File) =
+        writeEnvelope(destination, credential.encodeRecord())
+
+    private fun writeEnvelope(destination: File, value: JsonObject) {
+        val cipher = encryptionCipher()
+        val plain = value.toString().encodeToByteArray()
+        try {
+            if (cipher.iv.size != IvBytes || plain.size > MaxEnvelopeBytes - IvBytes - TagBytes - 1) {
+                throw IOException("Credential envelope too large")
+            }
+            DurableFiles.write(destination, byteArrayOf(FormatVersion) + cipher.iv + cipher.doFinal(plain))
+        } finally {
+            plain.fill(0)
+        }
+    }
+
+    private fun encryptionCipher(): Cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
         init(Cipher.ENCRYPT_MODE, keys.getOrCreate())
         updateAAD(AssociatedData)
     }
 
-    private fun stagingFor(destination: File): File = File(destination.parentFile, "${destination.name}.tmp")
-
-    private fun deleteFiles() {
-        try {
-            Files.deleteIfExists(stagingFor(file).toPath())
-        } finally {
-            Files.deleteIfExists(file.toPath())
+    private fun readEnvelope(source: File): DurableRead<JsonObject> {
+        val input = DurableFiles.read(source, MaxEnvelopeBytes)
+        val bytes = when (input) {
+            is DurableRead.Ok -> input.value
+            DurableRead.Missing -> return DurableRead.Missing
+            else -> return DurableRead.Unavailable
+        }
+        return recover(DurableRead.Unavailable) {
+            val version = bytes.firstOrNull()
+            val key = (if (version == UnlockedOnlyFormatVersion) keys.unlockedOnly() else keys.current())
+                ?: return@recover DurableRead.Unavailable
+            if (bytes.size !in (IvBytes + TagBytes + 1)..MaxEnvelopeBytes || version !in ReadableVersions) {
+                return@recover DurableRead.Corrupt
+            }
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
+                init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TagBytes * 8, bytes, 1, IvBytes))
+                updateAAD(AssociatedData)
+            }
+            val plain = try {
+                cipher.doFinal(bytes, IvBytes + 1, bytes.size - IvBytes - 1)
+            } catch (_: AEADBadTagException) {
+                return@recover DurableRead.Corrupt
+            }
+            try {
+                (Json.parseToJsonElement(plain.decodeToString(throwOnInvalidSequence = true)) as? JsonObject)?.let { DurableRead.Ok(it) }
+                    ?: DurableRead.Corrupt
+            } catch (_: SerializationException) {
+                DurableRead.Corrupt
+            } catch (_: java.nio.charset.CharacterCodingException) {
+                DurableRead.Corrupt
+            } finally {
+                plain.fill(0)
+            }
         }
     }
 
-    /** Reads [source]. A record still under the older key is moved to the current one while that key can be used. */
-    private fun readRecord(source: File = file): HestiaDeviceCredentialRead {
-        val envelope = try {
-            Files.newInputStream(source.toPath()).use { it.readNBytes(MaxEnvelopeBytes + 1) }
-        } catch (_: NoSuchFileException) {
-            return HestiaDeviceCredentialRead.Missing
-        }
-        if (envelope.size !in (IvBytes + TagBytes + 1)..MaxEnvelopeBytes || envelope[0] !in ReadableVersions) {
-            return HestiaDeviceCredentialRead.Corrupt
-        }
-        val unlockedOnly = envelope[0] == UnlockedOnlyFormatVersion
-        val key = (if (unlockedOnly) keys.unlockedOnly() else keys.current()) ?: return HestiaDeviceCredentialRead.Unavailable
-        val cipher = newCipher().apply {
-            init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TagBytes * 8, envelope, 1, IvBytes))
-            updateAAD(AssociatedData)
-        }
-        val plain = try {
-            cipher.doFinal(envelope, IvBytes + 1, envelope.size - IvBytes - 1)
-        } catch (_: AEADBadTagException) {
-            return HestiaDeviceCredentialRead.Corrupt
-        }
-        val credential = decodeCredential(plain) ?: return HestiaDeviceCredentialRead.Corrupt
-        if (unlockedOnly) moveToCurrentKey(credential, source)
-        return HestiaDeviceCredentialRead.Found(credential)
-    }
+    private fun recover(block: () -> Boolean): Boolean = recover(false, block)
 
-    /** The older record stays in place, and readable while unlocked, unless the new one is written completely. */
-    private fun moveToCurrentKey(credential: HestiaDeviceCredential, source: File) {
-        try {
-            writeRecord(credential, source)
-        } catch (_: IOException) {
-            // The next unlocked read tries again.
-        } catch (_: GeneralSecurityException) {
-            // As above.
-        } catch (_: ProviderException) {
-            // As above.
-        }
-    }
-
-    private fun decodeCredential(plain: ByteArray): HestiaDeviceCredential? = try {
-        val record = Json.parseToJsonElement(plain.toString(Charsets.UTF_8)) as? JsonObject
-        record?.let(HestiaDeviceCredential::restore)
-    } catch (_: SerializationException) {
-        null
-    } finally {
-        plain.fill(0)
+    private fun <T> recover(fallback: T, block: () -> T): T = try {
+        block()
+    } catch (_: IOException) {
+        fallback
+    } catch (_: GeneralSecurityException) {
+        fallback
+    } catch (_: ProviderException) {
+        fallback
+    } catch (_: SecurityException) {
+        fallback
     }
 
     private suspend fun <T> storageOperation(unavailable: T, operation: () -> T): T = withContext(Dispatchers.IO) {
-        try {
-            // Separate instances in the app share the same active record and staging filename.
-            synchronized(RecordLock, operation)
-        } catch (_: IOException) {
-            unavailable
-        } catch (_: GeneralSecurityException) {
-            unavailable
-        } catch (_: ProviderException) {
-            unavailable
-        } catch (_: SecurityException) {
-            unavailable
-        }
+        synchronized(coordinator.lock) { recover(unavailable, operation) }
     }
 
-    companion object {
-        /** Written up to 2.1.0, under a key that Android refuses while the screen is locked. */
-        private const val UnlockedOnlyFormatVersion: Byte = 1
-        private const val FormatVersion: Byte = 2
-        private val ReadableVersions = setOf(UnlockedOnlyFormatVersion, FormatVersion)
-        private const val IvBytes = 12
-        private const val TagBytes = 16
-        private const val MaxEnvelopeBytes = 16 * 1024
-        private const val RevocationSuffix = ".revoke"
-        private const val RefusalSuffix = ".refused"
-        private const val RetirementSuffix = ".retire"
-        private const val SlotSuffix = ".slot"
-        private const val QuarantineSuffix = ".corrupt"
-        private val AssociatedData = "Vesta Hestia device credential v1".toByteArray(Charsets.UTF_8)
-        private val RecordLock = Any()
-
-        private fun newCipher(): Cipher = Cipher.getInstance("AES/GCM/NoPadding")
+    private companion object {
+        const val UnlockedOnlyFormatVersion: Byte = 1
+        const val FormatVersion: Byte = 2
+        val ReadableVersions = setOf(UnlockedOnlyFormatVersion, FormatVersion)
+        const val IvBytes = 12
+        const val TagBytes = 16
+        const val MaxEnvelopeBytes = 16 * 1024
+        const val RevocationSuffix = ".revoke"
+        const val RefusalSuffix = ".refused"
+        const val RetirementSuffix = ".retire"
+        const val SlotSuffix = ".slot"
+        val AssociatedData = "Vesta Hestia device credential v1".encodeToByteArray()
+        val MigrationComplete = "complete".encodeToByteArray()
+        val DigestPattern = Regex("[0-9a-f]{64}")
+        val Coordinators = mutableMapOf<File, HestiaDeviceRevocationCoordinator>()
     }
 }
+
+private fun HestiaDeviceCredential.sameSlot(other: HestiaDeviceCredential): Boolean =
+    origin == other.origin && ownerKey == other.ownerKey && tokenId == other.tokenId
 
 internal interface HestiaDeviceCredentialKeys {
     fun current(): SecretKey?

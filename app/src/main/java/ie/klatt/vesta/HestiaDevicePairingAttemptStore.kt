@@ -48,6 +48,9 @@ internal interface HestiaDevicePairingAttemptStore {
     suspend fun read(origin: HestiaOrigin, actor: String): HestiaPairingAttemptRead
     suspend fun start(origin: HestiaOrigin, actor: String): HestiaPairingAttemptStart
     suspend fun clearIfIdle(origin: HestiaOrigin, actor: String, expected: HestiaPairingAttempt): HestiaPairingAttemptClear
+    suspend fun requireManualRecoveryIfIdle(
+        origin: HestiaOrigin, actor: String, expected: HestiaPairingAttempt,
+    ): HestiaPairingAttempt? = null
 }
 
 /** The files contain one random attempt identifier and, after server verification, a slot digest. */
@@ -104,6 +107,23 @@ internal class FileHestiaDevicePairingAttemptStore(noBackupDirectory: File) : He
         }
     }
 
+    override suspend fun requireManualRecoveryIfIdle(
+        origin: HestiaOrigin, actor: String, expected: HestiaPairingAttempt,
+    ): HestiaPairingAttempt? = io(null) {
+        val path = recordPath(origin, actor)
+        val channel = tryLock(path) ?: return@io null
+        try {
+            val current = (readRecord(path) as? HestiaPairingAttemptRead.Pending)?.attempt ?: return@io null
+            val recovery = HestiaPairingAttempt(expected.id)
+            if (current != expected && current != recovery) return@io null
+            if (current != recovery) writeRecord(path, recovery)
+            DurableFiles.verify(path.toFile())
+            recovery
+        } finally {
+            releaseLock(path, channel)
+        }
+    }
+
     private inner class Lease(private val path: Path, private val id: UUID, private val channel: FileChannel) :
         HestiaPairingAttemptLease {
         override suspend fun recordVerifiedSlot(tokenId: String): Boolean = io(false) {
@@ -119,6 +139,7 @@ internal class FileHestiaDevicePairingAttemptStore(noBackupDirectory: File) : He
             val record = readRecord(path) as? HestiaPairingAttemptRead.Pending
             if (!channel.isOpen || record?.attempt?.id != id) return@io false
             if (record.attempt.verifiedSlot != null) writeRecord(path, HestiaPairingAttempt(id))
+            DurableFiles.verify(path.toFile())
             true
         }
 

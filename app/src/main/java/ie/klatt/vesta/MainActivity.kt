@@ -67,7 +67,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
-        hestia.onAppForeground()
+        hestia.onAppForeground(resetRevokeBudget = (application as VestaApplication).isReturningToForeground())
     }
 
     private val scan: ReceiptScanViewModel by viewModels(

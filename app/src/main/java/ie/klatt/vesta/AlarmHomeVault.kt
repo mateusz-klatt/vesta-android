@@ -4,10 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.io.File
-import java.io.FileOutputStream
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption.ATOMIC_MOVE
-import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import javax.crypto.AEADBadTagException
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -25,6 +22,8 @@ import kotlinx.serialization.json.put
 internal interface AlarmHomeCipher {
     fun encrypt(plain: ByteArray): ByteArray
     fun decrypt(sealed: ByteArray): ByteArray?
+    fun open(sealed: ByteArray): DurableRead<ByteArray> =
+        decrypt(sealed)?.let { DurableRead.Ok(it) } ?: DurableRead.Unavailable
 }
 
 /** AES-GCM via Android Keystore. A failure leaves the home unset rather than writing it in the clear. */
@@ -39,21 +38,22 @@ internal class KeystoreAlarmHomeCipher(
         return byteArrayOf(iv.size.toByte()) + iv + body
     }
 
-    override fun decrypt(sealed: ByteArray): ByteArray? {
-        if (sealed.size < 2) return null
-        val ivLength = sealed[0].toInt() and 0xff
-        if (ivLength !in 12..16 || sealed.size <= 1 + ivLength) return null
-        return try {
+    override fun decrypt(sealed: ByteArray): ByteArray? = (open(sealed) as? DurableRead.Ok)?.value
+
+    override fun open(sealed: ByteArray): DurableRead<ByteArray> = try {
+        val secret = key()
+        val ivLength = sealed.firstOrNull()?.toInt()?.and(0xff) ?: 0
+        if (ivLength !in 12..16 || sealed.size < 1 + ivLength + 16) {
+            DurableRead.Corrupt
+        } else {
             val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(
-                Cipher.DECRYPT_MODE,
-                key(),
-                GCMParameterSpec(128, sealed.copyOfRange(1, 1 + ivLength)),
-            )
-            cipher.doFinal(sealed.copyOfRange(1 + ivLength, sealed.size))
-        } catch (_: Exception) {
-            null
+            cipher.init(Cipher.DECRYPT_MODE, secret, GCMParameterSpec(128, sealed, 1, ivLength))
+            DurableRead.Ok(cipher.doFinal(sealed, 1 + ivLength, sealed.size - 1 - ivLength))
         }
+    } catch (_: AEADBadTagException) {
+        DurableRead.Corrupt
+    } catch (_: Exception) {
+        DurableRead.Unavailable
     }
 
     private companion object {
@@ -145,49 +145,61 @@ internal class AlarmHomeVault(
 
     override fun read(): AlarmEnrollment = synchronized(lock) { current() }
 
-    override fun update(block: (AlarmEnrollment) -> AlarmEnrollment): Boolean {
-        synchronized(lock) {
-            val next = block(current())
-            if (next == AlarmEnrollment()) {
-                // Clearing needs no cipher: delete the record so a Keystore failure cannot keep a home behind.
-                staging.delete()
-                file.delete()
-                val cleared = !file.exists()
-                cached = if (cleared) next else null
-                return cleared
-            }
-            val sealed = try {
-                cipher.encrypt(encodeAlarmEnrollment(next).encodeToByteArray())
-            } catch (_: Exception) {
-                return false
-            }
-            return try {
-                staging.parentFile?.mkdirs()
-                FileOutputStream(staging).use {
-                    it.write(sealed)
-                    it.fd.sync()
-                }
-                Files.move(staging.toPath(), file.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
-                cached = next
-                true
-            } catch (_: Exception) {
-                staging.delete()
-                cached = null
-                false
-            }
+    override fun update(block: (AlarmEnrollment) -> AlarmEnrollment): Boolean = synchronized(lock) {
+        val prior = cached?.let { DurableRead.Ok(it) } ?: readVerified()
+        when (prior) {
+            is DurableRead.Ok -> publish(block(prior.value))
+            DurableRead.Missing -> publish(block(AlarmEnrollment()))
+            DurableRead.Corrupt, DurableRead.Unavailable -> false
         }
     }
 
-    private fun current(): AlarmEnrollment = cached ?: readUnlocked().also { cached = it }
-
-    private fun readUnlocked(): AlarmEnrollment {
-        val sealed = try {
-            file.readBytes()
-        } catch (_: Exception) {
-            return AlarmEnrollment()
+    override fun clear(block: (AlarmEnrollment) -> AlarmEnrollment): Boolean = synchronized(lock) {
+        when (val prior = readVerified()) {
+            is DurableRead.Ok -> publish(block(prior.value))
+            DurableRead.Missing, DurableRead.Corrupt -> publish(block(AlarmEnrollment()))
+            DurableRead.Unavailable -> false
         }
-        val plain = cipher.decrypt(sealed) ?: return AlarmEnrollment()
-        return decodeAlarmEnrollment(plain.decodeToString()) ?: AlarmEnrollment()
+    }
+
+    private fun publish(next: AlarmEnrollment): Boolean = try {
+        if (next == AlarmEnrollment()) {
+            DurableFiles.remove(staging)
+            DurableFiles.remove(file)
+        } else {
+            DurableFiles.write(file, cipher.encrypt(encodeAlarmEnrollment(next).encodeToByteArray()), staging)
+        }
+        cached = next
+        true
+    } catch (_: Exception) {
+        cached = null
+        false
+    }
+
+    private fun current(): AlarmEnrollment = cached ?: when (val read = readVerified()) {
+        is DurableRead.Ok -> read.value.also { cached = it }
+        DurableRead.Missing, DurableRead.Corrupt, DurableRead.Unavailable -> AlarmEnrollment()
+    }
+
+    private fun readVerified(): DurableRead<AlarmEnrollment> {
+        val primary = readFile(file)
+        if (primary is DurableRead.Ok || primary == DurableRead.Unavailable) return primary
+        return when (val staged = readFile(staging)) {
+            is DurableRead.Ok, DurableRead.Unavailable -> staged
+            DurableRead.Corrupt -> DurableRead.Corrupt
+            DurableRead.Missing -> primary
+        }
+    }
+
+    private fun readFile(path: File): DurableRead<AlarmEnrollment> = when (val input = DurableFiles.read(path, 64 * 1024)) {
+        is DurableRead.Ok -> when (val plain = cipher.open(input.value)) {
+            is DurableRead.Ok -> decodeAlarmEnrollment(plain.value.decodeToString())
+                ?.let { DurableRead.Ok(it) } ?: DurableRead.Corrupt
+            else -> if (plain == DurableRead.Corrupt) DurableRead.Corrupt else DurableRead.Unavailable
+        }
+        DurableRead.Missing -> DurableRead.Missing
+        DurableRead.Corrupt -> DurableRead.Corrupt
+        DurableRead.Unavailable -> DurableRead.Unavailable
     }
 
     companion object {
@@ -202,25 +214,7 @@ internal class AlarmHomeVault(
     }
 }
 
-/** In its own file, which can be written when the vault's cannot be deleted. */
-internal class SharedAlarmClearGate(context: Context) : AlarmClearGate {
-    private val prefs = context.getSharedPreferences("alarm_presence", Context.MODE_PRIVATE)
-
-    override val pending: Boolean get() = prefs.getBoolean("clear_pending", false)
-
-    override val lostFence: String? get() = prefs.getString("lost_fence", null)
-
-    override var unrecognizedToken: String?
-        get() = prefs.getString("unrecognized_token", null)
-        set(value) {
-            prefs.edit().putString("unrecognized_token", value).commit()
-        }
-
-    override fun recordLostFence(id: String?): Boolean = prefs.edit().putString("lost_fence", id).commit()
-
-    // Written at once: the process may not outlive the sign-out that owes the clear.
-    override fun record(pending: Boolean): Boolean = prefs.edit().putBoolean("clear_pending", pending).commit()
-}
+internal typealias SharedAlarmClearGate = PersistentAlarmClearGate
 
 private fun kotlinx.serialization.json.JsonElement?.strictFinite(): Double? {
     val primitive = this as? JsonPrimitive ?: return null
