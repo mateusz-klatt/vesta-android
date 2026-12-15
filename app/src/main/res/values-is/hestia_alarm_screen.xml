@@ -47,4 +47,12 @@
     <string name="hestia_alarm_notifications_unavailable">Tilkynningar um viðvörun eru ekki í boði á þessum þjóni.</string>
     <string name="hestia_alarm_channel_name">Viðvörunarkerfi</string>
     <string name="hestia_alarm_notification_text">Viðvörun: virkni heima</string>
+    <string name="hestia_alarm_ack_all">Staðfesta allar</string>
+    <string name="hestia_alarm_ack_all_list_changed">Atvikalistinn breyttist. Athugaðu núverandi atvik.</string>
+    <string name="hestia_alarm_ack_all_failed">Ekki tókst að staðfesta öll atvik. Reyndu aftur.</string>
+    <string name="hestia_alarm_confirm_ack_all">Staðfesta öll viðvörunaratvik sem hafa orðið fram að þessu, líka eldri atvik sem sjást ekki hér?</string>
+    <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
+        <item quantity="one">Of margar beiðnir. Reyndu aftur eftir %d sekúndu.</item>
+        <item quantity="other">Of margar beiðnir. Reyndu aftur eftir %d sekúndur.</item>
+    </plurals>
 </resources>

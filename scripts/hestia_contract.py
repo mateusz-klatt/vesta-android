@@ -42,10 +42,11 @@ OPERATIONS = {
     "/api/ir": "post",
     "/api/scene": "post",
 }
-# Added verbatim from Hestia 0.91.0. Paths only; shared schemas that are already pinned stay put.
+# Added verbatim from Hestia 0.103.0. Paths only; shared schemas that are already pinned stay put.
 ALARM_PATHS = (
     "/api/alarm/events",
     "/api/alarm/events/ack",
+    "/api/alarm/events/ack-all",
     "/api/alarm/mode",
     "/api/alarm/presence",
     "/api/alarm/push-token",

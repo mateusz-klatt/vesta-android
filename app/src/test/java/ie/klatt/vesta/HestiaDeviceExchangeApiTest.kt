@@ -85,6 +85,7 @@ class HestiaDeviceExchangeApiTest {
             assertNull(request.url.query)
             assertNull(request.header("Cookie"))
             val version = when (index) {
+                0 -> HestiaAlarmAckAllContract
                 1, 2, 3 -> HestiaDelegatedBudgetContract
                 else -> null
             }
@@ -99,6 +100,105 @@ class HestiaDeviceExchangeApiTest {
         assertEquals(Json.parseToJsonElement("""{"token_id":"$tokenId"}"""), requests[4].jsonBody())
         assertTrue(requests[3].body!!.isOneShot())
         assertTrue(requests[4].body!!.isOneShot())
+    }
+
+    @Test
+    fun probeUses0103FeaturesWithoutExtraRequestToGateMemberAlarmAccess() = runTest {
+        fun caps(vararg permissions: String) = HestiaResponse(
+            200,
+            buildJsonObject {
+                put("user", user)
+                put("installation_permissions", strings(permissions.toList()))
+                put("own_budget", JsonNull)
+                put("delegated_receipts", JsonNull)
+            }.toString(),
+        )
+        val features0103 = HestiaResponse(
+            200,
+            """{"auth_contract":2,"features":["capabilities","device_exchange"],"qr_origin":null,"budget_native_edit":false,"budget_delegated_read":false,"receipt_device_group_detail":false,"receipt_device_evidence":false,"receipt_device_transaction_search":false}""",
+        )
+        val featuresOlder = HestiaResponse(
+            200,
+            """{"auth_contract":2,"features":["capabilities","device_exchange"],"qr_origin":null}""",
+        )
+
+        // Below 0.103.0: member with alarm.view only has no access; admin with manage_users still has access.
+        val olderMemberRequests = mutableListOf<HestiaRequest>()
+        val olderMember = checkNotNull(
+            HestiaDeviceExchangeApi { request ->
+                olderMemberRequests += request
+                if (request.path == "/api/auth/features") featuresOlder else caps("alarm.view", "alarm.control")
+            }.probe(session, current),
+        )
+        assertFalse(olderMember.supportsAlarm0103)
+        assertFalse(olderMember.canViewAlarm)
+        assertFalse(olderMember.canControlAlarm)
+        assertEquals(listOf("/api/auth/features", "/api/me/capabilities"), olderMemberRequests.map { it.path })
+        assertEquals(HestiaAlarmAckAllContract, olderMemberRequests.first().contractVersion)
+
+        val olderAdmin = checkNotNull(
+            HestiaDeviceExchangeApi { request ->
+                if (request.path == "/api/auth/features") featuresOlder
+                else caps("alarm.view", "alarm.control", "system.manage_users")
+            }.probe(session, current),
+        )
+        assertFalse(olderAdmin.supportsAlarm0103)
+        assertTrue(olderAdmin.canViewAlarm)
+        assertTrue(olderAdmin.canControlAlarm)
+
+        // 0.103.0 or later: member with alarm.view alone has access, without any extra request.
+        val modernMemberRequests = mutableListOf<HestiaRequest>()
+        val modernMember = checkNotNull(
+            HestiaDeviceExchangeApi { request ->
+                modernMemberRequests += request
+                if (request.path == "/api/auth/features" && request.contractVersion == HestiaAlarmAckAllContract) {
+                    features0103
+                } else {
+                    caps("alarm.view")
+                }
+            }.probe(session, current),
+        )
+        assertTrue(modernMember.supportsAlarm0103)
+        assertTrue(modernMember.canViewAlarm)
+        assertFalse(modernMember.canControlAlarm)
+        assertEquals(listOf("/api/auth/features", "/api/me/capabilities"), modernMemberRequests.map { it.path })
+    }
+
+    @Test
+    fun malformed0103FeaturesKeepTheLegacyAlarmAccessRule() = runTest {
+        val valid = """{"auth_contract":2,"features":["capabilities","device_exchange"],"qr_origin":null,"budget_native_edit":false,"budget_delegated_read":false,"receipt_device_group_detail":false,"receipt_device_evidence":false,"receipt_device_transaction_search":false}"""
+        val malformed = listOf(
+            valid.replace(""","budget_native_edit":false""", ""),
+            valid.replace(""","qr_origin":null""", ""),
+            valid.replace("null", "42"),
+            valid.replace(""""budget_delegated_read":false""", """"budget_delegated_read":"invalid""""),
+            valid.replace(""""receipt_device_group_detail":false""", """"receipt_device_group_detail":null"""),
+            valid.replace(""""receipt_device_evidence":false""", """"receipt_device_evidence":0"""),
+            valid.replace(""""receipt_device_transaction_search":false""", """"receipt_device_transaction_search":{}"""),
+            """{"auth_contract":2,"features":["capabilities","device_exchange","alarm_ack_all"],"qr_origin":null}""",
+            """{"auth_contract":2,"features":["capabilities","device_exchange"],"qr_origin":null,"alarm_ack_all":true}""",
+        )
+        for (body in malformed) {
+            for (admin in listOf(false, true)) {
+                val permissions = listOf("alarm.view", "alarm.control") + listOfNotNull("system.manage_users".takeIf { admin })
+                val api = HestiaDeviceExchangeApi { request ->
+                    if (request.path == "/api/auth/features") HestiaResponse(200, body)
+                    else HestiaResponse(
+                        200,
+                        buildJsonObject {
+                            put("user", user)
+                            put("installation_permissions", strings(permissions))
+                            put("own_budget", JsonNull)
+                            put("delegated_receipts", JsonNull)
+                        }.toString(),
+                    )
+                }
+                val result = checkNotNull(api.probe(session, current))
+                assertFalse(body, result.supportsAlarm0103)
+                assertEquals(body, admin, result.canViewAlarm)
+                assertEquals(body, admin, result.canControlAlarm)
+            }
+        }
     }
 
     @Test

@@ -47,4 +47,12 @@
     <string name="hestia_alarm_notifications_unavailable">Ահազանգի ծանուցումները հասանելի չեն այս սերվերում։</string>
     <string name="hestia_alarm_channel_name">Ահազանգ</string>
     <string name="hestia_alarm_notification_text">Ազդանշան՝ ակտիվություն տանը</string>
+    <string name="hestia_alarm_ack_all">Հաստատել բոլորը</string>
+    <string name="hestia_alarm_ack_all_list_changed">Իրադարձությունների ցանկը փոխվել է։ Ստուգեք ընթացիկ իրադարձությունները։</string>
+    <string name="hestia_alarm_ack_all_failed">Չհաջողվեց հաստատել բոլոր իրադարձությունները։ Կրկին փորձեք։</string>
+    <string name="hestia_alarm_confirm_ack_all">Հաստատե՞լ մինչ այժմ տեղի ունեցած բոլոր ահազանգերը, ներառյալ այստեղ չցուցադրվող ավելի վաղ ահազանգերը։</string>
+    <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
+        <item quantity="one">Չափազանց շատ հարցումներ։ Կրկին փորձեք %d վայրկյանից։</item>
+        <item quantity="other">Չափազանց շատ հարցումներ։ Կրկին փորձեք %d վայրկյանից։</item>
+    </plurals>
 </resources>

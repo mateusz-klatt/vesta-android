@@ -47,4 +47,11 @@
     <string name="hestia_alarm_notifications_unavailable">此服务器不支持警报通知。</string>
     <string name="hestia_alarm_channel_name">警报</string>
     <string name="hestia_alarm_notification_text">警报：家中有动静</string>
+    <string name="hestia_alarm_ack_all">全部确认</string>
+    <string name="hestia_alarm_ack_all_list_changed">事件列表已更改。请查看当前事件。</string>
+    <string name="hestia_alarm_ack_all_failed">无法确认全部事件。请重试。</string>
+    <string name="hestia_alarm_confirm_ack_all">要确认截至目前已触发的所有警报事件吗？这也包括未显示的较早事件。</string>
+    <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
+        <item quantity="other">请求过多。请在%d秒后重试。</item>
+    </plurals>
 </resources>

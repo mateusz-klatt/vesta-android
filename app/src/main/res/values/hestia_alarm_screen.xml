@@ -47,4 +47,12 @@
     <string name="hestia_alarm_notifications_unavailable">Alarm notifications aren’t available on this server.</string>
     <string name="hestia_alarm_channel_name">Alarm</string>
     <string name="hestia_alarm_notification_text">Alarm: activity at home</string>
+    <string name="hestia_alarm_ack_all">Acknowledge all</string>
+    <string name="hestia_alarm_ack_all_list_changed">The event list changed. Check the current events.</string>
+    <string name="hestia_alarm_ack_all_failed">Couldn’t acknowledge all events. Try again.</string>
+    <string name="hestia_alarm_confirm_ack_all">Acknowledge all fired events up to now, including older events that aren’t shown?</string>
+    <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
+        <item quantity="one">Too many requests. Try again in %d second.</item>
+        <item quantity="other">Too many requests. Try again in %d seconds.</item>
+    </plurals>
 </resources>

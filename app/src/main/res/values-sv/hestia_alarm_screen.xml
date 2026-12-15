@@ -47,4 +47,12 @@
     <string name="hestia_alarm_notifications_unavailable">Larmnotiser är inte tillgängliga på den här servern.</string>
     <string name="hestia_alarm_channel_name">Larm</string>
     <string name="hestia_alarm_notification_text">Larm: aktivitet hemma</string>
+    <string name="hestia_alarm_ack_all">Kvittera alla</string>
+    <string name="hestia_alarm_ack_all_list_changed">Händelselistan har ändrats. Kontrollera aktuella händelser.</string>
+    <string name="hestia_alarm_ack_all_failed">Det gick inte att kvittera alla händelser. Försök igen.</string>
+    <string name="hestia_alarm_confirm_ack_all">Vill du kvittera alla larm som har utlösts hittills, även äldre larm som inte visas här?</string>
+    <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
+        <item quantity="one">För många förfrågningar. Försök igen om %d sekund.</item>
+        <item quantity="other">För många förfrågningar. Försök igen om %d sekunder.</item>
+    </plurals>
 </resources>

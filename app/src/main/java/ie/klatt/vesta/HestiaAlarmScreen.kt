@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -62,6 +63,9 @@ internal class HestiaAlarmActions(
     val onConfirmMode: () -> Unit,
     val onCancelMode: () -> Unit,
     val onAcknowledge: (String) -> Unit,
+    val onRequestAcknowledgeAll: () -> Unit = {},
+    val onConfirmAcknowledgeAll: () -> Unit = {},
+    val onCancelAcknowledgeAll: () -> Unit = {},
     val onLoadMore: () -> Unit,
     val onClose: () -> Unit,
     val onOpenDevices: () -> Unit = {},
@@ -73,6 +77,9 @@ internal class HestiaAlarmActions(
             onConfirmMode = store::confirmPendingMode,
             onCancelMode = store::cancelPendingMode,
             onAcknowledge = store::acknowledge,
+            onRequestAcknowledgeAll = store::requestAcknowledgeAll,
+            onConfirmAcknowledgeAll = store::confirmAcknowledgeAll,
+            onCancelAcknowledgeAll = store::cancelAcknowledgeAll,
             onLoadMore = store::loadMore,
             onClose = store::close,
             onOpenDevices = store.devices::open,
@@ -112,6 +119,9 @@ internal fun HestiaAlarmScreen(
                 state.notAcknowledged.entries.lastOrNull()?.let { (id, refused) ->
                     key(id) { HestiaNotice(refused.message, Modifier.padding(16.dp)) }
                 }
+                state.ackAllNotice?.let { notice ->
+                    key(notice) { HestiaNotice(notice.text(), Modifier.padding(16.dp)) }
+                }
                 if (status == null && (state.isLoading || failure == null)) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator()
@@ -129,7 +139,13 @@ internal fun HestiaAlarmScreen(
                         item { AlarmModeSection(state, actions.onRequestMode) }
                         if (status.members.isNotEmpty()) item { AlarmMembersSection(status.members) }
                         if (state.canManageDevices) item { AlarmDevicesLink(actions.onOpenDevices) }
-                        item { AlarmHeading(R.string.hestia_alarm_events_heading) }
+                        item {
+                            AlarmEventsHeading(
+                                showAckAll = state.canAcknowledgeAll,
+                                acknowledgingAll = state.acknowledgingAll,
+                                onAcknowledgeAll = actions.onRequestAcknowledgeAll,
+                            )
+                        }
                         if (state.events.isEmpty()) {
                             item { Text(stringResource(R.string.hestia_alarm_events_empty), Modifier.padding(horizontal = 16.dp)) }
                         }
@@ -181,6 +197,61 @@ internal fun HestiaAlarmScreen(
                 TextButton(onClick = actions.onCancelMode) { Text(stringResource(R.string.hestia_alarm_cancel)) }
             },
         )
+    }
+    if (state.pendingAckAll != null) {
+        AlertDialog(
+            onDismissRequest = actions.onCancelAcknowledgeAll,
+            text = { Text(stringResource(R.string.hestia_alarm_confirm_ack_all)) },
+            confirmButton = {
+                TextButton(onClick = actions.onConfirmAcknowledgeAll) {
+                    Text(stringResource(R.string.hestia_alarm_ack_all))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = actions.onCancelAcknowledgeAll) {
+                    Text(stringResource(R.string.hestia_alarm_cancel))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun HestiaAlarmAckAllNotice.text(): String = when (this) {
+    is HestiaAlarmAckAllNotice.RateLimited -> {
+        val seconds = retryAfterSeconds
+        if (seconds != null && seconds > 0) {
+            pluralStringResource(R.plurals.hestia_alarm_ack_all_rate_limited_seconds, seconds, seconds)
+        } else {
+            stringResource(R.string.hestia_alarm_rate_limited)
+        }
+    }
+    HestiaAlarmAckAllNotice.ListChanged -> stringResource(R.string.hestia_alarm_ack_all_list_changed)
+    HestiaAlarmAckAllNotice.Refused -> stringResource(R.string.hestia_alarm_refused)
+    HestiaAlarmAckAllNotice.Failed -> stringResource(R.string.hestia_alarm_ack_all_failed)
+}
+
+@Composable
+private fun AlarmEventsHeading(
+    showAckAll: Boolean,
+    acknowledgingAll: Boolean,
+    onAcknowledgeAll: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.hestia_alarm_events_heading),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
+        if (showAckAll) {
+            OutlinedButton(onClick = onAcknowledgeAll, enabled = !acknowledgingAll) {
+                Text(stringResource(R.string.hestia_alarm_ack_all))
+            }
+        }
     }
 }
 

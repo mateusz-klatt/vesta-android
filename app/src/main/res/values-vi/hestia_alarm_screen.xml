@@ -47,4 +47,11 @@
     <string name="hestia_alarm_notifications_unavailable">Thông báo báo động không khả dụng trên máy chủ này.</string>
     <string name="hestia_alarm_channel_name">Báo động</string>
     <string name="hestia_alarm_notification_text">Báo động: có hoạt động ở nhà</string>
+    <string name="hestia_alarm_ack_all">Xác nhận tất cả</string>
+    <string name="hestia_alarm_ack_all_list_changed">Danh sách sự kiện đã thay đổi. Hãy kiểm tra các sự kiện hiện tại.</string>
+    <string name="hestia_alarm_ack_all_failed">Không thể xác nhận tất cả sự kiện. Hãy thử lại.</string>
+    <string name="hestia_alarm_confirm_ack_all">Xác nhận tất cả sự kiện báo động đã kích hoạt đến thời điểm này, kể cả các sự kiện cũ hơn không hiển thị ở đây?</string>
+    <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
+        <item quantity="other">Quá nhiều yêu cầu. Hãy thử lại sau %d giây.</item>
+    </plurals>
 </resources>

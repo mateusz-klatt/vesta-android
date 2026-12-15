@@ -47,4 +47,12 @@
     <string name="hestia_alarm_notifications_unavailable">Njoftimet e alarmit nuk ofrohen në këtë server.</string>
     <string name="hestia_alarm_channel_name">Alarmi</string>
     <string name="hestia_alarm_notification_text">Alarm: aktivitet në shtëpi</string>
+    <string name="hestia_alarm_ack_all">Konfirmoji të gjitha</string>
+    <string name="hestia_alarm_ack_all_list_changed">Lista e ngjarjeve ndryshoi. Kontrollo ngjarjet aktuale.</string>
+    <string name="hestia_alarm_ack_all_failed">Nuk u konfirmuan dot të gjitha ngjarjet. Provo përsëri.</string>
+    <string name="hestia_alarm_confirm_ack_all">T’i konfirmosh të gjitha ngjarjet e alarmit që kanë ndodhur deri tani, përfshirë ato më të vjetrat që nuk shfaqen këtu?</string>
+    <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
+        <item quantity="one">Shumë kërkesa. Provo përsëri pas %d sekonde.</item>
+        <item quantity="other">Shumë kërkesa. Provo përsëri pas %d sekondash.</item>
+    </plurals>
 </resources>

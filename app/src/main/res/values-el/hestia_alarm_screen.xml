@@ -47,4 +47,12 @@
     <string name="hestia_alarm_notifications_unavailable">Οι ειδοποιήσεις συναγερμού δεν είναι διαθέσιμες σε αυτόν τον διακομιστή.</string>
     <string name="hestia_alarm_channel_name">Συναγερμός</string>
     <string name="hestia_alarm_notification_text">Συναγερμός: δραστηριότητα στο σπίτι</string>
+    <string name="hestia_alarm_ack_all">Επιβεβαίωση όλων</string>
+    <string name="hestia_alarm_ack_all_list_changed">Η λίστα συμβάντων άλλαξε. Ελέγξτε τα τρέχοντα συμβάντα.</string>
+    <string name="hestia_alarm_ack_all_failed">Δεν ήταν δυνατή η επιβεβαίωση όλων των συμβάντων. Δοκιμάστε ξανά.</string>
+    <string name="hestia_alarm_confirm_ack_all">Θέλετε να επιβεβαιώσετε όλα τα συμβάντα συναγερμού που έχουν ενεργοποιηθεί μέχρι τώρα, συμπεριλαμβανομένων των παλαιότερων που δεν εμφανίζονται εδώ;</string>
+    <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
+        <item quantity="one">Πάρα πολλά αιτήματα. Δοκιμάστε ξανά σε %d δευτερόλεπτο.</item>
+        <item quantity="other">Πάρα πολλά αιτήματα. Δοκιμάστε ξανά σε %d δευτερόλεπτα.</item>
+    </plurals>
 </resources>

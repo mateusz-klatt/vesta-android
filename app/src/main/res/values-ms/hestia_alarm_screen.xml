@@ -47,4 +47,11 @@
     <string name="hestia_alarm_notifications_unavailable">Pemberitahuan penggera tidak tersedia pada pelayan ini.</string>
     <string name="hestia_alarm_channel_name">Penggera</string>
     <string name="hestia_alarm_notification_text">Penggera: aktiviti di rumah</string>
+    <string name="hestia_alarm_ack_all">Sahkan semua</string>
+    <string name="hestia_alarm_ack_all_list_changed">Senarai peristiwa telah berubah. Semak peristiwa semasa.</string>
+    <string name="hestia_alarm_ack_all_failed">Tidak dapat mengakui semua peristiwa. Cuba lagi.</string>
+    <string name="hestia_alarm_confirm_ack_all">Sahkan semua peristiwa penggera yang tercetus setakat ini, termasuk peristiwa lama yang tidak dipaparkan di sini?</string>
+    <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
+        <item quantity="other">Terlalu banyak permintaan. Cuba lagi dalam %d saat.</item>
+    </plurals>
 </resources>

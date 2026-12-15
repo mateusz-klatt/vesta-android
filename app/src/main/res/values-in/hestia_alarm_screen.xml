@@ -47,4 +47,11 @@
     <string name="hestia_alarm_notifications_unavailable">Notifikasi alarm tidak tersedia di server ini.</string>
     <string name="hestia_alarm_channel_name">Alarm</string>
     <string name="hestia_alarm_notification_text">Alarm: aktivitas di rumah</string>
+    <string name="hestia_alarm_ack_all">Tandai semua sudah dilihat</string>
+    <string name="hestia_alarm_ack_all_list_changed">Daftar peristiwa telah berubah. Periksa peristiwa saat ini.</string>
+    <string name="hestia_alarm_ack_all_failed">Tidak dapat mengonfirmasi semua peristiwa. Coba lagi.</string>
+    <string name="hestia_alarm_confirm_ack_all">Tandai semua peristiwa alarm yang terpicu hingga saat ini sebagai sudah dilihat, termasuk peristiwa lama yang tidak ditampilkan di sini?</string>
+    <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
+        <item quantity="other">Terlalu banyak permintaan. Coba lagi dalam %d detik.</item>
+    </plurals>
 </resources>

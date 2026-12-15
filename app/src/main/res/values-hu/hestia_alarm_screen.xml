@@ -47,4 +47,12 @@
     <string name="hestia_alarm_notifications_unavailable">A riasztási értesítések ezen a szerveren nem érhetők el.</string>
     <string name="hestia_alarm_channel_name">Riasztó</string>
     <string name="hestia_alarm_notification_text">Riasztás: tevékenység otthon</string>
+    <string name="hestia_alarm_ack_all">Összes nyugtázása</string>
+    <string name="hestia_alarm_ack_all_list_changed">Az eseménylista megváltozott. Ellenőrizd az aktuális eseményeket.</string>
+    <string name="hestia_alarm_ack_all_failed">Nem sikerült minden eseményt nyugtázni. Próbáld újra.</string>
+    <string name="hestia_alarm_confirm_ack_all">Nyugtázod az összes eddigi riasztási eseményt, beleértve a listában nem látható régebbieket is?</string>
+    <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
+        <item quantity="one">Túl sok kérés. Próbáld újra %d másodperc múlva.</item>
+        <item quantity="other">Túl sok kérés. Próbáld újra %d másodperc múlva.</item>
+    </plurals>
 </resources>

@@ -47,4 +47,13 @@
     <string name="hestia_alarm_notifications_unavailable">Notificările de alarmă nu sunt disponibile pe acest server.</string>
     <string name="hestia_alarm_channel_name">Alarmă</string>
     <string name="hestia_alarm_notification_text">Alarmă: activitate acasă</string>
+    <string name="hestia_alarm_ack_all">Confirmă toate alarmele</string>
+    <string name="hestia_alarm_ack_all_list_changed">Lista de evenimente s-a schimbat. Verifică evenimentele actuale.</string>
+    <string name="hestia_alarm_ack_all_failed">Nu s-au putut confirma toate evenimentele. Încearcă din nou.</string>
+    <string name="hestia_alarm_confirm_ack_all">Confirmi toate evenimentele de alarmă declanșate până acum, inclusiv pe cele mai vechi care nu sunt afișate aici?</string>
+    <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
+        <item quantity="one">Prea multe solicitări. Încearcă din nou peste %d secundă.</item>
+        <item quantity="few">Prea multe solicitări. Încearcă din nou peste %d secunde.</item>
+        <item quantity="other">Prea multe solicitări. Încearcă din nou peste %d de secunde.</item>
+    </plurals>
 </resources>

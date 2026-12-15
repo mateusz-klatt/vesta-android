@@ -12,6 +12,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
@@ -56,6 +58,9 @@ class HestiaAlarmScreensTest {
         onConfirmMode = { actions += "confirm" },
         onCancelMode = { actions += "cancel" },
         onAcknowledge = { actions += "ack $it" },
+        onRequestAcknowledgeAll = { actions += "ack-all" },
+        onConfirmAcknowledgeAll = { actions += "confirm-ack-all" },
+        onCancelAcknowledgeAll = { actions += "cancel-ack-all" },
         onLoadMore = { actions += "more" },
         onClose = { actions += "close" },
         onOpenDevices = { actions += "devices" },
@@ -90,6 +95,7 @@ class HestiaAlarmScreensTest {
                     )
                     HestiaAlarmEventsPath -> HestiaResponse(200, """{"events":[${events.joinToString()}],"next_cursor":null}""")
                     HestiaAlarmDevicesPath -> HestiaResponse(200, """{"devices":[${devices.joinToString()}]}""")
+                    HestiaAuthFeaturesPath -> HestiaResponse(200, """{"auth_contract":2,"features":["capabilities"],"qr_origin":null}""")
                     else -> write(request)
                 }
             },
@@ -261,5 +267,123 @@ class HestiaAlarmScreensTest {
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.runOnIdle { assertEquals(listOf("confirm", "cancel", "confirm", "cancel", "close"), actions) }
+    }
+
+    @Test
+    fun acknowledgeAllConfirmationCoversOlderEventsWithoutAVisibleCount() {
+        val ui = HestiaAlarmUi(
+            status = status,
+            events = listOf(event(5)),
+            nextCursor = "older",
+            canControl = true,
+            ackAllSupported = true,
+            pendingAckAll = HestiaAlarmAckAllConfirmation("e5"),
+        )
+        compose.setContent {
+            MaterialTheme { HestiaAlarmScreen(ui, alarmActions()) }
+        }
+        compose.onNodeWithText(
+            "Acknowledge all fired events up to now, including older events that aren’t shown?",
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(sdk = [37], qualifiers = "hu-rHU-w411dp-h891dp")
+    fun hungarianBulkConfirmationCoversOlderEventsWithoutAVisibleCount() {
+        val ui = HestiaAlarmUi(
+            status = status,
+            events = List(5) { event(it) },
+            canControl = true,
+            ackAllSupported = true,
+            pendingAckAll = HestiaAlarmAckAllConfirmation("e4"),
+        )
+        compose.setContent {
+            MaterialTheme { HestiaAlarmScreen(ui, alarmActions()) }
+        }
+        compose.onNodeWithText(
+            "Nyugtázod az összes eddigi riasztási eseményt, beleértve a listában nem látható régebbieket is?",
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(sdk = [37], qualifiers = "hu-rHU-w411dp-h891dp")
+    fun hungarianBulkRateLimitUsesInformalAddress() {
+        var ui by mutableStateOf(HestiaAlarmUi(status = status))
+        compose.setContent {
+            MaterialTheme { HestiaAlarmScreen(ui, alarmActions()) }
+        }
+        for (seconds in listOf(1, 5)) {
+            ui = ui.copy(ackAllNotice = HestiaAlarmAckAllNotice.RateLimited(seconds))
+            compose.onNodeWithText("Túl sok kérés. Próbáld újra $seconds másodperc múlva.").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun acknowledgeAllButtonDialogDisabledStateAndNotices() {
+        var ui by mutableStateOf(
+            HestiaAlarmUi(
+                status = status,
+                events = listOf(event(1), event(2)),
+                canControl = true,
+                ackAllSupported = true,
+            ),
+        )
+        compose.setContent {
+            MaterialTheme { HestiaAlarmScreen(ui, alarmActions()) }
+        }
+        compose.onNodeWithText("Acknowledge all").assertIsDisplayed().assertIsEnabled().performClick()
+        compose.runOnIdle { assertEquals(listOf("ack-all"), actions) }
+
+        ui = ui.copy(pendingAckAll = HestiaAlarmAckAllConfirmation("e2"))
+        compose.onNode(hasText("Acknowledge all") and hasAnyAncestor(isDialog())).performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.runOnIdle { assertEquals(listOf("ack-all", "confirm-ack-all", "cancel-ack-all"), actions) }
+
+        ui = ui.copy(pendingAckAll = null, acknowledgingAll = true)
+        compose.onNodeWithText("Acknowledge all").assertIsDisplayed().assertIsNotEnabled()
+
+        ui = ui.copy(acknowledgingAll = false, ackAllNotice = HestiaAlarmAckAllNotice.RateLimited(15))
+        compose.onNodeWithText("Too many requests. Try again in 15 seconds.").assertIsDisplayed()
+
+        ui = ui.copy(ackAllNotice = HestiaAlarmAckAllNotice.RateLimited(1))
+        compose.onNodeWithText("Too many requests. Try again in 1 second.").assertIsDisplayed()
+
+        ui = ui.copy(ackAllNotice = HestiaAlarmAckAllNotice.ListChanged)
+        compose.onNodeWithText("The event list changed. Check the current events.").assertIsDisplayed()
+
+        ui = ui.copy(ackAllNotice = HestiaAlarmAckAllNotice.Refused)
+        compose.onNodeWithText("The server refused the change.").assertIsDisplayed()
+
+        ui = ui.copy(ackAllSupported = false, ackAllNotice = null)
+        compose.onNodeWithText("Acknowledge all").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(sdk = [37], qualifiers = "pl-rPL-w411dp-h891dp")
+    fun polishBulkConfirmationAndRateLimitUseNaturalForms() {
+        var ui by mutableStateOf(
+            HestiaAlarmUi(
+                status = status,
+                events = listOf(event(1), event(2)),
+                canControl = true,
+                ackAllSupported = true,
+                pendingAckAll = HestiaAlarmAckAllConfirmation("e2"),
+                ackAllNotice = HestiaAlarmAckAllNotice.RateLimited(1),
+            ),
+        )
+        compose.setContent {
+            MaterialTheme { HestiaAlarmScreen(ui, alarmActions()) }
+        }
+        compose.onNode(hasText("Potwierdź wszystkie") and !hasAnyAncestor(isDialog())).assertIsDisplayed()
+        compose.onNodeWithText(
+            "Potwierdzić wszystkie dotychczasowe zdarzenia alarmowe, w tym starsze zdarzenia, których tu nie widać?",
+        ).assertIsDisplayed()
+        compose.onNodeWithText("Zbyt wiele żądań. Spróbuj ponownie za 1 sekundę.").assertIsDisplayed()
+
+        ui = ui.copy(ackAllNotice = HestiaAlarmAckAllNotice.RateLimited(3))
+        compose.onNodeWithText("Zbyt wiele żądań. Spróbuj ponownie za 3 sekundy.").assertIsDisplayed()
+
+        ui = ui.copy(ackAllNotice = HestiaAlarmAckAllNotice.RateLimited(5))
+        compose.onNodeWithText("Zbyt wiele żądań. Spróbuj ponownie za 5 sekund.").assertIsDisplayed()
     }
 }

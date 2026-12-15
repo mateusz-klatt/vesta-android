@@ -62,10 +62,13 @@ class HestiaAlarmNavigationTest {
     private var fcmDeleteFails = false
     private var capabilitiesStatus = 200
     private var featuresStatus = 200
+    private var receiptDeviceEvidence = "false"
     private var heldCapabilities: CompletableDeferred<Unit>? = null
     private var heldDelete: CompletableDeferred<Unit>? = null
     private var alarmStatusCode = 200
     private var alarmModeCode = 200
+    private var ackAllSupported = false
+    private var ackAllDone = false
     private var pushTokenCode = 200
     private var alarmStreams = 0
     private var stoppedAlarmStreams = 0
@@ -114,7 +117,72 @@ class HestiaAlarmNavigationTest {
     }
 
     @Test
+    fun acknowledgeAllConfirmsPostsWith0103AndReloadsTheAlarmScreen() {
+        ackAllSupported = true
+        showHome()
+        awaitAction("Alarm")
+        val featuresBeforeOpen = requests.count { it.path == "/api/auth/features" }
+        compose.onNodeWithContentDescription("Alarm").performClick()
+        awaitText("The alarm is not armed")
+        awaitText("Acknowledge all")
+        compose.runOnIdle {
+            // Reuses the 0.103.0 result from the capability probe without sending a new features request.
+            assertEquals(featuresBeforeOpen, requests.count { it.path == "/api/auth/features" })
+        }
+        compose.onNodeWithText("Acknowledge all").performClick()
+        awaitText("Acknowledge all fired events up to now, including older events that aren’t shown?")
+        compose.onNode(hasText("Acknowledge all") and hasAnyAncestor(isDialog())).performClick()
+        awaitText("Acknowledged", substring = true)
+        compose.onNodeWithText("Acknowledge all").assertDoesNotExist()
+        compose.runOnIdle {
+            val post = requests.single { it.path == HestiaAlarmAckAllPath }
+            assertEquals("POST", post.method)
+            assertEquals(HestiaAlarmAckAllContract, post.contractVersion)
+            assertEquals(Session, post.bearerToken)
+            assertEquals("""{"through":"e1"}""", post.body)
+        }
+    }
+
+    @Test
+    fun aMemberWithoutManageUsersHasNoAlarmAccessOrPushToggleOnAServerBelow0103() {
+        role = "viewer"
+        permissions = """["alarm.view","alarm.control"]"""
+        alarmStatusCode = 403
+        showHome()
+        assertAlarmHidden()
+        val checks = capabilityChecks()
+        compose.mainClock.advanceTimeBy(120_000)
+        repeat(5) { settle() }
+        compose.runOnIdle {
+            assertEquals(checks, capabilityChecks())
+            assertTrue(alarmPaths().isEmpty())
+            assertEquals(0, alarmStreams)
+        }
+    }
+
+    @Test
+    fun anAdminWhoLosesManageUsersOnAServerBelow0103LosesAlarmAccessAndPush() {
+        permissions = """["ioc.view","alarm.view","alarm.control","system.manage_users"]"""
+        showHome()
+        enableAlarmNotifications()
+        openAlarmScreen()
+        compose.onNodeWithText("The alarm is not armed").assertIsDisplayed()
+        compose.onNodeWithText("Acknowledge all").assertDoesNotExist()
+
+        // Losing only system.manage_users on a server below 0.103.0 removes alarm access and stops push.
+        permissions = """["ioc.view","alarm.view","alarm.control"]"""
+        compose.runOnIdle { checkNotNull(viewModel.devicePairing).refresh() }
+        awaitRequest { viewModel.alarm.ui.value == null && fcmDeletes == 1 }
+        compose.onNodeWithText(NoPermission).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Alarm").assertDoesNotExist()
+        compose.runOnIdle { assertFalse(pushStore.enabled) }
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithText("Alarm notifications").assertDoesNotExist()
+    }
+
+    @Test
     fun aMemberWithAlarmViewCanReadAndOptIntoNotifications() {
+        ackAllSupported = true
         role = "viewer"
         permissions = """["alarm.view"]"""
         showHome()
@@ -140,6 +208,7 @@ class HestiaAlarmNavigationTest {
 
     @Test
     fun aMemberWithAlarmControlCanChangeModeAndAcknowledge() {
+        ackAllSupported = true
         role = "viewer"
         permissions = """["ioc.view","alarm.view","alarm.control"]"""
         showHome()
@@ -171,6 +240,7 @@ class HestiaAlarmNavigationTest {
 
     @Test
     fun withoutAlarmPermissionsTheAlarmIsHiddenAndNotificationTapsAreDropped() {
+        ackAllSupported = true
         role = "viewer"
         permissions = """["ioc.view"]"""
         showHome()
@@ -228,6 +298,7 @@ class HestiaAlarmNavigationTest {
 
     @Test
     fun refusedMemberNotificationsCanBeTurnedOnLater() {
+        ackAllSupported = true
         role = "viewer"
         permissions = """["alarm.view"]"""
         pushTokenCode = 403
@@ -253,6 +324,88 @@ class HestiaAlarmNavigationTest {
         compose.runOnIdle {
             assertEquals(listOf("POST", "POST"), requests.filter { it.path == HestiaAlarmPushTokenPath }.map { it.method })
         }
+    }
+
+    @Test
+    fun anUnavailableForegroundCapabilityCheckKeepsAlarmNotificationsOn() {
+        assertForegroundCapabilityFailureKeepsAlarmNotificationsOn(503)
+    }
+
+    @Test
+    fun aMalformedFeaturesCheckKeepsExistingMemberNotifications() {
+        ackAllSupported = true
+        role = "viewer"
+        permissions = """["alarm.view","alarm.control"]"""
+        showHome()
+        enableAlarmNotifications()
+        awaitRequest { pushStore.registeredFingerprint != null }
+        val fingerprint = checkNotNull(pushStore.registeredFingerprint)
+
+        receiptDeviceEvidence = "0"
+        recheckOnForeground()
+        compose.runOnIdle {
+            val access = checkNotNull(viewModel.devicePairing).state.value
+            assertFalse(access.canViewAlarm)
+            assertFalse(access.alarmKnown)
+            assertTrue(pushStore.enabled)
+            assertEquals(fingerprint, pushStore.registeredFingerprint)
+            assertEquals(0, fcmDeletes)
+        }
+
+        receiptDeviceEvidence = "false"
+        recheckOnForeground()
+        compose.runOnIdle {
+            val access = checkNotNull(viewModel.devicePairing).state.value
+            assertTrue(access.canViewAlarm)
+            assertTrue(access.alarmKnown)
+            assertTrue(pushStore.enabled)
+            assertEquals(fingerprint, pushStore.registeredFingerprint)
+            assertEquals(0, fcmDeletes)
+            assertEquals(listOf("POST"), requests.filter { it.path == HestiaAlarmPushTokenPath }.map { it.method })
+        }
+    }
+
+    @Test
+    fun aRejectedForegroundCapabilityCheckKeepsAlarmNotificationsOn() {
+        assertForegroundCapabilityFailureKeepsAlarmNotificationsOn(401)
+    }
+
+    private fun assertForegroundCapabilityFailureKeepsAlarmNotificationsOn(code: Int) {
+        ackAllSupported = true
+        role = "viewer"
+        permissions = """["alarm.view","alarm.control"]"""
+        showHome()
+        enableAlarmNotifications()
+        awaitRequest { pushStore.registeredFingerprint != null }
+        openAlarmScreen()
+
+        capabilitiesStatus = code
+        recheckOnForeground()
+        compose.runOnIdle {
+            assertTrue(pushStore.enabled)
+            assertFalse(checkNotNull(viewModel.devicePairing).state.value.alarmKnown)
+            assertNull(viewModel.alarm.ui.value)
+        }
+        compose.onNodeWithText(NoPermission).assertDoesNotExist()
+
+        capabilitiesStatus = 200
+        recheckOnForeground()
+        openAlarmScreen()
+        val reads = requests.count { it.path == HestiaAlarmStatusPath }
+        compose.runOnIdle { push.onMessageReceived() }
+        awaitRequest { requests.count { it.path == HestiaAlarmStatusPath } > reads }
+        compose.runOnIdle {
+            assertTrue(pushStore.enabled)
+            assertEquals(0, fcmDeletes)
+            assertEquals(listOf("POST"), requests.filter { it.path == HestiaAlarmPushTokenPath }.map { it.method })
+        }
+    }
+
+    private fun recheckOnForeground() {
+        val checks = capabilityChecks()
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        awaitRequest { capabilityChecks() > checks && !isChecking() }
     }
 
     @Test
@@ -590,6 +743,7 @@ class HestiaAlarmNavigationTest {
 
     @Test
     fun losingUserManagementClosesOnlyTheDeviceListAndKeepsNotifications() {
+        ackAllSupported = true
         permissions = """["alarm.view","alarm.control","system.manage_users"]"""
         devicesReplies += HestiaResponse(200, """{"devices":[$Tablet]}""")
         showHome()
@@ -679,7 +833,9 @@ class HestiaAlarmNavigationTest {
 
     @Test
     fun aFailedCheckAfterARefusalKeepsTheScreenOpenUntilOneSucceeds() {
-        openAlarm()
+        showHome()
+        enableAlarmNotifications()
+        openAlarmScreen()
         alarmStatusCode = 403
         capabilitiesStatus = 500
         val checks = capabilityChecks()
@@ -687,6 +843,10 @@ class HestiaAlarmNavigationTest {
         awaitRequest { capabilityChecks() > checks && !isChecking() }
         compose.onNodeWithText(NoPermission).assertIsDisplayed()
         compose.onNodeWithText("Mode").assertDoesNotExist()
+        compose.runOnIdle {
+            assertTrue(pushStore.enabled)
+            assertEquals(0, fcmDeletes)
+        }
 
         alarmStatusCode = 200
         capabilitiesStatus = 200
@@ -698,14 +858,72 @@ class HestiaAlarmNavigationTest {
     }
 
     @Test
+    fun aFailedRecheckAfterAMemberWriteRefusalWithdrawsReadAndControlUntilRetrySucceeds() {
+        ackAllSupported = true
+        role = "viewer"
+        permissions = """["alarm.view","alarm.control"]"""
+        showHome()
+        enableAlarmNotifications()
+        openAlarmScreen()
+
+        alarmModeCode = 403
+        capabilitiesStatus = 503
+        val checks = capabilityChecks()
+        compose.onNodeWithText("Armed").performClick()
+        compose.onNode(hasText("Arm") and hasAnyAncestor(isDialog())).performClick()
+        awaitRequest { capabilityChecks() > checks && !isChecking() }
+        compose.runOnIdle {
+            val pairing = checkNotNull(viewModel.devicePairing)
+            val state = pairing.state.value
+            assertFalse(state.canViewAlarm)
+            assertFalse(state.canControlAlarm)
+            assertFalse(state.supportsAlarm0103)
+            assertNull(pairing.alarmAccess())
+            val before = requests.size
+            viewModel.alarm.refreshLive()
+            viewModel.alarm.acknowledge("e1")
+            viewModel.alarm.requestMode(AlarmMode.Armed)
+            viewModel.alarm.confirmPendingMode()
+            viewModel.alarm.requestAcknowledgeAll()
+            viewModel.alarm.confirmAcknowledgeAll()
+            assertEquals(before, requests.size)
+        }
+        compose.runOnIdle {
+            assertTrue(pushStore.enabled)
+            assertEquals(0, fcmDeletes)
+        }
+        compose.onNodeWithText("Door opened").assertDoesNotExist()
+        compose.onNodeWithText(NoPermission).assertIsDisplayed()
+
+        capabilitiesStatus = 200
+        compose.onNodeWithText("Try again").performClick()
+        awaitText("The alarm is not armed")
+        compose.runOnIdle {
+            assertTrue(pushStore.enabled)
+            val methods = requests.filter { it.path == HestiaAlarmPushTokenPath }.map { it.method }
+            assertEquals(listOf("POST"), methods)
+        }
+        compose.onNodeWithText("Acknowledge").performClick()
+        awaitText("Acknowledged", substring = true)
+    }
+
+    @Test
     fun aRefusedCapabilityCheckClosesTheAlarmAndHomeSaysWhy() {
         alarmModeCode = 403
-        openAlarm()
+        showHome()
+        enableAlarmNotifications()
+        awaitRequest { pushStore.registeredFingerprint != null }
+        openAlarmScreen()
         capabilitiesStatus = 403
         compose.onNodeWithText("Armed").performClick()
         compose.onNode(hasText("Arm") and hasAnyAncestor(isDialog())).performClick()
         awaitRequest { viewModel.alarm.ui.value == null }
         compose.onNodeWithText(NoPermission).assertIsDisplayed()
+        compose.runOnIdle {
+            assertTrue(pushStore.enabled)
+            assertEquals(0, fcmDeletes)
+            assertEquals(listOf("POST"), requests.filter { it.path == HestiaAlarmPushTokenPath }.map { it.method })
+        }
     }
 
     private fun openAlarm() {
@@ -714,6 +932,7 @@ class HestiaAlarmNavigationTest {
     }
 
     private fun openRefusedMemberAlarm() {
+        ackAllSupported = true
         role = "viewer"
         permissions = """["alarm.view","alarm.control"]"""
         alarmStatusCode = 403
@@ -903,7 +1122,11 @@ class HestiaAlarmNavigationTest {
             "/api/discovery" -> HestiaResponse(403)
             "/api/auth/features" -> HestiaResponse(
                 featuresStatus,
-                """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null}""",
+                if (ackAllSupported && request.contractVersion == HestiaAlarmAckAllContract) {
+                    """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null,"budget_native_edit":false,"budget_delegated_read":false,"receipt_device_group_detail":false,"receipt_device_evidence":$receiptDeviceEvidence,"receipt_device_transaction_search":false}"""
+                } else {
+                    """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null}"""
+                },
             )
             "/api/me/capabilities" -> HestiaResponse(
                 capabilitiesStatus,
@@ -915,8 +1138,15 @@ class HestiaAlarmNavigationTest {
             HestiaAlarmStatusPath -> HestiaResponse(alarmStatusCode, """{"mode":"auto","mode_set_by":null,"mode_set_at":1,
                 "effective_armed":false,"household":"occupied","members":[{"username":"$Actor","presence":"home"}],
                 "last_event":null}""")
-            HestiaAlarmEventsPath -> HestiaResponse(200, """{"events":[$Fired],"next_cursor":null}""")
+            HestiaAlarmEventsPath -> HestiaResponse(
+                200,
+                """{"events":[${if (ackAllDone) Acked else Fired}],"next_cursor":null}""",
+            )
             HestiaAlarmAckPath -> HestiaResponse(200, """{"ok":true,"event":$Acked}""")
+            HestiaAlarmAckAllPath -> {
+                ackAllDone = true
+                HestiaResponse(200, """{"ok":true,"acknowledged":1}""")
+            }
             HestiaAlarmModePath -> HestiaResponse(alarmModeCode, """{"ok":true,"mode":"armed","effective_armed":true,"household":"occupied"}""")
             HestiaAlarmDevicesPath -> devicesReplies.removeFirst()
             HestiaAlarmDevicesUnenrollPath -> HestiaResponse(

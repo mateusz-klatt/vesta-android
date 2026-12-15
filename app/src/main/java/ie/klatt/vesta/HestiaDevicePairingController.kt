@@ -52,14 +52,18 @@ internal data class HestiaDevicePairingState(
     val canReportPresence: Boolean = false,
     /** [canReportPresence] comes from a resolved capability check rather than the empty default. */
     val presenceKnown: Boolean = false,
-    /** The alarm screen and alarm notifications, with the session bearer: `alarm.view`. */
+    /** The alarm screen and alarm notifications, with the session bearer: `alarm.view` (plus `system.manage_users` below 0.103.0). */
     val canViewAlarm: Boolean = false,
     /** Mode changes and acknowledgements: `alarm.control` on top of [canViewAlarm]. */
     val canControlAlarm: Boolean = false,
     val canManageUsers: Boolean = false,
+    /** Server confirmed contract 0.103.0 or later via `/api/auth/features`. */
+    val supportsAlarm0103: Boolean = false,
     val canReadEvents: Boolean = false,
     /** [canViewAlarm] comes from a resolved capability check, which a recheck keeps until it resolves. */
     val alarmKnown: Boolean = false,
+    /** A refusal could not be verified and the open alarm screen can only ask to check again. */
+    val alarmRecheckRequired: Boolean = false,
 )
 
 internal class HestiaPairedDeviceAccess(
@@ -159,8 +163,11 @@ internal class HestiaDevicePairingController(
         val current = state.value
         return if (current.canViewAlarm) {
             HestiaAlarmAccess(
-                session, current.canControlAlarm, current.canManageUsers,
+                session,
+                current.canControlAlarm,
+                current.canManageUsers,
                 isRefused = binding?.alarmRefused == true,
+                supportsAckAll = current.supportsAlarm0103,
             )
         } else {
             null
@@ -187,6 +194,9 @@ internal class HestiaDevicePairingController(
     override fun onAlarmRefused() {
         binding?.let { it.alarmRefusals++ }
     }
+
+    override fun canRetryAlarm(session: HestiaSession): Boolean =
+        binding?.session === session && state.value.alarmRecheckRequired
 
     /** A running check is never cancelled for this. If it predates the last refusal, one more follows it. */
     override fun recheckAlarm() {
@@ -486,8 +496,10 @@ internal class HestiaDevicePairingController(
         val keepAlarm = mutableState.value.canViewAlarm
         val keepAlarmControl = mutableState.value.canControlAlarm
         val keepManageUsers = mutableState.value.canManageUsers
+        val keepSupportsAlarm0103 = mutableState.value.supportsAlarm0103
         val keepReadEvents = mutableState.value.canReadEvents
         val keepAlarmKnown = mutableState.value.alarmKnown
+        val keepAlarmRecheck = mutableState.value.alarmRecheckRequired
         val revision = ++generation
         current.generation = revision
         if (!keepBudget) current.authorization = null
@@ -498,8 +510,10 @@ internal class HestiaDevicePairingController(
             canViewAlarm = keepAlarm,
             canControlAlarm = keepAlarmControl,
             canManageUsers = keepManageUsers,
+            supportsAlarm0103 = keepSupportsAlarm0103,
             canReadEvents = keepReadEvents,
             alarmKnown = keepAlarmKnown,
+            alarmRecheckRequired = keepAlarmRecheck,
         )
         probe = scope.launch {
             var legacy = false
@@ -524,17 +538,13 @@ internal class HestiaDevicePairingController(
             if (binding !== current || current.generation != revision) return@launch
             if (authorization == null) {
                 current.authorization = null
-                // After a refused alarm request, a check that could not be made leaves the screen open to say so.
-                val unresolved = keepAlarm && current.alarmRefused && denial == null && !legacy
+                val retryAlarm = current.alarmRefused && denial == null && !legacy
                 mutableState.value = HestiaDevicePairingState(
                     requiresUpdate = legacy,
                     denial = denial,
-                    canViewAlarm = unresolved,
-                    canControlAlarm = unresolved && keepAlarmControl,
-                    canManageUsers = unresolved && keepManageUsers,
-                    canReadEvents = unresolved && keepReadEvents,
-                    // A failed recheck takes access away but does not undo a refusal.
-                    alarmKnown = keepAlarmKnown && (unresolved || !keepAlarm),
+                    // A failed check only preserves a denial already confirmed by a capability check.
+                    alarmKnown = keepAlarmKnown && !keepAlarm,
+                    alarmRecheckRequired = retryAlarm,
                 )
                 onUnavailable?.invoke()
                 return@launch
@@ -903,8 +913,9 @@ internal class HestiaDevicePairingController(
                 canViewAlarm = authorization.canViewAlarm,
                 canControlAlarm = authorization.canControlAlarm,
                 canManageUsers = authorization.canManageUsers,
+                supportsAlarm0103 = authorization.supportsAlarm0103,
                 canReadEvents = authorization.canReadEvents,
-                alarmKnown = true,
+                alarmKnown = authorization.alarmResolved,
             )
             return
         }
@@ -950,8 +961,9 @@ internal class HestiaDevicePairingController(
             canViewAlarm = authorization.canViewAlarm,
             canControlAlarm = authorization.canControlAlarm,
             canManageUsers = authorization.canManageUsers,
+            supportsAlarm0103 = authorization.supportsAlarm0103,
             canReadEvents = authorization.canReadEvents,
-            alarmKnown = true,
+            alarmKnown = authorization.alarmResolved,
         )
     }
 

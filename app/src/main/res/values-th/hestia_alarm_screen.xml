@@ -47,4 +47,11 @@
     <string name="hestia_alarm_notifications_unavailable">การแจ้งเตือนสัญญาณกันขโมยไม่พร้อมใช้งานบนเซิร์ฟเวอร์นี้</string>
     <string name="hestia_alarm_channel_name">สัญญาณกันขโมย</string>
     <string name="hestia_alarm_notification_text">สัญญาณเตือน: มีความเคลื่อนไหวในบ้าน</string>
+    <string name="hestia_alarm_ack_all">รับทราบทั้งหมด</string>
+    <string name="hestia_alarm_ack_all_list_changed">รายการเหตุการณ์มีการเปลี่ยนแปลง โปรดตรวจสอบเหตุการณ์ปัจจุบัน</string>
+    <string name="hestia_alarm_ack_all_failed">ไม่สามารถรับทราบเหตุการณ์ทั้งหมดได้ โปรดลองอีกครั้ง</string>
+    <string name="hestia_alarm_confirm_ack_all">รับทราบเหตุการณ์แจ้งเตือนทั้งหมดที่เกิดขึ้นจนถึงตอนนี้ รวมถึงเหตุการณ์ก่อนหน้าที่ไม่ได้แสดงที่นี่หรือไม่?</string>
+    <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
+        <item quantity="other">มีคำขอมากเกินไป ลองอีกครั้งในอีก %d วินาที</item>
+    </plurals>
 </resources>

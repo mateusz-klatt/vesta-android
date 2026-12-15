@@ -47,4 +47,12 @@
     <string name="hestia_alarm_notifications_unavailable">Alarmnotifikationer er ikke tilgængelige på denne server.</string>
     <string name="hestia_alarm_channel_name">Alarm</string>
     <string name="hestia_alarm_notification_text">Alarm: aktivitet i hjemmet</string>
+    <string name="hestia_alarm_ack_all">Kvittér alle</string>
+    <string name="hestia_alarm_ack_all_list_changed">Hændelseslisten er ændret. Tjek de aktuelle hændelser.</string>
+    <string name="hestia_alarm_ack_all_failed">Alle hændelser kunne ikke kvitteres. Prøv igen.</string>
+    <string name="hestia_alarm_confirm_ack_all">Vil du kvittere for alle alarmer, der er udløst indtil nu, også de ældre, der ikke vises her?</string>
+    <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
+        <item quantity="one">For mange anmodninger. Prøv igen om %d sekund.</item>
+        <item quantity="other">For mange anmodninger. Prøv igen om %d sekunder.</item>
+    </plurals>
 </resources>

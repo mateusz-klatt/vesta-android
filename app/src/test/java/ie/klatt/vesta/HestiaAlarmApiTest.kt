@@ -1,10 +1,16 @@
 package ie.klatt.vesta
 
+import java.time.Instant
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -193,27 +199,194 @@ class HestiaAlarmApiTest {
 
     @Test
     fun capabilitiesGateTheAlarmOnViewAndControl() {
-        fun decode(permissions: String) = HestiaDeviceAuthorization.decode(
-            session,
-            json("""{"user":"fixture-manager","installation_permissions":$permissions,"own_budget":null,"delegated_receipts":null}"""),
-            budgetReadAdvertised = false,
-        )
-        val older = decode("""["ioc.view"]""")
-        assertFalse(older.canViewAlarm)
-        assertFalse(older.canControlAlarm)
-        val viewer = decode("""["alarm.view","system.manage_users"]""")
-        assertTrue(viewer.canViewAlarm)
-        assertFalse(viewer.canControlAlarm)
-        val controller = decode("""["alarm.view","alarm.control","system.manage_users"]""")
-        assertTrue(controller.canControlAlarm)
-        assertFalse(decode("""["alarm.control"]""").canControlAlarm)
-        val member = decode("""["alarm.view","alarm.control"]""")
-        assertTrue(member.canViewAlarm)
-        assertTrue(member.canControlAlarm)
-        val noView = decode("""["system.manage_users","alarm.control"]""")
-        assertFalse(noView.canViewAlarm)
-        assertFalse(noView.canControlAlarm)
+        fun decode(permissions: String, supportsAlarm0103: Boolean? = null) =
+            if (supportsAlarm0103 == null) {
+                HestiaDeviceAuthorization.decode(
+                    session,
+                    json("""{"user":"fixture-manager","installation_permissions":$permissions,"own_budget":null,"delegated_receipts":null}"""),
+                    budgetReadAdvertised = false,
+                )
+            } else {
+                HestiaDeviceAuthorization.decode(
+                    session,
+                    json("""{"user":"fixture-manager","installation_permissions":$permissions,"own_budget":null,"delegated_receipts":null}"""),
+                    budgetReadAdvertised = false,
+                    supportsAlarm0103 = supportsAlarm0103,
+                )
+            }
+
+        // Unknown server version (default) and below 0.103.0 use the old rule: alarm.view + system.manage_users.
+        for (supported in listOf(null, false)) {
+            val older = decode("""["ioc.view"]""", supported)
+            assertFalse(older.canViewAlarm)
+            assertFalse(older.canControlAlarm)
+            assertTrue(older.alarmResolved)
+            val viewerAdmin = decode("""["alarm.view","system.manage_users"]""", supported)
+            assertTrue(viewerAdmin.canViewAlarm)
+            assertFalse(viewerAdmin.canControlAlarm)
+            assertTrue(viewerAdmin.alarmResolved)
+            val controllerAdmin = decode("""["alarm.view","alarm.control","system.manage_users"]""", supported)
+            assertTrue(controllerAdmin.canViewAlarm)
+            assertTrue(controllerAdmin.canControlAlarm)
+            assertFalse(decode("""["alarm.control","system.manage_users"]""", supported).canControlAlarm)
+            assertFalse(decode("""["system.manage_users","alarm.control"]""", supported).canViewAlarm)
+            val memberViewOnly = decode("""["alarm.view"]""", supported)
+            assertFalse(memberViewOnly.canViewAlarm)
+            assertFalse(memberViewOnly.canControlAlarm)
+            assertEquals(supported == false, memberViewOnly.alarmResolved)
+            val memberControl = decode("""["alarm.view","alarm.control"]""", supported)
+            assertFalse(memberControl.canViewAlarm)
+            assertFalse(memberControl.canControlAlarm)
+        }
+
+        // On 0.103.0 or later, alarm.view alone gives view access and alarm.control gives control.
+        val memberView = decode("""["alarm.view"]""", true)
+        assertTrue(memberView.canViewAlarm)
+        assertFalse(memberView.canControlAlarm)
+        val memberControl = decode("""["alarm.view","alarm.control"]""", true)
+        assertTrue(memberControl.canViewAlarm)
+        assertTrue(memberControl.canControlAlarm)
+        assertFalse(decode("""["alarm.control"]""", true).canViewAlarm)
+        assertFalse(decode("""["alarm.control"]""", true).canControlAlarm)
+        assertFalse(decode("""["system.manage_users","alarm.control"]""", true).canViewAlarm)
+        assertFalse(decode("\"alarm.view\"", true).alarmResolved)
         assertTrue(decode("""["presence.report"]""").canReportPresence)
+    }
+
+    @Test
+    fun acknowledgeAllSendsThe0103ContractAndMapsEveryOutcome() = runTest {
+        val now = Instant.parse("2026-12-14T20:00:00Z")
+        val sent = mutableListOf<HestiaRequest>()
+        var reply: () -> HestiaResponse = { HestiaResponse(200, """{"ok":true,"acknowledged":3}""") }
+        val api = HestiaAlarmApi(HestiaTransport { request -> sent += request; reply() }, now = { now })
+
+        assertEquals(HestiaAlarmAckAll.Done(3), api.acknowledgeAll(session, "e-latest"))
+        val request = sent.single()
+        assertEquals("POST", request.method)
+        assertEquals(HestiaAlarmAckAllPath, request.path)
+        assertEquals("fixture-session", request.bearerToken)
+        assertEquals(HestiaAlarmAckAllContract, request.contractVersion)
+        assertEquals("""{"through":"e-latest"}""", request.body)
+
+        reply = { HestiaResponse(200, """{"ok":true,"acknowledged":0}""") }
+        assertEquals(HestiaAlarmAckAll.Done(0), api.acknowledgeAll(session, "e-latest"))
+
+        val outcomes = listOf(
+            HestiaResponse(200, """{"ok":false,"acknowledged":1}""") to HestiaAlarmAckAll.Failed,
+            HestiaResponse(200, """{"ok":true}""") to HestiaAlarmAckAll.Failed,
+            HestiaResponse(200, """{"ok":true,"acknowledged":-1}""") to HestiaAlarmAckAll.Failed,
+            HestiaResponse(200, """{"ok":true,"acknowledged":"2"}""") to HestiaAlarmAckAll.Failed,
+            HestiaResponse(200, "<html>") to HestiaAlarmAckAll.Failed,
+            HestiaResponse(400, """{"ok":false,"error":"contract_version_invalid"}""") to HestiaAlarmAckAll.Unsupported,
+            HestiaResponse(400, """{"ok":false,"error":"alarm_invalid_request"}""") to HestiaAlarmAckAll.InvalidRequest,
+            HestiaResponse(400) to HestiaAlarmAckAll.InvalidRequest,
+            HestiaResponse(401) to HestiaAlarmAckAll.Unauthorized,
+            HestiaResponse(403) to HestiaAlarmAckAll.Forbidden,
+            HestiaResponse(404, """{"ok":false,"error":"alarm_event_missing"}""") to HestiaAlarmAckAll.BoundaryMissing,
+            HestiaResponse(404) to HestiaAlarmAckAll.Unsupported,
+            HestiaResponse(404, """{"ok":false,"error":"other"}""") to HestiaAlarmAckAll.Unsupported,
+            HestiaResponse(405) to HestiaAlarmAckAll.Unsupported,
+            HestiaResponse(410) to HestiaAlarmAckAll.Unsupported,
+            HestiaResponse(501) to HestiaAlarmAckAll.Unsupported,
+            HestiaResponse(409, """{"ok":false,"error":"alarm_event_not_fired"}""") to HestiaAlarmAckAll.NotFired,
+            HestiaResponse(409) to HestiaAlarmAckAll.NotFired,
+            HestiaResponse(429, retryAfter = "12") to HestiaAlarmAckAll.RateLimited(12),
+            HestiaResponse(429, retryAfter = " 45\t") to HestiaAlarmAckAll.RateLimited(45),
+            HestiaResponse(429, retryAfter = "Mon, 14 Dec 2026 20:00:25 GMT") to HestiaAlarmAckAll.RateLimited(25),
+            HestiaResponse(429, retryAfter = "0") to HestiaAlarmAckAll.RateLimited(null),
+            HestiaResponse(429, retryAfter = "soon") to HestiaAlarmAckAll.RateLimited(null),
+            HestiaResponse(429) to HestiaAlarmAckAll.RateLimited(null),
+            HestiaResponse(503) to HestiaAlarmAckAll.Unavailable,
+            HestiaResponse(500) to HestiaAlarmAckAll.Failed,
+            HestiaResponse(302) to HestiaAlarmAckAll.Failed,
+        )
+        for ((response, expected) in outcomes) {
+            reply = { response }
+            assertEquals(expected, api.acknowledgeAll(session, "e-latest"))
+        }
+        reply = { throw HestiaFailure(HestiaFailureKind.Network) }
+        assertEquals(HestiaAlarmAckAll.Failed, api.acknowledgeAll(session, "e-latest"))
+    }
+
+    @Test
+    fun supportsAckAllProbesFeaturesAt0103() = runTest {
+        val sent = mutableListOf<HestiaRequest>()
+        var reply: () -> HestiaResponse = {
+            HestiaResponse(
+                200,
+                """{"auth_contract":2,"features":["capabilities"],"qr_origin":null,"budget_native_edit":false,"budget_delegated_read":false,"receipt_device_group_detail":false,"receipt_device_evidence":false,"receipt_device_transaction_search":false}""",
+            )
+        }
+        val api = HestiaAlarmApi { request -> sent += request; reply() }
+
+        assertTrue(api.supportsAckAll(origin))
+        val probe = sent.single()
+        assertEquals("GET", probe.method)
+        assertEquals(HestiaAuthFeaturesPath, probe.path)
+        assertNull(probe.bearerToken)
+        assertEquals(HestiaAlarmAckAllContract, probe.contractVersion)
+
+        // Older hestia drops versioned flags when asked for 0.103.0.
+        reply = { HestiaResponse(200, """{"auth_contract":2,"features":["capabilities"],"qr_origin":null}""") }
+        assertFalse(api.supportsAckAll(origin))
+
+        for (response in listOf(
+            HestiaResponse(404),
+            HestiaResponse(401),
+            HestiaResponse(500),
+            HestiaResponse(200, "not-json"),
+            HestiaResponse(200, """{"auth_contract":1,"features":[],"budget_native_edit":true}"""),
+        )) {
+            reply = { response }
+            assertFalse(api.supportsAckAll(origin))
+        }
+        reply = { throw HestiaFailure(HestiaFailureKind.Network) }
+        assertFalse(api.supportsAckAll(origin))
+    }
+
+    @Test
+    fun transportCapturesAckAllErrorBodiesAndRetryAfter() = runBlocking {
+        var nextStatus = 404
+        var nextBody = """{"ok":false,"error":"alarm_event_missing"}"""
+        var nextType = "application/json"
+        var nextRetryAfter: String? = null
+        var capturedHeader: String? = null
+        val transport = HttpsHestiaTransport(
+            HttpsHestiaTransport.defaultClient.newBuilder().addInterceptor { chain ->
+                capturedHeader = chain.request().header("X-Hestia-Contract-Version")
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(nextStatus)
+                    .message("Synthetic response")
+                    .apply { nextRetryAfter?.let { header("Retry-After", it) } }
+                    .body(nextBody.toResponseBody(nextType.toMediaType()))
+                    .build()
+            }.build(),
+        )
+        val api = HestiaAlarmApi(transport)
+
+        assertEquals(HestiaAlarmAckAll.BoundaryMissing, api.acknowledgeAll(session, "e1"))
+        assertEquals(HestiaAlarmAckAllContract, capturedHeader)
+
+        nextStatus = 404
+        nextBody = ""
+        nextType = "text/plain"
+        assertEquals(HestiaAlarmAckAll.Unsupported, api.acknowledgeAll(session, "e1"))
+
+        nextStatus = 400
+        nextBody = """{"ok":false,"error":"contract_version_invalid"}"""
+        nextType = "application/json"
+        assertEquals(HestiaAlarmAckAll.Unsupported, api.acknowledgeAll(session, "e1"))
+
+        nextStatus = 409
+        nextBody = """{"ok":false,"error":"alarm_event_not_fired"}"""
+        assertEquals(HestiaAlarmAckAll.NotFired, api.acknowledgeAll(session, "e1"))
+
+        nextStatus = 429
+        nextBody = """{"ok":false,"error":"alarm_rate_limited"}"""
+        nextRetryAfter = "17"
+        assertEquals(HestiaAlarmAckAll.RateLimited(17), api.acknowledgeAll(session, "e1"))
     }
 
     private fun json(text: String): JsonObject = Json.parseToJsonElement(text.trimIndent()) as JsonObject

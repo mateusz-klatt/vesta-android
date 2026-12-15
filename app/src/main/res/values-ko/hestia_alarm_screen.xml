@@ -47,4 +47,11 @@
     <string name="hestia_alarm_notifications_unavailable">이 서버에서는 경보 알림을 사용할 수 없습니다.</string>
     <string name="hestia_alarm_channel_name">경보</string>
     <string name="hestia_alarm_notification_text">알림: 집에서 활동 감지</string>
+    <string name="hestia_alarm_ack_all">모두 확인</string>
+    <string name="hestia_alarm_ack_all_list_changed">이벤트 목록이 변경되었습니다. 현재 이벤트를 확인하세요.</string>
+    <string name="hestia_alarm_ack_all_failed">모든 이벤트를 확인 처리할 수 없습니다. 다시 시도하세요.</string>
+    <string name="hestia_alarm_confirm_ack_all">지금까지 발생한 모든 경보 이벤트를 확인 처리할까요? 여기에 표시되지 않은 이전 이벤트도 포함됩니다.</string>
+    <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
+        <item quantity="other">요청이 너무 많습니다. %d초 후에 다시 시도하세요.</item>
+    </plurals>
 </resources>
