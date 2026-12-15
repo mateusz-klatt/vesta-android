@@ -260,11 +260,10 @@ internal class HestiaDevicePairingController(
      * retired on disk before anything is sent: its owner may sign in again before the revoke goes through, and
      * must then pair afresh rather than use a token that a later retry would take away.
      */
-    private suspend fun revokeForeignPresence(current: Binding) {
-        val stored = (store.readInstalled() as? HestiaDeviceCredentialRead.Found)?.credential ?: return
-        if (stored.origin == current.session.origin && stored.actor == current.session.user) return
-        if (!stored.needsPresenceRevocation) return
-        queueDurableRevoke(stored)
+    private suspend fun revokeForeignPresence(current: Binding, stored: HestiaDeviceCredential?): Boolean {
+        if (stored == null || !stored.needsPresenceRevocation) return false
+        if (stored.origin == current.session.origin && stored.actor == current.session.user) return false
+        return queueDurableRevoke(stored)
     }
 
     /** On foreground, retries revocations left on disk or refused earlier. */
@@ -848,11 +847,15 @@ internal class HestiaDevicePairingController(
                 HestiaDevicePairingProblem.Occupied
             }
             HestiaDeviceCredentialRead.Missing -> {
-                revokeForeignPresence(current)
+                val installed = store.readInstalled() as? HestiaDeviceCredentialRead.Found
+                revokeForeignPresence(current, installed?.credential)
                 store.availability().problem().also { missing = it == null }
             }
-            HestiaDeviceCredentialRead.Corrupt, HestiaDeviceCredentialRead.Unavailable ->
-                HestiaDevicePairingProblem.Storage
+            HestiaDeviceCredentialRead.Corrupt -> {
+                missing = revokeForeignPresence(current, departing) && store.discardCorrupt()
+                if (missing) null else HestiaDevicePairingProblem.Storage
+            }
+            HestiaDeviceCredentialRead.Unavailable -> HestiaDevicePairingProblem.Storage
         }
         var attempt = readAttempt(current)
         val marker = (attempt as? HestiaPairingAttemptRead.Pending)?.attempt

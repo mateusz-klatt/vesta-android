@@ -602,6 +602,40 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
+    fun aDifferentAccountQueuesThePreviousPresenceTokenIfTheRecordIsCorrupt() = runTest {
+        val fixture = Fixture(backgroundScope, capabilitiesReply = { presenceCapabilities(true) })
+        assertTrue(fixture.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
+        fixture.controller.bind(Session)
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired }
+
+        assertTrue(fixture.controller.bind(null))
+        fixture.credentialFile().writeBytes(ByteArray(10))
+        val next = HestiaSession(OtherOrigin, "synthetic-next", "installer-next")
+        fixture.capabilitiesReply = { capabilities(receipts = true, permissions = listOf(ReceiptAdd), user = next.user) }
+        fixture.failSchedule = true
+        assertTrue(fixture.controller.bind(next))
+        assertEquals(HestiaDevicePairingProblem.Storage, fixture.await { !it.isChecking }.problem)
+
+        val reopened = fixture.reopenStore()
+        val queued = reopened.readRevocations().credentials.single()
+        assertEquals(OneDevice, queued.token)
+        assertEquals(Origin, queued.origin)
+        assertEquals(HestiaDeviceCredentialRead.Corrupt, reopened.readInstalled())
+        assertTrue(fixture.posts.isEmpty())
+
+        fixture.failSchedule = false
+        fixture.controller.refresh()
+        fixture.await { !it.isChecking }
+        assertTrue(fixture.current.canPair)
+        assertEquals(HestiaDeviceCredentialRead.Missing, reopened.readInstalled())
+        assertEquals(1, fixture.scheduledRevocations)
+        assertTrue(fixture.drainRevocations(reopened))
+        assertEquals(OneDevice, fixture.posts.single().bearerToken)
+        assertEquals(Origin, fixture.posts.single().origin)
+        assertTrue(reopened.readRevocations().credentials.isEmpty())
+    }
+
+    @Test
     fun aRefusedRevokeStopsAtEightRequestsButAnUnavailableServerIsRetried() = runTest {
         for (refusal in listOf(404, 302, 403)) {
             val fixture = Fixture(backgroundScope, revoke = { HestiaResponse(refusal) })
@@ -2316,11 +2350,12 @@ class HestiaDevicePairingControllerTest {
             permissions: List<String>,
             budget: Boolean = false,
             delegated: List<String> = emptyList(),
+            user: String = Actor,
         ): HestiaResponse {
             val delegatedReceipts = if (delegated.isEmpty()) "null" else
                 "{\"can_use\":true,\"permissions\":${delegated.toJsonArray()}}"
             return HestiaResponse(200, """
-                {"user":"$Actor","own_budget":{"permissions":${(if (budget) permissions + BudgetView else permissions).toJsonArray()},
+                {"user":"$user","own_budget":{"permissions":${(if (budget) permissions + BudgetView else permissions).toJsonArray()},
                   "can_use_receipts":$receipts,"can_view":$budget},"delegated_receipts":$delegatedReceipts}
             """.trimIndent())
         }
