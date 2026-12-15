@@ -818,7 +818,7 @@ internal class HestiaAlarmStore(
         if (access == null || access.session !== session) {
             val held = session
             if (held != null && checks?.canRetryAlarm(held) == true) {
-                if (!hidden) hide()
+                if (!hidden || state.value?.isLoading == true) hide()
                 return false
             }
             close()

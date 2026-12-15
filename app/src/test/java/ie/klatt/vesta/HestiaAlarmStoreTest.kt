@@ -660,6 +660,57 @@ class HestiaAlarmStoreTest {
     }
 
     @Test
+    fun aMemberCanRecoverWhenASecondRefusalInterruptsTheReload() = runTest {
+        val fixture = Fixture(backgroundScope, canManageUsers = false, ackAllSupported = true)
+        fixture.store.open()
+        runCurrent()
+
+        val bulk = CompletableDeferred<HestiaResponse>()
+        fixture.held[HestiaAlarmAckAllPath] = bulk
+        fixture.store.requestAcknowledgeAll()
+        fixture.store.confirmAcknowledgeAll()
+        runCurrent()
+        assertEquals(1, fixture.count(HestiaAlarmAckAllPath))
+
+        fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(403) }
+        fixture.store.refreshLive()
+        runCurrent()
+        assertEquals(HestiaAlarmFailure.Forbidden, fixture.ui.failure)
+        assertEquals(1, fixture.denied)
+
+        val recovery = CompletableDeferred<HestiaResponse>()
+        fixture.held[HestiaAlarmStatusPath] = recovery
+        fixture.confirmAccess()
+        runCurrent()
+        assertTrue(fixture.ui.isLoading)
+        assertEquals(3, fixture.count(HestiaAlarmStatusPath))
+        val eventReads = fixture.count(HestiaAlarmEventsPath)
+
+        bulk.complete(HestiaResponse(403))
+        runCurrent()
+        assertEquals(2, fixture.denied)
+        fixture.access = null
+        fixture.retryAlarm = true
+        fixture.store.bind()
+        assertEquals(Hidden, fixture.ui)
+
+        recovery.complete(HestiaResponse(200, Status.replace("\"auto\"", "\"armed\"")))
+        runCurrent()
+        assertEquals(Hidden, fixture.ui)
+        assertEquals(eventReads, fixture.count(HestiaAlarmEventsPath))
+
+        fixture.held.remove(HestiaAlarmStatusPath)
+        fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(200, Status) }
+        fixture.retryAlarm = false
+        fixture.confirmAccess()
+        runCurrent()
+        assertEquals(4, fixture.count(HestiaAlarmStatusPath))
+        assertEquals(AlarmMode.Auto, fixture.ui.status?.mode)
+        assertFalse(fixture.ui.isLoading)
+        assertNull(fixture.ui.failure)
+    }
+
+    @Test
     fun aMemberStopsRefreshingAfterTheReloadIsRefusedAgain() = runTest {
         val fixture = Fixture(backgroundScope, canManageUsers = false)
         fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(403) }
