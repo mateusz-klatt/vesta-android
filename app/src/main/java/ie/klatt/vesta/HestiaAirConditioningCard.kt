@@ -1,13 +1,10 @@
 package ie.klatt.vesta
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -62,104 +59,99 @@ internal fun HestiaAirConditioningCard(
     val setCommand = airConditioning.set(mode, temperature)
     val offCommand = airConditioning.turnOff()
 
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(painterResource(R.drawable.ic_air_conditioning), contentDescription = null)
-                Text(
-                    title,
-                    modifier = Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium,
+    HestiaCard(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(painterResource(R.drawable.ic_air_conditioning), contentDescription = null)
+            Text(
+                title,
+                modifier = Modifier.weight(1f).semantics { heading() },
+                style = MaterialTheme.typography.titleMedium,
+            )
+            val pictogram = airConditioningPictogram(reported, scale, locale)
+            if (pictogram == null) {
+                // A vector icon: U+23FB has no glyph in some device fonts and renders as tofu.
+                // Sized like the body text the other pictograms are drawn in.
+                val iconSize = with(LocalDensity.current) { MaterialTheme.typography.bodyLarge.fontSize.toDp() }
+                Icon(
+                    painterResource(R.drawable.ic_air_conditioning_power_off),
+                    contentDescription = status,
+                    modifier = Modifier.size(iconSize),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                val pictogram = airConditioningPictogram(reported, scale, locale)
-                if (pictogram == null) {
-                    // A vector icon: U+23FB has no glyph in some device fonts and renders as tofu.
-                    // Sized like the body text the other pictograms are drawn in.
-                    val iconSize = with(LocalDensity.current) { MaterialTheme.typography.bodyLarge.fontSize.toDp() }
-                    Icon(
-                        painterResource(R.drawable.ic_air_conditioning_power_off),
-                        contentDescription = status,
-                        modifier = Modifier.size(iconSize),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    Text(
-                        pictogram,
-                        modifier = Modifier.semantics { contentDescription = status },
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                modes.forEachIndexed { index, option ->
-                    SegmentedButton(
-                        selected = option == mode,
-                        onClick = {
-                            val advertised = programs.getValue(option)
-                            selectedMode = option
-                            selectedTemperature = temperature.takeIf { it in advertised } ?: advertised.first()
-                        },
-                        shape = SegmentedButtonDefaults.itemShape(index, modes.size),
-                        enabled = enabled,
-                        icon = {},
-                        label = { Text(airConditioningModeLabel(option), maxLines = 1) },
-                    )
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            } else {
                 Text(
-                    temperatureCaption,
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyMedium,
+                    pictogram,
+                    modifier = Modifier.semantics { contentDescription = status },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text(temperatureLabel)
             }
-            if (temperatures.size == 2) {
-                // A two-stop continuous slider cannot step reliably by touch, keyboard and TalkBack alike.
-                SingleChoiceSegmentedButtonRow(
-                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "$title, $temperatureCaption" },
-                ) {
-                    temperatures.forEachIndexed { index, option ->
-                        SegmentedButton(
-                            selected = option == temperature,
-                            onClick = { selectedTemperature = option },
-                            shape = SegmentedButtonDefaults.itemShape(index, temperatures.size),
-                            enabled = enabled,
-                            icon = {},
-                            label = { Text(formatTemperature(option.toDouble(), scale, locale), maxLines = 1) },
-                        )
-                    }
-                }
-            } else if (temperatures.size > 2) {
-                val index = temperatures.indexOf(temperature)
-                val tint = airConditioningTint(index, temperatures.lastIndex)
-                Slider(
-                    value = index.toFloat(),
-                    onValueChange = { selectedTemperature = temperatures[it.roundToInt().coerceIn(temperatures.indices)] },
-                    valueRange = 0f..temperatures.lastIndex.toFloat(),
-                    steps = temperatures.size - 2,
-                    enabled = enabled,
-                    colors = SliderDefaults.colors(thumbColor = tint, activeTrackColor = tint),
-                    modifier = Modifier.semantics {
-                        contentDescription = "$title, $temperatureCaption"
-                        stateDescription = temperatureLabel
+        }
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            modes.forEachIndexed { index, option ->
+                SegmentedButton(
+                    selected = option == mode,
+                    onClick = {
+                        val advertised = programs.getValue(option)
+                        selectedMode = option
+                        selectedTemperature = temperature.takeIf { it in advertised } ?: advertised.first()
                     },
+                    shape = SegmentedButtonDefaults.itemShape(index, modes.size),
+                    enabled = enabled,
+                    icon = {},
+                    label = { Text(airConditioningModeLabel(option), maxLines = 1) },
                 )
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                temperatureCaption,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(temperatureLabel)
+        }
+        if (temperatures.size == 2) {
+            // A two-stop continuous slider cannot step reliably by touch, keyboard and TalkBack alike.
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "$title, $temperatureCaption" },
             ) {
-                Button(onClick = { setCommand?.let(onCommand) }, enabled = enabled && setCommand != null) {
-                    Text(stringResource(R.string.hestia_scene_blinds_set))
+                temperatures.forEachIndexed { index, option ->
+                    SegmentedButton(
+                        selected = option == temperature,
+                        onClick = { selectedTemperature = option },
+                        shape = SegmentedButtonDefaults.itemShape(index, temperatures.size),
+                        enabled = enabled,
+                        icon = {},
+                        label = { Text(formatTemperature(option.toDouble(), scale, locale), maxLines = 1) },
+                    )
                 }
-                FilledTonalButton(onClick = { offCommand?.let(onCommand) }, enabled = enabled && offCommand != null) {
-                    Text(stringResource(R.string.hestia_scene_lights_off))
-                }
+            }
+        } else if (temperatures.size > 2) {
+            val index = temperatures.indexOf(temperature)
+            val tint = airConditioningTint(index, temperatures.lastIndex)
+            Slider(
+                value = index.toFloat(),
+                onValueChange = { selectedTemperature = temperatures[it.roundToInt().coerceIn(temperatures.indices)] },
+                valueRange = 0f..temperatures.lastIndex.toFloat(),
+                steps = temperatures.size - 2,
+                enabled = enabled,
+                colors = SliderDefaults.colors(thumbColor = tint, activeTrackColor = tint),
+                modifier = Modifier.semantics {
+                    contentDescription = "$title, $temperatureCaption"
+                    stateDescription = temperatureLabel
+                },
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        ) {
+            Button(onClick = { setCommand?.let(onCommand) }, enabled = enabled && setCommand != null) {
+                Text(stringResource(R.string.hestia_scene_blinds_set))
+            }
+            FilledTonalButton(onClick = { offCommand?.let(onCommand) }, enabled = enabled && offCommand != null) {
+                Text(stringResource(R.string.hestia_scene_lights_off))
             }
         }
     }
