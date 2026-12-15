@@ -629,21 +629,21 @@ class HestiaDevicePairingControllerTest {
         val counter = queued.resolveSibling(queued.nameWithoutExtension + ".refused")
         Files.createSymbolicLink(counter.toPath(), queued.resolveSibling("missing/count").toPath())
 
-        repeat(3) { completed ->
-            val settled = fixture.drainRevocations(fixture.reopenStore())
-            assertEquals(List(completed + 1) { OneDevice }, fixture.posts.map { it.bearerToken })
-            assertFalse(settled)
+        repeat(12) {
+            assertFalse(fixture.drainRevocations(fixture.reopenStore()))
         }
+        assertTrue(fixture.posts.isEmpty())
         assertEquals(listOf(OneDevice), fixture.store.readRevocations().credentials.map { it.token })
+        Files.delete(counter.toPath())
 
         // An interrupted replacement can leave the queued bearer in both records.
         assertTrue(fixture.store.save(credential(Session).asRevoking()))
         assertFalse(fixture.drainRevocations(fixture.reopenStore()))
-        assertEquals(4, fixture.posts.size)
+        assertEquals(OneDevice, fixture.posts.single().bearerToken)
 
         reply = Revoked
         assertTrue(fixture.drainRevocations(fixture.reopenStore()))
-        assertEquals(5, fixture.posts.size)
+        assertEquals(2, fixture.posts.size)
         assertTrue(fixture.store.readRevocations().credentials.isEmpty())
     }
 

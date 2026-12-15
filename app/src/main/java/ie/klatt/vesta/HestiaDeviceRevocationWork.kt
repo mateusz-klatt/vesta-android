@@ -80,7 +80,7 @@ class HestiaDeviceRevocationWorker(context: Context, params: WorkerParameters) :
 
 /**
  * A revoke hestia has refused [MaxRefusals] times stays on disk until the next foreground resets its budget.
- * If the counter is unavailable, this run sends one request and leaves a refusal for WorkManager's backoff.
+ * If the counter is unavailable, defer the request until WorkManager retries.
  * Transient failures and incomplete local cleanup retry even if the reservation cannot be refunded.
  *
  * @return false when the worker should try again.
@@ -100,7 +100,10 @@ internal suspend fun drainHestiaDeviceRevocations(
         val attempt = when (reservation) {
             is HestiaDeviceRevocationReservation.Reserved -> reservation.attempt
             HestiaDeviceRevocationReservation.Exhausted -> continue
-            HestiaDeviceRevocationReservation.Unavailable -> null
+            HestiaDeviceRevocationReservation.Unavailable -> {
+                settled = false
+                continue
+            }
         }
         var refund = true
         try {
@@ -120,7 +123,7 @@ internal suspend fun drainHestiaDeviceRevocations(
             refund = !refused
             if (!refused || attempt != MaxRefusals) settled = false
         } finally {
-            if (refund && attempt != null) {
+            if (refund) {
                 withContext(NonCancellable) { store.refundRevocationAttempt(credential, attempt) }
             }
         }
