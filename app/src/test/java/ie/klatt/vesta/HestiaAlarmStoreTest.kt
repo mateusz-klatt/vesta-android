@@ -1314,6 +1314,61 @@ class HestiaAlarmStoreTest {
     }
 
     @Test
+    fun lateUnsupportedAckAllDisablesTheButtonAfterReopeningTheSameLogin() = runTest {
+        for (code in listOf(404, 405)) {
+            val fixture = Fixture(backgroundScope, ackAllSupported = true)
+            fixture.store.open()
+            runCurrent()
+            val reply = CompletableDeferred<HestiaResponse>()
+            fixture.held[HestiaAlarmAckAllPath] = reply
+            fixture.store.requestAcknowledgeAll()
+            fixture.store.confirmAcknowledgeAll()
+            runCurrent()
+
+            fixture.store.close()
+            fixture.store.open()
+            runCurrent()
+            assertTrue(fixture.ui.ackAllSupported)
+            assertTrue(fixture.ui.acknowledgingAll)
+
+            reply.complete(HestiaResponse(code))
+            runCurrent()
+            assertFalse("HTTP $code should hide the button", fixture.ui.canAcknowledgeAll)
+            fixture.store.close()
+            fixture.store.open()
+            runCurrent()
+            assertFalse(fixture.ui.ackAllSupported)
+        }
+    }
+
+    @Test
+    fun lateForbiddenAckAllRechecksTheReopenedLoginOnly() = runTest {
+        val fixture = Fixture(backgroundScope, ackAllSupported = true)
+        val replacement = HestiaSession(origin, "fixture-manager", "replacement")
+        for (login in listOf(replacement, session)) {
+            fixture.access = HestiaAlarmAccess(session, true, true)
+            fixture.store.open()
+            runCurrent()
+            val reply = CompletableDeferred<HestiaResponse>()
+            fixture.held[HestiaAlarmAckAllPath] = reply
+            fixture.store.requestAcknowledgeAll()
+            fixture.store.confirmAcknowledgeAll()
+            runCurrent()
+
+            fixture.store.close()
+            fixture.access = HestiaAlarmAccess(login, true, true)
+            fixture.store.open()
+            runCurrent()
+            reply.complete(HestiaResponse(403))
+            runCurrent()
+
+            assertEquals(if (login === session) 1 else 0, fixture.denied)
+            assertEquals(login === session, fixture.access?.isRefused)
+            fixture.store.close()
+        }
+    }
+
+    @Test
     fun reopeningTheSameSessionKeepsBulkAcknowledgementSingleFlightUntilTheWriteSettles() = runTest {
         val fixture = Fixture(backgroundScope, ackAllSupported = true)
         fixture.store.open()

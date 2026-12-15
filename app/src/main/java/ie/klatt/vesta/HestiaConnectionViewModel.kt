@@ -177,6 +177,7 @@ internal class HestiaConnectionViewModel(
         },
         onAccessLost = ::explainLostAlarm,
         checks = devicePairing,
+        boundSession = { devicePairing?.boundSession() },
     )
     private var explainsLostAlarm = false
 

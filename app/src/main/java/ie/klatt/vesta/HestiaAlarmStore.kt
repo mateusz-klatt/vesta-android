@@ -103,7 +103,7 @@ internal data class HestiaAlarmUi(
  * hestia enforces the quorum and timing; this store only shows what it reports and sends the user's choices.
  *
  * Loads are newest-wins; mode changes and acknowledgements are single-flight. Every request captures [generation]
- * and the session before its first suspension, and a reply for a closed screen or another login changes nothing.
+ * and the session before its first suspension. A bulk write can still report a grant or server change for its login.
  */
 @MainThread
 internal class HestiaAlarmStore(
@@ -121,6 +121,8 @@ internal class HestiaAlarmStore(
     /** The open screen closed because its access is gone. */
     private val onAccessLost: () -> Unit = {},
     private val checks: HestiaAlarmChecks? = null,
+    /** The login can still be bound when the screen is closed or its grant is being rechecked. */
+    private val boundSession: () -> HestiaSession? = { currentAccess()?.session },
 ) {
     private val state = MutableStateFlow<HestiaAlarmUi?>(null)
 
@@ -425,6 +427,33 @@ internal class HestiaAlarmStore(
                 onSessionExpired(held)
                 return@launch
             }
+            if ((result == HestiaAlarmAckAll.Unsupported || result == HestiaAlarmAckAll.Forbidden) &&
+                boundSession() !== held
+            ) return@launch
+            if (result == HestiaAlarmAckAll.Unsupported) {
+                ackAllRejectedOrigins += held.origin
+                ackAllProbedOrigins[held.origin] = false
+                if (session === held) {
+                    state.value = state.value?.copy(
+                        ackAllSupported = false,
+                        pendingAckAll = null,
+                        ackAllNotice = null,
+                    )
+                }
+                return@launch
+            }
+            if (result == HestiaAlarmAckAll.Forbidden) {
+                checks?.onAlarmRefused(write = true)
+                if (ticket == generation && !hidden) {
+                    state.value = state.value?.copy(
+                        pendingConfirmation = null,
+                        pendingAckAll = null,
+                        ackAllNotice = HestiaAlarmAckAllNotice.Refused,
+                    )
+                }
+                checks?.recheckAlarm()
+                return@launch
+            }
             if (session !== held || !stillAllowed()) return@launch
             if (ticket != generation) {
                 // The reopened screen may have read before the write finished.
@@ -432,16 +461,6 @@ internal class HestiaAlarmStore(
                 return@launch
             }
             val now = state.value ?: return@launch
-            if (result == HestiaAlarmAckAll.Unsupported) {
-                ackAllRejectedOrigins += held.origin
-                ackAllProbedOrigins[held.origin] = false
-                state.value = now.copy(
-                    ackAllSupported = false,
-                    pendingAckAll = null,
-                    ackAllNotice = null,
-                )
-                return@launch
-            }
             when (result) {
                 is HestiaAlarmAckAll.Done -> {
                     // A read that started before this write may hold the state from before it.
@@ -463,23 +482,12 @@ internal class HestiaAlarmStore(
                         ackAllNotice = HestiaAlarmAckAllNotice.RateLimited(result.retryAfterSeconds),
                     )
                 }
-                HestiaAlarmAckAll.Forbidden -> {
-                    checks?.onAlarmRefused(write = true)
-                    if (!hidden) {
-                        state.value = now.copy(
-                            pendingConfirmation = null,
-                            pendingAckAll = null,
-                            ackAllNotice = HestiaAlarmAckAllNotice.Refused,
-                        )
-                    }
-                    checks?.recheckAlarm()
-                }
                 HestiaAlarmAckAll.InvalidRequest,
                 HestiaAlarmAckAll.Unavailable,
                 HestiaAlarmAckAll.Failed -> {
                     if (!hidden) state.value = now.copy(ackAllNotice = HestiaAlarmAckAllNotice.Failed)
                 }
-                HestiaAlarmAckAll.Unauthorized, HestiaAlarmAckAll.Unsupported -> Unit
+                HestiaAlarmAckAll.Unauthorized, HestiaAlarmAckAll.Forbidden, HestiaAlarmAckAll.Unsupported -> Unit
             }
         }
     }
