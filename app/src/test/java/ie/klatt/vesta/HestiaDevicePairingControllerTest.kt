@@ -509,7 +509,7 @@ class HestiaDevicePairingControllerTest {
         assertTrue(fixture.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
         fixture.keys.locked = true
         assertFalse(fixture.controller.queueSignOutRevocation())
-        assertTrue(record.exists())
+        assertTrue(fixture.credentialFile().exists())
     }
 
     @Test
@@ -674,7 +674,7 @@ class HestiaDevicePairingControllerTest {
     fun anUnleasedJournalSettlesWhileAnotherReplacementHoldsItsJournal() = runTest {
         val fixture = Fixture(backgroundScope)
         val held = credential(Session)
-        val retired = credential(Session, token = "synthetic-retired-journal")
+        val retired = credential(Session, token = "synthetic-retired-journal", slot = "fixture-retired-slot")
         assertTrue(fixture.store.save(held))
         assertTrue(fixture.store.leaseRetirement(held))
         assertTrue(fixture.store.leaseRetirement(retired))
@@ -1977,7 +1977,7 @@ class HestiaDevicePairingControllerTest {
         })
         fixture.bindReady()
         fixture.controller.pair()
-        fixture.await { it.problem == HestiaDevicePairingProblem.ExchangeUncertain }
+        fixture.await { it.problem == HestiaDevicePairingProblem.Storage && it.ui?.isBusy == false }
         assertEquals(listOf(ExchangePath), fixture.posts.map { it.path })
         assertTrue(fixture.scheduledRevocations > 0)
         assertNull((fixture.attempts.read(Origin, Actor) as HestiaPairingAttemptRead.Pending).attempt.verifiedSlot)

@@ -669,7 +669,10 @@ internal open class HestiaDeviceCredentialStore(
 
     /** Removes a finished entry unless something arrived for it meanwhile. */
     private fun removeFinished(key: String, entry: HestiaRevocationEntry) {
-        if ((readQueue(key) as? DurableRead.Ok)?.value == entry && !leased(key) && sourcesGone(key)) disk.remove(queueFile(key))
+        val stored = (readQueue(key) as? DurableRead.Ok)?.value ?: return
+        // Every read decodes a credential object of its own; the key already says that it is the same bearer.
+        val unchanged = stored.copy(credential = entry.credential) == entry
+        if (unchanged && !leased(key) && sourcesGone(key)) disk.remove(queueFile(key))
     }
 
     private fun sourcesGone(key: String): Boolean = coordinator.handoffs.values.none { key(it.credential) == key } &&

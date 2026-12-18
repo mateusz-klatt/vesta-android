@@ -82,7 +82,8 @@ class HestiaSignOutDeviceCredentialTest {
         assertEquals(HestiaInstallationSessionRead.Missing, sessions.read())
         // The session bearer is queued before the page changes and sent in the background.
         loggedOut.await()
-        assertEquals(0, scheduled)
+        // The worker looks again once the device storage can be read.
+        assertTrue(scheduled > 0)
     }
 
     @Test

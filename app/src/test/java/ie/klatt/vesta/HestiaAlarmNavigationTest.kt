@@ -161,7 +161,7 @@ class HestiaAlarmNavigationTest {
     }
 
     @Test
-    fun anAdminWhoLosesManageUsersOnAServerBelow0103LosesAlarmAccessAndPush() {
+    fun anAdminWhoLosesManageUsersOnAServerBelow0103LosesAlarmAccessButKeepsPush() {
         permissions = """["ioc.view","alarm.view","alarm.control","system.manage_users"]"""
         showHome()
         enableAlarmNotifications()
@@ -169,13 +169,17 @@ class HestiaAlarmNavigationTest {
         compose.onNodeWithText("The alarm is not armed").assertIsDisplayed()
         compose.onNodeWithText("Acknowledge all").assertDoesNotExist()
 
-        // Losing only system.manage_users on a server below 0.103.0 removes alarm access and stops push.
+        // Losing only system.manage_users on a server below 0.103.0 removes alarm access. Its alarm.view is still granted,
+        // so push stays registered.
         permissions = """["ioc.view","alarm.view","alarm.control"]"""
         compose.runOnIdle { checkNotNull(viewModel.devicePairing).refresh() }
-        awaitRequest { viewModel.alarm.ui.value == null && fcmDeletes == 1 }
+        awaitRequest { viewModel.alarm.ui.value == null }
         compose.onNodeWithText(NoPermission).assertIsDisplayed()
         compose.onNodeWithContentDescription("Alarm").assertDoesNotExist()
-        compose.runOnIdle { assertFalse(pushStore.enabled) }
+        compose.runOnIdle {
+            assertTrue(pushStore.enabled)
+            assertEquals(0, fcmDeletes)
+        }
         compose.onNodeWithContentDescription("Settings").performClick()
         compose.onNodeWithText("Alarm notifications").assertDoesNotExist()
     }
@@ -297,7 +301,7 @@ class HestiaAlarmNavigationTest {
     }
 
     @Test
-    fun refusedMemberNotificationsCanBeTurnedOnLater() {
+    fun refusedMemberNotificationsStayOnAndRegisterLater() {
         ackAllSupported = true
         role = "viewer"
         permissions = """["alarm.view"]"""
@@ -308,19 +312,19 @@ class HestiaAlarmNavigationTest {
         awaitText("Alarm notifications")
         val toggle = compose.onNodeWithText("Alarm notifications").performScrollTo()
         toggle.assertIsOff().performClick()
-        awaitText("Alarm notifications aren’t available on this server.")
-        awaitRequest { fcmDeletes == 1 }
-        toggle.assertIsOff()
+        // One refusal does not say that the grant is gone.
+        awaitText("Couldn’t turn on alarm notifications. Try again.")
+        toggle.assertIsOn()
+        pushTokenCode = 200
         compose.runOnIdle {
-            assertFalse(pushStore.enabled)
+            assertTrue(pushStore.enabled)
+            assertEquals(0, fcmDeletes)
             assertEquals(listOf("POST"), requests.filter { it.path == HestiaAlarmPushTokenPath }.map { it.method })
             viewModel.onAppForeground()
         }
-        pushTokenCode = 200
-        toggle.performClick()
         awaitRequest { pushStore.registeredFingerprint != null }
         toggle.assertIsOn()
-        compose.onNodeWithText("Alarm notifications aren’t available on this server.").assertDoesNotExist()
+        compose.onNodeWithText("Couldn’t turn on alarm notifications. Try again.").assertDoesNotExist()
         compose.runOnIdle {
             assertEquals(listOf("POST", "POST"), requests.filter { it.path == HestiaAlarmPushTokenPath }.map { it.method })
         }

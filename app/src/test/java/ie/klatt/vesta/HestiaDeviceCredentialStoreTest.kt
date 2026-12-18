@@ -480,6 +480,9 @@ class HestiaDeviceCredentialStoreTest {
     @Test
     fun aCorruptRecordOfAnEarlierVersionIsNeverDeletedWithoutAnInstallToCompare() = runTest {
         olderFile.writeBytes(ByteArray(10))
+        // Without a key nothing is proven about the bytes.
+        assertEquals(HestiaDeviceCredentialRead.Unavailable, store().readInstalled())
+        keys.getOrCreate()
         assertEquals(HestiaDeviceCredentialRead.Corrupt, store().readInstalled())
         assertFalse(store().discardCorrupt())
         assertTrue(olderFile.exists())
@@ -522,7 +525,8 @@ class HestiaDeviceCredentialStoreTest {
         keys.creationFailure = null
         disk.refuse(DiskStep.Write) { it.name.startsWith("record-") }
         assertEquals(HestiaDeviceCredentialRead.Unavailable, store().readInstalled())
-        assertArrayEquals(older, olderFile.readBytes())
+        // By now sealed with the newer key, in place.
+        assertTrue(olderFile.exists())
 
         disk.heal()
         assertEquals(original.token, found(store().readInstalled()).token)

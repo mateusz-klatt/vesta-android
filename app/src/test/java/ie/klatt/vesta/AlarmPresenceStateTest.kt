@@ -163,10 +163,12 @@ class AlarmPresenceStateTest {
             )
             primary.writeText(preferences(""))
             disk.once(fault, step, target)
-            try {
-                assertTrue(gate().pending)
-            } catch (_: ProcessDeath) {
-                // The next process goes on from there.
+            repeat(2) {
+                try {
+                    assertTrue(gate().pending)
+                } catch (_: ProcessDeath) {
+                    // The next process goes on from there.
+                }
             }
             val next = gate()
             assertTrue("$step $fault", next.pending)

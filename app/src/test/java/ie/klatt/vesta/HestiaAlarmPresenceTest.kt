@@ -1059,6 +1059,8 @@ class HestiaAlarmPresenceTest {
         var resetFails = true
         val gate = object : AlarmClearGate by MemoryAlarmClearGate() {
             override val pending get() = onDisk
+            override fun intent() = AlarmClearIntent.Clear.takeIf { onDisk }
+            override fun record(intent: AlarmClearIntent) = record(true)
             override fun record(pending: Boolean): Boolean {
                 if (!pending && resetFails) return false
                 onDisk = pending
