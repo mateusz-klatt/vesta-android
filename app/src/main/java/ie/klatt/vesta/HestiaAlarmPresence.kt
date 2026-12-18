@@ -237,7 +237,7 @@ internal fun interface AlarmLocator {
  * [Replaced] confirms the token while another phone reports for the same person.
  */
 internal enum class AlarmReportResult {
-    Recorded, Degraded, Replaced, Unavailable, Rejected, Unrecognized, Refused, DeviceExpired, Retry, Skipped,
+    Recorded, Degraded, Replaced, Rejected, Unrecognized, Refused, DeviceExpired, Retry, Skipped,
 }
 
 internal fun interface AlarmPresenceReporter {
@@ -306,7 +306,6 @@ internal class AlarmPresenceCoordinator(
     private var allowed = false
     /** Set once the signed-in app reports access. Until then a background wake uses the stored token. */
     private var accessKnown = false
-    private var serverAbsent = false
     private var paired = false
     private var locationReady = false
     private var credential: AlarmReporterCredential? = null
@@ -443,7 +442,11 @@ internal class AlarmPresenceCoordinator(
     }
 
     private fun clearFence() {
-        if (installedHomeId != null || fenceLeft) geofence.clear()
+        if (installedHomeId != null || fenceLeft) {
+            geofence.clear()
+            // Crossings go unnoticed from here on, so the stored place may be wrong once monitoring resumes.
+            observedFence = null
+        }
         installedHomeId = null
         fenceLeft = false
     }
@@ -548,7 +551,6 @@ internal class AlarmPresenceCoordinator(
         // The app can resolve access without Settings ever opening, while an earlier process's geofence
         // is still live, so the location grant is read here rather than only on the Settings screen.
         locationReady = locationGranted()
-        if (allowed) serverAbsent = false
         if (!allowed || this.deviceExpired) stopReports()
         // An unpair that revoked the token and then died: finish it, once the token is known to be gone.
         if (currentEnrollment().unpairing && !paired && credentialMissing) {
@@ -676,7 +678,7 @@ internal class AlarmPresenceCoordinator(
     }
 
     fun setHomeHere() {
-        if (!currentEnrollment().reporting || !locationReady || !visible()) return
+        if (!currentEnrollment().reporting || !locationReady || !allowed) return
         if (homeJob?.isActive == true) return
         askToEnroll()
         val ticket = ++homeGeneration
@@ -692,7 +694,7 @@ internal class AlarmPresenceCoordinator(
                 null
             }
             savingHome = false
-            if (ticket != homeGeneration || !currentEnrollment().reporting || !locationReady || !visible()) {
+            if (ticket != homeGeneration || !currentEnrollment().reporting || !locationReady || !allowed) {
                 publish()
                 return@launch
             }
@@ -948,7 +950,6 @@ internal class AlarmPresenceCoordinator(
 
     private suspend fun refreshNow(): Boolean {
         if (!accessKnown) adoptStoredCredential()
-        if (serverAbsent) return true
         reconcile()
         val place = currentPlace() ?: return true
         // Not yet able to send (access unresolved or no presence token) is worth a retry; an opt-out is not.
@@ -965,7 +966,7 @@ internal class AlarmPresenceCoordinator(
 
     /** A refused token is not worth a retry: only pairing again brings another. */
     private fun awaitingAccess(): Boolean =
-        !deviceExpired && refusedCredential == null && credential == null && (!accessKnown || visible())
+        !deviceExpired && refusedCredential == null && credential == null && (!accessKnown || allowed)
 
     private fun deliverPendingIfNowSendable(couldSend: Boolean) {
         if (!couldSend && canSend() && currentPlace() != null) queueDelivery()
@@ -1155,7 +1156,7 @@ internal class AlarmPresenceCoordinator(
     }
 
     private fun canEnroll(): Boolean =
-        accessKnown && visible() && paired && !deviceExpired && credential == null && enrollmentReady
+        accessKnown && allowed && paired && !deviceExpired && credential == null && enrollmentReady
 
     /**
      * One try per token, because a lost reply can leave an unused device behind. The person asking again allows
@@ -1245,14 +1246,6 @@ internal class AlarmPresenceCoordinator(
                 }
                 AlarmReportResult.Refused -> {
                     refuse(current, keep = currentCoroutineContext()[Job])
-                    return true
-                }
-                AlarmReportResult.Unavailable -> {
-                    // A rollout can temporarily remove the route while the token is being retried.
-                    if (unrecognized()) return true
-                    serverAbsent = true
-                    stopReports(currentCoroutineContext()[Job])
-                    reconcile()
                     return true
                 }
                 AlarmReportResult.Retry -> {
@@ -1405,7 +1398,7 @@ internal class AlarmPresenceCoordinator(
 
     private fun monitoring(enrollment: AlarmEnrollment = currentEnrollment()): Boolean {
         // An unpaired phone has nothing to report with, so nothing is watched; a cold process has yet to find out.
-        return visible() && !deviceExpired && locationReady && enrollment.reporting && enrollment.home != null &&
+        return allowed && !deviceExpired && locationReady && enrollment.reporting && enrollment.home != null &&
             enrollment.homeId != null && (paired || !accessKnown) && !interrupted(enrollment)
     }
 
@@ -1441,8 +1434,6 @@ internal class AlarmPresenceCoordinator(
         return monitoring(enrollment) && credential != null && placeIsOurs(enrollment)
     }
 
-    private fun visible(): Boolean = allowed && !serverAbsent
-
     private fun phase(next: AlarmPermissionPhase, homeFailed: Boolean = mutableUi.value.homeFailed) {
         publish(phase = next, homeFailed = homeFailed)
     }
@@ -1454,7 +1445,7 @@ internal class AlarmPresenceCoordinator(
         val enrollment = currentEnrollment()
         val unrecognized = unrecognized()
         val repair = when {
-            !visible() || !enrollment.reporting -> AlarmRepair.None
+            !allowed || !enrollment.reporting -> AlarmRepair.None
             unrecognized -> AlarmRepair.PairAgain
             credential != null -> AlarmRepair.None
             deviceExpired -> AlarmRepair.Expired
@@ -1463,7 +1454,7 @@ internal class AlarmPresenceCoordinator(
             else -> AlarmRepair.Pair
         }
         mutableUi.value = AlarmPresenceUi(
-            visible = visible(),
+            visible = allowed,
             optedIn = enrollment.reporting,
             reporting = enrollment.reporting && !unrecognized && refusedCredential == null &&
                 (credential != null || enrollment.refusedToken == null),
