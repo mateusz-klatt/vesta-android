@@ -473,7 +473,10 @@ internal class HestiaAlarmStore(
             if (session !== held || !stillAllowed()) return@launch
             if (ticket != generation) {
                 // The reopened screen may have read before the write finished.
-                if (result is HestiaAlarmAckAll.Done) reload()
+                if (result is HestiaAlarmAckAll.Done) {
+                    if (!hidden) state.value = state.value?.copy(ackAllSettledBoundary = pending.boundaryEventId)
+                    reload()
+                }
                 return@launch
             }
             val now = state.value ?: return@launch

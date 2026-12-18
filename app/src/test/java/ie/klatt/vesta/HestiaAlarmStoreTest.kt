@@ -1641,6 +1641,30 @@ class HestiaAlarmStoreTest {
     }
 
     @Test
+    fun aBulkReplyAfterReopeningStillWithdrawsTheAction() = runTest {
+        val fixture = Fixture(backgroundScope, ackAllSupported = true)
+        val late = event("old", "fired", occurredAt = 20.0, fireAt = 41.0)
+        val acked = event("new", "fired", acked = true, occurredAt = 30.0, fireAt = 40.0)
+        fixture.replies[HestiaAlarmEventsPath] = { HestiaResponse(200, """{"events":[$acked,$late],"next_cursor":"more"}""") }
+        fixture.store.open()
+        runCurrent()
+        val reply = CompletableDeferred<HestiaResponse>()
+        fixture.held[HestiaAlarmAckAllPath] = reply
+        fixture.store.requestAcknowledgeAll()
+        fixture.store.confirmAcknowledgeAll()
+        runCurrent()
+
+        fixture.store.close()
+        fixture.store.open()
+        runCurrent()
+        assertTrue(fixture.ui.canAcknowledgeAll)
+        reply.complete(HestiaResponse(200, """{"ok":true,"acknowledged":0}"""))
+        runCurrent()
+
+        assertFalse(fixture.ui.canAcknowledgeAll)
+    }
+
+    @Test
     fun acknowledgingTheNewestFireKeepsItsFireTimeForTheRest() = runTest {
         val fixture = Fixture(backgroundScope, ackAllSupported = true)
         fixture.replies[HestiaAlarmEventsPath] = {
