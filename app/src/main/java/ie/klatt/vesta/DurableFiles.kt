@@ -36,11 +36,29 @@ internal open class DurableFiles {
         Files.readAttributes(file.toPath(), BasicFileAttributes::class.java, NOFOLLOW_LINKS)
         DurableRead.Ok(Unit)
     } catch (_: NoSuchFileException) {
-        DurableRead.Missing
+        absent(file)
     } catch (_: IOException) {
         DurableRead.Unavailable
     } catch (_: SecurityException) {
         DurableRead.Unavailable
+    }
+
+    /**
+     * Newer platforms also report an attribute read as "no such file" when something in the path is not a directory,
+     * which proves nothing about what the directory held.
+     */
+    private fun absent(file: File): DurableRead<Nothing> {
+        val parent = file.absoluteFile.parentFile ?: return DurableRead.Missing
+        return try {
+            val directory = Files.readAttributes(parent.toPath(), BasicFileAttributes::class.java).isDirectory
+            if (directory) DurableRead.Missing else DurableRead.Unavailable
+        } catch (_: NoSuchFileException) {
+            absent(parent)
+        } catch (_: IOException) {
+            DurableRead.Unavailable
+        } catch (_: SecurityException) {
+            DurableRead.Unavailable
+        }
     }
 
     open fun list(directory: File): DurableRead<List<File>> = try {

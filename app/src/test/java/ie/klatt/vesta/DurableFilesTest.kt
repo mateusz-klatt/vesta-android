@@ -24,7 +24,10 @@ class DurableFilesTest {
         val file = File(folder.root, "file").apply { writeText("synthetic") }
         val inside = File(file, "inside")
         assertEquals(DurableRead.Unavailable, DurableFiles.read(inside, 8))
+        // The JDK alone does not tell these two from an absent file in every version.
         assertEquals(DurableRead.Unavailable, DurableFiles.exists(inside))
+        assertEquals(DurableRead.Unavailable, DurableFiles.exists(File(inside, "deeper")))
+        assertEquals(DurableRead.Missing, DurableFiles.exists(File(absent, "deeper")))
         assertEquals(DurableRead.Unavailable, DurableFiles.list(file))
         assertThrows(IOException::class.java) { DurableFiles.write(File(inside, "deeper"), ByteArray(1)) }
         assertEquals("synthetic", file.readText())
