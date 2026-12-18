@@ -357,18 +357,33 @@ internal open class HestiaDeviceCredentialStore(
         if (guardsTransport) HestiaDeviceTransportAdmission.remember(this, credential)
         return when (current.gate) {
             QueueGate.Open -> {
-                if (!credential.expired) admit(current.snapshot, credential, checkNotNull(current.install.generation))
+                if (credential.expired) {
+                    // It isn't in use, but it was read: a mark that failed half way must not leave it unreadable.
+                    maskGivenUp(current.snapshot, key(credential))
+                } else {
+                    admit(current.snapshot, credential, checkNotNull(current.install.generation))
+                }
                 current.install.read
             }
             QueueGate.Retired -> {
-                coordinator.invalidate(key(credential))
+                maskGivenUp(current.snapshot, key(credential))
                 HestiaDeviceCredentialRead.Missing
             }
             QueueGate.Unknown -> {
-                maskUnreadable(current.snapshot, key(credential))
+                if (credential.revoking) {
+                    maskGivenUp(current.snapshot, key(credential))
+                } else {
+                    maskUnreadable(current.snapshot, key(credential))
+                }
                 HestiaDeviceCredentialRead.Unavailable
             }
         }
+    }
+
+    /** [key] is what is installed, so it also settles an unreadable state whose bearer was not known. */
+    private fun maskGivenUp(snapshot: HestiaDeviceRevocationCoordinator.Admission, key: String) {
+        val masked = HestiaDeviceRevocationCoordinator.Admission(snapshot.revision + 1)
+        if (!coordinator.admission.compareAndSet(snapshot, masked)) coordinator.invalidate(key)
     }
 
     private fun maskUnreadable(snapshot: HestiaDeviceRevocationCoordinator.Admission, key: String) {
@@ -386,9 +401,11 @@ internal open class HestiaDeviceCredentialStore(
     )
 
     /** For the main thread: whether [credential] was installed and not retired when the disk was last read. */
-    fun cachedAdmission(credential: HestiaDeviceCredential): Boolean = coordinator.admission.get().let {
-        it.key == key(credential) && (credential.installGeneration == null || it.generation == credential.installGeneration)
-    }
+    fun cachedAdmission(
+        credential: HestiaDeviceCredential,
+        admission: HestiaDeviceRevocationCoordinator.Admission = coordinator.admission.get(),
+    ): Boolean = admission.key == key(credential) &&
+        (credential.installGeneration == null || admission.generation == credential.installGeneration)
 
     /** For the main thread: whether the last check on disk could not tell what is installed. */
     fun installUnreadable(): Boolean = coordinator.admission.get().unreadable
@@ -429,7 +446,9 @@ internal open class HestiaDeviceCredentialStore(
     /** Only a queue proven to hold nothing for this bearer leaves it in use. */
     private fun gate(credential: HestiaDeviceCredential): QueueGate {
         val key = key(credential)
-        if (credential.revoking) return if (merge(key, installedSource(credential))) QueueGate.Retired else QueueGate.Unknown
+        if (credential.revoking) {
+            return if (recover { merge(key, installedSource(credential)) }) QueueGate.Retired else QueueGate.Unknown
+        }
         if (coordinator.handoffs.values.any { key(it.credential) == key }) return QueueGate.Retired
         val names = recover(null) { list(pendingRevocations) }?.map(File::getName) ?: return QueueGate.Unknown
         return when {
@@ -529,14 +548,22 @@ internal open class HestiaDeviceCredentialStore(
     }
 
     private fun publishInstall(credential: HestiaDeviceCredential): String {
-        val snapshot = coordinator.invalidate()
+        // Until this is done, and if it fails, either token may be installed and only a read can tell. That is not the
+        // same as having given the old one up.
+        val snapshot = coordinator.invalidate(unreadable = true)
         coordinator.syncedInstall = null
         val generation = UUID.randomUUID().toString()
         writeRecord(credential, record(generation))
         disk.write(activeRef, generation.encodeToByteArray())
         sweepInstalls(generation)
         if (guardsTransport) HestiaDeviceTransportAdmission.remember(this, credential)
-        if (!credential.expired && !credential.revoking) admit(snapshot, credential, generation)
+        if (credential.expired || credential.revoking) {
+            coordinator.admission.compareAndSet(
+                snapshot, HestiaDeviceRevocationCoordinator.Admission(snapshot.revision + 1),
+            )
+        } else {
+            admit(snapshot, credential, generation)
+        }
         return generation
     }
 
