@@ -40,5 +40,6 @@
     <string name="hestia_submission_no_matches">No matching transaction yet. You can save the receipt without one.</string>
     <string name="hestia_submission_linked">Linked to transaction</string>
     <string name="hestia_submission_awaiting_link">Waiting for the bank transaction</string>
+    <string name="hestia_submission_link_suspected">The server may have refused the bank transaction, for example because the date was edited. Check the date, or choose “Don’t link” and save again.</string>
     <string name="hestia_submission_link_rejected">Pick a different transaction or save the receipt without one.</string>
 </resources>

@@ -34,7 +34,9 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.After
 import org.junit.Rule
@@ -858,6 +860,39 @@ class HestiaReceiptSubmissionStoreTest {
             assertEquals(JsonNull, bodies[1]["link"])
             assertEquals(bodies[0]["expected_version"], bodies[1]["expected_version"])
         }
+    }
+
+    @Test
+    fun aDateTooFarFromTheLinkedTransactionNamesTheLinkAndKeepsTheMatch() = runTest {
+        val refusal = HestiaResponse(400, """{"ok":false,"error":"budget_receipt_invalid_request"}""")
+        var refuse = true
+        val fixture = ReceiptSubmissionFixture(
+            this, MatchGrants, payment = "card", candidates = fixtureCandidates(fixtureCandidate(1)),
+            draftExtras = KnownSource,
+        ) { action -> refusal.takeIf { action == "confirm" && refuse } }
+        val store = fixture.store
+        store.readText().join()
+        val match = (store.ui.value.page as HestiaReceiptSubmissionPage.Review).candidate
+        assertNotNull(match)
+        store.editFields { copy(date = LocalDate.of(2026, 12, 20)) }
+        store.save().join()
+        val review = store.ui.value.page as HestiaReceiptSubmissionPage.Review
+        assertEquals(R.string.hestia_submission_link_suspected, store.ui.value.issue)
+        assertSame(match, review.candidate)
+        assertEquals(LocalDate.of(2026, 12, 20), review.fields.date)
+
+        // Without the link, the same answer has another reason.
+        store.selectCandidate(null)
+        assertNull(store.ui.value.issue)
+        store.save().join()
+        assertEquals(R.string.hestia_submission_rejected, store.ui.value.issue)
+
+        refuse = false
+        store.save().join()
+        assertEquals(HestiaReceiptSubmissionPage.Saved(linked = false), store.ui.value.page)
+        val links = fixture.requests.drop(1).map { Json.parseToJsonElement(it.body!!).jsonObject["link"] }
+        assertEquals(JsonPrimitive(fixtureRef(1)), links[0]!!.jsonObject["entry_reference"])
+        assertEquals(listOf(JsonNull, JsonNull), links.drop(1))
     }
 
     @Test

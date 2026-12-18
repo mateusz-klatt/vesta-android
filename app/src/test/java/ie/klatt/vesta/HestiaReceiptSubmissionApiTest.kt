@@ -371,6 +371,7 @@ class HestiaReceiptSubmissionApiTest {
     fun onlyCodedRefusalsOfASentLinkAreReadAsLinkRejections() = runTest {
         val taken = """{"ok":false,"error":"budget_receipt_tx_already_linked"}"""
         val stale = """{"ok":false,"error":"budget_receipt_stale_source"}"""
+        val invalid = """{"ok":false,"error":"budget_receipt_invalid_request"}"""
         val outcomes = listOf(
             LinkOutcome(true, 409, taken, HestiaReceiptWriteCode.LinkTaken),
             LinkOutcome(true, 409, stale, HestiaReceiptWriteCode.LinkStale),
@@ -383,6 +384,10 @@ class HestiaReceiptSubmissionApiTest {
             LinkOutcome(true, 409, "ł".repeat(2_100), null),
             LinkOutcome(true, 409, " ".repeat(4_097), null),
             LinkOutcome(true, 400, taken, null),
+            LinkOutcome(true, 400, invalid, HestiaReceiptWriteCode.InvalidRequest),
+            LinkOutcome(false, 400, invalid, null),
+            LinkOutcome(true, 409, invalid, null),
+            LinkOutcome(true, 400, """{"ok":false,"error":"budget_receipt_total_mismatch"}""", null),
         )
         for (outcome in outcomes) {
             val flow = api(authorization(Add, Match), credential(Add, Match)) { request ->
@@ -397,7 +402,9 @@ class HestiaReceiptSubmissionApiTest {
             val failure = runCatching { flow.confirm(draft, review(HestiaReceiptPayment.Card), link) }
                 .exceptionOrNull() as HestiaReceiptWriteFailure
             assertEquals(outcome.toString(), outcome.code, failure.code)
-            assertEquals(outcome.code != null, failure.linkRejected)
+            val suspected = outcome.code == HestiaReceiptWriteCode.InvalidRequest
+            assertEquals(suspected, failure.linkSuspected)
+            assertEquals(outcome.code != null && !suspected, failure.linkRejected)
             assertFalse(failure.draftMissing)
         }
     }

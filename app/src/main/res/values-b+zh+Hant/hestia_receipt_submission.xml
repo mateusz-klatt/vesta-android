@@ -40,5 +40,6 @@
     <string name="hestia_submission_no_matches">暫時沒有相符的交易。你可以不關聯交易而儲存收據。</string>
     <string name="hestia_submission_linked">已關聯交易</string>
     <string name="hestia_submission_awaiting_link">正在等待銀行交易</string>
+    <string name="hestia_submission_link_suspected">伺服器可能拒絕了這筆銀行交易，例如因為日期經過修改。請檢查日期，或選擇「不要連結」後重新儲存。</string>
     <string name="hestia_submission_link_rejected">選擇其他交易，或不關聯交易而儲存收據。</string>
 </resources>

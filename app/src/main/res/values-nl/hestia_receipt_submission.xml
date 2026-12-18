@@ -40,5 +40,6 @@
     <string name="hestia_submission_no_matches">Nog geen overeenkomende transactie. Je kunt de bon zonder transactie bewaren.</string>
     <string name="hestia_submission_linked">Gekoppeld aan transactie</string>
     <string name="hestia_submission_awaiting_link">Wacht op de banktransactie</string>
+    <string name="hestia_submission_link_suspected">De server heeft de banktransactie mogelijk geweigerd, bijvoorbeeld omdat de datum is bewerkt. Controleer de datum, of kies ‘Niet koppelen’ en bewaar opnieuw.</string>
     <string name="hestia_submission_link_rejected">Kies een andere transactie of bewaar de bon zonder transactie.</string>
 </resources>
