@@ -384,10 +384,8 @@ internal class AlarmPushCoordinator(
                 if (session?.origin == target.origin) store.registeredFingerprint = fingerprint
                 mutableUi.value = mutableUi.value.copy(notice = null)
             }
-            AlarmPushResult.Unavailable -> {
-                if (store.registeredFingerprint == null) stop(null)
-                mutableUi.value = mutableUi.value.copy(notice = AlarmPushNotice.Unavailable)
-            }
+            // Maybe only for now, and an earlier POST whose reply was lost may count: the next foreground posts again.
+            AlarmPushResult.Unavailable -> mutableUi.value = mutableUi.value.copy(notice = AlarmPushNotice.Unavailable)
             AlarmPushResult.Rejected -> mutableUi.value = mutableUi.value.copy(notice = AlarmPushNotice.Failed)
             // The session ended; the next sign-in posts again.
             AlarmPushResult.SignedOut -> Unit

@@ -518,6 +518,19 @@ class AlarmPushCoordinatorTest {
         fixture.push.refresh()
         runCurrent()
         assertEquals(AlarmPushNotice.Unavailable, fixture.ui.notice)
-        assertFalse(fixture.store.enabled)
+        // The first POST may have counted although its reply was lost, and a 404 may be a proxy's during a deploy.
+        assertTrue(fixture.store.enabled)
+        assertTrue(fixture.ui.enabled)
+        assertFalse(fixture.store.invalidationPending)
+        assertEquals(0, fixture.messaging.deletes)
+
+        fixture.registrar.calls.clear()
+        fixture.registrar.result = AlarmPushResult.Done
+        fixture.push.refresh()
+        runCurrent()
+        assertEquals(1, fixture.registrar.calls.size)
+        assertTrue(fixture.registrar.calls.single().startsWith("POST"))
+        assertNull(fixture.ui.notice)
+        assertNotNull(fixture.store.registeredFingerprint)
     }
 }
