@@ -2155,6 +2155,29 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
+    fun accessResolvedWhileTheRecordWasUnreadableAppliesOnceItCanBeRead() = runTest {
+        // The account lost its presence grant meanwhile: the home must go.
+        val lost = RefusingStore(enrolledStore(AlarmPlace.Away)).apply { readable = false }
+        val refused = harness(lost)
+        refused.coordinator.onAccess(false, null, paired = false, grantKnown = true, account = account)
+        assertEquals(home, lost.read().home)
+        lost.readable = true
+        refused.coordinator.onForeground()
+        assertEquals(AlarmEnrollment(), lost.read())
+        assertNull(refused.geofence.installed)
+
+        // Still granted: the token that this check brought reports, with none to find on disk.
+        val kept = RefusingStore(enrolledStore()).apply { readable = false }
+        val granted = harness(kept)
+        granted.coordinator.onAccess(true, credential, paired = true, grantKnown = true, account = account)
+        kept.readable = true
+        granted.coordinator.onPlace(AlarmPlace.Home)
+        assertTrue(granted.coordinator.refreshFromWorker())
+        assertEquals(listOf("""{"state":"home"}"""), granted.bodies())
+        assertEquals(credential.token, granted.requests.single().bearerToken)
+    }
+
+    @Test
     fun anOptOutOverAnUnreadableRecordStopsAtOnceAndIsFinishedByTheNextProcess() = runTest {
         val store = RefusingStore(enrolledStore(AlarmPlace.Away)).apply { readable = false; refuse = true }
         val files = GateFiles()
@@ -2352,6 +2375,32 @@ class HestiaAlarmPresenceTest {
         assertEquals(AlarmEnrollment(enrollUnsettled = true), damaged.read())
         assertTrue(damaged.update { it.copy(reporting = true) })
         assertEquals(AlarmEnrollment(reporting = true, enrollUnsettled = true), vault().read())
+    }
+
+    @Test
+    fun onlyAUsableKeyProvesARecordDamaged() {
+        val secret = javax.crypto.spec.SecretKeySpec(ByteArray(32) { 5 }, "AES")
+        var locked = false
+        val cipher = KeystoreAlarmHomeCipher { if (locked) throw java.security.KeyStoreException("Synthetic lock") else secret }
+        val sealed = cipher.encrypt("not an enrollment".encodeToByteArray())
+        val changed = sealed.copyOf().also { it[it.size - 1] = (it.last() + 1).toByte() }
+        for (damaged in listOf(ByteArray(0), sealed.copyOf(20), changed)) {
+            assertEquals(DurableRead.Corrupt, cipher.open(damaged))
+            locked = true
+            assertEquals(DurableRead.Unavailable, cipher.open(damaged))
+            locked = false
+        }
+
+        // Sealed properly, yet not a record this version can read: it is damaged as well, and replaceable.
+        val file = File(folder.root, "undecodable").apply { writeBytes(sealed) }
+        val disk = FaultyDisk()
+        val vault = AlarmHomeVault(file, File(folder.root, "undecodable.tmp"), cipher, disk)
+        assertEquals(AlarmEnrollment(enrollUnsettled = true), vault.read())
+        // With storage failing altogether the old bytes stay, and so does what they mean.
+        disk.refuse(DiskStep.Write, DiskStep.Remove) { true }
+        assertFalse(vault.update { AlarmEnrollment(reporting = true) })
+        assertTrue(sealed.contentEquals(file.readBytes()))
+        assertEquals(AlarmEnrollment(enrollUnsettled = true), vault.read())
     }
 
     /** The files of a real clear gate, which one process after another opens. */

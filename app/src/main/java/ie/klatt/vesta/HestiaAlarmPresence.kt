@@ -379,9 +379,10 @@ internal class AlarmPresenceCoordinator(
      * @return whether the record can be used.
      */
     private fun settled(): Boolean {
-        if (!masked) return true
-        if (owedClear() != null) stopMonitoring()
-        if (!finishClear()) return false
+        if (masked) {
+            if (owedClear() != null) stopMonitoring()
+            if (!finishClear()) return false
+        }
         heldAccess?.let { resolve ->
             heldAccess = null
             resolve()
