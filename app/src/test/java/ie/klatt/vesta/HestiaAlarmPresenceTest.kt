@@ -2420,31 +2420,44 @@ class HestiaAlarmPresenceTest {
 
     @Test
     fun aReadThatFailsOnceInANewProcessChangesNothingItFound() = runTest {
-        val wakes = listOf<suspend (AlarmPresenceCoordinator) -> Unit>(
+        // Each returns whether it says that its job is done.
+        val wakes = listOf("worker", "recovery", "foreground", "access").zip(listOf<suspend (AlarmPresenceCoordinator) -> Boolean>(
             { it.refreshFromWorker() },
             { it.recoverGeofence(replace = false) },
-            { it.onForeground() },
-            { it.onAccess(true, credential, paired = true, grantKnown = true, account = account) },
-        )
-        for ((index, wake) in wakes.withIndex()) for (read in 1..60) {
-            val case = "wake $index, read $read"
+            {
+                it.onForeground()
+                false
+            },
+            {
+                it.onAccess(true, credential, paired = true, grantKnown = true, account = account)
+                false
+            },
+        ))
+        val failures = mutableListOf<String>()
+        for ((name, wake) in wakes) for (read in 1..60) {
+            fun check(what: String, holds: Boolean) {
+                if (!holds) failures += "$name, read $read: $what"
+            }
             val store = RefusingStore(enrolledStore(AlarmPlace.Away))
             val cold = harness(store, headless = { credential })
             var withdrawals = 0
             cold.coordinator.withdrawPresence = { withdrawals++; true }
             store.failRead = read
-            wake(cold.coordinator)
+            val done = wake(cold.coordinator)
             advanceUntilIdle()
+            check("done without a fence", !done || cold.geofence.installed == home)
+            check("sent at once", cold.requests.isEmpty())
             cold.coordinator.refreshFromWorker()
             store.failRead = 0
             cold.coordinator.onForeground()
-            assertTrue(case, cold.coordinator.refreshFromWorker())
+            check("worker not done", cold.coordinator.refreshFromWorker())
             advanceUntilIdle()
-            assertTrue(case, cold.requests.isEmpty())
-            assertNull(case, store.read().lastPlace)
-            assertTrue(case, store.read().reporting)
-            assertEquals(case, home, cold.geofence.installed)
-            assertEquals(case, 0, withdrawals + cold.scheduler.cancelled)
+            check("sent", cold.requests.isEmpty())
+            check("old place kept", store.read().lastPlace == null)
+            check("opted out", store.read().reporting)
+            check("no fence", cold.geofence.installed == home)
+            check("withdrawn", withdrawals == 0)
+            check("work cancelled", cold.scheduler.cancelled == 0)
         }
 
         // Nor does another account take over the home.
@@ -2455,7 +2468,73 @@ class HestiaAlarmPresenceTest {
             switched.coordinator.onAccess(true, null, paired = false, account = alarmAccountKey(origin, "synthetic-other"))
             store.failRead = 0
             switched.coordinator.onForeground()
-            assertNull("read $read", store.read().home)
+            if (store.read().home != null) failures += "another account, read $read: home kept"
+        }
+        assertEquals(emptyList<String>(), failures)
+    }
+
+    @Test
+    fun aNewProcessSendsNoPlaceBeforeItErasedTheStoredOneOrObservedAnother() = runTest {
+        val failures = mutableListOf<String>()
+        for (old in AlarmPlace.entries) for (worker in listOf(true, false)) for (read in 1..20) {
+            val case = "$old, worker $worker, read $read"
+            val store = RefusingStore(enrolledStore(old))
+            var failing = true
+            // The token is in hand, and one of the reads after it fails: those of the reconcile that erases the place.
+            val cold = harness(store, headless = { credential.also { if (failing) store.failRead = read } })
+            if (worker) cold.coordinator.refreshFromWorker() else cold.coordinator.onForeground()
+            advanceUntilIdle()
+            if (cold.requests.isNotEmpty()) failures += "$case: sent ${cold.bodies()}"
+
+            failing = false
+            store.failRead = 0
+            cold.coordinator.refreshFromWorker()
+            if (cold.requests.isNotEmpty()) failures += "$case: sent later ${cold.bodies()}"
+            // The same place counts once this process observes it.
+            cold.coordinator.onTransition(old, listOf(checkNotNull(store.read().homeId)))
+            cold.coordinator.refreshFromWorker()
+            if (cold.bodies() != listOf("""{"state":"${old.wire}"}""")) failures += "$case: then sent ${cold.bodies()}"
+        }
+        assertEquals(emptyList<String>(), failures)
+    }
+
+    @Test
+    fun accessDuringAnOwedClearFindsNothingEnrolledAndDropsWhatWasHeld() = runTest {
+        val other = alarmAccountKey(origin, "synthetic-other")
+        for (resolved in listOf(false, true)) for (finishes in listOf(false, true)) {
+            val case = "resolved $resolved, finishes $finishes"
+            val store = RefusingStore(enrolledStore(AlarmPlace.Away)).apply { refuse = true }
+            val files = GateFiles()
+            assertTrue(harness(store, gate = files.gate()).coordinator.clearEnrollment())
+
+            // The next process cannot read the note at first, so it holds an answer that allows everything.
+            files.disk.refuse(DiskStep.Read, DiskStep.Exists) { it in files.markers }
+            val next = harness(store, gate = files.gate())
+            next.coordinator.onAccess(true, credential, paired = true, account = if (resolved) other else account)
+            assertFalse(case, next.coordinator.ui.value.visible)
+
+            files.disk.heal()
+            store.refuse = !finishes
+            if (resolved) {
+                next.coordinator.onAccess(false, null, paired = false, account = account)
+            } else {
+                next.coordinator.onAccessUnresolved(account)
+            }
+            assertFalse(case, next.coordinator.ui.value.visible)
+            assertFalse(case, next.coordinator.reportingIntent)
+            assertEquals(case, finishes, store.read().home == null)
+
+            store.refuse = false
+            next.coordinator.onForeground()
+            next.coordinator.onTransition(AlarmPlace.Home, listOf("synthetic-home"))
+            assertTrue(case, next.coordinator.refreshFromWorker())
+            advanceUntilIdle()
+            assertFalse(case, next.coordinator.ui.value.visible)
+            assertNull(case, store.read().home)
+            assertFalse(case, store.read().reporting)
+            assertFalse(case, files.gate().pending)
+            assertNull(case, next.geofence.installed)
+            assertTrue(case, next.requests.isEmpty())
         }
     }
 

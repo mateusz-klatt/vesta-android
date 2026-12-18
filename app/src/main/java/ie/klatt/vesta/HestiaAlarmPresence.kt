@@ -838,7 +838,8 @@ internal class AlarmPresenceCoordinator(
         if (credential != null) reconcile()
         if (owesDelivery()) redelivered = scheduler.deliverSoonStored()
         return when (val left = readRecord()) {
-            is RecordState.Readable -> readable && left.enrollment.homeId.let { it == null || it != invalidatedFence }
+            is RecordState.Readable ->
+                readable && !reconcileOwed && left.enrollment.homeId.let { it == null || it != invalidatedFence }
             RecordState.Unreadable -> false
             is RecordState.ClearOwed -> readable
         }
@@ -942,7 +943,7 @@ internal class AlarmPresenceCoordinator(
         if (settle() is RecordState.ClearOwed) return true
         val done = refreshNow()
         // A record that could not be read may still hold a place.
-        return done && readRecord() != RecordState.Unreadable
+        return done && !reconcileOwed && readRecord() != RecordState.Unreadable
     }
 
     private suspend fun refreshNow(): Boolean {
@@ -988,8 +989,12 @@ internal class AlarmPresenceCoordinator(
         } ?: return true
         // The app may have resolved access, or the person may have opted out, while the token was read.
         // A token for another account on this phone never reports for this one's home.
-        val owner = currentEnrollment().account
-        if (accessKnown || !currentEnrollment().reporting || owner == null || stored.account != owner) return true
+        val current = when (val record = readRecord()) {
+            is RecordState.Readable -> record.enrollment
+            RecordState.Unreadable -> return false
+            is RecordState.ClearOwed -> return true
+        }
+        if (accessKnown || !current.reporting || current.account == null || stored.account != current.account) return true
         if (stored == expiredCredential) return true
         noteToken(stored)
         if (stored == refusedCredential) return true
@@ -1328,9 +1333,7 @@ internal class AlarmPresenceCoordinator(
         // This process cannot show that the fence stayed registered, or that location access did not lapse, since
         // the place was stored. Its registration observes the place again. If the place cannot be erased, the fence
         // is invalidated, which in memory at least keeps it from being sent.
-        if (installedHomeId == null && unseen.homeId != null && observedFence != unseen.homeId &&
-            unseen.lastPlace != null && monitoring(unseen)
-        ) {
+        if (unseen.homeId != null && !placeIsOurs(unseen) && monitoring(unseen)) {
             val homeId = unseen.homeId
             val erased = updateEnrollment {
                 if (it.homeId == homeId) it.copy(lastPlace = null, undelivered = false) else it
@@ -1425,7 +1428,18 @@ internal class AlarmPresenceCoordinator(
         AlarmPermissionPhase.AwaitingBackground,
     )
 
-    private fun canSend(): Boolean = monitoring() && credential != null
+    /**
+     * This process recorded the place, or watches the fence since it erased an earlier one. Any other place is from an
+     * earlier process, which may have missed a crossing.
+     */
+    private fun placeIsOurs(enrollment: AlarmEnrollment): Boolean = enrollment.lastPlace == null ||
+        enrollment.homeId == installedHomeId || enrollment.homeId == observedFence
+
+    /** Asked before every report, also right before its request, so no other check has to know whose place it is. */
+    private fun canSend(): Boolean {
+        val enrollment = currentEnrollment()
+        return monitoring(enrollment) && credential != null && placeIsOurs(enrollment)
+    }
 
     private fun visible(): Boolean = allowed && !serverAbsent
 
