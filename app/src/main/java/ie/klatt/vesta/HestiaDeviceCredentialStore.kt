@@ -252,7 +252,7 @@ internal open class HestiaDeviceCredentialStore(
         storageOperation(HestiaDeviceCredentialAvailability.Unavailable) {
             val current = checkedInstall()
             when {
-                !current.replaceable -> if (current.gate == QueueGate.Open && current.credential != null) {
+                !replaceable(current) -> if (current.gate == QueueGate.Open && current.credential != null) {
                     HestiaDeviceCredentialAvailability.Present
                 } else {
                     HestiaDeviceCredentialAvailability.Unavailable
@@ -264,9 +264,26 @@ internal open class HestiaDeviceCredentialStore(
         }
 
     /** Nothing is installed, or only a token that expired or whose revoke is on disk. */
-    private val CheckedInstall.replaceable: Boolean
-        get() = install.read == HestiaDeviceCredentialRead.Missing ||
-            credential != null && (gate == QueueGate.Retired || gate == QueueGate.Open && credential?.expired == true)
+    private fun replaceable(current: CheckedInstall): Boolean {
+        if (current.install.read == HestiaDeviceCredentialRead.Missing) return true
+        val credential = current.credential ?: return false
+        return when (current.gate) {
+            QueueGate.Open -> credential.expired
+            QueueGate.Retired -> storeRevoke(credential)
+            QueueGate.Unknown -> false
+        }
+    }
+
+    /**
+     * A token given up may be retired only in memory, and then its installed record is the one copy on disk: it stays
+     * until the queue entry has been written and read back.
+     */
+    private fun storeRevoke(credential: HestiaDeviceCredential): Boolean {
+        val key = key(credential)
+        // An entry whose request is on the wire is on disk already, and must not change.
+        val written = leased(key) || recover { merge(key, installedSource(credential)) }
+        return written && readQueue(key) is DurableRead.Ok
+    }
 
     suspend fun saveIfEmpty(credential: HestiaDeviceCredential): HestiaDeviceCredentialSave =
         storageOperation(HestiaDeviceCredentialSave.Unavailable) {
@@ -274,7 +291,7 @@ internal open class HestiaDeviceCredentialStore(
             val found = current.credential
             when {
                 gate(credential) != QueueGate.Open -> HestiaDeviceCredentialSave.Unavailable
-                current.replaceable -> {
+                replaceable(current) -> {
                     if (found?.expired == true) writeExpiredSlot(found)
                     publishInstall(credential)
                     HestiaDeviceCredentialSave.Saved

@@ -287,6 +287,35 @@ class HestiaDeviceRevocationTest {
     }
 
     @Test
+    fun anInstallIsReplacedOnlyOnceItsRevokeIsOnDisk() = runTest {
+        for (step in listOf(DiskStep.Write, DiskStep.Read)) {
+            val phone = Phone()
+            phone.reply = { Revoked }
+            val handoff = HestiaRevocationHandoff(phone.install("first"))
+            phone.disk.refuse(DiskStep.Write) { it.extension == "revoke" }
+            assertFalse(phone.store.handoff(handoff))
+            phone.disk.refuse(step) { it.extension == "revoke" }
+            assertEquals(HestiaDeviceCredentialAvailability.Unavailable, phone.store.availability())
+            assertEquals(HestiaDeviceCredentialSave.Unavailable, phone.store.saveIfEmpty(credential("second")))
+
+            // The process dies: the record is still the one copy of that bearer.
+            phone.disk.heal()
+            phone.restart()
+            assertEquals("first", phone.installedToken())
+
+            // A token that this process gave up makes room as soon as its entry can be stored.
+            phone.disk.refuse(DiskStep.Write) { it.extension == "revoke" }
+            assertFalse(phone.store.handoff(HestiaRevocationHandoff(credential("first"))))
+            phone.disk.heal()
+            assertEquals(HestiaDeviceCredentialSave.Saved, phone.store.saveIfEmpty(credential("second")))
+            phone.restart()
+            assertEquals("second", phone.installedToken())
+            assertTrue(phone.drain().settled)
+            assertEquals(listOf("first"), phone.sent)
+        }
+    }
+
+    @Test
     fun aHandoffWhoseWriteWasUnconfirmedIsNotQueuedAgainAfterTheWorkerFinished() = runTest {
         val phone = Phone()
         phone.reply = { Revoked }

@@ -900,6 +900,25 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
+    fun pairingWaitsForTheRevokeThatSignOutCouldNotStore() = runTest {
+        val fixture = Fixture(backgroundScope)
+        val old = credential(Session, token = "device-old", permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))
+        assertTrue(fixture.store.save(old))
+        fixture.disk.refuse(DiskStep.Write) { it.extension == "revoke" }
+        fixture.controller.beginSignOut()
+        assertFalse(fixture.controller.queueSignOutRevocation())
+
+        fixture.controller.bind(Session)
+        fixture.await { it.canPair }
+        fixture.controller.pair()
+        fixture.await { it.problem == HestiaDevicePairingProblem.Storage }
+        assertTrue(fixture.posts.none { it.path == ExchangePath })
+        // The next process would find the old token and nothing of its revoke: no other copy of it may go.
+        val next = fixture.restartStore().readInstalled() as HestiaDeviceCredentialRead.Found
+        assertEquals(old.token, next.credential.token)
+    }
+
+    @Test
     fun offlineSignOutPersistsTheRevokeForAWorkerInANewProcess() = runTest {
         var offline = true
         val fixture = Fixture(backgroundScope, revoke = {
