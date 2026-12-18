@@ -909,13 +909,24 @@ class HestiaDevicePairingControllerTest {
         assertFalse(fixture.controller.queueSignOutRevocation())
 
         fixture.controller.bind(Session)
-        fixture.await { it.canPair }
+        // The person is told at once, rather than offered a pairing that cannot go through.
+        val blocked = fixture.await { it.problem == HestiaDevicePairingProblem.Storage }
+        assertFalse(blocked.canPair)
+        assertFalse(checkNotNull(blocked.ui).isBusy)
         fixture.controller.pair()
-        fixture.await { it.problem == HestiaDevicePairingProblem.Storage }
         assertTrue(fixture.posts.none { it.path == ExchangePath })
         // The next process would find the old token and nothing of its revoke: no other copy of it may go.
         val next = fixture.restartStore().readInstalled() as HestiaDeviceCredentialRead.Found
         assertEquals(old.token, next.credential.token)
+
+        // Once storage works again, the next check queues the revoke and offers the pairing.
+        fixture.disk.heal()
+        fixture.controller.refresh()
+        fixture.await { it.canPair }
+        assertEquals(listOf(old.token), fixture.restartStore().readRevocations().credentials.map { it.token })
+        fixture.controller.pair()
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired && it.ui?.isBusy == false }
+        assertFalse(fixture.saved().token == old.token)
     }
 
     @Test
