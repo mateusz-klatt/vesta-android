@@ -114,6 +114,7 @@ internal class HestiaDevicePairingController(
     private var binding: Binding? = null
     private var syncOpenBudget: () -> Unit = {}
     private var probe: Job? = null
+    private var verifying = false
     private var generation = 0L
     private val mutations = mutableMapOf<CredentialScope, CompletableDeferred<Unit>>()
 
@@ -212,6 +213,35 @@ internal class HestiaDevicePairingController(
         val answered = probe?.isActive == true && current.probedRefusals == current.alarmRefusals
         if (!answered) current.alarmRecheckQueued = true
         runQueuedAlarmRecheck(current)
+    }
+
+    /**
+     * Reads the alarm permissions again while the alarm is open. Only a resolved answer is applied, and only to the
+     * alarm: a failed or unclear check leaves the screen and push as they are. A full check that runs, or starts
+     * meanwhile, decides instead, and so does the one that follows a refusal.
+     */
+    override suspend fun verifyAlarm() {
+        val current = binding ?: return
+        if (verifying || current.authorization == null || current.alarmRefused || probe?.isActive == true) return
+        val revision = current.generation
+        val refusals = current.alarmRefusals
+        verifying = true
+        val answer = try {
+            api.probe(current.session) { binding === current }
+        } catch (_: HestiaFailure) {
+            null
+        } catch (_: HestiaDeviceRequestFailure) {
+            null
+        } finally {
+            verifying = false
+        }
+        if (answer?.alarmResolved != true || binding !== current || current.generation != revision ||
+            current.alarmRefusals != refusals
+        ) {
+            return
+        }
+        current.alarmAuthorization = answer
+        mutableState.value = mutableState.value.withAlarm(answer)
     }
 
     private fun runQueuedAlarmRecheck(current: Binding) {
@@ -531,6 +561,7 @@ internal class HestiaDevicePairingController(
             // A credential cleared or replaced while this read was in flight must not be republished.
             if (binding !== current || current.generation != revision || current.ownedCredential !== heldCredential) return@launch
             current.authorization = authorization
+            current.alarmAuthorization = null
             current.confirmedRefusals = refusals
             current.needsSignIn = false
             current.grantsStale = false
@@ -884,21 +915,16 @@ internal class HestiaDevicePairingController(
     private fun publish(current: Binding) {
         if (binding !== current) return
         val authorization = current.authorization ?: return
+        val alarm = current.alarmAuthorization ?: authorization
         // An expired token no longer holds a usable slot: the user pairs again, which replaces it.
         val paired = current.ownedCredential?.expired == false
         if (!paired && !authorization.canPairDevice) {
             // Nothing to pair, but the alarm uses the session, and Settings shows the presence toggle by its grant.
             mutableState.value = HestiaDevicePairingState(
+                requiresUpdate = !authorization.offersExchange,
                 canReportPresence = authorization.canReportPresence,
                 presenceKnown = authorization.presenceResolved,
-                canViewAlarm = authorization.canViewAlarm,
-                canControlAlarm = authorization.canControlAlarm,
-                canManageUsers = authorization.canManageUsers,
-                supportsAlarm0103 = authorization.supportsAlarm0103,
-                canReadEvents = authorization.canReadEvents,
-                alarmKnown = authorization.alarmResolved,
-                alarmViewLost = authorization.alarmViewLost,
-            )
+            ).withAlarm(alarm)
             return
         }
         val status = if (paired) HestiaDevicePairingStatus.Paired else HestiaDevicePairingStatus.NotPaired
@@ -940,15 +966,18 @@ internal class HestiaDevicePairingController(
             budgetNeedsUnpair = needsPairing && paired,
             canReportPresence = authorization.canReportPresence,
             presenceKnown = authorization.presenceResolved,
-            canViewAlarm = authorization.canViewAlarm,
-            canControlAlarm = authorization.canControlAlarm,
-            canManageUsers = authorization.canManageUsers,
-            supportsAlarm0103 = authorization.supportsAlarm0103,
-            canReadEvents = authorization.canReadEvents,
-            alarmKnown = authorization.alarmResolved,
-            alarmViewLost = authorization.alarmViewLost,
-        )
+        ).withAlarm(alarm)
     }
+
+    private fun HestiaDevicePairingState.withAlarm(authorization: HestiaDeviceAuthorization) = copy(
+        canViewAlarm = authorization.canViewAlarm,
+        canControlAlarm = authorization.canControlAlarm,
+        canManageUsers = authorization.canManageUsers,
+        supportsAlarm0103 = authorization.supportsAlarm0103,
+        canReadEvents = authorization.canReadEvents,
+        alarmKnown = authorization.alarmResolved,
+        alarmViewLost = authorization.alarmViewLost,
+    )
 
     private fun Binding.pairedAccess(): HestiaPairedDeviceAccess? {
         if (key in mutations || needsSignIn || attempt != HestiaPairingAttemptRead.Missing) return null
@@ -969,6 +998,8 @@ internal class HestiaDevicePairingController(
         val sessionId = generation
         val key = CredentialScope(session.origin, session.user)
         var authorization: HestiaDeviceAuthorization? = null
+        /** A later answer of [verifyAlarm], which decides only the alarm; null when [authorization] is the newest. */
+        var alarmAuthorization: HestiaDeviceAuthorization? = null
         var ownedCredential: HestiaDeviceCredential? = null
         /** The last read found no credential, rather than a vault it could not read. */
         var credentialMissing = false

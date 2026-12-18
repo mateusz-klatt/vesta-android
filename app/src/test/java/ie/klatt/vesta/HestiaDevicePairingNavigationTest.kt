@@ -179,7 +179,7 @@ class HestiaDevicePairingNavigationTest {
         compose.onNodeWithText("Cancel").performClick()
         awaitText("Not paired")
         compose.runOnIdle {
-            assertFalse(requests.any { it.path == Exchange || it.path == "/api/me/capabilities" })
+            assertFalse(requests.any { it.path == Exchange })
         }
     }
 

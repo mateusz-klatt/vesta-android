@@ -31,6 +31,7 @@ class HestiaAlarmStoreTest {
         val sent = mutableListOf<HestiaRequest>()
         var access: HestiaAlarmAccess? = HestiaAlarmAccess(session, canControl, canManageUsers)
         var denied = 0
+        var verified = 0
         var retryAlarm = false
         val expired = mutableListOf<HestiaSession>()
         val held = mutableMapOf<String, CompletableDeferred<HestiaResponse>>()
@@ -74,6 +75,10 @@ class HestiaAlarmStoreTest {
                 }
 
                 override fun canRetryAlarm(session: HestiaSession) = retryAlarm
+
+                override suspend fun verifyAlarm() {
+                    verified++
+                }
             },
         )
         val ui: HestiaAlarmUi get() = checkNotNull(store.ui.value)
@@ -1169,6 +1174,33 @@ class HestiaAlarmStoreTest {
         runCurrent()
         assertTrue(watcher.isCompleted)
         assertEquals(3, fixture.count(HestiaAlarmStatusPath))
+    }
+
+    @Test
+    fun theAccessIsCheckedEveryHalfMinuteWhileTheAlarmIsShown() = runTest {
+        val fixture = Fixture(backgroundScope)
+        val watcher = launch { fixture.store.watchAccess() }
+        advanceTimeBy(30_001)
+        runCurrent()
+        assertEquals(0, fixture.verified)
+
+        fixture.store.open()
+        advanceTimeBy(30_000)
+        runCurrent()
+        assertEquals(1, fixture.verified)
+        advanceTimeBy(30_000)
+        runCurrent()
+        assertEquals(2, fixture.verified)
+        // The data has its own poll and stream.
+        assertEquals(1, fixture.count(HestiaAlarmStatusPath))
+
+        // A refused read already has a check of its own.
+        fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(403) }
+        fixture.store.refresh()
+        advanceTimeBy(30_000)
+        runCurrent()
+        assertEquals(2, fixture.verified)
+        watcher.cancel()
     }
 
     @Test

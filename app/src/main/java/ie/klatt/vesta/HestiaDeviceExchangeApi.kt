@@ -62,6 +62,8 @@ internal class HestiaDeviceAuthorization private constructor(
     internal val supportsAlarm0103: Boolean = false,
     /** The shared `/api/events` stream requires `ioc.view`. */
     internal val canReadEvents: Boolean = false,
+    /** Hestia advertises `device_exchange`. Without it only the session's alarm access is known here. */
+    internal val offersExchange: Boolean = true,
 ) {
     val canAddReceipt: Boolean get() = ReceiptAdd in ownReceiptGrants || ReceiptAdd in delegatedReceiptGrants
 
@@ -163,6 +165,7 @@ internal class HestiaDeviceAuthorization private constructor(
             budgetDelegatedRead: Boolean = false,
             exchangeContract: String? = HestiaDelegatedBudgetContract,
             supportsAlarm0103: Boolean? = null,
+            offersExchange: Boolean = true,
         ): HestiaDeviceAuthorization {
             if (capabilities["user"].stringValue() != session.user) {
                 throw HestiaFailure(HestiaFailureKind.Unauthorized)
@@ -178,7 +181,8 @@ internal class HestiaDeviceAuthorization private constructor(
             val installationField = capabilities["installation_permissions"]
             val installationPermissions = installationField.stringSet()
             val installation = installationPermissions.orEmpty()
-            val canReportPresence = HestiaPresenceReportPermission in installation
+            // Reporting needs a device token, so without the exchange it is as unknown as before the check.
+            val canReportPresence = offersExchange && HestiaPresenceReportPermission in installation
             val canManageUsers = HestiaAlarmManagePermission in installation
             val alarmViewGranted = HestiaAlarmViewPermission in installation
             // Below 0.103.0 (or when the server version is unknown), hestia gates every alarm route on system.manage_users too.
@@ -194,10 +198,12 @@ internal class HestiaDeviceAuthorization private constructor(
                     addAll(delegatedBudgetPermissions.intersect(ReceiptPermissionNames))
                 }
             }
+            // Receipts and the native budget use a device token, which this server does not issue.
+            fun grants(names: Set<String>) = if (offersExchange) names else emptySet()
             return HestiaDeviceAuthorization(
                 session = session,
-                ownReceiptGrants = ownReceiptGrants,
-                delegatedReceiptGrants = delegatedReceiptGrants,
+                ownReceiptGrants = grants(ownReceiptGrants),
+                delegatedReceiptGrants = grants(delegatedReceiptGrants),
                 ownPermissions = ownPermissions,
                 ownBudgetView = own?.requireBoolean("can_view") == true && BudgetView in ownPermissions,
                 ownBudgetPresent = own != null,
@@ -206,12 +212,12 @@ internal class HestiaDeviceAuthorization private constructor(
                 delegatedBudgetEdit = BudgetEdit in delegatedBudgetPermissions,
                 delegatedBudgetPermissions = delegatedBudgetPermissions,
                 delegatedBudgetCanUseReceipts = delegatedBudgetCanUseReceipts,
-                budgetReadAdvertised = budgetReadAdvertised,
+                budgetReadAdvertised = offersExchange && budgetReadAdvertised,
                 budgetDelegatedRead = budgetDelegatedRead,
                 exchangeContract = exchangeContract,
                 canReportPresence = canReportPresence,
                 // Absent on an older server, which has no presence; present but malformed says nothing either way.
-                presenceResolved = installationField == null || installationPermissions != null,
+                presenceResolved = offersExchange && (installationField == null || installationPermissions != null),
                 canViewAlarm = canViewAlarm,
                 alarmResolved = installationPermissions != null &&
                     (!alarmViewGranted || canViewAlarm || supportsAlarm0103 == false),
@@ -220,6 +226,7 @@ internal class HestiaDeviceAuthorization private constructor(
                 canManageUsers = canManageUsers,
                 supportsAlarm0103 = supportsAlarm0103 == true,
                 canReadEvents = "ioc.view" in installation,
+                offersExchange = offersExchange,
             )
         }
     }
@@ -258,12 +265,14 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
         val advertised = features.readObject()
         val authContract = advertised["auth_contract"].unquoted()?.intOrNull ?: invalidReply()
         val names = advertised.requireStringSet("features")
-        if (authContract < 2 || !names.containsAll(ModernFeatures)) return null
+        if (authContract < 2 || CapabilitiesFeature !in names) return null
+        // Hestia advertises the exchange only with native receipts on, but the alarm works with the session alone.
+        val offersExchange = names.containsAll(ModernFeatures)
         val alarm0103Support = advertised.alarm0103Support()
         // The 0.87.0 flag is a separate probe. A refusal leaves native budget as it is today, and the
         // capabilities query and the later exchange use the legacy contract so a receipt token is not
         // minted with budget.view and then rejected.
-        val negotiation = if ("budget_native_read" in names) {
+        val negotiation = if (offersExchange && "budget_native_read" in names) {
             negotiateDelegatedBudget(session, isCurrent)
         } else {
             DelegatedBudgetNegotiation(enabled = false, contract = HestiaDelegatedBudgetContract)
@@ -287,6 +296,7 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
             negotiation.enabled,
             negotiation.contract,
             supportsAlarm0103 = alarm0103Support,
+            offersExchange = offersExchange,
         )
     }
 
@@ -468,7 +478,8 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
     companion object {
         private const val MaxResponseBytes = 32 * 1024
         internal const val DeviceLimitReached = "device_token_limit_reached"
-        private val ModernFeatures = setOf("capabilities", "device_exchange")
+        private const val CapabilitiesFeature = "capabilities"
+        private val ModernFeatures = setOf(CapabilitiesFeature, "device_exchange")
         private val StrictOptionalBooleans = listOf(
             "budget_delegated_read",
             "receipt_device_evidence",

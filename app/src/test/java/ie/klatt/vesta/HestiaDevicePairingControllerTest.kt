@@ -15,6 +15,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -68,7 +69,7 @@ class HestiaDevicePairingControllerTest {
         assertNull(legacy.current.ui)
         assertFalse(legacy.current.isChecking)
         assertFalse(legacy.current.canPair)
-        assertEquals(listOf(FeaturesPath), legacy.requests.map { it.path })
+        assertEquals(listOf(FeaturesPath, CapabilitiesPath), legacy.requests.map { it.path })
 
         val unreachable = Fixture(backgroundScope, features = { throw HestiaFailure(HestiaFailureKind.Network) })
         unreachable.controller.bind(Session)
@@ -2470,6 +2471,133 @@ class HestiaDevicePairingControllerTest {
         val lost = recheck()
         assertTrue(lost.alarmViewLost)
         assertTrue(lost.alarmKnown)
+    }
+
+    @Test
+    fun aPairedPhoneKeepsItsCredentialWhileDeviceExchangeIsGone() = runTest {
+        var features = Modern
+        val fixture = Fixture(backgroundScope, features = { features })
+        assertTrue(fixture.store.save(credential(Session)))
+        fixture.bindReady()
+        assertTrue(fixture.current.canSubmitReceipt)
+
+        features = HestiaResponse(200, """{"auth_contract":2,"features":["capabilities"]}""")
+        fixture.controller.refresh()
+        fixture.await { !it.isChecking }
+        assertFalse(fixture.current.canSubmitReceipt)
+        assertFalse(fixture.current.canPair)
+        assertEquals(HestiaDevicePairingStatus.Paired, fixture.current.ui?.status)
+        assertEquals(OneDevice, fixture.saved().token)
+        assertTrue(fixture.pendingFiles().isEmpty())
+
+        features = Modern
+        fixture.controller.refresh()
+        fixture.await { !it.isChecking }
+        assertTrue(fixture.current.canSubmitReceipt)
+        assertTrue(fixture.posts.isEmpty())
+    }
+
+    @Test
+    fun aQuietAlarmCheckAppliesOnlyAResolvedAnswer() = runTest {
+        var grants = """["$HestiaAlarmViewPermission","alarm.control","$HestiaAlarmManagePermission"]"""
+        var featuresReply: () -> HestiaResponse = { Modern }
+        var capabilitiesStatus = 200
+        val fixture = Fixture(
+            backgroundScope,
+            features = { featuresReply() },
+            capabilitiesReply = {
+                HestiaResponse(capabilitiesStatus, """{"user":"$Actor","installation_permissions":$grants,
+                  "own_budget":{"permissions":["$ReceiptAdd"],"can_use_receipts":true,"can_view":false},"delegated_receipts":null}""")
+            },
+        )
+        fixture.bindReady()
+        val open = fixture.current
+        assertTrue(open.canViewAlarm && open.canControlAlarm)
+
+        for (status in listOf(401, 403, 404, 500, 503)) {
+            featuresReply = { HestiaResponse(status) }
+            fixture.controller.verifyAlarm()
+            assertEquals("features $status", open, fixture.current)
+            featuresReply = { Modern }
+            capabilitiesStatus = status
+            fixture.controller.verifyAlarm()
+            assertEquals("capabilities $status", open, fixture.current)
+            capabilitiesStatus = 200
+        }
+        featuresReply = { throw HestiaFailure(HestiaFailureKind.Network) }
+        fixture.controller.verifyAlarm()
+        assertEquals(open, fixture.current)
+        featuresReply = { Modern }
+        val granted = grants
+        for (unclear in listOf("\"nope\"", "[1]", "null")) {
+            grants = unclear
+            fixture.controller.verifyAlarm()
+            assertEquals(unclear, open, fixture.current)
+        }
+
+        // Losing control leaves the rest, and a change of the pairing doesn't bring the old answer back.
+        grants = """["$HestiaAlarmViewPermission","$HestiaAlarmManagePermission"]"""
+        fixture.controller.verifyAlarm()
+        assertEquals(open.copy(canControlAlarm = false), fixture.current)
+        fixture.controller.pair()
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired && it.ui?.isBusy == false }
+        assertTrue(fixture.current.canViewAlarm)
+        assertFalse(fixture.current.canControlAlarm)
+
+        grants = """["$HestiaAlarmManagePermission"]"""
+        fixture.controller.verifyAlarm()
+        assertFalse(fixture.current.canViewAlarm)
+        assertTrue(fixture.current.alarmViewLost)
+        assertEquals(HestiaDevicePairingStatus.Paired, fixture.current.ui?.status)
+
+        // A full check replaces the quiet answer.
+        grants = granted
+        fixture.controller.refresh()
+        fixture.await { !it.isChecking }
+        assertTrue(fixture.current.canControlAlarm)
+    }
+
+    @Test
+    fun aQuietAlarmCheckYieldsToAFullCheckAndToARefusal() = runTest {
+        val held = CompletableDeferred<Unit>()
+        var hold = false
+        var grants = """["$HestiaAlarmViewPermission","$HestiaAlarmManagePermission"]"""
+        val fixture = Fixture(
+            backgroundScope,
+            features = {
+                if (hold) held.await()
+                Modern
+            },
+            capabilitiesReply = {
+                HestiaResponse(200, """{"user":"$Actor","installation_permissions":$grants,
+                  "own_budget":{"permissions":["$ReceiptAdd"],"can_use_receipts":true,"can_view":false},"delegated_receipts":null}""")
+            },
+        )
+        fixture.controller.verifyAlarm()
+        assertTrue(fixture.requests.isEmpty())
+        fixture.bindReady()
+
+        // Only one at a time, and a refusal meanwhile makes its answer too old to use.
+        hold = true
+        val quiet = launch { fixture.controller.verifyAlarm() }
+        runCurrent()
+        val sent = fixture.requests.size
+        fixture.controller.verifyAlarm()
+        assertEquals(sent, fixture.requests.size)
+        fixture.controller.onAlarmRefused()
+        grants = "[]"
+        hold = false
+        held.complete(Unit)
+        quiet.join()
+        assertTrue(fixture.current.canViewAlarm)
+
+        // After a refusal the full check decides.
+        val before = fixture.requests.size
+        fixture.controller.verifyAlarm()
+        assertEquals(before, fixture.requests.size)
+        fixture.controller.recheckAlarm()
+        fixture.await { !it.isChecking && it.alarmViewLost }
+        assertFalse(fixture.current.canViewAlarm)
     }
 
     private inner class Fixture(

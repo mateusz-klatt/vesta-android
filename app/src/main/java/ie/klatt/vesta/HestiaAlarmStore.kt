@@ -23,7 +23,7 @@ internal data class HestiaAlarmAccess(
     val canManageDevices: Boolean get() = canControl && canManageUsers
 }
 
-/** The capability checks that follow a 403. */
+/** The capability checks that follow a 403, and those that run while the alarm is open. */
 internal interface HestiaAlarmChecks {
     /** hestia refused an alarm request: only a check sent after this confirms the access again. */
     fun onAlarmRefused()
@@ -32,6 +32,9 @@ internal interface HestiaAlarmChecks {
     fun recheckAlarm()
 
     fun canRetryAlarm(session: HestiaSession): Boolean = false
+
+    /** Checks the alarm access again. An answer that settles it is published; any other changes nothing. */
+    suspend fun verifyAlarm() = Unit
 }
 
 /** As iOS AlarmStore.Failure. */
@@ -608,6 +611,14 @@ internal class HestiaAlarmStore(
                     state.value = now.copy(isLoadingMore = false, failure = HestiaAlarmFailure.Unavailable)
             }
             runPendingRefresh()
+        }
+    }
+
+    /** Keeps the access current while the alarm is open, also when live frames make polling for data unnecessary. */
+    suspend fun watchAccess() {
+        while (true) {
+            delay(MaxRetryMillis)
+            if (state.value != null && !hidden) checks?.verifyAlarm()
         }
     }
 

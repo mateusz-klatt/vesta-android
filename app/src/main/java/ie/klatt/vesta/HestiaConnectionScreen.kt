@@ -114,6 +114,9 @@ internal fun HestiaConnectionScreen(
                 LaunchedEffect(lifecycle, viewModel.alarm, canReadEvents) {
                     lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.alarm.watch(canReadEvents) }
                 }
+                LaunchedEffect(lifecycle, viewModel.alarm) {
+                    lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.alarm.watchAccess() }
+                }
             }
             // Held here, so coming back from the devices finds the list where it was.
             val alarmList = rememberLazyListState()
