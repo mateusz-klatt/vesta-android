@@ -189,6 +189,26 @@ class HestiaThermostatControlTest {
     }
 
     @Test
+    fun aRefusedStepStopsThereAndReloadsOnce() = runTest {
+        for (refusedStep in 1..2) {
+            val server = ThermostatServer()
+            server.control = { index ->
+                if (index < refusedStep) accepted else HestiaResponse(400, """{"ok":false,"error":"device_inactive"}""")
+            }
+            val model = connect(server)
+            server.requests.clear()
+
+            model.setThermostatTemperature("7", 22)
+            runCurrent()
+
+            assertControls(server, *listOf(power(true), target(22)).take(refusedStep).toTypedArray())
+            assertEquals(1, server.requests.count { it.path == "/api/discovery" })
+            assertEquals(R.string.hestia_alarm_refused, model.ui.value.message)
+            assertFalse(model.ui.value.isBusy)
+        }
+    }
+
+    @Test
     fun changingOriginWhileFirstCommandIsPendingPreventsFollowUp() = runTest {
         val response = CompletableDeferred<HestiaResponse>()
         val server = ThermostatServer()
