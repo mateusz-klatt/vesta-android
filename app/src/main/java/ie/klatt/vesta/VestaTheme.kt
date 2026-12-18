@@ -8,6 +8,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 
 private val LightScheme = lightColorScheme().withVestaPalette(
     accent = Color(0xFFE8551C),
@@ -66,6 +67,10 @@ private fun ColorScheme.withVestaPalette(
         outlineVariant = secondaryLabel.copy(alpha = 0.30f),
     )
 }
+
+/** Money coming in. iOS uses the system green; the light variant is darker here so the text meets AA. */
+internal val ColorScheme.credit: Color
+    get() = if (surface.luminance() > 0.5f) Color(0xFF1E7B34) else Color(0xFF30D158)
 
 @Composable
 internal fun VestaTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {

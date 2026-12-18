@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -49,15 +48,13 @@ internal fun HestiaBudgetTransactionsCard(
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            BudgetTransactionsTitle(state.filteredTotal)
-            state.transactions.forEachIndexed { index, transaction ->
-                if (index > 0) HorizontalDivider()
-                BudgetTransactionRow(transaction)
-            }
-            BudgetTransactionFooter(state, onLoadMore, onRetry)
+    HestiaCard(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        BudgetTransactionsTitle(state.filteredTotal)
+        state.transactions.forEachIndexed { index, transaction ->
+            if (index > 0) HorizontalDivider()
+            BudgetTransactionRow(transaction)
         }
+        BudgetTransactionFooter(state, onLoadMore, onRetry)
     }
 }
 
@@ -189,7 +186,7 @@ private fun BudgetTransactionRow(transaction: HestiaBudgetTransaction) {
             amount,
             textAlign = TextAlign.End,
             style = MaterialTheme.typography.titleSmall,
-            color = if (transaction.direction == HestiaBudgetTransactionDirection.Credit) MaterialTheme.colorScheme.primary
+            color = if (transaction.direction == HestiaBudgetTransactionDirection.Credit) MaterialTheme.colorScheme.credit
             else MaterialTheme.colorScheme.onSurface,
         )
     }
