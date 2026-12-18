@@ -60,6 +60,8 @@ internal class HestiaDeviceAuthorization private constructor(
     internal val canManageUsers: Boolean = false,
     /** Server confirmed contract 0.103.0 or later via `/api/auth/features`. */
     internal val supportsAlarm0103: Boolean = false,
+    /** Whether [supportsAlarm0103] is hestia's answer rather than flags that could not be read. */
+    internal val alarmVersionKnown: Boolean = false,
     /** The shared `/api/events` stream requires `ioc.view`. */
     internal val canReadEvents: Boolean = false,
     /** Hestia advertises `device_exchange`. Without it only the session's alarm access is known here. */
@@ -225,6 +227,7 @@ internal class HestiaDeviceAuthorization private constructor(
                 canControlAlarm = canViewAlarm && HestiaAlarmControlPermission in installation,
                 canManageUsers = canManageUsers,
                 supportsAlarm0103 = supportsAlarm0103 == true,
+                alarmVersionKnown = supportsAlarm0103 != null,
                 canReadEvents = "ioc.view" in installation,
                 offersExchange = offersExchange,
             )
@@ -249,8 +252,10 @@ internal class HestiaDeviceRequestFailure(
 ) : Exception("Hestia device request failed (HTTP $status)")
 
 internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = HttpsHestiaTransport()) {
+    /** @param alarmOnly the caller uses only the alarm fields, so the budget contract is not negotiated. */
     suspend fun probe(
         session: HestiaSession,
+        alarmOnly: Boolean = false,
         isCurrent: (HestiaSession) -> Boolean,
     ): HestiaDeviceAuthorization? {
         val installationBearer = session.installationBearer()
@@ -272,7 +277,7 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
         // The 0.87.0 flag is a separate probe. A refusal leaves native budget as it is today, and the
         // capabilities query and the later exchange use the legacy contract so a receipt token is not
         // minted with budget.view and then rejected.
-        val negotiation = if (offersExchange && "budget_native_read" in names) {
+        val negotiation = if (!alarmOnly && offersExchange && "budget_native_read" in names) {
             negotiateDelegatedBudget(session, isCurrent)
         } else {
             DelegatedBudgetNegotiation(enabled = false, contract = HestiaDelegatedBudgetContract)

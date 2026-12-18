@@ -227,7 +227,7 @@ internal class HestiaDevicePairingController(
         val refusals = current.alarmRefusals
         verifying = true
         val answer = try {
-            api.probe(current.session) { binding === current }
+            api.probe(current.session, alarmOnly = true) { binding === current }
         } catch (_: HestiaFailure) {
             null
         } catch (_: HestiaDeviceRequestFailure) {
@@ -240,6 +240,8 @@ internal class HestiaDevicePairingController(
         ) {
             return
         }
+        // Version flags that cannot be read say nothing about a server that was known to support the newer alarm.
+        if (!answer.alarmVersionKnown && mutableState.value.supportsAlarm0103) return
         current.alarmAuthorization = answer
         mutableState.value = mutableState.value.withAlarm(answer)
     }

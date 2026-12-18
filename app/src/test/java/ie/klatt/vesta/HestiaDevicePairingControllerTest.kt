@@ -2488,7 +2488,7 @@ class HestiaDevicePairingControllerTest {
         assertFalse(fixture.current.canPair)
         assertEquals(HestiaDevicePairingStatus.Paired, fixture.current.ui?.status)
         assertEquals(OneDevice, fixture.saved().token)
-        assertTrue(fixture.pendingFiles().isEmpty())
+        assertTrue(fixture.pendingFiles().none())
 
         features = Modern
         fixture.controller.refresh()
@@ -2535,6 +2535,14 @@ class HestiaDevicePairingControllerTest {
             assertEquals(unclear, open, fixture.current)
         }
 
+        // Control can go and come back while the alarm stays open.
+        grants = """["$HestiaAlarmViewPermission","$HestiaAlarmManagePermission"]"""
+        fixture.controller.verifyAlarm()
+        assertFalse(fixture.current.canControlAlarm)
+        grants = granted
+        fixture.controller.verifyAlarm()
+        assertEquals(open, fixture.current)
+
         // Losing control leaves the rest, and a change of the pairing doesn't bring the old answer back.
         grants = """["$HestiaAlarmViewPermission","$HestiaAlarmManagePermission"]"""
         fixture.controller.verifyAlarm()
@@ -2555,6 +2563,36 @@ class HestiaDevicePairingControllerTest {
         fixture.controller.refresh()
         fixture.await { !it.isChecking }
         assertTrue(fixture.current.canControlAlarm)
+    }
+
+    @Test
+    fun aQuietAlarmCheckKeepsTheKnownVersionAndSkipsTheBudgetContract() = runTest {
+        val flags = """"budget_delegated_read":false,"receipt_device_evidence":false,"budget_native_edit":false,
+            "receipt_device_group_detail":false,"receipt_device_transaction_search":false"""
+        val known = """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null,$flags}"""
+        var features = known
+        val fixture = Fixture(
+            backgroundScope,
+            features = { HestiaResponse(200, features) },
+            capabilitiesReply = {
+                HestiaResponse(200, """{"user":"$Actor",
+                  "installation_permissions":["$HestiaAlarmViewPermission","$HestiaAlarmManagePermission"],
+                  "own_budget":{"permissions":["$ReceiptAdd"],"can_use_receipts":true,"can_view":false},"delegated_receipts":null}""")
+            },
+        )
+        fixture.bindReady()
+        val open = fixture.current
+        assertTrue(open.supportsAlarm0103)
+
+        val before = fixture.requests.size
+        fixture.controller.verifyAlarm()
+        assertEquals(listOf(FeaturesPath, CapabilitiesPath), fixture.requests.drop(before).map { it.path })
+        assertEquals(open, fixture.current)
+
+        // Flags that cannot be read don't take "Acknowledge all" away.
+        features = known.replace(""""budget_delegated_read":false""", """"budget_delegated_read":"invalid"""")
+        fixture.controller.verifyAlarm()
+        assertEquals(open, fixture.current)
     }
 
     @Test
@@ -2598,6 +2636,56 @@ class HestiaDevicePairingControllerTest {
         fixture.controller.recheckAlarm()
         fixture.await { !it.isChecking && it.alarmViewLost }
         assertFalse(fixture.current.canViewAlarm)
+    }
+
+    @Test
+    fun aQuietAlarmCheckNeverReplacesTheAnswerOfAFullCheck() = runTest {
+        val viewOnly = """["$HestiaAlarmViewPermission","$HestiaAlarmManagePermission"]"""
+        val control = """["$HestiaAlarmViewPermission","alarm.control","$HestiaAlarmManagePermission"]"""
+        var gate: CompletableDeferred<Unit>? = null
+        var grants = viewOnly
+        val fixture = Fixture(
+            backgroundScope,
+            features = {
+                // Only the first request waits.
+                val held = gate
+                gate = null
+                held?.await()
+                Modern
+            },
+            capabilitiesReply = {
+                HestiaResponse(200, """{"user":"$Actor","installation_permissions":$grants,
+                  "own_budget":{"permissions":["$ReceiptAdd"],"can_use_receipts":true,"can_view":false},"delegated_receipts":null}""")
+            },
+        )
+        fixture.bindReady()
+
+        // A full check starts and ends while the quiet one waits. The late answer would close the alarm.
+        val quietReply = CompletableDeferred<Unit>()
+        gate = quietReply
+        val quiet = launch { fixture.controller.verifyAlarm() }
+        runCurrent()
+        grants = control
+        fixture.controller.refresh()
+        fixture.await { !it.isChecking && it.canControlAlarm }
+        val full = fixture.current
+        grants = "[]"
+        quietReply.complete(Unit)
+        quiet.join()
+        assertEquals(full, fixture.current)
+
+        // While a full check runs, the quiet one asks nothing.
+        val fullReply = CompletableDeferred<Unit>()
+        gate = fullReply
+        grants = viewOnly
+        fixture.controller.refresh()
+        runCurrent()
+        val sent = fixture.requests.size
+        fixture.controller.verifyAlarm()
+        assertEquals(sent, fixture.requests.size)
+        fullReply.complete(Unit)
+        fixture.await { !it.isChecking && !it.canControlAlarm }
+        assertTrue(fixture.current.canViewAlarm)
     }
 
     private inner class Fixture(
