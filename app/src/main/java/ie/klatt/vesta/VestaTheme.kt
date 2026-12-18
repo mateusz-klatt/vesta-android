@@ -68,6 +68,10 @@ private fun ColorScheme.withVestaPalette(
     )
 }
 
+/** The accent for text. In light mode [ColorScheme.primary] is only readable as an icon or a fill, so text is darker. */
+internal val ColorScheme.accentText: Color
+    get() = if (surface.luminance() > 0.5f) Color(0xFFBA4416) else primary
+
 /** Money coming in. iOS uses the system green; the light variant is darker here so the text meets AA. */
 internal val ColorScheme.credit: Color
     get() = if (surface.luminance() > 0.5f) Color(0xFF1E7B34) else Color(0xFF30D158)

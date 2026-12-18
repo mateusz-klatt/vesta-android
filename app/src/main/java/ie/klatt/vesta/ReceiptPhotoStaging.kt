@@ -16,7 +16,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -66,7 +65,7 @@ internal fun ReceiptPhotoStaging(state: ReceiptScanUi, photos: List<Uri>, action
             ) {
                 Text(stringResource(R.string.receipt_photos_choose))
             }
-            TextButton(onClick = actions.onStartOver, enabled = !state.isBusy) {
+            HestiaTextButton(onClick = actions.onStartOver, enabled = !state.isBusy) {
                 Text(stringResource(R.string.receipt_photos_start_over))
             }
         } else {
@@ -127,7 +126,7 @@ private fun StagedThumbnail(photo: Uri, load: suspend (Uri) -> ImageBitmap?) {
 
 @Composable
 private fun GlyphButton(glyph: String, label: String, enabled: Boolean, onClick: () -> Unit) {
-    TextButton(
+    HestiaTextButton(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).semantics { contentDescription = label },

@@ -23,7 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -77,7 +76,7 @@ internal fun DisplaySettingsScreen(
                         style = MaterialTheme.typography.headlineMedium,
                         modifier = Modifier.weight(1f).semantics { heading() },
                     )
-                    TextButton(onClick = onDone) { Text(stringResource(R.string.display_settings_done)) }
+                    HestiaTextButton(onClick = onDone) { Text(stringResource(R.string.display_settings_done)) }
                 }
                 Text(
                     text = stringResource(R.string.display_settings_server),
@@ -129,7 +128,7 @@ internal fun DisplaySettingsScreen(
                     val presenceShown = alarm?.ui?.collectAsState()?.value?.visible == true
                     HestiaAlarmNotificationsRow(alarmPush, showHeading = !presenceShown)
                 }
-                TextButton(onClick = onSignOut, modifier = Modifier.padding(horizontal = 16.dp)) {
+                HestiaTextButton(onClick = onSignOut, modifier = Modifier.padding(horizontal = 16.dp)) {
                     Text(
                         stringResource(
                             if (page.identity is HestiaIdentity.User) R.string.hestia_sign_out
@@ -208,7 +207,7 @@ private fun DisplayChoiceDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onClose) { Text(stringResource(R.string.display_settings_done)) }
+            HestiaTextButton(onClick = onClose) { Text(stringResource(R.string.display_settings_done)) }
         },
     )
 }

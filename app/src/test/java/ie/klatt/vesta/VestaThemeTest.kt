@@ -1,19 +1,28 @@
 package ie.klatt.vesta
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import kotlin.math.max
 import kotlin.math.min
@@ -42,6 +51,7 @@ class VestaThemeTest {
         assertEquals(Color.Black, colors.onSurface)
         assertEquals(Color(0xFF3C3C43).copy(alpha = 0.74f), colors.onSurfaceVariant)
         assertEquals(Color(0xFF1E7B34), colors.credit)
+        assertEquals(Color(0xFFBA4416), colors.accentText)
         assertContrast(colors)
     }
 
@@ -55,6 +65,7 @@ class VestaThemeTest {
         assertEquals(Color.White, colors.onSurface)
         assertEquals(Color(0xFFEBEBF5).copy(alpha = 0.60f), colors.onSurfaceVariant)
         assertEquals(Color(0xFF30D158), colors.credit)
+        assertEquals(colors.primary, colors.accentText)
         assertContrast(colors)
     }
 
@@ -72,6 +83,43 @@ class VestaThemeTest {
         assertEquals(14f, (content.top - card.top).value, 0.5f)
         assertEquals(14f, (card.right - content.right).value, 0.5f)
         assertEquals(14f, (card.bottom - content.bottom).value, 0.5f)
+    }
+
+    @Test
+    fun textButtonsAndFocusedFieldLabelsUseTheTextAccent() {
+        lateinit var colors: ColorScheme
+        var labelColor = Color.Unspecified
+        var borderColor = Color.Unspecified
+        var dark by mutableStateOf(false)
+        compose.setContent {
+            VestaTheme(darkTheme = dark) {
+                colors = MaterialTheme.colorScheme
+                val field = hestiaTextFieldColors()
+                SideEffect {
+                    labelColor = field.focusedLabelColor
+                    borderColor = field.focusedIndicatorColor
+                }
+                Column {
+                    HestiaTextButton(onClick = {}) { Text("text") }
+                    HestiaTextButton(onClick = {}, enabled = false) { Text("text off") }
+                }
+            }
+        }
+
+        for (theme in listOf(false, true)) {
+            compose.runOnIdle { dark = theme }
+            compose.waitForIdle()
+            assertEquals(colors.accentText, textColor("text"))
+            assertEquals(colors.onSurfaceVariant.copy(alpha = 0.38f), textColor("text off"))
+            assertEquals(colors.accentText, labelColor)
+            assertEquals(colors.primary, borderColor)
+        }
+    }
+
+    private fun textColor(text: String): Color {
+        val results = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(text).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+        return results.single().layoutInput.style.color
     }
 
     private fun show(darkTheme: Boolean): ColorScheme {
@@ -94,6 +142,8 @@ class VestaThemeTest {
         assertContrast(colors.onSurfaceVariant, colors.background, minimum = 4.5)
         assertContrast(colors.onSurfaceVariant, colors.surface, minimum = 4.5)
         assertContrast(colors.onSecondaryContainer, colors.secondaryContainer, minimum = 4.5)
+        assertContrast(colors.accentText, colors.background, minimum = 4.5)
+        assertContrast(colors.accentText, colors.surface, minimum = 4.5)
         assertContrast(colors.credit, colors.background, minimum = 4.5)
         assertContrast(colors.credit, colors.surface, minimum = 4.5)
         assertContrast(colors.primary, colors.background, minimum = 3.0) // Toolbar icons

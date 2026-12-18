@@ -49,6 +49,7 @@ internal fun HestiaSecretTextField(
         textObfuscationMode = TextObfuscationMode.Hidden,
         enabled = enabled,
         modifier = modifier.secretSemantics(state.text.length),
+        colors = hestiaTextFieldColors(),
     )
 }
 

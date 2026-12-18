@@ -21,7 +21,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -116,7 +115,7 @@ internal fun HestiaAlarmDevicesScreen(state: HestiaAlarmDevicesUi, actions: Hest
                 }
             },
             confirmButton = {
-                TextButton(
+                HestiaTextButton(
                     onClick = actions.onConfirmRemoval,
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 ) {
@@ -124,7 +123,7 @@ internal fun HestiaAlarmDevicesScreen(state: HestiaAlarmDevicesUi, actions: Hest
                 }
             },
             dismissButton = {
-                TextButton(onClick = actions.onCancelRemoval) { Text(stringResource(R.string.hestia_alarm_cancel)) }
+                HestiaTextButton(onClick = actions.onCancelRemoval) { Text(stringResource(R.string.hestia_alarm_cancel)) }
             },
         )
     }

@@ -22,7 +22,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -97,7 +96,7 @@ internal fun HestiaCalendarScreen(
                     }
                 },
                 actions = {
-                    TextButton(onClick = onClose) { Text(stringResource(R.string.display_settings_done)) }
+                    HestiaTextButton(onClick = onClose) { Text(stringResource(R.string.display_settings_done)) }
                 },
             )
         },
@@ -137,7 +136,7 @@ private fun AgendaGroupMenu(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        TextButton(onClick = { expanded = true }) {
+        HestiaTextButton(onClick = { expanded = true }) {
             Text(stringResource(R.string.hestia_calendar_group), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -236,7 +235,7 @@ private fun AgendaRow(occurrence: HestiaAgendaOccurrence, formatters: AgendaForm
                 Text(
                     stringResource(R.string.hestia_calendar_tentative),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.accentText,
                 )
             }
         }
