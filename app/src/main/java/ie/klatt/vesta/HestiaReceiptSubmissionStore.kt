@@ -115,7 +115,15 @@ internal sealed interface HestiaReceiptSubmissionPage {
             receiptShopNameForConfirm(fields.shop) != receiptShopNameForConfirm(parsed.shop) ||
                 fields.taxNumber.trim() != parsed.taxNumber
 
-        val link: HestiaReceiptCandidate? get() = candidate.takeIf { canLink && !matchFieldsEdited }
+        /** Hestia refuses a match unless the receipt still has the total, currency and type it was found with. */
+        private val amountEdited: Boolean get() =
+            HestiaReceiptConfirmLines.normalizeTotal(fields.total) != HestiaReceiptConfirmLines.normalizeTotal(parsed.total) ||
+                fields.currency.trim().uppercase(Locale.ROOT) != parsed.currency || fields.kind != parsed.kind
+
+        /** The matches that can still be chosen. The chosen one comes back when an edit is undone. */
+        val offered: List<HestiaReceiptCandidate> get() = if (amountEdited) emptyList() else candidates
+
+        val link: HestiaReceiptCandidate? get() = candidate.takeIf { canLink && !matchFieldsEdited && !amountEdited }
     }
     /** [linked] is Hestia's own answer; null when the reply did not say. */
     data class Saved(val linked: Boolean?) : HestiaReceiptSubmissionPage
@@ -160,7 +168,7 @@ internal class HestiaReceiptSubmissionStore(
     fun selectCandidate(candidate: HestiaReceiptCandidate?) {
         val current = ui.value
         val review = current.page as? HestiaReceiptSubmissionPage.Review ?: return
-        if (current.busy || candidate != null && (!candidate.isLinkable || review.candidates.none { it === candidate })) return
+        if (current.busy || candidate != null && (!candidate.isLinkable || review.offered.none { it === candidate })) return
         show(review.copy(candidate = candidate))
     }
 

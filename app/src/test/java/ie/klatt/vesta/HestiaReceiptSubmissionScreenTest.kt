@@ -615,6 +615,9 @@ class HestiaReceiptSubmissionStoreTest {
             { copy(taxNumber = "1234563218") },
             { copy(payment = HestiaReceiptPayment.Cash) },
             { copy(payment = HestiaReceiptPayment.Mixed) },
+            { copy(total = "5.50") },
+            { copy(currency = "EUR") },
+            { copy(kind = HestiaReceiptKind.Refund) },
         )
         for (edit in edits) {
             val fixture = ReceiptSubmissionFixture(
@@ -631,6 +634,26 @@ class HestiaReceiptSubmissionStoreTest {
             assertEquals(HestiaReceiptSubmissionPage.Saved(linked = false), store.ui.value.page)
             assertEquals(JsonNull, Json.parseToJsonElement(fixture.requests.last().body!!).jsonObject["link"])
         }
+    }
+
+    @Test
+    fun anEditedTotalTakesTheMatchesAwayUntilItIsUndone() = runTest {
+        val fixture = ReceiptSubmissionFixture(
+            this, MatchGrants, payment = "card", candidates = fixtureCandidates(fixtureCandidate(1)),
+            draftExtras = KnownSource,
+        )
+        val store = fixture.store
+        store.readText().join()
+        fun review() = store.ui.value.page as HestiaReceiptSubmissionPage.Review
+        val match = review().offered.single()
+        assertTrue(review().link === match)
+        store.editFields { copy(total = "5.50") }
+        assertTrue(review().offered.isEmpty())
+        assertNull(review().link)
+        // The same amount, written differently.
+        store.editFields { copy(total = "4,5", currency = "pln") }
+        assertTrue(review().offered.single() === match)
+        assertTrue(review().link === match)
     }
 
     @Test

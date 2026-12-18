@@ -204,10 +204,10 @@ private fun LazyListScope.receiptBankTransaction(
         } else {
             Column(Modifier.selectableGroup()) {
                 ReceiptCandidateOption(
-                    stringResource(R.string.hestia_submission_dont_link), page.candidate == null, enabled,
+                    stringResource(R.string.hestia_submission_dont_link), page.candidate == null || page.offered.isEmpty(), enabled,
                 ) { onSelect(null) }
-                val labels = describeCandidates(page.candidates) { candidate -> !candidate.isLinkable }
-                page.candidates.forEachIndexed { index, candidate ->
+                val labels = describeCandidates(page.offered) { candidate -> !candidate.isLinkable }
+                page.offered.forEachIndexed { index, candidate ->
                     ReceiptCandidateOption(
                         labels[index], page.candidate === candidate, enabled && candidate.isLinkable,
                     ) { onSelect(candidate) }
@@ -216,7 +216,7 @@ private fun LazyListScope.receiptBankTransaction(
             }
         }
     }
-    if (page.candidates.isEmpty()) {
+    if (page.offered.isEmpty()) {
         item {
             Text(
                 stringResource(R.string.hestia_submission_no_matches), style = MaterialTheme.typography.bodySmall,
