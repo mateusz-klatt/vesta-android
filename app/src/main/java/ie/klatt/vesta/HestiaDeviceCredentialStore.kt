@@ -994,6 +994,13 @@ internal open class HestiaDeviceCredentialStore(
         DurableRead.Unavailable -> HestiaDeviceCredentialRead.Unavailable
     }
 
+    /** A journal is only valid under the name of the bearer it holds. */
+    private fun readJournal(key: String): HestiaDeviceCredentialRead {
+        val read = readRecord(queueFile(key, RetirementSuffix))
+        val named = (read as? HestiaDeviceCredentialRead.Found)?.let { key(it.credential) == key } ?: true
+        return if (named) read else HestiaDeviceCredentialRead.Corrupt
+    }
+
     private fun writeRecord(credential: HestiaDeviceCredential, destination: File) =
         writeEnvelope(destination, credential.encodeRecord())
 
