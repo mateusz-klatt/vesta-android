@@ -30,11 +30,8 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -42,6 +39,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -53,10 +51,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -248,11 +246,13 @@ internal fun HestiaConnectionScreen(
         )
         return
     }
+    val homeBarScroll = if (home != null) TopAppBarDefaults.exitUntilCollapsedScrollBehavior() else null
     Scaffold(
+        modifier = if (homeBarScroll != null) Modifier.nestedScroll(homeBarScroll.nestedScrollConnection) else Modifier,
         topBar = {
             if (home != null) {
                 HestiaHomeTopBar(
-                    homeToolbarItems(
+                    items = homeToolbarItems(
                         canReviewReceipts = pairing?.canReviewReceipts == true,
                         canReadBudget = pairing?.canReadNativeBudget == true,
                         canAddReceipt = pairing?.canSubmitReceipt == true && onAddReceipt != null,
@@ -271,6 +271,7 @@ internal fun HestiaConnectionScreen(
                             showSettings = true
                         },
                     ),
+                    scrollBehavior = homeBarScroll,
                 )
             }
         },
@@ -294,7 +295,7 @@ internal fun HestiaConnectionScreen(
                 }
                 val message = state.message
                 // As on iOS, Home shows its notice first so a failed refresh is visible above the kept content.
-                if (home != null && message != null) HomeErrorCard(message)
+                if (home != null && message != null) HestiaNotice(message)
                 // Above the fields: below them a short screen or large text would hide why sign-in is needed again.
                 if (home == null && message != null) key(message) {
                     val requester = remember { BringIntoViewRequester() }
@@ -626,29 +627,6 @@ private fun LocalNetworkAccess(enabled: Boolean) {
         }
     }
     if (denied) HestiaError(R.string.hestia_local_network_denied)
-}
-
-@Composable
-private fun HomeErrorCard(@StringRes message: Int) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer,
-            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-        ),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Icon(painterResource(R.drawable.ic_home_error), contentDescription = null)
-            Text(
-                text = stringResource(message),
-                modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-            )
-        }
-    }
 }
 
 @Composable

@@ -1,0 +1,81 @@
+package ie.klatt.vesta
+
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import kotlin.math.max
+import kotlin.math.min
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [37])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class VestaThemeTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun lightThemeUsesTheIosPaletteAndMeetsAaTextContrast() {
+        val colors = show(darkTheme = false)
+
+        assertEquals(Color(0xFFE8551C), colors.primary)
+        assertEquals(Color(0xFFFBF1E3), colors.background)
+        assertEquals(Color(0xFFFFFDF8), colors.surface)
+        assertEquals(Color.Black, colors.onSurface)
+        assertEquals(Color(0xFF3C3C43).copy(alpha = 0.74f), colors.onSurfaceVariant)
+        assertContrast(colors)
+    }
+
+    @Test
+    fun darkThemeUsesTheIosPaletteAndMeetsAaTextContrast() {
+        val colors = show(darkTheme = true)
+
+        assertEquals(Color(0xFFFF9D3C), colors.primary)
+        assertEquals(Color(0xFF241B14), colors.background)
+        assertEquals(Color(0xFF322619), colors.surface)
+        assertEquals(Color.White, colors.onSurface)
+        assertEquals(Color(0xFFEBEBF5).copy(alpha = 0.60f), colors.onSurfaceVariant)
+        assertContrast(colors)
+    }
+
+    private fun show(darkTheme: Boolean): ColorScheme {
+        lateinit var colors: ColorScheme
+        compose.setContent {
+            VestaTheme(darkTheme = darkTheme) {
+                val scheme = MaterialTheme.colorScheme
+                SideEffect { colors = scheme }
+            }
+        }
+        return compose.runOnIdle { colors }
+    }
+
+    private fun assertContrast(colors: ColorScheme) {
+        assertEquals(colors.onSurface, colors.onBackground)
+        assertEquals(Color.Black, colors.onPrimary)
+        assertContrast(colors.onPrimary, colors.primary, minimum = 4.5)
+        assertContrast(colors.onBackground, colors.background, minimum = 4.5)
+        assertContrast(colors.onSurface, colors.surface, minimum = 4.5)
+        assertContrast(colors.onSurfaceVariant, colors.background, minimum = 4.5)
+        assertContrast(colors.onSurfaceVariant, colors.surface, minimum = 4.5)
+        assertContrast(colors.onSecondaryContainer, colors.secondaryContainer, minimum = 4.5)
+        assertContrast(colors.primary, colors.background, minimum = 3.0) // Toolbar icons
+        assertContrast(colors.primary, colors.surface, minimum = 3.0) // Scrolled toolbar icons
+    }
+
+    private fun assertContrast(foreground: Color, background: Color, minimum: Double) {
+        val text = foreground.compositeOver(background).luminance()
+        val fill = background.luminance()
+        val contrast = (max(text, fill) + 0.05) / (min(text, fill) + 0.05)
+        assertTrue("Contrast for $foreground over $background is $contrast, expected at least $minimum", contrast >= minimum)
+    }
+}

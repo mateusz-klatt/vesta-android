@@ -12,27 +12,23 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import java.util.Locale
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,16 +45,14 @@ class HestiaHomeTopBarTest {
 
     private val clicked = mutableListOf<HomeAction>()
 
-    private val iosOrder = listOf("Review receipts", "Budget", "Add receipt", "Calendar", "Settings")
+    private val iosOrder = listOf("Review receipts", "Budget", "Add receipt", "Alarm", "Calendar", "Settings")
 
     @Test
     fun titleIsRoomsAndActionsFollowIosOrderAsEnabledIconButtons() {
         show(width = 480)
 
         compose.onNodeWithText("Rooms").assertIsDisplayed()
-        assertEquals(iosOrder, actionDescriptions())
-        for (label in iosOrder) compose.onNodeWithContentDescription(label).assertIsDisplayed().assertIsEnabled()
-        compose.onAllNodesWithContentDescription("More actions").assertCountEquals(0)
+        assertInlineActions(iosOrder)
     }
 
     @Test
@@ -67,7 +61,7 @@ class HestiaHomeTopBarTest {
 
         for (label in iosOrder) compose.onNodeWithContentDescription(label).performClick()
 
-        assertEquals(HomeAction.entries - HomeAction.PairDevice - HomeAction.Alarm, clicked)
+        assertEquals(HomeAction.entries - HomeAction.PairDevice, clicked)
     }
 
     @Test
@@ -84,10 +78,10 @@ class HestiaHomeTopBarTest {
     }
 
     @Test
-    fun pairDeviceRendersAsALabelledActionThatInvokesItsHandler() {
-        show(width = 480, items = actions(canPairDevice = true))
+    fun pairDeviceRendersInTheThirdSlotAndInvokesItsHandler() {
+        show(width = 360, items = actions(true, true, false, true, canPairDevice = true, canViewAlarm = true))
 
-        assertEquals(listOf("Pair device", "Settings"), actionDescriptions())
+        assertInlineActions(listOf("Review receipts", "Budget", "Pair device", "Alarm", "Calendar", "Settings"))
         compose.onNodeWithContentDescription("Pair device").assertIsEnabled().performClick()
         assertEquals(listOf(HomeAction.PairDevice), clicked)
     }
@@ -121,83 +115,47 @@ class HestiaHomeTopBarTest {
     }
 
     @Test
-    fun narrowWidthMovesTheLastActionsIntoAnOrderedOverflowMenu() {
+    fun veryNarrowWidthKeepsAllActionsInTheScrollableRow() {
         show(width = 240)
 
-        assertEquals(listOf("Review receipts", "Budget", "More actions"), actionDescriptions())
-        compose.onNodeWithContentDescription("Add receipt").assertDoesNotExist()
-
-        compose.onNodeWithContentDescription("More actions").performClick()
-        assertEquals(listOf("Add receipt", "Calendar", "Settings"), menuRows())
-        compose.onAllNodes(hasText("Calendar") and hasAnyAncestor(isPopup())).onFirst().performClick()
-
-        assertEquals(listOf(HomeAction.Calendar), clicked)
-        assertEquals(emptyList<String>(), menuRows())
+        assertEquals(iosOrder, actionDescriptions())
+        compose.onAllNodes(isPopup()).assertCountEquals(0)
+        compose.onNodeWithContentDescription("Settings").performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(listOf(HomeAction.Settings), clicked)
     }
 
     @Test
-    fun overflowFollowsTheMeasuredTitleAndFontScale() {
-        val case = mutableStateOf(Case("en", 1f, 344))
-        compose.setContent { Localized(case.value) { Box(Modifier.width(case.value.width.dp)) { HestiaHomeTopBar(allActions()) } } }
+    fun allSixActionsFitAt360DpWithLargeTextAndTranslatedTitle() {
+        val case = mutableStateOf(Case("en", 1f))
+        compose.setContent {
+            Localized(case.value) { Box(Modifier.width(360.dp)) { HestiaHomeTopBar(allActions()) } }
+        }
 
-        val cases = listOf(
-            Case("en", 1f, 344, expectOverflow = false),
-            Case("es", 1f, 360, expectOverflow = true),
-            Case("en", 2f, 360, expectOverflow = true),
-            Case("es", 1f, 420, expectOverflow = false),
-            Case("en", 1f, 200, expectOverflow = true),
-        )
-        for (c in cases) {
+        for (c in listOf(Case("en", 1f), Case("en", 2f), Case("es", 2f))) {
             compose.runOnIdle { case.value = c }
-            compose.waitForIdle()
-            val descriptions = actionDescriptions()
-            val more = localizedMore(c)
-            assertEquals("$c", c.expectOverflow, more in descriptions)
-            if (!c.expectOverflow) assertEquals("$c", 5, descriptions.size)
-            val title = compose.onAllNodes(hasText(localizedRooms(c))).onFirst()
-            val layout = mutableListOf<TextLayoutResult>()
-            title.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
-            assertEquals("$c", 1, layout.single().lineCount)
-            assertFalse("$c", layout.single().isLineEllipsized(0))
+            compose.onNodeWithText(localized(c, R.string.hestia_rooms)).assertIsDisplayed()
+            assertInlineActions((HomeAction.entries - HomeAction.PairDevice).map { localized(c, it.label) })
         }
     }
 
-    @Test
-    fun titleEllipsizesInsteadOfWrappingWhenNoActionFits() {
-        val case = Case("es", 2f, 120, expectOverflow = true)
-        compose.setContent { Localized(case) { Box(Modifier.width(120.dp)) { HestiaHomeTopBar(allActions()) } } }
-
-        assertEquals(listOf(localizedMore(case)), actionDescriptions())
-        val layout = mutableListOf<TextLayoutResult>()
-        compose.onNodeWithText("Habitaciones", substring = true).fetchSemanticsNode()
-            .config[SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
-        assertEquals(1, layout.single().lineCount)
+    private fun assertInlineActions(labels: List<String>) {
+        assertEquals(labels, actionDescriptions())
+        compose.onAllNodes(isPopup()).assertCountEquals(0)
+        val bounds = labels.map { label ->
+            compose.onNodeWithContentDescription(label)
+                .assertIsDisplayed()
+                .assertIsEnabled()
+                .getUnclippedBoundsInRoot()
+        }
+        bounds.forEach {
+            assertTrue(it.right - it.left >= 48.dp)
+            assertTrue(it.bottom - it.top >= 48.dp)
+            assertEquals(bounds.first().top, it.top)
+        }
+        bounds.zipWithNext().forEach { (left, right) -> assertTrue(left.right <= right.left) }
     }
 
-    @Test
-    fun inlineActionCountKeepsTheLargestPrefixAndReservesTheOverflowSlot() {
-        assertEquals(5, inlineActionCount(240, actionPx = 48, total = 5))
-        assertEquals(3, inlineActionCount(240, actionPx = 48, total = 3))
-        assertEquals(3, inlineActionCount(192, actionPx = 48, total = 5))
-        assertEquals(2, inlineActionCount(191, actionPx = 48, total = 5))
-        assertEquals(0, inlineActionCount(40, actionPx = 48, total = 5))
-        assertEquals(0, inlineActionCount(-10, actionPx = 48, total = 5))
-        assertEquals(1, inlineActionCount(48, actionPx = 48, total = 1))
-        assertEquals(0, inlineActionCount(100, actionPx = 0, total = 5))
-    }
-
-    @Test
-    fun chromeIsRoundedPerElementAtFractionalDensity() {
-        // 420 dpi: 12dp -> 31.5 -> 32px, each 4dp -> 10.5 -> 11px; 32 + 3 * 11 = 65px (not round(28 * 2.625) = 74 or 63).
-        val density = Density(2.625f)
-        assertEquals(65, density.homeBarChromePx())
-        val actionPx = with(density) { 48.dp.roundToPx() } // 126
-        // Exactly five actions fit with zero slack; one pixel less must overflow (4 inline + overflow button).
-        assertEquals(5, inlineActionCount(5 * actionPx, actionPx, total = 5))
-        assertEquals(3, inlineActionCount(5 * actionPx - 1, actionPx, total = 5))
-    }
-
-    private data class Case(val tag: String, val fontScale: Float, val width: Int, val expectOverflow: Boolean = false)
+    private data class Case(val tag: String, val fontScale: Float)
 
     @Composable
     private fun Localized(case: Case, content: @Composable () -> Unit) {
@@ -222,14 +180,6 @@ class HestiaHomeTopBarTest {
         return RuntimeEnvironment.getApplication().createConfigurationContext(config).getString(res)
     }
 
-    private fun localizedMore(case: Case) = localized(case, R.string.hestia_home_more_actions)
-
-    private fun localizedRooms(case: Case) = localized(case, R.string.hestia_rooms)
-
-    private fun menuRows() = compose.onAllNodes(hasClickAction() and hasAnyAncestor(isPopup())).fetchSemanticsNodes().map {
-        it.config[SemanticsProperties.Text].single().text
-    }
-
     private fun actionDescriptions() = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().map {
         it.config[SemanticsProperties.ContentDescription].single()
     }
@@ -240,6 +190,7 @@ class HestiaHomeTopBarTest {
         canAddReceipt: Boolean = false,
         calendarAvailable: Boolean = false,
         canPairDevice: Boolean = false,
+        canViewAlarm: Boolean = false,
     ) = homeToolbarItems(
         canReviewReceipts, canReadBudget, canAddReceipt, calendarAvailable,
         onReviewReceipts = { clicked += HomeAction.ReviewReceipts },
@@ -249,9 +200,11 @@ class HestiaHomeTopBarTest {
         onSettings = { clicked += HomeAction.Settings },
         canPairDevice = canPairDevice,
         onPairDevice = { clicked += HomeAction.PairDevice },
+        canViewAlarm = canViewAlarm,
+        onAlarm = { clicked += HomeAction.Alarm },
     )
 
-    private fun allActions() = actions(true, true, true, true)
+    private fun allActions() = actions(true, true, true, true, canViewAlarm = true)
 
     private fun show(
         width: Int,
