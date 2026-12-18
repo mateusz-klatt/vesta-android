@@ -40,5 +40,6 @@
     <string name="hestia_submission_no_matches">Ende nuk ka transaksion që përputhet. Mund ta ruash faturën pa të.</string>
     <string name="hestia_submission_linked">U lidh me transaksionin</string>
     <string name="hestia_submission_awaiting_link">Në pritje të transaksionit bankar</string>
+    <string name="hestia_submission_link_suspected">Serveri mund ta ketë refuzuar transaksionin bankar, për shembull sepse data u ndryshua. Kontrollo datën, ose zgjidh “Mos e lidh” dhe ruaje përsëri.</string>
     <string name="hestia_submission_link_rejected">Zgjidh një transaksion tjetër ose ruaje faturën pa të.</string>
 </resources>

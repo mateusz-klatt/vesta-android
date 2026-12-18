@@ -196,6 +196,11 @@ internal class HestiaReceiptSubmissionStore(
             val receipt = try {
                 api.confirm(review.draft, confirmation, review.link)
             } catch (failure: HestiaReceiptWriteFailure) {
+                if (failure.linkSuspected) {
+                    // The match stays on offer: it fits again once the date is corrected.
+                    show(review, R.string.hestia_submission_link_suspected)
+                    return@attempt
+                }
                 if (!failure.linkRejected) throw failure
                 // Hestia saved nothing, so the owner can pick another transaction or save unlinked.
                 show(review.withoutChosenCandidate(), R.string.hestia_submission_link_rejected)
