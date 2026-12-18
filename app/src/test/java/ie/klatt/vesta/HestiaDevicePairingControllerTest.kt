@@ -2036,6 +2036,8 @@ class HestiaDevicePairingControllerTest {
             val before = cancelled
             val key = requireNotNull(fixture.store.coordinator.admission.get().key)
 
+            val admission = fixture.controller.admission()
+
             if (queueOnly) {
                 fixture.disk.refuse(DiskStep.List) { it.name == "hestia-device-revocations.v1" }
             } else {
@@ -2046,6 +2048,9 @@ class HestiaDevicePairingControllerTest {
                 val refusal = runCatching { fixture.store.authorize(Origin, token.token) }.exceptionOrNull()
                 assertEquals(HestiaFailureKind.Network, (refusal as HestiaFailure).kind)
                 assertFalse(fixture.controller.hasPairedDevice())
+                // Answers that share an admission agree, whatever another thread finds in between.
+                assertTrue(fixture.controller.hasPairedDevice(admission))
+                assertFalse(fixture.controller.credentialUnreadable(admission))
             }
             fixture.controller.refresh()
             presence.follow(fixture.controller, fixture.current)

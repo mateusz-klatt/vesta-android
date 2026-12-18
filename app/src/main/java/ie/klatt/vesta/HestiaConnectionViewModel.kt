@@ -1514,15 +1514,16 @@ internal fun AlarmPresenceCoordinator.follow(pairing: HestiaDevicePairingControl
     // and neither does a features probe that looks like an older server.
     val resolved = snapshot.presenceKnown || snapshot.canReportPresence
     if (account != null && resolved) {
+        val admission = pairing.admission()
         onAccess(
             snapshot.canReportPresence,
-            pairing.presenceCredential(),
-            pairing.hasPairedDevice(),
+            pairing.presenceCredential(admission),
+            pairing.hasPairedDevice(admission),
             grantKnown = snapshot.presenceKnown,
             account = account,
             deviceExpired = pairing.hasExpiredDevice(),
             credentialMissing = pairing.credentialMissing(),
-            credentialUnreadable = pairing.credentialUnreadable(),
+            credentialUnreadable = pairing.credentialUnreadable(admission),
         )
         return
     }

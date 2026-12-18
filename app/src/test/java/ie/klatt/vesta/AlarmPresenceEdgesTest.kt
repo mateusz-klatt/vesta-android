@@ -116,7 +116,7 @@ class AlarmPresenceEdgesTest {
 
         val outcomes = mapOf(
             200 to AlarmReportResult.Retry,
-            400 to AlarmReportResult.Rejected,
+            400 to AlarmReportResult.Retry,
             // Without hestia's error code they come from a proxy in front of it.
             401 to AlarmReportResult.Retry,
             403 to AlarmReportResult.Retry,
@@ -134,13 +134,15 @@ class AlarmPresenceEdgesTest {
         val refusals = listOf(
             Triple(401, "device_token_revoked", AlarmReportResult.Refused),
             Triple(401, "device_token_invalid", AlarmReportResult.Unrecognized),
-            Triple(401, "budget_forbidden", AlarmReportResult.Rejected),
+            Triple(401, "budget_forbidden", AlarmReportResult.Retry),
             Triple(401, "device_token_expired", AlarmReportResult.DeviceExpired),
             Triple(403, "budget_forbidden", AlarmReportResult.Refused),
             Triple(403, "auth_forbidden", AlarmReportResult.Refused),
             Triple(403, "alarm_device_forbidden", AlarmReportResult.Refused),
             Triple(403, "alarm_presence_replaced", AlarmReportResult.Replaced),
-            Triple(403, "proxy_denied", AlarmReportResult.Rejected),
+            Triple(403, "proxy_denied", AlarmReportResult.Retry),
+            Triple(400, "alarm_presence_invalid", AlarmReportResult.Rejected),
+            Triple(400, "incomplete body", AlarmReportResult.Retry),
         )
         refusals.forEach { (status, code, expected) ->
             val api = HestiaAlarmPresenceApi(HestiaTransport { HestiaResponse(status, """{"ok":false,"error":"$code"}""") })

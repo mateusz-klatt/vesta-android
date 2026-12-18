@@ -136,9 +136,9 @@ internal class HestiaDevicePairingController(
     }
 
     /** Device token that was issued with presence.report, if one is installed for this session. */
-    fun presenceCredential(): AlarmReporterCredential? {
+    fun presenceCredential(admission: HestiaDeviceRevocationCoordinator.Admission = admission()): AlarmReporterCredential? {
         val credential = binding?.ownedCredential ?: return null
-        if (credential.expired || !store.cachedAdmission(credential) ||
+        if (credential.expired || !store.cachedAdmission(credential, admission) ||
             HestiaPresenceReportPermission !in credential.issuedPermissions
         ) return null
         return credential.asReporter()
@@ -154,16 +154,22 @@ internal class HestiaDevicePairingController(
     private fun HestiaDeviceCredential.asReporter() =
         AlarmReporterCredential(origin, token, alarmAccountKey(origin, actor))
 
-    fun hasPairedDevice(): Boolean = binding?.ownedCredential?.let { it.expired || store.cachedAdmission(it) } == true
+    /** What the store last said. It can change on another thread, so answers that belong together share one. */
+    fun admission(): HestiaDeviceRevocationCoordinator.Admission = store.coordinator.admission.get()
+
+    fun hasPairedDevice(admission: HestiaDeviceRevocationCoordinator.Admission = admission()): Boolean =
+        binding?.ownedCredential?.let { it.expired || store.cachedAdmission(it, admission) } == true
 
     /** The bound account's credential was read and is not there: not a vault that could not be read. */
     fun credentialMissing(): Boolean = binding?.let { it.ownedCredential == null && it.credentialMissing } == true
 
     /** The vault could not be read, so the bound account may still have a credential in it. */
-    fun credentialUnreadable(): Boolean = binding?.let {
+    fun credentialUnreadable(
+        admission: HestiaDeviceRevocationCoordinator.Admission = admission(),
+    ): Boolean = binding?.let {
         val credential = it.ownedCredential
         // A request can find the vault unreadable while the token is held here: it loses its admission, not its place.
-        if (credential == null) it.credentialUnreadable else !credential.expired && store.installUnreadable()
+        if (credential == null) it.credentialUnreadable else !credential.expired && admission.unreadable
     } == true
 
     /** The bound login, for the session-authorized alarm routes. */
