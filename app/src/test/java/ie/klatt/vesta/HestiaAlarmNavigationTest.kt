@@ -68,6 +68,7 @@ class HestiaAlarmNavigationTest {
     private var alarmStatusCode = 200
     private var alarmModeCode = 200
     private var ackAllSupported = false
+    private var deviceExchange = true
     private var ackAllDone = false
     private var pushTokenCode = 200
     private var alarmStreams = 0
@@ -763,8 +764,9 @@ class HestiaAlarmNavigationTest {
         val checks = capabilityChecks()
         compose.mainClock.advanceTimeBy(31_000)
         awaitRequest { viewModel.alarm.devices.ui.value == null }
-        assertEquals(checks + 1, capabilityChecks())
+        assertTrue(capabilityChecks() > checks)
         awaitText("The alarm is not armed")
+        val listed = requests.count { it.path == HestiaAlarmDevicesPath }
         compose.onNodeWithText("Presence devices").assertDoesNotExist()
         compose.onNodeWithText("Remove this device?").assertDoesNotExist()
         compose.onNodeWithText("Acknowledge").assertIsDisplayed()
@@ -775,13 +777,67 @@ class HestiaAlarmNavigationTest {
             assertNull(viewModel.alarm.devices.ui.value)
             assertTrue(pushStore.enabled)
             assertEquals(0, fcmDeletes)
-            assertEquals(2, requests.count { it.path == HestiaAlarmDevicesPath })
+            assertEquals(listed, requests.count { it.path == HestiaAlarmDevicesPath })
             assertFalse(requests.any { it.path == HestiaAlarmDevicesUnenrollPath })
         }
         val reads = requests.count { it.path == HestiaAlarmStatusPath }
+        val settled = capabilityChecks()
         compose.mainClock.advanceTimeBy(31_000)
         awaitRequest { requests.count { it.path == HestiaAlarmStatusPath } > reads }
-        assertEquals(checks + 1, capabilityChecks())
+        awaitRequest { capabilityChecks() > settled }
+        // Only the regular check: the answer it confirms starts no further one.
+        assertEquals(settled + 1, capabilityChecks())
+    }
+
+    @Test
+    fun losingAlarmControlAndThenViewWhileTheAlarmIsOpenNeedsNoRefusal() {
+        ackAllSupported = true
+        role = "viewer"
+        permissions = """["ioc.view","alarm.view","alarm.control"]"""
+        showHome()
+        enableAlarmNotifications()
+        openAlarmScreen()
+        compose.onNodeWithText("Acknowledge").assertIsDisplayed()
+        // With the live stream there is no poll for data.
+        awaitRequest { alarmStreams == 1 }
+
+        // A check that fails changes nothing.
+        capabilitiesStatus = 503
+        var checks = capabilityChecks()
+        compose.mainClock.advanceTimeBy(31_000)
+        awaitRequest { capabilityChecks() > checks }
+        compose.onNodeWithText("Acknowledge").assertIsDisplayed()
+
+        capabilitiesStatus = 200
+        permissions = """["ioc.view","alarm.view"]"""
+        compose.mainClock.advanceTimeBy(31_000)
+        awaitText("You can view the alarm but not change it.")
+        compose.onNodeWithText("Acknowledge").assertDoesNotExist()
+        compose.onNodeWithText("Armed").assertIsNotEnabled()
+        compose.runOnIdle { assertTrue(pushStore.enabled) }
+
+        permissions = """["ioc.view"]"""
+        checks = capabilityChecks()
+        compose.mainClock.advanceTimeBy(31_000)
+        awaitRequest { capabilityChecks() > checks && viewModel.alarm.ui.value == null }
+        compose.onNodeWithText(NoPermission).assertIsDisplayed()
+        compose.onNodeWithText("Rooms").assertIsDisplayed()
+    }
+
+    @Test
+    fun aMemberOpensTheAlarmOnAServerWithoutDeviceExchange() {
+        ackAllSupported = true
+        deviceExchange = false
+        role = "viewer"
+        permissions = """["alarm.view"]"""
+        openAlarm()
+        awaitText("You can view the alarm but not change it.")
+        compose.runOnIdle {
+            val state = checkNotNull(viewModel.devicePairing).state.value
+            assertTrue(state.requiresUpdate)
+            assertFalse(state.canPair)
+            assertFalse(state.canReadNativeBudget)
+        }
     }
 
     @Test
@@ -1126,7 +1182,9 @@ class HestiaAlarmNavigationTest {
             "/api/discovery" -> HestiaResponse(403)
             "/api/auth/features" -> HestiaResponse(
                 featuresStatus,
-                if (ackAllSupported && request.contractVersion == HestiaAlarmAckAllContract) {
+                if (!deviceExchange) {
+                    """{"auth_contract":2,"features":["capabilities"],"qr_origin":null,"budget_native_edit":false,"budget_delegated_read":false,"receipt_device_group_detail":false,"receipt_device_evidence":false,"receipt_device_transaction_search":false}"""
+                } else if (ackAllSupported && request.contractVersion == HestiaAlarmAckAllContract) {
                     """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null,"budget_native_edit":false,"budget_delegated_read":false,"receipt_device_group_detail":false,"receipt_device_evidence":$receiptDeviceEvidence,"receipt_device_transaction_search":false}"""
                 } else {
                     """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null}"""

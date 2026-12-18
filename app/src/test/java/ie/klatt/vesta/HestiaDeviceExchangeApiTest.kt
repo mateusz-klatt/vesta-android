@@ -235,7 +235,7 @@ class HestiaDeviceExchangeApiTest {
     fun missingFeaturesStopBeforeTheAuthenticatedCapabilityQuery() = runTest {
         val responses = (listOf(404, 405, 501).map(::HestiaResponse)) + listOf(
             HestiaResponse(200, """{"auth_contract":1,"features":["capabilities","device_exchange"]}"""),
-            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","future"]}"""),
+            HestiaResponse(200, """{"auth_contract":2,"features":["future"]}"""),
             HestiaResponse(200, """{"auth_contract":2,"features":["device_exchange"]}"""),
         )
         responses.forEach { legacy ->
@@ -245,6 +245,52 @@ class HestiaDeviceExchangeApiTest {
             assertEquals("/api/auth/features", request.path)
             assertNull(request.bearerToken)
         }
+    }
+
+    @Test
+    fun withoutDeviceExchangeOnlyTheAlarmAccessIsRead() = runTest {
+        val capabilities = HestiaResponse(
+            200,
+            """{"user":"$user","installation_permissions":["alarm.view","alarm.control","presence.report"],
+              "own_budget":{"can_view":true,"can_use_receipts":true,
+                "permissions":["budget.view","budget.edit","budget.receipts.add"]},
+              "delegated_receipts":{"can_use":true,"permissions":["budget.receipts.add"]}}""",
+        )
+        val flags = """"budget_native_edit":false,"budget_delegated_read":false,"receipt_device_group_detail":false,""" +
+            """"receipt_device_evidence":false,"receipt_device_transaction_search":false"""
+        suspend fun probe(features: String): Pair<HestiaDeviceAuthorization, List<HestiaRequest>> {
+            val requests = mutableListOf<HestiaRequest>()
+            val api = HestiaDeviceExchangeApi { request ->
+                requests += request
+                if (request.path == "/api/auth/features") {
+                    HestiaResponse(200, """{"auth_contract":2,"features":$features,"qr_origin":null,$flags}""")
+                } else {
+                    capabilities
+                }
+            }
+            return checkNotNull(api.probe(session, current)) to requests
+        }
+
+        for (features in listOf("""["capabilities"]""", """["capabilities","budget_native_read"]""")) {
+            val (alarmOnly, requests) = probe(features)
+            assertEquals(listOf("/api/auth/features", "/api/me/capabilities"), requests.map { it.path })
+            assertFalse(alarmOnly.offersExchange)
+            assertTrue(alarmOnly.canViewAlarm)
+            assertTrue(alarmOnly.canControlAlarm)
+            assertTrue(alarmOnly.alarmResolved)
+            assertFalse(alarmOnly.canPairDevice)
+            assertFalse(alarmOnly.canAddReceipt)
+            assertFalse(alarmOnly.canReadBudget)
+            assertFalse(alarmOnly.canReportPresence)
+            assertFalse(alarmOnly.presenceResolved)
+        }
+
+        val (full, _) = probe("""["capabilities","device_exchange","budget_native_read"]""")
+        assertTrue(full.offersExchange)
+        assertTrue(full.canPairDevice)
+        assertTrue(full.canReadBudget)
+        assertTrue(full.canReportPresence)
+        assertTrue(full.presenceResolved)
     }
 
     @Test

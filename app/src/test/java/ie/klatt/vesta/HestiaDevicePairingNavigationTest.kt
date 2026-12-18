@@ -168,7 +168,10 @@ class HestiaDevicePairingNavigationTest {
     fun serverWithoutDeviceExchangeAsksForAnUpdateInsteadOfPairing() {
         legacyServer = true
         val viewModel = showHome(withSubmission = true)
-        compose.waitUntil(5_000) { viewModel.devicePairing?.state?.value?.requiresUpdate == true }
+        // The check reads storage, so the main looper has to run for its answer to arrive.
+        compose.waitUntil(5_000) {
+            compose.runOnIdle { viewModel.devicePairing?.state?.value?.requiresUpdate == true }
+        }
         compose.onNodeWithContentDescription("Pair device").assertDoesNotExist()
         compose.onNodeWithContentDescription("Settings").performClick()
         awaitText("Not paired")
@@ -179,7 +182,7 @@ class HestiaDevicePairingNavigationTest {
         compose.onNodeWithText("Cancel").performClick()
         awaitText("Not paired")
         compose.runOnIdle {
-            assertFalse(requests.any { it.path == Exchange || it.path == "/api/me/capabilities" })
+            assertFalse(requests.any { it.path == Exchange })
         }
     }
 
