@@ -1603,12 +1603,18 @@ class HestiaAlarmStoreTest {
     }
 
     @Test
-    fun acknowledgeAllIsWithdrawnAfterAcknowledgingNothingUntilANewerFire() = runTest {
+    fun acknowledgeAllIsWithdrawnOnceDoneUntilAnotherFireIsEligible() = runTest {
+        for (acknowledged in listOf(0, 3)) {
+            acknowledgeAllIsWithdrawnOnceDone(acknowledged)
+        }
+    }
+
+    private fun TestScope.acknowledgeAllIsWithdrawnOnceDone(acknowledged: Int) {
         val fixture = Fixture(backgroundScope, ackAllSupported = true)
         val late = event("old", "fired", occurredAt = 20.0, fireAt = 41.0)
         val acked = event("new", "fired", acked = true, occurredAt = 30.0, fireAt = 40.0)
         fixture.replies[HestiaAlarmEventsPath] = { HestiaResponse(200, """{"events":[$acked,$late],"next_cursor":"more"}""") }
-        fixture.replies[HestiaAlarmAckAllPath] = { HestiaResponse(200, """{"ok":true,"acknowledged":0}""") }
+        fixture.replies[HestiaAlarmAckAllPath] = { HestiaResponse(200, """{"ok":true,"acknowledged":$acknowledged}""") }
         fixture.store.open()
         runCurrent()
         fixture.store.requestAcknowledgeAll()
@@ -1619,6 +1625,13 @@ class HestiaAlarmStoreTest {
         assertFalse(fixture.ui.canAcknowledgeAll)
         // The event itself can still be acknowledged.
         assertEquals(1, fixture.ui.unacknowledgedFiredCount)
+
+        // The clock stepped back: the same boundary covers this fire, and the list shows it.
+        val earlier = event("earlier", "fired", occurredAt = 25.0, fireAt = 35.0)
+        fixture.replies[HestiaAlarmEventsPath] = { HestiaResponse(200, """{"events":[$acked,$earlier,$late],"next_cursor":"more"}""") }
+        fixture.store.refreshLive()
+        runCurrent()
+        assertTrue(fixture.ui.canAcknowledgeAll)
 
         val newer = event("newer", "fired", occurredAt = 50.0)
         fixture.replies[HestiaAlarmEventsPath] = { HestiaResponse(200, """{"events":[$newer,$acked,$late],"next_cursor":"more"}""") }

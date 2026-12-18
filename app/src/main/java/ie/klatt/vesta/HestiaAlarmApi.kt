@@ -202,8 +202,8 @@ internal sealed interface HestiaAlarmAckAll {
 }
 
 /**
- * The manager-session alarm routes. Hestia does not negotiate a contract version on the base routes, so none is sent;
- * `/api/alarm/events/ack-all` and its `/api/auth/features` probe send [HestiaAlarmAckAllContract].
+ * The manager-session alarm routes. The status, mode and single acknowledgement send no contract version.
+ * The event list, `/api/alarm/events/ack-all` and its `/api/auth/features` probe send [HestiaAlarmAckAllContract].
  * 401 and 403 are thrown as [HestiaFailure] on the base routes; a route an older server lacks reads as [HestiaAlarmRead.Unavailable].
  */
 internal class HestiaAlarmApi(

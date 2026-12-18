@@ -82,7 +82,7 @@ internal data class HestiaAlarmUi(
     val pendingAckAll: HestiaAlarmAckAllConfirmation? = null,
     /** A notice from bulk acknowledgement (rate limit, list changed, refusal, or failure). */
     val ackAllNotice: HestiaAlarmAckAllNotice? = null,
-    /** The last boundary hestia had nothing left to acknowledge for. A later fire never becomes eligible for it. */
+    /** The last boundary hestia acknowledged everything through, so pages not loaded yet have nothing left for it. */
     val ackAllSettledBoundary: String? = null,
     /** Acknowledgement failures by event, in the order they arrived. */
     val notAcknowledged: Map<String, HestiaAlarmFailure> = emptyMap(),
@@ -102,8 +102,9 @@ internal data class HestiaAlarmUi(
     val canAcknowledgeAll: Boolean
         get() {
             if (!ackAllSupported || !canControl || unacknowledgedFiredCount == 0) return false
-            val boundary = ackAllBoundary?.takeIf { it.id != ackAllSettledBoundary } ?: return false
-            return events.any { it.isAcknowledgedThrough(boundary) } || hasMoreEvents && boundary.fireAt != null
+            val boundary = ackAllBoundary ?: return false
+            return events.any { it.isAcknowledgedThrough(boundary) } ||
+                hasMoreEvents && boundary.fireAt != null && boundary.id != ackAllSettledBoundary
         }
 
     private companion object {
@@ -483,7 +484,7 @@ internal class HestiaAlarmStore(
                     load?.cancel()
                     state.value = now.copy(
                         ackAllNotice = null,
-                        ackAllSettledBoundary = if (result.acknowledged == 0) pending.boundaryEventId else now.ackAllSettledBoundary,
+                        ackAllSettledBoundary = pending.boundaryEventId,
                         failure = now.failure.takeIf { now.modeFailure != null || it == HestiaAlarmFailure.Forbidden },
                         isLoading = false,
                     )
