@@ -41,6 +41,7 @@ class VestaThemeTest {
         assertEquals(Color(0xFFFFFDF8), colors.surface)
         assertEquals(Color.Black, colors.onSurface)
         assertEquals(Color(0xFF3C3C43).copy(alpha = 0.74f), colors.onSurfaceVariant)
+        assertEquals(Color(0xFF1E7B34), colors.credit)
         assertContrast(colors)
     }
 
@@ -53,6 +54,7 @@ class VestaThemeTest {
         assertEquals(Color(0xFF322619), colors.surface)
         assertEquals(Color.White, colors.onSurface)
         assertEquals(Color(0xFFEBEBF5).copy(alpha = 0.60f), colors.onSurfaceVariant)
+        assertEquals(Color(0xFF30D158), colors.credit)
         assertContrast(colors)
     }
 
