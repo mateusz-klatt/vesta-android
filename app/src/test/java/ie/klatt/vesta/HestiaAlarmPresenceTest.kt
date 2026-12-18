@@ -2178,6 +2178,44 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
+    fun whatAccessAsksForWhileTheRecordIsUnreadableHappensAfterwards() = runTest {
+        // Opted out, but the token still carries presence: hestia must drop it.
+        val optedOut = RefusingStore(MemoryAlarmEnrollmentStore()).apply { readable = false }
+        val withdrawing = harness(optedOut)
+        var withdrawals = 0
+        withdrawing.coordinator.withdrawPresence = { withdrawals++; true }
+        withdrawing.coordinator.onAccess(true, credential, paired = true, grantKnown = true, account = account)
+        assertEquals(0, withdrawals)
+        optedOut.readable = true
+        withdrawing.coordinator.onForeground()
+        assertEquals(1, withdrawals)
+        assertFalse(optedOut.read().withdrawPending)
+
+        // Opted in, with a paired token that cannot report: this phone enrolls.
+        val optedIn = RefusingStore(enrolledStore()).apply { readable = false }
+        val enrolling = harness(optedIn)
+        var enrollments = 0
+        enrolling.coordinator.enrollPresence = { enrollments++; AlarmEnrollOutcome.Refused }
+        enrolling.coordinator.onAccess(true, null, paired = true, grantKnown = true, account = account)
+        assertEquals(0, enrollments)
+        optedIn.readable = true
+        enrolling.coordinator.onForeground()
+        assertEquals(1, enrollments)
+
+        // Another account signed in: the first one's home and opt-in go.
+        val previous = RefusingStore(enrolledStore(AlarmPlace.Away)).apply { readable = false }
+        val switched = harness(previous)
+        val other = alarmAccountKey(origin, "synthetic-other")
+        switched.coordinator.onAccess(true, null, paired = false, grantKnown = true, account = other)
+        assertEquals(home, previous.read().home)
+        previous.readable = true
+        switched.coordinator.onForeground()
+        assertNull(previous.read().home)
+        assertFalse(previous.read().reporting)
+        assertNull(switched.geofence.installed)
+    }
+
+    @Test
     fun anOptOutOverAnUnreadableRecordStopsAtOnceAndIsFinishedByTheNextProcess() = runTest {
         val store = RefusingStore(enrolledStore(AlarmPlace.Away)).apply { readable = false; refuse = true }
         val files = GateFiles()
