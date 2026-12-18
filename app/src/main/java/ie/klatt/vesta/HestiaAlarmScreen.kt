@@ -36,7 +36,6 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -101,7 +100,7 @@ internal fun HestiaAlarmScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.hestia_alarm_title)) },
                 actions = {
-                    TextButton(onClick = actions.onClose) { Text(stringResource(R.string.display_settings_done)) }
+                    HestiaTextButton(onClick = actions.onClose) { Text(stringResource(R.string.display_settings_done)) }
                 },
             )
         },
@@ -162,7 +161,7 @@ internal fun HestiaAlarmScreen(
                         }
                         if (state.hasMoreEvents) {
                             item {
-                                TextButton(
+                                HestiaTextButton(
                                     onClick = actions.onLoadMore,
                                     enabled = !state.isLoadingMore,
                                     modifier = Modifier.padding(8.dp),
@@ -182,10 +181,10 @@ internal fun HestiaAlarmScreen(
                 Text(stringResource(if (armed) R.string.hestia_alarm_confirm_arm else R.string.hestia_alarm_confirm_disarm))
             },
             confirmButton = {
-                TextButton(
+                HestiaTextButton(
                     onClick = actions.onConfirmMode,
                     colors = if (armed) {
-                        ButtonDefaults.textButtonColors()
+                        ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.accentText)
                     } else {
                         ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
                     },
@@ -194,7 +193,7 @@ internal fun HestiaAlarmScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = actions.onCancelMode) { Text(stringResource(R.string.hestia_alarm_cancel)) }
+                HestiaTextButton(onClick = actions.onCancelMode) { Text(stringResource(R.string.hestia_alarm_cancel)) }
             },
         )
     }
@@ -203,12 +202,12 @@ internal fun HestiaAlarmScreen(
             onDismissRequest = actions.onCancelAcknowledgeAll,
             text = { Text(stringResource(R.string.hestia_alarm_confirm_ack_all)) },
             confirmButton = {
-                TextButton(onClick = actions.onConfirmAcknowledgeAll) {
+                HestiaTextButton(onClick = actions.onConfirmAcknowledgeAll) {
                     Text(stringResource(R.string.hestia_alarm_ack_all))
                 }
             },
             dismissButton = {
-                TextButton(onClick = actions.onCancelAcknowledgeAll) {
+                HestiaTextButton(onClick = actions.onCancelAcknowledgeAll) {
                     Text(stringResource(R.string.hestia_alarm_cancel))
                 }
             },
@@ -399,7 +398,7 @@ internal fun HestiaAlarmNotificationsRow(push: AlarmPushCoordinator, showHeading
             modifier = Modifier.padding(horizontal = 24.dp).semantics { liveRegion = LiveRegionMode.Polite },
         )
         if (notice == AlarmPushNotice.PermissionDenied) {
-            TextButton(onClick = { context.openNotificationSettings() }, modifier = Modifier.padding(horizontal = 16.dp)) {
+            HestiaTextButton(onClick = { context.openNotificationSettings() }, modifier = Modifier.padding(horizontal = 16.dp)) {
                 Text(stringResource(R.string.hestia_alarm_notifications_settings))
             }
         }

@@ -110,8 +110,9 @@ class HestiaAlarmDevicesTest {
         runCurrent()
         assertEquals(3, fixture.count(HestiaAlarmDevicesPath))
 
-        // The contract header goes on these calls only.
-        assertTrue(fixture.sent.filter { it.path != HestiaAlarmDevicesPath }.all { it.contractVersion == null })
+        // Of the other reads, only the event list names a contract.
+        val others = fixture.sent.filter { it.path != HestiaAlarmDevicesPath }
+        assertTrue(others.all { it.contractVersion == "0.103.0".takeIf { _ -> it.path == HestiaAlarmEventsPath } })
     }
 
     @Test

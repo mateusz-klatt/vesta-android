@@ -33,7 +33,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -352,7 +351,7 @@ internal fun ReceiptScreen(state: ReceiptScanUi, actions: ReceiptScreenActions, 
                 } else {
                     ReceiptCaptureOptions(state, actions)
                 }
-                TextButton(onClick = actions.onHestia) {
+                HestiaTextButton(onClick = actions.onHestia) {
                     val label = if (onPaste == null) R.string.hestia_open else R.string.hestia_pairing_cancel
                     Text(stringResource(label))
                 }
@@ -383,6 +382,7 @@ internal fun ReceiptScreen(state: ReceiptScanUi, actions: ReceiptScreenActions, 
                 state.text?.takeIf { stagedPhotos == null }?.let { text ->
                     ReceiptOverlapNotice(state)
                     OutlinedTextField(
+                        colors = hestiaTextFieldColors(),
                         value = text,
                         onValueChange = actions.onEditText,
                         enabled = !state.isBusy,
@@ -426,7 +426,7 @@ private fun ReceiptCaptureOptions(state: ReceiptScanUi, actions: ReceiptScreenAc
     }
     val onPaste = actions.onPaste
     if (onPaste != null) {
-        TextButton(onClick = onPaste, enabled = !state.isBusy) {
+        HestiaTextButton(onClick = onPaste, enabled = !state.isBusy) {
             Text(stringResource(R.string.hestia_submission_paste))
         }
     }

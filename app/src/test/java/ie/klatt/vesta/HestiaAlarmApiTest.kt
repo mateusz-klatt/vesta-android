@@ -61,7 +61,7 @@ class HestiaAlarmApiTest {
     fun eventsKeepValidRecordsAndTheCursor() {
         val page = decodeAlarmEvents(json("""
             {"events":[
-              {"id":"e1","node":1,"kind":"door","occurred_at":10,"state":"fired","acked_by":null,"acked_at":null},
+              {"id":"e1","node":1,"kind":"door","occurred_at":10,"state":"fired","acked_by":null,"acked_at":null,"fire_at":12.5},
               {"id":"e2","node":2,"kind":"motion","occurred_at":9,"state":"pending"},
               {"id":"e3","node":"x","kind":"door","occurred_at":8,"state":"cancelled","acked_by":"m","acked_at":11},
               {"kind":"door"}
@@ -70,6 +70,7 @@ class HestiaAlarmApiTest {
         assertEquals(listOf("e1", "e2", "e3"), page.events.map { it.id })
         assertEquals("9.0:e2", page.nextCursor)
         assertTrue(page.events[0].canAcknowledge)
+        assertEquals(listOf(12.5, null, null), page.events.map { it.fireAt })
         assertEquals(AlarmEventKind.Motion, page.events[1].kind)
         assertEquals(AlarmEventState.Pending, page.events[1].state)
         assertFalse(page.events[1].canAcknowledge)
@@ -79,7 +80,7 @@ class HestiaAlarmApiTest {
     }
 
     @Test
-    fun readsUseTheSessionWithoutAContractAndAnOlderServerIsUnavailable() = runTest {
+    fun readsUseTheSessionAndOnlyEventsNameAContract() = runTest {
         val sent = mutableListOf<HestiaRequest>()
         var status = 200
         val api = HestiaAlarmApi { request ->
@@ -92,7 +93,9 @@ class HestiaAlarmApiTest {
         assertTrue(api.status(session) is HestiaAlarmRead.Loaded)
         assertTrue(api.events(session, cursor = "1.0:e") is HestiaAlarmRead.Loaded)
         assertEquals(mapOf("limit" to "50", "cursor" to "1.0:e"), sent.last().query)
-        assertTrue(sent.all { it.bearerToken == "fixture-session" && it.contractVersion == null && it.method == "GET" })
+        assertTrue(sent.all { it.bearerToken == "fixture-session" && it.method == "GET" })
+        // The version only adds fire_at; an older server ignores it.
+        assertEquals(listOf(null, "0.103.0"), sent.map { it.contractVersion })
         status = 404
         assertEquals(HestiaAlarmRead.Unavailable, api.status(session))
         assertEquals(HestiaAlarmRead.Unavailable, api.events(session))

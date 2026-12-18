@@ -19,7 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -138,10 +137,10 @@ private fun BudgetTransactionFooter(state: HestiaBudgetTransactionsUi, onLoadMor
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
-                TextButton(onClick = onRetry) { Text(stringResource(R.string.hestia_budget_retry)) }
+                HestiaTextButton(onClick = onRetry) { Text(stringResource(R.string.hestia_budget_retry)) }
             }
             state.loading == HestiaBudgetTransactionLoad.FirstPage -> CircularProgressIndicator()
-            state.hasNextPage -> TextButton(enabled = state.loading == null, onClick = onLoadMore) {
+            state.hasNextPage -> HestiaTextButton(enabled = state.loading == null, onClick = onLoadMore) {
                 if (state.loading == HestiaBudgetTransactionLoad.NextPage) {
                     CircularProgressIndicator(Modifier.size(20.dp))
                 } else {

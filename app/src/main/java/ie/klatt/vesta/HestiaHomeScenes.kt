@@ -9,7 +9,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,7 +78,7 @@ internal fun HestiaHomeScenes(
             }
             HestiaBlindSlider(label, reported, enabled, preview, onSetAllBlindsPosition)
             // A group can deliberately target its existing average or the neutral position.
-            TextButton(
+            HestiaTextButton(
                 onClick = { if (preview.value == null) onSetAllBlindsPosition(target) },
                 enabled = enabled && preview.value == null,
                 modifier = Modifier.align(Alignment.End),

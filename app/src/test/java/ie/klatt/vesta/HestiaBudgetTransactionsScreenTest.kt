@@ -10,6 +10,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -105,6 +107,25 @@ class HestiaBudgetTransactionsScreenTest {
 
         assertEquals(colors.credit, textColor("+$4.50"))
         assertEquals(colors.onSurface, textColor("-$4.50"))
+    }
+
+    @Test
+    fun monthlyCardUsesTheSharedCardPadding() {
+        compose.setContent {
+            VestaTheme(darkTheme = false) {
+                HestiaBudgetTransactionsCard(
+                    HestiaBudgetTransactionsUi(
+                        TransactionQuery, listOf(transaction("one")), filteredTotal = null, loading = null, hasNextPage = false,
+                    ),
+                    onLoadMore = {}, onRetry = {},
+                )
+            }
+        }
+
+        // The card starts at the edge of the root, so the title's offset is the card's padding.
+        val title = compose.onNode(isHeading()).getUnclippedBoundsInRoot()
+        assertEquals(14f, title.left.value, 0.5f)
+        assertEquals(14f, title.top.value, 0.5f)
     }
 
     private fun textColor(text: String): Color {
