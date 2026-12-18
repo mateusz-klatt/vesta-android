@@ -21,7 +21,7 @@ A verified installation login is restored from Android Keystore-encrypted, no-ba
 
 ## CI sideloads
 
-Use the `vesta-debug` artifact for a standard debug sideload. To update an existing fleet-signed installation in place, download the `vesta-fleet` artifact, extract it, and run `adb install -r vesta-fleet.apk`.
+Use the `vesta-debug` artifact for a standard debug sideload. Its version name ends with the commit it was built from, such as `2.1.0-0123abcd`; for a pull request that is GitHub's test merge commit. To update an existing fleet-signed installation in place, download the `vesta-fleet` artifact, extract it, and run `adb install -r vesta-fleet.apk`.
 
 The `fleet-apk` CI job signs `vesta-debug` and publishes `vesta-fleet` after a successful build on pushes to `master`. Configure the `fleet-sideload` GitHub Actions environment to allow deployments from `master` only and store `FLEET_SIDELOAD_KEYSTORE_B64`, `FLEET_SIDELOAD_STORE_PASSWORD`, `FLEET_SIDELOAD_KEY_ALIAS`, and `FLEET_SIDELOAD_KEY_PASSWORD` there. If any secret is missing, the job succeeds without publishing a fleet APK.
 
