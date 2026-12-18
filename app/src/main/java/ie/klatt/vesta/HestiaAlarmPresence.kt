@@ -132,8 +132,10 @@ internal fun AlarmEnrollment.withoutReporting(): AlarmEnrollment = AlarmEnrollme
 )
 
 internal interface AlarmEnrollmentStore {
-    /** Whether [read] is what is stored. Otherwise it may hold an opt-in or an opt-out that cannot be read now. */
-    val readable: Boolean get() = true
+    /** @return null while the record, which may hold an opt-in or an opt-out, cannot be read. */
+    fun readOrNull(): AlarmEnrollment? = read()
+
+    /** [readOrNull], or an empty record. */
     fun read(): AlarmEnrollment
     /** @return true when the new value was committed; false leaves the previous one in place. */
     fun update(block: (AlarmEnrollment) -> AlarmEnrollment): Boolean
@@ -361,8 +363,24 @@ internal class AlarmPresenceCoordinator(
     /** A clear of this process that storage refused. [clearGate] may remember it for the next one. */
     private var localClear: AlarmClearIntent? = null
 
-    /** [onAccess] as last called, while storage could not say what it applies to. */
-    private var heldAccess: (() -> Unit)? = null
+    /** What storage says about the record, taken from one read: two could disagree. */
+    private sealed interface RecordState {
+        class Readable(val enrollment: AlarmEnrollment) : RecordState
+
+        /** It may be anything, and nothing says that the person opted out: what is registered and scheduled stays. */
+        data object Unreadable : RecordState
+
+        /** Whatever is stored no longer counts, and nothing is watched or sent. */
+        class ClearOwed(val intent: AlarmClearIntent) : RecordState
+    }
+
+    /** An [onAccess] or [onAccessUnresolved] that came while the record could not be read. */
+    private class HeldAccess(val account: String?, val replay: () -> Unit) {
+        var sessionEnded = false
+    }
+
+    /** Replayed in order once the record can be read. Only the latest answer for an account is kept. */
+    private val heldAccess = ArrayDeque<HeldAccess>()
 
     /**
      * The person crossed the fence, or it was lost, while the record could not be read. Once it can be, the place in it
@@ -374,34 +392,45 @@ internal class AlarmPresenceCoordinator(
     /** [reconcile] was due while the record could not be read. */
     private var reconcileOwed = false
 
-    private fun owedClear(): AlarmClearIntent? = localClear ?: clearGate.intent()
+    /** A fence that no longer counts may still be registered. */
+    private var fenceLeft = false
 
-    /** A clear is owed, or storage cannot tell. Until that is settled the record counts as empty, so nothing is sent. */
-    private val masked: Boolean get() = localClear != null || clearGate.pending || !store.readable
+    private fun readRecord(): RecordState = synchronized(clearGate.lock) {
+        val local = localClear
+        when {
+            local != null -> RecordState.ClearOwed(local)
+            clearGate.pending -> clearGate.intent()?.let { RecordState.ClearOwed(it) } ?: RecordState.Unreadable
+            else -> store.readOrNull()?.let { RecordState.Readable(it) } ?: RecordState.Unreadable
+        }
+    }
 
-    /** Storage cannot tell what is enrolled, and nothing says that the person opted out. */
-    private val unreadable: Boolean get() = masked && owedClear() == null
+    private fun readEnrollment(): AlarmEnrollment? = (readRecord() as? RecordState.Readable)?.enrollment
 
+    /** While the record is not [RecordState.Readable] it counts as empty, so nothing is sent. */
     private fun currentEnrollment(): AlarmEnrollment = synchronized(clearGate.lock) {
-        store.read().let { if (masked) it.withoutReporting() else it }
+        readEnrollment() ?: store.read().withoutReporting()
     }
 
     /**
-     * Finishes whatever keeps the record masked. An owed clear that still cannot be finished leaves nothing watched or
-     * scheduled; if storage only could not be read, monitoring waits as it is.
-     * @return whether the record can be used.
+     * Every wake starts here. An owed clear is finished, and one that still cannot be leaves nothing watched or
+     * scheduled. Once the record can be read, whatever came meanwhile is applied to it.
      */
-    private fun settled(): Boolean {
-        if (masked) {
-            if (owedClear() != null) stopMonitoring()
-            if (!finishClear()) return false
+    private fun settle(): RecordState {
+        var record = readRecord()
+        if (record is RecordState.ClearOwed) {
+            stopMonitoring()
+            finishClear()
+            record = readRecord()
         }
-        heldAccess?.let { resolve ->
-            heldAccess = null
-            resolve()
+        if (record !is RecordState.Readable) return record
+        val held = heldAccess.toList()
+        heldAccess.clear()
+        for (access in held) {
+            access.replay()
+            if (access.sessionEnded) onSessionEnded()
         }
         if (missedEvent || reconcileOwed) reconcile()
-        return !masked
+        return readRecord()
     }
 
     /** Unconditional: a fresh process has no record of what an earlier one registered. */
@@ -409,7 +438,14 @@ internal class AlarmPresenceCoordinator(
         geofence.clear()
         scheduler.cancel()
         installedHomeId = null
+        fenceLeft = false
         refreshScheduled = false
+    }
+
+    private fun clearFence() {
+        if (installedHomeId != null || fenceLeft) geofence.clear()
+        installedHomeId = null
+        fenceLeft = false
     }
 
     private fun AlarmEnrollment.withPairing(from: AlarmEnrollment) = copy(
@@ -424,7 +460,7 @@ internal class AlarmPresenceCoordinator(
      */
     private fun updateEnrollment(pairing: Boolean = false, block: (AlarmEnrollment) -> AlarmEnrollment): Boolean =
         synchronized(clearGate.lock) {
-            if (masked) return@synchronized false
+            if (readRecord() !is RecordState.Readable) return@synchronized false
             store.update { stored ->
                 val next = block(stored)
                 if (pairing) next else next.withPairing(stored)
@@ -433,7 +469,8 @@ internal class AlarmPresenceCoordinator(
 
     /** The old home goes first, and only then the note that it has to. */
     private fun finishClear(): Boolean = synchronized(clearGate.lock) {
-        val intent = owedClear() ?: return@synchronized !masked
+        val record = readRecord()
+        val intent = (record as? RecordState.ClearOwed)?.intent ?: return@synchronized record is RecordState.Readable
         val cleared = store.update { stored ->
             stored.withoutReporting().copy(
                 // Turning reporting off and on again does not make hestia take this token's reports.
@@ -444,7 +481,7 @@ internal class AlarmPresenceCoordinator(
         }
         if (!cleared) return@synchronized false
         localClear = null
-        clearGate.record(false) && !masked
+        clearGate.record(false) && readRecord() is RecordState.Readable
     }
 
     /** An enrolled device keeps `presence_opt_in` while this is on, even without location access. */
@@ -475,20 +512,27 @@ internal class AlarmPresenceCoordinator(
         deviceExpired: Boolean = false,
         credentialMissing: Boolean = false,
     ) {
-        heldAccess = null
-        if (!settled() && owedClear() == null) {
+        // An earlier answer for this account is out of date.
+        if (heldAccess.lastOrNull()?.let { it.account == account } == true) heldAccess.removeLast()
+        val stored = when (val record = settle()) {
+            is RecordState.Readable -> record.enrollment
             // Nothing is cleared, withdrawn or enrolled for a record that could not be read.
-            heldAccess = {
-                onAccess(allowed, credential, paired, grantKnown, account, deviceExpired, credentialMissing)
+            RecordState.Unreadable -> {
+                heldAccess.addLast(HeldAccess(account) {
+                    onAccess(allowed, credential, paired, grantKnown, account, deviceExpired, credentialMissing)
+                })
+                return
             }
-            return
+            is RecordState.ClearOwed -> {
+                heldAccess.clear()
+                AlarmEnrollment()
+            }
         }
         if (account != null) {
             this.account = account
-            val owner = currentEnrollment().account
-            if (owner != null && owner != account) {
+            if (stored.account != null && stored.account != account) {
                 clearEnrollment()
-            } else if (owner == null && currentEnrollment().reporting) {
+            } else if (stored.account == null && stored.reporting) {
                 updateEnrollment { it.copy(account = account) }
             }
         }
@@ -512,14 +556,14 @@ internal class AlarmPresenceCoordinator(
             return
         }
         reconcile()
-        if (!allowed && grantKnown && currentEnrollment().reporting) {
+        if (!allowed && grantKnown && mayReport()) {
             clearEnrollment()
             return
         }
         deliverPendingIfNowSendable(couldSend)
         // Invariant: a presence token without the intent owes hestia a rotation. This also heals a device
         // paired while the intent was off, or one whose earlier rotation never ran.
-        if (this.credential != null && !currentEnrollment().reporting && !enabling()) {
+        if (this.credential != null && !mayReport() && !enabling()) {
             if (!currentEnrollment().withdrawPending) updateEnrollment { it.copy(withdrawPending = true) }
             withdraw()
         }
@@ -527,13 +571,29 @@ internal class AlarmPresenceCoordinator(
         redeliverOwed()
     }
 
+    /** Whether the person is, or for all that storage can tell may be, opted in. */
+    private fun mayReport(): Boolean = when (val record = readRecord()) {
+        is RecordState.Readable -> record.enrollment.reporting
+        RecordState.Unreadable -> true
+        is RecordState.ClearOwed -> false
+    }
+
     /**
      * The capability check is running or found nothing out, so monitoring stays as it is. Another account's intent
      * and home still go.
      */
     fun onAccessUnresolved(account: String) {
-        val known = listOfNotNull(this.account, currentEnrollment().account)
-        if (masked || known.any { it != account }) onAccess(false, null, paired = false, account = account)
+        val owed = readRecord() is RecordState.ClearOwed
+        val record = settle()
+        if (record == RecordState.Unreadable) {
+            // It changes nothing about an answer for the same account. Another account is told apart only later.
+            if (heldAccess.lastOrNull()?.let { it.account == account } != true) {
+                heldAccess.addLast(HeldAccess(account) { onAccessUnresolved(account) })
+            }
+            return
+        }
+        val known = listOfNotNull(this.account, (record as? RecordState.Readable)?.enrollment?.account)
+        if (owed || known.any { it != account }) onAccess(false, null, paired = false, account = account)
     }
 
     /**
@@ -541,8 +601,8 @@ internal class AlarmPresenceCoordinator(
      * the session, so the geofence, home and reports carry on, through the stored token as after a cold start.
      */
     fun onSessionEnded() {
-        heldAccess = null
         accessKnown = false
+        heldAccess.lastOrNull()?.sessionEnded = true
     }
 
     fun onToggle(enabled: Boolean, fineGranted: Boolean, backgroundGranted: Boolean) {
@@ -550,7 +610,7 @@ internal class AlarmPresenceCoordinator(
             disable()
             return
         }
-        settled()
+        settle()
         askToEnroll()
         when {
             fineGranted && backgroundGranted -> enableMonitoring()
@@ -664,10 +724,14 @@ internal class AlarmPresenceCoordinator(
         }
         // An event that found its fence stale stored a new id, which this process, maybe woken only for the
         // broadcast, has yet to register.
-        val enrollment = currentEnrollment()
-        if (unreadable || enrollment.homeId != fence && enrollment.reporting && enrollment.home != null) {
-            scheduler.reconcileSoon()
-        }
+        if (missedEvent || mayMonitor { it.homeId != fence }) scheduler.reconcileSoon()
+    }
+
+    /** Whether a background reconcile may have a fence to register. */
+    private fun mayMonitor(also: (AlarmEnrollment) -> Boolean = { true }): Boolean = when (val record = readRecord()) {
+        is RecordState.Readable -> record.enrollment.let { it.reporting && it.home != null && also(it) }
+        RecordState.Unreadable -> true
+        is RecordState.ClearOwed -> false
     }
 
     private fun askToEnroll() {
@@ -707,12 +771,15 @@ internal class AlarmPresenceCoordinator(
 
     /** @return whether [place] was stored, so it needs delivering. */
     private fun recordPlace(place: AlarmPlace, geofenceIds: Collection<String>?): Boolean {
-        if (!settled()) {
-            if (unreadable) invalidateFence()
-            return false
+        val enrollment = when (val record = settle()) {
+            is RecordState.Readable -> record.enrollment
+            RecordState.Unreadable -> {
+                missEvent()
+                return false
+            }
+            is RecordState.ClearOwed -> return false
         }
-        if (!ensureCurrentBoot()) return false
-        val enrollment = currentEnrollment()
+        if (!fenceIsCurrent(enrollment)) return false
         if (deviceExpired || enrollment.homeId == invalidatedFence) return false
         if (geofenceIds != null && !locationGranted()) return false
         // Monitoring that was interrupted, or a token hestia refused, does not observe a place.
@@ -737,7 +804,7 @@ internal class AlarmPresenceCoordinator(
             return false
         }
         if (!recorded || !committed) return false
-        observedFence = currentEnrollment().homeId
+        observedFence = enrollment.homeId
         supersedeReport()
         publish()
         return true
@@ -748,12 +815,11 @@ internal class AlarmPresenceCoordinator(
      * process may have no Activity to reconcile it, so a one-time job registers the fence again if it still should.
      */
     suspend fun onGeofenceLost() {
-        if (!settled() && !unreadable) return
+        if (settle() is RecordState.ClearOwed) return
         invalidateFence()
         // Shown at once if the new id could not be stored: the job may take a while.
         publish()
-        val enrollment = currentEnrollment()
-        if (unreadable || enrollment.reporting && enrollment.home != null) scheduler.reconcileSoon()
+        if (missedEvent || mayMonitor()) scheduler.reconcileSoon()
     }
 
     /**
@@ -763,16 +829,19 @@ internal class AlarmPresenceCoordinator(
      *   should try again.
      */
     suspend fun recoverGeofence(replace: Boolean): Boolean {
-        val settled = settled()
-        if (replace && (settled || unreadable)) invalidateFence()
-        if (!settled) return false
+        val record = settle()
+        if (replace && record !is RecordState.ClearOwed) invalidateFence()
+        if (record !is RecordState.Readable) return false
         val readable = accessKnown || adoptStoredCredential()
         locationReady = locationGranted()
-        ensureCurrentBoot()
+        readEnrollment()?.let(::fenceIsCurrent)
         if (credential != null) reconcile()
         if (owesDelivery()) redelivered = scheduler.deliverSoonStored()
-        val homeId = currentEnrollment().homeId
-        return readable && (homeId == null || homeId != invalidatedFence)
+        return when (val left = readRecord()) {
+            is RecordState.Readable -> readable && left.enrollment.homeId.let { it == null || it != invalidatedFence }
+            RecordState.Unreadable -> false
+            is RecordState.ClearOwed -> readable
+        }
     }
 
     /** Set once this process has queued a delivery that an earlier one may have lost. */
@@ -789,12 +858,25 @@ internal class AlarmPresenceCoordinator(
 
     suspend fun reconcileSoon() = scheduler.reconcileSoon()
 
-    private fun invalidateFence() {
+    /** The stored place may be wrong and the fence gone, and neither can be changed yet. */
+    private fun missEvent() {
         supersedeReport()
         installedHomeId = null
-        val id = currentEnrollment().homeId
-        missedEvent = id == null && unreadable
-        if (id == null) return
+        missedEvent = true
+        fenceLeft = true
+    }
+
+    private fun invalidateFence() {
+        val record = readRecord()
+        if (record == RecordState.Unreadable) {
+            missEvent()
+            return
+        }
+        supersedeReport()
+        if (installedHomeId != null) fenceLeft = true
+        installedHomeId = null
+        missedEvent = false
+        val id = (record as? RecordState.Readable)?.enrollment?.homeId ?: return
         // Lost earlier, maybe in a process that died: the warning stays until the replacement is registered.
         if (id == invalidatedFence) fenceFailure = fenceFailure ?: AlarmFenceResult.Failed
         invalidatedFence = id
@@ -809,9 +891,13 @@ internal class AlarmPresenceCoordinator(
         }
     }
 
-    private fun ensureCurrentBoot(): Boolean {
-        val enrollment = currentEnrollment()
-        val id = enrollment.homeId ?: return true
+    /** A fence from an earlier boot, or one that was lost, is replaced. @return whether [enrollment]'s still counts. */
+    private fun fenceIsCurrent(enrollment: AlarmEnrollment): Boolean {
+        val id = enrollment.homeId
+        if (id == null) {
+            missedEvent = false
+            return true
+        }
         if (missedEvent || enrollment.fenceBoot != bootCount() || id == invalidatedFence) {
             invalidateFence()
             return false
@@ -820,12 +906,12 @@ internal class AlarmPresenceCoordinator(
     }
 
     private fun currentPlace(): AlarmPlace? {
-        if (!ensureCurrentBoot()) return null
-        return currentEnrollment().lastPlace
+        val enrollment = readEnrollment() ?: return null
+        return enrollment.lastPlace.takeIf { fenceIsCurrent(enrollment) }
     }
 
     fun onForeground() {
-        if (!settled()) return
+        if (settle() !is RecordState.Readable) return
         // Not while the person is turning reporting back on: the withdrawal would strip the presence they want.
         if (currentEnrollment().withdrawPending && credential != null && !enabling()) withdraw()
         if (!accessKnown && credential == null && reportingIntent) {
@@ -852,8 +938,14 @@ internal class AlarmPresenceCoordinator(
      * @return false when the latest place still needs sending, so WorkManager retries with its own backoff.
      */
     suspend fun refreshFromWorker(): Boolean {
-        // After an opt-out there is nothing to send; a record that could not be read may still hold a place.
-        if (!settled()) return owedClear() != null
+        // After an opt-out there is nothing to send.
+        if (settle() is RecordState.ClearOwed) return true
+        val done = refreshNow()
+        // A record that could not be read may still hold a place.
+        return done && readRecord() != RecordState.Unreadable
+    }
+
+    private suspend fun refreshNow(): Boolean {
         if (!accessKnown) adoptStoredCredential()
         if (serverAbsent) return true
         reconcile()
@@ -880,7 +972,11 @@ internal class AlarmPresenceCoordinator(
 
     /** @return false when the vault could not be read. */
     private suspend fun adoptStoredCredential(): Boolean {
-        val enrollment = currentEnrollment()
+        val enrollment = when (val record = readRecord()) {
+            is RecordState.Readable -> record.enrollment
+            RecordState.Unreadable -> return false
+            is RecordState.ClearOwed -> return true
+        }
         if (!enrollment.reporting || enrollment.home == null || enrollment.unpairing) return true
         credential = null
         val stored = try {
@@ -913,13 +1009,14 @@ internal class AlarmPresenceCoordinator(
         // A running withdrawal is left to finish: its exchange must settle so a late token is revoked.
         stopReports()
         homeJob?.cancel()
-        heldAccess = null
+        forgetHeld()
         stopMonitoring()
         fenceFailure = null
         refusedCredential = null
         val noted = synchronized(clearGate.lock) {
             // A withdrawal that an earlier opt-out still owes stays owed.
-            val owed = if (intent == AlarmClearIntent.Disable) maxOf(intent, owedClear() ?: intent) else intent
+            val earlier = (readRecord() as? RecordState.ClearOwed)?.intent
+            val owed = if (intent == AlarmClearIntent.Disable && earlier != null) maxOf(intent, earlier) else intent
             localClear = owed
             clearGate.record(owed)
         }
@@ -928,6 +1025,13 @@ internal class AlarmPresenceCoordinator(
         phase(AlarmPermissionPhase.Idle, homeFailed = false)
         reconcile()
         return noted || cleared
+    }
+
+    /** The record it was meant for goes. */
+    private fun forgetHeld() {
+        heldAccess.clear()
+        missedEvent = false
+        reconcileOwed = false
     }
 
     /**
@@ -951,7 +1055,7 @@ internal class AlarmPresenceCoordinator(
         }
         stopReports()
         homeJob?.cancel()
-        heldAccess = null
+        forgetHeld()
         // Owed until one write replaces the whole record, so no later pairing finds the old home.
         synchronized(clearGate.lock) {
             localClear = AlarmClearIntent.Clear
@@ -977,7 +1081,7 @@ internal class AlarmPresenceCoordinator(
      * @return false when that could not be stored, so the unpair waits.
      */
     fun onUnpairing(): Boolean {
-        settled()
+        settle()
         stopReports()
         // Until it settles, nothing is watched, recorded or sent. A crash leaves this set: the next process finishes
         // the unpair once it finds the token gone, or waits for another tap on Unpair.
@@ -1015,7 +1119,7 @@ internal class AlarmPresenceCoordinator(
             }
             if (!dropped) return@launch
             updateEnrollment { it.copy(withdrawPending = false) }
-            if (!currentEnrollment().reporting) credential = null
+            if (!mayReport()) credential = null
             publish()
         }
     }
@@ -1054,7 +1158,7 @@ internal class AlarmPresenceCoordinator(
      */
     private fun beginEnrollment(bearer: AlarmReporterCredential, commit: Boolean): Boolean {
         val key = tokenKey(bearer)
-        val enrollment = currentEnrollment()
+        val enrollment = readEnrollment() ?: return false
         if (!canEnroll() || enrollment.enrollUnsettled || enrollment.unpairing) return false
         if (!enrollment.enrollAsked &&
             (key == enrollment.replacedToken || key == enrollment.refusedToken || bearer == refusedCredential)
@@ -1202,19 +1306,30 @@ internal class AlarmPresenceCoordinator(
     }
 
     private fun reconcile(homeFailed: Boolean = mutableUi.value.homeFailed) {
-        // What is registered and scheduled stays as it is: the next wake settles it.
-        reconcileOwed = unreadable
+        val record = dropStalePlace()
+        reconcileOwed = record == RecordState.Unreadable
         if (reconcileOwed) {
+            // What is registered and scheduled stays as it is: the next wake settles it.
             publish()
             return
         }
-        ensureCurrentBoot()
-        val unseen = currentEnrollment()
+        watch((record as? RecordState.Readable)?.enrollment ?: AlarmEnrollment())
+        publish(homeFailed = homeFailed && currentEnrollment().home == null)
+    }
+
+    /** @return the record as this leaves it. One that could not be read at any step leaves the rest undone. */
+    private fun dropStalePlace(): RecordState {
+        val found = readRecord()
+        if (found !is RecordState.Readable) return found
+        fenceIsCurrent(found.enrollment)
+        val current = readRecord()
+        if (current !is RecordState.Readable) return current
+        val unseen = current.enrollment
         // This process cannot show that the fence stayed registered, or that location access did not lapse, since
         // the place was stored. Its registration observes the place again. If the place cannot be erased, the fence
         // is invalidated, which in memory at least keeps it from being sent.
         if (installedHomeId == null && unseen.homeId != null && observedFence != unseen.homeId &&
-            unseen.lastPlace != null && monitoring()
+            unseen.lastPlace != null && monitoring(unseen)
         ) {
             val homeId = unseen.homeId
             val erased = updateEnrollment {
@@ -1222,19 +1337,27 @@ internal class AlarmPresenceCoordinator(
             }
             if (!erased) invalidateFence()
         }
-        val stopped = currentEnrollment()
+        val left = readRecord()
+        if (left !is RecordState.Readable) return left
+        val stopped = left.enrollment
         if (interrupted(stopped) && (stopped.lastPlace != null || installedHomeId != null)) {
             // What the fence observed before is not sent once monitoring resumes; its new fence observes again.
-            if (installedHomeId != null) geofence.clear()
+            clearFence()
             invalidateFence()
         }
-        val enrollment = currentEnrollment()
+        return readRecord()
+    }
+
+    /** Registers the fence and the periodic work that [enrollment] needs, and no others. */
+    private fun watch(enrollment: AlarmEnrollment) {
         val home = enrollment.home
-        if (monitoring() && home != null && enrollment.homeId != invalidatedFence) {
+        val watched = monitoring(enrollment)
+        if (watched && home != null && enrollment.homeId != invalidatedFence) {
             // Register only when the home or the monitoring state changes, not on every refresh.
             val homeId = checkNotNull(enrollment.homeId)
             if (homeId != installedHomeId) {
                 installedHomeId = homeId
+                fenceLeft = false
                 retryFence = false
                 // A registration that fails here waits for the next reconcile rather than scheduling one, which
                 // would retry at once, and fail again, while Play services or location stays unavailable.
@@ -1252,7 +1375,7 @@ internal class AlarmPresenceCoordinator(
                 scheduler.ensure()
                 refreshScheduled = true
             }
-        } else if (monitoring() && home != null) {
+        } else if (watched && home != null) {
             // The fence was invalidated, but the new id could not be stored. The periodic work stays, so a background
             // refresh stores and registers a new one once storage recovers.
             if (installedHomeId != null) geofence.clear()
@@ -1262,22 +1385,22 @@ internal class AlarmPresenceCoordinator(
                 refreshScheduled = true
             }
         } else {
-            if (installedHomeId != null) geofence.clear()
+            clearFence()
             if (refreshScheduled) scheduler.cancel()
-            installedHomeId = null
             refreshScheduled = false
         }
-        publish(homeFailed = homeFailed && currentEnrollment().home == null)
     }
 
     private fun onFenceSettled(result: AlarmFenceResult) {
         retryFence = false
         fenceFailure = result.takeIf { it != AlarmFenceResult.Registered }
-        if (fenceFailure != null) invalidateFence()
+        if (fenceFailure != null) {
+            installedHomeId = null
+            invalidateFence()
+        }
     }
 
-    private fun monitoring(): Boolean {
-        val enrollment = currentEnrollment()
+    private fun monitoring(enrollment: AlarmEnrollment = currentEnrollment()): Boolean {
         // An unpaired phone has nothing to report with, so nothing is watched; a cold process has yet to find out.
         return visible() && !deviceExpired && locationReady && enrollment.reporting && enrollment.home != null &&
             enrollment.homeId != null && (paired || !accessKnown) && !interrupted(enrollment)
@@ -1337,9 +1460,9 @@ internal class AlarmPresenceCoordinator(
             savingHome = savingHome,
             homeFailed = homeFailed,
             // Also when the id of a replacement fence could not be stored, so none is registered.
-            homeUnwatched = monitoring() && (fenceFailure != null || enrollment.homeId == invalidatedFence),
-            accuracyOff = monitoring() && fenceFailure == AlarmFenceResult.AccuracyOff,
-            locationSettings = monitoring() &&
+            homeUnwatched = monitoring(enrollment) && (fenceFailure != null || enrollment.homeId == invalidatedFence),
+            accuracyOff = monitoring(enrollment) && fenceFailure == AlarmFenceResult.AccuracyOff,
+            locationSettings = monitoring(enrollment) &&
                 (fenceFailure == AlarmFenceResult.AccuracyOff || fenceFailure == AlarmFenceResult.LocationOff),
         )
     }

@@ -133,7 +133,7 @@ internal fun decodeAlarmEnrollment(body: String): AlarmEnrollment? {
 
 /**
  * Encrypted home record. Coordinates are not logged. A cipher or file failure reads as no home
- * and refuses to persist plaintext. Until the failure passes, see [readable], nothing replaces the record either.
+ * and refuses to persist plaintext. Until the failure passes, see [readOrNull], nothing replaces the record either.
  */
 internal class AlarmHomeVault(
     private val file: File,
@@ -146,7 +146,7 @@ internal class AlarmHomeVault(
     /** Decrypted once per process; every write or clear replaces it, so reads stay off the disk and Keystore. */
     private var cached: AlarmEnrollment? = null
 
-    override val readable: Boolean get() = synchronized(lock) { current() != null }
+    override fun readOrNull(): AlarmEnrollment? = synchronized(lock) { current() }
 
     override fun read(): AlarmEnrollment = synchronized(lock) { current() ?: AlarmEnrollment() }
 
