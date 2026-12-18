@@ -223,7 +223,11 @@ private fun LazyListScope.receiptBankTransaction(
     if (page.offered.isEmpty() && !page.matchFieldsEdited) {
         item {
             Text(
-                stringResource(R.string.hestia_submission_no_matches), style = MaterialTheme.typography.bodySmall,
+                // After an edit hestia hasn't been asked yet whether something matches.
+                stringResource(
+                    if (page.amountEdited) R.string.hestia_submission_matches_amount_stale else R.string.hestia_submission_no_matches,
+                ),
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

@@ -36,6 +36,7 @@
     <string name="hestia_submission_bank_transaction">Transaksi bank</string>
     <string name="hestia_submission_dont_link">Jangan tautkan</string>
     <string name="hestia_submission_matches_stale">Toko atau NIP berubah, sehingga kecocokan ini tidak lagi berlaku. Simpan tanpa tautan, atau kembali dan baca teks lagi.</string>
+    <string name="hestia_submission_matches_amount_stale">Jumlah, mata uang, atau jenis berubah, sehingga kecocokan ini tidak lagi berlaku. Simpan tanpa tautan, atau kembali dan baca teks lagi.</string>
     <string name="hestia_submission_no_matches">Belum ada transaksi yang cocok. Anda dapat menyimpan struk tanpanya.</string>
     <string name="hestia_submission_linked">Ditautkan ke transaksi</string>
     <string name="hestia_submission_awaiting_link">Menunggu transaksi dari bank</string>

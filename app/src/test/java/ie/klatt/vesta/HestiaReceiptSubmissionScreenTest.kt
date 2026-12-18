@@ -311,6 +311,14 @@ class HestiaReceiptSubmissionScreenTest {
         compose.onNodeWithText(stale).assertIsDisplayed()
         compose.onNodeWithText(empty).assertDoesNotExist()
         compose.onNodeWithText("Don’t link").assertDoesNotExist()
+
+        // Nothing is known yet about the new total, so it isn't said that nothing matches.
+        compose.runOnIdle { fixture.store.editFields { copy(shop = "Fixture shop", total = "5.50") } }
+        val edited = hasText("Total, currency or type changed, so these matches no longer apply.", substring = true)
+        list.performScrollToNode(edited)
+        compose.onNode(edited).assertIsDisplayed()
+        compose.onNodeWithText(empty).assertDoesNotExist()
+        compose.onNodeWithText(stale).assertDoesNotExist()
     }
 
     @Test

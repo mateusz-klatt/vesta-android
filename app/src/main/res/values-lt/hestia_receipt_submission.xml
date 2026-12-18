@@ -36,6 +36,7 @@
     <string name="hestia_submission_bank_transaction">Banko operacija</string>
     <string name="hestia_submission_dont_link">Nesusieti</string>
     <string name="hestia_submission_matches_stale">Parduotuvė arba NIP pasikeitė, todėl šie atitikmenys nebegalioja. Išsaugokite be susiejimo arba grįžkite ir dar kartą perskaitykite tekstą.</string>
+    <string name="hestia_submission_matches_amount_stale">Bendra suma, valiuta arba tipas pasikeitė, todėl šie atitikmenys nebegalioja. Išsaugokite be susiejimo arba grįžkite ir dar kartą perskaitykite tekstą.</string>
     <string name="hestia_submission_no_matches">Atitinkančios operacijos dar nėra. Kvitą galite išsaugoti ir be jos.</string>
     <string name="hestia_submission_linked">Susieta su operacija</string>
     <string name="hestia_submission_awaiting_link">Laukiama banko operacijos</string>

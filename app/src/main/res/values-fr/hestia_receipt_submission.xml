@@ -36,6 +36,7 @@
     <string name="hestia_submission_bank_transaction">Transaction bancaire</string>
     <string name="hestia_submission_dont_link">Ne pas associer</string>
     <string name="hestia_submission_matches_stale">Le magasin ou le NIP a changé : ces correspondances ne sont donc plus valables. Enregistrez sans lien ou revenez en arrière pour relire le texte.</string>
+    <string name="hestia_submission_matches_amount_stale">Le total, la devise ou le type a changé : ces correspondances ne sont donc plus valables. Enregistrez sans lien ou revenez en arrière pour relire le texte.</string>
     <string name="hestia_submission_no_matches">Aucune transaction correspondante pour le moment. Vous pouvez enregistrer le ticket sans elle.</string>
     <string name="hestia_submission_linked">Lié à la transaction</string>
     <string name="hestia_submission_awaiting_link">En attente de la transaction bancaire</string>

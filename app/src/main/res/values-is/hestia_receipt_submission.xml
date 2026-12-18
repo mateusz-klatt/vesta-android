@@ -36,6 +36,7 @@
     <string name="hestia_submission_bank_transaction">Bankafærsla</string>
     <string name="hestia_submission_dont_link">Ekki tengja</string>
     <string name="hestia_submission_matches_stale">Verslun eða NIP hefur breyst, svo þessar samsvaranir gilda ekki lengur. Vistaðu án tengils eða farðu til baka og lestu textann aftur.</string>
+    <string name="hestia_submission_matches_amount_stale">Samtala, gjaldmiðill eða tegund hefur breyst, svo þessar samsvaranir gilda ekki lengur. Vistaðu án tengils eða farðu til baka og lestu textann aftur.</string>
     <string name="hestia_submission_no_matches">Engin samsvarandi færsla er enn til. Þú getur vistað kvittunina án hennar.</string>
     <string name="hestia_submission_linked">Tengd við færslu</string>
     <string name="hestia_submission_awaiting_link">Beðið eftir bankafærslu</string>

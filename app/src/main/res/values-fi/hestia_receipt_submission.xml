@@ -36,6 +36,7 @@
     <string name="hestia_submission_bank_transaction">Pankkitapahtuma</string>
     <string name="hestia_submission_dont_link">Älä linkitä</string>
     <string name="hestia_submission_matches_stale">Kauppa tai NIP on muuttunut, joten nämä osumat eivät enää kelpaa. Tallenna ilman linkitystä tai palaa takaisin ja lue teksti uudelleen.</string>
+    <string name="hestia_submission_matches_amount_stale">Loppusumma, valuutta tai tyyppi on muuttunut, joten nämä osumat eivät enää kelpaa. Tallenna ilman linkitystä tai palaa takaisin ja lue teksti uudelleen.</string>
     <string name="hestia_submission_no_matches">Vastaavaa tapahtumaa ei vielä ole. Voit tallentaa kuitin ilman sitä.</string>
     <string name="hestia_submission_linked">Yhdistetty tapahtumaan</string>
     <string name="hestia_submission_awaiting_link">Odottaa pankkitapahtumaa</string>

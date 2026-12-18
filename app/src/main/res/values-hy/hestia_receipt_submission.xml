@@ -36,6 +36,7 @@
     <string name="hestia_submission_bank_transaction">Բանկային գործարք</string>
     <string name="hestia_submission_dont_link">Չկապակցել</string>
     <string name="hestia_submission_matches_stale">Խանութը կամ NIP-ը փոփոխվել է, ուստի այս համընկնումներն այլևս չեն գործում։ Պահպանեք առանց կապի կամ վերադարձեք և կրկին կարդացեք տեքստը։</string>
+    <string name="hestia_submission_matches_amount_stale">Ընդհանուր գումարը, արժույթը կամ տեսակը փոփոխվել է, ուստի այս համընկնումներն այլևս չեն գործում։ Պահպանեք առանց կապի կամ վերադարձեք և կրկին կարդացեք տեքստը։</string>
     <string name="hestia_submission_no_matches">Համապատասխան գործարք դեռ չկա: Դուք կարող եք պահպանել անդորրագիրը առանց դրա:</string>
     <string name="hestia_submission_linked">Կապվել է գործարքի հետ</string>
     <string name="hestia_submission_awaiting_link">Սպասում է բանկային գործարքին</string>

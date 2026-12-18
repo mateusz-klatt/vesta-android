@@ -36,6 +36,7 @@
     <string name="hestia_submission_bank_transaction">Transazione bancaria</string>
     <string name="hestia_submission_dont_link">Non collegare</string>
     <string name="hestia_submission_matches_stale">Negozio o NIP sono cambiati, quindi queste corrispondenze non sono più valide. Salva senza collegamento oppure torna indietro e leggi di nuovo il testo.</string>
+    <string name="hestia_submission_matches_amount_stale">Totale, valuta o tipo sono cambiati, quindi queste corrispondenze non sono più valide. Salva senza collegamento oppure torna indietro e leggi di nuovo il testo.</string>
     <string name="hestia_submission_no_matches">Nessuna transazione corrispondente per ora. Puoi salvare lo scontrino senza.</string>
     <string name="hestia_submission_linked">Collegato alla transazione</string>
     <string name="hestia_submission_awaiting_link">In attesa della transazione bancaria</string>

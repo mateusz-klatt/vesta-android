@@ -36,6 +36,7 @@
     <string name="hestia_submission_bank_transaction">은행 거래</string>
     <string name="hestia_submission_dont_link">연결 안 함</string>
     <string name="hestia_submission_matches_stale">상점 또는 NIP가 변경되어 이 일치 항목은 더 이상 적용되지 않습니다. 연결 없이 저장하거나 돌아가서 텍스트를 다시 읽으세요.</string>
+    <string name="hestia_submission_matches_amount_stale">합계, 통화 또는 유형이 변경되어 이 일치 항목은 더 이상 적용되지 않습니다. 연결 없이 저장하거나 돌아가서 텍스트를 다시 읽으세요.</string>
     <string name="hestia_submission_no_matches">아직 일치하는 거래가 없습니다. 거래 없이 영수증을 저장할 수 있습니다.</string>
     <string name="hestia_submission_linked">거래에 연결됨</string>
     <string name="hestia_submission_awaiting_link">은행 거래를 기다리는 중</string>

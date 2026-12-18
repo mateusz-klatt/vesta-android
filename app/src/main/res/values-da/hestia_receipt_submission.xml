@@ -36,6 +36,7 @@
     <string name="hestia_submission_bank_transaction">Banktransaktion</string>
     <string name="hestia_submission_dont_link">Forbind ikke</string>
     <string name="hestia_submission_matches_stale">Butikken eller NIP er ændret, så disse match gælder ikke længere. Gem uden link, eller gå tilbage og læs teksten igen.</string>
+    <string name="hestia_submission_matches_amount_stale">Totalbeløbet, valutaen eller typen er ændret, så disse match gælder ikke længere. Gem uden link, eller gå tilbage og læs teksten igen.</string>
     <string name="hestia_submission_no_matches">Der er endnu ingen matchende transaktion. Du kan gemme kvitteringen uden en.</string>
     <string name="hestia_submission_linked">Knyttet til transaktion</string>
     <string name="hestia_submission_awaiting_link">Venter på transaktionen fra banken</string>

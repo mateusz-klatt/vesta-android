@@ -36,6 +36,7 @@
     <string name="hestia_submission_bank_transaction">Transação bancária</string>
     <string name="hestia_submission_dont_link">Não vincular</string>
     <string name="hestia_submission_matches_stale">Houve alteração na loja ou no NIP, portanto estas correspondências não são mais válidas. Salve sem vínculo ou volte e leia o texto novamente.</string>
+    <string name="hestia_submission_matches_amount_stale">Houve alteração no total, na moeda ou no tipo, portanto estas correspondências não são mais válidas. Salve sem vínculo ou volte e leia o texto novamente.</string>
     <string name="hestia_submission_no_matches">Ainda não há transação correspondente. Você pode salvar o recibo sem ela.</string>
     <string name="hestia_submission_linked">Vinculado à transação</string>
     <string name="hestia_submission_awaiting_link">Aguardando a transação bancária</string>

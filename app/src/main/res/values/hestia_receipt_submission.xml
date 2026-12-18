@@ -36,6 +36,7 @@
     <string name="hestia_submission_bank_transaction">Bank transaction</string>
     <string name="hestia_submission_dont_link">Don’t link</string>
     <string name="hestia_submission_matches_stale">Shop or NIP changed, so these matches no longer apply. Save without a link, or go back and read the text again.</string>
+    <string name="hestia_submission_matches_amount_stale">Total, currency or type changed, so these matches no longer apply. Save without a link, or go back and read the text again.</string>
     <string name="hestia_submission_no_matches">No matching transaction yet. You can save the receipt without one.</string>
     <string name="hestia_submission_linked">Linked to transaction</string>
     <string name="hestia_submission_awaiting_link">Waiting for the bank transaction</string>

@@ -36,6 +36,7 @@
     <string name="hestia_submission_bank_transaction">تراکنش بانکی</string>
     <string name="hestia_submission_dont_link">پیوند ندهید</string>
     <string name="hestia_submission_matches_stale">فروشگاه یا NIP تغییر کرده است، بنابراین این تطبیق‌ها دیگر معتبر نیستند. بدون پیوند ذخیره کنید یا برگردید و متن را دوباره بخوانید.</string>
+    <string name="hestia_submission_matches_amount_stale">جمع کل، واحد پول یا نوع تغییر کرده است، بنابراین این تطبیق‌ها دیگر معتبر نیستند. بدون پیوند ذخیره کنید یا برگردید و متن را دوباره بخوانید.</string>
     <string name="hestia_submission_no_matches">هنوز تراکنش منطبقی وجود ندارد. می‌توانید رسید را بدون آن ذخیره کنید.</string>
     <string name="hestia_submission_linked">به تراکنش پیوند داده شد</string>
     <string name="hestia_submission_awaiting_link">در انتظار تراکنش بانکی</string>
