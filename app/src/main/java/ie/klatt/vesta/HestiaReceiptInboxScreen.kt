@@ -456,7 +456,7 @@ private fun LazyListScope.receiptSave(
             if (selection.hasUnknownKind) {
                 ReceiptInboxValue(R.string.hestia_submission_kind, stringResource(R.string.hestia_receipt_inbox_unknown))
             } else {
-                ReceiptInboxPlanNote(plan)
+                ReceiptInboxPlanNote(plan, selection.summary.currency)
             }
             Button(onClick = onSave, enabled = selection.canSave, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.hestia_submission_save))
@@ -497,7 +497,7 @@ private fun ReceiptInboxIssue(
 }
 
 @Composable
-internal fun ReceiptInboxPlanNote(plan: HestiaReceiptInboxConfirmPlan) {
+internal fun ReceiptInboxPlanNote(plan: HestiaReceiptInboxConfirmPlan, currency: String?) {
     val (title, message) = when (plan) {
         is HestiaReceiptInboxConfirmPlan.Blocked -> when (plan.error) {
             HestiaReceiptConfirmLineError.InvalidForm ->
@@ -514,7 +514,10 @@ internal fun ReceiptInboxPlanNote(plan: HestiaReceiptInboxConfirmPlan) {
         }
     }
     title?.let { Text(stringResource(it)) }
-    ReceiptInboxCaption(stringResource(message))
+    val added = (plan as? HestiaReceiptInboxConfirmPlan.Ready)?.adjustmentAmount
+    ReceiptInboxCaption(
+        if (added == null) stringResource(message) else stringResource(message, localizedAmount(added, currency)),
+    )
 }
 
 @Composable
@@ -603,8 +606,10 @@ private fun ReceiptInboxFailure(failure: HestiaReceiptInboxContent.Failed, onRet
 }
 
 @Composable
-private fun HestiaReceiptInboxSummary.localizedTotal(): String? {
-    val amount = totalAmount ?: return null
+private fun HestiaReceiptInboxSummary.localizedTotal(): String? = totalAmount?.let { localizedAmount(it, currency) }
+
+@Composable
+private fun localizedAmount(amount: String, currency: String?): String {
     val currencyCode = currency ?: return amount
     val decimal = amount.toBigDecimalOrNull() ?: return amountWithCurrency(amount, currencyCode)
     val locale = LocalLocale.current.platformLocale

@@ -141,7 +141,10 @@ internal sealed interface HestiaReceiptInboxConfirmPlan {
         val total: String,
         val lines: List<HestiaReceiptLineEdit>?,
         val adjustment: HestiaReceiptTotalAdjustment?,
-    ) : HestiaReceiptInboxConfirmPlan
+    ) : HestiaReceiptInboxConfirmPlan {
+        /** What the line that [adjustment] adds is worth. */
+        val adjustmentAmount: String? get() = adjustment?.let { lines?.lastOrNull()?.net }
+    }
 
     data class Blocked(val error: HestiaReceiptConfirmLineError) : HestiaReceiptInboxConfirmPlan
 }

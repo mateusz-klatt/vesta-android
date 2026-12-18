@@ -27,7 +27,7 @@
     <string name="hestia_receipt_inbox_match_changed">Toto priradenie sa zmenilo. Znova otvorte bloček a vyberte transakciu.</string>
     <string name="hestia_receipt_inbox_invalid_total">Celková suma na účtenke chýba alebo je neplatná.</string>
     <string name="hestia_receipt_inbox_totals_mismatch">Súčty nesedia</string>
-    <string name="hestia_receipt_inbox_partial_items">Položky sa podarilo načítať len čiastočne — účtenka sa potvrdí podľa celkovej sumy.</string>
-    <string name="hestia_receipt_inbox_unusable_items">Položky sa nepodarilo použiť — účtenka sa potvrdí podľa celkovej sumy.</string>
+    <string name="hestia_receipt_inbox_partial_items">Súčet položiek nezodpovedá celkovej sume. Pridá sa riadok s rozdielom: %1$s</string>
+    <string name="hestia_receipt_inbox_unusable_items">Položky sa nedajú použiť. Nahradí ich jeden riadok s celkovou sumou: %1$s</string>
     <string name="hestia_receipt_inbox_conflicting_fx">Rozporné údaje o prepočte</string>
 </resources>

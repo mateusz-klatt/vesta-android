@@ -27,7 +27,7 @@
     <string name="hestia_receipt_inbox_match_changed">この照合結果が変わりました。レシートを開き直し、取引を選んでください。</string>
     <string name="hestia_receipt_inbox_invalid_total">レシートの合計金額がないか、無効です。</string>
     <string name="hestia_receipt_inbox_totals_mismatch">合計が一致しません</string>
-    <string name="hestia_receipt_inbox_partial_items">明細の一部だけを読み取れました。レシートは合計金額に基づいて確定されます。</string>
-    <string name="hestia_receipt_inbox_unusable_items">明細を使用できませんでした。レシートは合計金額に基づいて確定されます。</string>
+    <string name="hestia_receipt_inbox_partial_items">明細の合計が合計金額と一致しません。差額の行を追加します：%1$s</string>
+    <string name="hestia_receipt_inbox_unusable_items">明細を使用できません。合計金額の1行に置き換えます：%1$s</string>
     <string name="hestia_receipt_inbox_conflicting_fx">換算の根拠が一致しません</string>
 </resources>

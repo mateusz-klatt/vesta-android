@@ -27,7 +27,7 @@
     <string name="hestia_receipt_inbox_match_changed">Šis susiejimas pasikeitė. Dar kartą atidarykite kvitą ir pasirinkite operaciją.</string>
     <string name="hestia_receipt_inbox_invalid_total">Bendra kvito suma nenurodyta arba netinkama.</string>
     <string name="hestia_receipt_inbox_totals_mismatch">Sumos nesutampa</string>
-    <string name="hestia_receipt_inbox_partial_items">Nuskaityta tik dalis eilučių — kvitas bus patvirtintas pagal bendrą sumą.</string>
-    <string name="hestia_receipt_inbox_unusable_items">Eilučių nepavyko panaudoti — kvitas bus patvirtintas pagal bendrą sumą.</string>
+    <string name="hestia_receipt_inbox_partial_items">Eilučių suma nesutampa su bendra suma. Bus pridėta eilutė su skirtumu: %1$s</string>
+    <string name="hestia_receipt_inbox_unusable_items">Eilučių negalima panaudoti. Jas pakeis viena eilutė su bendra suma: %1$s</string>
     <string name="hestia_receipt_inbox_conflicting_fx">Prieštaringi konvertavimo duomenys</string>
 </resources>

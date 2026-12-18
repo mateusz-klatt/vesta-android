@@ -27,7 +27,7 @@
     <string name="hestia_receipt_inbox_match_changed">Nagbago ang pagtutugmang ito. Buksan muli ang resibo para pumili ng transaksyon.</string>
     <string name="hestia_receipt_inbox_invalid_total">Wala o hindi wasto ang kabuuang halaga ng resibo.</string>
     <string name="hestia_receipt_inbox_totals_mismatch">Hindi tumutugma ang mga kabuuan</string>
-    <string name="hestia_receipt_inbox_partial_items">Bahagya lang nabasa ang mga item — kukumpirmahin ang resibo batay sa kabuuang halaga nito.</string>
-    <string name="hestia_receipt_inbox_unusable_items">Hindi magamit ang mga item — kukumpirmahin ang resibo batay sa kabuuang halaga nito.</string>
+    <string name="hestia_receipt_inbox_partial_items">Hindi tugma ang suma ng mga item sa kabuuang halaga. May idaragdag na linya para sa diperensiya: %1$s</string>
+    <string name="hestia_receipt_inbox_unusable_items">Hindi magamit ang mga item. Papalitan ang mga ito ng isang linya na may kabuuang halaga: %1$s</string>
     <string name="hestia_receipt_inbox_conflicting_fx">Magkasalungat na datos sa palitan</string>
 </resources>

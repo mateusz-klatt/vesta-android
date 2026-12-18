@@ -27,7 +27,7 @@
     <string name="hestia_receipt_inbox_match_changed">Þessi samsvörun hefur breyst. Opnaðu kvittunina aftur til að velja færslu.</string>
     <string name="hestia_receipt_inbox_invalid_total">Heildarupphæð kvittunarinnar er ekki gefin upp eða er ógild.</string>
     <string name="hestia_receipt_inbox_totals_mismatch">Heildarupphæðir stemma ekki</string>
-    <string name="hestia_receipt_inbox_partial_items">Aðeins tókst að lesa hluta af línunum — kvittunin verður staðfest út frá heildarupphæðinni.</string>
-    <string name="hestia_receipt_inbox_unusable_items">Ekki var hægt að nota línurnar — kvittunin verður staðfest út frá heildarupphæðinni.</string>
+    <string name="hestia_receipt_inbox_partial_items">Línurnar stemma ekki við heildarupphæðina. Línu með mismuninum verður bætt við: %1$s</string>
+    <string name="hestia_receipt_inbox_unusable_items">Ekki er hægt að nota línurnar. Ein lína með heildarupphæðinni kemur í staðinn: %1$s</string>
     <string name="hestia_receipt_inbox_conflicting_fx">Misvísandi upplýsingar um umreikning</string>
 </resources>

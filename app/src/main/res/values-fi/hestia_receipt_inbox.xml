@@ -27,7 +27,7 @@
     <string name="hestia_receipt_inbox_match_changed">Tämä vastaavuus on muuttunut. Avaa kuitti uudelleen ja valitse tapahtuma.</string>
     <string name="hestia_receipt_inbox_invalid_total">Kuitin loppusumma puuttuu tai on virheellinen.</string>
     <string name="hestia_receipt_inbox_totals_mismatch">Summat eivät täsmää</string>
-    <string name="hestia_receipt_inbox_partial_items">Kuitin rivit luettiin vain osittain — kuitti vahvistetaan loppusumman perusteella.</string>
-    <string name="hestia_receipt_inbox_unusable_items">Kuitin rivejä ei voitu käyttää — kuitti vahvistetaan loppusumman perusteella.</string>
+    <string name="hestia_receipt_inbox_partial_items">Kuitin rivit eivät täsmää loppusummaan. Erotuksesta lisätään rivi: %1$s</string>
+    <string name="hestia_receipt_inbox_unusable_items">Kuitin rivejä ei voi käyttää. Ne korvataan yhdellä rivillä, jossa on loppusumma: %1$s</string>
     <string name="hestia_receipt_inbox_conflicting_fx">Ristiriitaiset muuntotiedot</string>
 </resources>

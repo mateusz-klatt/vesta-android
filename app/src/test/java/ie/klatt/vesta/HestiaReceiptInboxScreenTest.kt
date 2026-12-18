@@ -384,13 +384,13 @@ class HestiaReceiptInboxScreenTest {
                 "Totals don’t add up", "Fix the receipt text so the item totals add up to the total, then read it again.",
             ),
             reviewSelection(total = "20") to
-                listOf("Items were read partially — the receipt is confirmed using its total."),
+                listOf("The items don’t add up to the total. A line with the difference is added", "5.50"),
             reviewSelection(lines = listOf(storedLine("future"))) to
-                listOf("The items could not be used — the receipt is confirmed using its total."),
+                listOf("The items can’t be used. One line with the total replaces them"),
         )
         for ((selection, texts) in notes) {
             show(selection)
-            texts.forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+            texts.forEach { compose.onNodeWithText(it, substring = true).assertIsDisplayed() }
         }
 
         show(reviewSelection().copy(issue = HestiaReceiptInboxIssue(R.string.hestia_submission_link_rejected)))

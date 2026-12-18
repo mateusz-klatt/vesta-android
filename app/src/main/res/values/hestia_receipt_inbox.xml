@@ -27,7 +27,7 @@
     <string name="hestia_receipt_inbox_match_changed">This match changed. Open the receipt again to choose a transaction.</string>
     <string name="hestia_receipt_inbox_invalid_total">The receipt total is missing or invalid.</string>
     <string name="hestia_receipt_inbox_totals_mismatch">Totals don’t add up</string>
-    <string name="hestia_receipt_inbox_partial_items">Items were read partially — the receipt is confirmed using its total.</string>
-    <string name="hestia_receipt_inbox_unusable_items">The items could not be used — the receipt is confirmed using its total.</string>
+    <string name="hestia_receipt_inbox_partial_items">The items don’t add up to the total. A line with the difference is added: %1$s</string>
+    <string name="hestia_receipt_inbox_unusable_items">The items can’t be used. One line with the total replaces them: %1$s</string>
     <string name="hestia_receipt_inbox_conflicting_fx">Conflicting conversion evidence</string>
 </resources>

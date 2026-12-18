@@ -27,7 +27,7 @@
     <string name="hestia_receipt_inbox_match_changed">Kết quả đối chiếu này đã thay đổi. Hãy mở lại biên lai để chọn giao dịch.</string>
     <string name="hestia_receipt_inbox_invalid_total">Tổng số tiền trên biên lai bị thiếu hoặc không hợp lệ.</string>
     <string name="hestia_receipt_inbox_totals_mismatch">Tổng số không khớp</string>
-    <string name="hestia_receipt_inbox_partial_items">Chỉ đọc được một phần các mục trên biên lai — biên lai sẽ được xác nhận dựa trên tổng số tiền.</string>
-    <string name="hestia_receipt_inbox_unusable_items">Không thể sử dụng các mục trên biên lai — biên lai sẽ được xác nhận dựa trên tổng số tiền.</string>
+    <string name="hestia_receipt_inbox_partial_items">Tổng các mục không khớp với tổng số tiền. Một dòng ghi phần chênh lệch sẽ được thêm: %1$s</string>
+    <string name="hestia_receipt_inbox_unusable_items">Không thể sử dụng các mục. Một dòng ghi tổng số tiền sẽ thay thế chúng: %1$s</string>
     <string name="hestia_receipt_inbox_conflicting_fx">Dữ liệu chuyển đổi mâu thuẫn</string>
 </resources>
