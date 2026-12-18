@@ -447,6 +447,23 @@ class HestiaDeviceRevocationTest {
             phone.disk.heal()
             assertEquals(left, phone.installedToken())
             assertFalse(phone.store.installUnreadable())
+            assertEquals(left == "first", phone.store.cachedAdmission(installed))
+        }
+    }
+
+    @Test
+    fun anExpiredTokenIsNotUnreadable() = runTest {
+        for (fault in listOf(null, DiskFault.Unconfirmed)) {
+            val phone = Phone()
+            val installed = phone.install("first")
+            phone.disk.fault = { step, file -> fault.takeIf { step == DiskStep.Write && file.name == "active-ref" } }
+            assertEquals(fault == null, phone.store.markExpired(Origin, "first"))
+            assertEquals(fault != null, phone.store.installUnreadable())
+
+            phone.disk.heal()
+            phone.store.readInstalled()
+            assertFalse(phone.store.installUnreadable())
+            assertFalse(phone.store.cachedAdmission(installed))
         }
     }
 

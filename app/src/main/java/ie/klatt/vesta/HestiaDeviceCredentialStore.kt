@@ -357,7 +357,12 @@ internal open class HestiaDeviceCredentialStore(
         if (guardsTransport) HestiaDeviceTransportAdmission.remember(this, credential)
         return when (current.gate) {
             QueueGate.Open -> {
-                if (!credential.expired) admit(current.snapshot, credential, checkNotNull(current.install.generation))
+                if (credential.expired) {
+                    // It isn't in use, but it was read: a mark that failed half way must not leave it unreadable.
+                    maskGivenUp(current.snapshot, key(credential))
+                } else {
+                    admit(current.snapshot, credential, checkNotNull(current.install.generation))
+                }
                 current.install.read
             }
             QueueGate.Retired -> {
