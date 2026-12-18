@@ -112,6 +112,13 @@ class AlarmPresenceStateTest {
             preferences("""<string name="extra" value="x">a</string>"""),
             preferences("""<set name="set"><int name="count" value="1" /></set>"""),
             preferences("stray text"),
+            preferences("""<set name="set" extra="x"><string>a</string></set>"""),
+            preferences("""<set name="set"><string name="x">a</string></set>"""),
+            preferences("""<set name="set"><string>a</string><string>a</string></set>"""),
+            preferences("""<long name="long" value="x" />"""),
+            preferences("""<float name="float" value="x" />"""),
+            preferences("""<int name="int" value="1"><string>a</string></int>"""),
+            preferences("""<string name="long">${"a".repeat(1024 * 1024)}</string>"""),
             """<!DOCTYPE map [<!ENTITY synthetic "x">]><map><string name="lost_fence">&synthetic;</string></map>""",
         )
         for (body in invalid) {
@@ -144,6 +151,16 @@ class AlarmPresenceStateTest {
             ),
             (Json.parseToJsonElement(state.readText()) as JsonObject)["siblings"],
         )
+    }
+
+    @Test
+    fun commentsMeanNothingAndAPreferenceOfAnotherTypeIsNotTakenForAFence() {
+        primary.writeText(
+            preferences("""<!-- synthetic --><int name="lost_fence" value="1" /><string name="unrecognized_token">kept</string>"""),
+        )
+        assertFalse(gate().pending)
+        assertNull(gate().lostFence)
+        assertEquals("kept", gate().unrecognizedToken)
     }
 
     @Test
@@ -214,6 +231,8 @@ class AlarmPresenceStateTest {
             assertEquals(body, state.readText())
         }
         state.writeBytes(byteArrayOf(0xC3.toByte(), 0x28))
+        assertTrue(gate().pending)
+        state.writeText("""{"phase":"Complete","siblings":{"lost_fence":"${"a".repeat(1024 * 1024)}"}}""")
         assertTrue(gate().pending)
         disk.refuse(DiskStep.Read) { it == state }
         assertTrue(gate().pending)

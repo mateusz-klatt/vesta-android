@@ -2333,6 +2333,79 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
+    fun aMintWhoseMarkerWasLostMeanwhileIsStillRevoked() = runTest {
+        lateinit var fixture: Fixture
+        fixture = Fixture(backgroundScope, exchange = {
+            fixture.markerFiles().forEach { assertTrue(it.delete()) }
+            exchangeReply()
+        })
+        fixture.bindReady()
+        fixture.controller.pair()
+        fixture.await { it.problem == HestiaDevicePairingProblem.Storage && it.ui?.isBusy == false }
+        assertEquals(listOf(ExchangePath, RevokePath), fixture.posts.map { it.path })
+        assertEquals(OneDevice, fixture.posts.last().bearerToken)
+        assertEquals(HestiaDeviceCredentialRead.Missing, fixture.store.readInstalled())
+    }
+
+    @Test
+    fun withoutWorkManagerTheAppSendsTheRevokesItOwesWhenThePersonReturns() = runTest {
+        val fixture = Fixture(backgroundScope)
+        assertTrue(fixture.store.queueRevocation(credential(Session)))
+        fixture.failSchedule = true
+        fixture.controller.retryPendingRevokes()
+        realTimeout { fixture.revoked.await() }
+        assertEquals(OneDevice, fixture.posts.single().bearerToken)
+        assertEquals(0, fixture.scheduledRevocations)
+    }
+
+    @Test
+    fun aReplacementThatCannotBeJournalledIsNeverRequested() = runTest {
+        val fixture = Fixture(backgroundScope, capabilitiesReply = { presenceCapabilities(true) })
+        fixture.intent = true
+        assertTrue(fixture.store.save(credential(Session)))
+        fixture.bindReady()
+        fixture.disk.refuse(DiskStep.Write) { it.extension == "retire" }
+        assertEquals(AlarmEnrollOutcome.NotStarted, fixture.controller.enrollPresence(AlarmEnrollmentGate { _, _ -> true }))
+        assertTrue(fixture.posts.isEmpty())
+        assertEquals(OneDevice, fixture.saved().token)
+    }
+
+    @Test
+    fun aReplacementInTheSameSlotRevokesNothing() = runTest {
+        val permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission)
+        val fixture = Fixture(
+            backgroundScope,
+            capabilitiesReply = { presenceCapabilities(true) },
+            exchange = { exchangeReply(token = "device-synthetic-fresh", permissions = permissions) },
+        )
+        fixture.intent = true
+        assertTrue(fixture.store.save(credential(Session)))
+        fixture.bindReady()
+        assertEquals(AlarmEnrollOutcome.Installed, fixture.controller.enrollPresence(AlarmEnrollmentGate { _, _ -> true }))
+        assertTrue(fixture.drainRevocations())
+        // Hestia retired the old token itself, and a revoke by slot would hit the new one.
+        assertEquals(listOf(ExchangePath), fixture.posts.map { it.path })
+        assertTrue(fixture.journalFiles().isEmpty())
+        assertEquals("device-synthetic-fresh", fixture.saved().token)
+    }
+
+    @Test
+    fun aReplacementBeyondTheAdmittedGrantsIsRevokedAndTheOldTokenStays() = runTest {
+        val fixture = Fixture(
+            backgroundScope,
+            capabilitiesReply = { presenceCapabilities(true) },
+            exchange = { freshReply(listOf(ReceiptAdd, HestiaPresenceReportPermission, ReceiptView)) },
+        )
+        fixture.intent = true
+        assertTrue(fixture.store.save(credential(Session)))
+        fixture.bindReady()
+        assertEquals(AlarmEnrollOutcome.Refused, fixture.controller.enrollPresence(AlarmEnrollmentGate { _, _ -> true }))
+        assertTrue(fixture.drainRevocations())
+        assertEquals(listOf("device-synthetic-fresh"), fixture.posts.filter { it.path == RevokePath }.map { it.bearerToken })
+        assertEquals(OneDevice, fixture.saved().token)
+    }
+
+    @Test
     fun onlyADecodedGrantListWithoutAlarmViewCountsAsALostAlarm() = runTest {
         var grants = """["$HestiaAlarmViewPermission","$HestiaAlarmManagePermission"]"""
         var featuresStatus = 200
@@ -2415,6 +2488,9 @@ class HestiaDevicePairingControllerTest {
         fun journalFiles() = storage.walkTopDown().filter { it.extension == "retire" }.toList()
 
         fun credentialFile() = installedRecord(storage)
+
+        fun markerFiles() = storage.listFiles().orEmpty()
+            .filter { it.name.startsWith("hestia-device-pairing-v1-") && it.extension != "lock" }
 
         suspend fun drainRevocations(vault: HestiaDeviceCredentialStore = store): Boolean =
             vault.coordinator.drain(vault, api).settled

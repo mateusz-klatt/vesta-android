@@ -189,6 +189,16 @@ class AlarmPlatformTest {
     }
 
     @Test
+    fun theRevokeWorkerDoesNotRetryWhatCanOnlyBeSetAside() {
+        val archive = java.io.File(app.noBackupFilesDir, "hestia-device-revocations.v1/0.synthetic.queue.corrupt")
+        checkNotNull(archive.parentFile).mkdirs()
+        archive.writeBytes(ByteArray(4))
+        val worker = TestListenableWorkerBuilder<HestiaDeviceRevocationWorker>(app).build()
+        assertEquals(ListenableWorker.Result.failure(), runBlocking { worker.doWork() })
+        assertTrue(archive.exists())
+    }
+
+    @Test
     fun theReconcileWorkerSucceedsWithoutAnEnrollment() {
         val worker = TestListenableWorkerBuilder<AlarmGeofenceReconcileWorker>(app).build()
         assertEquals(ListenableWorker.Result.success(), runBlocking { worker.doWork() })

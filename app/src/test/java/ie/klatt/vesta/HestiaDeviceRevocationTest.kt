@@ -1,19 +1,38 @@
 package ie.klatt.vesta
 
 import java.io.File
+import java.io.IOException
 import java.net.ServerSocket
+import java.security.SecureRandom
+import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import javax.crypto.Cipher
 import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 import kotlin.concurrent.thread
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import okhttp3.Call
 import org.junit.Assert.assertArrayEquals
@@ -640,6 +659,299 @@ class HestiaDeviceRevocationTest {
     }
 
     @Test
+    fun anEntryWithAnyFieldOutOfShapeIsSetAsideRatherThanGuessedAt() = runTest {
+        val phone = Phone()
+        val link = LinkedPairingAttempt(Actor, HestiaPairingAttempt(UUID.randomUUID(), "b".repeat(64)))
+        assertTrue(phone.store.handoff(HestiaRevocationHandoff(credential("first"), link)))
+        val file = phone.queue().single()
+        val good = Json.parseToJsonElement(unseal(file.readBytes())).jsonObject
+        val id = JsonPrimitive(UUID.randomUUID().toString())
+        val digest = JsonPrimitive("c".repeat(64))
+        fun obj(vararg fields: Pair<String, JsonElement>) = JsonObject(mapOf(*fields))
+        fun one(value: JsonElement) = JsonArray(listOf(value))
+        val text = JsonPrimitive("x")
+        val linked = good.getValue("pairing").jsonArray.single().jsonObject
+        val invalid = listOf(
+            "credential" to text,
+            "credential" to obj(),
+            "credential" to JsonObject(good.getValue("credential").jsonObject + ("token" to JsonPrimitive("second"))),
+            "generation" to null, "generation" to text, "generation" to JsonPrimitive(1),
+            "charged" to null, "charged" to JsonPrimitive("1"), "charged" to JsonPrimitive(1.5), "charged" to JsonPrimitive(-1),
+            "charged" to JsonPrimitive(9), "charged" to JsonArray(emptyList()),
+            "reservation" to text, "reservation" to JsonPrimitive(1),
+            // A reservation without a charge.
+            "reservation" to id,
+            "terminal" to text, "terminal" to JsonPrimitive(1),
+            "installs" to null, "installs" to text, "installs" to one(text), "installs" to one(JsonPrimitive(1)),
+            "corrupt_targets" to null, "corrupt_targets" to text, "corrupt_targets" to one(text),
+            "corrupt_targets" to one(obj("digest" to digest)),
+            "corrupt_targets" to one(obj("generation" to text, "digest" to digest)),
+            "corrupt_targets" to one(obj("generation" to id)),
+            "corrupt_targets" to one(obj("generation" to id, "digest" to text)),
+            "pairing" to null, "pairing" to text, "pairing" to one(text),
+            "pairing" to one(JsonObject(linked - "actor")),
+            "pairing" to one(JsonObject(linked + ("actor" to text))),
+            "pairing" to one(JsonObject(linked + ("id" to text))),
+            "pairing" to one(JsonObject(linked + ("slot" to text))),
+            "pairing" to one(JsonObject(linked + ("slot" to JsonPrimitive(1)))),
+        ).map { (field, value) -> if (value == null) good - field else good + (field to value) }
+            .map { JsonObject(it).toString().encodeToByteArray() } +
+            JsonObject(good + ("charged" to JsonPrimitive(1)) + ("reservation" to id) + ("terminal" to JsonPrimitive("Done")))
+                .toString().encodeToByteArray() +
+            // An entry as 2.2 wrote it, but under another bearer's name.
+            JsonObject(good.getValue("credential").jsonObject + ("token" to JsonPrimitive("second"))).toString().encodeToByteArray() +
+            listOf("{}", "[]", "not json").map(String::encodeToByteArray) + byteArrayOf(0xC3.toByte(), 0x28)
+        for (plain in invalid) {
+            val case = plain.decodeToString()
+            val bytes = seal(plain)
+            file.writeBytes(bytes)
+            val known = phone.queue().toSet() - file
+            val pass = phone.drain()
+            assertTrue(case, pass.quarantined)
+            assertFalse(case, file.exists())
+            assertArrayEquals(case, bytes, (phone.queue().toSet() - known).single().readBytes())
+        }
+        assertTrue(phone.sent.isEmpty())
+
+        // The same file sealed here unchanged is an entry, so the cases above failed for their own reason.
+        val control = Phone()
+        File(control.directory, "hestia-device-revocations.v1").mkdirs()
+        File(control.directory, "hestia-device-revocations.v1/${file.name}").writeBytes(seal(good.toString().encodeToByteArray()))
+        control.drain()
+        assertEquals(listOf("first"), control.sent)
+    }
+
+    @Test
+    fun aReplySettlesAgainstWhateverIsLeftOfItsEntry() = runTest {
+        for (archived in listOf(false, true)) {
+            val phone = Phone()
+            assertTrue(phone.store.queueRevocation(credential("first")))
+            val entry = phone.queue().single()
+            phone.reply = {
+                if (archived) entry.writeBytes(ByteArray(40) { 2 }) else assertTrue(entry.delete())
+                HestiaResponse(404)
+            }
+            phone.drain()
+            // This process knew what the entry had cost.
+            assertEquals(mapOf("first" to 1), phone.charges())
+            assertEquals(archived, phone.queue().any { it.name.endsWith(".queue.corrupt") })
+            assertEquals(1, phone.sent.size)
+        }
+
+        val phone = Phone()
+        assertTrue(phone.store.queueRevocation(credential("first")))
+        phone.reply = {
+            phone.disk.refuse(DiskStep.Read) { it.extension == "revoke" }
+            Revoked
+        }
+        assertTrue(phone.drain().retry)
+        assertTrue(phone.drain().retry)
+        phone.disk.heal()
+        assertTrue(phone.drain().settled)
+        assertEquals(listOf("first"), phone.sent)
+        assertTrue(phone.queue().isEmpty())
+    }
+
+    @Test
+    fun aJournalIsReadOnlyUnderItsOwnBearersNameAndOnlyWhenItCanBe() = runTest {
+        val phone = Phone()
+        val bearer = credential("first")
+        assertTrue(phone.store.leaseRetirement(bearer))
+        phone.store.releaseRetirement(bearer)
+        val journal = phone.queue().single()
+        val other = journal.copyTo(File(journal.parentFile, "0".repeat(64) + ".retire"))
+        phone.disk.refuse(DiskStep.Read) { it == journal }
+        assertTrue(phone.drain().retry)
+        assertTrue(phone.sent.isEmpty())
+        assertFalse(other.exists())
+        assertTrue(phone.queue().any { it.name.endsWith(".retire.corrupt") })
+
+        phone.disk.heal()
+        phone.drain()
+        assertEquals(listOf("first"), phone.sent)
+        assertFalse(journal.exists())
+    }
+
+    @Test
+    fun aReplacementNeedsItsJournalAndHoldsItAlone() = runTest {
+        val phone = Phone()
+        val bearer = credential("first")
+        phone.disk.refuse(DiskStep.Write) { it.extension == "retire" }
+        assertFalse(phone.store.leaseRetirement(bearer))
+        phone.disk.heal()
+        // The refused attempt left no lease behind, and a granted one is not shared.
+        assertTrue(phone.store.leaseRetirement(bearer))
+        assertFalse(phone.store.leaseRetirement(bearer))
+        assertTrue(phone.drain().waiting)
+        assertTrue(phone.sent.isEmpty())
+        phone.store.releaseRetirement(bearer)
+        phone.drain()
+        assertEquals(listOf("first"), phone.sent)
+    }
+
+    @Test
+    fun anUnreadableInstallHoldsBackTheCleanupButNotTheRevoke() = runTest {
+        val phone = Phone()
+        phone.reply = { Revoked }
+        assertTrue(phone.store.queueRevocation(phone.install("first")))
+        val record = installedRecord(phone.directory)
+        phone.disk.refuse(DiskStep.Read) { it.name == "active-ref" }
+        assertTrue(phone.drain().retry)
+        assertEquals(listOf("first"), phone.sent)
+        assertTrue(record.exists())
+        assertEquals(1, phone.queue().size)
+
+        phone.disk.heal()
+        assertTrue(phone.drain().settled)
+        assertFalse(record.exists())
+        assertEquals(listOf("first"), phone.sent)
+    }
+
+    @Test
+    fun anUndecidedMoveOfTheOlderRecordHandsNothingOut() = runTest {
+        val source = Phone()
+        source.install("first")
+        val older = installedRecord(source.directory).readBytes()
+        val phone = Phone()
+        val legacy = File(phone.directory, "hestia-device-credential.v1").apply { writeBytes(older) }
+        phone.disk.once(DiskFault.DiesBefore, DiskStep.Remove) { it.name.startsWith("hestia-device-credential.v1") }
+        assertThrows(ProcessDeath::class.java) { runBlocking { phone.store.readInstalled() } }
+        val record = installedRecord(phone.directory)
+        val reference = File(record.parentFile, "active-ref")
+        val published = reference.readBytes()
+        suspend fun assertUndecided() {
+            phone.restart()
+            assertEquals(HestiaDeviceCredentialRead.Unavailable, phone.store.readInstalled())
+            assertEquals(HestiaDeviceCredentialSave.Unavailable, phone.store.saveIfEmpty(credential("second")))
+            assertTrue(legacy.exists())
+        }
+        reference.writeText("not a generation")
+        assertUndecided()
+        reference.writeBytes(published)
+        phone.disk.refuse(DiskStep.Read) { it == reference }
+        assertUndecided()
+        phone.disk.refuse(DiskStep.Read) { it == record }
+        assertUndecided()
+        // Neither copy can be read: that proves nothing about which one counts.
+        phone.disk.heal()
+        val sealed = record.readBytes()
+        record.writeBytes(ByteArray(40) { 2 })
+        legacy.writeBytes(ByteArray(40) { 2 })
+        assertUndecided()
+
+        record.writeBytes(sealed)
+        phone.restart()
+        assertEquals("first", phone.installedToken())
+        assertFalse(legacy.exists())
+
+        // Nor is a damaged or unreadable note of the finished move taken for either answer.
+        val complete = File(record.parentFile, "migration-complete")
+        val note = complete.readBytes()
+        complete.writeText("part")
+        phone.restart()
+        assertEquals(HestiaDeviceCredentialRead.Unavailable, phone.store.readInstalled())
+        complete.writeBytes(note)
+        phone.disk.refuse(DiskStep.Read) { it == complete }
+        assertEquals(HestiaDeviceCredentialRead.Unavailable, phone.store.readInstalled())
+        phone.disk.heal()
+        assertEquals("first", phone.installedToken())
+    }
+
+    @Test
+    fun aRefusalAboutAnotherBearerNeverMarksTheInstalledOne() = runTest {
+        val phone = Phone()
+        assertTrue(phone.store.markExpired(Origin, "first"))
+        phone.install("first")
+        val elsewhere = checkNotNull(HestiaOrigin.parse("https://other.example.test"))
+        for ((origin, token) in listOf(elsewhere to "first", Origin to "second")) {
+            assertTrue(phone.store.markExpired(origin, token))
+            assertFailure(HestiaFailureKind.Forbidden) { phone.store.authorize(origin, token) }
+            phone.store.authorize(Origin, "first")
+        }
+        assertTrue(phone.store.markExpired(Origin, "first"))
+        assertTrue((phone.store.readInstalled() as HestiaDeviceCredentialRead.Found).credential.expired)
+        assertFailure(HestiaFailureKind.Forbidden) { phone.store.authorize(Origin, "first") }
+
+        // An expired token gives way to the next pairing, and its slot stays known to the owner.
+        phone.install("second")
+        assertEquals("first-slot", phone.store.readExpiredSlots().single().tokenId)
+        // A queued one is no longer anyone's to mark.
+        assertTrue(phone.store.queueRevocation(credential("second")))
+        assertTrue(phone.store.markExpired(Origin, "second"))
+        phone.reply = { Revoked }
+        assertTrue(phone.drain().settled)
+        assertEquals(1, phone.store.readExpiredSlots().size)
+    }
+
+    @Test
+    fun theWakeUpRetriesUntilTheWorkerIsScheduled() = runTest {
+        val phone = Phone()
+        assertTrue(phone.store.queueRevocation(credential("first")))
+        val calls = AtomicInteger()
+        val scheduled = CompletableDeferred<Unit>()
+        val schedule: suspend () -> Unit = {
+            if (calls.incrementAndGet() < 2) error("Synthetic enqueue failure")
+            scheduled.complete(Unit)
+        }
+        // A second request joins the first one's wait.
+        repeat(2) { phone.store.coordinator.wake(phone.store, schedule) }
+        withContext(Dispatchers.IO) { withTimeout(30.seconds) { scheduled.await() } }
+        assertEquals(2, calls.get())
+        assertTrue(phone.sent.isEmpty())
+    }
+
+    @Test
+    fun aRequestThatQueuedBehindOthersIsStoppedWhenItsBearerRetiresMeanwhile() {
+        val release = CountDownLatch(1)
+        val bearers = CopyOnWriteArrayList<String>()
+        ServerSocket(0).use { server ->
+            thread(isDaemon = true) {
+                while (true) {
+                    val socket = try {
+                        server.accept()
+                    } catch (_: IOException) {
+                        return@thread
+                    }
+                    thread(isDaemon = true) {
+                        socket.use {
+                            val input = it.getInputStream().bufferedReader()
+                            generateSequence { input.readLine()?.ifEmpty { null } }
+                                .filter { line -> line.startsWith("Authorization:", ignoreCase = true) }
+                                .forEach { line -> bearers += line.substringAfterLast(' ') }
+                            release.await(20, TimeUnit.SECONDS)
+                            it.getOutputStream().apply {
+                                write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}".encodeToByteArray())
+                                flush()
+                            }
+                        }
+                    }
+                }
+            }
+            val origin = checkNotNull(HestiaOrigin.parse("http://127.0.0.1:${server.localPort}", allowLoopbackHttp = true))
+            val phone = Phone(guardsTransport = true)
+            val transport = HttpsHestiaTransport()
+            val dispatcher = HttpsHestiaTransport.defaultClient.dispatcher
+            suspend fun get(token: String) = transport.execute(HestiaRequest(origin, "GET", "/synthetic", token))
+            runBlocking(Dispatchers.IO) {
+                withTimeout(30.seconds) {
+                    val retiring = credential("retiring-queued", origin)
+                    assertEquals(HestiaDeviceCredentialSave.Saved, phone.store.saveIfEmpty(retiring))
+                    // As many as one server may have at once, all held open.
+                    val running = List(dispatcher.maxRequestsPerHost) { async { get("installer-$it") } }
+                    while (bearers.size < running.size) delay(5)
+                    val queued = async { runCatching { get("retiring-queued") } }
+                    while (dispatcher.queuedCallsCount() == 0) delay(5)
+                    assertTrue(phone.store.queueRevocation(retiring))
+                    release.countDown()
+                    assertEquals(HestiaFailureKind.Network, (queued.await().exceptionOrNull() as HestiaFailure).kind)
+                    running.forEach { assertEquals(200, it.await().status) }
+                }
+            }
+        }
+        assertFalse("retiring-queued" in bearers)
+    }
+
+    @Test
     fun anUnreachableHestiaIsToldApartFromALostReply() {
         val closed = ServerSocket(0).use { it.localPort }
         assertThrows(HestiaUnsentRequestFailure::class.java) { runBlocking { revokeAt(closed) } }
@@ -730,9 +1042,25 @@ class HestiaDeviceRevocationTest {
         val Origin = checkNotNull(HestiaOrigin.parse("https://home.example.test"))
         val Revoked = HestiaResponse(200, """{"ok":true}""")
 
-        fun credential(token: String): HestiaDeviceCredential = checkNotNull(
+        private val AssociatedData = "Vesta Hestia device credential v1".encodeToByteArray()
+
+        private fun cipher(mode: Int, iv: ByteArray) = Cipher.getInstance("AES/GCM/NoPadding").apply {
+            init(mode, Keys.current(), GCMParameterSpec(128, iv))
+            updateAAD(AssociatedData)
+        }
+
+        /** An envelope as the store writes it. */
+        fun seal(plain: ByteArray): ByteArray {
+            val iv = ByteArray(12).also(SecureRandom()::nextBytes)
+            return byteArrayOf(2) + iv + cipher(Cipher.ENCRYPT_MODE, iv).doFinal(plain)
+        }
+
+        fun unseal(sealed: ByteArray): String =
+            cipher(Cipher.DECRYPT_MODE, sealed.copyOfRange(1, 13)).doFinal(sealed, 13, sealed.size - 13).decodeToString()
+
+        fun credential(token: String, origin: HestiaOrigin = Origin): HestiaDeviceCredential = checkNotNull(
             HestiaDeviceCredential.fromExchange(
-                HestiaSession(Origin, Actor, "installer-synthetic"),
+                HestiaSession(origin, Actor, "installer-synthetic"),
                 buildJsonObject {
                     put("scope", "receipts")
                     put("token", token)
