@@ -1,8 +1,11 @@
 package ie.klatt.vesta
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -11,6 +14,8 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.YearMonth
@@ -76,6 +81,36 @@ class HestiaBudgetTransactionsScreenTest {
         compose.onNodeWithText("Try again").performClick()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.runOnIdle { assertEquals(listOf("more", "retry", "close"), actions) }
+    }
+
+    @Test
+    fun creditsUseTheCreditColourAndDebitsTheTextColour() {
+        lateinit var colors: ColorScheme
+        compose.setContent {
+            VestaTheme(darkTheme = false) {
+                colors = MaterialTheme.colorScheme
+                HestiaBudgetTransactionsCard(
+                    HestiaBudgetTransactionsUi(
+                        TransactionQuery,
+                        listOf(
+                            transaction("one"),
+                            transaction("two").copy(direction = HestiaBudgetTransactionDirection.Credit),
+                        ),
+                        filteredTotal = 2, loading = null, hasNextPage = false,
+                    ),
+                    onLoadMore = {}, onRetry = {},
+                )
+            }
+        }
+
+        assertEquals(colors.credit, textColor("+$4.50"))
+        assertEquals(colors.onSurface, textColor("-$4.50"))
+    }
+
+    private fun textColor(text: String): Color {
+        val results = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(text).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+        return results.single().layoutInput.style.color
     }
 
     @Test
