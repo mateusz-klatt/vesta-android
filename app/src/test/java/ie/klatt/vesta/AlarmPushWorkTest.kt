@@ -82,7 +82,7 @@ class AlarmPushWorkTest {
     private fun signIn(user: String) {
         val session = HestiaSession(origin, user, "fixture-session-$user")
         app.alarmPush.onSession(session)
-        app.alarmPush.onAccess(session, allowed = true, known = true)
+        app.alarmPush.onAccess(session, allowed = true, known = true, viewLost = false)
     }
 
     private fun runWorker(): ListenableWorker.Result = runBlocking {

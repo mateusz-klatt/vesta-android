@@ -64,7 +64,7 @@ class AlarmPushCoordinatorTest {
 
     private fun AlarmPushCoordinator.signIn(session: HestiaSession?, allowed: Boolean, known: Boolean) {
         onSession(session)
-        onAccess(session, allowed, known)
+        onAccess(session, allowed, known, viewLost = known && !allowed)
     }
 
     @Test
@@ -104,7 +104,7 @@ class AlarmPushCoordinatorTest {
         val again = HestiaSession(origin, "fixture-manager", "fixture-session-2")
         fixture.push.signIn(again, allowed = true, known = true)
         // A capability result of the ended session changes nothing.
-        fixture.push.onAccess(session, allowed = false, known = true)
+        fixture.push.onAccess(session, allowed = false, known = true, viewLost = true)
         runCurrent()
         assertTrue(fixture.store.enabled)
         assertEquals(0, fixture.messaging.deletes)
@@ -147,7 +147,7 @@ class AlarmPushCoordinatorTest {
         fixture.registrar.result = AlarmPushResult.Rejected
         fixture.push.onNewToken()
         runCurrent()
-        fixture.push.onAccess(session, allowed = false, known = false)
+        fixture.push.onAccess(session, allowed = false, known = false, viewLost = false)
         // Resolved, but not by hestia's own list of grants.
         fixture.push.onAccess(session, allowed = false, known = true, viewLost = false)
         runCurrent()
@@ -156,7 +156,7 @@ class AlarmPushCoordinatorTest {
         assertEquals(0, fixture.messaging.deletes)
         assertEquals(2, fixture.registrar.calls.size)
 
-        fixture.push.onAccess(session, allowed = false, known = true)
+        fixture.push.onAccess(session, allowed = false, known = true, viewLost = true)
         runCurrent()
         assertFalse(fixture.store.enabled)
         assertEquals(1, fixture.messaging.deletes)

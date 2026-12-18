@@ -148,7 +148,7 @@ internal class AlarmPushCoordinator(
         session: HestiaSession?,
         allowed: Boolean,
         known: Boolean,
-        viewLost: Boolean = known && !allowed,
+        viewLost: Boolean,
     ) {
         if (session == null || session !== this.session) return
         // On a cold start the grant resolves after the session.
