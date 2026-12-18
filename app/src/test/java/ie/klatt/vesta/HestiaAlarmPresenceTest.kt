@@ -93,7 +93,8 @@ class HestiaAlarmPresenceTest {
         val stale = async { harness.coordinator.refreshFromWorker() }
         withTimeout(2.seconds) { entered.await() }
         harness.coordinator.onPlace(AlarmPlace.Away)
-        assertTrue(withTimeout(2.seconds) { stale.await() })
+        // The newer place is not sent yet, so the job is not done.
+        assertFalse(withTimeout(2.seconds) { stale.await() })
         assertTrue(harness.coordinator.refreshFromWorker())
         advanceUntilIdle()
         assertEquals(listOf("""{"state":"away"}"""), harness.bodies())
