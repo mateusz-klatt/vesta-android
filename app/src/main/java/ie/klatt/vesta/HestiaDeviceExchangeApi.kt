@@ -252,10 +252,20 @@ internal class HestiaDeviceRequestFailure(
 ) : Exception("Hestia device request failed (HTTP $status)")
 
 internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = HttpsHestiaTransport()) {
-    /** @param alarmOnly the caller uses only the alarm fields, so the budget contract is not negotiated. */
     suspend fun probe(
         session: HestiaSession,
-        alarmOnly: Boolean = false,
+        isCurrent: (HestiaSession) -> Boolean,
+    ): HestiaDeviceAuthorization? = probe(session, negotiatesBudget = true, isCurrent)
+
+    /** [probe] for a caller that uses only the alarm fields, so the budget contract is not negotiated. */
+    suspend fun probeAlarm(
+        session: HestiaSession,
+        isCurrent: (HestiaSession) -> Boolean,
+    ): HestiaDeviceAuthorization? = probe(session, negotiatesBudget = false, isCurrent)
+
+    private suspend fun probe(
+        session: HestiaSession,
+        negotiatesBudget: Boolean,
         isCurrent: (HestiaSession) -> Boolean,
     ): HestiaDeviceAuthorization? {
         val installationBearer = session.installationBearer()
@@ -277,7 +287,7 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
         // The 0.87.0 flag is a separate probe. A refusal leaves native budget as it is today, and the
         // capabilities query and the later exchange use the legacy contract so a receipt token is not
         // minted with budget.view and then rejected.
-        val negotiation = if (!alarmOnly && offersExchange && "budget_native_read" in names) {
+        val negotiation = if (negotiatesBudget && offersExchange && "budget_native_read" in names) {
             negotiateDelegatedBudget(session, isCurrent)
         } else {
             DelegatedBudgetNegotiation(enabled = false, contract = HestiaDelegatedBudgetContract)

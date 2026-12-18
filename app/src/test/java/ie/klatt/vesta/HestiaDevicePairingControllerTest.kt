@@ -2571,12 +2571,12 @@ class HestiaDevicePairingControllerTest {
             "receipt_device_group_detail":false,"receipt_device_transaction_search":false"""
         val known = """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null,$flags}"""
         var features = known
+        var grants = """["$HestiaAlarmViewPermission","$HestiaAlarmManagePermission"]"""
         val fixture = Fixture(
             backgroundScope,
             features = { HestiaResponse(200, features) },
             capabilitiesReply = {
-                HestiaResponse(200, """{"user":"$Actor",
-                  "installation_permissions":["$HestiaAlarmViewPermission","$HestiaAlarmManagePermission"],
+                HestiaResponse(200, """{"user":"$Actor","installation_permissions":$grants,
                   "own_budget":{"permissions":["$ReceiptAdd"],"can_use_receipts":true,"can_view":false},"delegated_receipts":null}""")
             },
         )
@@ -2593,6 +2593,12 @@ class HestiaDevicePairingControllerTest {
         features = known.replace(""""budget_delegated_read":false""", """"budget_delegated_read":"invalid"""")
         fixture.controller.verifyAlarm()
         assertEquals(open, fixture.current)
+
+        // A permission that is gone still counts.
+        grants = """["$HestiaAlarmManagePermission"]"""
+        fixture.controller.verifyAlarm()
+        assertFalse(fixture.current.canViewAlarm)
+        assertTrue(fixture.current.alarmViewLost)
     }
 
     @Test
