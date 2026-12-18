@@ -16,6 +16,6 @@
     <string name="hestia_alarm_token_unrecognized">Serveren afviste denne telefons melding om tilstedeværelse.</string>
     <string name="hestia_alarm_home_unavailable">Den aktuelle placering er ikke tilgængelig. Prøv igen om et øjeblik.</string>
     <string name="hestia_alarm_home_unwatched">Vesta kan ikke opdage, når du forlader hjemmet.</string>
-    <string name="hestia_alarm_pairing_unreadable">Denne telefon kan ikke læse sin parring lige nu, så den rapporterer ikke tilstedeværelse. Vesta prøver igen.</string>
+    <string name="hestia_alarm_pairing_unreadable">Denne telefon kan ikke læse sin parring lige nu, så den rapporterer ikke tilstedeværelse. Vesta bliver ved med at prøve.</string>
     <string name="hestia_alarm_accuracy_off">Slå Lokationsnøjagtighed til i telefonens placeringsindstillinger.</string>
 </resources>
