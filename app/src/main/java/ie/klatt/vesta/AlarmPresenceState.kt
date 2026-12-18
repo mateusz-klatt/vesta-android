@@ -5,8 +5,10 @@ import android.util.Xml
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
+import java.nio.charset.CharacterCodingException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -15,32 +17,51 @@ import kotlinx.serialization.json.put
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
 
+/** What a clear still owes, by how much of the record it keeps. Each also covers what the ones before it owe. */
 internal enum class AlarmClearIntent {
-    Clear, Disable, DisableAndWithdraw,
+    /** Sign-out, or the token is gone. */
+    Clear,
+    /** Toggle off: whether hestia refused this token stays known. */
+    Disable,
+    /** Toggle off with a token that carries presence, which hestia still has to unenroll. */
+    DisableAndWithdraw,
 }
 
-/** The state checkpoint owns the old SharedPreferences files until the import completes. */
+/**
+ * Two files, either of which alone says that a clear is owed, whatever it contains, and a third for the rest. Until 2.2
+ * all of it was in the `alarm_presence` preferences. Those are never opened again: their loader would replace them with a
+ * backup, or with nothing, before this could read them. They are imported once, and deleted only after the import is on disk.
+ */
 internal class PersistentAlarmClearGate(
     private val marker: File,
     private val independentMarker: File,
     private val state: File,
     private val legacy: File,
-    private val safeLegacyClear: () -> Boolean = { false },
+    /** Clears the record itself, for a clear owed by the preferences when neither file can be written. */
+    private val clearRecord: () -> Boolean = { false },
+    private val disk: DurableFiles = DurableFiles,
 ) : AlarmClearGate {
-    constructor(context: Context, safeLegacyClear: () -> Boolean = { false }) : this(
+    constructor(context: Context, clearRecord: () -> Boolean = { false }) : this(
         File(context.noBackupFilesDir, "vesta-alarm-home-clear.v1"),
         File(context.filesDir, "alarm-presence-clear/intent.v1"),
         File(context.filesDir, "alarm-presence-state/state.v1"),
         File(context.applicationInfo.dataDir, "shared_prefs/alarm_presence.xml"),
-        safeLegacyClear,
+        clearRecord,
     )
 
     private val backup = File(legacy.parentFile, "${legacy.name}.bak")
+    private val markers = listOf(marker, independentMarker)
+
+    /** Known to be on disk and complete, so that ordinary reads stay off it. */
+    private var siblings: Map<String, JsonElement>? = null
+    /** Neither marker is on disk. */
+    private var unmarked = false
     override val lock get() = StateLock
 
     override val pending: Boolean get() = synchronized(lock) {
-        val initialized = initialize() != null
-        !initialized || markers.any { DurableFiles.exists(it) != DurableRead.Missing }
+        if (loadSiblings() == null) return@synchronized true
+        if (!unmarked) unmarked = markers.all { disk.exists(it) == DurableRead.Missing }
+        !unmarked
     }
 
     override val lostFence: String? get() = sibling("lost_fence")
@@ -53,7 +74,7 @@ internal class PersistentAlarmClearGate(
 
     override fun intent(): AlarmClearIntent? = synchronized(lock) {
         markers.mapNotNull { file ->
-            when (val input = DurableFiles.read(file, MarkerLimit)) {
+            when (val input = disk.read(file, MarkerLimit)) {
                 is DurableRead.Ok -> AlarmClearIntent.entries.firstOrNull { it.name == input.value.decodeToString() }
                     ?: AlarmClearIntent.Clear
                 else -> null
@@ -65,76 +86,73 @@ internal class PersistentAlarmClearGate(
 
     override fun record(pending: Boolean): Boolean = synchronized(lock) {
         if (pending) return@synchronized writeIntent(AlarmClearIntent.Clear)
-        if (initialize() == null) return@synchronized false
-        markers.map { file -> attempt { DurableFiles.remove(file) } }.all { it }
+        // The preferences may owe a clear of their own.
+        if (loadSiblings() == null) return@synchronized false
+        unmarked = markers.map { file -> attempt { disk.remove(file) } }.all { it }
+        unmarked
     }
 
-    private val markers get() = listOf(marker, independentMarker)
-
-    private fun writeIntent(intent: AlarmClearIntent): Boolean = markers.map { file ->
+    private fun writeIntent(intent: AlarmClearIntent): Boolean {
+        unmarked = false
         val bytes = intent.name.encodeToByteArray()
-        attempt {
-            when (val current = DurableFiles.read(file, MarkerLimit)) {
-                is DurableRead.Ok -> if (current.value.contentEquals(bytes)) {
-                    DurableFiles.verify(file)
-                    return@attempt
-                }
-                else -> Unit
-            }
-            DurableFiles.write(file, bytes)
-        }
-    }.any { it }
+        return markers.map { file -> attempt { disk.write(file, bytes) } }.any { it }
+    }
 
     private fun sibling(name: String): String? = synchronized(lock) {
-        val value = initialize()?.get(name) as? JsonPrimitive
-        value?.takeIf(JsonPrimitive::isString)?.content
+        (loadSiblings()?.get(name) as? JsonPrimitive)?.takeIf(JsonPrimitive::isString)?.content
     }
 
     private fun updateSibling(name: String, value: String?): Boolean = synchronized(lock) {
-        val siblings = initialize() ?: return@synchronized false
-        val updated = siblings.toMutableMap()
-        if (value == null) updated.remove(name) else updated[name] = JsonPrimitive(value)
-        checkpoint("Complete", updated)
+        val stored = loadSiblings() ?: return@synchronized false
+        val updated = if (value == null) stored - name else stored + (name to JsonPrimitive(value))
+        if (updated == stored) return@synchronized true
+        // Read again after a failure, which may have stored either one.
+        siblings = updated.takeIf { checkpoint(Complete, it) }
+        siblings != null
     }
 
-    private fun initialize(): Map<String, JsonElement>? {
-        val siblings = when (val input = DurableFiles.read(state, StateLimit)) {
+    /** @return null while the state cannot be read or the import cannot finish. Nothing is written over either. */
+    private fun loadSiblings(): Map<String, JsonElement>? = siblings ?: readState().also { siblings = it }
+
+    private fun readState(): Map<String, JsonElement>? {
+        val imported = when (val input = disk.read(state, StateLimit)) {
             is DurableRead.Ok -> {
                 val root = decodeState(input.value) ?: return null
-                val imported = root["siblings"] as? JsonObject ?: return null
-                if (!attempt { DurableFiles.verify(state) }) return null
+                val stored = root["siblings"] as? JsonObject ?: return null
+                if (!attempt { disk.verify(state) }) return null
                 when (root["phase"]) {
-                    JsonPrimitive("Complete") -> return imported
-                    JsonPrimitive("Imported") -> imported
+                    JsonPrimitive(Complete) -> return stored
+                    JsonPrimitive(Imported) -> stored
                     else -> return null
                 }
             }
-            DurableRead.Missing -> {
-                val authoritative = when (val candidate = DurableFiles.read(backup, StateLimit)) {
-                    DurableRead.Missing -> DurableFiles.read(legacy, StateLimit)
-                    else -> candidate
-                }
-                val data = when (authoritative) {
-                    DurableRead.Missing -> emptyMap()
-                    is DurableRead.Ok -> decodeLegacy(authoritative.value) ?: return null
-                    else -> return null
-                }
-                when (data["clear_pending"]) {
-                    null, JsonPrimitive(false) -> Unit
-                    JsonPrimitive(true) -> if (!writeIntent(AlarmClearIntent.Clear) && !safeLegacyClear()) return null
-                    else -> return null
-                }
-                val imported = data - "clear_pending"
-                if (!checkpoint("Imported", imported)) return null
-                imported
-            }
+            DurableRead.Missing -> importPreferences() ?: return null
             else -> return null
         }
-        if (!attempt {
-            DurableFiles.remove(legacy)
-            DurableFiles.remove(backup)
-        }) return null
-        return siblings.takeIf { checkpoint("Complete", it) }
+        val removed = attempt {
+            disk.remove(legacy)
+            disk.remove(backup)
+        }
+        return imported.takeIf { removed && checkpoint(Complete, it) }
+    }
+
+    private fun importPreferences(): Map<String, JsonElement>? {
+        // A backup is there only while a write of the preferences is unfinished, and then it is the valid one.
+        val source = when (val candidate = disk.read(backup, StateLimit)) {
+            DurableRead.Missing -> disk.read(legacy, StateLimit)
+            else -> candidate
+        }
+        val data = when (source) {
+            DurableRead.Missing -> emptyMap()
+            is DurableRead.Ok -> decodeLegacy(source.value) ?: return null
+            else -> return null
+        }
+        when (data[ClearPending]) {
+            null, JsonPrimitive(false) -> Unit
+            JsonPrimitive(true) -> if (!writeIntent(AlarmClearIntent.Clear) && !clearRecord()) return null
+            else -> return null
+        }
+        return (data - ClearPending).takeIf { checkpoint(Imported, it) }
     }
 
     private fun checkpoint(phase: String, siblings: Map<String, JsonElement>): Boolean = attempt {
@@ -142,14 +160,14 @@ internal class PersistentAlarmClearGate(
             put("phase", phase)
             put("siblings", JsonObject(siblings))
         }
-        DurableFiles.write(state, body.toString().encodeToByteArray())
+        disk.write(state, body.toString().encodeToByteArray())
     }
 
     private fun decodeState(bytes: ByteArray): JsonObject? = try {
         if (bytes.size > StateLimit) null else Json.parseToJsonElement(bytes.decodeToString(throwOnInvalidSequence = true)) as? JsonObject
     } catch (_: SerializationException) {
         null
-    } catch (_: java.nio.charset.CharacterCodingException) {
+    } catch (_: CharacterCodingException) {
         null
     }
 
@@ -210,7 +228,7 @@ internal class PersistentAlarmClearGate(
                 if (items.distinct().size != items.size) return null
                 buildJsonObject {
                     put("type", type)
-                    put("value", kotlinx.serialization.json.JsonArray(items))
+                    put("value", JsonArray(items))
                 }
             }
             "int", "long", "float", "boolean" -> {
@@ -229,12 +247,15 @@ internal class PersistentAlarmClearGate(
         }
     }
 
-    private fun typed(type: String, value: String): JsonElement = if (type == "string") JsonPrimitive(value) else {
-        buildJsonObject {
-            put("type", type)
-            put("value", value)
+    private fun typed(type: String, value: String): JsonElement =
+        if (type == "string") {
+            JsonPrimitive(value)
+        } else {
+            buildJsonObject {
+                put("type", type)
+                put("value", value)
+            }
         }
-    }
 
     private fun attempt(action: () -> Unit): Boolean = try {
         action()
@@ -246,6 +267,9 @@ internal class PersistentAlarmClearGate(
     }
 
     private companion object {
+        const val ClearPending = "clear_pending"
+        const val Imported = "Imported"
+        const val Complete = "Complete"
         const val StateLimit = 1024 * 1024
         const val MarkerLimit = 64
         val StateLock = Any()

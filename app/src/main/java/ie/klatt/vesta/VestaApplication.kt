@@ -25,10 +25,6 @@ internal interface AlarmPresenceHost {
  * receiver started, before any Vesta code has run.
  */
 internal open class VestaApplication : Application(), AlarmPresenceHost, AlarmPushHost, Configuration.Provider {
-    private var openedActivity = false
-
-    fun isReturningToForeground(): Boolean = openedActivity.also { openedActivity = true }
-
     /** Runs what [onCreate] resumes. */
     open val startupDispatcher: CoroutineDispatcher get() = Dispatchers.IO
 
@@ -95,7 +91,7 @@ internal open class VestaApplication : Application(), AlarmPresenceHost, AlarmPu
             headlessCredential = { storedPresenceCredential(credentials.readInstalled()) },
             markCredentialExpired = { credentials.markExpired(it.origin, it.token) },
             bootCount = { currentBootCount(this) },
-            clearGate = PersistentAlarmClearGate(this) { vault.clear { it.withoutReporting() } },
+            clearGate = PersistentAlarmClearGate(this) { vault.update { it.withoutReporting() } },
             locationGranted = {
                 granted(Manifest.permission.ACCESS_FINE_LOCATION) &&
                     granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION)

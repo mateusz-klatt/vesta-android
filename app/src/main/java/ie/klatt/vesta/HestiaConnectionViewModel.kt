@@ -257,11 +257,11 @@ internal class HestiaConnectionViewModel(
             }
         }
         if (pairing != null && presence != null) {
-            pairing.confirmSignOutClear = {
-                val confirmed = presence.clearEnrollment()
-                // The next login starts without this one's token, even before its first check resolves.
-                presence.onAccess(false, null, paired = false)
-                confirmed || presence.confirmClear()
+            pairing.onSignedOut = {
+                presence.clearEnrollment().also {
+                    // The next login starts without this one's token, even before its first check resolves.
+                    presence.onAccess(false, null, paired = false)
+                }
             }
             // The reporter marked the stored token expired; re-read it so Settings offers Pair again.
             presence.onCredentialExpired = { pairing.onCredentialExpired() }
@@ -804,8 +804,9 @@ internal class HestiaConnectionViewModel(
         leaveInstallation(HestiaSignOutDestination.SignIn)
     }
 
-    fun onAppForeground(resetRevokeBudget: Boolean = true) {
-        if (resetRevokeBudget) devicePairing?.retryPendingRevokes()
+    /** @param returned false when the app never left the screen, as in a rotation. */
+    fun onAppForeground(returned: Boolean = true) {
+        if (returned) devicePairing?.retryPendingRevokes()
         alarmPresence?.onForeground()
         alarmPush?.refresh()
     }
