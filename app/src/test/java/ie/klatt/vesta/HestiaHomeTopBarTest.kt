@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
@@ -25,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import java.util.Locale
 import org.junit.Assert.assertEquals
@@ -136,6 +138,20 @@ class HestiaHomeTopBarTest {
             compose.onNodeWithText(localized(c, R.string.hestia_rooms)).assertIsDisplayed()
             assertInlineActions((HomeAction.entries - HomeAction.PairDevice).map { localized(c, it.label) })
         }
+    }
+
+    @Test
+    fun rightToLeftMirrorsTheActionOrder() {
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                MaterialTheme { Box(Modifier.width(360.dp)) { HestiaHomeTopBar(allActions()) } }
+            }
+        }
+
+        val bounds = iosOrder.map {
+            compose.onNodeWithContentDescription(it).assertIsDisplayed().getUnclippedBoundsInRoot()
+        }
+        bounds.zipWithNext().forEach { (first, second) -> assertTrue(second.right <= first.left) }
     }
 
     private fun assertInlineActions(labels: List<String>) {
