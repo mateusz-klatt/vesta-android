@@ -76,12 +76,24 @@ internal data class AlarmEvent(
     val state: AlarmEventState,
     val ackedBy: String?,
     val ackedAt: Double?,
+    /** When the alarm fired. Only the event list has it, and an undated fire has none. */
+    val fireAt: Double? = null,
 ) {
     val isAcknowledged: Boolean get() = ackedAt != null || ackedBy != null
 
     /** Hestia acknowledges only a fired event, once. */
     val canAcknowledge: Boolean get() = state == AlarmEventState.Fired && !isAcknowledged
+
+    /** Whether acknowledging everything through [boundary] covers this event, by hestia's rule. */
+    fun isAcknowledgedThrough(boundary: AlarmEvent): Boolean = canAcknowledge && (
+        id == boundary.id ||
+            AlarmEventOrder.compare(this, boundary) < 0 &&
+            fireAt != null && boundary.fireAt != null && fireAt <= boundary.fireAt
+        )
 }
+
+/** The order of hestia's event history, oldest first. */
+internal val AlarmEventOrder: Comparator<AlarmEvent> = compareBy({ it.occurredAt }, { it.id })
 
 internal data class AlarmStatus(
     val mode: AlarmMode,
@@ -213,7 +225,11 @@ internal class HestiaAlarmApi(
             cursor?.let { put("cursor", it) }
         }
         val response = transport.execute(
-            HestiaRequest(session.origin, "GET", HestiaAlarmEventsPath, session.bearerToken, query = query),
+            // An older server ignores the version and leaves out fire_at.
+            HestiaRequest(
+                session.origin, "GET", HestiaAlarmEventsPath, session.bearerToken,
+                query = query, contractVersion = HestiaAlarmAckAllContract,
+            ),
         )
         if (response.status in MissingRouteStatuses) return HestiaAlarmRead.Unavailable
         return HestiaAlarmRead.Loaded(decodeAlarmEvents(response.json()))
@@ -486,6 +502,7 @@ private fun decodeAlarmEventOrNull(root: JsonObject): AlarmEvent? {
         state = state,
         ackedBy = root.string("acked_by"),
         ackedAt = root.number("acked_at"),
+        fireAt = root.number("fire_at"),
     )
 }
 

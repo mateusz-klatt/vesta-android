@@ -82,6 +82,8 @@ internal data class HestiaAlarmUi(
     val pendingAckAll: HestiaAlarmAckAllConfirmation? = null,
     /** A notice from bulk acknowledgement (rate limit, list changed, refusal, or failure). */
     val ackAllNotice: HestiaAlarmAckAllNotice? = null,
+    /** The last boundary hestia had nothing left to acknowledge for. A later fire never becomes eligible for it. */
+    val ackAllSettledBoundary: String? = null,
     /** Acknowledgement failures by event, in the order they arrived. */
     val notAcknowledged: Map<String, HestiaAlarmFailure> = emptyMap(),
     /** A failed read or mode change. */
@@ -91,7 +93,18 @@ internal data class HestiaAlarmUi(
     val modeFailure: HestiaAlarmFailure? get() = failure?.takeIf { it in ModeFailures }
     val hasMoreEvents: Boolean get() = nextCursor != null
     val unacknowledgedFiredCount: Int get() = events.count { it.canAcknowledge }
-    val canAcknowledgeAll: Boolean get() = ackAllSupported && canControl && unacknowledgedFiredCount > 0
+
+    /** The newest fired event shown, acknowledged or not: bulk acknowledgement covers the history through it. */
+    val ackAllBoundary: AlarmEvent?
+        get() = events.filter { it.state == AlarmEventState.Fired }.maxWithOrNull(AlarmEventOrder)
+
+    /** False when hestia would acknowledge nothing. Pages not loaded yet may hold eligible events. */
+    val canAcknowledgeAll: Boolean
+        get() {
+            if (!ackAllSupported || !canControl || unacknowledgedFiredCount == 0) return false
+            val boundary = ackAllBoundary?.takeIf { it.id != ackAllSettledBoundary } ?: return false
+            return events.any { it.isAcknowledgedThrough(boundary) } || hasMoreEvents && boundary.fireAt != null
+        }
 
     private companion object {
         val ModeFailures = setOf(HestiaAlarmFailure.Mode, HestiaAlarmFailure.ModeRefused, HestiaAlarmFailure.RateLimited)
@@ -393,7 +406,7 @@ internal class HestiaAlarmStore(
     fun requestAcknowledgeAll() {
         val current = state.value ?: return
         if (!current.canAcknowledgeAll || current.acknowledgingAll || current.pendingAckAll != null) return
-        val boundary = newestFiredEvent(current.events) ?: return
+        val boundary = current.ackAllBoundary ?: return
         state.value = current.copy(
             pendingAckAll = HestiaAlarmAckAllConfirmation(boundaryEventId = boundary.id),
         )
@@ -470,6 +483,7 @@ internal class HestiaAlarmStore(
                     load?.cancel()
                     state.value = now.copy(
                         ackAllNotice = null,
+                        ackAllSettledBoundary = if (result.acknowledged == 0) pending.boundaryEventId else now.ackAllSettledBoundary,
                         failure = now.failure.takeIf { now.modeFailure != null || it == HestiaAlarmFailure.Forbidden },
                         isLoading = false,
                     )
@@ -545,10 +559,6 @@ internal class HestiaAlarmStore(
             )
         }
     }
-
-    private fun newestFiredEvent(events: List<AlarmEvent>): AlarmEvent? =
-        events.filter { it.state == AlarmEventState.Fired }
-            .maxWithOrNull(compareBy<AlarmEvent>({ it.occurredAt }, { it.id }))
 
     /** The next page. Asked for during a reload, it waits for the reload and then continues from its cursor. */
     fun loadMore() {
@@ -805,7 +815,8 @@ internal class HestiaAlarmStore(
     private fun AlarmEvent.resolvesAcknowledgement(eventId: String) = id == eventId && !canAcknowledge
 
     private fun HestiaAlarmUi.replacing(event: AlarmEvent): HestiaAlarmUi = copy(
-        events = events.map { if (it.id == event.id) event else it },
+        // The reply to an acknowledgement has no fire_at.
+        events = events.map { if (it.id == event.id) event.copy(fireAt = event.fireAt ?: it.fireAt) else it },
         status = status?.let { if (it.lastEvent?.id == event.id) it.copy(lastEvent = event) else it },
         notAcknowledged = if (event.canAcknowledge) notAcknowledged else notAcknowledged - event.id,
     )
