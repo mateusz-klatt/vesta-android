@@ -369,7 +369,7 @@ internal fun ReceiptInboxDetail(
             receiptTransaction(selection, showsMatching, review.onSelectCandidate)
             if (canSearch) receiptFindTransaction(selection, review.picker.onOpen)
             receiptEvidenceSuggestion(selection, review.evidence)
-            receiptSave(selection, detail.confirmPlan, review.onSave)
+            receiptSave(selection, detail.confirmPlan, detail.summary.currency, review.onSave)
         }
         // Its own item after Save, so scrolling to it shows the message first; a read-only receipt still explains why.
         selection.issue?.let { issue -> item(key = ReceiptIssueKey) { Column { ReceiptInboxIssue(issue, selection, review.onReload) } } }
@@ -449,6 +449,7 @@ private fun ReceiptInboxCandidate(
 private fun LazyListScope.receiptSave(
     selection: HestiaReceiptInboxSelection,
     plan: HestiaReceiptInboxConfirmPlan,
+    currency: String?,
     onSave: () -> Unit,
 ) {
     item {
@@ -456,7 +457,7 @@ private fun LazyListScope.receiptSave(
             if (selection.hasUnknownKind) {
                 ReceiptInboxValue(R.string.hestia_submission_kind, stringResource(R.string.hestia_receipt_inbox_unknown))
             } else {
-                ReceiptInboxPlanNote(plan)
+                ReceiptInboxPlanNote(plan, currency)
             }
             Button(onClick = onSave, enabled = selection.canSave, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.hestia_submission_save))
@@ -497,7 +498,7 @@ private fun ReceiptInboxIssue(
 }
 
 @Composable
-internal fun ReceiptInboxPlanNote(plan: HestiaReceiptInboxConfirmPlan) {
+internal fun ReceiptInboxPlanNote(plan: HestiaReceiptInboxConfirmPlan, currency: String?) {
     val (title, message) = when (plan) {
         is HestiaReceiptInboxConfirmPlan.Blocked -> when (plan.error) {
             HestiaReceiptConfirmLineError.InvalidForm ->
@@ -514,7 +515,10 @@ internal fun ReceiptInboxPlanNote(plan: HestiaReceiptInboxConfirmPlan) {
         }
     }
     title?.let { Text(stringResource(it)) }
-    ReceiptInboxCaption(stringResource(message))
+    val added = (plan as? HestiaReceiptInboxConfirmPlan.Ready)?.adjustmentAmount
+    ReceiptInboxCaption(
+        if (added == null) stringResource(message) else stringResource(message, localizedAmount(added, currency, exact = true)),
+    )
 }
 
 @Composable
@@ -603,12 +607,14 @@ private fun ReceiptInboxFailure(failure: HestiaReceiptInboxContent.Failed, onRet
 }
 
 @Composable
-private fun HestiaReceiptInboxSummary.localizedTotal(): String? {
-    val amount = totalAmount ?: return null
+private fun HestiaReceiptInboxSummary.localizedTotal(): String? = totalAmount?.let { localizedAmount(it, currency) }
+
+@Composable
+private fun localizedAmount(amount: String, currency: String?, exact: Boolean = false): String {
     val currencyCode = currency ?: return amount
     val decimal = amount.toBigDecimalOrNull() ?: return amountWithCurrency(amount, currencyCode)
     val locale = LocalLocale.current.platformLocale
-    return hestiaMoneyFormat(locale, currencyCode)?.invoke(decimal) ?: amountWithCurrency(amount, currencyCode)
+    return hestiaMoneyFormat(locale, currencyCode, exact)?.invoke(decimal) ?: amountWithCurrency(amount, currencyCode)
 }
 
 private fun amountWithCurrency(amount: String?, currency: String?): String =

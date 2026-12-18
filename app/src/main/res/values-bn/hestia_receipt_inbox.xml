@@ -27,7 +27,7 @@
     <string name="hestia_receipt_inbox_match_changed">এই মিলটি বদলে গেছে। লেনদেন বেছে নিতে রসিদটি আবার খুলুন।</string>
     <string name="hestia_receipt_inbox_invalid_total">রসিদের মোট টাকার অঙ্ক দেওয়া নেই অথবা তা বৈধ নয়।</string>
     <string name="hestia_receipt_inbox_totals_mismatch">মোট হিসাব মিলছে না</string>
-    <string name="hestia_receipt_inbox_partial_items">রসিদের কিছু আইটেম পড়া গেছে — মোট টাকার অঙ্কের ভিত্তিতে রসিদটি নিশ্চিত করা হবে।</string>
-    <string name="hestia_receipt_inbox_unusable_items">আইটেমগুলো ব্যবহার করা যায়নি — মোট টাকার অঙ্কের ভিত্তিতে রসিদটি নিশ্চিত করা হবে।</string>
+    <string name="hestia_receipt_inbox_partial_items">আইটেমগুলোর যোগফল মোট টাকার সঙ্গে মেলে না। পার্থক্যের জন্য একটি লাইন যোগ করা হবে: %1$s</string>
+    <string name="hestia_receipt_inbox_unusable_items">আইটেমগুলো ব্যবহার করা যায়নি। সেগুলোর বদলে মোট টাকার একটি লাইন থাকবে: %1$s</string>
     <string name="hestia_receipt_inbox_conflicting_fx">মুদ্রা রূপান্তরের পরস্পরবিরোধী তথ্য</string>
 </resources>

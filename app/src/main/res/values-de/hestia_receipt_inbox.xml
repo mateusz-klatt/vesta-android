@@ -27,7 +27,7 @@
     <string name="hestia_receipt_inbox_match_changed">Diese Zuordnung hat sich geändert. Öffne den Beleg erneut, um eine Transaktion auszuwählen.</string>
     <string name="hestia_receipt_inbox_invalid_total">Der Gesamtbetrag des Belegs fehlt oder ist ungültig.</string>
     <string name="hestia_receipt_inbox_totals_mismatch">Summen stimmen nicht</string>
-    <string name="hestia_receipt_inbox_partial_items">Die Positionen wurden nur teilweise erfasst — der Beleg wird anhand des Gesamtbetrags bestätigt.</string>
-    <string name="hestia_receipt_inbox_unusable_items">Die Positionen konnten nicht verwendet werden — der Beleg wird anhand des Gesamtbetrags bestätigt.</string>
+    <string name="hestia_receipt_inbox_partial_items">Die Positionen ergeben nicht den Gesamtbetrag. Eine Zeile mit der Differenz wird hinzugefügt: %1$s</string>
+    <string name="hestia_receipt_inbox_unusable_items">Die Positionen können nicht verwendet werden. Eine Zeile mit dem Gesamtbetrag ersetzt sie: %1$s</string>
     <string name="hestia_receipt_inbox_conflicting_fx">Widersprüchliche Umrechnungsangaben</string>
 </resources>

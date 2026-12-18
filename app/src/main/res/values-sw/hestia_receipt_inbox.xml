@@ -27,7 +27,7 @@
     <string name="hestia_receipt_inbox_match_changed">Ulinganisho huu umebadilika. Fungua risiti tena ili uchague muamala.</string>
     <string name="hestia_receipt_inbox_invalid_total">Jumla ya malipo kwenye risiti haipo au si halali.</string>
     <string name="hestia_receipt_inbox_totals_mismatch">Jumla hazilingani</string>
-    <string name="hestia_receipt_inbox_partial_items">Bidhaa zilizosomwa ni sehemu tu ya orodha — risiti itathibitishwa kwa kutumia jumla ya malipo.</string>
-    <string name="hestia_receipt_inbox_unusable_items">Orodha ya bidhaa haikuweza kutumika — risiti itathibitishwa kwa kutumia jumla ya malipo.</string>
+    <string name="hestia_receipt_inbox_partial_items">Jumla ya bidhaa hailingani na jumla ya malipo. Mstari wenye tofauti utaongezwa: %1$s</string>
+    <string name="hestia_receipt_inbox_unusable_items">Orodha ya bidhaa haiwezi kutumika. Mstari mmoja wenye jumla ya malipo utachukua nafasi yake: %1$s</string>
     <string name="hestia_receipt_inbox_conflicting_fx">Taarifa zinazokinzana za ubadilishaji</string>
 </resources>

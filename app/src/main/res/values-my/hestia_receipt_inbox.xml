@@ -27,7 +27,7 @@
     <string name="hestia_receipt_inbox_match_changed">ဤကိုက်ညီမှု ပြောင်းလဲသွားပါသည်။ ငွေပေးငွေယူတစ်ခု ရွေးရန် ပြေစာကို ပြန်ဖွင့်ပါ။</string>
     <string name="hestia_receipt_inbox_invalid_total">ပြေစာ၏ စုစုပေါင်းငွေပမာဏ မပါဝင်ပါ သို့မဟုတ် မမှန်ကန်ပါ။</string>
     <string name="hestia_receipt_inbox_totals_mismatch">စုစုပေါင်းငွေပမာဏများ မကိုက်ညီပါ</string>
-    <string name="hestia_receipt_inbox_partial_items">ပြေစာပါ ပစ္စည်းစာရင်းကို တစ်စိတ်တစ်ပိုင်းသာ ဖတ်နိုင်ခဲ့သည်။ ပြေစာကို စုစုပေါင်းငွေပမာဏအရ အတည်ပြုပါမည်။</string>
-    <string name="hestia_receipt_inbox_unusable_items">ပြေစာပါ ပစ္စည်းစာရင်းကို အသုံးမပြုနိုင်ခဲ့ပါ။ ပြေစာကို စုစုပေါင်းငွေပမာဏအရ အတည်ပြုပါမည်။</string>
+    <string name="hestia_receipt_inbox_partial_items">ပစ္စည်းများ၏ ပေါင်းလဒ်သည် စုစုပေါင်းငွေပမာဏနှင့် မကိုက်ညီပါ။ ကွာခြားချက်အတွက် စာကြောင်းတစ်ကြောင်း ထည့်ပါမည်။ %1$s</string>
+    <string name="hestia_receipt_inbox_unusable_items">ပစ္စည်းစာရင်းကို အသုံးမပြုနိုင်ပါ။ စုစုပေါင်းငွေပမာဏပါ စာကြောင်းတစ်ကြောင်းဖြင့် အစားထိုးပါမည်။ %1$s</string>
     <string name="hestia_receipt_inbox_conflicting_fx">ငွေကြေးပြောင်းလဲမှု အချက်အလက်များ ကွဲလွဲနေသည်</string>
 </resources>

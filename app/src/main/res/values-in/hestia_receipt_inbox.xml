@@ -27,7 +27,7 @@
     <string name="hestia_receipt_inbox_match_changed">Pencocokan ini telah berubah. Buka kembali struk untuk memilih transaksi.</string>
     <string name="hestia_receipt_inbox_invalid_total">Jumlah total pada struk tidak ada atau tidak valid.</string>
     <string name="hestia_receipt_inbox_totals_mismatch">Jumlah tidak cocok</string>
-    <string name="hestia_receipt_inbox_partial_items">Rincian item hanya terbaca sebagian — struk akan dikonfirmasi berdasarkan jumlah totalnya.</string>
-    <string name="hestia_receipt_inbox_unusable_items">Rincian item tidak dapat digunakan — struk akan dikonfirmasi berdasarkan jumlah totalnya.</string>
+    <string name="hestia_receipt_inbox_partial_items">Jumlah item tidak sama dengan jumlah total. Satu baris berisi selisihnya akan ditambahkan: %1$s</string>
+    <string name="hestia_receipt_inbox_unusable_items">Rincian item tidak dapat digunakan. Satu baris berisi jumlah total akan menggantikannya: %1$s</string>
     <string name="hestia_receipt_inbox_conflicting_fx">Bukti konversi bertentangan</string>
 </resources>

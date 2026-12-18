@@ -27,7 +27,7 @@
     <string name="hestia_receipt_inbox_match_changed">Dette match har ændret sig. Åbn kvitteringen igen for at vælge en transaktion.</string>
     <string name="hestia_receipt_inbox_invalid_total">Kvitteringens totalbeløb mangler eller er ugyldigt.</string>
     <string name="hestia_receipt_inbox_totals_mismatch">Totalerne stemmer ikke</string>
-    <string name="hestia_receipt_inbox_partial_items">Varelinjerne blev kun delvist aflæst — kvitteringen bekræftes ud fra det samlede beløb.</string>
-    <string name="hestia_receipt_inbox_unusable_items">Varelinjerne kunne ikke bruges — kvitteringen bekræftes ud fra det samlede beløb.</string>
+    <string name="hestia_receipt_inbox_partial_items">Varelinjerne stemmer ikke med det samlede beløb. Der tilføjes en linje med forskellen: %1$s</string>
+    <string name="hestia_receipt_inbox_unusable_items">Varelinjerne kan ikke bruges. De erstattes af én linje med det samlede beløb: %1$s</string>
     <string name="hestia_receipt_inbox_conflicting_fx">Modstridende omregningsoplysninger</string>
 </resources>

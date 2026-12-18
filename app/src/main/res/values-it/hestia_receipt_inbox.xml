@@ -27,7 +27,7 @@
     <string name="hestia_receipt_inbox_match_changed">Questa corrispondenza è cambiata. Riapri la ricevuta per scegliere una transazione.</string>
     <string name="hestia_receipt_inbox_invalid_total">Il totale dello scontrino è mancante o non valido.</string>
     <string name="hestia_receipt_inbox_totals_mismatch">I totali non tornano</string>
-    <string name="hestia_receipt_inbox_partial_items">Le voci sono state lette solo in parte — lo scontrino verrà confermato in base all’importo totale.</string>
-    <string name="hestia_receipt_inbox_unusable_items">Non è stato possibile usare le voci — lo scontrino verrà confermato in base all’importo totale.</string>
+    <string name="hestia_receipt_inbox_partial_items">La somma delle voci non corrisponde all’importo totale. Verrà aggiunta una riga con la differenza: %1$s</string>
+    <string name="hestia_receipt_inbox_unusable_items">Non è possibile usare le voci. Le sostituirà un’unica riga con l’importo totale: %1$s</string>
     <string name="hestia_receipt_inbox_conflicting_fx">Dati di conversione contrastanti</string>
 </resources>

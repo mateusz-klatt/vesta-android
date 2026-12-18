@@ -322,9 +322,13 @@ class HestiaReceiptSubmissionScreenTest {
         compose.onNodeWithText("Read receipt").performClick()
         compose.onNode(hasSetTextAction() and hasText("4.50")).performTextReplacement("5.50")
         val list = compose.onNode(hasScrollToIndexAction())
-        val message = "Items were read partially — the receipt is confirmed using its total."
-        list.performScrollToNode(hasText(message))
-        compose.onNodeWithText(message).assertIsDisplayed()
+        // The currency layout comes from the platform locale data, so only its stable parts are matched.
+        val message = hasText("A line with the difference is added", substring = true) and hasText("1.00", substring = true)
+        list.performScrollToNode(message)
+        compose.onNode(message and hasText("PLN", substring = true)).assertIsDisplayed()
+        compose.runOnIdle { fixture.store.editFields { copy(currency = "eur") } }
+        compose.onNode(message and hasText("€", substring = true)).assertIsDisplayed()
+        compose.runOnIdle { fixture.store.editFields { copy(currency = "PLN") } }
         list.performScrollToNode(hasText("12:34"))
         compose.onNode(hasSetTextAction() and hasText("12:34")).performTextReplacement("25:00")
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error)).assert(hasText("25:00"))

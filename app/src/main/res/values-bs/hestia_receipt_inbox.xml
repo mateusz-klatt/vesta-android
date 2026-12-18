@@ -27,7 +27,7 @@
     <string name="hestia_receipt_inbox_match_changed">Ovo podudaranje se promijenilo. Ponovo otvorite račun da odaberete transakciju.</string>
     <string name="hestia_receipt_inbox_invalid_total">Ukupni iznos računa nedostaje ili nije ispravan.</string>
     <string name="hestia_receipt_inbox_totals_mismatch">Ukupni iznosi se ne slažu</string>
-    <string name="hestia_receipt_inbox_partial_items">Stavke su djelimično očitane — račun će se potvrditi na osnovu ukupnog iznosa.</string>
-    <string name="hestia_receipt_inbox_unusable_items">Stavke se ne mogu koristiti — račun će se potvrditi na osnovu ukupnog iznosa.</string>
+    <string name="hestia_receipt_inbox_partial_items">Zbir stavki se ne slaže s ukupnim iznosom. Bit će dodana stavka s razlikom: %1$s</string>
+    <string name="hestia_receipt_inbox_unusable_items">Stavke se ne mogu koristiti. Zamijenit će ih jedna stavka s ukupnim iznosom: %1$s</string>
     <string name="hestia_receipt_inbox_conflicting_fx">Proturječni podaci o konverziji</string>
 </resources>

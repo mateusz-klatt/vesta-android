@@ -27,7 +27,7 @@
     <string name="hestia_receipt_inbox_match_changed">Toto přiřazení se změnilo. Znovu otevřete účtenku a vyberte transakci.</string>
     <string name="hestia_receipt_inbox_invalid_total">Celková částka na účtence chybí nebo je neplatná.</string>
     <string name="hestia_receipt_inbox_totals_mismatch">Součty nesedí</string>
-    <string name="hestia_receipt_inbox_partial_items">Položky se podařilo načíst jen částečně — účtenka se potvrdí podle celkové částky.</string>
-    <string name="hestia_receipt_inbox_unusable_items">Položky nelze použít — účtenka se potvrdí podle celkové částky.</string>
+    <string name="hestia_receipt_inbox_partial_items">Součet položek neodpovídá celkové částce. Přidá se řádek s rozdílem: %1$s</string>
+    <string name="hestia_receipt_inbox_unusable_items">Položky nelze použít. Nahradí je jeden řádek s celkovou částkou: %1$s</string>
     <string name="hestia_receipt_inbox_conflicting_fx">Rozporné údaje o převodu</string>
 </resources>

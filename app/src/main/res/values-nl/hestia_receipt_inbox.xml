@@ -27,7 +27,7 @@
     <string name="hestia_receipt_inbox_match_changed">Deze koppeling is gewijzigd. Open de bon opnieuw om een transactie te kiezen.</string>
     <string name="hestia_receipt_inbox_invalid_total">Het totaalbedrag van de bon ontbreekt of is ongeldig.</string>
     <string name="hestia_receipt_inbox_totals_mismatch">De totalen kloppen niet</string>
-    <string name="hestia_receipt_inbox_partial_items">De artikelen zijn slechts gedeeltelijk ingelezen — de bon wordt bevestigd op basis van het totaalbedrag.</string>
-    <string name="hestia_receipt_inbox_unusable_items">De artikelen konden niet worden gebruikt — de bon wordt bevestigd op basis van het totaalbedrag.</string>
+    <string name="hestia_receipt_inbox_partial_items">De artikelen tellen niet op tot het totaalbedrag. Er wordt een regel met het verschil toegevoegd: %1$s</string>
+    <string name="hestia_receipt_inbox_unusable_items">De artikelen kunnen niet worden gebruikt. Eén regel met het totaalbedrag vervangt ze: %1$s</string>
     <string name="hestia_receipt_inbox_conflicting_fx">Tegenstrijdige omrekengegevens</string>
 </resources>

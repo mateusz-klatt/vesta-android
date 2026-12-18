@@ -41,6 +41,17 @@ class HestiaReceiptConfirmLinesTest {
     }
 
     @Test
+    fun theNoteShowsWhatTheAddedLineIsWorth() {
+        fun amount(lines: List<HestiaReceiptStoredLine>, total: String) =
+            (planReceiptConfirm("receipt", lines, null, "Fixture shop", total) as HestiaReceiptInboxConfirmPlan.Ready).adjustmentAmount
+
+        assertEquals("2.75", amount(listOf(line(net = "10.00")), "12.75"))
+        // The items come to more than the total, so one line with the total replaces them.
+        assertEquals("7.5", amount(listOf(line(net = "10.00")), "7.50"))
+        assertNull(amount(listOf(line(net = "10.00")), "10"))
+    }
+
+    @Test
     fun cleansUsableLinesAndKeepsTheirOptionalFields() {
         val lines = listOf(
             line(name = " Fixture\titem ", ptu = null, unit = " kg ", unitPrice = "10,00"),

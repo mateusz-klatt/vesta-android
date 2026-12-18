@@ -383,14 +383,30 @@ class HestiaReceiptInboxScreenTest {
             reviewSelection(document = "payment_confirmation", total = "20") to listOf(
                 "Totals don’t add up", "Fix the receipt text so the item totals add up to the total, then read it again.",
             ),
-            reviewSelection(total = "20") to
-                listOf("Items were read partially — the receipt is confirmed using its total."),
-            reviewSelection(lines = listOf(storedLine("future"))) to
-                listOf("The items could not be used — the receipt is confirmed using its total."),
         )
         for ((selection, texts) in notes) {
             show(selection)
             texts.forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        }
+        // The currency layout comes from the platform locale data, so only its stable parts are matched.
+        for ((selection, text, amount) in listOf(
+            Triple(reviewSelection(total = "20"), "The items don’t add up to the total. A line with the difference is added", "5.50"),
+            Triple(reviewSelection(total = "14.504"), "A line with the difference is added", "0.004"),
+            // The list entry can be older than the receipt that is sent.
+            Triple(
+                reviewSelection(total = "20").let { it.copy(summary = it.summary.copy(currency = "EUR")) },
+                "A line with the difference is added",
+                "5.50",
+            ),
+            Triple(
+                reviewSelection(lines = listOf(storedLine("future"))),
+                "The items can’t be used. One line with the total replaces them",
+                "14.50",
+            ),
+        )) {
+            show(selection)
+            compose.onNode(hasText(text, substring = true) and hasText(amount, substring = true) and hasText("PLN", substring = true))
+                .assertIsDisplayed()
         }
 
         show(reviewSelection().copy(issue = HestiaReceiptInboxIssue(R.string.hestia_submission_link_rejected)))

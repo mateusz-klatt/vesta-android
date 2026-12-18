@@ -27,7 +27,7 @@
     <string name="hestia_receipt_inbox_match_changed">Այս համընկնումը փոխվել է։ Կրկին բացեք կտրոնը՝ գործարք ընտրելու համար։</string>
     <string name="hestia_receipt_inbox_invalid_total">Անդորրագրի ընդհանուր գումարը բացակայում է կամ անվավեր է։</string>
     <string name="hestia_receipt_inbox_totals_mismatch">Ընդհանուր գումարները չեն համընկնում</string>
-    <string name="hestia_receipt_inbox_partial_items">Ապրանքացանկը կարդացվել է միայն մասամբ․ անդորրագիրը կհաստատվի ընդհանուր գումարի հիման վրա։</string>
-    <string name="hestia_receipt_inbox_unusable_items">Ապրանքացանկը հնարավոր չեղավ օգտագործել․ անդորրագիրը կհաստատվի ընդհանուր գումարի հիման վրա։</string>
+    <string name="hestia_receipt_inbox_partial_items">Ապրանքների գումարը չի համընկնում ընդհանուր գումարի հետ։ Կավելացվի տարբերության տող՝ %1$s</string>
+    <string name="hestia_receipt_inbox_unusable_items">Ապրանքացանկը հնարավոր չէ օգտագործել։ Այն կփոխարինվի ընդհանուր գումարի մեկ տողով՝ %1$s</string>
     <string name="hestia_receipt_inbox_conflicting_fx">Փոխարկման հակասական տվյալներ</string>
 </resources>
