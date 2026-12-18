@@ -117,8 +117,9 @@ class AlarmPresenceEdgesTest {
         val outcomes = mapOf(
             200 to AlarmReportResult.Rejected,
             400 to AlarmReportResult.Rejected,
-            401 to AlarmReportResult.Rejected,
-            403 to AlarmReportResult.Rejected,
+            // Without hestia's error code they come from a proxy in front of it.
+            401 to AlarmReportResult.Retry,
+            403 to AlarmReportResult.Retry,
             404 to AlarmReportResult.Retry,
             405 to AlarmReportResult.Retry,
             410 to AlarmReportResult.Retry,

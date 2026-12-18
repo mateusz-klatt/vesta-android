@@ -344,7 +344,11 @@ internal open class HestiaDeviceCredentialStore(
         val credential = current.credential
         if (credential == null) {
             coordinator.admission.compareAndSet(
-                current.snapshot, HestiaDeviceRevocationCoordinator.Admission(current.snapshot.revision),
+                current.snapshot,
+                HestiaDeviceRevocationCoordinator.Admission(
+                    current.snapshot.revision,
+                    unreadable = current.install.read == HestiaDeviceCredentialRead.Unavailable,
+                ),
             )
             return current.install.read
         }
@@ -364,12 +368,17 @@ internal open class HestiaDeviceCredentialStore(
         snapshot: HestiaDeviceRevocationCoordinator.Admission,
         credential: HestiaDeviceCredential,
         generation: String,
-    ) = coordinator.admission.compareAndSet(snapshot, snapshot.copy(key = key(credential), generation = generation))
+    ) = coordinator.admission.compareAndSet(
+        snapshot, HestiaDeviceRevocationCoordinator.Admission(snapshot.revision, key(credential), generation),
+    )
 
     /** For the main thread: whether [credential] was installed and not retired when the disk was last read. */
     fun cachedAdmission(credential: HestiaDeviceCredential): Boolean = coordinator.admission.get().let {
         it.key == key(credential) && (credential.installGeneration == null || it.generation == credential.installGeneration)
     }
+
+    /** For the main thread: whether the last check on disk could not tell what is installed. */
+    fun installUnreadable(): Boolean = coordinator.admission.get().unreadable
 
     /**
      * Checks the disk again right before a device request.

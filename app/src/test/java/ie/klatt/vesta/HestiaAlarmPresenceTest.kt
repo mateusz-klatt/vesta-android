@@ -355,16 +355,20 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
-    fun aBareRefusalDoesNotStopTheNextReport() = runTest {
+    fun aBareRefusalFromAProxyIsTriedAgain() = runTest {
         val harness = harness()
         harness.arm()
         harness.coordinator.onPlace(AlarmPlace.Away)
-        harness.statuses.add(403)
-        assertTrue(harness.coordinator.refreshFromWorker())
+        harness.statuses.addAll(listOf(403, 401, 403, 401))
+        // Every try fails, so the job stays and the place is still owed.
+        assertFalse(harness.coordinator.refreshFromWorker())
+        assertEquals(4, harness.requests.size)
+        assertTrue(harness.store.read().undelivered)
         assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
         assertTrue(harness.coordinator.ui.value.reporting)
         assertTrue(harness.coordinator.refreshFromWorker())
-        assertEquals(2, harness.requests.size)
+        assertEquals(5, harness.requests.size)
+        assertFalse(harness.store.read().undelivered)
     }
 
     @Test
@@ -929,6 +933,162 @@ class HestiaAlarmPresenceTest {
         assertTrue(harness.coordinator.refreshFromWorker())
         assertTrue("home" in harness.bodies().last())
         assertFalse(harness.store.read().undelivered)
+    }
+
+    @Test
+    fun aReportFromTheAppSupersededByAPlaceWithoutAStoredJobLeavesAJob() = runTest {
+        val harness = harness()
+        harness.arm()
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        harness.statuses.add(503)
+        harness.coordinator.onForeground()
+        runCurrent()
+        assertEquals(1, harness.requests.size)
+
+        harness.scheduler.stores = false
+        harness.coordinator.onPlace(AlarmPlace.Home)
+        harness.scheduler.stores = true
+        val queued = harness.scheduler.delivered
+        advanceUntilIdle()
+        assertEquals(queued + 1, harness.scheduler.delivered)
+        assertTrue(harness.store.read().undelivered)
+    }
+
+    @Test
+    fun aReportFromTheAppThatLosesSightOfTheRecordLeavesAJob() = runTest {
+        val store = RefusingStore(MemoryAlarmEnrollmentStore())
+        val harness = harness(store)
+        harness.arm()
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        harness.statuses.add(503)
+        harness.coordinator.onForeground()
+        runCurrent()
+        val queued = harness.scheduler.delivered
+        store.readable = false
+        advanceUntilIdle()
+        assertEquals(1, harness.requests.size)
+        assertEquals(queued + 1, harness.scheduler.delivered)
+    }
+
+    @Test
+    fun aReportThatWasNeverSentStaysUndelivered() = runTest {
+        var result = AlarmReportResult.Skipped
+        val harness = harness(reporter = AlarmPresenceReporter { _, _, _ -> result })
+        harness.arm()
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        assertFalse(harness.coordinator.refreshFromWorker())
+        assertTrue(harness.store.read().undelivered)
+        result = AlarmReportResult.Recorded
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertFalse(harness.store.read().undelivered)
+    }
+
+    @Test
+    fun theAppBacksUpItsReportOnlyWhileAPlaceIsUndelivered() = runTest {
+        val harness = harness()
+        harness.arm()
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        harness.coordinator.onForeground()
+        assertEquals(1, harness.scheduler.backups)
+        advanceUntilIdle()
+        assertFalse(harness.store.read().undelivered)
+        harness.coordinator.onForeground()
+        advanceUntilIdle()
+        assertEquals(1, harness.scheduler.backups)
+    }
+
+    @Test
+    fun aClearedFencesIdIsReplacedBeforeTheFenceGoes() = runTest {
+        val harness = harness()
+        harness.arm()
+        val fence = checkNotNull(harness.store.read().homeId)
+        val stored = mutableListOf<String?>()
+        harness.geofence.onClear = { stored += harness.store.read().homeId }
+        harness.coordinator.onAccess(true, credential, paired = false)
+        assertNotEquals(fence, stored.first())
+        assertEquals(harness.store.read().homeId, stored.last())
+        assertNull(harness.geofence.installed)
+    }
+
+    @Test
+    fun aProcessThatFindsMonitoringInterruptedRetiresTheEarlierFenceOnce() = runTest {
+        val before = harness(enrolledStore(), headless = { credential })
+        assertTrue(before.coordinator.refreshFromWorker())
+        val fence = checkNotNull(before.geofence.requestId)
+
+        val interrupted = harness(before.store, headless = { credential }, granted = false)
+        interrupted.coordinator.refreshFromWorker()
+        val resting = interrupted.store.read().homeId
+        assertNotEquals(fence, resting)
+        interrupted.coordinator.refreshFromWorker()
+        assertEquals(resting, interrupted.store.read().homeId)
+
+        val next = harness(before.store, headless = { credential })
+        next.coordinator.onTransition(AlarmPlace.Away, listOf(fence))
+        assertNull(next.store.read().lastPlace)
+        assertTrue(next.coordinator.refreshFromWorker())
+        assertEquals(resting, next.geofence.requestId)
+    }
+
+    @Test
+    fun aLateEventOfAClearedFenceWhoseNewIdStorageRefusedIsIgnoredByTheNextProcess() = runTest {
+        val store = RefusingStore(MemoryAlarmEnrollmentStore())
+        val gate = MemoryAlarmClearGate()
+        val before = harness(store, gate = gate)
+        before.arm()
+        val fence = checkNotNull(store.read().homeId)
+        store.refuse = true
+        before.coordinator.onAccess(true, credential, paired = false)
+        assertEquals(fence, store.read().homeId)
+        store.refuse = false
+
+        val next = harness(store, headless = { credential }, gate = gate)
+        next.coordinator.onTransition(AlarmPlace.Away, listOf(fence))
+        assertNull(store.read().lastPlace)
+        assertFalse(store.read().undelivered)
+        assertNotEquals(fence, store.read().homeId)
+        assertEquals(1, next.scheduler.reconciles)
+    }
+
+    @Test
+    fun aTokenThatCannotBeReadKeepsMonitoringAndIsReadAgain() = runTest {
+        var readable = false
+        val harness = harness(enrolledStore(), headless = { if (readable) credential else error("synthetic lock") })
+        harness.coordinator.onAccess(true, credential, paired = true, account = account)
+        val fence = checkNotNull(harness.geofence.requestId)
+        val cancelled = harness.scheduler.cancelled
+
+        harness.coordinator.onAccess(true, null, paired = false, account = account, credentialUnreadable = true)
+        assertEquals(home, harness.geofence.installed)
+        assertEquals(fence, harness.store.read().homeId)
+        assertEquals(cancelled, harness.scheduler.cancelled)
+        assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
+        harness.coordinator.onTransition(AlarmPlace.Away, listOf(fence))
+        assertFalse(harness.coordinator.refreshFromWorker())
+        assertTrue(harness.requests.isEmpty())
+        assertTrue(harness.store.read().undelivered)
+
+        readable = true
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(listOf("""{"state":"away"}"""), harness.bodies())
+
+        // Known not to be paired: nothing is watched any more.
+        harness.coordinator.onAccess(true, null, paired = false, account = account)
+        assertNull(harness.geofence.installed)
+        assertEquals(AlarmRepair.Pair, harness.coordinator.ui.value.repair)
+    }
+
+    @Test
+    fun anUnreadableVaultDoesNotForgetThatTheTokenExpired() = runTest {
+        val harness = harness(enrolledStore(), headless = { error("synthetic lock") })
+        harness.coordinator.onAccess(true, null, paired = true, account = account, deviceExpired = true)
+        assertEquals(AlarmRepair.Expired, harness.coordinator.ui.value.repair)
+        harness.coordinator.onAccess(true, null, paired = false, account = account, credentialUnreadable = true)
+        assertEquals(AlarmRepair.Expired, harness.coordinator.ui.value.repair)
+        assertNull(harness.geofence.installed)
+
+        harness.coordinator.onAccess(true, credential, paired = true, account = account)
+        assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
     }
 
     @Test
@@ -3211,7 +3371,9 @@ class HestiaAlarmPresenceTest {
             return true
         }
         var clears = 0
+        var onClear: () -> Unit = {}
         override fun clear() {
+            onClear()
             installed = null
             clears++
         }
@@ -3222,6 +3384,8 @@ class HestiaAlarmPresenceTest {
         var cancelled = 0
         var delivered = 0
         var reconciles = 0
+        var backups = 0
+        override fun backUpDelivery() { backups++ }
         override fun ensure() { ensured++ }
         override fun cancel() { cancelled++ }
         override fun deliverSoon() { delivered++ }

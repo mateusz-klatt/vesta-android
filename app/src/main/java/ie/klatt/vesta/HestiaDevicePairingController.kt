@@ -159,6 +159,13 @@ internal class HestiaDevicePairingController(
     /** The bound account's credential was read and is not there: not a vault that could not be read. */
     fun credentialMissing(): Boolean = binding?.let { it.ownedCredential == null && it.credentialMissing } == true
 
+    /** The vault could not be read, so the bound account may still have a credential in it. */
+    fun credentialUnreadable(): Boolean = binding?.let {
+        val credential = it.ownedCredential
+        // A request can find the vault unreadable while the token is held here: it loses its admission, not its place.
+        if (credential == null) it.credentialUnreadable else !credential.expired && store.installUnreadable()
+    } == true
+
     /** The bound login, for the session-authorized alarm routes. */
     fun boundSession(): HestiaSession? = binding?.session
 
@@ -852,6 +859,7 @@ internal class HestiaDevicePairingController(
         }
         current.ownedCredential = stored.credential
         current.credentialMissing = stored.missing
+        current.credentialUnreadable = stored.unreadable
         current.problem = stored.problem
         current.attempt = stored.attempt
     }
@@ -863,6 +871,7 @@ internal class HestiaDevicePairingController(
     private suspend fun readInstalled(current: Binding): InstalledCredential {
         var credential: HestiaDeviceCredential? = null
         var missing = false
+        var unreadable = false
         revokeForeignPresence(current)
         val problem = when (val record = store.read(current.session.origin, current.session.user)) {
             is HestiaDeviceCredentialRead.Found -> if (current.owns(record.credential)) {
@@ -872,9 +881,13 @@ internal class HestiaDevicePairingController(
             } else {
                 HestiaDevicePairingProblem.Occupied
             }
-            HestiaDeviceCredentialRead.Missing -> store.availability().problem().also { missing = it == null }
-            HestiaDeviceCredentialRead.Corrupt, HestiaDeviceCredentialRead.Unavailable ->
-                HestiaDevicePairingProblem.Storage
+            HestiaDeviceCredentialRead.Missing -> store.availability().problem().also {
+                missing = it == null
+                unreadable = it == HestiaDevicePairingProblem.Storage
+            }
+            // A corrupt credential never comes back, so this phone counts as not paired.
+            HestiaDeviceCredentialRead.Corrupt -> HestiaDevicePairingProblem.Storage
+            HestiaDeviceCredentialRead.Unavailable -> HestiaDevicePairingProblem.Storage.also { unreadable = true }
         }
         var attempt = readAttempt(current)
         val marker = (attempt as? HestiaPairingAttemptRead.Pending)?.attempt
@@ -882,7 +895,7 @@ internal class HestiaDevicePairingController(
             attemptStore.clearIfIdle(current.session.origin, current.session.user, marker)
             attempt = readAttempt(current)
         }
-        return InstalledCredential(credential, problem, attempt, missing)
+        return InstalledCredential(credential, problem, attempt, missing, unreadable)
     }
 
     private fun beginMutation(key: CredentialScope): Boolean =
@@ -998,6 +1011,7 @@ internal class HestiaDevicePairingController(
         val problem: HestiaDevicePairingProblem?,
         val attempt: HestiaPairingAttemptRead,
         val missing: Boolean,
+        val unreadable: Boolean,
     )
 
     private class Binding(val session: HestiaSession, var generation: Long) {
@@ -1010,6 +1024,7 @@ internal class HestiaDevicePairingController(
         var ownedCredential: HestiaDeviceCredential? = null
         /** The last read found no credential, rather than a vault it could not read. */
         var credentialMissing = false
+        var credentialUnreadable = false
         var attempt: HestiaPairingAttemptRead = HestiaPairingAttemptRead.Unavailable
         var problem: HestiaDevicePairingProblem? = null
         var needsSignIn = false

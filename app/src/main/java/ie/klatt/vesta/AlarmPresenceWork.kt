@@ -61,6 +61,17 @@ internal class WorkAlarmRefreshScheduler(private val context: Context) : AlarmRe
         manager().enqueueUniqueWork(DELIVERY_WORK, ExistingWorkPolicy.REPLACE, alarmDeliveryRequest())
     }
 
+    override fun backUpDelivery() {
+        manager().enqueueUniqueWork(
+            DELIVERY_WORK,
+            ExistingWorkPolicy.KEEP,
+            OneTimeWorkRequestBuilder<AlarmPresenceRefreshWorker>()
+                .setConstraints(alarmNetwork)
+                .setInitialDelay(BackupDelaySeconds, TimeUnit.SECONDS)
+                .build(),
+        )
+    }
+
     override suspend fun deliverSoonStored(): Boolean = store(DELIVERY_WORK, alarmDeliveryRequest())
 
     override suspend fun reconcileSoon() {
@@ -142,3 +153,6 @@ internal class FusedAlarmLocator(private val context: Context) : AlarmLocator {
 
 private const val MaxDeliveryAttempts = 8
 private const val EnqueueTimeoutMillis = 5_000L
+
+/** About as long as the app's own report tries, so that the job does not cut it short. */
+private const val BackupDelaySeconds = 60L
