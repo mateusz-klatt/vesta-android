@@ -160,6 +160,7 @@ class HestiaSceneControlTest {
         val failures = mapOf(
             HestiaFailureKind.Network to R.string.hestia_network_unavailable,
             HestiaFailureKind.InvalidResponse to R.string.hestia_invalid_response,
+            HestiaFailureKind.CommandRefused to R.string.hestia_alarm_refused,
         )
         for ((failure, message) in failures) {
             val server = SceneServer()

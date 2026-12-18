@@ -51,7 +51,12 @@ internal data class HestiaHomeSummary(
     val airConditioning: HestiaAirConditioning? = null,
 )
 
-internal enum class HestiaFailureKind { Unauthorized, Forbidden, Redirect, Network, InvalidResponse, DeviceUnavailable }
+internal enum class HestiaFailureKind {
+    Unauthorized, Forbidden, Redirect, Network, InvalidResponse, DeviceUnavailable,
+
+    /** Hestia refused one command and sent nothing, for example for a device marked as inactive. */
+    CommandRefused,
+}
 
 internal class HestiaFailure(val kind: HestiaFailureKind) : Exception(kind.name)
 
@@ -232,6 +237,9 @@ internal class HestiaApi(
         val response = transport.execute(HestiaRequest(origin, "POST", path, session.tokenFor(origin), body))
         if (response.status == HttpURLConnection.HTTP_UNAVAILABLE) {
             throw HestiaFailure(HestiaFailureKind.DeviceUnavailable)
+        }
+        if (response.status == HttpURLConnection.HTTP_BAD_REQUEST) {
+            throw HestiaFailure(HestiaFailureKind.CommandRefused)
         }
         if (!response.json().isOk()) throw HestiaFailure(HestiaFailureKind.InvalidResponse)
     }

@@ -60,6 +60,41 @@ class HestiaSwitchControlTest {
     }
 
     @Test
+    fun aRefusedCommandStaysOnTheScreenAndReloadsTheDevices() = runTest {
+        val server = SwitchServer()
+        server.snapshot = HestiaResponse(200, """
+            {"summary":{"total":2,"confirmed":2,"unknown":0},"devices":{
+              "7":{"type":"light","switch":false,"endpoints":{}},
+              "8":{"type":"light","switch":false,"endpoints":{}}}}
+        """.trimIndent())
+        val model = connect(server)
+        fun nodes() = (model.ui.value.page as HestiaConnectionPage.Home).summary?.rooms
+            ?.flatMap { room -> room.devices.map { it.node } }
+        assertEquals(listOf("7", "8"), nodes())
+
+        // An admin marked device 7 as inactive, so Hestia no longer lists it.
+        server.control = {
+            server.snapshot = HestiaResponse(200, """
+                {"summary":{"total":1,"confirmed":1,"unknown":0},"devices":{
+                  "8":{"type":"light","switch":false,"endpoints":{}}}}
+            """.trimIndent())
+            HestiaResponse(400, """{"ok":false,"error":"device_inactive"}""")
+        }
+        model.setSwitch("7", null, true)
+        runCurrent()
+
+        assertEquals(1, server.requests.count { it.path == "/api/control" })
+        assertEquals(listOf("8"), nodes())
+        assertEquals(R.string.hestia_alarm_refused, model.ui.value.message)
+        assertFalse(model.ui.value.isBusy)
+
+        server.control = { HestiaResponse(200, """{"ok":true}""") }
+        model.setSwitch("8", null, true)
+        runCurrent()
+        assertNull(model.ui.value.message)
+    }
+
+    @Test
     fun parsesUnknownSwitchStateAndOnlyKnownChannels() {
         val room = json(
             """{"devices":{

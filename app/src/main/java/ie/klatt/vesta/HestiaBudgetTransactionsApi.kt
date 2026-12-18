@@ -261,7 +261,8 @@ private fun HestiaFailure.transactionFailure(): HestiaBudgetFailure = HestiaBudg
     HestiaFailureKind.Forbidden -> HestiaBudgetFailureKind.Forbidden
     HestiaFailureKind.Redirect -> HestiaBudgetFailureKind.Redirect
     HestiaFailureKind.Network -> HestiaBudgetFailureKind.Network
-    HestiaFailureKind.InvalidResponse -> HestiaBudgetFailureKind.InvalidResponse
+    HestiaFailureKind.InvalidResponse, HestiaFailureKind.CommandRefused ->
+        HestiaBudgetFailureKind.InvalidResponse
     HestiaFailureKind.DeviceUnavailable -> HestiaBudgetFailureKind.Unavailable
 })
 

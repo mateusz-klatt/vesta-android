@@ -1194,9 +1194,11 @@ internal class HestiaConnectionViewModel(
                     }
                     else -> {
                         state.value = state.value.copy(message = failure.messageResource())
+                        // A refused device may be gone from a newer list.
+                        val mayBeGone = failure.kind == HestiaFailureKind.CommandRefused
                         val mayHaveSent = failure.kind in refreshOnFailure ||
                             followUp != null && failure.kind in AmbiguousControlFailures
-                        if (firstStepAcknowledged || mayHaveSent) {
+                        if (firstStepAcknowledged || mayHaveSent || mayBeGone) {
                             // A command may already have changed the device. Refresh without sending it again.
                             reloadHome(page, candidate, revision, showError = false)
                         }
@@ -1504,6 +1506,7 @@ private fun HestiaFailure.messageResource(): Int = when (kind) {
     HestiaFailureKind.Network -> R.string.hestia_network_unavailable
     HestiaFailureKind.InvalidResponse -> R.string.hestia_invalid_response
     HestiaFailureKind.DeviceUnavailable -> R.string.hestia_control_unavailable
+    HestiaFailureKind.CommandRefused -> R.string.hestia_alarm_refused
 }
 
 /** Tells the coordinator what a pairing state says about its access, which may be nothing. */
