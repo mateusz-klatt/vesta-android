@@ -359,6 +359,9 @@ internal class AlarmPresenceCoordinator(
     /** This process recorded a place for this fence id, so the place is not from before an interruption. */
     private var observedFence: String? = null
 
+    /** This process cleared the fence with this id. An event it queued before that says nothing about what came after. */
+    private var clearedFence: String? = null
+
     /** A clear of this process that storage refused. [clearGate] may remember it for the next one. */
     private var localClear: AlarmClearIntent? = null
 
@@ -446,6 +449,7 @@ internal class AlarmPresenceCoordinator(
             geofence.clear()
             // Crossings go unnoticed from here on, so the stored place may be wrong once monitoring resumes.
             observedFence = null
+            clearedFence = installedHomeId ?: clearedFence
         }
         installedHomeId = null
         fenceLeft = false
@@ -783,7 +787,7 @@ internal class AlarmPresenceCoordinator(
         }
         if (!fenceIsCurrent(enrollment)) return false
         if (deviceExpired || enrollment.homeId == invalidatedFence) return false
-        if (geofenceIds != null && !locationGranted()) return false
+        if (geofenceIds != null && (!locationGranted() || enrollment.homeId == clearedFence)) return false
         // Monitoring that was interrupted, or a token hestia refused, does not observe a place.
         if (interrupted(enrollment)) return false
         var recorded = false
@@ -932,7 +936,12 @@ internal class AlarmPresenceCoordinator(
     private fun reportCurrentPlace() {
         if (!canSend()) return
         val place = currentPlace() ?: return
-        enqueue(place)
+        val report = enqueue(place)
+        // This report may have replaced the one of a delivery job, and nothing else would send the place soon.
+        scope.launch {
+            report.join()
+            if (report.getCompletionExceptionOrNull() == null && !report.getCompleted()) queueDelivery()
+        }
     }
 
     /**
@@ -958,8 +967,8 @@ internal class AlarmPresenceCoordinator(
         report.join()
         return when (val failure = report.getCompletionExceptionOrNull()) {
             null -> report.getCompleted()
-            // Superseded by a newer place, which has its own delivery.
-            is CancellationException -> true
+            // Superseded: a newer place has its own delivery, but a report of the same one may still fail.
+            is CancellationException -> currentEnrollment().let { it.lastPlace != place || !it.undelivered }
             else -> false
         }
     }
@@ -1331,7 +1340,8 @@ internal class AlarmPresenceCoordinator(
             val erased = updateEnrollment {
                 if (it.homeId == homeId) it.copy(lastPlace = null, undelivered = false) else it
             }
-            if (!erased) invalidateFence()
+            // A report of the erased place may be waiting for its next try.
+            if (erased) supersedeReport() else invalidateFence()
         }
         val left = readRecord()
         if (left !is RecordState.Readable) return left
@@ -1353,6 +1363,7 @@ internal class AlarmPresenceCoordinator(
             val homeId = checkNotNull(enrollment.homeId)
             if (homeId != installedHomeId) {
                 installedHomeId = homeId
+                clearedFence = null
                 fenceLeft = false
                 retryFence = false
                 // A registration that fails here waits for the next reconcile rather than scheduling one, which

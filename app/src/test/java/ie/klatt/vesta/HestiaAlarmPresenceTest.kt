@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -797,6 +798,76 @@ class HestiaAlarmPresenceTest {
         assertNull(harness.store.read().lastPlace)
         assertEquals(1, harness.requests.size)
 
+        harness.coordinator.onTransition(AlarmPlace.Home, listOf(checkNotNull(harness.geofence.requestId)))
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertTrue("home" in harness.bodies().last())
+    }
+
+    @Test
+    fun openingTheAppDuringARetryLeavesAJobThatStillDeliversThePlace() = runTest {
+        val harness = harness()
+        harness.arm()
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        val queued = harness.scheduler.delivered
+        repeat(5) { harness.statuses.add(503) }
+        val worker = async { harness.coordinator.refreshFromWorker() }
+        runCurrent()
+        assertEquals(1, harness.requests.size)
+
+        // The app's own report of the same place takes over while the job waits for its next try.
+        harness.coordinator.onForeground()
+        assertFalse(worker.await())
+        advanceUntilIdle()
+        assertEquals(5, harness.requests.size)
+        assertEquals(queued + 1, harness.scheduler.delivered)
+        assertTrue(harness.store.read().undelivered)
+
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertFalse(harness.store.read().undelivered)
+        assertTrue(harness.bodies().all { "away" in it })
+    }
+
+    @Test
+    fun aReportThatWaitsForItsNextTryEndsWithThePlaceItCarries() = runTest {
+        val harness = harness()
+        harness.arm()
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        harness.statuses.add(503)
+        val worker = async { harness.coordinator.refreshFromWorker() }
+        runCurrent()
+        assertEquals(1, harness.requests.size)
+
+        // Monitoring stops and resumes before the next try, so the place is no longer known to be right.
+        harness.coordinator.onAccess(true, credential, paired = false)
+        assertNull(harness.geofence.installed)
+        harness.coordinator.onAccess(true, credential, paired = true)
+        assertTrue(worker.await())
+        advanceUntilIdle()
+        assertEquals(home, harness.geofence.installed)
+        assertNull(harness.store.read().lastPlace)
+        assertEquals(1, harness.requests.size)
+    }
+
+    @Test
+    fun anEventFromAClearedFenceIsNotSentOnceMonitoringResumes() = runTest {
+        val harness = harness()
+        harness.arm()
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        val fence = listOf(checkNotNull(harness.geofence.requestId))
+
+        harness.coordinator.onAccess(true, credential, paired = false)
+        assertNull(harness.geofence.installed)
+        harness.coordinator.onTransition(AlarmPlace.Away, fence)
+        assertFalse(harness.store.read().undelivered)
+
+        harness.coordinator.onAccess(true, credential, paired = true)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        advanceUntilIdle()
+        assertNull(harness.store.read().lastPlace)
+        assertEquals(1, harness.requests.size)
+
+        // The fence registered again counts as before.
         harness.coordinator.onTransition(AlarmPlace.Home, listOf(checkNotNull(harness.geofence.requestId)))
         assertTrue(harness.coordinator.refreshFromWorker())
         assertTrue("home" in harness.bodies().last())
