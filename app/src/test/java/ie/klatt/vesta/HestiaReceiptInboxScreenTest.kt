@@ -392,6 +392,12 @@ class HestiaReceiptInboxScreenTest {
         for ((selection, text, amount) in listOf(
             Triple(reviewSelection(total = "20"), "The items don’t add up to the total. A line with the difference is added", "5.50"),
             Triple(reviewSelection(total = "14.504"), "A line with the difference is added", "0.004"),
+            // The list entry can be older than the receipt that is sent.
+            Triple(
+                reviewSelection(total = "20").let { it.copy(summary = it.summary.copy(currency = "EUR")) },
+                "A line with the difference is added",
+                "5.50",
+            ),
             Triple(
                 reviewSelection(lines = listOf(storedLine("future"))),
                 "The items can’t be used. One line with the total replaces them",
