@@ -889,6 +889,28 @@ class HestiaAlarmPresenceTest {
         next.coordinator.onTransition(AlarmPlace.Away, fence)
         assertNull(next.store.read().lastPlace)
         assertFalse(next.store.read().undelivered)
+        // Nobody may open the app, so a job registers the new fence.
+        assertEquals(1, next.scheduler.reconciles)
+    }
+
+    @Test
+    fun openingTheAppRegistersAFenceWhoseNewIdStorageRefused() = runTest {
+        val store = RefusingStore(MemoryAlarmEnrollmentStore())
+        val harness = harness(store)
+        harness.arm()
+        val cleared = harness.geofence.requestId
+        store.refuse = true
+        harness.coordinator.onAccess(true, credential, paired = false)
+        harness.coordinator.onAccess(true, credential, paired = true)
+        assertNull(harness.geofence.installed)
+        // The refused fence's late event counts for nothing.
+        harness.coordinator.onTransition(AlarmPlace.Away, listOf(checkNotNull(cleared)))
+        assertNull(store.read().lastPlace)
+
+        store.refuse = false
+        harness.coordinator.onForeground()
+        assertEquals(home, harness.geofence.installed)
+        assertTrue(harness.geofence.requestId != cleared)
     }
 
     @Test

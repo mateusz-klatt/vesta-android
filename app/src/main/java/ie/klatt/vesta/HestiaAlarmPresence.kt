@@ -729,9 +729,9 @@ internal class AlarmPresenceCoordinator(
             redelivered = scheduler.deliverSoonStored()
             return
         }
-        // An event that found its fence stale stored a new id, which this process, maybe woken only for the
-        // broadcast, has yet to register.
-        if (missedEvent || mayMonitor { it.homeId != fence }) scheduler.reconcileSoon()
+        // The stored id may be new, and not registered yet: this event found its fence stale, or came from a fence that
+        // an earlier process cleared. This process may be awake only for the broadcast.
+        if (missedEvent || mayMonitor { it.homeId != fence || it.homeId !in geofenceIds }) scheduler.reconcileSoon()
     }
 
     /** Whether a background reconcile may have a fence to register. */
@@ -923,6 +923,8 @@ internal class AlarmPresenceCoordinator(
 
     fun onForeground() {
         if (settle() !is RecordState.Readable) return
+        // Storage refused the new id of a cleared or lost fence, so none is registered.
+        if (invalidatedFence != null) reconcile()
         // Not while the person is turning reporting back on: the withdrawal would strip the presence they want.
         if (currentEnrollment().withdrawPending && credential != null && !enabling()) withdraw()
         if (!accessKnown && credential == null && reportingIntent) {
@@ -946,7 +948,8 @@ internal class AlarmPresenceCoordinator(
             report.join()
             val unsent = when (report.getCompletionExceptionOrNull()) {
                 null -> !report.getCompleted()
-                // Whatever superseded it sends the place, or erased it.
+                // Whatever superseded it sends the place or erased it. A job that could not be stored waits for the next
+                // wake.
                 is CancellationException -> false
                 else -> true
             }
