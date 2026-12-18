@@ -35,7 +35,8 @@
     <string name="hestia_submission_items_mismatch">請修正收據文字，使各項目金額總和等於總金額，然後重新讀取。</string>
     <string name="hestia_submission_bank_transaction">銀行交易</string>
     <string name="hestia_submission_dont_link">不要連結</string>
-    <string name="hestia_submission_matches_stale">商店或 NIP 已更改，這些比對結果不再適用。請儲存但不建立關聯，或返回並重新辨識文字。</string>
+    <string name="hestia_submission_matches_stale">商店或 NIP 已更改，這些比對結果不再適用。請儲存但不建立關聯，或返回更正文字後重新辨識。</string>
+    <string name="hestia_submission_matches_amount_stale">總計、貨幣或類型已修改，因此不提供比對結果。請儲存但不建立關聯，或返回更正文字後重新辨識。</string>
     <string name="hestia_submission_no_matches">暫時沒有相符的交易。你可以不關聯交易而儲存收據。</string>
     <string name="hestia_submission_linked">已關聯交易</string>
     <string name="hestia_submission_awaiting_link">正在等待銀行交易</string>

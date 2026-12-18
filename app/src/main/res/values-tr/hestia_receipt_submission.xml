@@ -35,7 +35,8 @@
     <string name="hestia_submission_items_mismatch">Kalemlerin toplamı genel toplama eşit olacak şekilde fiş metnini düzeltin, ardından yeniden okuyun.</string>
     <string name="hestia_submission_bank_transaction">Banka işlemi</string>
     <string name="hestia_submission_dont_link">Bağlantı kurma</string>
-    <string name="hestia_submission_matches_stale">Mağaza veya NIP değiştiği için bu eşleşmeler artık geçerli değil. Bağlantı olmadan kaydedin veya geri dönüp metni yeniden okuyun.</string>
+    <string name="hestia_submission_matches_stale">Mağaza veya NIP değiştiği için bu eşleşmeler artık geçerli değil. Bağlantı olmadan kaydedin veya geri dönüp metni düzeltin ve yeniden okuyun.</string>
+    <string name="hestia_submission_matches_amount_stale">Toplam, para birimi veya tür düzenlendiği için eşleşme sunulmuyor. Bağlantı olmadan kaydedin veya geri dönüp metni düzeltin ve yeniden okuyun.</string>
     <string name="hestia_submission_no_matches">Henüz eşleşen işlem yok. Fişi işlem olmadan kaydedebilirsiniz.</string>
     <string name="hestia_submission_linked">İşlemle eşleştirildi</string>
     <string name="hestia_submission_awaiting_link">Banka işlemi bekleniyor</string>

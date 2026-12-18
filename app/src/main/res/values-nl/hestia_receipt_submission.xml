@@ -35,7 +35,8 @@
     <string name="hestia_submission_items_mismatch">Corrigeer de bontekst zodat de bedragen van de artikelen overeenkomen met het totaal en lees de bon opnieuw.</string>
     <string name="hestia_submission_bank_transaction">Banktransactie</string>
     <string name="hestia_submission_dont_link">Niet koppelen</string>
-    <string name="hestia_submission_matches_stale">De winkel of het NIP is gewijzigd, dus deze overeenkomsten zijn niet meer geldig. Bewaar zonder koppeling of ga terug en lees de tekst opnieuw.</string>
+    <string name="hestia_submission_matches_stale">De winkel of het NIP is gewijzigd, dus deze overeenkomsten zijn niet meer geldig. Bewaar zonder koppeling of ga terug, verbeter de tekst en lees die opnieuw.</string>
+    <string name="hestia_submission_matches_amount_stale">Het totaal, de valuta of het type is bewerkt, dus er worden geen overeenkomsten aangeboden. Bewaar zonder koppeling of ga terug, verbeter de tekst en lees die opnieuw.</string>
     <string name="hestia_submission_no_matches">Nog geen overeenkomende transactie. Je kunt de bon zonder transactie bewaren.</string>
     <string name="hestia_submission_linked">Gekoppeld aan transactie</string>
     <string name="hestia_submission_awaiting_link">Wacht op de banktransactie</string>

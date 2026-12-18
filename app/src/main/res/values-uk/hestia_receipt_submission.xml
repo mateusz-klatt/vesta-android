@@ -35,7 +35,8 @@
     <string name="hestia_submission_items_mismatch">Виправте текст чека так, щоб сума позицій дорівнювала загальній сумі, а потім прочитайте його ще раз.</string>
     <string name="hestia_submission_bank_transaction">Банківська операція</string>
     <string name="hestia_submission_dont_link">Не пов’язувати</string>
-    <string name="hestia_submission_matches_stale">Через зміну магазину або NIP ці збіги більше не чинні. Збережіть без зв’язку або поверніться й знову зчитайте текст.</string>
+    <string name="hestia_submission_matches_stale">Через зміну магазину або NIP ці збіги більше не чинні. Збережіть без зв’язку або поверніться, виправте текст і знову зчитайте його.</string>
+    <string name="hestia_submission_matches_amount_stale">Підсумкову суму, валюту або тип змінено, тому збіги не пропонуються. Збережіть без зв’язку або поверніться, виправте текст і знову зчитайте його.</string>
     <string name="hestia_submission_no_matches">Відповідної операції поки немає. Ви можете зберегти чек без неї.</string>
     <string name="hestia_submission_linked">Пов’язано з операцією</string>
     <string name="hestia_submission_awaiting_link">Очікується операція з банку</string>

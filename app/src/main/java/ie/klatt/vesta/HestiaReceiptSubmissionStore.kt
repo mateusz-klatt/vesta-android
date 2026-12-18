@@ -115,7 +115,7 @@ internal sealed interface HestiaReceiptSubmissionPage {
                 fields.taxNumber.trim() != parsed.taxNumber
 
         /** Hestia refuses a match unless the receipt still has the total, currency and type it was found with. */
-        private val amountEdited: Boolean get() =
+        val amountEdited: Boolean get() =
             HestiaReceiptConfirmLines.normalizeTotal(fields.total) != HestiaReceiptConfirmLines.normalizeTotal(parsed.total) ||
                 fields.currency.trim().uppercase(Locale.ROOT) != parsed.currency || fields.kind != parsed.kind
 
