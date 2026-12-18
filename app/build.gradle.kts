@@ -49,7 +49,7 @@ android {
         applicationId = "ie.klatt.vesta"
         minSdk = 37
         targetSdk = 37
-        versionCode = 4
+        versionCode = 5
         versionName = "2.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         fcm.forEach { (name, value) -> buildConfigField("String", name, "\"$value\"") }
@@ -62,6 +62,8 @@ android {
 
     buildTypes {
         debug {
+            // CI builds from master are sideloaded between releases, so each one names its commit.
+            versionNameSuffix = providers.environmentVariable("GITHUB_SHA").orNull?.let { "-${it.take(8)}" }
             enableUnitTestCoverage = providers.gradleProperty("sonarCoverage").orNull == "true"
         }
     }
