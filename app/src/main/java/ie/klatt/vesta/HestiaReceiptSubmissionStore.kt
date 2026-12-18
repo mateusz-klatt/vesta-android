@@ -37,12 +37,11 @@ internal data class HestiaReceiptReviewFields(
         if (!taxNumberValid || !timeValid) return null
         val taxId = taxNumber.trim()
         val receiptTime = time.takeUnless(String::isEmpty)?.let(LocalTime::parse)
-        val amount = total.trim().replace(',', '.')
-        if (amount.length > 15 || amount.toBigDecimalOrNull()?.signum() != 1) return null
+        val amount = HestiaReceiptConfirmLines.normalizeTotal(total) ?: return null
         return try {
             HestiaReceiptConfirmation(
                 receiptKind, receiptDate, amount, currency.trim().uppercase(Locale.ROOT), payment,
-                time = receiptTime, shopName = shop.trim(), taxNumber = taxId, lines = lines,
+                time = receiptTime, shopName = receiptShopNameFromInput(shop), taxNumber = taxId, lines = lines,
             )
         } catch (_: IllegalArgumentException) {
             null
@@ -112,7 +111,7 @@ internal sealed interface HestiaReceiptSubmissionPage {
 
         /** Candidate tokens are bound to the parsed shop and NIP, so editing either makes every match stale. */
         val matchFieldsEdited: Boolean get() =
-            receiptShopNameForConfirm(fields.shop) != receiptShopNameForConfirm(parsed.shop) ||
+            receiptShopNameFromInput(fields.shop) != receiptShopNameForConfirm(parsed.shop) ||
                 fields.taxNumber.trim() != parsed.taxNumber
 
         /** Hestia refuses a match unless the receipt still has the total, currency and type it was found with. */
