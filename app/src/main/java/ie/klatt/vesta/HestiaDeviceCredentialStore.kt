@@ -343,27 +343,38 @@ internal open class HestiaDeviceCredentialStore(
         val current = checkedInstall()
         val credential = current.credential
         if (credential == null) {
+            val unreadable = current.install.read == HestiaDeviceCredentialRead.Unavailable
             coordinator.admission.compareAndSet(
                 current.snapshot,
                 HestiaDeviceRevocationCoordinator.Admission(
                     current.snapshot.revision,
-                    unreadable = current.install.read == HestiaDeviceCredentialRead.Unavailable,
+                    unreadable = unreadable,
+                    masked = current.snapshot.held.takeIf { unreadable },
                 ),
             )
             return current.install.read
         }
         if (guardsTransport) HestiaDeviceTransportAdmission.remember(this, credential)
-        if (current.gate != QueueGate.Open) {
-            coordinator.invalidate(key(credential), unreadable = current.gate == QueueGate.Unknown)
-        }
         return when (current.gate) {
             QueueGate.Open -> {
                 if (!credential.expired) admit(current.snapshot, credential, checkNotNull(current.install.generation))
                 current.install.read
             }
-            QueueGate.Retired -> HestiaDeviceCredentialRead.Missing
-            QueueGate.Unknown -> HestiaDeviceCredentialRead.Unavailable
+            QueueGate.Retired -> {
+                coordinator.invalidate(key(credential))
+                HestiaDeviceCredentialRead.Missing
+            }
+            QueueGate.Unknown -> {
+                maskUnreadable(current.snapshot, key(credential))
+                HestiaDeviceCredentialRead.Unavailable
+            }
         }
+    }
+
+    private fun maskUnreadable(snapshot: HestiaDeviceRevocationCoordinator.Admission, key: String) {
+        val masked = HestiaDeviceRevocationCoordinator.Admission(snapshot.revision + 1, unreadable = true, masked = key)
+        // If the bearer was given up since the snapshot, that stays.
+        if (!coordinator.admission.compareAndSet(snapshot, masked)) coordinator.invalidate(key, unreadable = true)
     }
 
     private fun admit(
@@ -566,6 +577,8 @@ internal open class HestiaDeviceCredentialStore(
             storageOperation(false) {
                 if (handoff.committed) return@storageOperation true
                 coordinator.handoffs[handoff.id] = handoff
+                // A check that began before the line above may have admitted it again.
+                coordinator.invalidate(key)
                 // While its request is on the wire the entry must not change, but it already is on disk.
                 if (leased(key)) readQueue(key) is DurableRead.Ok else adopt(handoff)
             }
@@ -738,7 +751,8 @@ internal open class HestiaDeviceCredentialStore(
                 coordinator.invalidate(key)
                 if (!attempt { quarantine(key, RevocationSuffix) }) continue
             } else if (queue == DurableRead.Unavailable) {
-                coordinator.invalidate(key, unreadable = true)
+                // An entry that is there was given up, whatever it says.
+                coordinator.invalidate(key, unreadable = files.none { it.name == key + RevocationSuffix })
                 retry = true
                 continue
             }

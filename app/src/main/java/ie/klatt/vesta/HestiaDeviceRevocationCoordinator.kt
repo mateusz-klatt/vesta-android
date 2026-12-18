@@ -102,13 +102,17 @@ internal class HestiaDeviceRevocationCoordinator {
     /**
      * The installed bearer last verified as not retired. [revision] dates checks, so an older one never unmasks.
      * [unreadable]: there is none because the last check could not read the disk, not because it was given up.
+     * [masked] is the bearer that this is about, or null if it is not known.
      */
     internal data class Admission(
         val revision: Long = 0,
         val key: String? = null,
         val generation: String? = null,
         val unreadable: Boolean = false,
+        val masked: String? = null,
     ) {
+        val held: String? get() = key ?: masked
+
         fun admits(other: Admission): Boolean = key != null && key == other.key && generation == other.generation
     }
 
@@ -116,13 +120,16 @@ internal class HestiaDeviceRevocationCoordinator {
 
     /**
      * Masks [key], or whichever bearer is admitted, until a later check on disk admits one again.
-     * [unreadable]: because the disk could not tell, not because the bearer was given up.
+     * [unreadable]: because the disk could not tell, not because the bearer was given up. One already given up stays so,
+     * and giving up one bearer says nothing about another.
      */
     fun invalidate(key: String? = null, unreadable: Boolean = false): Admission = admission.updateAndGet {
-        if (key == null || it.key == null || it.key == key) {
-            Admission(it.revision + 1, unreadable = unreadable)
-        } else {
-            it.copy(revision = it.revision + 1)
+        val held = it.held
+        when {
+            key != null && key != held -> it.copy(revision = it.revision + 1)
+            !unreadable -> Admission(it.revision + 1)
+            held == null -> it.copy(revision = it.revision + 1)
+            else -> Admission(it.revision + 1, unreadable = true, masked = held)
         }
     }
 

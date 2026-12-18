@@ -380,6 +380,70 @@ class HestiaDeviceRevocationTest {
     }
 
     @Test
+    fun onlyTheBearerThatWasMaskedOrACheckOnDiskEndsUnreadable() {
+        val coordinator = HestiaDeviceRevocationCoordinator()
+        fun unreadable() = coordinator.admission.get().unreadable
+        fun admit(key: String) = coordinator.admission.set(HestiaDeviceRevocationCoordinator.Admission(key = key))
+
+        admit("a")
+        coordinator.invalidate("b", unreadable = true)
+        assertEquals("a", coordinator.admission.get().key)
+        coordinator.invalidate("a", unreadable = true)
+        coordinator.invalidate("b")
+        assertTrue(unreadable())
+        coordinator.invalidate(unreadable = true)
+        coordinator.invalidate("a")
+        assertFalse(unreadable())
+        // Given up already, so a disk that can't tell changes nothing.
+        coordinator.invalidate("a", unreadable = true)
+        coordinator.invalidate("b", unreadable = true)
+        coordinator.invalidate(unreadable = true)
+        assertFalse(unreadable())
+
+        admit("a")
+        coordinator.invalidate(unreadable = true)
+        assertTrue(unreadable())
+        coordinator.invalidate()
+        assertFalse(unreadable())
+    }
+
+    @Test
+    fun anotherBearerGivenUpLeavesTheInstalledOneUnreadable() = runTest {
+        val phone = Phone()
+        val installed = phone.install("first")
+        phone.disk.refuse(DiskStep.List) { it.name == "hestia-device-revocations.v1" }
+        // No read of the installed token follows here, as when the app only sends the revokes that are left.
+        assertTrue(phone.store.reconcileRevocations().retry)
+        assertFalse(phone.store.cachedAdmission(installed))
+        assertTrue(phone.store.installUnreadable())
+
+        phone.store.handoff(HestiaRevocationHandoff(credential("second")))
+        assertTrue(phone.store.installUnreadable())
+        phone.store.handoff(HestiaRevocationHandoff(installed))
+        assertFalse(phone.store.installUnreadable())
+        assertTrue(phone.store.reconcileRevocations().retry)
+        assertFalse(phone.store.installUnreadable())
+    }
+
+    @Test
+    fun aQueueEntryThatCannotBeReadIsStillOneGivenUp() = runTest {
+        for (queued in listOf(true, false)) {
+            val phone = Phone()
+            val installed = phone.install("first")
+            val admitted = phone.store.coordinator.admission.get()
+            if (queued) {
+                assertTrue(phone.store.queueRevocation(installed))
+                // As if the entry on disk were the only sign.
+                phone.store.coordinator.admission.set(admitted)
+            }
+            phone.disk.refuse(DiskStep.Read) { it.extension == "revoke" }
+            assertTrue(phone.store.reconcileRevocations().retry)
+            assertFalse(phone.store.cachedAdmission(installed))
+            assertEquals(!queued, phone.store.installUnreadable())
+        }
+    }
+
+    @Test
     fun aQueueThatCannotBeListedSendsNothingAndBlocksEveryBearer() = runTest {
         val phone = Phone()
         val installed = phone.install("first")
