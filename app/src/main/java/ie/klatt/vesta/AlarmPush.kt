@@ -138,8 +138,11 @@ internal class AlarmPushCoordinator(
     }
 
     /**
-     * Whether [session]'s capabilities grant the alarm. [known] is a resolved check, so a missing grant stops push
-     * locally (hestia would refuse the delete without it).
+     * Whether [session]'s capabilities grant the alarm.
+     *
+     * @param known the check is resolved.
+     * @param viewLost hestia's own answer lists no `alarm.view`, which alone stops push, locally (hestia would refuse the
+     *   delete without it). A refusal or a failure keeps the registration.
      */
     fun onAccess(
         session: HestiaSession?,

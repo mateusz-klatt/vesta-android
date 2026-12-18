@@ -148,6 +148,8 @@ class AlarmPushCoordinatorTest {
         fixture.push.onNewToken()
         runCurrent()
         fixture.push.onAccess(session, allowed = false, known = false)
+        // Resolved, but not by hestia's own list of grants.
+        fixture.push.onAccess(session, allowed = false, known = true, viewLost = false)
         runCurrent()
         assertTrue(fixture.store.enabled)
         assertEquals(fingerprint, fixture.store.registeredFingerprint)
