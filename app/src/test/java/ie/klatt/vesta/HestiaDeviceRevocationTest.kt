@@ -427,17 +427,27 @@ class HestiaDeviceRevocationTest {
 
     @Test
     fun anInstallThatFailsLeavesTheOldTokenUnreadableAndNotGivenUp() = runTest {
-        val phone = Phone()
-        val installed = phone.install("first")
-        phone.disk.refuse(DiskStep.Write) { it.name == "active-ref" }
-        assertFalse(phone.store.save(credential("second")))
-        assertFalse(phone.store.cachedAdmission(installed))
-        assertTrue(phone.store.installUnreadable())
+        for ((fault, left) in listOf(DiskFault.Refused to "first", DiskFault.Unconfirmed to "second")) {
+            val phone = Phone()
+            val installed = phone.install("first")
+            phone.disk.fault = { step, file ->
+                if (step == DiskStep.Write && file.name == "active-ref") {
+                    // Neither while it is written, nor because another token is given up meanwhile.
+                    assertTrue(phone.store.installUnreadable())
+                    phone.store.coordinator.invalidate("another bearer")
+                    fault
+                } else {
+                    null
+                }
+            }
+            assertFalse(phone.store.save(credential("second")))
+            assertFalse(phone.store.cachedAdmission(installed))
+            assertTrue(phone.store.installUnreadable())
 
-        phone.disk.heal()
-        assertEquals("first", phone.installedToken())
-        assertTrue(phone.store.cachedAdmission(installed))
-        assertFalse(phone.store.installUnreadable())
+            phone.disk.heal()
+            assertEquals(left, phone.installedToken())
+            assertFalse(phone.store.installUnreadable())
+        }
     }
 
     @Test

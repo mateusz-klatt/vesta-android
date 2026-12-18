@@ -142,6 +142,7 @@ class AlarmPresenceEdgesTest {
             Triple(403, "alarm_presence_replaced", AlarmReportResult.Replaced),
             Triple(403, "proxy_denied", AlarmReportResult.Retry),
             Triple(400, "alarm_presence_invalid", AlarmReportResult.Rejected),
+            Triple(400, "incomplete body", AlarmReportResult.Retry),
         )
         refusals.forEach { (status, code, expected) ->
             val api = HestiaAlarmPresenceApi(HestiaTransport { HestiaResponse(status, """{"ok":false,"error":"$code"}""") })
