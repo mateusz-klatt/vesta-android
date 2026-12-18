@@ -126,6 +126,33 @@ class HestiaSignOutDeviceCredentialTest {
     }
 
     @Test
+    fun signOutStaysPendingUntilTheHomeIsSureToBeCleared() = runTest {
+        val model = homeModel()
+        var confirmed = false
+        var clears = 0
+        checkNotNull(model.devicePairing).onSignedOut = { clears++; confirmed }
+
+        model.signOut()
+        // An explicit retry does not go past it either.
+        repeat(2) {
+            val pending = model.ui.first { !it.isBusy }
+            assertEquals(HestiaConnectionPage.SigningOut(HestiaSignOutDestination.SignIn), pending.page)
+            assertEquals(R.string.hestia_sign_out_pending, pending.message)
+            assertTrue(sessions.readForSignOut() is HestiaInstallationSessionRead.Found)
+            assertFalse(loggedOut.isCompleted)
+            if (it == 0) model.retrySignOut()
+        }
+
+        confirmed = true
+        val before = clears
+        model.retrySignOut()
+        assertEquals(HestiaConnectionPage.SignIn(Origin), model.ui.first { !it.isBusy }.page)
+        assertEquals(before + 1, clears)
+        assertEquals(HestiaInstallationSessionRead.Missing, sessions.read())
+        loggedOut.await()
+    }
+
+    @Test
     fun onlyAReturnToTheAppLooksAfterOwedRevokesNotARotation() = runTest {
         val model = homeModel()
         assertTrue(devices.queueRevocation(presenceCredential()))

@@ -1511,7 +1511,7 @@ internal fun AlarmPresenceCoordinator.follow(pairing: HestiaDevicePairingControl
     val account = pairing.accountKey()
     val unauthorized = snapshot.denial == HestiaDevicePairingDenial.SignInRequired
     // Hestia answered the capability check. One still running, or one that failed or was refused, settles nothing,
-    // and neither does a features probe that looks like an older server (a 401 there counts as one).
+    // and neither does a features probe that looks like an older server.
     val resolved = snapshot.presenceKnown || snapshot.canReportPresence
     if (account != null && resolved) {
         onAccess(
