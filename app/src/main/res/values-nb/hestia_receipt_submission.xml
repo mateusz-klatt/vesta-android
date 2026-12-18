@@ -35,8 +35,8 @@
     <string name="hestia_submission_items_mismatch">Rett kvitteringsteksten slik at summen av varene tilsvarer totalsummen, og les den deretter på nytt.</string>
     <string name="hestia_submission_bank_transaction">Banktransaksjon</string>
     <string name="hestia_submission_dont_link">Ikke koble</string>
-    <string name="hestia_submission_matches_stale">Butikken eller NIP er endret, så disse treffene gjelder ikke lenger. Lagre uten kobling, eller gå tilbake og les teksten på nytt.</string>
-    <string name="hestia_submission_matches_amount_stale">Totalbeløpet, valutaen eller typen er endret, så disse treffene gjelder ikke lenger. Lagre uten kobling, eller gå tilbake og les teksten på nytt.</string>
+    <string name="hestia_submission_matches_stale">Butikken eller NIP er endret, så disse treffene gjelder ikke lenger. Lagre uten kobling, eller gå tilbake, rett teksten og les den på nytt.</string>
+    <string name="hestia_submission_matches_amount_stale">Totalbeløpet, valutaen eller typen er redigert, så ingen treff tilbys. Lagre uten kobling, eller gå tilbake, rett teksten og les den på nytt.</string>
     <string name="hestia_submission_no_matches">Ingen samsvarende transaksjon ennå. Du kan lagre kvitteringen uten en.</string>
     <string name="hestia_submission_linked">Koblet til transaksjon</string>
     <string name="hestia_submission_awaiting_link">Venter på transaksjonen fra banken</string>

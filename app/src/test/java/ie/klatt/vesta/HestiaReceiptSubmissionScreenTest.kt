@@ -306,7 +306,7 @@ class HestiaReceiptSubmissionScreenTest {
         compose.onNodeWithText(empty).assertIsDisplayed()
         compose.onNodeWithText("Don’t link").assertIsSelected()
         compose.onNode(hasSetTextAction() and hasText("Fixture shop")).performTextReplacement("Edited fixture shop")
-        val stale = "Shop or NIP changed, so these matches no longer apply. Save without a link, or go back and read the text again."
+        val stale = "Shop or NIP changed, so these matches no longer apply. Save without a link, or go back, correct the text and read it again."
         list.performScrollToNode(hasText(stale))
         compose.onNodeWithText(stale).assertIsDisplayed()
         compose.onNodeWithText(empty).assertDoesNotExist()
@@ -314,7 +314,7 @@ class HestiaReceiptSubmissionScreenTest {
 
         // Nothing is known yet about the new total, so it isn't said that nothing matches.
         compose.runOnIdle { fixture.store.editFields { copy(shop = "Fixture shop", total = "5.50") } }
-        val edited = hasText("Total, currency or type changed, so these matches no longer apply.", substring = true)
+        val edited = hasText("Total, currency or type was edited, so no matches are offered.", substring = true)
         list.performScrollToNode(edited)
         compose.onNode(edited).assertIsDisplayed()
         compose.onNodeWithText(empty).assertDoesNotExist()

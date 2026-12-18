@@ -35,8 +35,8 @@
     <string name="hestia_submission_items_mismatch">ပစ္စည်းအလိုက်ငွေပမာဏများ၏စုစုပေါင်းသည် စုစုပေါင်းငွေနှင့်ကိုက်ညီစေရန် ပြေစာစာသားကိုပြင်ဆင်ပြီး ထပ်ဖတ်ပါ။</string>
     <string name="hestia_submission_bank_transaction">ဘဏ်ငွေပေးငွေယူ</string>
     <string name="hestia_submission_dont_link">မချိတ်ဆက်ပါ</string>
-    <string name="hestia_submission_matches_stale">ဆိုင် သို့မဟုတ် NIP ပြောင်းလဲသွားသောကြောင့် ဤကိုက်ညီမှုများကို ဆက်လက်အသုံးပြု၍မရတော့ပါ။ လင့်ခ်မပါဘဲ သိမ်းဆည်းပါ သို့မဟုတ် နောက်သို့ပြန်သွား၍ စာသားကို ထပ်ဖတ်ပါ။</string>
-    <string name="hestia_submission_matches_amount_stale">စုစုပေါင်း၊ ငွေကြေး သို့မဟုတ် အမျိုးအစား ပြောင်းလဲသွားသောကြောင့် ဤကိုက်ညီမှုများကို ဆက်လက်အသုံးပြု၍မရတော့ပါ။ လင့်ခ်မပါဘဲ သိမ်းဆည်းပါ သို့မဟုတ် နောက်သို့ပြန်သွား၍ စာသားကို ထပ်ဖတ်ပါ။</string>
+    <string name="hestia_submission_matches_stale">ဆိုင် သို့မဟုတ် NIP ပြောင်းလဲသွားသောကြောင့် ဤကိုက်ညီမှုများကို ဆက်လက်အသုံးပြု၍မရတော့ပါ။ လင့်ခ်မပါဘဲ သိမ်းဆည်းပါ သို့မဟုတ် နောက်သို့ပြန်သွားပြီး စာသားကို ပြင်ဆင်ကာ ထပ်ဖတ်ပါ။</string>
+    <string name="hestia_submission_matches_amount_stale">စုစုပေါင်း၊ ငွေကြေး သို့မဟုတ် အမျိုးအစားကို ပြင်ဆင်ထားသောကြောင့် ကိုက်ညီမှုများကို မပြပါ။ လင့်ခ်မပါဘဲ သိမ်းဆည်းပါ သို့မဟုတ် နောက်သို့ပြန်သွားပြီး စာသားကို ပြင်ဆင်ကာ ထပ်ဖတ်ပါ။</string>
     <string name="hestia_submission_no_matches">ကိုက်ညီသော ငွေပေးငွေယူ မရှိသေးပါ။ ငွေပေးငွေယူမပါဘဲ ပြေစာကိုသိမ်းဆည်းနိုင်သည်။</string>
     <string name="hestia_submission_linked">ငွေပေးငွေယူနှင့် ချိတ်ဆက်ပြီး</string>
     <string name="hestia_submission_awaiting_link">ဘဏ်ငွေပေးငွေယူကို စောင့်နေသည်</string>

@@ -35,8 +35,8 @@
     <string name="hestia_submission_items_mismatch">Korrigera kvittotexten så att summan av posterna stämmer med totalsumman och läs den sedan igen.</string>
     <string name="hestia_submission_bank_transaction">Banktransaktion</string>
     <string name="hestia_submission_dont_link">Länka inte</string>
-    <string name="hestia_submission_matches_stale">Butiken eller NIP har ändrats, så dessa matchningar gäller inte längre. Spara utan länk eller gå tillbaka och läs texten igen.</string>
-    <string name="hestia_submission_matches_amount_stale">Totalbeloppet, valutan eller typen har ändrats, så dessa matchningar gäller inte längre. Spara utan länk eller gå tillbaka och läs texten igen.</string>
+    <string name="hestia_submission_matches_stale">Butiken eller NIP har ändrats, så dessa matchningar gäller inte längre. Spara utan länk eller gå tillbaka, rätta texten och läs den igen.</string>
+    <string name="hestia_submission_matches_amount_stale">Totalbeloppet, valutan eller typen har redigerats, så inga matchningar erbjuds. Spara utan länk eller gå tillbaka, rätta texten och läs den igen.</string>
     <string name="hestia_submission_no_matches">Ingen matchande transaktion ännu. Du kan spara kvittot utan en.</string>
     <string name="hestia_submission_linked">Kopplat till transaktionen</string>
     <string name="hestia_submission_awaiting_link">Väntar på banktransaktionen</string>

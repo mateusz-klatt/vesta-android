@@ -35,8 +35,8 @@
     <string name="hestia_submission_items_mismatch">Javítsd ki a nyugta szövegét úgy, hogy a tételek összege egyezzen a végösszeggel, majd olvasd be újra.</string>
     <string name="hestia_submission_bank_transaction">Banki tranzakció</string>
     <string name="hestia_submission_dont_link">Ne kapcsold össze</string>
-    <string name="hestia_submission_matches_stale">Az üzlet vagy a NIP megváltozott, ezért ezek a találatok már nem érvényesek. Mentsd kapcsolat nélkül, vagy menj vissza, és olvasd be újra a szöveget.</string>
-    <string name="hestia_submission_matches_amount_stale">A végösszeg, a pénznem vagy a típus megváltozott, ezért ezek a találatok már nem érvényesek. Mentsd kapcsolat nélkül, vagy menj vissza, és olvasd be újra a szöveget.</string>
+    <string name="hestia_submission_matches_stale">Az üzlet vagy a NIP megváltozott, ezért ezek a találatok már nem érvényesek. Mentsd kapcsolat nélkül, vagy menj vissza, javítsd a szöveget, és olvasd be újra.</string>
+    <string name="hestia_submission_matches_amount_stale">A végösszeg, a pénznem vagy a típus módosult, ezért nincsenek felajánlott találatok. Mentsd kapcsolat nélkül, vagy menj vissza, javítsd a szöveget, és olvasd be újra.</string>
     <string name="hestia_submission_no_matches">Még nincs megfelelő tranzakció. A nyugta enélkül is menthető.</string>
     <string name="hestia_submission_linked">Tranzakcióhoz kapcsolva</string>
     <string name="hestia_submission_awaiting_link">Banki tranzakcióra vár</string>
