@@ -1512,9 +1512,12 @@ internal class AlarmPresenceCoordinator(
             unrecognized -> AlarmRepair.PairAgain
             credential != null -> AlarmRepair.None
             deviceExpired -> AlarmRepair.Expired
-            // [AlarmPresenceUi.pairingUnreadable] says so. Only a token that hestia refused is known to need another.
-            credentialUnreadable ->
-                if (refusedCredential != null || enrollment.refusedToken != null) AlarmRepair.PairAgain else AlarmRepair.None
+            // [AlarmPresenceUi.pairingUnreadable] says so. Only a token that hestia refused is known to need another,
+            // and as below, location access and home come first.
+            credentialUnreadable -> {
+                val refused = refusedCredential != null || enrollment.refusedToken != null
+                if (refused && locationReady && enrollment.home != null) AlarmRepair.PairAgain else AlarmRepair.None
+            }
             // Location access and home come first; with both, the phone first tries to enroll by itself.
             paired -> if (enrolling || !locationReady || enrollment.home == null) AlarmRepair.None else AlarmRepair.PairAgain
             else -> AlarmRepair.Pair

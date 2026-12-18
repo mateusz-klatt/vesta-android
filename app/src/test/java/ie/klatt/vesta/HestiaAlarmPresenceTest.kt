@@ -1113,6 +1113,11 @@ class HestiaAlarmPresenceTest {
         harness.coordinator.onAccess(true, null, paired = false, account = account, credentialUnreadable = true)
         assertEquals(AlarmRepair.PairAgain, harness.coordinator.ui.value.repair)
         assertFalse(harness.coordinator.ui.value.pairingUnreadable)
+
+        // Without a home, setting it comes first: it may enroll the phone by itself.
+        store.update { it.copy(home = null, homeId = null) }
+        harness.coordinator.onAccess(true, null, paired = false, account = account, credentialUnreadable = true)
+        assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
     }
 
     @Test
