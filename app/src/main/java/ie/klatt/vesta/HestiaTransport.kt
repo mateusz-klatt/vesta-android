@@ -71,7 +71,8 @@ internal fun interface HestiaTransport {
     suspend fun execute(request: HestiaRequest): HestiaResponse
 }
 
-internal class HestiaProvenPreSendFailure : IOException("Automatic revoke failed before request headers")
+/** An automatic revoke that certainly never left this phone. */
+internal class HestiaUnsentRequestFailure : IOException("Automatic revoke failed before its request")
 
 internal class HttpsHestiaTransport(
     private val callFactory: Call.Factory? = null,
@@ -149,13 +150,14 @@ internal class HttpsHestiaTransport(
         val httpRequest = request.toHttpRequest(admission)
         return try {
             if (request.automaticDeviceRevoke) {
-                val stage = AtomicBoolean()
+                val sending = AtomicBoolean()
                 return withContext(Dispatchers.IO) {
-                    val call = factory.newCall(httpRequest.newBuilder().tag(AtomicBoolean::class.java, stage).build())
+                    val call = factory.newCall(httpRequest.newBuilder().tag(AtomicBoolean::class.java, sending).build())
                     val response = try {
                         call.execute()
                     } catch (failure: IOException) {
-                        if (callFactory == null && !stage.get()) throw HestiaProvenPreSendFailure()
+                        // A timeout or cancellation says nothing about what another thread had written by then.
+                        if (callFactory == null && !sending.get() && !call.isCanceled()) throw HestiaUnsentRequestFailure()
                         throw failure
                     }
                     response.use { it.readBounded(it.code in capturedErrors, responseLimit) }
@@ -164,7 +166,7 @@ internal class HttpsHestiaTransport(
             // Include time queued by the HTTP dispatcher in the deadline.
             withTimeoutOrNull(timeoutMillis) { awaitResponse(factory, httpRequest, capturedErrors, responseLimit, discardBody) }
                 ?: throw HestiaFailure(HestiaFailureKind.Network)
-        } catch (failure: HestiaProvenPreSendFailure) {
+        } catch (failure: HestiaUnsentRequestFailure) {
             throw failure
         } catch (_: CharacterCodingException) {
             throw HestiaFailure(HestiaFailureKind.InvalidResponse)
@@ -262,6 +264,7 @@ internal class HttpsHestiaTransport(
 
     companion object {
         private const val TimeoutMillis = 10_000L
+        private const val RevokeConnectTimeoutMillis = 4_000L
         private const val SceneTimeoutMillis = 60_000L
         private const val IrTimeoutMillis = 125_000L
         private const val MaxResponseBytes = 2 * 1024 * 1024
@@ -317,7 +320,9 @@ internal class HttpsHestiaTransport(
             .proxySelector(LoopbackDirectProxySelector)
             .callTimeout(TimeoutMillis, TimeUnit.MILLISECONDS)
             .build()
+        /** Gives up connecting before the whole call times out, so an unreachable hestia is known to be unreached. */
         private val revokeClient = defaultClient.newBuilder()
+            .connectTimeout(RevokeConnectTimeoutMillis, TimeUnit.MILLISECONDS)
             .eventListener(object : EventListener() {
                 override fun requestHeadersStart(call: Call) {
                     call.request().tag(AtomicBoolean::class.java)?.set(true)

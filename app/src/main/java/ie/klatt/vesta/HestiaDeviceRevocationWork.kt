@@ -15,6 +15,7 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
 
 private const val RevocationWork = "hestia-device-revocations"
+
 /**
  * No network constraint: WorkManager's needs validated internet, which a hestia on the local network does not.
  * Attempts back off linearly, so a server that comes back after hours is still reached within minutes.
@@ -37,13 +38,18 @@ internal suspend fun scheduleHestiaDeviceRevocations(
     manager.enqueueUniqueWork(RevocationWork, policy, hestiaDeviceRevocationRequest()).await()
 }
 
-/** Schedules the worker for revokes already on disk, left by an enqueue that failed or never ran. */
+/**
+ * Schedules the worker for revokes already on disk, left by an enqueue that failed or never ran. Exhausted ones wait
+ * for the person to open the app.
+ */
 internal suspend fun resumeHestiaDeviceRevocations(
     store: HestiaDeviceCredentialStore,
     schedule: suspend () -> Unit,
 ) {
     val pass = store.reconcileRevocations()
-    if (pass.runnable) schedule()
+    if (!pass.runnable && !pass.waiting) return
+    schedule()
+    store.coordinator.scheduled()
 }
 
 class HestiaDeviceRevocationWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -52,13 +58,9 @@ class HestiaDeviceRevocationWorker(context: Context, params: WorkerParameters) :
         val pass = store.coordinator.drain(store, HestiaDeviceExchangeApi())
         return when {
             pass.runnable || pass.waiting -> Result.retry()
+            // Unreadable entries are set aside: not settled, but no retry can help them.
             pass.quarantined -> Result.failure()
             else -> Result.success()
         }
     }
 }
-
-internal suspend fun drainHestiaDeviceRevocations(
-    store: HestiaDeviceCredentialStore,
-    api: HestiaDeviceExchangeApi,
-): Boolean = store.coordinator.drain(store, api).settled

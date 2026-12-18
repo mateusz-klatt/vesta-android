@@ -48,9 +48,6 @@ internal interface HestiaDevicePairingAttemptStore {
     suspend fun read(origin: HestiaOrigin, actor: String): HestiaPairingAttemptRead
     suspend fun start(origin: HestiaOrigin, actor: String): HestiaPairingAttemptStart
     suspend fun clearIfIdle(origin: HestiaOrigin, actor: String, expected: HestiaPairingAttempt): HestiaPairingAttemptClear
-    suspend fun requireManualRecoveryIfIdle(
-        origin: HestiaOrigin, actor: String, expected: HestiaPairingAttempt,
-    ): HestiaPairingAttempt? = null
 }
 
 /** The files contain one random attempt identifier and, after server verification, a slot digest. */
@@ -102,23 +99,6 @@ internal class FileHestiaDevicePairingAttemptStore(noBackupDirectory: File) : He
         val channel = tryLock(path) ?: return@io HestiaPairingAttemptClear.Busy
         try {
             clearRecord(path, expected.id, expected)
-        } finally {
-            releaseLock(path, channel)
-        }
-    }
-
-    override suspend fun requireManualRecoveryIfIdle(
-        origin: HestiaOrigin, actor: String, expected: HestiaPairingAttempt,
-    ): HestiaPairingAttempt? = io(null) {
-        val path = recordPath(origin, actor)
-        val channel = tryLock(path) ?: return@io null
-        try {
-            val current = (readRecord(path) as? HestiaPairingAttemptRead.Pending)?.attempt ?: return@io null
-            val recovery = HestiaPairingAttempt(expected.id)
-            if (current != expected && current != recovery) return@io null
-            if (current != recovery) writeRecord(path, recovery)
-            DurableFiles.verify(path.toFile())
-            recovery
         } finally {
             releaseLock(path, channel)
         }

@@ -20,8 +20,9 @@ internal sealed interface DurableRead<out T> {
     data object Unavailable : DurableRead<Nothing>
 }
 
-internal object DurableFiles {
-    fun read(file: File, maxBytes: Int): DurableRead<ByteArray> = try {
+/** File operations that tell an absent file from an unreadable one, and return only once a change is on disk. */
+internal open class DurableFiles {
+    open fun read(file: File, maxBytes: Int): DurableRead<ByteArray> = try {
         DurableRead.Ok(Files.newInputStream(file.toPath()).use { it.readNBytes(maxBytes + 1) })
     } catch (_: NoSuchFileException) {
         DurableRead.Missing
@@ -31,7 +32,7 @@ internal object DurableFiles {
         DurableRead.Unavailable
     }
 
-    fun exists(file: File): DurableRead<Unit> = try {
+    open fun exists(file: File): DurableRead<Unit> = try {
         Files.readAttributes(file.toPath(), BasicFileAttributes::class.java, NOFOLLOW_LINKS)
         DurableRead.Ok(Unit)
     } catch (_: NoSuchFileException) {
@@ -42,7 +43,7 @@ internal object DurableFiles {
         DurableRead.Unavailable
     }
 
-    fun list(directory: File): DurableRead<List<File>> = try {
+    open fun list(directory: File): DurableRead<List<File>> = try {
         DurableRead.Ok(Files.newDirectoryStream(directory.toPath()).use { files ->
             files.map { it.toFile() }.sortedBy(File::getName)
         })
@@ -56,11 +57,11 @@ internal object DurableFiles {
         DurableRead.Unavailable
     }
 
-    fun sync(directory: File) {
+    open fun sync(directory: File) {
         FileChannel.open(directory.toPath(), READ).use { it.force(true) }
     }
 
-    fun mkdir(directory: File) {
+    private fun mkdir(directory: File) {
         when (exists(directory)) {
             DurableRead.Missing -> {
                 val parent = checkNotNull(directory.parentFile)
@@ -74,7 +75,7 @@ internal object DurableFiles {
         }
     }
 
-    fun write(file: File, bytes: ByteArray, staging: File = File(file.parentFile, "${file.name}.tmp")) {
+    open fun write(file: File, bytes: ByteArray, staging: File = File(file.parentFile, "${file.name}.tmp")) {
         val parent = checkNotNull(file.parentFile)
         mkdir(parent)
         // Remove a stale stage without following it.
@@ -87,7 +88,7 @@ internal object DurableFiles {
         sync(parent)
     }
 
-    fun remove(file: File) {
+    open fun remove(file: File) {
         Files.deleteIfExists(file.toPath())
         val parent = checkNotNull(file.parentFile)
         when (exists(parent)) {
@@ -97,14 +98,18 @@ internal object DurableFiles {
         }
     }
 
-    fun verify(file: File) {
+    /** Makes sure that what a possibly interrupted write left is on disk. */
+    open fun verify(file: File) {
         FileChannel.open(file.toPath(), READ).use { it.force(true) }
         sync(checkNotNull(file.parentFile))
     }
 
-    fun moveAside(file: File, archive: File) {
+    /** Never replaces an earlier archive. */
+    open fun moveAside(file: File, archive: File) {
         if (exists(archive) != DurableRead.Missing) throw IOException("Archive name unavailable")
         Files.move(file.toPath(), archive.toPath(), ATOMIC_MOVE)
         sync(checkNotNull(file.parentFile))
     }
+
+    companion object : DurableFiles()
 }
