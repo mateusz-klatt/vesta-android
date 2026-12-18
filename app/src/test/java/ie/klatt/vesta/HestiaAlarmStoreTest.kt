@@ -1572,14 +1572,137 @@ class HestiaAlarmStoreTest {
         assertEquals(listOf(session), fixture.expired)
     }
 
+    @Test
+    fun acknowledgeAllIsOfferedOnlyWhenHestiaCanAcknowledgeSomething() = runTest {
+        suspend fun offered(cursor: String?, vararg events: String): Boolean {
+            val fixture = Fixture(backgroundScope, ackAllSupported = true)
+            fixture.replies[HestiaAlarmEventsPath] = {
+                HestiaResponse(
+                    200,
+                    """{"events":[${events.joinToString()}],"next_cursor":${cursor?.let { "\"$it\"" }}}""",
+                )
+            }
+            fixture.store.open()
+            runCurrent()
+            fixture.store.requestAcknowledgeAll()
+            assertEquals(fixture.ui.canAcknowledgeAll, fixture.ui.pendingAckAll != null)
+            return fixture.ui.canAcknowledgeAll
+        }
+
+        val acked = event("new", "fired", acked = true, occurredAt = 30.0, fireAt = 40.0)
+        assertTrue(offered(null, acked, event("old", "fired", occurredAt = 20.0, fireAt = 40.0)))
+        // It fired after the newest event did.
+        assertFalse(offered(null, acked, event("old", "fired", occurredAt = 20.0, fireAt = 41.0)))
+        assertFalse(offered(null, acked, event("old", "fired", occurredAt = 20.0, fireAt = null)))
+        // An undated boundary covers only itself.
+        val undated = event("new", "fired", acked = true, occurredAt = 30.0, fireAt = null)
+        assertFalse(offered("more", undated, event("old", "fired", occurredAt = 20.0)))
+        assertTrue(offered(null, event("new", "fired", occurredAt = 30.0, fireAt = null)))
+        // An eligible event may be on a page that is not loaded yet.
+        assertTrue(offered("more", acked, event("old", "fired", occurredAt = 20.0, fireAt = 41.0)))
+    }
+
+    @Test
+    fun acknowledgeAllIsWithdrawnOnceDoneUntilAnotherFireIsEligible() = runTest {
+        for (acknowledged in listOf(0, 3)) {
+            acknowledgeAllIsWithdrawnOnceDone(acknowledged)
+        }
+    }
+
+    private fun TestScope.acknowledgeAllIsWithdrawnOnceDone(acknowledged: Int) {
+        val fixture = Fixture(backgroundScope, ackAllSupported = true)
+        val late = event("old", "fired", occurredAt = 20.0, fireAt = 41.0)
+        val acked = event("new", "fired", acked = true, occurredAt = 30.0, fireAt = 40.0)
+        fixture.replies[HestiaAlarmEventsPath] = { HestiaResponse(200, """{"events":[$acked,$late],"next_cursor":"more"}""") }
+        fixture.replies[HestiaAlarmAckAllPath] = { HestiaResponse(200, """{"ok":true,"acknowledged":$acknowledged}""") }
+        fixture.store.open()
+        runCurrent()
+        fixture.store.requestAcknowledgeAll()
+        fixture.store.confirmAcknowledgeAll()
+        runCurrent()
+
+        assertEquals(1, fixture.count(HestiaAlarmAckAllPath))
+        assertFalse(fixture.ui.canAcknowledgeAll)
+        // The event itself can still be acknowledged.
+        assertEquals(1, fixture.ui.unacknowledgedFiredCount)
+
+        // The clock stepped back: the same boundary covers this fire, and the list shows it.
+        val earlier = event("earlier", "fired", occurredAt = 25.0, fireAt = 35.0)
+        fixture.replies[HestiaAlarmEventsPath] = { HestiaResponse(200, """{"events":[$acked,$earlier,$late],"next_cursor":"more"}""") }
+        fixture.store.refreshLive()
+        runCurrent()
+        assertTrue(fixture.ui.canAcknowledgeAll)
+
+        val newer = event("newer", "fired", occurredAt = 50.0)
+        fixture.replies[HestiaAlarmEventsPath] = { HestiaResponse(200, """{"events":[$newer,$acked,$late],"next_cursor":"more"}""") }
+        fixture.store.refreshLive()
+        runCurrent()
+        assertTrue(fixture.ui.canAcknowledgeAll)
+    }
+
+    @Test
+    fun aBulkReplyAfterReopeningStillWithdrawsTheAction() = runTest {
+        val fixture = Fixture(backgroundScope, ackAllSupported = true)
+        val late = event("old", "fired", occurredAt = 20.0, fireAt = 41.0)
+        val acked = event("new", "fired", acked = true, occurredAt = 30.0, fireAt = 40.0)
+        fixture.replies[HestiaAlarmEventsPath] = { HestiaResponse(200, """{"events":[$acked,$late],"next_cursor":"more"}""") }
+        fixture.store.open()
+        runCurrent()
+        val reply = CompletableDeferred<HestiaResponse>()
+        fixture.held[HestiaAlarmAckAllPath] = reply
+        fixture.store.requestAcknowledgeAll()
+        fixture.store.confirmAcknowledgeAll()
+        runCurrent()
+
+        fixture.store.close()
+        fixture.store.open()
+        runCurrent()
+        assertTrue(fixture.ui.canAcknowledgeAll)
+        reply.complete(HestiaResponse(200, """{"ok":true,"acknowledged":0}"""))
+        runCurrent()
+
+        assertFalse(fixture.ui.canAcknowledgeAll)
+    }
+
+    @Test
+    fun acknowledgingTheNewestFireKeepsItsFireTimeForTheRest() = runTest {
+        val fixture = Fixture(backgroundScope, ackAllSupported = true)
+        fixture.replies[HestiaAlarmEventsPath] = {
+            HestiaResponse(
+                200,
+                """{"events":[${event("e1", "fired", occurredAt = 30.0)},${event("e2", "fired", occurredAt = 20.0)}],"next_cursor":null}""",
+            )
+        }
+        fixture.replies[HestiaAlarmAckPath] = {
+            HestiaResponse(
+                200,
+                """{"ok":true,"event":{"id":"e1","node":1,"kind":"door","occurred_at":30,"state":"fired",
+                    "acked_by":"fixture-manager","acked_at":31}}""",
+            )
+        }
+        fixture.store.open()
+        runCurrent()
+        fixture.store.acknowledge("e1")
+        runCurrent()
+
+        assertEquals(1, fixture.ui.unacknowledgedFiredCount)
+        assertTrue(fixture.ui.canAcknowledgeAll)
+    }
+
     private companion object {
         fun page(cursor: String?, vararg ids: String) = HestiaResponse(
             200,
             """{"events":[${ids.joinToString { event(it, "fired") }}],"next_cursor":${if (cursor == null) "null" else "\"$cursor\""}}""",
         )
 
-        fun event(id: String, state: String, acked: Boolean = false, occurredAt: Double = 10.0) =
-            """{"id":"$id","node":1,"kind":"door","occurred_at":$occurredAt,"state":"$state",
+        fun event(
+            id: String,
+            state: String,
+            acked: Boolean = false,
+            occurredAt: Double = 10.0,
+            fireAt: Double? = occurredAt.takeIf { state == "fired" },
+        ) =
+            """{"id":"$id","node":1,"kind":"door","occurred_at":$occurredAt,"state":"$state","fire_at":$fireAt,
                "acked_by":${if (acked) "\"fixture-manager\"" else "null"},"acked_at":${if (acked) "11" else "null"}}"""
 
         const val FeaturesAckAll = """{"auth_contract":2,"features":["capabilities"],"qr_origin":null,"budget_native_edit":false,"budget_delegated_read":false,"receipt_device_group_detail":false,"receipt_device_evidence":false,"receipt_device_transaction_search":false}"""
