@@ -16,5 +16,6 @@
     <string name="hestia_alarm_token_unrecognized">Tinanggihan ng server ang ulat ng presence mula sa teleponong ito.</string>
     <string name="hestia_alarm_home_unavailable">Hindi available ang kasalukuyang lokasyon. Subukan ulit mamaya.</string>
     <string name="hestia_alarm_home_unwatched">Hindi mapapansin ng Vesta kapag umalis ka ng bahay.</string>
+    <string name="hestia_alarm_pairing_unreadable">Hindi mabasa ngayon ng teleponong ito ang pagkakapares nito, kaya hindi ito nag-uulat ng presence. Patuloy na sumusubok ang Vesta.</string>
     <string name="hestia_alarm_accuracy_off">I-on ang Katumpakan ng Lokasyon sa mga setting ng lokasyon ng teleponong ito.</string>
 </resources>

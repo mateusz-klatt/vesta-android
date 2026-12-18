@@ -102,6 +102,28 @@ class HestiaAwayAlarmSectionTest {
     }
 
     @Test
+    fun aPairingThatCannotBeReadIsExplainedUntilItCan() {
+        grantLocation()
+        val coordinator = coordinator(home)
+        val token = AlarmReporterCredential(checkNotNull(HestiaOrigin.parse("https://hestia.example")), "hdt1.synthetic")
+        show(coordinator)
+        compose.runOnIdle {
+            coordinator.onAccess(allowed = true, credential = token, paired = true)
+            coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+            coordinator.setHomeHere()
+        }
+        val paused = compose.onNodeWithText("This phone can’t read its pairing right now", substring = true)
+        paused.assertDoesNotExist()
+        compose.runOnIdle {
+            coordinator.onAccess(allowed = true, credential = null, paired = false, credentialUnreadable = true)
+        }
+        paused.assertExists()
+        compose.onNodeWithText("Pair this phone", substring = true).assertDoesNotExist()
+        compose.runOnIdle { coordinator.onAccess(allowed = true, credential = token, paired = true) }
+        paused.assertDoesNotExist()
+    }
+
+    @Test
     fun aRemovedPhoneAsksToPairAgainAndItsOptInCanBeTurnedOff() {
         // Pair again is offered only once location access and home are there.
         grantLocation()

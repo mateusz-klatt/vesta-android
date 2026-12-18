@@ -16,5 +16,6 @@
     <string name="hestia_alarm_token_unrecognized">Serveris noraidīja šī tālruņa klātbūtnes ziņojumu.</string>
     <string name="hestia_alarm_home_unavailable">Pašreizējā atrašanās vieta nav pieejama. Drīz mēģiniet vēlreiz.</string>
     <string name="hestia_alarm_home_unwatched">Vesta nevar pamanīt, kad aizejat no mājām.</string>
+    <string name="hestia_alarm_pairing_unreadable">Šis tālrunis pašlaik nevar nolasīt savus savienošanas pārī datus, tāpēc neziņo par klātbūtni. Vesta turpina mēģināt.</string>
     <string name="hestia_alarm_accuracy_off">Šī tālruņa atrašanās vietas iestatījumos ieslēdziet atrašanās vietas precizitāti.</string>
 </resources>

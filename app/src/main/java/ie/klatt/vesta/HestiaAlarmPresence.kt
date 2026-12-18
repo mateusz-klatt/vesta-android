@@ -282,6 +282,8 @@ internal data class AlarmPresenceUi(
     val homeFailed: Boolean = false,
     /** Home is saved, but nothing watches it, so leaving goes unnoticed. */
     val homeUnwatched: Boolean = false,
+    /** The token can't be read for now, so nothing is sent, while the place is still watched. */
+    val pairingUnreadable: Boolean = false,
     /** The reason is that the phone's Location Accuracy is off. */
     val accuracyOff: Boolean = false,
     /** The phone's location settings hold the remedy. */
@@ -312,6 +314,8 @@ internal class AlarmPresenceCoordinator(
     private var allowed = false
     /** Set once the signed-in app reports access. Until then a background wake uses the stored token. */
     private var accessKnown = false
+    /** The last look at the vault failed, so a token may be there. Any look that ends in an answer settles it. */
+    private var credentialUnreadable = false
     private var paired = false
     private var locationReady = false
     private var credential: AlarmReporterCredential? = null
@@ -560,6 +564,7 @@ internal class AlarmPresenceCoordinator(
         // A token that can't be read now may still be there: like in a process without the app, monitoring goes on, and
         // each wake tries to read it again.
         accessKnown = !credentialUnreadable
+        this.credentialUnreadable = credentialUnreadable
         credential?.let(::noteToken)
         this.allowed = allowed
         // An unreadable vault says nothing new about a token already known to have expired.
@@ -1016,7 +1021,9 @@ internal class AlarmPresenceCoordinator(
     }
 
     /** @return false when the vault could not be read. */
-    private suspend fun adoptStoredCredential(): Boolean {
+    private suspend fun adoptStoredCredential(): Boolean = readStoredCredential().also { publish() }
+
+    private suspend fun readStoredCredential(): Boolean {
         val enrollment = when (val record = readRecord()) {
             is RecordState.Readable -> record.enrollment
             RecordState.Unreadable -> return false
@@ -1029,8 +1036,12 @@ internal class AlarmPresenceCoordinator(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
+            // The app's own answer, if it came meanwhile, is newer.
+            if (!accessKnown) credentialUnreadable = true
             return false
-        } ?: return true
+        }
+        if (!accessKnown) credentialUnreadable = false
+        if (stored == null) return true
         // The app may have resolved access, or the person may have opted out, while the token was read.
         // A token for another account on this phone never reports for this one's home.
         val current = when (val record = readRecord()) {
@@ -1121,6 +1132,7 @@ internal class AlarmPresenceCoordinator(
         refusedCredential = null
         if (clearGate.unrecognizedToken != null) clearGate.unrecognizedToken = null
         paired = false
+        credentialUnreadable = false
         reconcile()
     }
 
@@ -1500,8 +1512,12 @@ internal class AlarmPresenceCoordinator(
             unrecognized -> AlarmRepair.PairAgain
             credential != null -> AlarmRepair.None
             deviceExpired -> AlarmRepair.Expired
-            // The pairing screen says that the token can't be read.
-            !paired && !accessKnown -> AlarmRepair.None
+            // [AlarmPresenceUi.pairingUnreadable] says so. Only a token that hestia refused is known to need another,
+            // and as below, location access and home come first.
+            credentialUnreadable -> {
+                val refused = refusedCredential != null || enrollment.refusedToken != null
+                if (refused && locationReady && enrollment.home != null) AlarmRepair.PairAgain else AlarmRepair.None
+            }
             // Location access and home come first; with both, the phone first tries to enroll by itself.
             paired -> if (enrolling || !locationReady || enrollment.home == null) AlarmRepair.None else AlarmRepair.PairAgain
             else -> AlarmRepair.Pair
@@ -1519,6 +1535,7 @@ internal class AlarmPresenceCoordinator(
             homeFailed = homeFailed,
             // Also when the id of a replacement fence could not be stored, so none is registered.
             homeUnwatched = monitoring(enrollment) && (fenceFailure != null || enrollment.homeId == invalidatedFence),
+            pairingUnreadable = monitoring(enrollment) && credentialUnreadable && credential == null,
             accuracyOff = monitoring(enrollment) && fenceFailure == AlarmFenceResult.AccuracyOff,
             locationSettings = monitoring(enrollment) &&
                 (fenceFailure == AlarmFenceResult.AccuracyOff || fenceFailure == AlarmFenceResult.LocationOff),

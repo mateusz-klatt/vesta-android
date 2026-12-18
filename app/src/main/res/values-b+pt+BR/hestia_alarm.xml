@@ -16,5 +16,6 @@
     <string name="hestia_alarm_token_unrecognized">O servidor recusou o aviso de presença deste telefone.</string>
     <string name="hestia_alarm_home_unavailable">A localização atual não está disponível. Tente de novo em instantes.</string>
     <string name="hestia_alarm_home_unwatched">O Vesta não consegue perceber quando você sai de casa.</string>
+    <string name="hestia_alarm_pairing_unreadable">Este telefone não consegue ler o pareamento agora, por isso não está informando a presença. O Vesta continua tentando.</string>
     <string name="hestia_alarm_accuracy_off">Ative a Precisão de local nas configurações de localização deste telefone.</string>
 </resources>

@@ -16,5 +16,6 @@
     <string name="hestia_alarm_token_unrecognized">সার্ভার এই ফোনের উপস্থিতির প্রতিবেদন গ্রহণ করেনি।</string>
     <string name="hestia_alarm_home_unavailable">বর্তমান অবস্থান পাওয়া যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।</string>
     <string name="hestia_alarm_home_unwatched">আপনি কখন বাড়ি ছাড়েন, Vesta তা বুঝতে পারছে না।</string>
+    <string name="hestia_alarm_pairing_unreadable">এই ফোন এখন তার সংযোগের তথ্য পড়তে পারছে না, তাই উপস্থিতি জানাচ্ছে না। Vesta চেষ্টা চালিয়ে যাচ্ছে।</string>
     <string name="hestia_alarm_accuracy_off">এই ফোনের অবস্থানের সেটিংসে ‘লোকেশন অ্যাকুরেসি’ চালু করুন।</string>
 </resources>

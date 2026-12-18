@@ -115,6 +115,13 @@ internal fun HestiaAwayAlarmSection(
             color = MaterialTheme.colorScheme.error,
         )
     }
+    if (ui.pairingUnreadable) {
+        Text(
+            text = stringResource(R.string.hestia_alarm_pairing_unreadable),
+            modifier = Modifier.padding(horizontal = 24.dp),
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
     if (ui.accuracyOff) {
         Text(
             text = stringResource(R.string.hestia_alarm_accuracy_off),

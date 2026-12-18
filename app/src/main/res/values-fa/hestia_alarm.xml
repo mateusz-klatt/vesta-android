@@ -16,5 +16,6 @@
     <string name="hestia_alarm_token_unrecognized">سرور گزارش حضور این گوشی را نپذیرفت.</string>
     <string name="hestia_alarm_home_unavailable">مکان فعلی در دسترس نیست. لحظه‌ای دیگر دوباره تلاش کنید.</string>
     <string name="hestia_alarm_home_unwatched">Vesta نمی‌تواند بفهمد کی از خانه می‌روید.</string>
+    <string name="hestia_alarm_pairing_unreadable">این تلفن اکنون نمی‌تواند اطلاعات جفت‌سازی خود را بخواند، بنابراین حضور را گزارش نمی‌کند. Vesta همچنان تلاش می‌کند.</string>
     <string name="hestia_alarm_accuracy_off">«دقت مکان» را در تنظیمات مکان این تلفن روشن کنید.</string>
 </resources>

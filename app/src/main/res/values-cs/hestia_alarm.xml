@@ -16,5 +16,6 @@
     <string name="hestia_alarm_token_unrecognized">Server odmítl hlášení přítomnosti z tohoto telefonu.</string>
     <string name="hestia_alarm_home_unavailable">Aktuální poloha není dostupná. Zkuste to za chvíli znovu.</string>
     <string name="hestia_alarm_home_unwatched">Vesta nepozná, kdy odcházíte z domova.</string>
+    <string name="hestia_alarm_pairing_unreadable">Tento telefon teď nemůže přečíst údaje o spárování, a proto nehlásí přítomnost. Vesta to zkouší dál.</string>
     <string name="hestia_alarm_accuracy_off">V nastavení polohy tohoto telefonu zapněte Přesnost určení polohy.</string>
 </resources>

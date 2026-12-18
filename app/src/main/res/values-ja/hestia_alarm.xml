@@ -16,5 +16,6 @@
     <string name="hestia_alarm_token_unrecognized">サーバーがこの電話からの在宅状況の報告を拒否しました。</string>
     <string name="hestia_alarm_home_unavailable">現在地を取得できません。しばらくしてからもう一度お試しください。</string>
     <string name="hestia_alarm_home_unwatched">Vesta は、家を出たことに気づけません。</string>
+    <string name="hestia_alarm_pairing_unreadable">この電話は現在ペアリング情報を読み取れないため、在宅状況を知らせていません。Vesta は引き続き試します。</string>
     <string name="hestia_alarm_accuracy_off">この電話の位置情報の設定で「位置情報の精度」をオンにしてください。</string>
 </resources>

@@ -16,5 +16,6 @@
     <string name="hestia_alarm_token_unrecognized">Máy chủ đã từ chối báo cáo trạng thái có ở nhà hay không từ điện thoại này.</string>
     <string name="hestia_alarm_home_unavailable">Không lấy được vị trí hiện tại. Hãy thử lại sau một lát.</string>
     <string name="hestia_alarm_home_unwatched">Vesta không thể biết khi nào bạn rời nhà.</string>
+    <string name="hestia_alarm_pairing_unreadable">Điện thoại này hiện không đọc được thông tin ghép đôi nên không báo sự hiện diện. Vesta vẫn tiếp tục thử.</string>
     <string name="hestia_alarm_accuracy_off">Hãy bật Độ chính xác của vị trí trong cài đặt vị trí của điện thoại này.</string>
 </resources>

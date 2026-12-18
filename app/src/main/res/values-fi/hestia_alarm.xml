@@ -16,5 +16,6 @@
     <string name="hestia_alarm_token_unrecognized">Palvelin hylkäsi tämän puhelimen läsnäoloilmoituksen.</string>
     <string name="hestia_alarm_home_unavailable">Nykyinen sijainti ei ole saatavilla. Yritä hetken kuluttua uudelleen.</string>
     <string name="hestia_alarm_home_unwatched">Vesta ei huomaa, milloin lähdet kotoa.</string>
+    <string name="hestia_alarm_pairing_unreadable">Tämä puhelin ei voi juuri nyt lukea liitostietojaan, joten se ei ilmoita läsnäoloa. Vesta yrittää edelleen.</string>
     <string name="hestia_alarm_accuracy_off">Ota Sijaintitietojen tarkkuus käyttöön tämän puhelimen sijaintiasetuksissa.</string>
 </resources>

@@ -16,5 +16,6 @@
     <string name="hestia_alarm_token_unrecognized">Serwer odrzucił zgłoszenie obecności z tego telefonu.</string>
     <string name="hestia_alarm_home_unavailable">Bieżąca lokalizacja jest niedostępna. Spróbuj za chwilę.</string>
     <string name="hestia_alarm_home_unwatched">Vesta nie rozpozna, kiedy wychodzisz z domu.</string>
+    <string name="hestia_alarm_pairing_unreadable">Ten telefon nie może teraz odczytać swojego parowania, więc nie zgłasza, czy jesteś w domu. Vesta próbuje dalej.</string>
     <string name="hestia_alarm_accuracy_off">Włącz „Dokładność lokalizacji” w ustawieniach lokalizacji tego telefonu.</string>
 </resources>

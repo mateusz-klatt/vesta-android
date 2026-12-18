@@ -1063,6 +1063,7 @@ class HestiaAlarmPresenceTest {
         assertEquals(fence, harness.store.read().homeId)
         assertEquals(cancelled, harness.scheduler.cancelled)
         assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
+        assertTrue(harness.coordinator.ui.value.pairingUnreadable)
         harness.coordinator.onTransition(AlarmPlace.Away, listOf(fence))
         assertFalse(harness.coordinator.refreshFromWorker())
         assertTrue(harness.requests.isEmpty())
@@ -1071,11 +1072,52 @@ class HestiaAlarmPresenceTest {
         readable = true
         assertTrue(harness.coordinator.refreshFromWorker())
         assertEquals(listOf("""{"state":"away"}"""), harness.bodies())
+        assertFalse(harness.coordinator.ui.value.pairingUnreadable)
+
+        // Again unreadable: the token may be fine, so nothing asks to pair again.
+        readable = false
+        assertFalse(harness.coordinator.recoverGeofence(replace = false))
+        assertTrue(harness.coordinator.ui.value.pairingUnreadable)
+        assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
 
         // Known not to be paired: nothing is watched any more.
         harness.coordinator.onAccess(true, null, paired = false, account = account)
         assertNull(harness.geofence.installed)
+        assertFalse(harness.coordinator.ui.value.pairingUnreadable)
         assertEquals(AlarmRepair.Pair, harness.coordinator.ui.value.repair)
+    }
+
+    @Test
+    fun aVaultThatWasReadAndHoldsNoTokenIsNotUnreadable() = runTest {
+        // Not paired, and then the login ends.
+        val unpaired = harness(enrolledStore())
+        unpaired.coordinator.onAccess(true, null, paired = false, account = account)
+        unpaired.coordinator.onSessionEnded()
+        unpaired.coordinator.onForeground()
+        assertFalse(unpaired.coordinator.ui.value.pairingUnreadable)
+        assertEquals(AlarmRepair.Pair, unpaired.coordinator.ui.value.repair)
+
+        // Unreadable first, and then read without finding a token.
+        val emptied = harness(enrolledStore())
+        emptied.coordinator.onAccess(true, null, paired = false, account = account, credentialUnreadable = true)
+        assertTrue(emptied.coordinator.ui.value.pairingUnreadable)
+        emptied.coordinator.recoverGeofence(replace = false)
+        assertFalse(emptied.coordinator.ui.value.pairingUnreadable)
+        assertEquals(AlarmRepair.Pair, emptied.coordinator.ui.value.repair)
+    }
+
+    @Test
+    fun aRefusedTokenThatCannotBeReadStillNeedsANewPairing() = runTest {
+        val store = enrolledStore().apply { update { it.copy(refusedToken = "synthetic-refused") } }
+        val harness = harness(store, headless = { error("synthetic lock") })
+        harness.coordinator.onAccess(true, null, paired = false, account = account, credentialUnreadable = true)
+        assertEquals(AlarmRepair.PairAgain, harness.coordinator.ui.value.repair)
+        assertFalse(harness.coordinator.ui.value.pairingUnreadable)
+
+        // Without a home, setting it comes first: it may enroll the phone by itself.
+        store.update { it.copy(home = null, homeId = null) }
+        harness.coordinator.onAccess(true, null, paired = false, account = account, credentialUnreadable = true)
+        assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
     }
 
     @Test
@@ -1085,6 +1127,7 @@ class HestiaAlarmPresenceTest {
         assertEquals(AlarmRepair.Expired, harness.coordinator.ui.value.repair)
         harness.coordinator.onAccess(true, null, paired = false, account = account, credentialUnreadable = true)
         assertEquals(AlarmRepair.Expired, harness.coordinator.ui.value.repair)
+        assertFalse(harness.coordinator.ui.value.pairingUnreadable)
         assertNull(harness.geofence.installed)
 
         harness.coordinator.onAccess(true, credential, paired = true, account = account)

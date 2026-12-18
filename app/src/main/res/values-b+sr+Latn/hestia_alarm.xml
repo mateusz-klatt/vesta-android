@@ -16,5 +16,6 @@
     <string name="hestia_alarm_token_unrecognized">Server je odbio prijavu prisustva sa ovog telefona.</string>
     <string name="hestia_alarm_home_unavailable">Trenutna lokacija nije dostupna. Pokušaj ponovo za trenutak.</string>
     <string name="hestia_alarm_home_unwatched">Vesta ne može da primeti kada odeš od kuće.</string>
+    <string name="hestia_alarm_pairing_unreadable">Ovaj telefon trenutno ne može da pročita podatke o uparivanju, pa ne prijavljuje prisustvo. Vesta nastavlja da pokušava.</string>
     <string name="hestia_alarm_accuracy_off">Uključi Preciznost lokacije u podešavanjima lokacije na ovom telefonu.</string>
 </resources>

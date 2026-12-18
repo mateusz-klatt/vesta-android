@@ -16,5 +16,6 @@
     <string name="hestia_alarm_token_unrecognized">Seva imekataa taarifa ya uwepo kutoka kwenye simu hii.</string>
     <string name="hestia_alarm_home_unavailable">Mahali pa sasa hapapatikani. Jaribu tena baada ya muda mfupi.</string>
     <string name="hestia_alarm_home_unwatched">Vesta haiwezi kutambua unapoondoka nyumbani.</string>
+    <string name="hestia_alarm_pairing_unreadable">Simu hii haiwezi kusoma taarifa zake za uoanishaji kwa sasa, kwa hivyo hairipoti uwepo. Vesta inaendelea kujaribu.</string>
     <string name="hestia_alarm_accuracy_off">Washa Usahihi wa Mahali katika mipangilio ya mahali ya simu hii.</string>
 </resources>
