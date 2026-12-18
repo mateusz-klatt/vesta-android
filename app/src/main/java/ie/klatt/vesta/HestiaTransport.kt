@@ -156,8 +156,8 @@ internal class HttpsHestiaTransport(
                     val response = try {
                         call.execute()
                     } catch (failure: IOException) {
-                        // A timeout or cancellation says nothing about what another thread had written by then.
-                        if (callFactory == null && !sending.get() && !call.isCanceled()) throw HestiaUnsentRequestFailure()
+                        // This thread alone writes the request, and it is done: not even a timeout leaves that open.
+                        if (callFactory == null && !sending.get()) throw HestiaUnsentRequestFailure()
                         throw failure
                     }
                     response.use { it.readBounded(it.code in capturedErrors, responseLimit) }

@@ -95,6 +95,8 @@ internal class HestiaDeviceRevocationCoordinator {
     /** The install whose files this process has synced, so ordinary reads need not again. */
     internal var syncedInstall: String? = null
     internal var sendLease: HestiaRevocationReservation? = null
+    /** Apart from [lock], which is held during storage work that the main thread must not wait for. */
+    private val wakeLock = Any()
     private var wakeJob: Job? = null
 
     /** The installed bearer last verified as not retired. [revision] dates checks, so an older one never unmasks. */
@@ -140,7 +142,7 @@ internal class HestiaDeviceRevocationCoordinator {
     }
 
     /** Keeps trying to schedule the worker, with backoff, while anything is owed. */
-    fun wake(store: HestiaDeviceCredentialStore, schedule: suspend () -> Unit) = synchronized(lock) {
+    fun wake(store: HestiaDeviceCredentialStore, schedule: suspend () -> Unit) = synchronized(wakeLock) {
         if (wakeJob?.isActive == true) return@synchronized
         wakeJob = scope.launch {
             var wait = FirstWakeMillis
@@ -160,7 +162,7 @@ internal class HestiaDeviceRevocationCoordinator {
     }
 
     /** The worker is scheduled, so it retries from here. */
-    fun scheduled() = synchronized(lock) {
+    fun scheduled() = synchronized(wakeLock) {
         wakeJob?.cancel()
         wakeJob = null
     }

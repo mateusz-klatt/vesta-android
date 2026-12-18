@@ -11,6 +11,7 @@ import androidx.work.WorkerParameters
 import androidx.work.impl.background.systemjob.SystemJobService
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.testing.WorkManagerTestInitHelper
+import androidx.work.workDataOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
@@ -194,7 +195,9 @@ class AlarmPlatformTest {
         checkNotNull(archive.parentFile).mkdirs()
         archive.writeBytes(ByteArray(4))
         val worker = TestListenableWorkerBuilder<HestiaDeviceRevocationWorker>(app).build()
-        assertEquals(ListenableWorker.Result.failure(), runBlocking { worker.doWork() })
+        // Work that a sign-out appended meanwhile runs only after a success.
+        val expected = ListenableWorker.Result.success(workDataOf(RevocationsSetAside to true))
+        assertEquals(expected, runBlocking { worker.doWork() })
         assertTrue(archive.exists())
     }
 

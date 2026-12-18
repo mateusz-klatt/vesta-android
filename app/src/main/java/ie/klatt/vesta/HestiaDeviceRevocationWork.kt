@@ -11,10 +11,14 @@ import androidx.work.WorkManager
 import androidx.work.WorkRequest
 import androidx.work.WorkerParameters
 import androidx.work.await
+import androidx.work.workDataOf
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
 
 private const val RevocationWork = "hestia-device-revocations"
+
+/** In the worker's result: entries that nothing can read are set aside, and keep their bearers out of use. */
+internal const val RevocationsSetAside = "set_aside"
 
 /**
  * No network constraint: WorkManager's needs validated internet, which a hestia on the local network does not.
@@ -58,8 +62,8 @@ class HestiaDeviceRevocationWorker(context: Context, params: WorkerParameters) :
         val pass = store.coordinator.drain(store, HestiaDeviceExchangeApi())
         return when {
             pass.runnable || pass.waiting -> Result.retry()
-            // Unreadable entries are set aside: not settled, but no retry can help them.
-            pass.quarantined -> Result.failure()
+            // Not settled, but no retry can help. A failure would also fail the work a sign-out appended meanwhile.
+            pass.quarantined -> Result.success(workDataOf(RevocationsSetAside to true))
             else -> Result.success()
         }
     }

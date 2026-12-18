@@ -982,9 +982,53 @@ class HestiaDeviceRevocationTest {
         assertEquals(1, movedCalls())
     }
 
-    private suspend fun revokeAt(port: Int): HestiaResponse = HttpsHestiaTransport().execute(
+    @Test
+    fun aCallThatTimesOutIsUnsentOnlyWhenItNeverReachedTheRequest() {
+        ServerSocket(0).use { handshake ->
+            ServerSocket(0).use { silent ->
+                thread(isDaemon = true) {
+                    try {
+                        val output = handshake.accept().getOutputStream()
+                        // A TLS record that never ends: no single read times out, only the call as a whole.
+                        output.write(byteArrayOf(0x16, 3, 3, 0x40, 0))
+                        while (true) {
+                            output.write(0)
+                            output.flush()
+                            Thread.sleep(200)
+                        }
+                    } catch (_: IOException) {
+                        // The phone gave up.
+                    }
+                }
+                // Connected by the backlog and never answered.
+                val (unsent, sent) = runBlocking(Dispatchers.IO) {
+                    val unsent = async { runCatching { revokeAt(handshake.localPort, scheme = "https") }.exceptionOrNull() }
+                    val sent = async { runCatching { revokeAt(silent.localPort) }.exceptionOrNull() }
+                    unsent.await() to sent.await()
+                }
+                assertTrue("$unsent", unsent is HestiaUnsentRequestFailure)
+                assertEquals(HestiaFailureKind.Network, (sent as HestiaFailure).kind)
+            }
+        }
+    }
+
+    @Test
+    fun schedulingNeverWaitsForStorage() {
+        val phone = Phone()
+        val coordinator = phone.store.coordinator
+        synchronized(coordinator.lock) {
+            val caller = thread(isDaemon = true) {
+                coordinator.wake(phone.store) {}
+                coordinator.scheduled()
+            }
+            caller.join(5_000)
+            assertFalse(caller.isAlive)
+        }
+    }
+
+    private suspend fun revokeAt(port: Int, scheme: String = "http"): HestiaResponse = HttpsHestiaTransport().execute(
         HestiaRequest(
-            checkNotNull(HestiaOrigin.parse("http://127.0.0.1:$port", allowLoopbackHttp = true)), "POST",
+            checkNotNull(HestiaOrigin.parse("$scheme://127.0.0.1:$port", allowLoopbackHttp = true)), "POST",
             HestiaDeviceSelfRevokePath, "synthetic-loopback-token", "{}", automaticDeviceRevoke = true,
         ),
     )
