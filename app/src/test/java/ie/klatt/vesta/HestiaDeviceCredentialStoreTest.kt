@@ -33,8 +33,10 @@ class HestiaDeviceCredentialStoreTest {
     private val expiry = "2030-04-04T09:30:45.123Z"
     private val tokenId = "fixture-slot:ledger/α-v2"
     private val keys = FixtureKeys()
-    private val file get() = File(folder.root, "hestia-device-credential.v1")
-    private val staging get() = File(folder.root, "hestia-device-credential.v1.tmp")
+    private val disk = FaultyDisk()
+    /** The installed record, and the single one of earlier versions. */
+    private val file get() = installedRecord(folder.root)
+    private val olderFile get() = File(folder.root, "hestia-device-credential.v1")
 
     @Test
     fun exchangeAcceptsOpaqueDeviceCredentialsAndRejectsSessionBearerOrActorMismatch() {
@@ -123,19 +125,22 @@ class HestiaDeviceCredentialStoreTest {
         assertTrue(store.save(original))
         val second = file.readBytes()
         assertFalse(first.copyOfRange(1, 13).contentEquals(second.copyOfRange(1, 13)))
+        val installed = checkNotNull(file.parentFile)
+        val staging = File(installed, file.name + ".tmp")
         staging.writeBytes(first)
-        assertEquals(original.token, (store.read(origin, actor) as HestiaDeviceCredentialRead.Found).credential.token)
+        File(installed, "active-ref.tmp").writeText("synthetic interrupted reference")
+        assertEquals(original.token, found(restarted().read(origin, actor)).token)
 
         val replacement = credential(3)
         assertTrue(store.save(replacement))
-        assertEquals(replacement.token, (store.read(origin, actor) as HestiaDeviceCredentialRead.Found).credential.token)
+        assertEquals(replacement.token, found(store.read(origin, actor)).token)
         assertFalse(staging.exists())
-        staging.writeBytes(first)
-        assertTrue(store.clear())
-        assertFalse(file.exists())
-        assertFalse(staging.exists())
-        assertTrue(store.clear())
+        // Only the current install is left, whatever an interrupted one staged.
+        File(installed, file.name + ".tmp").writeBytes(first)
+        assertEquals(HestiaDeviceCredentialRemoval.Cleared, store.clearIfCurrent(replacement))
+        assertEquals(HestiaDeviceCredentialRemoval.Missing, store.clearIfCurrent(replacement))
         assertEquals(HestiaDeviceCredentialRead.Missing, store.read(origin, actor))
+        assertEquals(listOf("migration-complete"), installed.list().orEmpty().toList())
     }
 
     @Test
@@ -169,18 +174,26 @@ class HestiaDeviceCredentialStoreTest {
     }
 
     @Test
-    fun aStagingFailureLeavesThePreviousRecordAndClearStillRemovesTheActiveFile() = runTest {
+    fun aFailedWriteLeavesThePreviousInstallAndAnInterruptedClearIsFinishedLater() = runTest {
         val store = store()
-        assertTrue(store.save(credential()))
-        val original = file.readBytes()
-        assertTrue(staging.mkdir())
-        File(staging, "fixture").writeText("forced storage failure")
+        val original = credential()
+        assertTrue(store.save(original))
+        for (target in listOf("record-", "active-ref")) {
+            disk.refuse(DiskStep.Write) { it.name.startsWith(target) }
+            assertFalse(store.save(credential(3)))
+            assertEquals(original.token, found(store.readInstalled()).token)
+            disk.heal()
+            assertEquals(original.token, found(restarted().readInstalled()).token)
+        }
 
-        assertFalse(store.save(credential(3)))
-        assertArrayEquals(original, file.readBytes())
-        assertFalse(store.clear())
-        assertFalse(file.exists())
-        assertEquals(HestiaDeviceCredentialRead.Missing, store.read(origin, actor))
+        // The reference goes first, so what is left of the install is never read again.
+        val record = file
+        disk.refuse(DiskStep.Remove) { it == record }
+        assertEquals(HestiaDeviceCredentialRemoval.Unavailable, store.clearIfCurrent(original))
+        assertTrue(record.exists())
+        disk.heal()
+        assertEquals(HestiaDeviceCredentialRead.Missing, restarted().readInstalled())
+        assertFalse(record.exists())
     }
 
     @Test
@@ -194,7 +207,7 @@ class HestiaDeviceCredentialStoreTest {
         val restored = (store().read(origin, actor) as HestiaDeviceCredentialRead.Found).credential
         assertTrue(restored.token == first.token || restored.token == second.token)
         assertEquals(1, keys.creations)
-        assertFalse(staging.exists())
+        assertEquals(1, checkNotNull(file.parentFile).list().orEmpty().count { it.startsWith("record-") })
     }
 
     @Test
@@ -457,10 +470,20 @@ class HestiaDeviceCredentialStoreTest {
         assertTrue(file.exists())
         keys.unavailable = false
 
-        file.writeBytes(file.readBytes().copyOf(10))
+        val record = file
+        record.writeBytes(record.readBytes().copyOf(10))
         assertTrue(store.discardCorrupt())
-        assertFalse(file.exists())
+        assertFalse(record.exists())
         assertEquals(HestiaDeviceCredentialRead.Missing, store.readInstalled())
+    }
+
+    @Test
+    fun aCorruptRecordOfAnEarlierVersionIsNeverDeletedWithoutAnInstallToCompare() = runTest {
+        olderFile.writeBytes(ByteArray(10))
+        assertEquals(HestiaDeviceCredentialRead.Corrupt, store().readInstalled())
+        assertFalse(store().discardCorrupt())
+        assertTrue(olderFile.exists())
+        assertEquals(HestiaDeviceCredentialAvailability.Unavailable, store().availability())
     }
 
     @Test
@@ -470,11 +493,12 @@ class HestiaDeviceCredentialStoreTest {
         keys.lockedWith = KeyStoreException("Synthetic locked device")
         assertEquals(HestiaDeviceCredentialRead.Unavailable, store().readInstalled())
         assertFalse(store().discardCorrupt())
-        assertEquals(1.toByte(), file.readBytes()[0])
+        assertEquals(1.toByte(), olderFile.readBytes()[0])
 
         keys.lockedWith = null
         assertEquals(original.token, found(store().readInstalled()).token)
         assertEquals(2.toByte(), file.readBytes()[0])
+        assertFalse(olderFile.exists())
 
         keys.lockedWith = KeyStoreException("Synthetic locked device")
         val restored = found(store().read(origin, actor))
@@ -486,21 +510,21 @@ class HestiaDeviceCredentialStoreTest {
     }
 
     @Test
-    fun olderRecordStaysUsableWhenItCannotBeMoved() = runTest {
+    fun olderRecordIsKeptAsItIsUntilItCanBeMovedCompletely() = runTest {
         val original = credential()
         writeOlderRecord(original)
-        val older = file.readBytes()
+        val older = olderFile.readBytes()
         for (failure in listOf(KeyStoreException("Synthetic failure"), ProviderException("Synthetic failure"))) {
             keys.creationFailure = failure
-            assertEquals(original.token, found(store().readInstalled()).token)
-            assertArrayEquals(older, file.readBytes())
+            assertEquals(HestiaDeviceCredentialRead.Unavailable, store().readInstalled())
+            assertArrayEquals(older, olderFile.readBytes())
         }
-
         keys.creationFailure = null
-        assertTrue(staging.mkdir())
-        assertEquals(original.token, found(store().readInstalled()).token)
-        assertArrayEquals(older, file.readBytes())
+        disk.refuse(DiskStep.Write) { it.name.startsWith("record-") }
+        assertEquals(HestiaDeviceCredentialRead.Unavailable, store().readInstalled())
+        assertArrayEquals(older, olderFile.readBytes())
 
+        disk.heal()
         assertEquals(original.token, found(store().readInstalled()).token)
         assertEquals(2.toByte(), file.readBytes()[0])
     }
@@ -508,14 +532,14 @@ class HestiaDeviceCredentialStoreTest {
     @Test
     fun olderRecordWithoutItsKeyIsUnavailableRatherThanDiscarded() = runTest {
         writeOlderRecord(credential())
-        val older = file.readBytes()
+        val older = olderFile.readBytes()
         val store = HestiaDeviceCredentialStore(folder.root, object : HestiaDeviceCredentialKeys {
             override fun current(): SecretKey? = keys.current()
             override fun getOrCreate(): SecretKey = keys.getOrCreate()
         })
         assertEquals(HestiaDeviceCredentialRead.Unavailable, store.readInstalled())
         assertFalse(store.discardCorrupt())
-        assertArrayEquals(older, file.readBytes())
+        assertArrayEquals(older, olderFile.readBytes())
     }
 
     @Test
@@ -560,12 +584,13 @@ class HestiaDeviceCredentialStoreTest {
         val slot = File(folder.root, "hestia-device-expired-slots.v1").listFiles().orEmpty().single()
         writeOlderRecord(expired.asExpired(), slot)
         val retired = credential(4)
-        assertTrue(store().journalRetirement(retired))
+        assertTrue(store().leaseRetirement(retired))
+        store().releaseRetirement(retired)
         val entry = File(folder.root, "hestia-device-revocations.v1").listFiles().orEmpty().single()
         writeOlderRecord(retired, entry)
 
         assertEquals(expired.token, store().readExpiredSlots().single().token)
-        store().settleRetirements()
+        store().reconcileRevocations()
         keys.lockedWith = KeyStoreException("Synthetic locked device")
         assertTrue(store().readExpiredSlots().single().expired)
         assertEquals(listOf(retired.token), store().readRevocations().credentials.map { it.token })
@@ -574,7 +599,7 @@ class HestiaDeviceCredentialStoreTest {
     /** Bytes made outside this app, so that a change to how records are written cannot hide one in how old ones are read. */
     @Test
     fun aRecordFromAnEarlierVersionIsRead() = runTest {
-        file.writeBytes(Base64.getDecoder().decode(OLDER_RECORD))
+        olderFile.writeBytes(Base64.getDecoder().decode(OLDER_RECORD))
         val restored = found(store().read(origin, actor))
         assertEquals("future-token/older.v1=", restored.token)
         assertEquals(tokenId, restored.tokenId)
@@ -585,17 +610,23 @@ class HestiaDeviceCredentialStoreTest {
     private fun found(read: HestiaDeviceCredentialRead) = (read as HestiaDeviceCredentialRead.Found).credential
 
     /** Version 1 differs from the current format in its first byte and in its key. */
-    private suspend fun writeOlderRecord(credential: HestiaDeviceCredential, destination: File = file) {
+    private suspend fun writeOlderRecord(credential: HestiaDeviceCredential, destination: File = olderFile) {
         val older = object : HestiaDeviceCredentialKeys {
             override fun current(): SecretKey = keys.older
             override fun getOrCreate(): SecretKey = keys.older
         }
         val directory = folder.newFolder()
         assertTrue(HestiaDeviceCredentialStore(directory, older).save(credential))
-        destination.writeBytes(File(directory, file.name).readBytes().also { it[0] = 1 })
+        destination.writeBytes(installedRecord(directory).readBytes().also { it[0] = 1 })
     }
 
-    private fun store(directory: File = folder.root) = HestiaDeviceCredentialStore(directory, keys)
+    private val process = HestiaDeviceRevocationCoordinator()
+
+    /** Another instance in the same process. */
+    private fun store() = HestiaDeviceCredentialStore(folder.root, keys, disk, process)
+
+    /** The next process. */
+    private fun restarted() = HestiaDeviceCredentialStore(folder.root, keys, disk, HestiaDeviceRevocationCoordinator())
 
     private fun credential(tokenByte: Byte = 2): HestiaDeviceCredential =
         checkNotNull(HestiaDeviceCredential.fromExchange(session, reply(tokenByte = tokenByte)))

@@ -254,7 +254,7 @@ class HestiaDevicePairingControllerTest {
             var unpaired = 0
             var signedOut = 0
             fixture.controller.onUnpaired = { unpaired++ }
-            fixture.controller.onSignedOut = { signedOut++ }
+            fixture.controller.onSignedOut = { signedOut++; true }
             fixture.controller.unpair()
             fixture.await { it.canPair }
             assertEquals(1 to 0, unpaired to signedOut)
@@ -372,24 +372,31 @@ class HestiaDevicePairingControllerTest {
     fun aReplacedTokenIsJournalledUntilItIsQueuedForRevocation() = runTest {
         val fixture = Fixture(backgroundScope)
         val old = credential(Session)
-        val fresh = credential(Session, token = "device-synthetic-fresh")
+        val fresh = credential(Session, token = "device-synthetic-fresh", slot = "fixture-fresh-slot")
         // Died after the swap: the journal queues the old token.
         assertTrue(fixture.store.save(old))
-        assertTrue(fixture.store.journalRetirement(old))
+        assertTrue(fixture.store.leaseRetirement(old))
         assertTrue(fixture.store.save(fresh))
         assertTrue(fixture.store.readRevocations().credentials.isEmpty())
-        fixture.store.settleRetirements()
-        assertEquals(listOf(OneDevice), fixture.store.readRevocations().credentials.map { it.token })
+        val next = fixture.restartStore()
+        assertEquals(listOf(OneDevice), next.readRevocations().credentials.map { it.token })
         assertTrue(fixture.journalFiles().isEmpty())
-        assertTrue(fixture.store.dropRevocation(old))
+        assertTrue(fixture.drainRevocations(next))
 
         // Died before it: the old token is still in use and stays.
-        assertTrue(fixture.store.save(old))
-        assertTrue(fixture.store.journalRetirement(old))
-        fixture.store.settleRetirements()
-        assertTrue(fixture.store.readRevocations().credentials.isEmpty())
+        assertTrue(next.save(old))
+        assertTrue(next.leaseRetirement(old))
+        assertTrue(fixture.restartStore().readRevocations().credentials.isEmpty())
         assertTrue(fixture.journalFiles().isEmpty())
         assertEquals(OneDevice, fixture.saved().token)
+
+        // Hestia put the new token in the old one's slot, which retired that one.
+        val rotated = credential(Session, token = "device-synthetic-rotated")
+        val last = fixture.restartStore()
+        assertTrue(last.leaseRetirement(old))
+        assertTrue(last.save(rotated))
+        assertTrue(fixture.restartStore().readRevocations().credentials.isEmpty())
+        assertTrue(fixture.journalFiles().isEmpty())
     }
 
     @Test
@@ -534,12 +541,12 @@ class HestiaDevicePairingControllerTest {
         assertTrue(fixture.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
         fixture.controller.bind(Session)
         fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired }
-        fixture.credentialFile().writeBytes(ByteArray(10))
+        val record = fixture.credentialFile().apply { writeBytes(ByteArray(10)) }
 
         fixture.controller.beginSignOut()
         fixture.controller.bind(null)
         assertTrue(fixture.controller.queueSignOutRevocation())
-        assertFalse(fixture.credentialFile().exists())
+        assertFalse(record.exists())
         assertEquals(listOf(OneDevice), fixture.store.readRevocations().credentials.map { it.token })
         assertEquals(1, fixture.scheduledRevocations)
         assertTrue(fixture.drainRevocations())
@@ -582,11 +589,11 @@ class HestiaDevicePairingControllerTest {
     fun anExhaustedQueueSurvivesSettledDrainsAndStartupWithoutScheduling() = runTest {
         val fixture = Fixture(backgroundScope, revoke = { HestiaResponse(404) })
         assertTrue(fixture.store.queueRevocation(credential(Session)))
-        repeat(8) { fixture.drainRevocations(fixture.reopenStore()) }
+        repeat(8) { fixture.drainRevocations(fixture.restartStore()) }
         assertEquals(8, fixture.posts.size)
         var scheduled = 0
-        resumeHestiaDeviceRevocations(fixture.reopenStore()) { scheduled++ }
-        fixture.drainRevocations(fixture.reopenStore())
+        resumeHestiaDeviceRevocations(fixture.restartStore()) { scheduled++ }
+        fixture.drainRevocations(fixture.restartStore())
         assertEquals(0, scheduled)
         assertEquals(8, fixture.posts.size)
     }
@@ -595,7 +602,7 @@ class HestiaDevicePairingControllerTest {
     fun aLostReplyConsumesTheDurableBudgetAcrossReopenedStores() = runTest {
         val fixture = Fixture(backgroundScope, revoke = { throw HestiaFailure(HestiaFailureKind.InvalidResponse) })
         assertTrue(fixture.store.queueRevocation(credential(Session)))
-        repeat(12) { fixture.drainRevocations(fixture.reopenStore()) }
+        repeat(12) { fixture.drainRevocations(fixture.restartStore()) }
         assertEquals(8, fixture.posts.size)
     }
 
@@ -670,7 +677,8 @@ class HestiaDevicePairingControllerTest {
         val retired = credential(Session, token = "synthetic-retired-journal")
         assertTrue(fixture.store.save(held))
         assertTrue(fixture.store.leaseRetirement(held))
-        assertTrue(fixture.store.journalRetirement(retired))
+        assertTrue(fixture.store.leaseRetirement(retired))
+        fixture.store.releaseRetirement(retired)
         assertFalse(fixture.drainRevocations(fixture.reopenStore()))
         assertEquals(listOf(retired.token), fixture.posts.map { it.bearerToken })
         assertEquals(1, fixture.journalFiles().size)
@@ -687,7 +695,8 @@ class HestiaDevicePairingControllerTest {
         val bearer = credential(Session)
         assertTrue(fixture.store.queueRevocation(bearer))
         fixture.pendingFiles().single().writeBytes(byteArrayOf(2, 0))
-        assertTrue(fixture.store.journalRetirement(bearer))
+        assertTrue(fixture.store.leaseRetirement(bearer))
+        fixture.store.releaseRetirement(bearer)
 
         assertFalse(fixture.drainRevocations())
         assertTrue(fixture.posts.isEmpty())
@@ -704,7 +713,7 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
-    fun aRefusedRevokeIsNotSentAgainForAnotherOnesRetriesUntilTheNextForegroundOrStart() = runTest {
+    fun aRefusedRevokeIsNotSentAgainForAnotherOnesRetriesUntilTheNextForeground() = runTest {
         val busy = "device-busy"
         var busyReply = HestiaResponse(503)
         val fixture = Fixture(backgroundScope, revoke = { if (it.bearerToken == busy) busyReply else HestiaResponse(404) })
@@ -713,7 +722,7 @@ class HestiaDevicePairingControllerTest {
         fun sent(token: String) = fixture.posts.count { it.bearerToken == token }
 
         // Each retry may be a new process.
-        repeat(12) { assertFalse(fixture.drainRevocations(fixture.reopenStore())) }
+        repeat(12) { assertFalse(fixture.drainRevocations(fixture.restartStore())) }
         assertEquals(8, sent(OneDevice))
         assertEquals(12, sent(busy))
 
@@ -726,13 +735,13 @@ class HestiaDevicePairingControllerTest {
         repeat(12) { assertFalse(fixture.drainRevocations()) }
         assertEquals(16, sent(OneDevice))
 
-        // The other one goes through, which ends this worker; a later start's worker may try again.
+        // The other one goes through, which ends this worker. A later process starts with the budget as it was left.
         busyReply = Revoked
         assertTrue(fixture.drainRevocations())
         assertEquals(16, sent(OneDevice))
         assertEquals(listOf(OneDevice), fixture.store.readRevocations().credentials.map { it.token })
-        assertFalse(fixture.drainRevocations())
-        assertEquals(17, sent(OneDevice))
+        assertTrue(fixture.drainRevocations(fixture.restartStore()))
+        assertEquals(16, sent(OneDevice))
     }
 
     @Test
@@ -766,7 +775,8 @@ class HestiaDevicePairingControllerTest {
         fixture.await { it.canPair }
         assertTrue(fixture.drainRevocations())
         assertEquals(OtherOrigin, fixture.posts.single().origin)
-        assertTrue(fixture.saved(OtherOrigin).expired)
+        assertEquals(HestiaDeviceCredentialRead.Missing, fixture.store.readInstalled())
+        assertEquals(OtherOrigin, fixture.store.readExpiredSlots().single().origin)
     }
 
     @Test
@@ -971,7 +981,7 @@ class HestiaDevicePairingControllerTest {
         val fixture = Fixture(backgroundScope, revoke = { request -> revoked.complete(request.bearerToken); Revoked })
         assertTrue(fixture.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
         var signedOut = 0
-        fixture.controller.onSignedOut = { signedOut++ }
+        fixture.controller.onSignedOut = { signedOut++; true }
         fixture.controller.beginSignOut()
         assertTrue(fixture.controller.queueSignOutRevocation())
         assertTrue(fixture.drainRevocations())
@@ -1429,16 +1439,19 @@ class HestiaDevicePairingControllerTest {
             revoke = { HestiaResponse(503) },
         )
         fixture.intent = true
-        fixture.failSchedule = true
         assertTrue(fixture.store.save(credential(Session)))
         fixture.bindReady()
+        fixture.disk.refuse(DiskStep.Write) { it.extension == "revoke" }
         assertEquals(AlarmEnrollOutcome.Installed, fixture.controller.enrollPresence(AlarmEnrollmentGate { _, _ -> true }))
         assertEquals(1, fixture.journalFiles().size)
+        assertTrue(fixture.posts.none { it.path == RevokePath })
         // The next start queues it from there.
-        fixture.failSchedule = false
-        resumeHestiaDeviceRevocations(fixture.reopenStore()) {}
+        fixture.disk.heal()
+        val next = fixture.restartStore()
+        resumeHestiaDeviceRevocations(next) {}
         assertTrue(fixture.journalFiles().isEmpty())
-        assertTrue(OneDevice in fixture.reopenStore().readRevocations().credentials.map { it.token })
+        assertEquals(listOf(OneDevice), next.readRevocations().credentials.map { it.token })
+        assertEquals("device-synthetic-fresh", fixture.saved().token)
     }
 
     @Test
@@ -1480,13 +1493,13 @@ class HestiaDevicePairingControllerTest {
             revoke = { HestiaResponse(503) },
         )
         fixture.intent = true
-        fixture.failSchedule = true
         assertTrue(fixture.store.save(credential(Session)))
         fixture.bindReady()
+        fixture.disk.refuse(DiskStep.Write) { it.extension == "revoke" }
         assertEquals(AlarmEnrollOutcome.Unknown, fixture.controller.enrollPresence(AlarmEnrollmentGate { _, _ -> true }))
         assertEquals(OneDevice, fixture.saved().token)
         // Once the revoke can go on disk, the same refusal settles.
-        fixture.failSchedule = false
+        fixture.disk.heal()
         assertEquals(AlarmEnrollOutcome.Refused, fixture.controller.enrollPresence(AlarmEnrollmentGate { _, _ -> true }))
         assertTrue(fixture.reopenStore().readRevocations().credentials.isNotEmpty())
     }
@@ -1807,7 +1820,7 @@ class HestiaDevicePairingControllerTest {
     fun failedCompensationKeepsAnUnverifiedMarker() = runTest {
         lateinit var fixture: Fixture
         fixture = Fixture(backgroundScope, exchange = {
-            fixture.keys.locked = true
+            fixture.disk.refuse(DiskStep.Write) { it.name.startsWith("record-") }
             exchangeReply()
         }, revoke = { HestiaResponse(503) })
         fixture.bindReady()
@@ -1860,7 +1873,7 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
-    fun aSavedStaleCredentialCanBeExplicitlyUnpairedAfterFailedCompensationAndRestart() = runTest {
+    fun aCredentialSavedAfterItsLoginEndedIsNeverUsedAndIsRevokedByTheNextProcess() = runTest {
         val saving = CompletableDeferred<Unit>()
         val releaseSave = CountDownLatch(1)
         val job = Job(backgroundScope.coroutineContext[Job])
@@ -1886,26 +1899,20 @@ class HestiaDevicePairingControllerTest {
         fixture.revoked.await()
         job.children.toList().joinAll()
 
-        assertEquals(OneDevice, fixture.saved().token)
+        assertEquals(HestiaDeviceCredentialRead.Missing, fixture.store.read(Origin, Actor))
         val marker = fixture.attempts.read(Origin, Actor) as HestiaPairingAttemptRead.Pending
         assertFalse(marker.inFlight)
         assertNull(marker.attempt.verifiedSlot)
-
-        fixture.permitsReceipts = false
-        failRevoke = false
-        val recreated = fixture.newController(backgroundScope)
-        recreated.bind(HestiaSession(Origin, Actor, "installer-restarted"))
-        val paired = recreated.state.first { it.ui?.status == HestiaDevicePairingStatus.Paired }
-        assertEquals(HestiaDevicePairingProblem.ExchangeUncertain, paired.problem)
-        assertFalse(paired.canPair)
         assertEquals(listOf(ExchangePath, RevokePath), fixture.posts.map { it.path })
 
-        recreated.unpair()
-        recreated.state.first { it.ui == null }
-        assertEquals(HestiaDeviceCredentialRead.Missing, fixture.store.read(Origin, Actor))
-        assertEquals(marker, fixture.attempts.read(Origin, Actor))
+        failRevoke = false
+        assertTrue(fixture.drainRevocations(fixture.restartStore()))
         assertEquals(listOf(ExchangePath, RevokePath, RevokePath), fixture.posts.map { it.path })
         assertTrue(fixture.posts.drop(1).all { it.origin == Origin && it.bearerToken == OneDevice })
+        val recreated = fixture.newController(backgroundScope)
+        recreated.bind(HestiaSession(Origin, Actor, "installer-restarted"))
+        assertNull(recreated.state.first { it.canPair }.problem)
+        assertEquals(HestiaPairingAttemptRead.Missing, fixture.attempts.read(Origin, Actor))
     }
 
     @Test
@@ -1949,7 +1956,7 @@ class HestiaDevicePairingControllerTest {
     fun compensatesAnUnpersistableMintUsingOnlyItsVerifiedDeviceBearer() = runTest {
         lateinit var fixture: Fixture
         fixture = Fixture(backgroundScope, exchange = {
-            fixture.keys.locked = true
+            fixture.disk.refuse(DiskStep.Write) { it.name.startsWith("record-") }
             exchangeReply()
         })
         fixture.bindReady()
@@ -1959,6 +1966,27 @@ class HestiaDevicePairingControllerTest {
         assertEquals(Origin, fixture.posts.last().origin)
         assertEquals(OneDevice, fixture.posts.last().bearerToken)
         assertEquals(HestiaDeviceCredentialRead.Missing, fixture.store.read(Origin, Actor))
+    }
+
+    @Test
+    fun aMintWhoseRevokeCannotBeStoredIsNotSentUntilItCanBe() = runTest {
+        lateinit var fixture: Fixture
+        fixture = Fixture(backgroundScope, exchange = {
+            fixture.keys.locked = true
+            exchangeReply()
+        })
+        fixture.bindReady()
+        fixture.controller.pair()
+        fixture.await { it.problem == HestiaDevicePairingProblem.ExchangeUncertain }
+        assertEquals(listOf(ExchangePath), fixture.posts.map { it.path })
+        assertTrue(fixture.scheduledRevocations > 0)
+        assertNull((fixture.attempts.read(Origin, Actor) as HestiaPairingAttemptRead.Pending).attempt.verifiedSlot)
+
+        // The same process still holds the bearer, and the marker goes once hestia confirms.
+        fixture.keys.locked = false
+        assertTrue(fixture.drainRevocations())
+        assertEquals(OneDevice, fixture.posts.last().bearerToken)
+        assertEquals(HestiaPairingAttemptRead.Missing, fixture.attempts.read(Origin, Actor))
     }
 
     @Test
@@ -2174,6 +2202,171 @@ class HestiaDevicePairingControllerTest {
         assertEquals(listOf(ExchangePath, RevokePath), fixture.posts.map { it.path })
     }
 
+    @Test
+    fun aTokenNobodyInstalledCostsHestiaAtMostEightRequestsWhoeverSendsThem() = runTest {
+        for (pairing in listOf(true, false)) {
+            lateinit var fixture: Fixture
+            fixture = Fixture(
+                backgroundScope,
+                exchange = {
+                    // Occupied meanwhile: the new token is neither installed nor wanted.
+                    fixture.store.save(credential(Session, token = "device-synthetic-other"))
+                    exchangeReply(token = "device-synthetic-fresh")
+                },
+                revoke = { HestiaResponse(404) },
+            )
+            // Every sender works without WorkManager.
+            fixture.failSchedule = true
+            if (!pairing) assertTrue(fixture.store.save(credential(Session)))
+            fixture.bindReady()
+            if (pairing) {
+                fixture.controller.pair()
+                fixture.await { it.ui?.isBusy == false && fixture.posts.any { post -> post.path == RevokePath } }
+            } else {
+                assertFalse(fixture.controller.rotatePresence())
+            }
+            repeat(4) { fixture.drainRevocations() }
+            repeat(8) { fixture.drainRevocations(fixture.restartStore()) }
+            val revokes = fixture.posts.filter { it.path == RevokePath }
+            assertEquals(List(8) { "device-synthetic-fresh" }, revokes.map { it.bearerToken })
+            assertEquals("device-synthetic-other", fixture.saved().token)
+        }
+    }
+
+    @Test
+    fun aFailedEnqueueIsTriedAgainWithoutTheAppComingBack() = runTest {
+        val fixture = Fixture(backgroundScope)
+        assertTrue(fixture.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
+        fixture.failSchedule = true
+        assertFalse(fixture.controller.queueSignOutRevocation())
+        fixture.failSchedule = false
+        realTimeout { while (fixture.scheduledRevocations == 0) kotlinx.coroutines.delay(20) }
+        assertTrue(fixture.posts.isEmpty())
+    }
+
+    @Test
+    fun aTokenRetiredElsewhereIsRefusedByEveryCachedAccess() = runTest {
+        val permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission)
+        val fixture = Fixture(backgroundScope, capabilitiesReply = { presenceCapabilities(true) })
+        assertTrue(fixture.store.save(credential(Session, permissions = permissions)))
+        fixture.bindReady()
+        assertTrue(fixture.controller.hasPairedDevice())
+        assertTrue(fixture.controller.presenceCredential() != null)
+        assertTrue(fixture.controller.receiptSubmissionAccess() != null)
+
+        // Through another instance, as the worker or a sign-out would.
+        assertTrue(fixture.reopenStore().queueRevocation(fixture.saved()))
+        assertFalse(fixture.controller.hasPairedDevice())
+        assertNull(fixture.controller.presenceCredential())
+        assertNull(fixture.controller.receiptSubmissionAccess())
+        assertNull(storedPresenceCredential(fixture.store.readInstalled()))
+    }
+
+    @Test
+    fun aTokenWhoseRecordCorruptsDuringARefreshIsStillRevokedAtSignOut() = runTest {
+        val fixture = Fixture(backgroundScope)
+        assertTrue(fixture.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
+        fixture.bindReady()
+        val record = fixture.credentialFile().apply { writeBytes(ByteArray(10)) }
+        // This refresh takes the unreadable token out of use.
+        fixture.controller.refresh()
+        fixture.await { !it.isChecking && it.problem == HestiaDevicePairingProblem.Storage }
+        assertFalse(fixture.controller.hasPairedDevice())
+
+        fixture.controller.beginSignOut()
+        assertTrue(fixture.controller.queueSignOutRevocation())
+        assertEquals(listOf(OneDevice), fixture.store.readRevocations().credentials.map { it.token })
+        assertFalse(record.exists())
+    }
+
+    @Test
+    fun signOutQueuesBothTheHeldTokenAndTheOneInstalledSince() = runTest {
+        val permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission)
+        val fixture = Fixture(backgroundScope)
+        assertTrue(fixture.store.save(credential(Session, permissions = permissions)))
+        fixture.bindReady()
+        fixture.controller.bind(null)
+        assertTrue(fixture.store.save(credential(Session, token = "device-synthetic-later", permissions = permissions)))
+        assertTrue(fixture.controller.queueSignOutRevocation())
+        assertEquals(
+            setOf(OneDevice, "device-synthetic-later"),
+            fixture.restartStore().readRevocations().credentials.map { it.token }.toSet(),
+        )
+    }
+
+    @Test
+    fun anUnpairWhoseRecordCannotBeRemovedRetiresTheTokenWithoutAskingHestiaAgain() = runTest {
+        val fixture = Fixture(backgroundScope)
+        assertTrue(fixture.store.save(credential(Session)))
+        fixture.bindReady()
+        val record = fixture.credentialFile()
+        fixture.disk.refuse(DiskStep.Remove) { it.name == "active-ref" }
+        fixture.controller.unpair()
+        fixture.await { it.problem == HestiaDevicePairingProblem.Storage && it.ui?.isBusy == false }
+        assertFalse(fixture.controller.hasPairedDevice())
+        assertTrue(record.exists())
+        assertEquals(HestiaDeviceCredentialRead.Missing, fixture.store.readInstalled())
+
+        fixture.disk.heal()
+        assertTrue(fixture.drainRevocations(fixture.restartStore()))
+        assertFalse(record.exists())
+        assertEquals(listOf(RevokePath), fixture.posts.map { it.path })
+    }
+
+    @Test
+    fun aReplacementWhoseInstallIsUnconfirmedIsFoundAgainInsteadOfBeingRevoked() = runTest {
+        val fixture = Fixture(
+            backgroundScope,
+            capabilitiesReply = { presenceCapabilities(true) },
+            exchange = { freshReply(listOf(ReceiptAdd, HestiaPresenceReportPermission)) },
+        )
+        fixture.intent = true
+        assertTrue(fixture.store.save(credential(Session)))
+        fixture.bindReady()
+        fixture.disk.once(DiskFault.Unconfirmed, DiskStep.Write) { it.name == "active-ref" }
+        assertEquals(AlarmEnrollOutcome.Installed, fixture.controller.enrollPresence(AlarmEnrollmentGate { _, _ -> true }))
+        assertEquals("device-synthetic-fresh", fixture.saved().token)
+        assertTrue(fixture.drainRevocations())
+        assertEquals(listOf(OneDevice), fixture.posts.filter { it.path == RevokePath }.map { it.bearerToken })
+    }
+
+    @Test
+    fun onlyADecodedGrantListWithoutAlarmViewCountsAsALostAlarm() = runTest {
+        var grants = """["$HestiaAlarmViewPermission","$HestiaAlarmManagePermission"]"""
+        var featuresStatus = 200
+        var capabilitiesStatus = 200
+        val fixture = Fixture(
+            backgroundScope,
+            features = { if (featuresStatus == 200) Modern else HestiaResponse(featuresStatus) },
+            capabilitiesReply = {
+                HestiaResponse(capabilitiesStatus, """{"user":"$Actor","installation_permissions":$grants,
+                  "own_budget":{"permissions":["$ReceiptAdd"],"can_use_receipts":true,"can_view":false},"delegated_receipts":null}""")
+            },
+        )
+        fixture.bindReady()
+        assertTrue(fixture.current.canViewAlarm)
+        suspend fun recheck(): HestiaDevicePairingState {
+            fixture.controller.refresh()
+            return fixture.await { !it.isChecking }
+        }
+        for (status in listOf(401, 403, 500, 503)) {
+            featuresStatus = status
+            assertFalse("$status", recheck().alarmViewLost)
+            featuresStatus = 200
+            capabilitiesStatus = status
+            assertFalse("$status", recheck().alarmViewLost)
+            capabilitiesStatus = 200
+        }
+        for (unclear in listOf("\"nope\"", "[1]", "null", """["$HestiaAlarmViewPermission"]""")) {
+            grants = unclear
+            assertFalse(unclear, recheck().alarmViewLost)
+        }
+        grants = """["$HestiaAlarmManagePermission"]"""
+        val lost = recheck()
+        assertTrue(lost.alarmViewLost)
+        assertTrue(lost.alarmKnown)
+    }
+
     private inner class Fixture(
         scope: CoroutineScope,
         var permitsReceipts: Boolean = true,
@@ -2187,7 +2380,8 @@ class HestiaDevicePairingControllerTest {
     ) {
         val keys = Keys()
         private val storage = folder.newFolder()
-        val store = HestiaDeviceCredentialStore(storage, keys)
+        val disk = FaultyDisk()
+        val store = HestiaDeviceCredentialStore(storage, keys, disk)
         val attempts = FileHestiaDevicePairingAttemptStore(storage)
         val requests = mutableListOf<HestiaRequest>()
         val revoked = CompletableDeferred<Unit>()
@@ -2206,7 +2400,11 @@ class HestiaDevicePairingControllerTest {
         var scheduledRevocations = 0
         var failSchedule = false
 
-        fun reopenStore() = HestiaDeviceCredentialStore(storage, keys)
+        /** Another instance in the same process, as the worker has. */
+        fun reopenStore() = HestiaDeviceCredentialStore(storage, keys, disk)
+
+        /** The store of the next process, which finds only what is on disk. */
+        fun restartStore() = HestiaDeviceCredentialStore(storage, keys, disk, HestiaDeviceRevocationCoordinator())
 
         fun pendingFiles() = storage.walkTopDown().filter { it.extension == "revoke" }
 
@@ -2214,10 +2412,10 @@ class HestiaDevicePairingControllerTest {
 
         fun journalFiles() = storage.walkTopDown().filter { it.extension == "retire" }.toList()
 
-        fun credentialFile() = java.io.File(storage, "hestia-device-credential.v1")
+        fun credentialFile() = installedRecord(storage)
 
         suspend fun drainRevocations(vault: HestiaDeviceCredentialStore = store): Boolean =
-            drainHestiaDeviceRevocations(vault, api)
+            vault.coordinator.drain(vault, api).settled
 
         val controller = newController(scope)
         val current: HestiaDevicePairingState get() = controller.state.value
@@ -2306,8 +2504,10 @@ class HestiaDevicePairingControllerTest {
             session: HestiaSession,
             token: String = OneDevice,
             permissions: List<String> = listOf(ReceiptAdd),
+            slot: String = "fixture-slot",
         ): HestiaDeviceCredential {
-            val reply = Json.parseToJsonElement(exchangeReply(token, permissions).body) as JsonObject
+            val body = exchangeReply(token, permissions).body.replace("fixture-slot", slot)
+            val reply = Json.parseToJsonElement(body) as JsonObject
             return requireNotNull(HestiaDeviceCredential.fromExchange(session, reply))
         }
 

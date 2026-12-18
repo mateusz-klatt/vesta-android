@@ -120,12 +120,12 @@ class AlarmPlatformTest {
 
     @Test
     fun aClearStillOwedOutlivesTheGateThatRecordedIt() {
-        assertTrue(SharedAlarmClearGate(app).record(true))
-        assertTrue(SharedAlarmClearGate(app).pending)
-        assertTrue(SharedAlarmClearGate(app).record(false))
-        assertFalse(SharedAlarmClearGate(app).pending)
-        assertTrue(SharedAlarmClearGate(app).recordLostFence("synthetic-fence"))
-        assertEquals("synthetic-fence", SharedAlarmClearGate(app).lostFence)
+        assertTrue(PersistentAlarmClearGate(app).record(true))
+        assertTrue(PersistentAlarmClearGate(app).pending)
+        assertTrue(PersistentAlarmClearGate(app).record(false))
+        assertFalse(PersistentAlarmClearGate(app).pending)
+        assertTrue(PersistentAlarmClearGate(app).recordLostFence("synthetic-fence"))
+        assertEquals("synthetic-fence", PersistentAlarmClearGate(app).lostFence)
     }
 
     @Test
@@ -135,7 +135,7 @@ class AlarmPlatformTest {
             writeText("""<map><boolean name="clear_pending" value="false"/><string name="lost_fence">primary</string></map>""")
         }
         val backup = java.io.File(directory, "alarm_presence.xml.bak").apply { mkdir() }
-        val gate = SharedAlarmClearGate(app)
+        val gate = PersistentAlarmClearGate(app)
         assertTrue(gate.pending)
         assertFalse(gate.recordLostFence("blocked"))
         assertTrue(primary.isFile)
@@ -143,19 +143,19 @@ class AlarmPlatformTest {
 
         assertTrue(backup.delete())
         backup.writeText("""<map><boolean name="clear_pending" value="true"/><string name="lost_fence">backup</string><string name="unrecognized_token">synthetic-token</string></map>""")
-        assertTrue(SharedAlarmClearGate(app).pending)
-        assertEquals("backup", SharedAlarmClearGate(app).lostFence)
-        assertEquals("synthetic-token", SharedAlarmClearGate(app).unrecognizedToken)
+        assertTrue(PersistentAlarmClearGate(app).pending)
+        assertEquals("backup", PersistentAlarmClearGate(app).lostFence)
+        assertEquals("synthetic-token", PersistentAlarmClearGate(app).unrecognizedToken)
         assertFalse(primary.exists())
         assertFalse(backup.exists())
     }
 
     @Test
     fun aRefusedTokenStaysRecordedForTheNextProcessUntilItIsCleared() {
-        SharedAlarmClearGate(app).unrecognizedToken = "synthetic-marker"
-        assertEquals("synthetic-marker", SharedAlarmClearGate(app).unrecognizedToken)
-        SharedAlarmClearGate(app).unrecognizedToken = null
-        assertEquals(null, SharedAlarmClearGate(app).unrecognizedToken)
+        PersistentAlarmClearGate(app).unrecognizedToken = "synthetic-marker"
+        assertEquals("synthetic-marker", PersistentAlarmClearGate(app).unrecognizedToken)
+        PersistentAlarmClearGate(app).unrecognizedToken = null
+        assertEquals(null, PersistentAlarmClearGate(app).unrecognizedToken)
     }
 
     @Test

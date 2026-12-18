@@ -88,7 +88,7 @@ class HestiaSignOutDeviceCredentialTest {
     @Test
     fun aCorruptDeviceRecordIsDiscardedAndSignOutCompletesAtOnce() = runTest {
         assertTrue(devices.save(presenceCredential()))
-        val record = File(deviceDirectory, "hestia-device-credential.v1")
+        val record = installedRecord(deviceDirectory)
         record.writeBytes(record.readBytes().copyOf(10))
         val model = homeModel()
 
@@ -108,7 +108,7 @@ class HestiaSignOutDeviceCredentialTest {
         model.openDevicePairing()
         val pairing = checkNotNull(model.devicePairing)
         pairing.state.first { it.ui?.status == HestiaDevicePairingStatus.Paired && !it.isChecking }
-        val record = File(deviceDirectory, "hestia-device-credential.v1")
+        val record = installedRecord(deviceDirectory)
         record.writeBytes(ByteArray(10))
 
         model.signOut()

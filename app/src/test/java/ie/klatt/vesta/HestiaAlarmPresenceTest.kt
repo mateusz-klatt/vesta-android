@@ -2117,6 +2117,251 @@ class HestiaAlarmPresenceTest {
         assertFalse(harness(refusing).coordinator.onUnpairing())
     }
 
+    @Test
+    fun aRecordThatCannotBeReadIsNeitherUsedNorChangedUntilItCan() = runTest {
+        val store = RefusingStore(enrolledStore(AlarmPlace.Away)).apply { readable = false }
+        val before = store.read()
+        val cold = harness(store, headless = { credential })
+        var withdrawals = 0
+        var enrollments = 0
+        cold.coordinator.withdrawPresence = { withdrawals++; true }
+        cold.coordinator.enrollPresence = { enrollments++; AlarmEnrollOutcome.NotStarted }
+        cold.coordinator.onTransition(AlarmPlace.Home, listOf("synthetic-home"))
+        cold.coordinator.onGeofenceLost()
+        assertEquals(2, cold.scheduler.reconciles)
+        assertFalse(cold.coordinator.refreshFromWorker())
+        assertFalse(cold.coordinator.recoverGeofence(replace = true))
+        cold.coordinator.onAccess(true, credential, paired = true, grantKnown = true, account = account)
+        cold.coordinator.onForeground()
+        advanceUntilIdle()
+        // Nothing says that the person opted out, so what an earlier process registered stays.
+        assertEquals(before, store.read())
+        assertEquals(0, cold.geofence.clears + cold.scheduler.cancelled + cold.geofence.replacements)
+        assertEquals(0, withdrawals + enrollments + cold.scheduler.delivered)
+        assertTrue(cold.requests.isEmpty())
+        assertFalse(cold.coordinator.reportingIntent)
+        assertFalse(cold.coordinator.enrollmentReady)
+
+        store.readable = true
+        cold.coordinator.onForeground()
+        assertTrue(cold.coordinator.reportingIntent)
+        assertEquals(home, cold.geofence.installed)
+        assertEquals(0, withdrawals)
+        cold.coordinator.onPlace(AlarmPlace.Home)
+        assertTrue(cold.coordinator.refreshFromWorker())
+        assertEquals(listOf("""{"state":"home"}"""), cold.bodies())
+    }
+
+    @Test
+    fun anOptOutOverAnUnreadableRecordStopsAtOnceAndIsFinishedByTheNextProcess() = runTest {
+        val store = RefusingStore(enrolledStore(AlarmPlace.Away)).apply { readable = false; refuse = true }
+        val files = GateFiles()
+        val cold = harness(store, gate = files.gate())
+        cold.coordinator.onToggle(false, fineGranted = true, backgroundGranted = true)
+        assertEquals(1, cold.geofence.clears)
+        assertEquals(1, cold.scheduler.cancelled)
+
+        store.readable = true
+        store.refuse = false
+        val next = harness(store, headless = { credential }, gate = files.gate())
+        next.coordinator.onTransition(AlarmPlace.Home, listOf("synthetic-home"))
+        assertEquals(AlarmEnrollment(), store.read())
+        assertFalse(files.gate().pending)
+        assertTrue(next.requests.isEmpty())
+    }
+
+    @Test
+    fun eitherNoteOfAnOwedClearMasksEveryEntryPointOfTheNextProcess() = runTest {
+        for (kept in 0..1) for (unavailable in listOf(false, true)) {
+            val store = RefusingStore(enrolledStore(AlarmPlace.Away)).apply { refuse = true }
+            val files = GateFiles()
+            files.disk.refuse(DiskStep.Write) { it == files.markers[1 - kept] }
+            val before = harness(store, gate = files.gate())
+            before.coordinator.onAccess(true, credential, paired = true, account = account)
+            assertTrue(before.coordinator.clearEnrollment())
+            assertEquals(listOf(kept == 0, kept == 1), files.markers.map { it.exists() })
+
+            files.disk.heal()
+            if (unavailable) files.disk.refuse(DiskStep.Read, DiskStep.Exists) { it == files.markers[kept] }
+            for (wake in listOf<suspend (AlarmPresenceCoordinator) -> Unit>(
+                { it.refreshFromWorker() },
+                { it.onTransition(AlarmPlace.Home, listOf("synthetic-home")) },
+                { it.recoverGeofence(replace = true) },
+                { it.onForeground() },
+            )) {
+                val next = harness(store, headless = { credential }, gate = files.gate())
+                wake(next.coordinator)
+                advanceUntilIdle()
+                assertTrue(next.requests.isEmpty())
+                assertNull(next.geofence.installed)
+                assertEquals(0, next.scheduler.delivered)
+                assertFalse(next.coordinator.reportingIntent)
+            }
+            assertEquals(home, store.read().home)
+
+            files.disk.heal()
+            store.refuse = false
+            val last = harness(store, headless = { credential }, gate = files.gate())
+            assertTrue(last.coordinator.refreshFromWorker())
+            assertEquals(AlarmEnrollment(), store.read())
+            assertEquals(listOf(false, false), files.markers.map { it.exists() })
+        }
+    }
+
+    @Test
+    fun aClearThatOnlyTheRecordCouldStoreIsConfirmedAndOneThatNothingStoredIsNot() = runTest {
+        val files = GateFiles()
+        files.disk.refuse(DiskStep.Write) { it in files.markers }
+        val store = RefusingStore(enrolledStore(AlarmPlace.Away))
+        val stored = harness(store, gate = files.gate())
+        assertTrue(stored.coordinator.clearEnrollment())
+        assertEquals(AlarmEnrollment(), store.read())
+
+        val refusing = RefusingStore(enrolledStore(AlarmPlace.Away)).apply { refuse = true }
+        val lost = harness(refusing, gate = files.gate())
+        lost.coordinator.onAccess(true, credential, paired = true, account = account)
+        assertFalse(lost.coordinator.clearEnrollment())
+        // This process still keeps its word, and a retry stores it.
+        lost.coordinator.onPlace(AlarmPlace.Away)
+        assertTrue(lost.coordinator.refreshFromWorker())
+        assertTrue(lost.requests.isEmpty())
+        assertFalse(lost.coordinator.reportingIntent)
+        refusing.refuse = false
+        assertTrue(lost.coordinator.clearEnrollment())
+        assertEquals(AlarmEnrollment(), refusing.read())
+    }
+
+    @Test
+    fun aCrashBetweenTheClearAndItsNoteRepeatsTheClear() = runTest {
+        val store = enrolledStore(AlarmPlace.Away)
+        store.update { it.copy(replacedToken = "synthetic-replaced", enrollUnsettled = true, refusedToken = "synthetic-refused") }
+        val files = GateFiles()
+        files.disk.once(DiskFault.DiesBefore, DiskStep.Remove) { it == files.markers[0] }
+        val before = harness(store, gate = files.gate())
+        try {
+            before.coordinator.clearEnrollment()
+            org.junit.Assert.fail("Expected the process to end")
+        } catch (_: ProcessDeath) {
+            // The record is cleared, and the note still says that it has to be.
+        }
+        val cleared = AlarmEnrollment(replacedToken = "synthetic-replaced", enrollUnsettled = true)
+        assertEquals(cleared, store.read())
+        val next = harness(store, headless = { credential }, gate = files.gate())
+        assertTrue(next.coordinator.refreshFromWorker())
+        assertEquals(cleared, store.read())
+        assertFalse(files.gate().pending)
+    }
+
+    @Test
+    fun anOptOutThatAlsoOwesAWithdrawalStillOwesItAfterARestart() = runTest {
+        val store = RefusingStore(MemoryAlarmEnrollmentStore())
+        val files = GateFiles()
+        val before = harness(store, gate = files.gate())
+        before.arm()
+        var withdrawals = 0
+        before.coordinator.withdrawPresence = { withdrawals++; false }
+        store.refuse = true
+        before.coordinator.onToggle(false, fineGranted = true, backgroundGranted = true)
+        advanceUntilIdle()
+        assertEquals(1, withdrawals)
+        // Before the next process learns its token, the person turns it off once more.
+        harness(store, gate = files.gate()).coordinator.onToggle(false, fineGranted = true, backgroundGranted = true)
+
+        store.refuse = false
+        val next = harness(store, gate = files.gate())
+        next.coordinator.withdrawPresence = { withdrawals++; true }
+        next.coordinator.onForeground()
+        assertEquals(AlarmEnrollment(withdrawPending = true), store.read())
+        next.coordinator.onAccess(true, credential, paired = true, account = account)
+        advanceUntilIdle()
+        assertEquals(2, withdrawals)
+        assertEquals(AlarmEnrollment(), store.read())
+    }
+
+    @Test
+    fun noOrdinaryChangeFinishesAClearThatIsStillOwed() = runTest {
+        val store = RefusingStore(enrolledStore(AlarmPlace.Away)).apply { refuse = true }
+        val files = GateFiles()
+        val harness = harness(store, gate = files.gate())
+        harness.coordinator.clearEnrollment()
+        harness.arm()
+        harness.coordinator.onReportingWithdrawn(credential)
+        harness.coordinator.onUnpairAbandoned()
+        assertTrue(files.gate().pending)
+        assertFalse(harness.coordinator.onUnpairing())
+        assertEquals(home, store.read().home)
+
+        // Turning it on again starts from a cleared record.
+        store.refuse = false
+        harness.coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+        assertFalse(files.gate().pending)
+        assertTrue(store.read().reporting)
+        assertNull(store.read().home)
+        assertNull(store.read().lastPlace)
+    }
+
+    @Test
+    fun aRecordWhoseKeyIsLockedIsLeftAloneAndADamagedOneIsReplaced() {
+        val file = File(folder.root, "home")
+        val staging = File(folder.root, "home.tmp")
+        val cipher = object : AlarmHomeCipher {
+            var locked = false
+            override fun encrypt(plain: ByteArray) = plain.map { (it.toInt() xor 0x5a).toByte() }.toByteArray()
+            override fun decrypt(sealed: ByteArray) = encrypt(sealed)
+            override fun open(sealed: ByteArray) =
+                if (locked) DurableRead.Unavailable else if (sealed.size < 8) DurableRead.Corrupt else super.open(sealed)
+        }
+        val disk = FaultyDisk()
+        fun vault() = AlarmHomeVault(file, staging, cipher, disk)
+        val enrolled = AlarmEnrollment(reporting = true, home = home, homeId = "synthetic-home")
+        assertTrue(vault().update { enrolled })
+        val bytes = file.readBytes()
+        for (obstruct in listOf({ cipher.locked = true }, { disk.refuse(DiskStep.Read) { it == file } })) {
+            obstruct()
+            val blocked = vault()
+            assertFalse(blocked.readable)
+            assertEquals(AlarmEnrollment(), blocked.read())
+            assertFalse(blocked.update { AlarmEnrollment() })
+            assertTrue(bytes.contentEquals(file.readBytes()))
+            cipher.locked = false
+            disk.heal()
+            // The same instance reads it once it can.
+            assertTrue(blocked.readable)
+            assertEquals(enrolled, blocked.read())
+        }
+
+        // A write that was staged but never published is the record only where no other is left.
+        assertTrue(file.renameTo(staging))
+        assertEquals(enrolled, vault().read())
+        assertTrue(vault().update { AlarmEnrollment() })
+        assertFalse(file.exists() || staging.exists())
+        assertTrue(vault().readable)
+
+        // An unconfirmed write is read back, and a refused one leaves nothing behind.
+        val writing = vault()
+        disk.once(DiskFault.Unconfirmed, DiskStep.Write) { it == file }
+        assertFalse(writing.update { enrolled })
+        assertEquals(enrolled, writing.read())
+
+        file.writeBytes(ByteArray(4))
+        val damaged = vault()
+        assertTrue(damaged.readable)
+        // An attempt that it may have noted is not taken for finished.
+        assertEquals(AlarmEnrollment(enrollUnsettled = true), damaged.read())
+        assertTrue(damaged.update { it.copy(reporting = true) })
+        assertEquals(AlarmEnrollment(reporting = true, enrollUnsettled = true), vault().read())
+    }
+
+    /** The files of a real clear gate, which one process after another opens. */
+    private inner class GateFiles {
+        private val directory = folder.newFolder()
+        val disk = FaultyDisk()
+        val markers = listOf(File(directory, "marker"), File(directory, "independent/intent"))
+        fun gate() = PersistentAlarmClearGate(
+            markers[0], markers[1], File(directory, "state/state"), File(directory, "preferences/legacy.xml"), disk = disk,
+        )
+    }
+
     private fun TestScope.harness(
         store: AlarmEnrollmentStore = MemoryAlarmEnrollmentStore(),
         headless: suspend () -> AlarmReporterCredential? = { null },
@@ -2133,6 +2378,7 @@ class HestiaAlarmPresenceTest {
     /** A store whose next write can be refused, like a Keystore or disk failure in [AlarmHomeVault]. */
     private class RefusingStore(private val inner: AlarmEnrollmentStore) : AlarmEnrollmentStore {
         var refuse = false
+        override var readable = true
         override fun read(): AlarmEnrollment = inner.read()
         override fun update(block: (AlarmEnrollment) -> AlarmEnrollment): Boolean =
             if (refuse) false else inner.update(block)
