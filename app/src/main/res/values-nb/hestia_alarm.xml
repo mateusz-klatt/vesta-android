@@ -16,5 +16,6 @@
     <string name="hestia_alarm_token_unrecognized">Serveren avviste tilstedeværelsesmeldingen fra denne telefonen.</string>
     <string name="hestia_alarm_home_unavailable">Gjeldende posisjon er ikke tilgjengelig. Prøv igjen om et øyeblikk.</string>
     <string name="hestia_alarm_home_unwatched">Vesta kan ikke merke når du forlater hjemmet.</string>
+    <string name="hestia_alarm_pairing_unreadable">Denne telefonen kan ikke lese tilkoblingen sin akkurat nå, så den rapporterer ikke tilstedeværelse. Vesta fortsetter å prøve.</string>
     <string name="hestia_alarm_accuracy_off">Slå på Posisjonsnøyaktighet i posisjonsinnstillingene på denne telefonen.</string>
 </resources>

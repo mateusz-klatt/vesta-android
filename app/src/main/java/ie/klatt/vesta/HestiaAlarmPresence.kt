@@ -282,6 +282,8 @@ internal data class AlarmPresenceUi(
     val homeFailed: Boolean = false,
     /** Home is saved, but nothing watches it, so leaving goes unnoticed. */
     val homeUnwatched: Boolean = false,
+    /** The token can't be read for now, so nothing is sent, while the place is still watched. */
+    val pairingUnreadable: Boolean = false,
     /** The reason is that the phone's Location Accuracy is off. */
     val accuracyOff: Boolean = false,
     /** The phone's location settings hold the remedy. */
@@ -1047,6 +1049,7 @@ internal class AlarmPresenceCoordinator(
         deviceExpired = false
         credential = stored
         locationReady = locationGranted()
+        publish()
         return true
     }
 
@@ -1500,7 +1503,7 @@ internal class AlarmPresenceCoordinator(
             unrecognized -> AlarmRepair.PairAgain
             credential != null -> AlarmRepair.None
             deviceExpired -> AlarmRepair.Expired
-            // The pairing screen says that the token can't be read.
+            // [AlarmPresenceUi.pairingUnreadable] says so.
             !paired && !accessKnown -> AlarmRepair.None
             // Location access and home come first; with both, the phone first tries to enroll by itself.
             paired -> if (enrolling || !locationReady || enrollment.home == null) AlarmRepair.None else AlarmRepair.PairAgain
@@ -1519,6 +1522,7 @@ internal class AlarmPresenceCoordinator(
             homeFailed = homeFailed,
             // Also when the id of a replacement fence could not be stored, so none is registered.
             homeUnwatched = monitoring(enrollment) && (fenceFailure != null || enrollment.homeId == invalidatedFence),
+            pairingUnreadable = monitoring(enrollment) && !accessKnown && credential == null,
             accuracyOff = monitoring(enrollment) && fenceFailure == AlarmFenceResult.AccuracyOff,
             locationSettings = monitoring(enrollment) &&
                 (fenceFailure == AlarmFenceResult.AccuracyOff || fenceFailure == AlarmFenceResult.LocationOff),

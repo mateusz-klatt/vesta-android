@@ -16,5 +16,6 @@
     <string name="hestia_alarm_token_unrecognized">Dhiúltaigh an freastalaí don tuairisc láithreachta ón bhfón seo.</string>
     <string name="hestia_alarm_home_unavailable">Níl an suíomh reatha ar fáil. Bain triail eile as ar ball.</string>
     <string name="hestia_alarm_home_unwatched">Ní féidir le Vesta a thabhairt faoi deara nuair a fhágann tú an baile.</string>
+    <string name="hestia_alarm_pairing_unreadable">Ní féidir leis an bhfón seo a phéireáil a léamh faoi láthair, mar sin níl sé ag tuairisciú láithreachta. Leanann Vesta de bheith ag iarraidh.</string>
     <string name="hestia_alarm_accuracy_off">Cuir Cruinneas Suímh ar siúl i socruithe suímh an fhóin seo.</string>
 </resources>

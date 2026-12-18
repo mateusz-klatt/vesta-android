@@ -1063,6 +1063,7 @@ class HestiaAlarmPresenceTest {
         assertEquals(fence, harness.store.read().homeId)
         assertEquals(cancelled, harness.scheduler.cancelled)
         assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
+        assertTrue(harness.coordinator.ui.value.pairingUnreadable)
         harness.coordinator.onTransition(AlarmPlace.Away, listOf(fence))
         assertFalse(harness.coordinator.refreshFromWorker())
         assertTrue(harness.requests.isEmpty())
@@ -1071,10 +1072,12 @@ class HestiaAlarmPresenceTest {
         readable = true
         assertTrue(harness.coordinator.refreshFromWorker())
         assertEquals(listOf("""{"state":"away"}"""), harness.bodies())
+        assertFalse(harness.coordinator.ui.value.pairingUnreadable)
 
         // Known not to be paired: nothing is watched any more.
         harness.coordinator.onAccess(true, null, paired = false, account = account)
         assertNull(harness.geofence.installed)
+        assertFalse(harness.coordinator.ui.value.pairingUnreadable)
         assertEquals(AlarmRepair.Pair, harness.coordinator.ui.value.repair)
     }
 
@@ -1085,6 +1088,7 @@ class HestiaAlarmPresenceTest {
         assertEquals(AlarmRepair.Expired, harness.coordinator.ui.value.repair)
         harness.coordinator.onAccess(true, null, paired = false, account = account, credentialUnreadable = true)
         assertEquals(AlarmRepair.Expired, harness.coordinator.ui.value.repair)
+        assertFalse(harness.coordinator.ui.value.pairingUnreadable)
         assertNull(harness.geofence.installed)
 
         harness.coordinator.onAccess(true, credential, paired = true, account = account)

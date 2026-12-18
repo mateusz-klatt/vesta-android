@@ -16,5 +16,6 @@
     <string name="hestia_alarm_token_unrecognized">Սերվերը մերժեց այս հեռախոսից ուղարկված ներկայության մասին հաղորդումը։</string>
     <string name="hestia_alarm_home_unavailable">Ընթացիկ տեղադրությունը հասանելի չէ։ Փորձեք կրկին մի պահից։</string>
     <string name="hestia_alarm_home_unwatched">Vesta-ն չի կարող հասկանալ, թե երբ եք դուրս գալիս տնից։</string>
+    <string name="hestia_alarm_pairing_unreadable">Այս հեռախոսն այժմ չի կարողանում կարդալ իր զուգման տվյալները, ուստի ներկայությունը չի հաղորդում։ Vesta-ն շարունակում է փորձել։</string>
     <string name="hestia_alarm_accuracy_off">Միացրեք «Տեղորոշման ճշգրտություն» գործառույթը այս հեռախոսի տեղադրության կարգավորումներում։</string>
 </resources>

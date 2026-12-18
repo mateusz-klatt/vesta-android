@@ -16,5 +16,6 @@
     <string name="hestia_alarm_token_unrecognized">Сервер відхилив повідомлення про присутність із цього телефона.</string>
     <string name="hestia_alarm_home_unavailable">Поточне розташування недоступне. Спробуйте ще раз за мить.</string>
     <string name="hestia_alarm_home_unwatched">Vesta не може помітити, коли ви виходите з дому.</string>
+    <string name="hestia_alarm_pairing_unreadable">Цей телефон зараз не може прочитати дані про прив’язку, тому не повідомляє про присутність. Vesta продовжує спроби.</string>
     <string name="hestia_alarm_accuracy_off">Увімкніть «Точність геолокації» в налаштуваннях геолокації цього телефону.</string>
 </resources>

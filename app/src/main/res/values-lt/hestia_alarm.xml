@@ -16,5 +16,6 @@
     <string name="hestia_alarm_token_unrecognized">Serveris atmetė šio telefono pranešimą apie buvimą namuose ar išvykimą.</string>
     <string name="hestia_alarm_home_unavailable">Dabartinė vieta nepasiekiama. Netrukus bandykite dar kartą.</string>
     <string name="hestia_alarm_home_unwatched">„Vesta“ negali pastebėti, kada išeinate iš namų.</string>
+    <string name="hestia_alarm_pairing_unreadable">Šis telefonas dabar negali perskaityti savo susiejimo duomenų, todėl nepraneša apie buvimą. „Vesta“ bando toliau.</string>
     <string name="hestia_alarm_accuracy_off">Šio telefono vietos nustatymuose įjunkite parinktį „Vietovės nustatymo tikslumas“.</string>
 </resources>

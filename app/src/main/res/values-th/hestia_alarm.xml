@@ -16,5 +16,6 @@
     <string name="hestia_alarm_token_unrecognized">เซิร์ฟเวอร์ปฏิเสธรายงานสถานะอยู่บ้านหรือไม่อยู่บ้านจากโทรศัพท์เครื่องนี้</string>
     <string name="hestia_alarm_home_unavailable">ไม่สามารถใช้ตำแหน่งปัจจุบันได้ ลองอีกครั้งในอีกสักครู่</string>
     <string name="hestia_alarm_home_unwatched">Vesta ไม่สามารถรู้ได้ว่าคุณออกจากบ้านเมื่อใด</string>
+    <string name="hestia_alarm_pairing_unreadable">โทรศัพท์นี้อ่านข้อมูลการจับคู่ไม่ได้ในขณะนี้ จึงไม่ได้รายงานการอยู่บ้าน Vesta จะพยายามต่อไป</string>
     <string name="hestia_alarm_accuracy_off">เปิด “ความแม่นยำของตำแหน่ง” ในการตั้งค่าตำแหน่งของโทรศัพท์นี้</string>
 </resources>

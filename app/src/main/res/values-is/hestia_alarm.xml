@@ -16,5 +16,6 @@
     <string name="hestia_alarm_token_unrecognized">Miðlarinn hafnaði viðverutilkynningu úr þessum síma.</string>
     <string name="hestia_alarm_home_unavailable">Núverandi staðsetning er ekki tiltæk. Reyndu aftur eftir smástund.</string>
     <string name="hestia_alarm_home_unwatched">Vesta getur ekki séð hvenær þú ferð að heiman.</string>
+    <string name="hestia_alarm_pairing_unreadable">Þessi sími getur ekki lesið pörun sína núna og tilkynnir því ekki viðveru. Vesta heldur áfram að reyna.</string>
     <string name="hestia_alarm_accuracy_off">Kveiktu á staðsetningarnákvæmni í staðsetningarstillingum símans.</string>
 </resources>

@@ -16,5 +16,6 @@
     <string name="hestia_alarm_token_unrecognized">Sunucu bu telefonun evde olup olmadığınızı bildiren raporunu reddetti.</string>
     <string name="hestia_alarm_home_unavailable">Geçerli konum kullanılamıyor. Biraz sonra yeniden deneyin.</string>
     <string name="hestia_alarm_home_unwatched">Vesta evden ne zaman çıktığınızı anlayamıyor.</string>
+    <string name="hestia_alarm_pairing_unreadable">Bu telefon şu anda eşleme bilgilerini okuyamıyor, bu yüzden varlık bildirmiyor. Vesta denemeye devam ediyor.</string>
     <string name="hestia_alarm_accuracy_off">Bu telefonun konum ayarlarında Konum Doğruluğu’nu açın.</string>
 </resources>

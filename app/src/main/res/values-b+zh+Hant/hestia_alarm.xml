@@ -16,5 +16,6 @@
     <string name="hestia_alarm_token_unrecognized">伺服器拒絕了這支手機回報的在家或離家狀態。</string>
     <string name="hestia_alarm_home_unavailable">目前無法取得位置。請稍後再試。</string>
     <string name="hestia_alarm_home_unwatched">Vesta 無法判斷你何時離開家。</string>
+    <string name="hestia_alarm_pairing_unreadable">這支手機目前無法讀取配對資料，因此沒有回報在家狀態。Vesta 會繼續嘗試。</string>
     <string name="hestia_alarm_accuracy_off">請在這支手機的定位設定中開啟「定位精確度」。</string>
 </resources>

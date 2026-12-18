@@ -16,5 +16,6 @@
     <string name="hestia_alarm_token_unrecognized">Serverul a respins raportul de prezență de la acest telefon.</string>
     <string name="hestia_alarm_home_unavailable">Locația curentă nu este disponibilă. Încearcă din nou peste un moment.</string>
     <string name="hestia_alarm_home_unwatched">Vesta nu poate observa când pleci de acasă.</string>
+    <string name="hestia_alarm_pairing_unreadable">Acest telefon nu își poate citi asocierea acum, așa că nu raportează prezența. Vesta încearcă în continuare.</string>
     <string name="hestia_alarm_accuracy_off">Activează Precizia locației în setările de locație ale acestui telefon.</string>
 </resources>

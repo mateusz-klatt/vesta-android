@@ -16,5 +16,6 @@
     <string name="hestia_alarm_token_unrecognized">Servern avvisade närvarorapporten från den här telefonen.</string>
     <string name="hestia_alarm_home_unavailable">Aktuell plats är inte tillgänglig. Försök igen om en stund.</string>
     <string name="hestia_alarm_home_unwatched">Vesta kan inte märka när du lämnar hemmet.</string>
+    <string name="hestia_alarm_pairing_unreadable">Den här telefonen kan inte läsa sin parkoppling just nu och rapporterar därför inte närvaro. Vesta fortsätter att försöka.</string>
     <string name="hestia_alarm_accuracy_off">Slå på Platsangivelsens exakthet i telefonens platsinställningar.</string>
 </resources>

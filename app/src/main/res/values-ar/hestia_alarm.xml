@@ -16,5 +16,6 @@
     <string name="hestia_alarm_token_unrecognized">رفض الخادم بلاغ الحضور من هذا الهاتف.</string>
     <string name="hestia_alarm_home_unavailable">الموقع الحالي غير متاح. أعد المحاولة بعد لحظة.</string>
     <string name="hestia_alarm_home_unwatched">لا يستطيع Vesta ملاحظة مغادرتك المنزل.</string>
+    <string name="hestia_alarm_pairing_unreadable">لا يستطيع هذا الهاتف قراءة بيانات ربطه الآن، لذلك لا يبلغ عن الحضور. يواصل Vesta المحاولة.</string>
     <string name="hestia_alarm_accuracy_off">فعّل «دقة الموقع الجغرافي» في إعدادات الموقع على هذا الهاتف.</string>
 </resources>

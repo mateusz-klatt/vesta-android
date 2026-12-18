@@ -16,5 +16,6 @@
     <string name="hestia_alarm_token_unrecognized">השרת דחה את דיווח הנוכחות מהטלפון הזה.</string>
     <string name="hestia_alarm_home_unavailable">המיקום הנוכחי אינו זמין. נסו שוב בעוד רגע.</string>
     <string name="hestia_alarm_home_unwatched">Vesta לא יכולה לזהות מתי יוצאים מהבית.</string>
+    <string name="hestia_alarm_pairing_unreadable">הטלפון הזה לא יכול לקרוא כרגע את נתוני השיוך שלו, ולכן אינו מדווח על נוכחות. Vesta ממשיכה לנסות.</string>
     <string name="hestia_alarm_accuracy_off">יש להפעיל את ”דיוק המיקום“ בהגדרות המיקום של הטלפון הזה.</string>
 </resources>

@@ -16,5 +16,6 @@
     <string name="hestia_alarm_token_unrecognized">Server menolak laporan kehadiran dari ponsel ini.</string>
     <string name="hestia_alarm_home_unavailable">Lokasi saat ini tidak tersedia. Coba lagi sebentar lagi.</string>
     <string name="hestia_alarm_home_unwatched">Vesta tidak dapat mengetahui kapan Anda meninggalkan rumah.</string>
+    <string name="hestia_alarm_pairing_unreadable">Ponsel ini sedang tidak dapat membaca data penyandingannya, jadi tidak melaporkan kehadiran. Vesta terus mencoba.</string>
     <string name="hestia_alarm_accuracy_off">Aktifkan Akurasi Lokasi di setelan lokasi ponsel ini.</string>
 </resources>

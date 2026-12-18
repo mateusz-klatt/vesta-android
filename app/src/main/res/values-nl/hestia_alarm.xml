@@ -16,5 +16,6 @@
     <string name="hestia_alarm_token_unrecognized">De server heeft de aanwezigheidsmelding van deze telefoon geweigerd.</string>
     <string name="hestia_alarm_home_unavailable">De huidige locatie is niet beschikbaar. Probeer het zo opnieuw.</string>
     <string name="hestia_alarm_home_unwatched">Vesta kan niet zien wanneer je het huis verlaat.</string>
+    <string name="hestia_alarm_pairing_unreadable">Deze telefoon kan de koppeling nu niet lezen en meldt daarom geen aanwezigheid. Vesta blijft het proberen.</string>
     <string name="hestia_alarm_accuracy_off">Zet Locatienauwkeurigheid aan in de locatie-instellingen van deze telefoon.</string>
 </resources>

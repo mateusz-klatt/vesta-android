@@ -16,5 +16,6 @@
     <string name="hestia_alarm_token_unrecognized">Der Server hat die Anwesenheitsmeldung dieses Telefons abgelehnt.</string>
     <string name="hestia_alarm_home_unavailable">Der aktuelle Standort ist nicht verfügbar. Versuche es gleich noch einmal.</string>
     <string name="hestia_alarm_home_unwatched">Vesta kann nicht erkennen, wann du das Zuhause verlässt.</string>
+    <string name="hestia_alarm_pairing_unreadable">Dieses Telefon kann seine Kopplung gerade nicht lesen und meldet deshalb keine Anwesenheit. Vesta versucht es weiter.</string>
     <string name="hestia_alarm_accuracy_off">Schalte in den Standorteinstellungen dieses Telefons die Standortgenauigkeit ein.</string>
 </resources>

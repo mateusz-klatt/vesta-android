@@ -16,5 +16,6 @@
     <string name="hestia_alarm_token_unrecognized">ဆာဗာက ဒီဖုန်းရဲ့ အိမ်မှာ ရှိမရှိ အစီရင်ခံချက်ကို လက်မခံခဲ့ပါ။</string>
     <string name="hestia_alarm_home_unavailable">လက်ရှိတည်နေရာကို မရနိုင်ပါ။ ခဏကြာမှ ထပ်ကြိုးစားပါ။</string>
     <string name="hestia_alarm_home_unwatched">သင်အိမ်မှထွက်ချိန်ကို Vesta မသိနိုင်ပါ။</string>
+    <string name="hestia_alarm_pairing_unreadable">ဤဖုန်းသည် ၎င်း၏ ချိတ်ဆက်မှုအချက်အလက်ကို ယခု မဖတ်နိုင်သောကြောင့် တည်ရှိမှုကို သတင်းမပို့ပါ။ Vesta က ဆက်လက် ကြိုးစားနေပါသည်။</string>
     <string name="hestia_alarm_accuracy_off">ဤဖုန်း၏ တည်နေရာ ဆက်တင်များတွင် ‘တည်နေရာ တိကျမှု’ ကို ဖွင့်ပါ။</string>
 </resources>
