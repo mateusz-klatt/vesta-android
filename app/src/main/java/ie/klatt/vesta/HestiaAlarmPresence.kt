@@ -221,6 +221,12 @@ internal interface AlarmRefreshScheduler {
     }
 
     /**
+     * A delivery in a while, unless one is queued or running already: for the app's own report, whose process may die
+     * before it is done.
+     */
+    fun backUpDelivery() {}
+
+    /**
      * One reconcile, without waiting for the periodic refresh, after Play services dropped the fence while no
      * Activity was running. It registers again only while monitoring still holds. Returns once the job is stored.
      */
@@ -394,6 +400,9 @@ internal class AlarmPresenceCoordinator(
     /** A fence that no longer counts may still be registered. */
     private var fenceLeft = false
 
+    /** The home id left by this process while monitoring is interrupted. An earlier process may have registered any other. */
+    private var restingHomeId: String? = null
+
     private fun readRecord(): RecordState = synchronized(clearGate.lock) {
         val local = localClear
         when {
@@ -446,14 +455,13 @@ internal class AlarmPresenceCoordinator(
      * after. So the place goes, and a fence registered later, maybe by another process, has a new id.
      */
     private fun clearFence() {
-        val registered = installedHomeId != null || fenceLeft
-        if (registered) {
-            geofence.clear()
-            observedFence = null
-        }
+        if (installedHomeId == null && !fenceLeft) return
+        observedFence = null
+        // First, in case the process dies before the fence is gone: the old id no longer counts by then.
+        invalidateFence()
+        geofence.clear()
         installedHomeId = null
-        fenceLeft = false
-        if (registered) invalidateFence()
+        fenceLeft = missedEvent
     }
 
     private fun AlarmEnrollment.withPairing(from: AlarmEnrollment) = copy(
@@ -510,6 +518,7 @@ internal class AlarmPresenceCoordinator(
      * @param grantKnown the capability check resolved, so a missing grant is a real loss of presence.report.
      * @param account [alarmAccountKey] of the signed-in session. An intent or home kept for another account
      *   on this phone is cleared, even on the same origin.
+     * @param credentialUnreadable the token's vault could not be read, which is not the same as [paired] being false.
      */
     fun onAccess(
         allowed: Boolean,
@@ -519,6 +528,7 @@ internal class AlarmPresenceCoordinator(
         account: String? = null,
         deviceExpired: Boolean = false,
         credentialMissing: Boolean = false,
+        credentialUnreadable: Boolean = false,
     ) {
         // An earlier answer for this account is out of date.
         if (heldAccess.lastOrNull()?.let { it.account == account } == true) heldAccess.removeLast()
@@ -527,7 +537,9 @@ internal class AlarmPresenceCoordinator(
             // Nothing is cleared, withdrawn or enrolled for a record that could not be read.
             RecordState.Unreadable -> {
                 heldAccess.addLast(HeldAccess(account) {
-                    onAccess(allowed, credential, paired, grantKnown, account, deviceExpired, credentialMissing)
+                    onAccess(
+                        allowed, credential, paired, grantKnown, account, deviceExpired, credentialMissing, credentialUnreadable,
+                    )
                 })
                 return
             }
@@ -545,7 +557,9 @@ internal class AlarmPresenceCoordinator(
             }
         }
         val couldSend = accessKnown && canSend()
-        accessKnown = true
+        // A token that can't be read now may still be there: like in a process without the app, monitoring goes on, and
+        // each wake tries to read it again.
+        accessKnown = !credentialUnreadable
         credential?.let(::noteToken)
         this.allowed = allowed
         this.deviceExpired = deviceExpired || (credential != null && credential == expiredCredential)
@@ -942,18 +956,23 @@ internal class AlarmPresenceCoordinator(
     private fun reportCurrentPlace() {
         if (!canSend()) return
         val place = currentPlace() ?: return
+        if (placeUndelivered()) scheduler.backUpDelivery()
         val report = enqueue(place)
         // This report may have replaced the one of a delivery job, and nothing else would send the place soon.
         scope.launch {
             report.join()
             val unsent = when (report.getCompletionExceptionOrNull()) {
                 null -> !report.getCompleted()
-                // Whatever superseded it sends the place or erased it. A job that could not be stored waits for the next
-                // wake.
-                is CancellationException -> false
+                // Whatever superseded it erased the place, or sends it unless its job could not be stored. That is known
+                // only a little later.
+                is CancellationException -> {
+                    delay(ENQUEUE_SETTLES_MS)
+                    owesDelivery()
+                }
                 else -> true
             }
-            if (unsent) queueDelivery()
+            // A record that can't be read now may still hold the place.
+            if (unsent || readRecord() == RecordState.Unreadable) queueDelivery()
         }
     }
 
@@ -1239,8 +1258,10 @@ internal class AlarmPresenceCoordinator(
                 continue
             }
             when (result) {
+                // Not sent, or the answer came too late to count.
+                AlarmReportResult.Skipped -> return !placeUndelivered()
                 AlarmReportResult.Recorded, AlarmReportResult.Degraded, AlarmReportResult.Replaced,
-                AlarmReportResult.Skipped, AlarmReportResult.Rejected, AlarmReportResult.Unrecognized -> {
+                AlarmReportResult.Rejected, AlarmReportResult.Unrecognized -> {
                     val marker = clearGate.unrecognizedToken
                     val nextMarker = when (result) {
                         AlarmReportResult.Unrecognized -> tokenKey(current)
@@ -1360,10 +1381,14 @@ internal class AlarmPresenceCoordinator(
         val left = readRecord()
         if (left !is RecordState.Readable) return left
         val stopped = left.enrollment
-        if (interrupted(stopped) && (stopped.lastPlace != null || installedHomeId != null)) {
-            // What the fence observed before is not sent once monitoring resumes; its new fence observes again.
+        if (interrupted(stopped) &&
+            (stopped.lastPlace != null || installedHomeId != null || stopped.homeId != restingHomeId)
+        ) {
+            // What the fence observed before is not sent once monitoring resumes; its new fence observes again. An
+            // earlier process may have registered it.
+            fenceLeft = true
             clearFence()
-            if (readEnrollment()?.lastPlace != null) invalidateFence()
+            restingHomeId = readEnrollment()?.homeId
         }
         return readRecord()
     }
@@ -1473,6 +1498,8 @@ internal class AlarmPresenceCoordinator(
             unrecognized -> AlarmRepair.PairAgain
             credential != null -> AlarmRepair.None
             deviceExpired -> AlarmRepair.Expired
+            // The pairing screen says that the token can't be read.
+            !paired && !accessKnown -> AlarmRepair.None
             // Location access and home come first; with both, the phone first tries to enroll by itself.
             paired -> if (enrolling || !locationReady || enrollment.home == null) AlarmRepair.None else AlarmRepair.PairAgain
             else -> AlarmRepair.Pair
@@ -1499,5 +1526,7 @@ internal class AlarmPresenceCoordinator(
     private companion object {
         const val MAX_ATTEMPTS = 4
         const val MAX_BACKOFF_MS = 60_000L
+        /** Longer than [AlarmRefreshScheduler.deliverSoonStored] may take. */
+        const val ENQUEUE_SETTLES_MS = 10_000L
     }
 }

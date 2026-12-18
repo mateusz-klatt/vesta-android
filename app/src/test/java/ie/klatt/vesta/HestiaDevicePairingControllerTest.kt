@@ -1382,6 +1382,7 @@ class HestiaDevicePairingControllerTest {
         grantKnown = fixture.current.presenceKnown,
         account = fixture.controller.accountKey(),
         credentialMissing = fixture.controller.credentialMissing(),
+        credentialUnreadable = fixture.controller.credentialUnreadable(),
     )
 
     @Test
@@ -1960,6 +1961,31 @@ class HestiaDevicePairingControllerTest {
             assertEquals(OneDevice, fixture.saved().token)
             assertTrue((fixture.attempts.read(Origin, Actor) as HestiaPairingAttemptRead.Pending).inFlight)
         }
+    }
+
+    @Test
+    fun aVaultThatCannotBeReadIsNotAMissingPairing() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.bindReady()
+        assertTrue(fixture.controller.credentialMissing())
+        assertFalse(fixture.controller.credentialUnreadable())
+
+        assertTrue(fixture.store.save(credential(Session)))
+        fixture.controller.refresh()
+        fixture.await { fixture.controller.hasPairedDevice() && !it.isChecking }
+        assertFalse(fixture.controller.credentialUnreadable())
+
+        fixture.keys.locked = true
+        fixture.controller.refresh()
+        fixture.await { it.problem == HestiaDevicePairingProblem.Storage && !it.isChecking }
+        assertTrue(fixture.controller.credentialUnreadable())
+        assertFalse(fixture.controller.credentialMissing())
+        assertFalse(fixture.controller.hasPairedDevice())
+
+        fixture.keys.locked = false
+        fixture.controller.refresh()
+        fixture.await { fixture.controller.hasPairedDevice() && !it.isChecking }
+        assertFalse(fixture.controller.credentialUnreadable())
     }
 
     @Test

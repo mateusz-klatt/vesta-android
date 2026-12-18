@@ -1522,6 +1522,7 @@ internal fun AlarmPresenceCoordinator.follow(pairing: HestiaDevicePairingControl
             account = account,
             deviceExpired = pairing.hasExpiredDevice(),
             credentialMissing = pairing.credentialMissing(),
+            credentialUnreadable = pairing.credentialUnreadable(),
         )
         return
     }

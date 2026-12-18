@@ -67,6 +67,23 @@ class AlarmPlatformTest {
         assertTrue(manager.getWorkInfosForUniqueWork("alarm-presence-delivery").get().all { it.state.isFinished })
     }
 
+    @Test
+    fun aBackUpDeliveryLeavesTheQueuedOneAlone() {
+        val scheduler = WorkAlarmRefreshScheduler(app)
+        val manager = WorkManager.getInstance(app)
+        fun queued() = manager.getWorkInfosForUniqueWork("alarm-presence-delivery").get().filter { !it.state.isFinished }
+        scheduler.backUpDelivery()
+        val backup = queued().single()
+        assertTrue(backup.initialDelayMillis > 0)
+        scheduler.deliverSoon()
+        val delivery = queued().single()
+        assertTrue(delivery.id != backup.id)
+        scheduler.backUpDelivery()
+        assertEquals(delivery.id, queued().single().id)
+        scheduler.cancel()
+        assertTrue(queued().isEmpty())
+    }
+
     /** These jobs have no constraint to hold them, so the default test executor would run them inside enqueue. */
     private fun holdJobs() = WorkManagerTestInitHelper.initializeTestWorkManager(
         app,
