@@ -1994,10 +1994,10 @@ class HestiaDevicePairingControllerTest {
         assertFalse(fixture.controller.credentialMissing())
     }
 
-    /** Whether a request or the refresh itself is the first to find the vault unreadable. */
+    /** Whether a request or the refresh itself is the first to find the vault, or its revoke queue, unreadable. */
     @Test
     fun anUnreadableVaultLeavesTheFenceAndTheJobsOfAPairedPhone() = runTest {
-        for (foundByARequest in listOf(true, false)) {
+        for ((foundByARequest, queueOnly) in listOf(true to false, false to false, true to true)) {
             var offline = false
             val fixture = Fixture(
                 backgroundScope,
@@ -2034,8 +2034,13 @@ class HestiaDevicePairingControllerTest {
             runCurrent()
             val watched = requireNotNull(fence)
             val before = cancelled
+            val key = requireNotNull(fixture.store.coordinator.admission.get().key)
 
-            fixture.keys.locked = true
+            if (queueOnly) {
+                fixture.disk.refuse(DiskStep.List) { it.name == "hestia-device-revocations.v1" }
+            } else {
+                fixture.keys.locked = true
+            }
             if (foundByARequest) {
                 offline = true
                 val refusal = runCatching { fixture.store.authorize(Origin, token.token) }.exceptionOrNull()
@@ -2051,7 +2056,7 @@ class HestiaDevicePairingControllerTest {
             assertEquals(before, cancelled)
 
             // A token given up counts as gone, whatever was unreadable before.
-            fixture.store.coordinator.invalidate()
+            fixture.store.coordinator.invalidate(key)
             assertFalse(foundByARequest && fixture.controller.credentialUnreadable())
         }
     }

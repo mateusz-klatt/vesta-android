@@ -106,7 +106,7 @@ class AlarmPresenceEdgesTest {
     }
 
     @Test
-    fun presenceRepliesThatAreNotARecordAreRejectedAndFailuresRetry() = runTest {
+    fun presenceRepliesThatAreNotHestiasAndFailuresRetry() = runTest {
         assertNull(decodeAlarmPresence("x".repeat(40_000)))
         assertNull(decodeAlarmPresence("[]"))
         assertNull(decodeAlarmPresence("""{"ok":false,"state":"home"}"""))
@@ -115,7 +115,7 @@ class AlarmPresenceEdgesTest {
         assertNull(decodeAlarmPresence("""{"ok":true,"state":"home","device_id":"d","reported_at":1e999,"effective_armed":true}"""))
 
         val outcomes = mapOf(
-            200 to AlarmReportResult.Rejected,
+            200 to AlarmReportResult.Retry,
             400 to AlarmReportResult.Rejected,
             // Without hestia's error code they come from a proxy in front of it.
             401 to AlarmReportResult.Retry,
