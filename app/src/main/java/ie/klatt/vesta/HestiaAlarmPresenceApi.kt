@@ -85,7 +85,6 @@ internal class HestiaAlarmPresenceApi(
                     AlarmReportResult.Recorded
                 }
             }
-            404, 405, 410, 501 -> AlarmReportResult.Unavailable
             401 -> when (response.errorCode()) {
                 HestiaDeviceTokenExpired -> AlarmReportResult.DeviceExpired
                 "device_token_invalid" -> AlarmReportResult.Unrecognized
@@ -98,6 +97,8 @@ internal class HestiaAlarmPresenceApi(
                 else -> AlarmReportResult.Rejected
             }
             400 -> AlarmReportResult.Rejected
+            // Also 404, 405, 410 and 501: a proxy can give them while hestia is being deployed, so they say nothing about
+            // whether this phone may report. Only hestia's permission list does.
             else -> AlarmReportResult.Retry
         }
     }

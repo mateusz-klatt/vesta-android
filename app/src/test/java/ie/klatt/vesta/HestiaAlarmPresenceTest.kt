@@ -371,13 +371,14 @@ class HestiaAlarmPresenceTest {
         harness.arm()
         harness.coordinator.onPlace(AlarmPlace.Away)
         harness.errorCode = "device_token_invalid"
-        harness.statuses.addAll(listOf(401, 404))
-        repeat(2) { assertTrue(harness.coordinator.refreshFromWorker()) }
+        harness.statuses.addAll(listOf(401, 404, 404, 404, 404))
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertFalse(harness.coordinator.refreshFromWorker())
 
         assertEquals(0, harness.scheduler.cancelled)
         assertEquals(AlarmRepair.PairAgain, harness.coordinator.ui.value.repair)
         assertTrue(harness.coordinator.refreshFromWorker())
-        assertEquals(3, harness.requests.size)
+        assertEquals(6, harness.requests.size)
         assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
     }
 
@@ -719,7 +720,7 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
-    fun missingPresencePermissionOrAnOlderServerStaysHiddenAndSilent() = runTest {
+    fun aMissingPresencePermissionStaysHiddenAndSilent() = runTest {
         val harness = harness()
         harness.coordinator.onAccess(allowed = false, credential = credential, paired = true)
         harness.coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
@@ -731,20 +732,74 @@ class HestiaAlarmPresenceTest {
         assertFalse(harness.coordinator.ui.value.visible)
         assertNull(harness.geofence.installed)
         assertTrue(harness.requests.isEmpty())
+    }
 
+    @Test
+    fun aMissingRouteKeepsMonitoringAndTheWorkerSendsThePlaceWithoutTheApp() = runTest {
+        for (status in listOf(404, 405, 410, 501)) {
+            val store = MemoryAlarmEnrollmentStore()
+            val warm = harness(store)
+            warm.arm()
+            warm.coordinator.onAccess(true, credential, paired = true, account = account)
+            warm.coordinator.onPlace(AlarmPlace.Away)
+            repeat(4) { warm.statuses.add(status) }
+            assertFalse("$status", warm.coordinator.refreshFromWorker())
+            assertEquals("$status", home, warm.geofence.installed)
+            assertEquals("$status", 0, warm.scheduler.cancelled)
+            assertTrue("$status", warm.coordinator.ui.value.visible)
+            assertTrue("$status", warm.coordinator.ui.value.reporting)
+            assertTrue("$status", store.read().undelivered)
+            assertEquals("$status", AlarmPlace.Away, store.read().lastPlace)
+
+            // Hestia is back, and nobody opens the app.
+            assertTrue("$status", warm.coordinator.refreshFromWorker())
+            assertEquals("$status", 5, warm.requests.size)
+            assertTrue("$status", warm.bodies().all { "away" in it })
+            assertFalse("$status", store.read().undelivered)
+        }
+    }
+
+    @Test
+    fun aMissingRouteFollowedByARestartStillReportsWithoutTheApp() = runTest {
+        val store = MemoryAlarmEnrollmentStore()
+        val before = harness(store)
+        before.arm()
+        before.coordinator.onAccess(true, credential, paired = true, account = account)
+        before.coordinator.onPlace(AlarmPlace.Away)
+        repeat(4) { before.statuses.add(404) }
+        assertFalse(before.coordinator.refreshFromWorker())
+
+        val next = harness(store, headless = { credential })
+        assertTrue(next.coordinator.refreshFromWorker())
+        assertEquals(home, next.geofence.installed)
+        assertTrue(next.requests.isEmpty())
+        next.coordinator.onTransition(AlarmPlace.Home, listOf(checkNotNull(next.geofence.requestId)))
+        assertTrue(next.coordinator.refreshFromWorker())
+        assertEquals(listOf("""{"state":"home"}"""), next.bodies())
+    }
+
+    @Test
+    fun aPlaceFromBeforeMonitoringStoppedIsNotSentOnceItResumes() = runTest {
+        val harness = harness()
         harness.arm()
-        harness.statuses.add(404)
-        harness.coordinator.onPlace(AlarmPlace.Home)
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(1, harness.requests.size)
+
+        // Nothing is watched without access, so a return home in between goes unnoticed.
+        harness.coordinator.onAccess(allowed = false, credential = credential, paired = true)
+        assertNull(harness.geofence.installed)
+        harness.coordinator.onAccess(allowed = true, credential = credential, paired = true)
+        harness.coordinator.onForeground()
         assertTrue(harness.coordinator.refreshFromWorker())
         advanceUntilIdle()
-        assertFalse(harness.coordinator.ui.value.visible)
-        val sent = harness.requests.size
-        harness.coordinator.onPlace(AlarmPlace.Away)
-        harness.coordinator.onForeground()
-        harness.coordinator.refreshFromWorker()
-        advanceUntilIdle()
-        assertEquals(sent, harness.requests.size)
-        assertEquals(HestiaAlarmPresencePath, harness.requests.single().path)
+        assertEquals(home, harness.geofence.installed)
+        assertNull(harness.store.read().lastPlace)
+        assertEquals(1, harness.requests.size)
+
+        harness.coordinator.onTransition(AlarmPlace.Home, listOf(checkNotNull(harness.geofence.requestId)))
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertTrue("home" in harness.bodies().last())
     }
 
     @Test

@@ -119,7 +119,10 @@ class AlarmPresenceEdgesTest {
             400 to AlarmReportResult.Rejected,
             401 to AlarmReportResult.Rejected,
             403 to AlarmReportResult.Rejected,
-            410 to AlarmReportResult.Unavailable,
+            404 to AlarmReportResult.Retry,
+            405 to AlarmReportResult.Retry,
+            410 to AlarmReportResult.Retry,
+            501 to AlarmReportResult.Retry,
             429 to AlarmReportResult.Retry,
         )
         outcomes.forEach { (status, expected) ->
