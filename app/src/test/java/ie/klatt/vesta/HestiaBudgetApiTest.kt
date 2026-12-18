@@ -512,6 +512,7 @@ class HestiaBudgetApiTest {
             HestiaFailureKind.Network to HestiaBudgetFailureKind.Network,
             HestiaFailureKind.InvalidResponse to HestiaBudgetFailureKind.InvalidResponse,
             HestiaFailureKind.DeviceUnavailable to HestiaBudgetFailureKind.Unavailable,
+            HestiaFailureKind.CommandRefused to HestiaBudgetFailureKind.InvalidResponse,
         )
         for ((failure, expected) in failures) {
             var requests = 0

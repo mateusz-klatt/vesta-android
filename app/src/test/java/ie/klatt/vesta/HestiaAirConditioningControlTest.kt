@@ -145,6 +145,21 @@ class HestiaAirConditioningControlTest {
     }
 
     @Test
+    fun aRefusedIrCommandSaysSoAndReloadsTheDevices() = runTest {
+        val server = IrServer()
+        val model = connect(server)
+        val initialRequests = server.requests.size
+        server.ir = { HestiaResponse(400, """{"ok":false,"error":"device_inactive"}""") }
+
+        model.sendAirConditioning(first, Cool21)
+        runCurrent()
+
+        assertEquals(listOf("POST /api/ir", "GET /api/discovery"), server.requests.drop(initialRequests).routes())
+        assertEquals(R.string.hestia_alarm_refused, model.ui.value.message)
+        assertFalse(model.ui.value.isBusy)
+    }
+
+    @Test
     fun lateIrReplyCannotRefreshTheOldSessionAfterChangingOrigin() = runTest {
         val response = CompletableDeferred<HestiaResponse>()
         val server = IrServer()

@@ -501,7 +501,8 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
                 HestiaFailureKind.Redirect -> HestiaReceiptInboxFailureKind.Redirect
                 HestiaFailureKind.Network -> HestiaReceiptInboxFailureKind.Network
                 HestiaFailureKind.DeviceUnavailable -> HestiaReceiptInboxFailureKind.Unavailable
-                HestiaFailureKind.InvalidResponse -> HestiaReceiptInboxFailureKind.InvalidResponse
+                HestiaFailureKind.InvalidResponse, HestiaFailureKind.CommandRefused ->
+                    HestiaReceiptInboxFailureKind.InvalidResponse
             }
             throw HestiaReceiptInboxFailure(kind)
         }
