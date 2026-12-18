@@ -233,7 +233,7 @@ class HestiaDeviceExchangeApiTest {
 
     @Test
     fun missingFeaturesStopBeforeTheAuthenticatedCapabilityQuery() = runTest {
-        val responses = (listOf(401, 403, 404, 405, 501).map(::HestiaResponse)) + listOf(
+        val responses = (listOf(404, 405, 501).map(::HestiaResponse)) + listOf(
             HestiaResponse(200, """{"auth_contract":1,"features":["capabilities","device_exchange"]}"""),
             HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","future"]}"""),
             HestiaResponse(200, """{"auth_contract":2,"features":["device_exchange"]}"""),
@@ -244,6 +244,17 @@ class HestiaDeviceExchangeApiTest {
             val request = transport.requests.single()
             assertEquals("/api/auth/features", request.path)
             assertNull(request.bearerToken)
+        }
+    }
+
+    @Test
+    fun featureRefusalsAndServerErrorsLeaveCapabilitiesUnresolved() = runTest {
+        for (status in listOf(401, 403, 503)) {
+            val transport = FixtureTransport(HestiaResponse(status))
+            assertEquals(status, fails<HestiaDeviceRequestFailure> {
+                HestiaDeviceExchangeApi(transport).probe(session, current)
+            }.status)
+            assertEquals(listOf("/api/auth/features"), transport.requests.map { it.path })
         }
     }
 

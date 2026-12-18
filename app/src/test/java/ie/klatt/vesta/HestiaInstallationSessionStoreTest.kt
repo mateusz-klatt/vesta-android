@@ -1087,10 +1087,10 @@ class HestiaInstallationSessionStoreTest {
             put("expires_at", "2035-01-02T03:04:05Z")
             put("issued_permissions", JsonArray(listOf(JsonPrimitive("budget.receipts.add"))))
         }))
-        val deviceFile = File(folder.root, "hestia-device-credential.v1")
 
         assertTrue(installation.save(session()))
         assertTrue(deviceStore.save(device))
+        val deviceFile = installedRecord(folder.root)
         val savedInstallation = file.readBytes()
         val savedDevice = deviceFile.readBytes()
         val deviceCipher = Cipher.getInstance("AES/GCM/NoPadding").apply {

@@ -119,6 +119,7 @@ internal class FileHestiaDevicePairingAttemptStore(noBackupDirectory: File) : He
             val record = readRecord(path) as? HestiaPairingAttemptRead.Pending
             if (!channel.isOpen || record?.attempt?.id != id) return@io false
             if (record.attempt.verifiedSlot != null) writeRecord(path, HestiaPairingAttempt(id))
+            DurableFiles.verify(path.toFile())
             true
         }
 

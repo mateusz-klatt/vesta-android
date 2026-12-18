@@ -65,6 +65,11 @@ class MainActivity : ComponentActivity() {
         hestia.onAppForeground()
     }
 
+    override fun onStop() {
+        hestia.onAppStopped(isChangingConfigurations)
+        super.onStop()
+    }
+
     private val scan: ReceiptScanViewModel by viewModels(
         extrasProducer = ::receiptStateCreationExtras,
         factoryProducer = { SavedStateViewModelFactory() },

@@ -11,6 +11,7 @@ import androidx.work.WorkerParameters
 import androidx.work.impl.background.systemjob.SystemJobService
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.testing.WorkManagerTestInitHelper
+import androidx.work.workDataOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
@@ -120,20 +121,42 @@ class AlarmPlatformTest {
 
     @Test
     fun aClearStillOwedOutlivesTheGateThatRecordedIt() {
-        assertTrue(SharedAlarmClearGate(app).record(true))
-        assertTrue(SharedAlarmClearGate(app).pending)
-        assertTrue(SharedAlarmClearGate(app).record(false))
-        assertFalse(SharedAlarmClearGate(app).pending)
-        assertTrue(SharedAlarmClearGate(app).recordLostFence("synthetic-fence"))
-        assertEquals("synthetic-fence", SharedAlarmClearGate(app).lostFence)
+        assertTrue(PersistentAlarmClearGate(app).record(true))
+        assertTrue(PersistentAlarmClearGate(app).pending)
+        assertTrue(PersistentAlarmClearGate(app).record(false))
+        assertFalse(PersistentAlarmClearGate(app).pending)
+        assertTrue(PersistentAlarmClearGate(app).recordLostFence("synthetic-fence"))
+        assertEquals("synthetic-fence", PersistentAlarmClearGate(app).lostFence)
+    }
+
+    @Test
+    fun anUnreadableLegacyBackupMasksPresenceUntilTheBackupCanBeImported() {
+        val directory = java.io.File(app.applicationInfo.dataDir, "shared_prefs").apply { mkdirs() }
+        val primary = java.io.File(directory, "alarm_presence.xml").apply {
+            writeText("""<map><boolean name="clear_pending" value="false"/><string name="lost_fence">primary</string></map>""")
+        }
+        val backup = java.io.File(directory, "alarm_presence.xml.bak").apply { mkdir() }
+        val gate = PersistentAlarmClearGate(app)
+        assertTrue(gate.pending)
+        assertFalse(gate.recordLostFence("blocked"))
+        assertTrue(primary.isFile)
+        assertTrue(backup.isDirectory)
+
+        assertTrue(backup.delete())
+        backup.writeText("""<map><boolean name="clear_pending" value="true"/><string name="lost_fence">backup</string><string name="unrecognized_token">synthetic-token</string></map>""")
+        assertTrue(PersistentAlarmClearGate(app).pending)
+        assertEquals("backup", PersistentAlarmClearGate(app).lostFence)
+        assertEquals("synthetic-token", PersistentAlarmClearGate(app).unrecognizedToken)
+        assertFalse(primary.exists())
+        assertFalse(backup.exists())
     }
 
     @Test
     fun aRefusedTokenStaysRecordedForTheNextProcessUntilItIsCleared() {
-        SharedAlarmClearGate(app).unrecognizedToken = "synthetic-marker"
-        assertEquals("synthetic-marker", SharedAlarmClearGate(app).unrecognizedToken)
-        SharedAlarmClearGate(app).unrecognizedToken = null
-        assertEquals(null, SharedAlarmClearGate(app).unrecognizedToken)
+        PersistentAlarmClearGate(app).unrecognizedToken = "synthetic-marker"
+        assertEquals("synthetic-marker", PersistentAlarmClearGate(app).unrecognizedToken)
+        PersistentAlarmClearGate(app).unrecognizedToken = null
+        assertEquals(null, PersistentAlarmClearGate(app).unrecognizedToken)
     }
 
     @Test
@@ -164,6 +187,18 @@ class AlarmPlatformTest {
         val entry = java.io.File(app.noBackupFilesDir, "hestia-device-revocations.v1/0.revoke")
         assertTrue(entry.mkdirs())
         assertEquals(ListenableWorker.Result.retry(), run())
+    }
+
+    @Test
+    fun theRevokeWorkerDoesNotRetryWhatCanOnlyBeSetAside() {
+        val archive = java.io.File(app.noBackupFilesDir, "hestia-device-revocations.v1/0.synthetic.queue.corrupt")
+        checkNotNull(archive.parentFile).mkdirs()
+        archive.writeBytes(ByteArray(4))
+        val worker = TestListenableWorkerBuilder<HestiaDeviceRevocationWorker>(app).build()
+        // Work that a sign-out appended meanwhile runs only after a success.
+        val expected = ListenableWorker.Result.success(workDataOf(RevocationsSetAside to true))
+        assertEquals(expected, runBlocking { worker.doWork() })
+        assertTrue(archive.exists())
     }
 
     @Test

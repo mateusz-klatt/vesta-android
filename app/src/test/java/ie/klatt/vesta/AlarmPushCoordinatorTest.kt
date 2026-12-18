@@ -64,7 +64,7 @@ class AlarmPushCoordinatorTest {
 
     private fun AlarmPushCoordinator.signIn(session: HestiaSession?, allowed: Boolean, known: Boolean) {
         onSession(session)
-        onAccess(session, allowed, known)
+        onAccess(session, allowed, known, viewLost = known && !allowed)
     }
 
     @Test
@@ -104,7 +104,7 @@ class AlarmPushCoordinatorTest {
         val again = HestiaSession(origin, "fixture-manager", "fixture-session-2")
         fixture.push.signIn(again, allowed = true, known = true)
         // A capability result of the ended session changes nothing.
-        fixture.push.onAccess(session, allowed = false, known = true)
+        fixture.push.onAccess(session, allowed = false, known = true, viewLost = true)
         runCurrent()
         assertTrue(fixture.store.enabled)
         assertEquals(0, fixture.messaging.deletes)
@@ -133,6 +133,33 @@ class AlarmPushCoordinatorTest {
         runCurrent()
         assertEquals("POST fcm-2 fixture-session", fixture.registrar.calls.last())
         assertNull(fixture.ui.notice)
+    }
+
+    @Test
+    fun aRefusedTokenRefreshPreservesPushUntilCurrentCapabilitiesConfirmViewLoss() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.push.signIn(session, allowed = true, known = true)
+        fixture.push.setEnabled(true)
+        runCurrent()
+        val fingerprint = fixture.store.registeredFingerprint
+
+        fixture.messaging.token = "synthetic-rotated-token"
+        fixture.registrar.result = AlarmPushResult.Rejected
+        fixture.push.onNewToken()
+        runCurrent()
+        fixture.push.onAccess(session, allowed = false, known = false, viewLost = false)
+        // Resolved, but not by hestia's own list of grants.
+        fixture.push.onAccess(session, allowed = false, known = true, viewLost = false)
+        runCurrent()
+        assertTrue(fixture.store.enabled)
+        assertEquals(fingerprint, fixture.store.registeredFingerprint)
+        assertEquals(0, fixture.messaging.deletes)
+        assertEquals(2, fixture.registrar.calls.size)
+
+        fixture.push.onAccess(session, allowed = false, known = true, viewLost = true)
+        runCurrent()
+        assertFalse(fixture.store.enabled)
+        assertEquals(1, fixture.messaging.deletes)
     }
 
     @Test
@@ -491,6 +518,19 @@ class AlarmPushCoordinatorTest {
         fixture.push.refresh()
         runCurrent()
         assertEquals(AlarmPushNotice.Unavailable, fixture.ui.notice)
-        assertFalse(fixture.store.enabled)
+        // The first POST may have counted although its reply was lost, and a 404 may be a proxy's during a deploy.
+        assertTrue(fixture.store.enabled)
+        assertTrue(fixture.ui.enabled)
+        assertFalse(fixture.store.invalidationPending)
+        assertEquals(0, fixture.messaging.deletes)
+
+        fixture.registrar.calls.clear()
+        fixture.registrar.result = AlarmPushResult.Done
+        fixture.push.refresh()
+        runCurrent()
+        assertEquals(1, fixture.registrar.calls.size)
+        assertTrue(fixture.registrar.calls.single().startsWith("POST"))
+        assertNull(fixture.ui.notice)
+        assertNotNull(fixture.store.registeredFingerprint)
     }
 }

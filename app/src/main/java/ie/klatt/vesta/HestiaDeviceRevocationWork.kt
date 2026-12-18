@@ -11,15 +11,14 @@ import androidx.work.WorkManager
 import androidx.work.WorkRequest
 import androidx.work.WorkerParameters
 import androidx.work.await
+import androidx.work.workDataOf
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
 
 private const val RevocationWork = "hestia-device-revocations"
-private const val MaxRefusals = 8
 
-/** An answer that trying again is unlikely to change, such as a 404 or a redirect. */
-private val HestiaDeviceRequestFailure.isRefusal: Boolean
-    get() = status in 300..499 && status != 408 && status != 429
+/** In the worker's result: entries that nothing can read are set aside, and keep their bearers out of use. */
+internal const val RevocationsSetAside = "set_aside"
 
 /**
  * No network constraint: WorkManager's needs validated internet, which a hestia on the local network does not.
@@ -43,63 +42,29 @@ internal suspend fun scheduleHestiaDeviceRevocations(
     manager.enqueueUniqueWork(RevocationWork, policy, hestiaDeviceRevocationRequest()).await()
 }
 
-/** Schedules the worker for revokes already on disk, left by an enqueue that failed or never ran. */
+/**
+ * Schedules the worker for revokes already on disk, left by an enqueue that failed or never ran. Exhausted ones wait
+ * for the person to open the app.
+ */
 internal suspend fun resumeHestiaDeviceRevocations(
     store: HestiaDeviceCredentialStore,
     schedule: suspend () -> Unit,
 ) {
-    // Not while a replacement in this process holds its journal entry.
-    if (HestiaDeviceReplacementLock.tryLock()) {
-        try {
-            store.settleRetirements()
-        } finally {
-            HestiaDeviceReplacementLock.unlock()
-        }
-    }
-    val queue = store.readRevocations()
-    if (queue.credentials.isNotEmpty() || !queue.complete) schedule()
+    val pass = store.reconcileRevocations()
+    if (!pass.runnable && !pass.waiting) return
+    schedule()
+    store.coordinator.scheduled()
 }
 
 class HestiaDeviceRevocationWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result =
-        if (drainHestiaDeviceRevocations(HestiaDeviceCredentialStore(applicationContext), HestiaDeviceExchangeApi())) {
-            Result.success()
-        } else {
-            Result.retry()
+    override suspend fun doWork(): Result {
+        val store = HestiaDeviceCredentialStore(applicationContext)
+        val pass = store.coordinator.drain(store, HestiaDeviceExchangeApi())
+        return when {
+            pass.runnable || pass.waiting -> Result.retry()
+            // Not settled, but no retry can help. A failure would also fail the work a sign-out appended meanwhile.
+            pass.quarantined -> Result.success(workDataOf(RevocationsSetAside to true))
+            else -> Result.success()
         }
-}
-
-/**
- * A revoke hestia has refused [MaxRefusals] times stays on disk and is not sent again until the next start or
- * foreground. One that could not reach hestia is always retried.
- *
- * @return false when the worker should try again.
- */
-internal suspend fun drainHestiaDeviceRevocations(
-    store: HestiaDeviceCredentialStore,
-    api: HestiaDeviceExchangeApi,
-): Boolean {
-    val pending = store.readRevocations()
-    var settled = pending.complete
-    for (credential in pending.credentials) {
-        if (store.refusals(credential) >= MaxRefusals) continue
-        val outcome = try {
-            api.revoke(credential)
-        } catch (_: HestiaFailure) {
-            settled = false
-            continue
-        } catch (failure: HestiaDeviceRequestFailure) {
-            if (!failure.isRefusal || store.recordRefusal(credential) < MaxRefusals) settled = false
-            continue
-        }
-        val recorded = when (outcome) {
-            HestiaDeviceRevocation.Done ->
-                store.clearIfCurrent(credential) != HestiaDeviceCredentialRemoval.Unavailable
-            HestiaDeviceRevocation.Expired -> store.expire(credential)
-        }
-        if (!recorded || !store.dropRevocation(credential)) settled = false
     }
-    // This worker is done, so the one a later start schedules may try again.
-    if (settled) store.resetRefusals()
-    return settled
 }

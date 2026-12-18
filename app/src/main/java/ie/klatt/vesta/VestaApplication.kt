@@ -40,8 +40,9 @@ internal open class VestaApplication : Application(), AlarmPresenceHost, AlarmPu
         registerAlarmProviderRecovery(this)
         // A start without any Activity still owes hestia the revokes an earlier process left on disk.
         CoroutineScope(startupDispatcher).launch {
+            val store = HestiaDeviceCredentialStore(this@VestaApplication)
             try {
-                resumeHestiaDeviceRevocations(HestiaDeviceCredentialStore(this@VestaApplication)) {
+                resumeHestiaDeviceRevocations(store) {
                     // A worker running in a process this new has read every record. Appending one here would send refused
                     // revokes again each time WorkManager wakes the app for a retry.
                     scheduleHestiaDeviceRevocations(this@VestaApplication, ExistingWorkPolicy.KEEP)
@@ -49,7 +50,9 @@ internal open class VestaApplication : Application(), AlarmPresenceHost, AlarmPu
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                // The next start or foreground tries again.
+                store.coordinator.wake(store) {
+                    scheduleHestiaDeviceRevocations(this@VestaApplication, ExistingWorkPolicy.KEEP)
+                }
             }
         }
         // Likewise an FCM token deletion.
@@ -77,8 +80,9 @@ internal open class VestaApplication : Application(), AlarmPresenceHost, AlarmPu
 
     override val alarm: AlarmPresenceCoordinator by lazy {
         val credentials = HestiaDeviceCredentialStore(this)
+        val vault = AlarmHomeVault.open(this)
         AlarmPresenceCoordinator(
-            store = AlarmHomeVault.open(this),
+            store = vault,
             geofence = PlayAlarmGeofence(this),
             scheduler = WorkAlarmRefreshScheduler(this),
             locator = FusedAlarmLocator(this),
@@ -87,7 +91,7 @@ internal open class VestaApplication : Application(), AlarmPresenceHost, AlarmPu
             headlessCredential = { storedPresenceCredential(credentials.readInstalled()) },
             markCredentialExpired = { credentials.markExpired(it.origin, it.token) },
             bootCount = { currentBootCount(this) },
-            clearGate = SharedAlarmClearGate(this),
+            clearGate = PersistentAlarmClearGate(this) { vault.update { it.withoutReporting() } },
             locationGranted = {
                 granted(Manifest.permission.ACCESS_FINE_LOCATION) &&
                     granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION)

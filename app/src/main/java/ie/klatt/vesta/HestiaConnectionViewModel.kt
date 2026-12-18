@@ -206,7 +206,9 @@ internal class HestiaConnectionViewModel(
         if (pairing != null) {
             requests.launch {
                 pairing.state.collect { snapshot ->
-                    alarmPush?.onAccess(pairing.boundSession(), snapshot.canViewAlarm, snapshot.alarmKnown)
+                    alarmPush?.onAccess(
+                        pairing.boundSession(), snapshot.canViewAlarm, snapshot.alarmKnown, viewLost = snapshot.alarmViewLost,
+                    )
                     alarm.bind()
                     if (snapshot.canViewAlarm) clearLostAlarm()
                     if (pendingAlarmScreen && pairing.alarmAccess() != null) {
@@ -256,9 +258,10 @@ internal class HestiaConnectionViewModel(
         }
         if (pairing != null && presence != null) {
             pairing.onSignedOut = {
-                presence.clearEnrollment()
-                // The next login starts without this one's token, even before its first check resolves.
-                presence.onAccess(false, null, paired = false)
+                presence.clearEnrollment().also {
+                    // The next login starts without this one's token, even before its first check resolves.
+                    presence.onAccess(false, null, paired = false)
+                }
             }
             // The reporter marked the stored token expired; re-read it so Settings offers Pair again.
             presence.onCredentialExpired = { pairing.onCredentialExpired() }
@@ -801,8 +804,17 @@ internal class HestiaConnectionViewModel(
         leaveInstallation(HestiaSignOutDestination.SignIn)
     }
 
+    /** The visible screen stopped only to be rebuilt, as in a rotation. One already in the background stopped for real. */
+    private var rebuildingScreen = false
+
+    fun onAppStopped(changingConfigurations: Boolean) {
+        rebuildingScreen = changingConfigurations
+    }
+
     fun onAppForeground() {
-        devicePairing?.retryPendingRevokes()
+        // Only the person coming back gives exhausted revokes a new budget.
+        if (!rebuildingScreen) devicePairing?.retryPendingRevokes()
+        rebuildingScreen = false
         alarmPresence?.onForeground()
         alarmPush?.refresh()
     }
@@ -841,7 +853,7 @@ internal class HestiaConnectionViewModel(
         val page = current.page as? HestiaConnectionPage.SigningOut ?: return
         val store = installationSessions
         if (current.isBusy) return
-        devicePairing?.beginSignOut()
+        val clearConfirmed = devicePairing?.beginSignOut() != false
         startRequest { revision ->
             val pending = Outcome(page, message = R.string.hestia_sign_out_pending)
             if (store != null && !signOutStarted) {
@@ -850,6 +862,7 @@ internal class HestiaConnectionViewModel(
                 }
             }
             requireCurrent(revision)
+            if (!clearConfirmed) return@startRequest pending
             // Like the session store, the first attempt that cannot queue the device revoke waits; an explicit
             // retry goes on, and a presence token left installed is revoked by the next account's binding.
             if (!withStorage(false) { devicePairing?.queueSignOutRevocation() != false } && failedSignOuts++ == 0) {
@@ -1498,7 +1511,7 @@ internal fun AlarmPresenceCoordinator.follow(pairing: HestiaDevicePairingControl
     val account = pairing.accountKey()
     val unauthorized = snapshot.denial == HestiaDevicePairingDenial.SignInRequired
     // Hestia answered the capability check. One still running, or one that failed or was refused, settles nothing,
-    // and neither does a features probe that looks like an older server (a 401 there counts as one).
+    // and neither does a features probe that looks like an older server.
     val resolved = snapshot.presenceKnown || snapshot.canReportPresence
     if (account != null && resolved) {
         onAccess(

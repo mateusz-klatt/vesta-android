@@ -138,15 +138,23 @@ internal class AlarmPushCoordinator(
     }
 
     /**
-     * Whether [session]'s capabilities grant the alarm. [known] is a resolved check, so a missing grant stops push
-     * locally (hestia would refuse the delete without it).
+     * Whether [session]'s capabilities grant the alarm.
+     *
+     * @param known the check is resolved.
+     * @param viewLost hestia's own answer lists no `alarm.view`, which alone stops push, locally (hestia would refuse the
+     *   delete without it). A refusal or a failure keeps the registration.
      */
-    fun onAccess(session: HestiaSession?, allowed: Boolean, known: Boolean) {
+    fun onAccess(
+        session: HestiaSession?,
+        allowed: Boolean,
+        known: Boolean,
+        viewLost: Boolean,
+    ) {
         if (session == null || session !== this.session) return
         // On a cold start the grant resolves after the session.
         val granted = allowed && !this.allowed
         this.allowed = allowed
-        if (known && !allowed && store.enabled) stop(null)
+        if (viewLost && store.enabled) stop(null)
         publish()
         if (granted) refresh()
     }
@@ -376,11 +384,9 @@ internal class AlarmPushCoordinator(
                 if (session?.origin == target.origin) store.registeredFingerprint = fingerprint
                 mutableUi.value = mutableUi.value.copy(notice = null)
             }
-            AlarmPushResult.Unavailable, AlarmPushResult.Rejected -> {
-                // An older hestia, or no grant: nothing to deliver to this phone.
-                stop(null)
-                mutableUi.value = mutableUi.value.copy(notice = AlarmPushNotice.Unavailable)
-            }
+            // Maybe only for now, and an earlier POST whose reply was lost may count: the next foreground posts again.
+            AlarmPushResult.Unavailable -> mutableUi.value = mutableUi.value.copy(notice = AlarmPushNotice.Unavailable)
+            AlarmPushResult.Rejected -> mutableUi.value = mutableUi.value.copy(notice = AlarmPushNotice.Failed)
             // The session ended; the next sign-in posts again.
             AlarmPushResult.SignedOut -> Unit
             // Transient: the next foreground posts again.

@@ -234,7 +234,7 @@ class AlarmPushPlatformTest {
         val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example"))
         val session = HestiaSession(origin, "fixture-manager", "fixture-session")
         push.onSession(session)
-        push.onAccess(session, allowed = true, known = true)
+        push.onAccess(session, allowed = true, known = true, viewLost = false)
         push.setEnabled(true)
         push.refresh()
         push.refresh()
