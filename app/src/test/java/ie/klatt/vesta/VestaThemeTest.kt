@@ -86,17 +86,22 @@ class VestaThemeTest {
     }
 
     @Test
-    fun buttonLabelsUseTheTextAccentAndDimWhenDisabled() {
+    fun textButtonsAndFocusedFieldLabelsUseTheTextAccent() {
         lateinit var colors: ColorScheme
+        var labelColor = Color.Unspecified
+        var borderColor = Color.Unspecified
         var dark by mutableStateOf(false)
         compose.setContent {
             VestaTheme(darkTheme = dark) {
                 colors = MaterialTheme.colorScheme
+                val field = hestiaTextFieldColors()
+                SideEffect {
+                    labelColor = field.focusedLabelColor
+                    borderColor = field.focusedIndicatorColor
+                }
                 Column {
                     HestiaTextButton(onClick = {}) { Text("text") }
-                    HestiaOutlinedButton(onClick = {}) { Text("outlined") }
                     HestiaTextButton(onClick = {}, enabled = false) { Text("text off") }
-                    HestiaOutlinedButton(onClick = {}, enabled = false) { Text("outlined off") }
                 }
             }
         }
@@ -104,11 +109,10 @@ class VestaThemeTest {
         for (theme in listOf(false, true)) {
             compose.runOnIdle { dark = theme }
             compose.waitForIdle()
-            for (label in listOf("text", "outlined")) {
-                assertEquals(colors.accentText, textColor(label))
-                assertEquals(colors.onSurface, textColor("$label off").copy(alpha = 1f))
-                assertTrue(textColor("$label off").alpha < 1f)
-            }
+            assertEquals(colors.accentText, textColor("text"))
+            assertEquals(colors.onSurfaceVariant.copy(alpha = 0.38f), textColor("text off"))
+            assertEquals(colors.accentText, labelColor)
+            assertEquals(colors.primary, borderColor)
         }
     }
 

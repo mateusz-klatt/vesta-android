@@ -24,7 +24,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -74,18 +73,6 @@ internal fun HestiaTextButton(
     content: @Composable RowScope.() -> Unit,
 ) {
     TextButton(onClick, modifier, enabled, colors = colors, contentPadding = contentPadding, content = content)
-}
-
-/** Material's outlined button, with a label that is readable in the light theme. */
-@Composable
-internal fun HestiaOutlinedButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    colors: ButtonColors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.accentText),
-    content: @Composable RowScope.() -> Unit,
-) {
-    OutlinedButton(onClick, modifier, enabled, colors = colors, content = content)
 }
 
 /** Text field colours whose focused label is readable in the light theme. */

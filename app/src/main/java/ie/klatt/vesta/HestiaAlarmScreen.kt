@@ -29,6 +29,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -126,7 +127,7 @@ internal fun HestiaAlarmScreen(
                     }
                 } else if (status == null) {
                     if (failure != HestiaAlarmFailure.Unavailable) {
-                        HestiaOutlinedButton(onClick = actions.onRefresh, modifier = Modifier.padding(horizontal = 16.dp)) {
+                        OutlinedButton(onClick = actions.onRefresh, modifier = Modifier.padding(horizontal = 16.dp)) {
                             Text(stringResource(R.string.hestia_alarm_retry))
                         }
                     }
@@ -246,7 +247,7 @@ private fun AlarmEventsHeading(
             modifier = Modifier.weight(1f).semantics { heading() },
         )
         if (showAckAll) {
-            HestiaOutlinedButton(onClick = onAcknowledgeAll, enabled = !acknowledgingAll) {
+            OutlinedButton(onClick = onAcknowledgeAll, enabled = !acknowledgingAll) {
                 Text(stringResource(R.string.hestia_alarm_ack_all))
             }
         }
@@ -350,7 +351,7 @@ private fun AlarmEventRow(
             }
             canAcknowledge -> {
                 {
-                    HestiaOutlinedButton(onClick = onAcknowledge, enabled = !acknowledging) {
+                    OutlinedButton(onClick = onAcknowledge, enabled = !acknowledging) {
                         Text(stringResource(R.string.hestia_alarm_ack))
                     }
                 }

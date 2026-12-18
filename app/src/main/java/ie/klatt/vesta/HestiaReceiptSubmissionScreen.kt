@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -17,15 +15,20 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerColors
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -313,6 +316,15 @@ private fun ReceiptField(
     )
 }
 
+/** Today and the current year are accent text on the plain picker, and typing a date shows a field label. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun hestiaDatePickerColors(): DatePickerColors = DatePickerDefaults.colors(
+    todayContentColor = MaterialTheme.colorScheme.accentText,
+    currentYearContentColor = MaterialTheme.colorScheme.accentText,
+    dateTextFieldColors = hestiaTextFieldColors(),
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReceiptDateField(date: LocalDate?, enabled: Boolean, onPick: (LocalDate) -> Unit) {
@@ -321,7 +333,7 @@ private fun ReceiptDateField(date: LocalDate?, enabled: Boolean, onPick: (LocalD
     val formatted = date?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
     Column {
         Text(stringResource(R.string.hestia_submission_date), style = MaterialTheme.typography.labelMedium)
-        HestiaOutlinedButton(enabled = enabled, onClick = { pickerOpen = true }) {
+        OutlinedButton(enabled = enabled, onClick = { pickerOpen = true }) {
             Text(formatted ?: stringResource(R.string.hestia_submission_set_date))
         }
     }
@@ -341,7 +353,7 @@ private fun ReceiptDateField(date: LocalDate?, enabled: Boolean, onPick: (LocalD
             dismissButton = {
                 HestiaTextButton(onClick = { pickerOpen = false }) { Text(stringResource(R.string.hestia_pairing_cancel)) }
             },
-        ) { DatePicker(picker) }
+        ) { DatePicker(picker, colors = hestiaDatePickerColors()) }
     }
 }
 
@@ -358,7 +370,7 @@ private fun <T> ReceiptChoice(
     Column {
         Text(stringResource(caption), style = MaterialTheme.typography.labelMedium)
         Box {
-            HestiaOutlinedButton(enabled = enabled, onClick = { picking = true }) {
+            OutlinedButton(enabled = enabled, onClick = { picking = true }) {
                 Text(stringResource(selected?.let(label) ?: R.string.hestia_submission_unknown))
             }
             DropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {

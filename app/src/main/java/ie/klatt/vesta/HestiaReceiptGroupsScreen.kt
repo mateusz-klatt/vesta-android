@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -91,7 +92,12 @@ internal fun receiptGroupsOverlay(
 @Composable
 internal fun HestiaReceiptGroupsEntry(enabled: Boolean, onOpen: () -> Unit) {
     HestiaTextButton(onClick = onOpen, enabled = enabled) {
-        Icon(painterResource(R.drawable.ic_receipt_group), contentDescription = null, Modifier.size(20.dp))
+        Icon(
+            painterResource(R.drawable.ic_receipt_group),
+            contentDescription = null,
+            Modifier.size(20.dp),
+            tint = if (enabled) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+        )
         Text(stringResource(R.string.hestia_receipt_groups), Modifier.padding(start = 8.dp))
     }
 }

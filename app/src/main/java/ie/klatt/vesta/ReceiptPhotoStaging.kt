@@ -14,6 +14,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,7 +58,7 @@ internal fun ReceiptPhotoStaging(state: ReceiptScanUi, photos: List<Uri>, action
             ) {
                 Text(stringResource(R.string.take_receipt_photo))
             }
-            HestiaOutlinedButton(
+            OutlinedButton(
                 onClick = actions.onChoosePhotos,
                 enabled = !state.isBusy && state.photoPickerAvailable,
                 modifier = Modifier.fillMaxWidth(),
@@ -138,7 +139,7 @@ private fun GlyphButton(glyph: String, label: String, enabled: Boolean, onClick:
 private fun AddPhotoMenu(state: ReceiptScanUi, actions: ReceiptStagingActions) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        HestiaOutlinedButton(
+        OutlinedButton(
             onClick = { expanded = true },
             enabled = !state.isBusy && !state.isStagingFull,
             modifier = Modifier.fillMaxWidth(),

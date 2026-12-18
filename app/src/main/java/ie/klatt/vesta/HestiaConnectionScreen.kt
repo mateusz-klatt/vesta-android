@@ -33,6 +33,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -466,7 +467,7 @@ private fun SignInForm(origin: HestiaOrigin, busy: Boolean, onSignIn: (String, S
 @Composable
 private fun QrLoginSection(state: HestiaConnectionUi, onScan: () -> Unit) {
     if (!state.canScanQrLogin) return
-    HestiaOutlinedButton(onClick = onScan, enabled = !state.isBusy, modifier = Modifier.fillMaxWidth()) {
+    OutlinedButton(onClick = onScan, enabled = !state.isBusy, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.hestia_qr_scan))
     }
     state.qrLogin.message?.let { message ->

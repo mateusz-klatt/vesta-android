@@ -29,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -371,7 +372,7 @@ internal fun ReceiptScreen(state: ReceiptScanUi, actions: ReceiptScreenActions, 
                 }
                 if (state.offersCameraSettings) {
                     val context = LocalContext.current
-                    HestiaOutlinedButton(onClick = context::openAppSettings) {
+                    OutlinedButton(onClick = context::openAppSettings) {
                         Text(stringResource(R.string.hestia_qr_open_settings))
                     }
                 }
@@ -413,7 +414,7 @@ private fun ReceiptCaptureOptions(state: ReceiptScanUi, actions: ReceiptScreenAc
     ) {
         Text(stringResource(R.string.take_receipt_photo))
     }
-    HestiaOutlinedButton(
+    OutlinedButton(
         onClick = actions.onPhotoPicker,
         enabled = !state.isBusy && state.photoPickerAvailable,
         modifier = Modifier.fillMaxWidth(),
@@ -426,7 +427,7 @@ private fun ReceiptCaptureOptions(state: ReceiptScanUi, actions: ReceiptScreenAc
             Text(stringResource(R.string.hestia_submission_paste))
         }
     }
-    HestiaOutlinedButton(onClick = actions.onLongReceipt, enabled = !state.isBusy, modifier = Modifier.fillMaxWidth()) {
+    OutlinedButton(onClick = actions.onLongReceipt, enabled = !state.isBusy, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.receipt_long_scan))
     }
 }

@@ -17,6 +17,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -82,7 +83,7 @@ internal fun HestiaAlarmDevicesScreen(state: HestiaAlarmDevicesUi, actions: Hest
                 failure?.let { HestiaNotice(it.message, Modifier.padding(16.dp)) }
                 if (devices == null) {
                     if (state.canRetry) {
-                        HestiaOutlinedButton(onClick = actions.onRefresh, modifier = Modifier.padding(horizontal = 16.dp)) {
+                        OutlinedButton(onClick = actions.onRefresh, modifier = Modifier.padding(horizontal = 16.dp)) {
                             Text(stringResource(R.string.hestia_alarm_retry))
                         }
                     }
@@ -139,7 +140,7 @@ private fun AlarmDeviceRow(device: AlarmDevice, lastSeen: String?, canRemove: Bo
             }
         },
         trailingContent = {
-            HestiaOutlinedButton(
+            OutlinedButton(
                 onClick = onRemove,
                 enabled = canRemove,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
