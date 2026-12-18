@@ -4,6 +4,7 @@ import java.io.File
 import java.io.IOException
 import java.net.ServerSocket
 import java.security.SecureRandom
+import java.security.Security
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -1013,6 +1014,18 @@ class HestiaDeviceRevocationTest {
 
     @Test
     fun aCallThatTimesOutIsUnsentOnlyWhenItNeverReachedTheRequest() {
+        // Robolectric leaves Conscrypt installed, and the JDK can't set up its own TLS with it.
+        val conscrypt = Security.getProviders().indexOfFirst { it.name == "Conscrypt" }
+        val provider = Security.getProviders().getOrNull(conscrypt)
+        provider?.let { Security.removeProvider(it.name) }
+        try {
+            assertOnlyTheCallThatNeverReachedTheRequestIsUnsent()
+        } finally {
+            provider?.let { Security.insertProviderAt(it, conscrypt + 1) }
+        }
+    }
+
+    private fun assertOnlyTheCallThatNeverReachedTheRequestIsUnsent() {
         ServerSocket(0).use { handshake ->
             ServerSocket(0).use { silent ->
                 thread(isDaemon = true) {

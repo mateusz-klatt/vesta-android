@@ -353,7 +353,9 @@ internal open class HestiaDeviceCredentialStore(
             return current.install.read
         }
         if (guardsTransport) HestiaDeviceTransportAdmission.remember(this, credential)
-        if (current.gate != QueueGate.Open) coordinator.invalidate(key(credential))
+        if (current.gate != QueueGate.Open) {
+            coordinator.invalidate(key(credential), unreadable = current.gate == QueueGate.Unknown)
+        }
         return when (current.gate) {
             QueueGate.Open -> {
                 if (!credential.expired) admit(current.snapshot, credential, checkNotNull(current.install.generation))
@@ -716,7 +718,7 @@ internal open class HestiaDeviceCredentialStore(
         }
         val files = recover(null) { list(pendingRevocations) }
         if (files == null) {
-            coordinator.invalidate()
+            coordinator.invalidate(unreadable = true)
             return HestiaRevocationPass(retry = true, waiting = waiting)
         }
         val install = recover(UnreadableInstall, ::readInstall)
@@ -736,7 +738,7 @@ internal open class HestiaDeviceCredentialStore(
                 coordinator.invalidate(key)
                 if (!attempt { quarantine(key, RevocationSuffix) }) continue
             } else if (queue == DurableRead.Unavailable) {
-                coordinator.invalidate(key)
+                coordinator.invalidate(key, unreadable = true)
                 retry = true
                 continue
             }

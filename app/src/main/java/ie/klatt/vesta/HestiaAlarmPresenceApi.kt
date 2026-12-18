@@ -78,7 +78,8 @@ internal class HestiaAlarmPresenceApi(
         if (!isCurrent()) return AlarmReportResult.Skipped
         return when (response.status) {
             200 -> when (val decoded = decodeAlarmPresence(response.body)) {
-                null -> AlarmReportResult.Rejected
+                // Not hestia's answer, but the page of a proxy in front of it.
+                null -> AlarmReportResult.Retry
                 else -> if (decoded.state == AlarmPresenceValue.Unknown) {
                     AlarmReportResult.Degraded
                 } else {

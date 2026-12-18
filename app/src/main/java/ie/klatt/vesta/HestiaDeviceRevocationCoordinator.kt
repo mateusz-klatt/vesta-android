@@ -114,9 +114,16 @@ internal class HestiaDeviceRevocationCoordinator {
 
     internal val admission = AtomicReference(Admission())
 
-    /** Masks [key], or whichever bearer is admitted, until a later check on disk admits one again. */
-    fun invalidate(key: String? = null): Admission = admission.updateAndGet {
-        if (key == null || it.key == key) Admission(it.revision + 1) else it.copy(revision = it.revision + 1)
+    /**
+     * Masks [key], or whichever bearer is admitted, until a later check on disk admits one again.
+     * [unreadable]: because the disk could not tell, not because the bearer was given up.
+     */
+    fun invalidate(key: String? = null, unreadable: Boolean = false): Admission = admission.updateAndGet {
+        if (key == null || it.key == null || it.key == key) {
+            Admission(it.revision + 1, unreadable = unreadable)
+        } else {
+            it.copy(revision = it.revision + 1)
+        }
     }
 
     /** Sends each entry at most once. A caller that is cancelled still settles the request it started. */
