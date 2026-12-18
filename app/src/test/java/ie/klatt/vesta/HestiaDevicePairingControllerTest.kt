@@ -1977,7 +1977,8 @@ class HestiaDevicePairingControllerTest {
         })
         fixture.bindReady()
         fixture.controller.pair()
-        fixture.await { it.problem == HestiaDevicePairingProblem.Storage && it.ui?.isBusy == false }
+        // The token exists at hestia, so its marker decides what is shown, not the storage that failed.
+        fixture.await { it.problem == HestiaDevicePairingProblem.ExchangeUncertain && it.ui?.isBusy == false }
         assertEquals(listOf(ExchangePath), fixture.posts.map { it.path })
         assertTrue(fixture.scheduledRevocations > 0)
         assertNull((fixture.attempts.read(Origin, Actor) as HestiaPairingAttemptRead.Pending).attempt.verifiedSlot)
@@ -1985,6 +1986,7 @@ class HestiaDevicePairingControllerTest {
         // The same process still holds the bearer, and the marker goes once hestia confirms.
         fixture.keys.locked = false
         assertTrue(fixture.drainRevocations())
+        assertEquals(listOf(ExchangePath, RevokePath), fixture.posts.map { it.path })
         assertEquals(OneDevice, fixture.posts.last().bearerToken)
         assertEquals(HestiaPairingAttemptRead.Missing, fixture.attempts.read(Origin, Actor))
     }
