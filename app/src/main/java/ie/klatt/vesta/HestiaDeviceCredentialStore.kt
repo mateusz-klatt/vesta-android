@@ -361,14 +361,24 @@ internal open class HestiaDeviceCredentialStore(
                 current.install.read
             }
             QueueGate.Retired -> {
-                coordinator.invalidate(key(credential))
+                maskGivenUp(current.snapshot, key(credential))
                 HestiaDeviceCredentialRead.Missing
             }
             QueueGate.Unknown -> {
-                maskUnreadable(current.snapshot, key(credential))
+                if (credential.revoking) {
+                    maskGivenUp(current.snapshot, key(credential))
+                } else {
+                    maskUnreadable(current.snapshot, key(credential))
+                }
                 HestiaDeviceCredentialRead.Unavailable
             }
         }
+    }
+
+    /** [key] is what is installed, so it also settles an unreadable state whose bearer was not known. */
+    private fun maskGivenUp(snapshot: HestiaDeviceRevocationCoordinator.Admission, key: String) {
+        val masked = HestiaDeviceRevocationCoordinator.Admission(snapshot.revision + 1)
+        if (!coordinator.admission.compareAndSet(snapshot, masked)) coordinator.invalidate(key)
     }
 
     private fun maskUnreadable(snapshot: HestiaDeviceRevocationCoordinator.Admission, key: String) {
@@ -386,9 +396,11 @@ internal open class HestiaDeviceCredentialStore(
     )
 
     /** For the main thread: whether [credential] was installed and not retired when the disk was last read. */
-    fun cachedAdmission(credential: HestiaDeviceCredential): Boolean = coordinator.admission.get().let {
-        it.key == key(credential) && (credential.installGeneration == null || it.generation == credential.installGeneration)
-    }
+    fun cachedAdmission(
+        credential: HestiaDeviceCredential,
+        admission: HestiaDeviceRevocationCoordinator.Admission = coordinator.admission.get(),
+    ): Boolean = admission.key == key(credential) &&
+        (credential.installGeneration == null || admission.generation == credential.installGeneration)
 
     /** For the main thread: whether the last check on disk could not tell what is installed. */
     fun installUnreadable(): Boolean = coordinator.admission.get().unreadable
@@ -529,7 +541,26 @@ internal open class HestiaDeviceCredentialStore(
     }
 
     private fun publishInstall(credential: HestiaDeviceCredential): String {
+        val held = coordinator.admission.get().held
         val snapshot = coordinator.invalidate()
+        var published = false
+        try {
+            return writeInstall(credential, snapshot).also { published = true }
+        } finally {
+            // Either token may be installed now, and only a read can tell: the old one was not given up by this.
+            if (!published && held != null) {
+                coordinator.admission.compareAndSet(
+                    snapshot,
+                    HestiaDeviceRevocationCoordinator.Admission(snapshot.revision, unreadable = true, masked = held),
+                )
+            }
+        }
+    }
+
+    private fun writeInstall(
+        credential: HestiaDeviceCredential,
+        snapshot: HestiaDeviceRevocationCoordinator.Admission,
+    ): String {
         coordinator.syncedInstall = null
         val generation = UUID.randomUUID().toString()
         writeRecord(credential, record(generation))

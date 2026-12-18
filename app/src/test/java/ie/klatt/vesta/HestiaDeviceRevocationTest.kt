@@ -426,6 +426,34 @@ class HestiaDeviceRevocationTest {
     }
 
     @Test
+    fun anInstallThatFailsLeavesTheOldTokenUnreadableAndNotGivenUp() = runTest {
+        val phone = Phone()
+        val installed = phone.install("first")
+        phone.disk.refuse(DiskStep.Write) { it.name == "active-ref" }
+        assertFalse(phone.store.save(credential("second")))
+        assertFalse(phone.store.cachedAdmission(installed))
+        assertTrue(phone.store.installUnreadable())
+
+        phone.disk.heal()
+        assertEquals("first", phone.installedToken())
+        assertTrue(phone.store.cachedAdmission(installed))
+        assertFalse(phone.store.installUnreadable())
+    }
+
+    @Test
+    fun aTokenFoundGivenUpIsNoLongerUnreadable() = runTest {
+        for (queueReadable in listOf(true, false)) {
+            val phone = Phone()
+            assertTrue(phone.store.queueRevocation(phone.install("first")))
+            // As after a check that could not read what is installed.
+            phone.store.coordinator.admission.set(HestiaDeviceRevocationCoordinator.Admission(unreadable = true))
+            if (!queueReadable) phone.disk.refuse(DiskStep.Read, DiskStep.Write) { it.extension == "revoke" }
+            phone.store.readInstalled()
+            assertFalse(phone.store.installUnreadable())
+        }
+    }
+
+    @Test
     fun aQueueEntryThatCannotBeReadIsStillOneGivenUp() = runTest {
         for (queued in listOf(true, false)) {
             val phone = Phone()

@@ -90,19 +90,17 @@ internal class HestiaAlarmPresenceApi(
                 HestiaDeviceTokenExpired -> AlarmReportResult.DeviceExpired
                 "device_token_invalid" -> AlarmReportResult.Unrecognized
                 "device_token_revoked" -> AlarmReportResult.Refused
-                null -> AlarmReportResult.Retry
-                else -> AlarmReportResult.Rejected
+                else -> AlarmReportResult.Retry
             }
             403 -> when (response.errorCode()) {
                 "alarm_presence_replaced" -> AlarmReportResult.Replaced
                 in PresenceRefusals -> AlarmReportResult.Refused
-                null -> AlarmReportResult.Retry
-                else -> AlarmReportResult.Rejected
+                else -> AlarmReportResult.Retry
             }
-            400 -> AlarmReportResult.Rejected
+            400 -> if (response.errorCode() == null) AlarmReportResult.Retry else AlarmReportResult.Rejected
             // Also 404, 405, 410 and 501: a proxy can give them while hestia is being deployed, so they say nothing about
             // whether this phone may report. Only hestia's permission list does. The same goes for a 401 or 403 above
-            // that does not have hestia's error code.
+            // without a code that hestia gives here, and for a 400 without any.
             else -> AlarmReportResult.Retry
         }
     }

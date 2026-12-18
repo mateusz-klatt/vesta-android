@@ -120,7 +120,7 @@ internal class HestiaDeviceRevocationCoordinator {
 
     /**
      * Masks [key], or whichever bearer is admitted, until a later check on disk admits one again.
-     * [unreadable]: because the disk could not tell, not because the bearer was given up. One already given up stays so,
+     * [unreadable]: because the disk could not tell, not because the bearer was given up. One already given up stays so here,
      * and giving up one bearer says nothing about another.
      */
     fun invalidate(key: String? = null, unreadable: Boolean = false): Admission = admission.updateAndGet {
