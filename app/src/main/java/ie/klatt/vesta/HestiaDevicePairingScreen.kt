@@ -18,7 +18,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -79,7 +78,7 @@ internal fun HestiaDevicePairingScreen(
         TopAppBar(
             title = { Text(stringResource(title)) },
             navigationIcon = {
-                TextButton(onClick = onClose, enabled = !busy) { Text(stringResource(R.string.hestia_pairing_cancel)) }
+                HestiaTextButton(onClick = onClose, enabled = !busy) { Text(stringResource(R.string.hestia_pairing_cancel)) }
             },
         )
     }) { insets ->
@@ -126,7 +125,7 @@ internal fun HestiaDevicePairingScreen(
                         }
                     }
                     if (state.canResetAttempt) {
-                        TextButton(onClick = { confirmReset = true }, enabled = !busy) {
+                        HestiaTextButton(onClick = { confirmReset = true }, enabled = !busy) {
                             Text(stringResource(R.string.hestia_pairing_checked_devices))
                         }
                     }

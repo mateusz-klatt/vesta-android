@@ -12,7 +12,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -114,7 +113,7 @@ internal fun HestiaDevicePairingSection(
             )
         }
         if (requiresUpdate || denied || (canPair && !ui.needsSignIn && (!paired || ui.canPairAgain))) {
-            TextButton(
+            HestiaTextButton(
                 onClick = onPair,
                 modifier = Modifier.padding(horizontal = 16.dp),
                 enabled = !ui.isBusy,
@@ -123,7 +122,7 @@ internal fun HestiaDevicePairingSection(
             }
         }
         if (onResetAttempt != null) {
-            TextButton(
+            HestiaTextButton(
                 onClick = { confirmReset = true },
                 modifier = Modifier.padding(horizontal = 16.dp),
                 enabled = !ui.isBusy,
@@ -135,7 +134,7 @@ internal fun HestiaDevicePairingSection(
             HestiaUnpairButton(enabled = !ui.isBusy, onClick = { confirmUnpair = true })
         }
         if (ui.needsSignIn) {
-            TextButton(
+            HestiaTextButton(
                 onClick = onSignInAgain,
                 modifier = Modifier.padding(horizontal = 16.dp),
                 enabled = !ui.isBusy,
@@ -170,7 +169,7 @@ internal fun HestiaDevicePairingSection(
 
 @Composable
 internal fun HestiaUnpairButton(enabled: Boolean, onClick: () -> Unit) {
-    TextButton(
+    HestiaTextButton(
         onClick = onClick,
         modifier = Modifier.padding(horizontal = 16.dp),
         enabled = enabled,
@@ -190,12 +189,12 @@ internal fun HestiaResetAttemptConfirmation(busy: Boolean, onDismiss: () -> Unit
         onDismissRequest = onDismiss,
         text = { Text(stringResource(R.string.hestia_pairing_reset_confirmation)) },
         confirmButton = {
-            TextButton(onClick = onConfirm, enabled = !busy) {
+            HestiaTextButton(onClick = onConfirm, enabled = !busy) {
                 Text(stringResource(R.string.hestia_pairing_checked_devices))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.hestia_pairing_cancel)) }
+            HestiaTextButton(onClick = onDismiss) { Text(stringResource(R.string.hestia_pairing_cancel)) }
         },
     )
 }
@@ -217,7 +216,7 @@ internal fun HestiaUnpairConfirmation(
             null
         },
         confirmButton = {
-            TextButton(
+            HestiaTextButton(
                 onClick = onUnpair,
                 enabled = !state.isBusy,
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
@@ -226,7 +225,7 @@ internal fun HestiaUnpairConfirmation(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.hestia_pairing_cancel)) }
+            HestiaTextButton(onClick = onDismiss) { Text(stringResource(R.string.hestia_pairing_cancel)) }
         },
     )
 }

@@ -25,7 +25,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -184,7 +183,7 @@ internal fun HestiaReceiptInboxScreen(
                 actions = {
                     if (selected?.saving == true) CircularProgressIndicator(Modifier.size(24.dp))
                     val dismiss = if (picker != null) R.string.hestia_receipt_picker_cancel else R.string.display_settings_done
-                    TextButton(onClick = onDismiss, enabled = picker?.confirming != true) { Text(stringResource(dismiss)) }
+                    HestiaTextButton(onClick = onDismiss, enabled = picker?.confirming != true) { Text(stringResource(dismiss)) }
                 },
             )
         },
@@ -420,7 +419,7 @@ private fun LazyListScope.receiptTransaction(
 private fun LazyListScope.receiptFindTransaction(selection: HestiaReceiptInboxSelection, onOpen: () -> Unit) {
     if (selection.offersTransactionSearch) {
         item {
-            TextButton(onClick = onOpen, enabled = selection.canPickTransaction) {
+            HestiaTextButton(onClick = onOpen, enabled = selection.canPickTransaction) {
                 Text(stringResource(R.string.hestia_receipt_picker_open))
             }
         }
@@ -491,7 +490,7 @@ private fun ReceiptInboxIssue(
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     )
     if (issue.reopens) {
-        TextButton(onClick = onReopen, enabled = !selection.saving && !selection.reloading) {
+        HestiaTextButton(onClick = onReopen, enabled = !selection.saving && !selection.reloading) {
             Text(stringResource(R.string.hestia_receipt_inbox_retry))
         }
     }
@@ -598,7 +597,7 @@ private fun ReceiptInboxFailure(failure: HestiaReceiptInboxContent.Failed, onRet
     ) {
         Text(stringResource(failure.message), textAlign = TextAlign.Center)
         if (failure.retryable) {
-            TextButton(onClick = onRetry) { Text(stringResource(R.string.hestia_receipt_inbox_retry)) }
+            HestiaTextButton(onClick = onRetry) { Text(stringResource(R.string.hestia_receipt_inbox_retry)) }
         }
     }
 }

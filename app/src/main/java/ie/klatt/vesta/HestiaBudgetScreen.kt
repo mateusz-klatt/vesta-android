@@ -32,7 +32,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -118,7 +117,7 @@ internal fun HestiaBudgetScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.hestia_budget_title)) },
                 navigationIcon = {
-                    TextButton(onClick = onClose) { Text(stringResource(R.string.display_settings_done)) }
+                    HestiaTextButton(onClick = onClose) { Text(stringResource(R.string.display_settings_done)) }
                 },
             )
         },
@@ -272,7 +271,7 @@ private fun BudgetCurrencyMenu(currency: String, currencies: List<String>, onSel
     var expanded by remember { mutableStateOf(false) }
     val description = stringResource(R.string.hestia_budget_currency)
     Box {
-        TextButton(onClick = { expanded = true }, modifier = Modifier.semantics { contentDescription = description }) {
+        HestiaTextButton(onClick = { expanded = true }, modifier = Modifier.semantics { contentDescription = description }) {
             Text(currency)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -588,7 +587,7 @@ private fun BudgetStatus(content: HestiaBudgetContent.Failed, onRetry: () -> Uni
             )
         }
         if (content.retryable) {
-            TextButton(onClick = onRetry) { Text(stringResource(R.string.hestia_budget_retry)) }
+            HestiaTextButton(onClick = onRetry) { Text(stringResource(R.string.hestia_budget_retry)) }
         }
     }
 }

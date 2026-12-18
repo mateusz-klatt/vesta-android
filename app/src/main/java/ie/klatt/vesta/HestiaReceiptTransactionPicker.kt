@@ -20,7 +20,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -124,6 +123,7 @@ internal fun HestiaReceiptTransactionPicker(
     ) {
         item {
             OutlinedTextField(
+                colors = hestiaTextFieldColors(),
                 value = query.text,
                 onValueChange = { actions.onSearch(query.copy(text = it)) },
                 label = { Text(stringResource(R.string.hestia_receipt_picker_search)) },
@@ -198,7 +198,7 @@ private fun LazyListScope.pickerResults(picker: HestiaReceiptPickerUi, actions: 
                             R.string.hestia_receipt_inbox_retry
                         }
                         val retry = if (picker.pageFailure == null) actions.onLoadMore else actions.onRetry
-                        TextButton(onClick = retry) { Text(stringResource(title)) }
+                        HestiaTextButton(onClick = retry) { Text(stringResource(title)) }
                     }
                 }
             }
@@ -277,7 +277,7 @@ private fun PickerFailure(@StringRes message: Int, onRetry: (() -> Unit)?) {
     ) {
         Text(stringResource(R.string.hestia_receipt_picker_failed), color = MaterialTheme.colorScheme.error)
         PickerCaption(stringResource(message))
-        onRetry?.let { TextButton(onClick = it) { Text(stringResource(R.string.hestia_receipt_inbox_retry)) } }
+        onRetry?.let { HestiaTextButton(onClick = it) { Text(stringResource(R.string.hestia_receipt_inbox_retry)) } }
     }
 }
 

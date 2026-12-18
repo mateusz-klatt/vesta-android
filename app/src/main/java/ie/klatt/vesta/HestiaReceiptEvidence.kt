@@ -11,7 +11,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -139,7 +138,7 @@ internal fun LazyListScope.receiptEvidenceSuggestion(
                     listOfNotNull(amount, suggestion.receiptCurrency).joinToString(" "),
                 )
             }
-            TextButton(onClick = actions.onAttach, enabled = selection.canAttachEvidence) {
+            HestiaTextButton(onClick = actions.onAttach, enabled = selection.canAttachEvidence) {
                 Text(stringResource(R.string.hestia_receipt_evidence_attach))
             }
         }
@@ -170,7 +169,7 @@ internal fun LazyListScope.receiptEvidenceStatus(
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
                 if (evidence.retries && listed) {
-                    TextButton(
+                    HestiaTextButton(
                         onClick = { actions.onRetry(selection.summary.id) },
                         enabled = !selection.saving && !selection.reloading,
                     ) {
@@ -197,12 +196,12 @@ internal fun HestiaReceiptEvidenceConfirmation(selection: HestiaReceiptInboxSele
         onDismissRequest = actions.onDismiss,
         title = { Text(stringResource(R.string.hestia_receipt_evidence_confirm_title)) },
         confirmButton = {
-            TextButton(onClick = actions.onConfirm, enabled = selection.canAttachEvidence) {
+            HestiaTextButton(onClick = actions.onConfirm, enabled = selection.canAttachEvidence) {
                 Text(stringResource(R.string.hestia_receipt_evidence_attach))
             }
         },
         dismissButton = {
-            TextButton(onClick = actions.onDismiss) { Text(stringResource(R.string.hestia_receipt_picker_cancel)) }
+            HestiaTextButton(onClick = actions.onDismiss) { Text(stringResource(R.string.hestia_receipt_picker_cancel)) }
         },
     )
 }

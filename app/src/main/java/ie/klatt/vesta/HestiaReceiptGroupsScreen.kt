@@ -20,7 +20,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -91,7 +90,7 @@ internal fun receiptGroupsOverlay(
 /** iOS's Receipt groups entry over the review queue. */
 @Composable
 internal fun HestiaReceiptGroupsEntry(enabled: Boolean, onOpen: () -> Unit) {
-    TextButton(onClick = onOpen, enabled = enabled) {
+    HestiaTextButton(onClick = onOpen, enabled = enabled) {
         Icon(painterResource(R.drawable.ic_receipt_group), contentDescription = null, Modifier.size(20.dp))
         Text(stringResource(R.string.hestia_receipt_groups), Modifier.padding(start = 8.dp))
     }
@@ -128,7 +127,7 @@ internal fun LazyListScope.receiptGroupButton(
 ) {
     val group = receipt.group ?: return
     item {
-        TextButton(onClick = { onOpen(receipt) }, enabled = enabled, contentPadding = PaddingValues()) {
+        HestiaTextButton(onClick = { onOpen(receipt) }, enabled = enabled, contentPadding = PaddingValues()) {
             HestiaReceiptGroupBadge(group)
         }
     }
@@ -142,7 +141,7 @@ private fun GroupScaffold(title: String, onDone: () -> Unit, content: @Composabl
         topBar = {
             TopAppBar(
                 title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                actions = { TextButton(onClick = onDone) { Text(stringResource(R.string.display_settings_done)) } },
+                actions = { HestiaTextButton(onClick = onDone) { Text(stringResource(R.string.display_settings_done)) } },
             )
         },
     ) { insets -> content(Modifier.fillMaxSize().padding(insets)) }
@@ -179,7 +178,7 @@ private fun GroupListPage(list: HestiaReceiptGroupList, onLoadMore: () -> Unit) 
     when {
         list.loadingMore -> CircularProgressIndicator(Modifier.size(24.dp))
         list.status == HestiaReceiptGroupListStatus.PageFailed -> GroupFailure(HestiaReceiptGroupFailure.Unavailable, onLoadMore)
-        else -> TextButton(onClick = onLoadMore) { Text(stringResource(R.string.hestia_receipt_picker_load_more)) }
+        else -> HestiaTextButton(onClick = onLoadMore) { Text(stringResource(R.string.hestia_receipt_picker_load_more)) }
     }
 }
 
@@ -291,7 +290,7 @@ private fun GroupFailure(failure: HestiaReceiptGroupFailure, onRetry: () -> Unit
     ) {
         Text(stringResource(R.string.hestia_receipt_group_unavailable), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         failure.message?.let { Text(stringResource(it), textAlign = TextAlign.Center) }
-        if (failure.retryable) TextButton(onClick = onRetry) { Text(stringResource(R.string.hestia_receipt_inbox_retry)) }
+        if (failure.retryable) HestiaTextButton(onClick = onRetry) { Text(stringResource(R.string.hestia_receipt_inbox_retry)) }
     }
 }
 

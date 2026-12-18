@@ -16,7 +16,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -90,7 +89,7 @@ internal fun HestiaAwayAlarmSection(
     ) { Text(stringResource(R.string.hestia_alarm_report_away)) }
     // A phone that a manager removed too: setting home is one way to report again.
     if (ui.optedIn && fine() && background()) {
-        TextButton(
+        HestiaTextButton(
             onClick = alarm::setHomeHere,
             enabled = !ui.savingHome,
             modifier = Modifier.padding(horizontal = 16.dp),
@@ -123,7 +122,7 @@ internal fun HestiaAwayAlarmSection(
         )
     }
     if (ui.locationSettings) {
-        TextButton(
+        HestiaTextButton(
             onClick = { context.openDeviceLocationSettings() },
             modifier = Modifier.padding(horizontal = 16.dp),
         ) { Text(stringResource(R.string.hestia_alarm_open_settings)) }
@@ -133,7 +132,7 @@ internal fun HestiaAwayAlarmSection(
             text = stringResource(R.string.hestia_alarm_permission_denied),
             modifier = Modifier.padding(horizontal = 24.dp),
         )
-        TextButton(
+        HestiaTextButton(
             onClick = { context.openLocationSettings() },
             modifier = Modifier.padding(horizontal = 16.dp),
         ) { Text(stringResource(R.string.hestia_alarm_open_settings)) }
@@ -162,7 +161,7 @@ internal fun HestiaAwayAlarmSection(
             modifier = Modifier.padding(horizontal = 24.dp),
         )
         AlarmRepair.Expired -> if (onPair != null) {
-            TextButton(onClick = onPair, modifier = Modifier.padding(horizontal = 16.dp)) {
+            HestiaTextButton(onClick = onPair, modifier = Modifier.padding(horizontal = 16.dp)) {
                 Text(stringResource(R.string.hestia_pairing_pair_again))
             }
         } else {
@@ -184,12 +183,12 @@ internal fun HestiaAwayAlarmSection(
             title = { Text(stringResource(R.string.hestia_alarm_section_title)) },
             text = { Text(stringResource(rationale)) },
             confirmButton = {
-                TextButton(onClick = alarm::onRationaleContinue) {
+                HestiaTextButton(onClick = alarm::onRationaleContinue) {
                     Text(stringResource(R.string.hestia_alarm_continue))
                 }
             },
             dismissButton = {
-                TextButton(onClick = alarm::onRationaleDismiss) {
+                HestiaTextButton(onClick = alarm::onRationaleDismiss) {
                     Text(stringResource(R.string.hestia_alarm_not_now))
                 }
             },

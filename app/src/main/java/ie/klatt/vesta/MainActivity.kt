@@ -29,11 +29,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -349,7 +347,7 @@ internal fun ReceiptScreen(state: ReceiptScanUi, actions: ReceiptScreenActions, 
                 } else {
                     ReceiptCaptureOptions(state, actions)
                 }
-                TextButton(onClick = actions.onHestia) {
+                HestiaTextButton(onClick = actions.onHestia) {
                     val label = if (onPaste == null) R.string.hestia_open else R.string.hestia_pairing_cancel
                     Text(stringResource(label))
                 }
@@ -373,13 +371,14 @@ internal fun ReceiptScreen(state: ReceiptScanUi, actions: ReceiptScreenActions, 
                 }
                 if (state.offersCameraSettings) {
                     val context = LocalContext.current
-                    OutlinedButton(onClick = context::openAppSettings) {
+                    HestiaOutlinedButton(onClick = context::openAppSettings) {
                         Text(stringResource(R.string.hestia_qr_open_settings))
                     }
                 }
                 state.text?.takeIf { stagedPhotos == null }?.let { text ->
                     ReceiptOverlapNotice(state)
                     OutlinedTextField(
+                        colors = hestiaTextFieldColors(),
                         value = text,
                         onValueChange = actions.onEditText,
                         enabled = !state.isBusy,
@@ -414,7 +413,7 @@ private fun ReceiptCaptureOptions(state: ReceiptScanUi, actions: ReceiptScreenAc
     ) {
         Text(stringResource(R.string.take_receipt_photo))
     }
-    OutlinedButton(
+    HestiaOutlinedButton(
         onClick = actions.onPhotoPicker,
         enabled = !state.isBusy && state.photoPickerAvailable,
         modifier = Modifier.fillMaxWidth(),
@@ -423,11 +422,11 @@ private fun ReceiptCaptureOptions(state: ReceiptScanUi, actions: ReceiptScreenAc
     }
     val onPaste = actions.onPaste
     if (onPaste != null) {
-        TextButton(onClick = onPaste, enabled = !state.isBusy) {
+        HestiaTextButton(onClick = onPaste, enabled = !state.isBusy) {
             Text(stringResource(R.string.hestia_submission_paste))
         }
     }
-    OutlinedButton(onClick = actions.onLongReceipt, enabled = !state.isBusy, modifier = Modifier.fillMaxWidth()) {
+    HestiaOutlinedButton(onClick = actions.onLongReceipt, enabled = !state.isBusy, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.receipt_long_scan))
     }
 }

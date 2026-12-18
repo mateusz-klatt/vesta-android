@@ -10,17 +10,25 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -54,6 +62,36 @@ internal fun HestiaCard(
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = verticalArrangement, content = content)
     }
 }
+
+/** Material's text button, with a label that is readable in the light theme. */
+@Composable
+internal fun HestiaTextButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    colors: ButtonColors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.accentText),
+    contentPadding: PaddingValues = ButtonDefaults.TextButtonContentPadding,
+    content: @Composable RowScope.() -> Unit,
+) {
+    TextButton(onClick, modifier, enabled, colors = colors, contentPadding = contentPadding, content = content)
+}
+
+/** Material's outlined button, with a label that is readable in the light theme. */
+@Composable
+internal fun HestiaOutlinedButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    colors: ButtonColors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.accentText),
+    content: @Composable RowScope.() -> Unit,
+) {
+    OutlinedButton(onClick, modifier, enabled, colors = colors, content = content)
+}
+
+/** Text field colours whose focused label is readable in the light theme. */
+@Composable
+internal fun hestiaTextFieldColors(): TextFieldColors =
+    OutlinedTextFieldDefaults.colors(focusedLabelColor = MaterialTheme.colorScheme.accentText)
 
 /** A message with an icon in the secondary colour, as iOS shows one. It is read out when it appears. */
 @Composable

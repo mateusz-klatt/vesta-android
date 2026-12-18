@@ -33,12 +33,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -290,7 +288,7 @@ internal fun HestiaConnectionScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 if (home == null) {
-                    TextButton(onClick = onReceipts) { Text(stringResource(R.string.hestia_submission_scan)) }
+                    HestiaTextButton(onClick = onReceipts) { Text(stringResource(R.string.hestia_submission_scan)) }
                     Text(stringResource(R.string.hestia_title), style = MaterialTheme.typography.headlineLarge)
                 }
                 val message = state.message
@@ -312,6 +310,7 @@ internal fun HestiaConnectionScreen(
                 when (val page = state.page) {
                     HestiaConnectionPage.Address -> {
                         OutlinedTextField(
+                            colors = hestiaTextFieldColors(),
                             value = state.address,
                             onValueChange = viewModel::editAddress,
                             enabled = !state.isRestoring,
@@ -338,7 +337,7 @@ internal fun HestiaConnectionScreen(
                         LaunchedEffect(page.origin) { viewModel.refreshQrLoginAvailability() }
                         SignInForm(page.origin, state.isBusy || state.canRetryCleanup, viewModel::signIn)
                         QrLoginSection(state) { scanningQr = true }
-                        TextButton(onClick = viewModel::changeServer) {
+                        HestiaTextButton(onClick = viewModel::changeServer) {
                             Text(stringResource(R.string.hestia_change_server))
                         }
                     }
@@ -437,6 +436,7 @@ private fun SignInForm(origin: HestiaOrigin, busy: Boolean, onSignIn: (String, S
     val password = remember(origin) { TextFieldState() }
     Text(origin.address, style = MaterialTheme.typography.bodyMedium)
     OutlinedTextField(
+        colors = hestiaTextFieldColors(),
         value = user,
         onValueChange = { user = it },
         label = { Text(stringResource(R.string.hestia_username)) },
@@ -466,7 +466,7 @@ private fun SignInForm(origin: HestiaOrigin, busy: Boolean, onSignIn: (String, S
 @Composable
 private fun QrLoginSection(state: HestiaConnectionUi, onScan: () -> Unit) {
     if (!state.canScanQrLogin) return
-    OutlinedButton(onClick = onScan, enabled = !state.isBusy, modifier = Modifier.fillMaxWidth()) {
+    HestiaOutlinedButton(onClick = onScan, enabled = !state.isBusy, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.hestia_qr_scan))
     }
     state.qrLogin.message?.let { message ->
@@ -496,8 +496,8 @@ private fun QrLoginConfirmation(origin: HestiaOrigin, onConfirm: () -> Unit, onC
         title = { Text(stringResource(R.string.hestia_qr_confirm_title)) },
         // Isolate this left-to-right origin inside the translated prompt.
         text = { Text(stringResource(R.string.hestia_qr_confirm_message, "\u2066${origin.address}\u2069")) },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.hestia_sign_in)) } },
-        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.hestia_pairing_cancel)) } },
+        confirmButton = { HestiaTextButton(onClick = onConfirm) { Text(stringResource(R.string.hestia_sign_in)) } },
+        dismissButton = { HestiaTextButton(onClick = onCancel) { Text(stringResource(R.string.hestia_pairing_cancel)) } },
     )
 }
 
@@ -622,7 +622,7 @@ private fun LocalNetworkAccess(enabled: Boolean) {
         denied = !granted
     }
     if (!hasAccess) {
-        TextButton(onClick = { requestPermission.launch(permission) }, enabled = enabled) {
+        HestiaTextButton(onClick = { requestPermission.launch(permission) }, enabled = enabled) {
             Text(stringResource(R.string.hestia_local_network))
         }
     }

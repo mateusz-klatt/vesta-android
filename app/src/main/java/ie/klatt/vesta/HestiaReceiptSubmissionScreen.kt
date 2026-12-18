@@ -26,12 +26,10 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
@@ -79,12 +77,12 @@ internal fun HestiaReceiptSubmissionScreen(
             title = { Text(stringResource(R.string.hestia_submission_title)) },
             actions = {
                 if (ui.requiresPairing && onPairAgain != null) {
-                    TextButton(enabled = !ui.busy, onClick = onPairAgain) {
+                    HestiaTextButton(enabled = !ui.busy, onClick = onPairAgain) {
                         Text(stringResource(R.string.hestia_pairing_pair_again))
                     }
                 }
                 val label = if (finished) R.string.display_settings_done else R.string.hestia_pairing_cancel
-                TextButton(enabled = !ui.busy, onClick = { store.close() }) { Text(stringResource(label)) }
+                HestiaTextButton(enabled = !ui.busy, onClick = { store.close() }) { Text(stringResource(label)) }
             },
         )
     }) { insets ->
@@ -102,6 +100,7 @@ internal fun HestiaReceiptSubmissionScreen(
                     is HestiaReceiptSubmissionPage.Text -> {
                         item {
                             OutlinedTextField(
+                                colors = hestiaTextFieldColors(),
                                 value = page.text, onValueChange = store::editText, enabled = !ui.busy,
                                 label = { Text(stringResource(R.string.hestia_submission_text)) },
                                 supportingText = { Text(stringResource(R.string.hestia_submission_text_help)) },
@@ -144,7 +143,7 @@ internal fun HestiaReceiptSubmissionScreen(
                                     enabled = !ui.busy && confirmation != null && !totalMismatch,
                                     onClick = { store.save() },
                                 ) { Text(stringResource(R.string.hestia_submission_save)) }
-                                TextButton(enabled = !ui.busy, onClick = { store.backToText() }) {
+                                HestiaTextButton(enabled = !ui.busy, onClick = { store.backToText() }) {
                                     Text(stringResource(R.string.hestia_submission_back_to_text))
                                 }
                             }
@@ -307,6 +306,7 @@ private fun ReceiptField(
     onChange: (String) -> Unit,
 ) {
     OutlinedTextField(
+        colors = hestiaTextFieldColors(),
         value = text, onValueChange = onChange, enabled = enabled, singleLine = true,
         label = { Text(stringResource(label)) }, modifier = Modifier.fillMaxWidth(),
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = keyboard),
@@ -321,7 +321,7 @@ private fun ReceiptDateField(date: LocalDate?, enabled: Boolean, onPick: (LocalD
     val formatted = date?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
     Column {
         Text(stringResource(R.string.hestia_submission_date), style = MaterialTheme.typography.labelMedium)
-        OutlinedButton(enabled = enabled, onClick = { pickerOpen = true }) {
+        HestiaOutlinedButton(enabled = enabled, onClick = { pickerOpen = true }) {
             Text(formatted ?: stringResource(R.string.hestia_submission_set_date))
         }
     }
@@ -333,13 +333,13 @@ private fun ReceiptDateField(date: LocalDate?, enabled: Boolean, onPick: (LocalD
         DatePickerDialog(
             onDismissRequest = { pickerOpen = false },
             confirmButton = {
-                TextButton(enabled = picker.selectedDateMillis != null, onClick = {
+                HestiaTextButton(enabled = picker.selectedDateMillis != null, onClick = {
                     picker.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC).toLocalDate()) }
                     pickerOpen = false
                 }) { Text(stringResource(R.string.display_settings_done)) }
             },
             dismissButton = {
-                TextButton(onClick = { pickerOpen = false }) { Text(stringResource(R.string.hestia_pairing_cancel)) }
+                HestiaTextButton(onClick = { pickerOpen = false }) { Text(stringResource(R.string.hestia_pairing_cancel)) }
             },
         ) { DatePicker(picker) }
     }
@@ -358,7 +358,7 @@ private fun <T> ReceiptChoice(
     Column {
         Text(stringResource(caption), style = MaterialTheme.typography.labelMedium)
         Box {
-            OutlinedButton(enabled = enabled, onClick = { picking = true }) {
+            HestiaOutlinedButton(enabled = enabled, onClick = { picking = true }) {
                 Text(stringResource(selected?.let(label) ?: R.string.hestia_submission_unknown))
             }
             DropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
