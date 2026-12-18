@@ -364,10 +364,23 @@ internal class AlarmPresenceCoordinator(
     /** [onAccess] as last called, while storage could not say what it applies to. */
     private var heldAccess: (() -> Unit)? = null
 
+    /**
+     * The person crossed the fence, or it was lost, while the record could not be read. Once it can be, the place in it
+     * is dropped and a new fence observes again. A process that dies first needs no note: the next one trusts neither
+     * the place nor the fence it finds.
+     */
+    private var missedEvent = false
+
+    /** [reconcile] was due while the record could not be read. */
+    private var reconcileOwed = false
+
     private fun owedClear(): AlarmClearIntent? = localClear ?: clearGate.intent()
 
     /** A clear is owed, or storage cannot tell. Until that is settled the record counts as empty, so nothing is sent. */
     private val masked: Boolean get() = localClear != null || clearGate.pending || !store.readable
+
+    /** Storage cannot tell what is enrolled, and nothing says that the person opted out. */
+    private val unreadable: Boolean get() = masked && owedClear() == null
 
     private fun currentEnrollment(): AlarmEnrollment = synchronized(clearGate.lock) {
         store.read().let { if (masked) it.withoutReporting() else it }
@@ -387,7 +400,8 @@ internal class AlarmPresenceCoordinator(
             heldAccess = null
             resolve()
         }
-        return true
+        if (missedEvent || reconcileOwed) reconcile()
+        return !masked
     }
 
     /** Unconditional: a fresh process has no record of what an earlier one registered. */
@@ -641,10 +655,7 @@ internal class AlarmPresenceCoordinator(
      * [onPlace] for a broadcast, which Android may end as soon as it finishes: returns once the delivery is stored.
      */
     suspend fun onTransition(place: AlarmPlace, geofenceIds: Collection<String>) {
-        if (!settled()) {
-            if (owedClear() == null) scheduler.reconcileSoon()
-            return
-        }
+        // Read first: settling may already replace the fence.
         val fence = currentEnrollment().homeId
         // Not stored in time: the record says so, and the next wake queues it.
         if (recordPlace(place, geofenceIds)) {
@@ -654,7 +665,9 @@ internal class AlarmPresenceCoordinator(
         // An event that found its fence stale stored a new id, which this process, maybe woken only for the
         // broadcast, has yet to register.
         val enrollment = currentEnrollment()
-        if (enrollment.homeId != fence && enrollment.reporting && enrollment.home != null) scheduler.reconcileSoon()
+        if (unreadable || enrollment.homeId != fence && enrollment.reporting && enrollment.home != null) {
+            scheduler.reconcileSoon()
+        }
     }
 
     private fun askToEnroll() {
@@ -694,7 +707,11 @@ internal class AlarmPresenceCoordinator(
 
     /** @return whether [place] was stored, so it needs delivering. */
     private fun recordPlace(place: AlarmPlace, geofenceIds: Collection<String>?): Boolean {
-        if (!settled() || !ensureCurrentBoot()) return false
+        if (!settled()) {
+            if (unreadable) invalidateFence()
+            return false
+        }
+        if (!ensureCurrentBoot()) return false
         val enrollment = currentEnrollment()
         if (deviceExpired || enrollment.homeId == invalidatedFence) return false
         if (geofenceIds != null && !locationGranted()) return false
@@ -731,15 +748,12 @@ internal class AlarmPresenceCoordinator(
      * process may have no Activity to reconcile it, so a one-time job registers the fence again if it still should.
      */
     suspend fun onGeofenceLost() {
-        if (!settled()) {
-            if (owedClear() == null) scheduler.reconcileSoon()
-            return
-        }
+        if (!settled() && !unreadable) return
         invalidateFence()
         // Shown at once if the new id could not be stored: the job may take a while.
         publish()
         val enrollment = currentEnrollment()
-        if (enrollment.reporting && enrollment.home != null) scheduler.reconcileSoon()
+        if (unreadable || enrollment.reporting && enrollment.home != null) scheduler.reconcileSoon()
     }
 
     /**
@@ -749,8 +763,9 @@ internal class AlarmPresenceCoordinator(
      *   should try again.
      */
     suspend fun recoverGeofence(replace: Boolean): Boolean {
-        if (!settled()) return false
-        if (replace) invalidateFence()
+        val settled = settled()
+        if (replace && (settled || unreadable)) invalidateFence()
+        if (!settled) return false
         val readable = accessKnown || adoptStoredCredential()
         locationReady = locationGranted()
         ensureCurrentBoot()
@@ -777,8 +792,9 @@ internal class AlarmPresenceCoordinator(
     private fun invalidateFence() {
         supersedeReport()
         installedHomeId = null
-        val enrollment = currentEnrollment()
-        val id = enrollment.homeId ?: return
+        val id = currentEnrollment().homeId
+        missedEvent = id == null && unreadable
+        if (id == null) return
         // Lost earlier, maybe in a process that died: the warning stays until the replacement is registered.
         if (id == invalidatedFence) fenceFailure = fenceFailure ?: AlarmFenceResult.Failed
         invalidatedFence = id
@@ -796,7 +812,7 @@ internal class AlarmPresenceCoordinator(
     private fun ensureCurrentBoot(): Boolean {
         val enrollment = currentEnrollment()
         val id = enrollment.homeId ?: return true
-        if (enrollment.fenceBoot != bootCount() || id == invalidatedFence) {
+        if (missedEvent || enrollment.fenceBoot != bootCount() || id == invalidatedFence) {
             invalidateFence()
             return false
         }
@@ -940,7 +956,8 @@ internal class AlarmPresenceCoordinator(
         synchronized(clearGate.lock) {
             localClear = AlarmClearIntent.Clear
             clearGate.record(AlarmClearIntent.Clear)
-            // If that fails, the intent goes too: deleting the record needs neither the cipher nor a new file.
+            // If that fails, the intent goes too: an empty record needs no new file. A record that cannot be read is
+            // not replaced either way, and the clear stays owed.
             if (store.update { kept } || store.update { AlarmEnrollment() }) {
                 localClear = null
                 clearGate.record(false)
@@ -1185,6 +1202,12 @@ internal class AlarmPresenceCoordinator(
     }
 
     private fun reconcile(homeFailed: Boolean = mutableUi.value.homeFailed) {
+        // What is registered and scheduled stays as it is: the next wake settles it.
+        reconcileOwed = unreadable
+        if (reconcileOwed) {
+            publish()
+            return
+        }
         ensureCurrentBoot()
         val unseen = currentEnrollment()
         // This process cannot show that the fence stayed registered, or that location access did not lapse, since
