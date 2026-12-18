@@ -497,7 +497,7 @@ private fun ReceiptInboxIssue(
 }
 
 @Composable
-private fun ReceiptInboxPlanNote(plan: HestiaReceiptInboxConfirmPlan) {
+internal fun ReceiptInboxPlanNote(plan: HestiaReceiptInboxConfirmPlan) {
     val (title, message) = when (plan) {
         is HestiaReceiptInboxConfirmPlan.Blocked -> when (plan.error) {
             HestiaReceiptConfirmLineError.InvalidForm ->

@@ -593,7 +593,7 @@ private fun JsonObject.receiptSummary(): HestiaReceiptInboxSummary {
 }
 
 /** A list with anything but line objects cannot be confirmed, so it reads as no list. */
-private fun JsonArray.storedLines(): List<HestiaReceiptStoredLine>? =
+internal fun JsonArray.storedLines(): List<HestiaReceiptStoredLine>? =
     map { (it as? JsonObject)?.storedLine() ?: return null }
 
 private fun JsonObject.storedLine() = HestiaReceiptStoredLine(
