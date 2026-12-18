@@ -804,9 +804,17 @@ internal class HestiaConnectionViewModel(
         leaveInstallation(HestiaSignOutDestination.SignIn)
     }
 
-    /** @param returned false when the app never left the screen, as in a rotation. */
-    fun onAppForeground(returned: Boolean = true) {
-        if (returned) devicePairing?.retryPendingRevokes()
+    /** The visible screen stopped only to be rebuilt, as in a rotation. One already in the background stopped for real. */
+    private var rebuildingScreen = false
+
+    fun onAppStopped(changingConfigurations: Boolean) {
+        rebuildingScreen = changingConfigurations
+    }
+
+    fun onAppForeground() {
+        // Only the person coming back gives exhausted revokes a new budget.
+        if (!rebuildingScreen) devicePairing?.retryPendingRevokes()
+        rebuildingScreen = false
         alarmPresence?.onForeground()
         alarmPush?.refresh()
     }

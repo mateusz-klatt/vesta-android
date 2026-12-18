@@ -62,10 +62,12 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
-        // Set only until the first resume after a configuration change.
-        @Suppress("DEPRECATION")
-        val recreated = lastNonConfigurationInstance != null
-        hestia.onAppForeground(returned = !recreated)
+        hestia.onAppForeground()
+    }
+
+    override fun onStop() {
+        hestia.onAppStopped(isChangingConfigurations)
+        super.onStop()
     }
 
     private val scan: ReceiptScanViewModel by viewModels(

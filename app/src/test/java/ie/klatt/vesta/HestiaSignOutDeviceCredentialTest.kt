@@ -5,9 +5,14 @@ import java.security.KeyStoreException
 import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
@@ -18,6 +23,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 /** Sign-out when the device-token vault cannot be read: it must never stay pending for good. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class HestiaSignOutDeviceCredentialTest {
     @get:Rule val folder = TemporaryFolder()
 
@@ -116,6 +122,21 @@ class HestiaSignOutDeviceCredentialTest {
         assertEquals(HestiaConnectionPage.SignIn(Origin), model.ui.first { !it.isBusy }.page)
         assertFalse(record.exists())
         assertEquals(listOf("device-synthetic"), devices.readRevocations().credentials.map { it.token })
+        assertEquals(1, scheduled)
+    }
+
+    @Test
+    fun onlyAReturnToTheAppLooksAfterOwedRevokesNotARotation() = runTest {
+        val model = homeModel()
+        assertTrue(devices.queueRevocation(presenceCredential()))
+        model.onAppStopped(changingConfigurations = true)
+        model.onAppForeground()
+        // The rotation is over, so this stop and start is the person leaving and coming back.
+        model.onAppStopped(changingConfigurations = false)
+        model.onAppForeground()
+        while (scheduled == 0) withContext(Dispatchers.IO) { delay(10) }
+        repeat(5) { devices.readRevocations() }
+        runCurrent()
         assertEquals(1, scheduled)
     }
 
