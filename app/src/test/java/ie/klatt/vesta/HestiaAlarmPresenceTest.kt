@@ -1079,6 +1079,19 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
+    fun anUnreadableVaultDoesNotForgetThatTheTokenExpired() = runTest {
+        val harness = harness(enrolledStore(), headless = { error("synthetic lock") })
+        harness.coordinator.onAccess(true, null, paired = true, account = account, deviceExpired = true)
+        assertEquals(AlarmRepair.Expired, harness.coordinator.ui.value.repair)
+        harness.coordinator.onAccess(true, null, paired = false, account = account, credentialUnreadable = true)
+        assertEquals(AlarmRepair.Expired, harness.coordinator.ui.value.repair)
+        assertNull(harness.geofence.installed)
+
+        harness.coordinator.onAccess(true, credential, paired = true, account = account)
+        assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
+    }
+
+    @Test
     fun aRetryThatFindsTheTokenBeingReadIsNotDone() = runTest {
         var vault: CompletableDeferred<Unit>? = null
         val harness = harness(enrolledStore(), headless = {

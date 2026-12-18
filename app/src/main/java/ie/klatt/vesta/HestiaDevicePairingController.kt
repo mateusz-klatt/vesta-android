@@ -160,7 +160,11 @@ internal class HestiaDevicePairingController(
     fun credentialMissing(): Boolean = binding?.let { it.ownedCredential == null && it.credentialMissing } == true
 
     /** The vault could not be read, so the bound account may still have a credential in it. */
-    fun credentialUnreadable(): Boolean = binding?.let { it.ownedCredential == null && it.credentialUnreadable } == true
+    fun credentialUnreadable(): Boolean = binding?.let {
+        val credential = it.ownedCredential
+        // A request can find the vault unreadable while the token is held here: it loses its admission, not its place.
+        if (credential == null) it.credentialUnreadable else !credential.expired && store.installUnreadable()
+    } == true
 
     /** The bound login, for the session-authorized alarm routes. */
     fun boundSession(): HestiaSession? = binding?.session

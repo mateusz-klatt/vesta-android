@@ -307,12 +307,7 @@ class HestiaDevicePairingControllerTest {
         fixture.controller.onUnpairing = { presence.onUnpairing() }
         fixture.controller.onUnpaired = { presence.onUnpaired() }
         presence.enrollPresence = { begin -> fixture.controller.enrollPresence(begin) }
-        fun sync() = presence.onAccess(
-            fixture.current.canReportPresence,
-            fixture.controller.presenceCredential(),
-            fixture.controller.hasPairedDevice(),
-            grantKnown = fixture.current.presenceKnown,
-        )
+        fun sync() = presence.follow(fixture.controller, fixture.current)
         fixture.bindReady()
         sync()
         presence.onToggle(true, fineGranted = true, backgroundGranted = true)
@@ -1986,6 +1981,79 @@ class HestiaDevicePairingControllerTest {
         fixture.controller.refresh()
         fixture.await { fixture.controller.hasPairedDevice() && !it.isChecking }
         assertFalse(fixture.controller.credentialUnreadable())
+    }
+
+    @Test
+    fun aCorruptCredentialIsNotAnUnreadableVault() = runTest {
+        val fixture = Fixture(backgroundScope)
+        assertTrue(fixture.store.save(credential(Session)))
+        fixture.credentialFile().let { it.writeBytes(it.readBytes().copyOf(10)) }
+        fixture.bindReady()
+        assertFalse(fixture.controller.hasPairedDevice())
+        assertFalse(fixture.controller.credentialUnreadable())
+        assertFalse(fixture.controller.credentialMissing())
+    }
+
+    /** Whether a request or the refresh itself is the first to find the vault unreadable. */
+    @Test
+    fun anUnreadableVaultLeavesTheFenceAndTheJobsOfAPairedPhone() = runTest {
+        for (foundByARequest in listOf(true, false)) {
+            var offline = false
+            val fixture = Fixture(
+                backgroundScope,
+                capabilitiesReply = { presenceCapabilities(true) },
+                features = { if (offline) throw HestiaFailure(HestiaFailureKind.Network) else Modern },
+            )
+            val token = credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))
+            assertTrue(fixture.store.save(token))
+            var fence: String? = null
+            var cancelled = 0
+            val presence = AlarmPresenceCoordinator(
+                store = MemoryAlarmEnrollmentStore(),
+                geofence = object : AlarmGeofenceMonitor {
+                    override fun replace(home: AlarmHome, requestId: String, onSettled: (AlarmFenceResult) -> Unit): Boolean {
+                        fence = requestId
+                        return true
+                    }
+                    override fun clear() { fence = null }
+                },
+                scheduler = object : AlarmRefreshScheduler {
+                    override fun ensure() = Unit
+                    override fun cancel() { cancelled++ }
+                    override fun deliverSoon() = Unit
+                },
+                locator = AlarmLocator { AlarmHome.of(10.0, 20.0) },
+                reporter = AlarmPresenceReporter { _, _, _ -> AlarmReportResult.Recorded },
+                scope = backgroundScope,
+                locationGranted = { true },
+            )
+            fixture.bindReady()
+            presence.follow(fixture.controller, fixture.current)
+            presence.onToggle(true, fineGranted = true, backgroundGranted = true)
+            presence.setHomeHere()
+            runCurrent()
+            val watched = requireNotNull(fence)
+            val before = cancelled
+
+            fixture.keys.locked = true
+            if (foundByARequest) {
+                offline = true
+                val refusal = runCatching { fixture.store.authorize(Origin, token.token) }.exceptionOrNull()
+                assertEquals(HestiaFailureKind.Network, (refusal as HestiaFailure).kind)
+                assertFalse(fixture.controller.hasPairedDevice())
+            }
+            fixture.controller.refresh()
+            presence.follow(fixture.controller, fixture.current)
+            fixture.await { !it.isChecking }
+            assertTrue(fixture.controller.credentialUnreadable())
+            presence.follow(fixture.controller, fixture.current)
+            assertEquals(watched, fence)
+            assertEquals(before, cancelled)
+
+            // A token given up counts as gone, whatever was unreadable before.
+            fixture.store.coordinator.invalidate()
+            assertFalse(foundByARequest && fixture.controller.credentialUnreadable())
+        }
     }
 
     @Test

@@ -99,8 +99,16 @@ internal class HestiaDeviceRevocationCoordinator {
     private val wakeLock = Any()
     private var wakeJob: Job? = null
 
-    /** The installed bearer last verified as not retired. [revision] dates checks, so an older one never unmasks. */
-    internal data class Admission(val revision: Long = 0, val key: String? = null, val generation: String? = null) {
+    /**
+     * The installed bearer last verified as not retired. [revision] dates checks, so an older one never unmasks.
+     * [unreadable]: there is none because the last check could not read the disk, not because it was given up.
+     */
+    internal data class Admission(
+        val revision: Long = 0,
+        val key: String? = null,
+        val generation: String? = null,
+        val unreadable: Boolean = false,
+    ) {
         fun admits(other: Admission): Boolean = key != null && key == other.key && generation == other.generation
     }
 
