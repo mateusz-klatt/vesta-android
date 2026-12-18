@@ -140,17 +140,22 @@ internal fun alarmTimeFormat(locale: Locale, is24Hour: Boolean): (Double) -> Str
     return { seconds -> format.format(Date((seconds * 1_000).toLong())) }
 }
 
+/** Hestia keeps receipt amounts with up to four decimals. */
+private const val ReceiptMoneyDecimals = 4
+
 /**
  * Money as iOS writes it. ICU's own formatter separates a currency code from the digits (`PLN 49.99`);
  * java.text does not. Null when the code is not a currency.
+ *
+ * @param exact also shows decimals that the currency doesn't have, up to the four that hestia keeps.
  */
-internal fun hestiaMoneyFormat(locale: Locale, code: String): ((BigDecimal) -> String)? {
+internal fun hestiaMoneyFormat(locale: Locale, code: String, exact: Boolean = false): ((BigDecimal) -> String)? {
     // java.util.Currency knows the ISO codes; ICU accepts any three letters.
     val digits = runCatching { java.util.Currency.getInstance(code) }.getOrNull()?.defaultFractionDigits ?: return null
     if (digits < 0) return { "${it.toPlainString()} $code" }
     // NumberFormat drops the currency for locales with Roman or Chinese numerals; this formatter keeps it.
     val format = NumberFormatter.withLocale(locale)
         .unit(Currency.getInstance(code))
-        .precision(Precision.fixedFraction(digits))
+        .precision(Precision.minMaxFraction(digits, if (exact) maxOf(digits, ReceiptMoneyDecimals) else digits))
     return { format.format(it).toString() }
 }
