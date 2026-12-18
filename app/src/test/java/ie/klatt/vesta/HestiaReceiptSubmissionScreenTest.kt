@@ -2,6 +2,9 @@ package ie.klatt.vesta
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -26,7 +29,9 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -308,19 +313,28 @@ class HestiaReceiptSubmissionScreenTest {
     }
 
     @Test
-    fun editingTheAmountShowsHowToFixANonMatchingItemSum() {
+    fun itemsThatDoNotAddUpAreSavedWithTheTotalAndABadFieldIsMarked() {
         val fixture = ReceiptSubmissionFixture(requestScope)
         compose.setContent {
             MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = {}) }
         }
         compose.onNodeWithText("Read receipt").performClick()
         compose.onNode(hasSetTextAction() and hasText("4.50")).performTextReplacement("5.50")
-        val message = "Fix the receipt text so the item totals add up to the total, then read it again."
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(message))
+        val list = compose.onNode(hasScrollToIndexAction())
+        val message = "Items were read partially — the receipt is confirmed using its total."
+        list.performScrollToNode(hasText(message))
         compose.onNodeWithText(message).assertIsDisplayed()
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Save receipt"))
+        list.performScrollToNode(hasText("12:34"))
+        compose.onNode(hasSetTextAction() and hasText("12:34")).performTextReplacement("25:00")
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error)).assert(hasText("25:00"))
+        list.performScrollToNode(hasText("Save receipt"))
         compose.onNodeWithText("Save receipt").assertIsNotEnabled()
-        compose.runOnIdle { assertEquals(listOf("parse-text"), fixture.actions) }
+        list.performScrollToNode(hasText("25:00"))
+        compose.onNode(hasSetTextAction() and hasText("25:00")).performTextReplacement("")
+        list.performScrollToNode(hasText("Save receipt"))
+        compose.onNodeWithText("Save receipt").performClick()
+        compose.onNodeWithText("Receipt saved").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(listOf("parse-text", "confirm"), fixture.actions) }
     }
 }
 
@@ -383,6 +397,32 @@ class HestiaReceiptSubmissionStoreTest {
     }
 
     @Test
+    fun itemsThatDoNotAddUpAreSavedWithoutABankTransaction() = runTest {
+        // Total, then the lines the confirm sends as name, net and kind.
+        val cases = listOf(
+            "5.50" to listOf(
+                Triple("Fixture item", "4.5", "item"), Triple("Pozostałe / nierozpoznane pozycje", "1", "item"),
+            ),
+            "3.50" to listOf(Triple("Tylko suma", "3.5", "other")),
+        )
+        for ((total, lines) in cases) {
+            val fixture = ReceiptSubmissionFixture(this)
+            fixture.store.readText().join()
+            fixture.store.editFields { copy(total = total) }
+            fixture.store.save().join()
+            assertEquals(HestiaReceiptSubmissionPage.Saved(linked = false), fixture.store.ui.value.page)
+            val sent = Json.parseToJsonElement(fixture.requests.last().body!!).jsonObject
+            assertEquals(JsonPrimitive(total), sent["total_amount"])
+            assertEquals(JsonNull, sent["link"])
+            assertEquals(lines, sent.getValue("lines").jsonArray.map { item ->
+                val line = item.jsonObject
+                fun value(name: String) = line.getValue(name).jsonPrimitive.content
+                Triple(value("raw_name"), value("net_line_total"), value("line_kind"))
+            })
+        }
+    }
+
+    @Test
     fun backToTextAndCancelDiscardOnlyTheirCurrentDraft() = runTest {
         val fixture = ReceiptSubmissionFixture(this)
         val store = fixture.store
@@ -432,10 +472,10 @@ class HestiaReceiptSubmissionStoreTest {
         store.editFields { copy(taxNumber = "111", total = "0") }
         store.save().join()
         assertEquals(listOf("parse-text"), fixture.actions)
-        store.editFields { copy(taxNumber = "", total = "5.50") }
+        store.editFields { copy(taxNumber = "", total = "4.50", date = null) }
         store.save().join()
         assertEquals(listOf("parse-text"), fixture.actions)
-        store.editFields { copy(taxNumber = "", total = "4.50") }
+        store.editFields { copy(date = LocalDate.of(2026, 12, 3)) }
         val canceled = store.save()
         canceled.join()
         assertTrue(canceled.isCancelled)
@@ -762,7 +802,9 @@ private class ReceiptSubmissionFixture(
                 {"receipt_id":"$receiptId","version":7,"draft":{"receipt_id":"$receiptId","version":7,
                  "status":"draft","raw_shop_name":"Fixture shop","receipt_date":"2026-12-03","receipt_time":"12:34",
                  "receipt_kind":"purchase","payment_method":"$payment","total_amount":"4.50","currency":"PLN",$draftExtras
-                 "lines":[{"raw_name":"Fixture item","net_line_total":"4.50"}]},"candidates":$candidates}
+                 "lines":[{"line_no":1,"line_kind":"item","raw_name":"Fixture item","quantity":"1","raw_unit":null,
+                  "unit_price_raw":null,"gross_line_total":"4.50","discount_amount":"0","net_line_total":"4.50",
+                  "ptu_code":null}]},"candidates":$candidates}
             """)
             "confirm" -> HestiaResponse(
                 200, """{"ok":true,"receipt":{"receipt_id":"$receiptId","version":8,$confirmExtras"status":"confirmed"}}""",

@@ -110,18 +110,29 @@ internal data class HestiaReceiptInboxDetail(
 
     private fun planConfirmation(): HestiaReceiptInboxConfirmPlan {
         if (summary.kind == null) return HestiaReceiptInboxConfirmPlan.Blocked(HestiaReceiptConfirmLineError.InvalidForm)
-        val total = summary.totalAmount?.let(HestiaReceiptConfirmLines::normalizeTotal)
-            ?: return HestiaReceiptInboxConfirmPlan.Blocked(HestiaReceiptConfirmLineError.InvalidTotal)
-        val stored = lines ?: return HestiaReceiptInboxConfirmPlan.Blocked(HestiaReceiptConfirmLineError.InvalidForm)
-        return try {
-            val plan = HestiaReceiptConfirmLines.plan(summary.documentKind, stored, total)
-            val sent = HestiaReceiptConfirmLines.linesForRequest(
-                plan, summary.documentKind, stored, summary.invoiceNumber, summary.rawShopName, total,
-            )
-            HestiaReceiptInboxConfirmPlan.Ready(total, sent, plan.adjustment)
-        } catch (failure: HestiaReceiptConfirmLineFailure) {
-            HestiaReceiptInboxConfirmPlan.Blocked(failure.error)
-        }
+        return planReceiptConfirm(
+            summary.documentKind, lines, summary.invoiceNumber, summary.rawShopName, summary.totalAmount,
+        )
+    }
+}
+
+/** What confirming [lines] with [total] would send, for a stored receipt and for a new one. */
+internal fun planReceiptConfirm(
+    documentKind: String?,
+    lines: List<HestiaReceiptStoredLine>?,
+    invoiceNumber: String?,
+    shopName: String?,
+    total: String?,
+): HestiaReceiptInboxConfirmPlan {
+    val amount = total?.let(HestiaReceiptConfirmLines::normalizeTotal)
+        ?: return HestiaReceiptInboxConfirmPlan.Blocked(HestiaReceiptConfirmLineError.InvalidTotal)
+    val stored = lines ?: return HestiaReceiptInboxConfirmPlan.Blocked(HestiaReceiptConfirmLineError.InvalidForm)
+    return try {
+        val plan = HestiaReceiptConfirmLines.plan(documentKind, stored, amount)
+        val sent = HestiaReceiptConfirmLines.linesForRequest(plan, documentKind, stored, invoiceNumber, shopName, amount)
+        HestiaReceiptInboxConfirmPlan.Ready(amount, sent, plan.adjustment)
+    } catch (failure: HestiaReceiptConfirmLineFailure) {
+        HestiaReceiptInboxConfirmPlan.Blocked(failure.error)
     }
 }
 

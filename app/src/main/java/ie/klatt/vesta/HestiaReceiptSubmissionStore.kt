@@ -24,21 +24,25 @@ internal data class HestiaReceiptReviewFields(
     val total: String,
     val currency: String,
 ) {
-    fun confirmation(): HestiaReceiptConfirmation? {
+    val taxNumberValid: Boolean get() = taxNumber.trim().let { it.isEmpty() || PANRedactor.validNip(it) }
+
+    val timeValid: Boolean get() = time.isEmpty() || Time.matches(time)
+
+    val currencyValid: Boolean get() = Currency.matches(currency.trim().uppercase(Locale.ROOT))
+
+    /** The confirm fields, or null while one of them is missing or invalid. [lines] replace the stored ones. */
+    fun confirmation(lines: List<HestiaReceiptLineEdit>? = null): HestiaReceiptConfirmation? {
         val receiptDate = date ?: return null
         val receiptKind = kind ?: return null
+        if (!taxNumberValid || !timeValid) return null
         val taxId = taxNumber.trim()
-        if (taxId.isNotEmpty() && !PANRedactor.validNip(taxId)) return null
-        val receiptTime = if (time.isEmpty()) null else {
-            if (!Time.matches(time)) return null
-            LocalTime.parse(time)
-        }
+        val receiptTime = time.takeUnless(String::isEmpty)?.let(LocalTime::parse)
         val amount = total.trim().replace(',', '.')
         if (amount.length > 15 || amount.toBigDecimalOrNull()?.signum() != 1) return null
         return try {
             HestiaReceiptConfirmation(
                 receiptKind, receiptDate, amount, currency.trim().uppercase(Locale.ROOT), payment,
-                time = receiptTime, shopName = shop.trim(), taxNumber = taxId,
+                time = receiptTime, shopName = shop.trim(), taxNumber = taxId, lines = lines,
             )
         } catch (_: IllegalArgumentException) {
             null
@@ -47,6 +51,7 @@ internal data class HestiaReceiptReviewFields(
 
     companion object {
         private val Time = Regex("(?:[01][0-9]|2[0-3]):[0-5][0-9]")
+        private val Currency = Regex("[A-Z]{3}")
 
         fun fromDraft(draft: HestiaReceiptDraft): HestiaReceiptReviewFields {
             val detail = draft.detail
@@ -80,10 +85,24 @@ internal sealed interface HestiaReceiptSubmissionPage {
         /** The chosen bank transaction. Null saves the receipt unlinked. */
         val candidate: HestiaReceiptCandidate?,
     ) : HestiaReceiptSubmissionPage {
-        private val linesTotal = lines.sumOf { it.net.toBigDecimal() }
         private val parsed = HestiaReceiptReviewFields.fromDraft(draft)
 
-        fun totalMatches(amount: String): Boolean = linesTotal.compareTo(amount.toBigDecimal()) == 0
+        /** Items that don't add up are saved with the total, as in receipt review and on iOS. */
+        val confirmPlan: HestiaReceiptInboxConfirmPlan by lazy {
+            if (fields.kind == null) {
+                HestiaReceiptInboxConfirmPlan.Blocked(HestiaReceiptConfirmLineError.InvalidForm)
+            } else {
+                planReceiptConfirm(
+                    draft.detail.text("document_kind"), (draft.detail["lines"] as? JsonArray)?.storedLines(),
+                    draft.detail.text("invoice_number"), fields.shop, fields.total,
+                )
+            }
+        }
+
+        /** What Save sends, or null while the receipt can't be saved as it is. */
+        val confirmation: HestiaReceiptConfirmation? by lazy {
+            (confirmPlan as? HestiaReceiptInboxConfirmPlan.Ready)?.let { fields.confirmation(it.lines) }
+        }
 
         fun withoutChosenCandidate(): Review = copy(candidates = candidates.filterNot { it === candidate }, candidate = null)
 
@@ -165,8 +184,7 @@ internal class HestiaReceiptSubmissionStore(
 
     fun save() = performWrite { page ->
         val review = page as? HestiaReceiptSubmissionPage.Review ?: return@performWrite
-        val confirmation = review.fields.confirmation() ?: return@performWrite
-        if (!review.totalMatches(confirmation.totalAmount)) return@performWrite
+        val confirmation = review.confirmation ?: return@performWrite
         attempt(review, WriteKind.Save) {
             val receipt = try {
                 api.confirm(review.draft, confirmation, review.link)

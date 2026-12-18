@@ -121,8 +121,6 @@ internal fun HestiaReceiptSubmissionScreen(
                         }
                     }
                     is HestiaReceiptSubmissionPage.Review -> {
-                        val confirmation = page.fields.confirmation()
-                        val totalMismatch = confirmation != null && !page.totalMatches(confirmation.totalAmount)
                         item { ReceiptReviewHeader(page.fields, !ui.busy, store::editFields) }
                         item {
                             Text(
@@ -137,13 +135,21 @@ internal fun HestiaReceiptSubmissionScreen(
                                 Text(line.net)
                             }
                         }
-                        if (totalMismatch) item { ReceiptIssue(R.string.hestia_submission_items_mismatch) }
+                        if ((page.confirmPlan as? HestiaReceiptInboxConfirmPlan.Ready)?.adjustment != null ||
+                            page.confirmPlan is HestiaReceiptInboxConfirmPlan.Blocked
+                        ) {
+                            item {
+                                Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                                    ReceiptInboxPlanNote(page.confirmPlan)
+                                }
+                            }
+                        }
                         if (page.showsBankTransaction) receiptBankTransaction(page, !ui.busy, store::selectCandidate)
                         ui.issue?.let { issue -> item { ReceiptIssue(issue) } }
                         item {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(
-                                    enabled = !ui.busy && confirmation != null && !totalMismatch,
+                                    enabled = !ui.busy && page.confirmation != null,
                                     onClick = { store.save() },
                                 ) { Text(stringResource(R.string.hestia_submission_save)) }
                                 HestiaTextButton(enabled = !ui.busy, onClick = { store.backToText() }) {
@@ -268,11 +274,11 @@ private fun ReceiptReviewHeader(
             modifier = Modifier.semantics { heading() },
         )
         ReceiptField(fields.shop, R.string.hestia_submission_shop, enabled) { value -> edit { copy(shop = value) } }
-        ReceiptField(fields.taxNumber, R.string.hestia_submission_tax_number, enabled, KeyboardType.Number) { value ->
+        ReceiptField(fields.taxNumber, R.string.hestia_submission_tax_number, enabled, KeyboardType.Number, fields.taxNumberValid) { value ->
             edit { copy(taxNumber = value) }
         }
         ReceiptDateField(fields.date, enabled) { value -> edit { copy(date = value) } }
-        ReceiptField(fields.time, R.string.hestia_submission_time, enabled, KeyboardType.Text) { value ->
+        ReceiptField(fields.time, R.string.hestia_submission_time, enabled, KeyboardType.Text, fields.timeValid) { value ->
             edit { copy(time = value) }
         }
         ReceiptChoice(
@@ -294,7 +300,7 @@ private fun ReceiptReviewHeader(
         ReceiptField(fields.total, R.string.hestia_submission_total, enabled, KeyboardType.Decimal) { value ->
             edit { copy(total = value) }
         }
-        ReceiptField(fields.currency, R.string.hestia_submission_currency, enabled, KeyboardType.Ascii) { value ->
+        ReceiptField(fields.currency, R.string.hestia_submission_currency, enabled, KeyboardType.Ascii, fields.currencyValid) { value ->
             edit { copy(currency = value) }
         }
     }
@@ -306,11 +312,12 @@ private fun ReceiptField(
     @StringRes label: Int,
     enabled: Boolean,
     keyboard: KeyboardType = KeyboardType.Text,
+    valid: Boolean = true,
     onChange: (String) -> Unit,
 ) {
     OutlinedTextField(
         colors = hestiaTextFieldColors(),
-        value = text, onValueChange = onChange, enabled = enabled, singleLine = true,
+        value = text, onValueChange = onChange, enabled = enabled, singleLine = true, isError = !valid,
         label = { Text(stringResource(label)) }, modifier = Modifier.fillMaxWidth(),
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = keyboard),
     )
@@ -334,7 +341,9 @@ private fun ReceiptDateField(date: LocalDate?, enabled: Boolean, onPick: (LocalD
     Column {
         Text(stringResource(R.string.hestia_submission_date), style = MaterialTheme.typography.labelMedium)
         OutlinedButton(enabled = enabled, onClick = { pickerOpen = true }) {
-            Text(formatted ?: stringResource(R.string.hestia_submission_set_date))
+            // A receipt can't be saved without a date, so a missing one stands out, as on iOS.
+            if (formatted != null) Text(formatted)
+            else Text(stringResource(R.string.hestia_submission_set_date), color = MaterialTheme.colorScheme.error)
         }
     }
     if (pickerOpen) {
