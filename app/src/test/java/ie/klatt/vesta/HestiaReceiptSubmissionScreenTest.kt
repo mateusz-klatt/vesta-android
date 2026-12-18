@@ -388,7 +388,7 @@ class HestiaReceiptSubmissionStoreTest {
             // Only the shortened text looks like a card number.
             "a".repeat(120) + " 1**23456" to "a".repeat(120) + " [REDACT",
             // The second number is found only once the first one is gone.
-            "a".repeat(109) + " 4111111111111111****1234" to "a".repeat(109) + " [REDACTED][REDACT",
+            "a".repeat(109) + " 4111111111111111****1234" to "a".repeat(109) + " [REDACTED][REDACTE",
             " " to "",
         )
         for ((typed, sent) in names) {
