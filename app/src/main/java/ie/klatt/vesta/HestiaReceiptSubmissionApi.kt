@@ -139,9 +139,15 @@ internal fun receiptShopNameForConfirm(raw: String): String =
 
 /** A typed shop name that Hestia accepts: without hidden characters, and shortened to its limit, as on iOS. */
 internal fun receiptShopNameFromInput(typed: String): String {
-    val name = receiptShopNameForConfirm(typed.replace(ShopControls, ""))
-    if (name.codePointCount(0, name.length) <= MaxShopNameCodePoints) return name
-    return name.substring(0, name.offsetByCodePoints(0, MaxShopNameCodePoints)).trimEnd()
+    var name = receiptShopNameForConfirm(typed.replace(ShopControls, ""))
+    // A cut or a redaction can leave text that looks like a card number only then, and redacting that can make the name
+    // longer again. What is returned stays the same when the confirm redacts it once more.
+    while (true) {
+        val length = minOf(MaxShopNameCodePoints, name.codePointCount(0, name.length))
+        val next = receiptShopNameForConfirm(name.substring(0, name.offsetByCodePoints(0, length)))
+        if (next == name) return name
+        name = next
+    }
 }
 
 /** A bank transaction Hestia offered for linking. Its token is bound to the parsed shop name and NIP. */

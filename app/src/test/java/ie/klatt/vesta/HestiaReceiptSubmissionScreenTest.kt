@@ -306,10 +306,10 @@ class HestiaReceiptSubmissionScreenTest {
         compose.onNodeWithText(empty).assertIsDisplayed()
         compose.onNodeWithText("Don’t link").assertIsSelected()
         compose.onNode(hasSetTextAction() and hasText("Fixture shop")).performTextReplacement("Edited fixture shop")
-        compose.onNodeWithText(empty).assertDoesNotExist()
         val stale = "Shop or NIP changed, so these matches no longer apply. Save without a link, or go back and read the text again."
         list.performScrollToNode(hasText(stale))
         compose.onNodeWithText(stale).assertIsDisplayed()
+        compose.onNodeWithText(empty).assertDoesNotExist()
         compose.onNodeWithText("Don’t link").assertDoesNotExist()
     }
 
@@ -385,6 +385,10 @@ class HestiaReceiptSubmissionStoreTest {
             "x".repeat(200) to "x".repeat(128),
             "\uD83D\uDED2".repeat(129) to "\uD83D\uDED2".repeat(128),
             "x".repeat(127) + " shop" to "x".repeat(127),
+            // Only the shortened text looks like a card number.
+            "a".repeat(120) + " 1**23456" to "a".repeat(120) + " [REDACT",
+            // The second number is found only once the first one is gone.
+            "a".repeat(109) + " 4111111111111111****1234" to "a".repeat(109) + " [REDACTED][REDACTE",
             " " to "",
         )
         for ((typed, sent) in names) {
@@ -740,14 +744,14 @@ class HestiaReceiptSubmissionStoreTest {
     }
 
     @Test
-    fun whitespaceOnlyShopEditKeepsTheMatchAndServerOutcomeWins() = runTest {
+    fun whitespaceAndHiddenCharactersKeepTheMatchAndServerOutcomeWins() = runTest {
         val fixture = ReceiptSubmissionFixture(
             this, MatchGrants, payment = "card", candidates = fixtureCandidates(fixtureCandidate(1)),
             draftExtras = KnownSource, confirmExtras = "\"linked\":\"yes\",",
         )
         val store = fixture.store
         store.readText().join()
-        store.editFields { copy(shop = "  Fixture\u00A0 shop ", taxNumber = " ") }
+        store.editFields { copy(shop = "  Fixture\u00A0 sh\u200Bop ", taxNumber = " ") }
         val review = store.ui.value.page as HestiaReceiptSubmissionPage.Review
         assertFalse(review.matchFieldsEdited)
         assertTrue(review.link != null)
