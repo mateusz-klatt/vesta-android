@@ -123,19 +123,26 @@ internal class HestiaReceiptConfirmation(
         }
 
     private companion object {
-        const val MaxShopNameCodePoints = 128
-        val ShopControls = Regex("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F\\p{Cf}\\p{Cs}]")
         val Currency = Regex("[A-Z]{3}")
         val TaxNumber = Regex("(?:[0-9]{10})?")
     }
 }
 
 private val ReceiptTime: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
+private const val MaxShopNameCodePoints = 128
+private val ShopControls = Regex("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F\\p{Cf}\\p{Cs}]")
 private val ShopWhitespace = Regex("[\\p{javaWhitespace}\\p{Z}\\u0085]+")
 
 /** The shop name as confirm sends it and as Hestia binds candidate tokens to it: NFC, collapsed whitespace, redacted. */
 internal fun receiptShopNameForConfirm(raw: String): String =
     PANRedactor.redact(Normalizer.normalize(raw, Normalizer.Form.NFC).replace(ShopWhitespace, " ").trim())
+
+/** A typed shop name that Hestia accepts: without hidden characters, and shortened to its limit, as on iOS. */
+internal fun receiptShopNameFromInput(typed: String): String {
+    val name = receiptShopNameForConfirm(typed.replace(ShopControls, ""))
+    if (name.codePointCount(0, name.length) <= MaxShopNameCodePoints) return name
+    return name.substring(0, name.offsetByCodePoints(0, MaxShopNameCodePoints)).trimEnd()
+}
 
 /** A bank transaction Hestia offered for linking. Its token is bound to the parsed shop name and NIP. */
 internal class HestiaReceiptCandidate internal constructor(

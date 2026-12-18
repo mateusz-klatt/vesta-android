@@ -2,6 +2,7 @@ package ie.klatt.vesta
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerColors
@@ -48,6 +50,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -216,7 +219,7 @@ private fun LazyListScope.receiptBankTransaction(
             }
         }
     }
-    if (page.offered.isEmpty()) {
+    if (page.offered.isEmpty() && !page.matchFieldsEdited) {
         item {
             Text(
                 stringResource(R.string.hestia_submission_no_matches), style = MaterialTheme.typography.bodySmall,
@@ -340,10 +343,19 @@ private fun ReceiptDateField(date: LocalDate?, enabled: Boolean, onPick: (LocalD
     val formatted = date?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
     Column {
         Text(stringResource(R.string.hestia_submission_date), style = MaterialTheme.typography.labelMedium)
-        OutlinedButton(enabled = enabled, onClick = { pickerOpen = true }) {
-            // A receipt can't be saved without a date, so a missing one stands out, as on iOS.
+        // A receipt can't be saved without a date, so a missing one stands out, and not by its colour alone.
+        val missing = stringResource(R.string.hestia_submission_set_date)
+        OutlinedButton(
+            enabled = enabled, onClick = { pickerOpen = true },
+            modifier = if (formatted == null) Modifier.semantics { error(missing) } else Modifier,
+            border = if (formatted == null) {
+                BorderStroke(2.dp, MaterialTheme.colorScheme.error)
+            } else {
+                ButtonDefaults.outlinedButtonBorder(enabled)
+            },
+        ) {
             if (formatted != null) Text(formatted)
-            else Text(stringResource(R.string.hestia_submission_set_date), color = MaterialTheme.colorScheme.error)
+            else Text(missing, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
         }
     }
     if (pickerOpen) {

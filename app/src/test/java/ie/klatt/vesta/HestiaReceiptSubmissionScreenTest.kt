@@ -306,6 +306,7 @@ class HestiaReceiptSubmissionScreenTest {
         compose.onNodeWithText(empty).assertIsDisplayed()
         compose.onNodeWithText("Don’t link").assertIsSelected()
         compose.onNode(hasSetTextAction() and hasText("Fixture shop")).performTextReplacement("Edited fixture shop")
+        compose.onNodeWithText(empty).assertDoesNotExist()
         val stale = "Shop or NIP changed, so these matches no longer apply. Save without a link, or go back and read the text again."
         list.performScrollToNode(hasText(stale))
         compose.onNodeWithText(stale).assertIsDisplayed()
@@ -336,9 +337,78 @@ class HestiaReceiptSubmissionScreenTest {
         compose.onNodeWithText("Receipt saved").assertIsDisplayed()
         compose.runOnIdle { assertEquals(listOf("parse-text", "confirm"), fixture.actions) }
     }
+
+    @Test
+    fun aBadNipOrCurrencyAndAMissingDateAreMarked() {
+        val fixture = ReceiptSubmissionFixture(requestScope, date = "")
+        compose.setContent {
+            MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = {}) }
+        }
+        compose.onNodeWithText("Read receipt").performClick()
+        val marked = SemanticsMatcher.keyIsDefined(SemanticsProperties.Error)
+        val list = compose.onNode(hasScrollToIndexAction())
+        list.performScrollToNode(marked)
+        compose.onNode(marked).assert(hasText("Set date"))
+        compose.runOnIdle { fixture.store.editFields { copy(date = LocalDate.of(2026, 12, 3)) } }
+        compose.onNode(marked).assertDoesNotExist()
+        compose.runOnIdle { fixture.store.editFields { copy(taxNumber = "111") } }
+        compose.onNode(marked).assert(hasText("111"))
+        compose.runOnIdle { fixture.store.editFields { copy(taxNumber = "", currency = "PL") } }
+        list.performScrollToNode(marked)
+        compose.onNode(marked).assert(hasText("PL"))
+    }
+
+    @Test
+    fun anEditedTotalTakesTheMatchOffTheScreen() {
+        val fixture = ReceiptSubmissionFixture(
+            requestScope, MatchGrants, payment = "card", candidates = fixtureCandidates(fixtureCandidate(1)),
+            draftExtras = KnownSource,
+        )
+        compose.setContent {
+            MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = {}) }
+        }
+        compose.onNodeWithText("Read receipt").performClick()
+        val list = compose.onNode(hasScrollToIndexAction())
+        list.performScrollToNode(hasText("Don’t link"))
+        compose.onNodeWithText("Don’t link").assertIsNotSelected()
+        compose.runOnIdle { fixture.store.editFields { copy(total = "5.50") } }
+        list.performScrollToNode(hasText("Don’t link"))
+        compose.onNodeWithText("Don’t link").assertIsSelected()
+    }
 }
 
 class HestiaReceiptSubmissionStoreTest {
+    @Test
+    fun aShopNameHestiaWouldRefuseIsCleanedAndShortened() = runTest {
+        val names = listOf(
+            "Fixture\u200B shop\u0007" to "Fixture shop",
+            "x".repeat(200) to "x".repeat(128),
+            "\uD83D\uDED2".repeat(129) to "\uD83D\uDED2".repeat(128),
+            "x".repeat(127) + " shop" to "x".repeat(127),
+            " " to "",
+        )
+        for ((typed, sent) in names) {
+            val fixture = ReceiptSubmissionFixture(this)
+            fixture.store.readText().join()
+            fixture.store.editFields { copy(shop = typed) }
+            fixture.store.save().join()
+            assertEquals(listOf("parse-text", "confirm"), fixture.actions)
+            assertEquals(JsonPrimitive(sent), Json.parseToJsonElement(fixture.requests.last().body!!).jsonObject["raw_shop_name"])
+        }
+    }
+
+    @Test
+    fun theTotalIsSentAsThePlanCheckedIt() = runTest {
+        for ((typed, sent) in listOf("0000000004.50" to "4.5", " 4,50 " to "4.5", "4.50000000000000000" to null, "-4.50" to null)) {
+            val fixture = ReceiptSubmissionFixture(this)
+            fixture.store.readText().join()
+            fixture.store.editFields { copy(total = typed) }
+            fixture.store.save().join()
+            val body = fixture.requests.last().takeIf { it.path.endsWith("confirm") }?.body
+            assertEquals(sent?.let(::JsonPrimitive), body?.let { Json.parseToJsonElement(it).jsonObject["total_amount"] })
+        }
+    }
+
     @Test
     fun onlyAnUnauthorizedDeviceRequiresPairingAgain() = runTest {
         val outcomes = listOf(
@@ -391,7 +461,7 @@ class HestiaReceiptSubmissionStoreTest {
         val sent = Json.parseToJsonElement(fixture.requests.last().body!!).jsonObject
         assertEquals(JsonPrimitive("Reviewed fixture shop"), sent["raw_shop_name"])
         assertEquals(JsonPrimitive(7), sent["expected_version"])
-        assertEquals(JsonPrimitive("4.50"), sent["total_amount"])
+        assertEquals(JsonPrimitive("4.5"), sent["total_amount"])
         assertEquals(JsonPrimitive("PLN"), sent["currency"])
         assertNull(sent["lines"])
     }
@@ -412,7 +482,7 @@ class HestiaReceiptSubmissionStoreTest {
             fixture.store.save().join()
             assertEquals(HestiaReceiptSubmissionPage.Saved(linked = false), fixture.store.ui.value.page)
             val sent = Json.parseToJsonElement(fixture.requests.last().body!!).jsonObject
-            assertEquals(JsonPrimitive(total), sent["total_amount"])
+            assertEquals(JsonPrimitive(total.removeSuffix("0")), sent["total_amount"])
             assertEquals(JsonNull, sent["link"])
             assertEquals(lines, sent.getValue("lines").jsonArray.map { item ->
                 val line = item.jsonObject
@@ -798,6 +868,7 @@ private class ReceiptSubmissionFixture(
     candidates: String = "[]",
     draftExtras: String = "",
     confirmExtras: String = "\"linked\":false,",
+    date: String = "2026-12-03",
     override: suspend (String) -> HestiaResponse? = { null },
 ) {
     private val receiptId = "11111111-2222-4333-8444-555555555555"
@@ -823,7 +894,7 @@ private class ReceiptSubmissionFixture(
         override(action) ?: when (action) {
             "parse-text" -> HestiaResponse(200, """
                 {"receipt_id":"$receiptId","version":7,"draft":{"receipt_id":"$receiptId","version":7,
-                 "status":"draft","raw_shop_name":"Fixture shop","receipt_date":"2026-12-03","receipt_time":"12:34",
+                 "status":"draft","raw_shop_name":"Fixture shop","receipt_date":"$date","receipt_time":"12:34",
                  "receipt_kind":"purchase","payment_method":"$payment","total_amount":"4.50","currency":"PLN",$draftExtras
                  "lines":[{"line_no":1,"line_kind":"item","raw_name":"Fixture item","quantity":"1","raw_unit":null,
                   "unit_price_raw":null,"gross_line_total":"4.50","discount_amount":"0","net_line_total":"4.50",
