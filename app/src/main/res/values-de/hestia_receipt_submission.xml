@@ -40,5 +40,6 @@
     <string name="hestia_submission_no_matches">Noch keine passende Transaktion. Du kannst den Beleg auch ohne speichern.</string>
     <string name="hestia_submission_linked">Mit Transaktion verknüpft</string>
     <string name="hestia_submission_awaiting_link">Wartet auf die Banktransaktion</string>
+    <string name="hestia_submission_link_suspected">Der Server hat möglicherweise die Banktransaktion abgelehnt, zum Beispiel weil das Datum bearbeitet wurde. Prüfe das Datum oder wähle „Nicht verknüpfen“ und speichere erneut.</string>
     <string name="hestia_submission_link_rejected">Wähle eine andere Transaktion oder speichere den Beleg ohne.</string>
 </resources>

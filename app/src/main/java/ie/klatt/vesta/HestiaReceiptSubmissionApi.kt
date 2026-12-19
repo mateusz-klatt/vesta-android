@@ -322,6 +322,9 @@ internal enum class HestiaReceiptWriteCode(val status: Int, val wireValue: Strin
     /** The transaction or its evidence changed since the preview. Hestia rolled the confirmation back. */
     LinkStale(HttpURLConnection.HTTP_CONFLICT, "budget_receipt_stale_source"),
 
+    /** Hestia's general refusal. It is also the answer when the receipt date is too far from the linked transaction. */
+    InvalidRequest(HttpURLConnection.HTTP_BAD_REQUEST, "budget_receipt_invalid_request"),
+
     /** Hestia no longer accepts this device credential; only pairing again can restore access. */
     DeviceTokenExpired(HttpURLConnection.HTTP_UNAUTHORIZED, "device_token_expired"),
     DeviceTokenRevoked(HttpURLConnection.HTTP_UNAUTHORIZED, "device_token_revoked"),
@@ -336,6 +339,9 @@ internal class HestiaReceiptWriteFailure(
 
     /** The draft is still unsaved: only the requested link was refused. */
     val linkRejected: Boolean get() = code == HestiaReceiptWriteCode.LinkTaken || code == HestiaReceiptWriteCode.LinkStale
+
+    /** The requested link may be the reason, but Hestia doesn't say so. Only read for a request that carried a link. */
+    val linkSuspected: Boolean get() = code == HestiaReceiptWriteCode.InvalidRequest
 
     /** Like iOS ReceiptError.requiresPairing: only an explicit device-token denial, never a bare 401. */
     val requiresPairing: Boolean get() = code == HestiaReceiptWriteCode.DeviceTokenExpired ||
@@ -460,7 +466,11 @@ internal class HestiaReceiptSubmissionApi(
             HestiaReceiptWriteCode.DeviceTokenRevoked,
             HestiaReceiptWriteCode.DeviceTokenInvalid,
         )
-        private val LinkCodes = setOf(HestiaReceiptWriteCode.LinkTaken, HestiaReceiptWriteCode.LinkStale)
+        private val LinkCodes = setOf(
+            HestiaReceiptWriteCode.LinkTaken,
+            HestiaReceiptWriteCode.LinkStale,
+            HestiaReceiptWriteCode.InvalidRequest,
+        )
         private val ReceiptId = Regex("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
         private fun JsonObject.receiptId(): String = (get("receipt_id") as? JsonPrimitive)

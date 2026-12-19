@@ -40,5 +40,6 @@
     <string name="hestia_submission_no_matches">Zatím neexistuje odpovídající transakce. Účtenku můžete uložit i bez ní.</string>
     <string name="hestia_submission_linked">Propojeno s transakcí</string>
     <string name="hestia_submission_awaiting_link">Čeká na transakci z banky</string>
+    <string name="hestia_submission_link_suspected">Server možná odmítl bankovní transakci, například proto, že bylo upraveno datum. Zkontrolujte datum, nebo zvolte „Nepropojovat“ a uložte znovu.</string>
     <string name="hestia_submission_link_rejected">Vyberte jinou transakci nebo účtenku uložte bez ní.</string>
 </resources>

@@ -40,5 +40,6 @@
     <string name="hestia_submission_no_matches">아직 일치하는 거래가 없습니다. 거래 없이 영수증을 저장할 수 있습니다.</string>
     <string name="hestia_submission_linked">거래에 연결됨</string>
     <string name="hestia_submission_awaiting_link">은행 거래를 기다리는 중</string>
+    <string name="hestia_submission_link_suspected">날짜가 수정되었거나 하는 이유로 서버가 은행 거래를 거부했을 수 있습니다. 날짜를 확인하거나 ‘연결 안 함’을 선택하고 다시 저장하세요.</string>
     <string name="hestia_submission_link_rejected">다른 거래를 선택하거나 거래 없이 영수증을 저장하세요.</string>
 </resources>

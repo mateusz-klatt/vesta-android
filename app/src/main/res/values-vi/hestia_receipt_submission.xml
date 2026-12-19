@@ -40,5 +40,6 @@
     <string name="hestia_submission_no_matches">Chưa có giao dịch phù hợp. Bạn có thể lưu hóa đơn mà không cần giao dịch.</string>
     <string name="hestia_submission_linked">Đã liên kết với giao dịch</string>
     <string name="hestia_submission_awaiting_link">Đang chờ giao dịch từ ngân hàng</string>
+    <string name="hestia_submission_link_suspected">Máy chủ có thể đã từ chối giao dịch ngân hàng, chẳng hạn vì ngày đã được chỉnh sửa. Hãy kiểm tra ngày, hoặc chọn “Không liên kết” rồi lưu lại.</string>
     <string name="hestia_submission_link_rejected">Chọn giao dịch khác hoặc lưu hóa đơn mà không cần giao dịch.</string>
 </resources>

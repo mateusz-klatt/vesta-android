@@ -40,5 +40,6 @@
     <string name="hestia_submission_no_matches">Ingen samsvarende transaksjon ennå. Du kan lagre kvitteringen uten en.</string>
     <string name="hestia_submission_linked">Koblet til transaksjon</string>
     <string name="hestia_submission_awaiting_link">Venter på transaksjonen fra banken</string>
+    <string name="hestia_submission_link_suspected">Serveren kan ha avvist banktransaksjonen, for eksempel fordi datoen ble endret. Kontroller datoen, eller velg «Ikke koble» og lagre på nytt.</string>
     <string name="hestia_submission_link_rejected">Velg en annen transaksjon, eller lagre kvitteringen uten en.</string>
 </resources>
