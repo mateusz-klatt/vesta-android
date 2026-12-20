@@ -19,10 +19,13 @@ import uuid
 import zipfile
 
 L = os.path.dirname(os.path.abspath(__file__))
+L_REAL = os.path.realpath(L)
 SHOTS_BASE = os.path.realpath(os.path.join(L, "shots"))
+ANDROID_NS = "http://schemas.android.com/apk/res/android"
 EXPECTED_PACKAGE = "ie.klatt.vesta"
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 ANDROID_DEBUGGABLE_ATTR = 0x0101000F
+TYPE_INT_BOOLEAN = 0x12
 TAG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
 
@@ -38,6 +41,11 @@ def parse_args():
     parser.add_argument(
         "--shots-root",
         help="fresh directory under scripts/screens/shots/ where <tag>/ will be created",
+    )
+    parser.add_argument(
+        "--flags-dir",
+        default=os.path.join(L, "flags"),
+        help="flag directory shared with this run's mock.py instance",
     )
     return parser.parse_args()
 
@@ -145,11 +153,18 @@ def is_debuggable_apk(apk_path: str, expected_package: str = EXPECTED_PACKAGE) -
                     pos = base + idx * attr_size
                     if pos + 20 > offset + chunk_size:
                         break
-                    _attr_ns, name_idx, raw_idx, typed_word, data = struct.unpack_from("<IIIII", axml, pos)
+                    attr_ns_idx, name_idx, raw_idx, typed_word, data = struct.unpack_from("<IIIII", axml, pos)
+                    attr_ns = pool_str(attr_ns_idx) if attr_ns_idx != 0xFFFFFFFF else None
                     attr_name = pool_str(name_idx)
                     attr_res_id = res_ids[name_idx] if 0 <= name_idx < len(res_ids) else 0
                     data_type = (typed_word >> 24) & 0xFF
-                    if depth == 1 and elem_name == "manifest" and attr_name == "package" and package_name is None:
+                    if (
+                        depth == 1
+                        and elem_name == "manifest"
+                        and attr_ns is None
+                        and attr_name == "package"
+                        and package_name is None
+                    ):
                         package_name = pool_str(raw_idx) if raw_idx != 0xFFFFFFFF else None
                         if package_name is None and data_type == 0x03:  # TYPE_STRING
                             package_name = pool_str(data)
@@ -157,9 +172,10 @@ def is_debuggable_apk(apk_path: str, expected_package: str = EXPECTED_PACKAGE) -
                         depth == 2
                         and elem_name == "application"
                         and debuggable is None
-                        and (attr_res_id == ANDROID_DEBUGGABLE_ATTR or attr_name == "debuggable")
+                        and attr_res_id == ANDROID_DEBUGGABLE_ATTR
+                        and attr_ns == ANDROID_NS
                     ):
-                        debuggable = data != 0
+                        debuggable = data_type == TYPE_INT_BOOLEAN and data != 0
         elif chunk_type == 0x0103:  # RES_XML_END_ELEMENT_TYPE
             depth = max(0, depth - 1)
         offset += chunk_size
@@ -186,10 +202,22 @@ def resolve_output_dir(tag: str, shots_root: str | None) -> str:
 
 
 class EmulatorDriver:
-    def __init__(self, tag: str, serial: str, apk_path: str, shots_root: str | None = None):
+    def __init__(
+        self,
+        tag: str,
+        serial: str,
+        apk_path: str,
+        shots_root: str | None = None,
+        flags_dir: str | None = None,
+    ):
         if not re.fullmatch(r"emulator-[0-9]+", serial or ""):
             raise SystemExit(f"Refusing to run without an explicit emulator-* serial (got {serial!r})")
         self.out_dir = resolve_output_dir(tag, shots_root)
+        resolved_flags = os.path.realpath(flags_dir or os.path.join(L, "flags"))
+        if resolved_flags != L_REAL and not resolved_flags.startswith(L_REAL + os.sep):
+            raise SystemExit(f"Refusing --flags-dir outside {L_REAL}: {flags_dir!r}")
+        if not os.path.isdir(resolved_flags):
+            raise SystemExit(f"Missing --flags-dir directory: {resolved_flags}")
         if not is_debuggable_apk(apk_path):
             raise SystemExit(
                 f"Refusing to run: {apk_path} is missing, not package {EXPECTED_PACKAGE}, or not debuggable"
@@ -197,6 +225,7 @@ class EmulatorDriver:
         self.tag = tag
         self.serial = serial
         self.apk_path = apk_path
+        self.flags_dir = resolved_flags
 
     def adb(self, *args: str, raw: bool = False, check: bool = True, timeout: int = 300):
         proc = subprocess.run(["adb", "-s", self.serial, *args], capture_output=True, timeout=timeout)
@@ -230,9 +259,8 @@ class EmulatorDriver:
         if width < 1080 or height < 2300:
             raise SystemExit(f"Display {width}x{height} is smaller than required 1080x2300 portrait layout")
 
-    @staticmethod
-    def flag(name: str, enabled: bool) -> None:
-        path = os.path.join(L, "flags", name)
+    def flag(self, name: str, enabled: bool) -> None:
+        path = os.path.join(self.flags_dir, name)
         if enabled:
             with open(path, "w", encoding="utf-8"):
                 pass
@@ -343,25 +371,38 @@ class EmulatorDriver:
         else:
             self.adb("shell", "settings", "put", namespace, key, previous, timeout=30)
 
+    def _ensure_clean_uninstall(self) -> None:
+        existing = self.adb("shell", "pm", "path", EXPECTED_PACKAGE).strip()
+        if not existing:
+            return
+        uninstall_out = self.adb("uninstall", EXPECTED_PACKAGE, check=False).strip()
+        remaining = self.adb("shell", "pm", "path", EXPECTED_PACKAGE).strip()
+        if "Success" not in uninstall_out or remaining:
+            raise RuntimeError(
+                f"Clean uninstall of {EXPECTED_PACKAGE} failed (out={uninstall_out!r}, remaining={remaining!r})"
+            )
+
     def run(self) -> None:
         self.verify_emulator_prerequisites()
         os.makedirs(os.path.dirname(self.out_dir), exist_ok=True)
         os.makedirs(self.out_dir, exist_ok=False)
-        for flag_name in ("expired", "armed", "noalarm"):
-            self.flag(flag_name, False)
 
         prior_anim = self._read_setting("global", "window_animation_scale")
         prior_ime = self._read_setting("secure", "show_ime_with_hard_keyboard")
         acquired_reverse = False
+        touched_flags = False
         mutated_anim = False
         mutated_ime = False
         walk_failed = False
         try:
             self.adb("reverse", "--no-rebind", "tcp:18099", "tcp:18099")
             acquired_reverse = True
+            touched_flags = True
+            for flag_name in ("expired", "armed", "noalarm"):
+                self.flag(flag_name, False)
 
-            self.adb("uninstall", EXPECTED_PACKAGE, check=False)
-            install_out = self.adb("install", "-r", "-g", self.apk_path).strip()
+            self._ensure_clean_uninstall()
+            install_out = self.adb("install", "-g", self.apk_path).strip()
             if "Success" not in install_out:
                 raise RuntimeError(f"APK install did not report Success: {install_out}")
             print(install_out, flush=True)
@@ -464,7 +505,8 @@ class EmulatorDriver:
                 except Exception as exc:
                     cleanup_errors.append(f"{label}: {exc}")
 
-            run_cleanup("reset expired flag", lambda: self.flag("expired", False))
+            if touched_flags:
+                run_cleanup("reset expired flag", lambda: self.flag("expired", False))
             if acquired_reverse:
                 run_cleanup("remove adb reverse", lambda: self.adb("reverse", "--remove", "tcp:18099", timeout=30))
             if mutated_anim:
@@ -490,7 +532,7 @@ def main() -> None:
     if not TAG_RE.fullmatch(args.tag or "") or args.tag in {".", ".."}:
         raise SystemExit(f"Invalid build label {args.tag!r}; expected {TAG_RE.pattern}")
     apk_path = args.apk or os.path.join(L, f"{args.tag}.apk")
-    EmulatorDriver(args.tag, args.serial, apk_path, args.shots_root).run()
+    EmulatorDriver(args.tag, args.serial, apk_path, args.shots_root, args.flags_dir).run()
 
 
 if __name__ == "__main__":

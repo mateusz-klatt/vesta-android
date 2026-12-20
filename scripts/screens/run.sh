@@ -1,7 +1,8 @@
 #!/bin/bash
 # Walk before.apk and after.apk (debug Vesta builds) on an explicit disposable emulator (e.g.
 # emulator-5554, English locale, >=1080x2300 portrait display) against the local synthetic mock server.
-# Stages both walks in one fresh run directory and publishes shots/{before,after} only if both succeed.
+# Stages both walks in one fresh run directory with an isolated flags dir and atomically flips
+# shots/current only after both walks succeed, retaining any previous published pair on failure.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -22,20 +23,29 @@ if [[ -L "$PWD/shots" ]]; then
   echo "Refusing symlinked shots directory: $PWD/shots" >&2
   exit 2
 fi
-mkdir -p "$PWD/shots"
-rm -rf "$PWD/shots/before" "$PWD/shots/after"
-STAGE_DIR="$(mktemp -d "$PWD/shots/.staging.XXXXXX")"
+mkdir -p "$PWD/shots/runs"
+
+RUN_ID="$(python3 -c 'from datetime import datetime, timezone; import uuid; print(datetime.now(timezone.utc).strftime("run-%Y%m%dT%H%M%SZ-") + uuid.uuid4().hex[:8])')"
+STAGE_DIR="$PWD/shots/runs/$RUN_ID"
+mkdir "$STAGE_DIR"
+FLAGS_DIR="$(mktemp -d "$PWD/shots/.flags.XXXXXX")"
+cp "$PWD/flags/spend.json" "$FLAGS_DIR/spend.json"
+
+PUBLISHED=0
 MOCK_PID=""
 cleanup() {
   if [[ -n "$MOCK_PID" ]]; then
     kill "$MOCK_PID" 2>/dev/null || true
   fi
-  rm -rf "$STAGE_DIR"
+  rm -rf "$FLAGS_DIR"
+  if [[ "$PUBLISHED" -ne 1 ]]; then
+    rm -rf "$STAGE_DIR"
+  fi
 }
 trap cleanup EXIT
 
 READY_TOKEN="$(python3 -c 'import uuid; print(uuid.uuid4().hex)')"
-python3 mock.py flags "$READY_TOKEN" > mock.log 2>&1 &
+python3 mock.py "$FLAGS_DIR" "$READY_TOKEN" > mock.log 2>&1 &
 MOCK_PID=$!
 
 READY=0
@@ -67,8 +77,18 @@ if [[ "$READY" -ne 1 ]]; then
 fi
 
 for tag in before after; do
-  python3 drive.py "$tag" --serial "$SERIAL" --shots-root "$STAGE_DIR"
+  python3 drive.py "$tag" --serial "$SERIAL" --shots-root "$STAGE_DIR" --flags-dir "$FLAGS_DIR"
 done
 
-mv "$STAGE_DIR/before" "$PWD/shots/before"
-mv "$STAGE_DIR/after" "$PWD/shots/after"
+OLD_TARGET=""
+if [[ -L "$PWD/shots/current" ]]; then
+  OLD_TARGET="$(readlink "$PWD/shots/current" || true)"
+fi
+TMP_LINK="$PWD/shots/.current.tmp.$$"
+ln -s "runs/$RUN_ID" "$TMP_LINK"
+mv -Tf "$TMP_LINK" "$PWD/shots/current"
+PUBLISHED=1
+
+if [[ -n "$OLD_TARGET" && "$OLD_TARGET" != "runs/$RUN_ID" && "$OLD_TARGET" == runs/run-* ]]; then
+  rm -rf "$PWD/shots/$OLD_TARGET"
+fi
