@@ -86,6 +86,37 @@ class HestiaBudgetApiTest {
     }
 
     @Test
+    fun keepsDirectSpendingSeparateFromExactLimitSpending() = runTest {
+        val api = HestiaBudgetApi(HestiaTransport {
+            HestiaResponse(200, """
+                {"period":"2030-04","currency":"PLN","available_currencies":["PLN"],"category_spend":[
+                   {"category_id":"parent","net_spending":"20.00","limit":{"monthly_limit":"100.00",
+                    "remaining":"0","over_by":"20.25","percent_used_floor":"120","status":"exceeded"}},
+                   {"category_id":"child","net_spending":"30.25","limit":null},
+                   {"category_id":"parent","one_off":true,"net_spending":"70.00","limit":null},
+                   {"category_id":"refunds","net_spending":"-5.00","limit":{"monthly_limit":"100.00",
+                    "remaining":"125.50","over_by":"0","percent_used_floor":"0","status":"within"}},
+                   {"category_id":"older","net_spending":"40.00","limit":{"monthly_limit":"300.00",
+                    "remaining":"260.00","percent_used_floor":"13","status":"within"}}
+                 ]}
+            """.trimIndent())
+        })
+
+        val (parent, child, oneOff, refunds, older) = api.monthlyBudget(access()) { true }.categories
+
+        assertEquals(BigDecimal("20.00"), parent.netSpending)
+        assertEquals(BigDecimal("120.25"), parent.limit?.spendingBasis)
+        assertEquals(BigDecimal("30.25"), child.netSpending)
+        assertNull(child.limit)
+        assertEquals(BigDecimal("70.00"), oneOff.netSpending)
+        assertTrue(oneOff.isOneOff)
+        assertNull(oneOff.limit)
+        assertEquals(BigDecimal("-25.50"), refunds.limit?.spendingBasis)
+        assertEquals(BigDecimal("300.00"), older.limit?.monthlyLimit)
+        assertNull(older.limit?.spendingBasis)
+    }
+
+    @Test
     fun readsOnlyValidCatalogHuesUsingTheAdmittedBudgetDevice() = runTest {
         val requests = mutableListOf<HestiaRequest>()
         val api = HestiaBudgetApi(HestiaTransport {
