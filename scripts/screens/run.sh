@@ -1,9 +1,55 @@
 #!/bin/bash
-# Walk before.apk and after.apk on an emulator against the local synthetic mock server.
-cd "$(dirname "$0")" || exit 1
-python3 mock.py flags > mock.log 2>&1 &
+# Walk before.apk and after.apk (debug builds) on an explicit disposable emulator (e.g. emulator-5554,
+# English locale, >=1080x2300 portrait display) against the local synthetic mock server.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+SERIAL="${1:-${VESTA_SCREENS_SERIAL:-}}"
+if [[ ! "$SERIAL" =~ ^emulator-[0-9]+$ ]]; then
+  echo "Usage: $0 <emulator-serial> (or set VESTA_SCREENS_SERIAL=emulator-<port>)" >&2
+  exit 2
+fi
+
+for tag in before after; do
+  python3 -c 'import sys; from drive import is_debuggable_apk; sys.exit(0 if is_debuggable_apk(sys.argv[1]) else 1)' "$tag.apk" || {
+    echo "Missing or non-debuggable APK: $(pwd)/$tag.apk" >&2
+    exit 2
+  }
+done
+
+READY_TOKEN="$(python3 -c 'import uuid; print(uuid.uuid4().hex)')"
+python3 mock.py flags "$READY_TOKEN" > mock.log 2>&1 &
 MOCK_PID=$!
 trap 'kill "$MOCK_PID" 2>/dev/null || true' EXIT
-sleep 2
-for tag in before after; do python3 drive.py "$tag" || echo "$tag did not finish"; done
-exit 0
+
+READY=0
+for _ in $(seq 1 30); do
+  if ! kill -0 "$MOCK_PID" 2>/dev/null; then
+    echo "mock.py exited early; see $(pwd)/mock.log" >&2
+    exit 1
+  fi
+  if python3 - "$READY_TOKEN" <<'PY'
+import json, sys, urllib.request
+expected = sys.argv[1]
+try:
+    with urllib.request.urlopen("http://127.0.0.1:18099/__screens_ready", timeout=1) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+        sys.exit(0 if resp.status == 200 and data.get("ready_token") == expected else 1)
+except Exception:
+    sys.exit(1)
+PY
+  then
+    READY=1
+    break
+  fi
+  sleep 0.2
+done
+
+if [[ "$READY" -ne 1 ]]; then
+  echo "mock.py did not become ready with expected token on 127.0.0.1:18099" >&2
+  exit 1
+fi
+
+for tag in before after; do
+  python3 drive.py "$tag" --serial "$SERIAL"
+done
