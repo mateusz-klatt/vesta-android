@@ -1,6 +1,7 @@
 #!/bin/bash
-# Walk before.apk and after.apk (debug builds) on an explicit disposable emulator (e.g. emulator-5554,
-# English locale, >=1080x2300 portrait display) against the local synthetic mock server.
+# Walk before.apk and after.apk (debug Vesta builds) on an explicit disposable emulator (e.g.
+# emulator-5554, English locale, >=1080x2300 portrait display) against the local synthetic mock server.
+# Stages both walks in one fresh run directory and publishes shots/{before,after} only if both succeed.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -12,15 +13,30 @@ fi
 
 for tag in before after; do
   python3 -c 'import sys; from drive import is_debuggable_apk; sys.exit(0 if is_debuggable_apk(sys.argv[1]) else 1)' "$tag.apk" || {
-    echo "Missing or non-debuggable APK: $(pwd)/$tag.apk" >&2
+    echo "Missing, wrong-package, or non-debuggable APK: $(pwd)/$tag.apk" >&2
     exit 2
   }
 done
 
+if [[ -L "$PWD/shots" ]]; then
+  echo "Refusing symlinked shots directory: $PWD/shots" >&2
+  exit 2
+fi
+mkdir -p "$PWD/shots"
+rm -rf "$PWD/shots/before" "$PWD/shots/after"
+STAGE_DIR="$(mktemp -d "$PWD/shots/.staging.XXXXXX")"
+MOCK_PID=""
+cleanup() {
+  if [[ -n "$MOCK_PID" ]]; then
+    kill "$MOCK_PID" 2>/dev/null || true
+  fi
+  rm -rf "$STAGE_DIR"
+}
+trap cleanup EXIT
+
 READY_TOKEN="$(python3 -c 'import uuid; print(uuid.uuid4().hex)')"
 python3 mock.py flags "$READY_TOKEN" > mock.log 2>&1 &
 MOCK_PID=$!
-trap 'kill "$MOCK_PID" 2>/dev/null || true' EXIT
 
 READY=0
 for _ in $(seq 1 30); do
@@ -51,5 +67,8 @@ if [[ "$READY" -ne 1 ]]; then
 fi
 
 for tag in before after; do
-  python3 drive.py "$tag" --serial "$SERIAL"
+  python3 drive.py "$tag" --serial "$SERIAL" --shots-root "$STAGE_DIR"
 done
+
+mv "$STAGE_DIR/before" "$PWD/shots/before"
+mv "$STAGE_DIR/after" "$PWD/shots/after"

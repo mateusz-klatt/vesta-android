@@ -2,14 +2,15 @@
 
 Prerequisites (enforced before any package uninstall or setting change):
 - Explicit disposable emulator serial (`emulator-<port>` with `ro.kernel.qemu=1` or `ro.boot.qemu=1`).
-- Debug APK (`android:debuggable="true"` in binary `AndroidManifest.xml`), because release builds reject
-  cleartext `http://localhost:18099` traffic on master.
+- Debug Vesta APK (`package="ie.klatt.vesta"` and `android:debuggable="true"` in binary
+  `AndroidManifest.xml`), because release builds reject cleartext `http://localhost:18099` traffic on master.
 - English (`en*`) emulator locale and portrait display at least `1080x2300` (e.g. `pixel_7` `1080x2400`).
+- Device reverse port `tcp:18099` must be free (`adb reverse --no-rebind`).
 """
 import argparse
+from datetime import datetime, timezone
 import os
 import re
-import shutil
 import struct
 import subprocess
 import sys
@@ -18,24 +19,87 @@ import uuid
 import zipfile
 
 L = os.path.dirname(os.path.abspath(__file__))
+SHOTS_BASE = os.path.realpath(os.path.join(L, "shots"))
+EXPECTED_PACKAGE = "ie.klatt.vesta"
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 ANDROID_DEBUGGABLE_ATTR = 0x0101000F
+TAG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
 
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("tag", help="build label (e.g. before or after); reads <tag>.apk and writes shots/<tag>/")
+    parser.add_argument("tag", help="single-component build label (e.g. before or after)")
     parser.add_argument(
         "--serial",
         default=os.environ.get("VESTA_SCREENS_SERIAL", ""),
         help="explicit disposable emulator serial (must match emulator-<digits>)",
     )
     parser.add_argument("--apk", help="optional explicit path to the debug APK (defaults to scripts/screens/<tag>.apk)")
+    parser.add_argument(
+        "--shots-root",
+        help="fresh directory under scripts/screens/shots/ where <tag>/ will be created",
+    )
     return parser.parse_args()
 
 
-def is_debuggable_apk(apk_path: str) -> bool:
-    """Inspect binary AndroidManifest.xml chunks for android:debuggable='true' (0x0101000f)."""
+def _decode_axml_strings(axml: bytes, offset: int, chunk_header_size: int, chunk_size: int) -> list[str]:
+    if chunk_header_size < 28 or offset + 28 > len(axml):
+        return []
+    string_count, _style_count, flags, strings_start, _styles_start = struct.unpack_from("<IIIII", axml, offset + 8)
+    is_utf8 = (flags & 0x00000100) != 0
+    offsets_base = offset + chunk_header_size
+    if offsets_base + string_count * 4 > offset + chunk_size:
+        return []
+    string_offsets = struct.unpack_from(f"<{string_count}I", axml, offsets_base) if string_count else ()
+    pool_base = offset + strings_start
+    chunk_end = offset + chunk_size
+    strings: list[str] = []
+    for rel in string_offsets:
+        pos = pool_base + rel
+        if pos >= chunk_end:
+            strings.append("")
+            continue
+        if is_utf8:
+            # UTF-8 length prefix: 1 or 2 bytes of UTF-16 char len, then 1 or 2 bytes of UTF-8 byte len.
+            if pos < chunk_end and (axml[pos] & 0x80):
+                pos += 2
+            else:
+                pos += 1
+            if pos >= chunk_end:
+                strings.append("")
+                continue
+            if axml[pos] & 0x80:
+                if pos + 1 >= chunk_end:
+                    strings.append("")
+                    continue
+                byte_len = ((axml[pos] & 0x7F) << 8) | axml[pos + 1]
+                pos += 2
+            else:
+                byte_len = axml[pos]
+                pos += 1
+            raw = axml[pos : min(pos + byte_len, chunk_end)]
+            strings.append(raw.decode("utf-8", "replace"))
+        else:
+            if pos + 2 > chunk_end:
+                strings.append("")
+                continue
+            char_len = struct.unpack_from("<H", axml, pos)[0]
+            pos += 2
+            if char_len & 0x8000:
+                if pos + 2 > chunk_end:
+                    strings.append("")
+                    continue
+                low = struct.unpack_from("<H", axml, pos)[0]
+                char_len = ((char_len & 0x7FFF) << 16) | low
+                pos += 2
+            byte_len = char_len * 2
+            raw = axml[pos : min(pos + byte_len, chunk_end)]
+            strings.append(raw.decode("utf-16le", "replace"))
+    return strings
+
+
+def is_debuggable_apk(apk_path: str, expected_package: str = EXPECTED_PACKAGE) -> bool:
+    """Verify binary AndroidManifest.xml declares package=expected_package and application debuggable=true."""
     if not os.path.isfile(apk_path) or not zipfile.is_zipfile(apk_path):
         return False
     with zipfile.ZipFile(apk_path, "r") as archive:
@@ -47,46 +111,95 @@ def is_debuggable_apk(apk_path: str) -> bool:
     res_type, header_size, total_size = struct.unpack_from("<HHI", axml, 0)
     if res_type != 0x0003 or total_size > len(axml):
         return False
+
     offset = header_size
-    debuggable_name_idx = None
+    strings: list[str] = []
+    res_ids: tuple[int, ...] = ()
+    package_name: str | None = None
+    debuggable: bool | None = None
+    depth = 0
+
+    def pool_str(idx: int) -> str | None:
+        return strings[idx] if 0 <= idx < len(strings) else None
+
     while offset + 8 <= total_size:
         chunk_type, chunk_header_size, chunk_size = struct.unpack_from("<HHI", axml, offset)
         if chunk_size < 8 or offset + chunk_size > total_size:
             break
-        if chunk_type == 0x0180:  # RES_XML_RESOURCE_MAP_TYPE
-            count = (chunk_size - chunk_header_size) // 4
-            ids = struct.unpack_from(f"<{count}I", axml, offset + chunk_header_size)
-            if ANDROID_DEBUGGABLE_ATTR in ids:
-                debuggable_name_idx = ids.index(ANDROID_DEBUGGABLE_ATTR)
-        elif chunk_type == 0x0102 and debuggable_name_idx is not None:  # RES_XML_START_ELEMENT_TYPE
+        if chunk_type == 0x0001:  # RES_STRING_POOL_TYPE
+            strings = _decode_axml_strings(axml, offset, chunk_header_size, chunk_size)
+        elif chunk_type == 0x0180:  # RES_XML_RESOURCE_MAP_TYPE
+            count = max(0, (chunk_size - chunk_header_size) // 4)
+            if offset + chunk_header_size + count * 4 <= offset + chunk_size:
+                res_ids = struct.unpack_from(f"<{count}I", axml, offset + chunk_header_size)
+        elif chunk_type == 0x0102:  # RES_XML_START_ELEMENT_TYPE
+            depth += 1
             ext_offset = offset + chunk_header_size
             if ext_offset + 20 <= offset + chunk_size:
-                attr_start, attr_size, attr_count = struct.unpack_from("<HHH", axml, ext_offset + 8)
+                _ns_idx, elem_name_idx, attr_start, attr_size, attr_count = struct.unpack_from(
+                    "<IIHHH", axml, ext_offset
+                )
+                elem_name = pool_str(elem_name_idx)
                 base = ext_offset + attr_start
                 for idx in range(attr_count):
                     pos = base + idx * attr_size
-                    if pos + 20 <= offset + chunk_size:
-                        _ns, name_idx, _raw, _typed, data = struct.unpack_from("<IIIII", axml, pos)
-                        if name_idx == debuggable_name_idx:
-                            return data != 0
+                    if pos + 20 > offset + chunk_size:
+                        break
+                    _attr_ns, name_idx, raw_idx, typed_word, data = struct.unpack_from("<IIIII", axml, pos)
+                    attr_name = pool_str(name_idx)
+                    attr_res_id = res_ids[name_idx] if 0 <= name_idx < len(res_ids) else 0
+                    data_type = (typed_word >> 24) & 0xFF
+                    if depth == 1 and elem_name == "manifest" and attr_name == "package" and package_name is None:
+                        package_name = pool_str(raw_idx) if raw_idx != 0xFFFFFFFF else None
+                        if package_name is None and data_type == 0x03:  # TYPE_STRING
+                            package_name = pool_str(data)
+                    elif (
+                        depth == 2
+                        and elem_name == "application"
+                        and debuggable is None
+                        and (attr_res_id == ANDROID_DEBUGGABLE_ATTR or attr_name == "debuggable")
+                    ):
+                        debuggable = data != 0
+        elif chunk_type == 0x0103:  # RES_XML_END_ELEMENT_TYPE
+            depth = max(0, depth - 1)
         offset += chunk_size
-    return False
+
+    return package_name == expected_package and debuggable is True
+
+
+def resolve_output_dir(tag: str, shots_root: str | None) -> str:
+    if not TAG_RE.fullmatch(tag or "") or tag in {".", ".."}:
+        raise SystemExit(f"Invalid build label {tag!r}; expected {TAG_RE.pattern}")
+    if os.path.islink(os.path.join(L, "shots")):
+        raise SystemExit("Refusing symlinked scripts/screens/shots directory")
+    if shots_root is None:
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        root = os.path.realpath(os.path.join(SHOTS_BASE, f"run-{stamp}-{uuid.uuid4().hex[:8]}"))
+    else:
+        root = os.path.realpath(shots_root)
+    if root != SHOTS_BASE and not root.startswith(SHOTS_BASE + os.sep):
+        raise SystemExit(f"Refusing --shots-root outside {SHOTS_BASE}: {shots_root!r}")
+    out_dir = os.path.join(root, tag)
+    if os.path.lexists(out_dir):
+        raise SystemExit(f"Refusing to overwrite existing output directory: {out_dir}")
+    return out_dir
 
 
 class EmulatorDriver:
-    def __init__(self, tag: str, serial: str, apk_path: str):
+    def __init__(self, tag: str, serial: str, apk_path: str, shots_root: str | None = None):
         if not re.fullmatch(r"emulator-[0-9]+", serial or ""):
             raise SystemExit(f"Refusing to run without an explicit emulator-* serial (got {serial!r})")
+        self.out_dir = resolve_output_dir(tag, shots_root)
         if not is_debuggable_apk(apk_path):
-            raise SystemExit(f"Refusing to run: {apk_path} is missing or is not a debuggable APK")
+            raise SystemExit(
+                f"Refusing to run: {apk_path} is missing, not package {EXPECTED_PACKAGE}, or not debuggable"
+            )
         self.tag = tag
         self.serial = serial
         self.apk_path = apk_path
-        self.out_dir = os.path.join(L, "shots", tag)
-        self.dump_path = f"/data/local/tmp/vesta-screens-{os.getpid()}-{uuid.uuid4().hex}.xml"
 
-    def adb(self, *args: str, raw: bool = False, check: bool = True):
-        proc = subprocess.run(["adb", "-s", self.serial, *args], capture_output=True, timeout=300)
+    def adb(self, *args: str, raw: bool = False, check: bool = True, timeout: int = 300):
+        proc = subprocess.run(["adb", "-s", self.serial, *args], capture_output=True, timeout=timeout)
         if check and proc.returncode != 0:
             err = proc.stderr.decode("utf-8", "replace").strip() or proc.stdout.decode("utf-8", "replace").strip()
             raise RuntimeError(f"adb {' '.join(args)} failed (rc={proc.returncode}): {err}")
@@ -126,22 +239,44 @@ class EmulatorDriver:
         elif os.path.exists(path):
             os.remove(path)
 
-    def nodes(self):
-        self.adb("shell", f"uiautomator dump {self.dump_path} >/dev/null")
-        xml_text = self.adb("shell", "cat", self.dump_path)
-        out = []
-        for match in re.finditer(r"<node [^>]*>", xml_text):
-            node = match.group(0)
-            attr = lambda key: (re.search(rf' {key}="([^"]*)"', node) or [None, ""])[1]
-            bounds = list(map(int, re.findall(r"\d+", attr("bounds"))))
-            if len(bounds) == 4:
-                out.append((attr("text") or attr("content-desc"), bounds, attr("class")))
-        return out
+    def nodes(self, retries: int = 3):
+        last_err = "uiautomator dump produced no hierarchy"
+        for attempt in range(max(1, retries)):
+            dump_path = f"/data/local/tmp/vesta-screens-{os.getpid()}-{uuid.uuid4().hex}.xml"
+            xml_text = ""
+            try:
+                self.adb("shell", "uiautomator", "dump", dump_path)
+                xml_text = self.adb("shell", "cat", dump_path)
+            except Exception as exc:
+                last_err = str(exc)
+            finally:
+                try:
+                    self.adb("shell", "rm", "-f", dump_path, timeout=30)
+                except Exception as cleanup_exc:
+                    print(f"warning: failed to remove temporary dump {dump_path}: {cleanup_exc}", file=sys.stderr)
+            if "</hierarchy>" in xml_text:
+                out = []
+                for match in re.finditer(r"<node [^>]*>", xml_text):
+                    node = match.group(0)
+                    attr = lambda key: (re.search(rf' {key}="([^"]*)"', node) or [None, ""])[1]
+                    bounds = list(map(int, re.findall(r"\d+", attr("bounds"))))
+                    if len(bounds) == 4:
+                        out.append((attr("text") or attr("content-desc"), bounds, attr("class")))
+                return out
+            if attempt + 1 < retries:
+                time.sleep(1 + attempt)
+        raise RuntimeError(f"Failed to read fresh UIAutomator hierarchy after {retries} attempt(s): {last_err}")
 
     def find(self, *labels: str, wait: int = 180, last: bool = False):
         deadline = time.time() + wait
         while True:
-            ns = self.nodes()
+            try:
+                ns = self.nodes(retries=1)
+            except RuntimeError as exc:
+                if time.time() > deadline:
+                    raise
+                time.sleep(1)
+                continue
             for label in labels:
                 hit = (
                     [n for n in ns if n[0] == label]
@@ -204,37 +339,39 @@ class EmulatorDriver:
 
     def _restore_setting(self, namespace: str, key: str, previous: str | None) -> None:
         if previous is None:
-            self.adb("shell", "settings", "delete", namespace, key, check=False)
+            self.adb("shell", "settings", "delete", namespace, key, timeout=30)
         else:
-            self.adb("shell", "settings", "put", namespace, key, previous, check=False)
+            self.adb("shell", "settings", "put", namespace, key, previous, timeout=30)
 
     def run(self) -> None:
         self.verify_emulator_prerequisites()
-        shutil.rmtree(self.out_dir, ignore_errors=True)
-        os.makedirs(self.out_dir, exist_ok=True)
+        os.makedirs(os.path.dirname(self.out_dir), exist_ok=True)
+        os.makedirs(self.out_dir, exist_ok=False)
         for flag_name in ("expired", "armed", "noalarm"):
             self.flag(flag_name, False)
 
-        prior_reverses = self.adb("reverse", "--list")
-        had_reverse = "tcp:18099" in prior_reverses
         prior_anim = self._read_setting("global", "window_animation_scale")
         prior_ime = self._read_setting("secure", "show_ime_with_hard_keyboard")
-        added_reverse = False
-        mutated_settings = False
+        acquired_reverse = False
+        mutated_anim = False
+        mutated_ime = False
+        walk_failed = False
         try:
-            self.adb("uninstall", "ie.klatt.vesta", check=False)
+            self.adb("reverse", "--no-rebind", "tcp:18099", "tcp:18099")
+            acquired_reverse = True
+
+            self.adb("uninstall", EXPECTED_PACKAGE, check=False)
             install_out = self.adb("install", "-r", "-g", self.apk_path).strip()
             if "Success" not in install_out:
                 raise RuntimeError(f"APK install did not report Success: {install_out}")
             print(install_out, flush=True)
 
-            self.adb("reverse", "tcp:18099", "tcp:18099")
-            added_reverse = not had_reverse
-            mutated_settings = True
             self.adb("shell", "settings", "put", "global", "window_animation_scale", "0")
+            mutated_anim = True
             self.adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "0")
+            mutated_ime = True
 
-            self.adb("shell", "am", "start", "-W", "-n", "ie.klatt.vesta/.MainActivity")
+            self.adb("shell", "am", "start", "-W", "-n", f"{EXPECTED_PACKAGE}/.MainActivity")
             self.tap("https://hestia.example", "Server address*", "https*", wait=400)
             self.adb("shell", "input", "text", "http://localhost:18099")
             time.sleep(2)
@@ -315,20 +452,45 @@ class EmulatorDriver:
             self.tapb(refresh[1])
             self.find("Sign in", "Your session ended. Sign in again.", "Check the username*")
             self.shot("13-session-ended")
+        except BaseException:
+            walk_failed = True
+            raise
         finally:
-            self.flag("expired", False)
-            self.adb("shell", "rm", "-f", self.dump_path, check=False)
-            if added_reverse:
-                self.adb("reverse", "--remove", "tcp:18099", check=False)
-            if mutated_settings:
-                self._restore_setting("global", "window_animation_scale", prior_anim)
-                self._restore_setting("secure", "show_ime_with_hard_keyboard", prior_ime)
+            cleanup_errors: list[str] = []
+
+            def run_cleanup(label: str, action) -> None:
+                try:
+                    action()
+                except Exception as exc:
+                    cleanup_errors.append(f"{label}: {exc}")
+
+            run_cleanup("reset expired flag", lambda: self.flag("expired", False))
+            if acquired_reverse:
+                run_cleanup("remove adb reverse", lambda: self.adb("reverse", "--remove", "tcp:18099", timeout=30))
+            if mutated_anim:
+                run_cleanup(
+                    "restore window_animation_scale",
+                    lambda: self._restore_setting("global", "window_animation_scale", prior_anim),
+                )
+            if mutated_ime:
+                run_cleanup(
+                    "restore show_ime_with_hard_keyboard",
+                    lambda: self._restore_setting("secure", "show_ime_with_hard_keyboard", prior_ime),
+                )
+
+            if cleanup_errors:
+                for message in cleanup_errors:
+                    print(f"cleanup error: {message}", file=sys.stderr)
+                if not walk_failed:
+                    raise RuntimeError("Emulator cleanup failed: " + "; ".join(cleanup_errors))
 
 
 def main() -> None:
     args = parse_args()
+    if not TAG_RE.fullmatch(args.tag or "") or args.tag in {".", ".."}:
+        raise SystemExit(f"Invalid build label {args.tag!r}; expected {TAG_RE.pattern}")
     apk_path = args.apk or os.path.join(L, f"{args.tag}.apk")
-    EmulatorDriver(args.tag, args.serial, apk_path).run()
+    EmulatorDriver(args.tag, args.serial, apk_path, args.shots_root).run()
 
 
 if __name__ == "__main__":
