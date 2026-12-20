@@ -366,6 +366,7 @@ private fun BudgetCategoryCard(
 @Composable
 private fun BudgetCategoryRow(category: HestiaBudgetCategory, formats: BudgetFormats, onClick: (() -> Unit)?) {
     val limit = category.limit
+    val limitSpending = limit?.spendingBasis
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     val progressColor = if (limit?.isOver == true) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
     val modifier = Modifier.fillMaxWidth().let { if (onClick == null) it else it.clickable(onClick = onClick) }
@@ -381,11 +382,21 @@ private fun BudgetCategoryRow(category: HestiaBudgetCategory, formats: BudgetFor
             )
             if (onClick != null) HestiaChevron()
         }
+        if (limit != null && limitSpending == null) {
+            BudgetLabeledValue(R.string.hestia_budget_spent, formats.amount(category.netSpending))
+        }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(formats.amount(category.netSpending), style = MaterialTheme.typography.bodyMedium)
-                limit?.let {
-                    Text("/ ${formats.amount(it.monthlyLimit)}", style = MaterialTheme.typography.bodyMedium, color = secondary)
+                when {
+                    limit == null -> Text(formats.amount(category.netSpending), style = MaterialTheme.typography.bodyMedium)
+                    limitSpending == null -> {
+                        Text(stringResource(R.string.hestia_budget_title), style = MaterialTheme.typography.bodyMedium)
+                        Text(formats.amount(limit.monthlyLimit), style = MaterialTheme.typography.bodyMedium, color = secondary)
+                    }
+                    else -> {
+                        Text(formats.amount(limitSpending), style = MaterialTheme.typography.bodyMedium)
+                        Text("/ ${formats.amount(limit.monthlyLimit)}", style = MaterialTheme.typography.bodyMedium, color = secondary)
+                    }
                 }
             }
             if (limit == null) {

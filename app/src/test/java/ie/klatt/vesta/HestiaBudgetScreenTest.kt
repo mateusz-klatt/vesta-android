@@ -62,8 +62,10 @@ class HestiaBudgetScreenTest {
                 HestiaBudgetCategory(
                     categoryId = "sample-category",
                     name = "Sample category",
-                    netSpending = BigDecimal("75"),
-                    limit = HestiaBudgetCategoryLimit(BigDecimal("60"), BigDecimal("125.75"), isOver = true),
+                    netSpending = BigDecimal("15"),
+                    limit = HestiaBudgetCategoryLimit(
+                        BigDecimal("60"), BigDecimal("125.75"), isOver = true, spendingBasis = BigDecimal("75"),
+                    ),
                     colorHue = 187,
                 ),
                 HestiaBudgetCategory(categoryId = null, name = null, netSpending = BigDecimal("30.25")),
@@ -83,6 +85,7 @@ class HestiaBudgetScreenTest {
         ).forEach { compose.onNodeWithText(it).assertIsDisplayed() }
         compose.onNodeWithContentDescription("Budget used")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo(1f, 0f..1f)))
+        compose.onNodeWithText("$15.00").assertDoesNotExist()
         compose.onNodeWithContentDescription("Currency").assertDoesNotExist()
         compose.onNodeWithText("Viewing a shared budget (read-only)").assertDoesNotExist()
     }
@@ -93,7 +96,9 @@ class HestiaBudgetScreenTest {
             categoryId = "groceries",
             name = "Groceries",
             netSpending = BigDecimal("49.99"),
-            limit = HestiaBudgetCategoryLimit(BigDecimal("200"), BigDecimal("24"), isOver = false),
+            limit = HestiaBudgetCategoryLimit(
+                BigDecimal("200"), BigDecimal("24"), isOver = false, spendingBasis = BigDecimal("49.99"),
+            ),
         )
         val oneOff = HestiaBudgetCategory(
             categoryId = null,
@@ -120,6 +125,36 @@ class HestiaBudgetScreenTest {
         compose.onNodeWithText("Groceries").performClick()
         compose.onNodeWithText("One-off repair").performClick()
         compose.runOnIdle { assertEquals(listOf(groceries), opened) }
+    }
+
+    @Test
+    fun showsRefundsAgainstTheLimitAndLabelsOlderLimitAmountsSeparately() {
+        val monthly = sampleBudget().copy(categories = listOf(
+            HestiaBudgetCategory(
+                categoryId = "refunds",
+                name = "Refunds",
+                netSpending = BigDecimal("-5.00"),
+                limit = HestiaBudgetCategoryLimit(
+                    BigDecimal("100"), BigDecimal.ZERO, isOver = false, spendingBasis = BigDecimal("-25.50"),
+                ),
+            ),
+            HestiaBudgetCategory(
+                categoryId = "older",
+                name = "Older category",
+                netSpending = BigDecimal("40.00"),
+                limit = HestiaBudgetCategoryLimit(BigDecimal("300"), BigDecimal("13"), isOver = false),
+            ),
+        ))
+        compose.setContent {
+            MaterialTheme {
+                HestiaBudgetScreen(HestiaBudgetUi(HestiaBudgetContent.Loaded(monthly)), {}, {}, {}, {}, {})
+            }
+        }
+
+        listOf("-$25.50", "/ $100.00", "Spent", "$40.00", "$300.00", "13%").forEach {
+            compose.onNodeWithText(it).assertIsDisplayed()
+        }
+        compose.onNodeWithText("/ $300.00").assertDoesNotExist()
     }
 
     @Test

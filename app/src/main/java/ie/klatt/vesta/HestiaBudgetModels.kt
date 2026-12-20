@@ -45,6 +45,7 @@ internal data class HestiaBudgetCategoryLimit(
     val monthlyLimit: BigDecimal,
     val percentUsedFloor: BigDecimal,
     val isOver: Boolean,
+    val spendingBasis: BigDecimal? = null,
 )
 
 /** One currency's totals from `GET /api/budget/analytics/overview`. */

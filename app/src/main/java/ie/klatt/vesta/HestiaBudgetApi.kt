@@ -275,11 +275,17 @@ private fun JsonObject.budgetCategory(): HestiaBudgetCategory {
     )
 }
 
-private fun JsonObject.budgetCategoryLimit(): HestiaBudgetCategoryLimit = HestiaBudgetCategoryLimit(
-    monthlyLimit = budgetMoney("monthly_limit"),
-    percentUsedFloor = budgetMoney("percent_used_floor"),
-    isOver = (budgetText("status") ?: invalidBudget()) == "exceeded",
-)
+private fun JsonObject.budgetCategoryLimit(): HestiaBudgetCategoryLimit {
+    val monthlyLimit = budgetMoney("monthly_limit")
+    val remaining = optionalBudgetMoney("remaining")
+    val overBy = optionalBudgetMoney("over_by")
+    return HestiaBudgetCategoryLimit(
+        monthlyLimit = monthlyLimit,
+        percentUsedFloor = budgetMoney("percent_used_floor"),
+        isOver = (budgetText("status") ?: invalidBudget()) == "exceeded",
+        spendingBasis = if (remaining != null && overBy != null) monthlyLimit - remaining + overBy else null,
+    )
+}
 
 private fun JsonObject.budgetRatio(): BigDecimal {
     val denominator = budgetNumber("denominator")?.content?.takeIf {
@@ -288,9 +294,11 @@ private fun JsonObject.budgetRatio(): BigDecimal {
     return budgetMoney("numerator").divide(denominator, MathContext.DECIMAL128)
 }
 
-private fun JsonObject.budgetMoney(field: String): BigDecimal = budgetText(field)?.takeIf {
+private fun JsonObject.budgetMoney(field: String): BigDecimal = optionalBudgetMoney(field) ?: invalidBudget()
+
+private fun JsonObject.optionalBudgetMoney(field: String): BigDecimal? = budgetText(field)?.takeIf {
     it.length <= BudgetMoneyMaxLength && BudgetMoney.matches(it)
-}?.toBigDecimal() ?: invalidBudget()
+}?.toBigDecimal()
 
 private fun JsonObject.budgetTimestamp(field: String): Instant? {
     val value = budgetNumber(field) ?: return null
