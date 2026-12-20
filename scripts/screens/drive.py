@@ -371,15 +371,19 @@ class EmulatorDriver:
         else:
             self.adb("shell", "settings", "put", namespace, key, previous, timeout=30)
 
+    def _is_package_installed(self) -> bool:
+        listing = self.adb("shell", "pm", "list", "packages", EXPECTED_PACKAGE)
+        target = f"package:{EXPECTED_PACKAGE}"
+        return any(line.strip() == target for line in listing.splitlines())
+
     def _ensure_clean_uninstall(self) -> None:
-        existing = self.adb("shell", "pm", "path", EXPECTED_PACKAGE).strip()
-        if not existing:
+        if not self._is_package_installed():
             return
         uninstall_out = self.adb("uninstall", EXPECTED_PACKAGE, check=False).strip()
-        remaining = self.adb("shell", "pm", "path", EXPECTED_PACKAGE).strip()
-        if "Success" not in uninstall_out or remaining:
+        still_installed = self._is_package_installed()
+        if "Success" not in uninstall_out or still_installed:
             raise RuntimeError(
-                f"Clean uninstall of {EXPECTED_PACKAGE} failed (out={uninstall_out!r}, remaining={remaining!r})"
+                f"Clean uninstall of {EXPECTED_PACKAGE} failed (out={uninstall_out!r}, installed={still_installed})"
             )
 
     def run(self) -> None:
@@ -402,7 +406,7 @@ class EmulatorDriver:
                 self.flag(flag_name, False)
 
             self._ensure_clean_uninstall()
-            install_out = self.adb("install", "-g", self.apk_path).strip()
+            install_out = self.adb("install", "-R", "-g", self.apk_path).strip()
             if "Success" not in install_out:
                 raise RuntimeError(f"APK install did not report Success: {install_out}")
             print(install_out, flush=True)

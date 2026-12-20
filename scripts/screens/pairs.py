@@ -12,7 +12,8 @@ def main():
     parser.add_argument("output", type=Path, help="PNG path for the comparison")
     parser.add_argument("names", nargs="+", help="screenshot filenames without their PNG extension")
     args = parser.parse_args()
-    shots_dir = args.shots / "current" if (args.shots / "current").is_dir() and not (args.shots / "before").is_dir() else args.shots
+    current = args.shots / "current"
+    shots_dir = (current if current.is_dir() else args.shots).resolve(strict=True)
 
     width, height = 432, 960
     pair_width = width * 2 + 30

@@ -19,11 +19,15 @@ for tag in before after; do
   }
 done
 
-if [[ -L "$PWD/shots" ]]; then
+if [[ -L "$PWD/shots" || -L "$PWD/shots/runs" ]]; then
   echo "Refusing symlinked shots directory: $PWD/shots" >&2
   exit 2
 fi
 mkdir -p "$PWD/shots/runs"
+if [[ -L "$PWD/shots/runs" ]]; then
+  echo "Refusing symlinked shots/runs directory: $PWD/shots/runs" >&2
+  exit 2
+fi
 
 RUN_ID="$(python3 -c 'from datetime import datetime, timezone; import uuid; print(datetime.now(timezone.utc).strftime("run-%Y%m%dT%H%M%SZ-") + uuid.uuid4().hex[:8])')"
 STAGE_DIR="$PWD/shots/runs/$RUN_ID"
@@ -33,10 +37,12 @@ cp "$PWD/flags/spend.json" "$FLAGS_DIR/spend.json"
 
 PUBLISHED=0
 MOCK_PID=""
+TMP_LINK=""
 cleanup() {
   if [[ -n "$MOCK_PID" ]]; then
     kill "$MOCK_PID" 2>/dev/null || true
   fi
+  rm -f "$TMP_LINK"
   rm -rf "$FLAGS_DIR"
   if [[ "$PUBLISHED" -ne 1 ]]; then
     rm -rf "$STAGE_DIR"
@@ -80,15 +86,11 @@ for tag in before after; do
   python3 drive.py "$tag" --serial "$SERIAL" --shots-root "$STAGE_DIR" --flags-dir "$FLAGS_DIR"
 done
 
-OLD_TARGET=""
-if [[ -L "$PWD/shots/current" ]]; then
-  OLD_TARGET="$(readlink "$PWD/shots/current" || true)"
+if [[ -e "$PWD/shots/current" && ! -L "$PWD/shots/current" ]]; then
+  echo "Refusing non-symlink shots/current: $PWD/shots/current" >&2
+  exit 2
 fi
 TMP_LINK="$PWD/shots/.current.tmp.$$"
 ln -s "runs/$RUN_ID" "$TMP_LINK"
-mv -Tf "$TMP_LINK" "$PWD/shots/current"
+python3 -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' "$TMP_LINK" "$PWD/shots/current"
 PUBLISHED=1
-
-if [[ -n "$OLD_TARGET" && "$OLD_TARGET" != "runs/$RUN_ID" && "$OLD_TARGET" == runs/run-* ]]; then
-  rm -rf "$PWD/shots/$OLD_TARGET"
-fi
