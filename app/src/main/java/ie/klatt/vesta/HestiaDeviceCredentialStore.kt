@@ -312,6 +312,7 @@ internal open class HestiaDeviceCredentialStore(
                 return@storageOperation false
             }
             publishInstall(replacement)
+            recover { disk.remove(queueFile(key(expected), RotationSuffix)); true }
             true
         }
 
@@ -456,6 +457,7 @@ internal open class HestiaDeviceCredentialStore(
             // A refusal count or an unleased journal is an interrupted recovery.
             key + RefusalSuffix in names -> QueueGate.Unknown
             key + RetirementSuffix in names && key !in coordinator.replacementLeases -> QueueGate.Unknown
+            key + RotationSuffix in names && key !in coordinator.replacementLeases -> QueueGate.Unknown
             else -> QueueGate.Open
         }
     }
@@ -652,6 +654,31 @@ internal open class HestiaDeviceCredentialStore(
         Unit
     }
 
+    /**
+     * Journals an in-place `prior_token` rotation before the request leaves this phone. Unlike [leaseRetirement],
+     * Hestia overwrites the old bearer in the same slot as soon as it commits, so an unfinished rotation settles the
+     * old bearer as expired rather than leaving a dead token shown as paired.
+     */
+    suspend fun beginRotation(credential: HestiaDeviceCredential): Boolean = storageOperation(false) {
+        val current = checkedInstall()
+        if (current.credential?.matchesBearer(credential) != true || current.gate != QueueGate.Open ||
+            !Files.isWritable(directory.toPath()) || encryptionCipher().iv.size != IvBytes
+        ) {
+            return@storageOperation false
+        }
+        val key = key(credential)
+        if (!coordinator.replacementLeases.add(key)) return@storageOperation false
+        val journalled = recover { writeRecord(credential, queueFile(key, RotationSuffix)); true }
+        if (!journalled) coordinator.replacementLeases.remove(key)
+        journalled
+    }
+
+    suspend fun finishRotation(credential: HestiaDeviceCredential): Boolean = storageOperation(false) {
+        val key = key(credential)
+        coordinator.replacementLeases.remove(key)
+        settleRotation(key, readInstall())
+    }
+
     @VisibleForTesting
     suspend fun readRevocations(): HestiaDeviceRevocations {
         val pass = storageOperation(HestiaRevocationPass(retry = true)) { reconcileLocked() }
@@ -676,6 +703,7 @@ internal open class HestiaDeviceCredentialStore(
         val entry = reconcileLocked().entries[key]?.takeIf { it.sendable } ?: return@storageOperation null
         if (coordinator.handoffs.values.any { key(it.credential) == key } ||
             disk.exists(queueFile(key, RetirementSuffix)) != DurableRead.Missing ||
+            disk.exists(queueFile(key, RotationSuffix)) != DurableRead.Missing ||
             disk.exists(queueFile(key, RefusalSuffix)) != DurableRead.Missing
         ) {
             return@storageOperation null
@@ -744,7 +772,8 @@ internal open class HestiaDeviceCredentialStore(
     }
 
     private fun sourcesGone(key: String): Boolean = coordinator.handoffs.values.none { key(it.credential) == key } &&
-        disk.exists(queueFile(key, RetirementSuffix)) == DurableRead.Missing
+        disk.exists(queueFile(key, RetirementSuffix)) == DurableRead.Missing &&
+        disk.exists(queueFile(key, RotationSuffix)) == DurableRead.Missing
 
     /** One pass over the queue and its sources. Each key stands alone, so one that fails never holds back another. */
     private fun reconcileLocked(): HestiaRevocationPass {
@@ -783,7 +812,12 @@ internal open class HestiaDeviceCredentialStore(
                 retry = true
                 continue
             }
-            if (!attempt { importInstalled(key, install) } || !attempt { settleJournal(key, install) }) continue
+            if (!attempt { importInstalled(key, install) } ||
+                !attempt { settleJournal(key, install) } ||
+                !attempt { settleRotation(key, install) }
+            ) {
+                continue
+            }
             queue = readQueue(key)
             if (queue !is DurableRead.Ok) {
                 // A refusal count outlives its entry only when an earlier removal was interrupted.
@@ -853,6 +887,61 @@ internal open class HestiaDeviceCredentialStore(
         disk.remove(journal)
         return true
     }
+
+    /** Settles an unfinished in-place rotation: unless a new bearer already took or is revoking the slot, the old bearer is retired. */
+    private fun settleRotation(key: String, install: Install): Boolean {
+        val journal = queueFile(key, RotationSuffix)
+        val active = install.credential
+        val old = when (val read = readJournal(key, RotationSuffix)) {
+            is HestiaDeviceCredentialRead.Found -> read.credential
+            HestiaDeviceCredentialRead.Missing -> return true
+            HestiaDeviceCredentialRead.Corrupt -> {
+                if (install.read == HestiaDeviceCredentialRead.Unavailable) return false
+                if (active != null && key(active) == key) {
+                    if (slotQueuedForRevocation(active)) {
+                        removeInstall(checkNotNull(install.generation))
+                    } else {
+                        writeExpiredSlot(active)
+                        if (!active.expired) publishInstall(active.asExpired())
+                    }
+                }
+                return quarantine(key, RotationSuffix)
+            }
+            HestiaDeviceCredentialRead.Unavailable -> return false
+        }
+        val slotRevoking = slotQueuedForRevocation(old)
+        return when {
+            install.read == HestiaDeviceCredentialRead.Unavailable ||
+                install.read == HestiaDeviceCredentialRead.Corrupt -> false
+            active != null && active.matchesBearer(old) -> {
+                if (slotRevoking) {
+                    removeInstall(checkNotNull(install.generation))
+                } else {
+                    writeExpiredSlot(old)
+                    if (!active.expired) publishInstall(old.asExpired())
+                }
+                disk.remove(journal)
+                true
+            }
+            (active != null && active.sameSlot(old) && !active.expired) || slotRevoking -> {
+                disk.remove(journal)
+                true
+            }
+            else -> {
+                writeExpiredSlot(old)
+                disk.remove(journal)
+                true
+            }
+        }
+    }
+
+    private fun slotQueuedForRevocation(target: HestiaDeviceCredential): Boolean =
+        coordinator.handoffs.values.any { it.credential.sameSlot(target) } ||
+            list(pendingRevocations).any { file ->
+                file.name.endsWith(RevocationSuffix) &&
+                    (readQueue(file.name.removeSuffix(RevocationSuffix)) as? DurableRead.Ok)
+                        ?.value?.credential?.sameSlot(target) == true
+            }
 
     /** Moves the refusal count that 2.2 kept beside an entry into it. */
     private fun importCount(key: String, entry: HestiaRevocationEntry): HestiaRevocationEntry {
@@ -949,10 +1038,14 @@ internal open class HestiaDeviceCredentialStore(
         val corrupt = if (suffix == RevocationSuffix) {
             readQueue(key) == DurableRead.Corrupt
         } else {
-            readJournal(key) == HestiaDeviceCredentialRead.Corrupt
+            readJournal(key, suffix) == HestiaDeviceCredentialRead.Corrupt
         }
         if (!corrupt || !before.contentEquals(bytes())) return false
-        val kind = if (suffix == RevocationSuffix) QueueArchive else JournalArchive
+        val kind = when (suffix) {
+            RevocationSuffix -> QueueArchive
+            RotationSuffix -> RotationArchive
+            else -> JournalArchive
+        }
         disk.moveAside(source, File(pendingRevocations, "$key.${UUID.randomUUID()}$kind"))
         return true
     }
@@ -962,14 +1055,15 @@ internal open class HestiaDeviceCredentialStore(
     /** The key of an entry set aside, which still keeps its bearer out of use. A journal's archive says nothing. */
     private fun archivedKey(name: String): String? = when {
         name.endsWith(QueueArchive) -> name.substringBefore('.')
-        name.endsWith(JournalArchive) -> null
+        name.endsWith(JournalArchive) || name.endsWith(RotationArchive) -> null
         // The single name up to 2.2.
         name.endsWith(CorruptSuffix) -> name.removeSuffix(CorruptSuffix).removeSuffix(RevocationSuffix)
         else -> null
     }
 
     private fun queueKey(name: String): String? =
-        listOf(RevocationSuffix, RetirementSuffix, RefusalSuffix).firstOrNull(name::endsWith)?.let(name::removeSuffix)
+        listOf(RevocationSuffix, RetirementSuffix, RotationSuffix, RefusalSuffix)
+            .firstOrNull(name::endsWith)?.let(name::removeSuffix)
 
     private fun queueFile(key: String, suffix: String = RevocationSuffix): File = File(pendingRevocations, key + suffix)
     private fun key(credential: HestiaDeviceCredential): String = digest("${credential.origin.address}\n${credential.token}")
@@ -1067,8 +1161,8 @@ internal open class HestiaDeviceCredentialStore(
     }
 
     /** A journal is only valid under the name of the bearer it holds. */
-    private fun readJournal(key: String): HestiaDeviceCredentialRead {
-        val read = readRecord(queueFile(key, RetirementSuffix))
+    private fun readJournal(key: String, suffix: String = RetirementSuffix): HestiaDeviceCredentialRead {
+        val read = readRecord(queueFile(key, suffix))
         val named = (read as? HestiaDeviceCredentialRead.Found)?.let { key(it.credential) == key } ?: true
         return if (named) read else HestiaDeviceCredentialRead.Corrupt
     }
@@ -1160,10 +1254,12 @@ internal open class HestiaDeviceCredentialStore(
         const val RevocationSuffix = ".revoke"
         const val RefusalSuffix = ".refused"
         const val RetirementSuffix = ".retire"
+        const val RotationSuffix = ".rotate"
         const val SlotSuffix = ".slot"
         const val CorruptSuffix = ".corrupt"
         const val QueueArchive = ".queue.corrupt"
         const val JournalArchive = ".retire.corrupt"
+        const val RotationArchive = ".rotate.corrupt"
         const val RecordPrefix = "record-"
         const val UuidLength = 36
         /** One byte for each refusal: confirmed, or reserved by an attempt that never settled. */

@@ -611,6 +611,54 @@ class HestiaDeviceCredentialStoreTest {
         assertEquals(2.toByte(), file.readBytes()[0])
     }
 
+    @Test
+    fun unfinishedInPlaceRotationJournalRetiresTheOldBearerUnlessReplacedOrQueued() = runTest {
+        val queue = File(folder.root, "hestia-device-revocations.v1")
+        val initial = store()
+        val old = credential(2)
+        val rotated = credential(3)
+        assertTrue(initial.save(old))
+        assertTrue(initial.beginRotation(old))
+        assertFalse(initial.beginRotation(old))
+        assertEquals(1, queue.listFiles().orEmpty().count { it.name.endsWith(".rotate") })
+
+        // Crash mid-request: the next process settles the old bearer as expired and frees the slot for a fresh pair.
+        val afterCrash = restarted()
+        val settled = found(afterCrash.read(origin, actor))
+        assertEquals(old.token, settled.token)
+        assertTrue(settled.expired)
+        assertEquals(HestiaDeviceCredentialAvailability.Empty, afterCrash.availability(verifyWritable = true))
+        assertEquals(old.tokenId, afterCrash.readExpiredSlots().single().tokenId)
+        assertEquals(0, queue.listFiles().orEmpty().count { it.name.endsWith(".rotate") })
+
+        // Successful in-place replacement removes the rotation journal without recording an expired slot.
+        val cleanFolder = folder.newFolder()
+        val cleanProcess = HestiaDeviceRevocationCoordinator()
+        val cleanStore = HestiaDeviceCredentialStore(cleanFolder, keys, disk, cleanProcess)
+        assertTrue(cleanStore.save(old))
+        assertTrue(cleanStore.beginRotation(old))
+        assertTrue(cleanStore.replaceIfCurrent(old, rotated))
+        assertTrue(cleanStore.finishRotation(old))
+        val active = found(cleanStore.read(origin, actor))
+        assertEquals(rotated.token, active.token)
+        assertFalse(active.expired)
+        assertTrue(cleanStore.readExpiredSlots().isEmpty())
+
+        // Even a truncated .rotate journal still retires the matching installed bearer before quarantining the journal.
+        assertTrue(cleanStore.beginRotation(rotated))
+        val journal = File(cleanFolder, "hestia-device-revocations.v1").listFiles().orEmpty()
+            .single { it.name.endsWith(".rotate") }
+        journal.writeBytes(journal.readBytes().copyOf(10))
+        val recovered = HestiaDeviceCredentialStore(cleanFolder, keys, disk, HestiaDeviceRevocationCoordinator())
+        assertTrue(found(recovered.read(origin, actor)).expired)
+        assertEquals(rotated.tokenId, recovered.readExpiredSlots().single().tokenId)
+        assertEquals(
+            1,
+            File(cleanFolder, "hestia-device-revocations.v1").listFiles().orEmpty()
+                .count { it.name.endsWith(".rotate.corrupt") },
+        )
+    }
+
     private fun found(read: HestiaDeviceCredentialRead) = (read as HestiaDeviceCredentialRead.Found).credential
 
     /** Version 1 differs from the current format in its first byte and in its key. */

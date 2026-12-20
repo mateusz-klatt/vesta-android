@@ -493,6 +493,7 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
     companion object {
         private const val MaxResponseBytes = 32 * 1024
         internal const val DeviceLimitReached = "device_token_limit_reached"
+        internal const val PriorTokenInvalid = "device_token_prior_invalid"
         private const val CapabilitiesFeature = "capabilities"
         private val ModernFeatures = setOf(CapabilitiesFeature, "device_exchange")
         private val StrictOptionalBooleans = listOf(
