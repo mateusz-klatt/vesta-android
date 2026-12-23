@@ -223,6 +223,7 @@ private fun JsonObject.budgetForecast(): HestiaBudgetForecast = HestiaBudgetFore
         "within_budget" -> HestiaBudgetForecastStatus.WithinBudget
         "runs_out" -> HestiaBudgetForecastStatus.RunsOut
         "already_reached" -> HestiaBudgetForecastStatus.AlreadyReached
+        "no_budget" -> HestiaBudgetForecastStatus.NoBudget
         else -> HestiaBudgetForecastStatus.Other
     },
     expectedIncome = budgetMoney("expected_income"),
@@ -236,7 +237,7 @@ private fun JsonObject.budgetForecast(): HestiaBudgetForecast = HestiaBudgetFore
         val spare = savings.nullableBudgetMoney("spare")
         HestiaBudgetSavings(
             spare = spare,
-            isOutOfDate = savings.budgetText("status") == "partial" && spare != null,
+            isIncomplete = savings.budgetText("status") == "partial" || spare == null,
             shares = savings.budgetObjects("holders").map { share ->
                 HestiaBudgetSavingsShare(share.budgetObject("holder")?.budgetHolder(), share.nullableBudgetMoney("spare"))
             },

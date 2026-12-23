@@ -633,6 +633,9 @@ internal class BudgetFormats(locale: Locale, private val code: String) {
     val percent: NumberFormat = NumberFormat.getPercentInstance(locale)
     val dateTime: DateFormat = DateFormat.getInstanceForSkeleton("yMMMdjm", locale)
     private val money = hestiaMoneyFormat(locale, code)
+    private val moneyWithPlus = hestiaMoneyFormat(locale, code, plus = true)
 
     fun amount(value: BigDecimal): String = money?.invoke(value) ?: "${value.toPlainString()} $code"
+
+    fun amountWithPlus(value: BigDecimal): String = moneyWithPlus?.invoke(value) ?: "+${value.toPlainString()} $code"
 }

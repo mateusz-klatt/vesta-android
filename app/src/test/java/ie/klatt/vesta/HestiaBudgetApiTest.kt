@@ -579,7 +579,7 @@ class HestiaBudgetApiTest {
                 remaining = BigDecimal("3280"),
                 savings = HestiaBudgetSavings(
                     spare = BigDecimal("8200"),
-                    isOutOfDate = false,
+                    isIncomplete = false,
                     shares = listOf(
                         HestiaBudgetSavingsShare(HestiaBudgetAccountHolder.Joint, BigDecimal("2200")),
                         HestiaBudgetSavingsShare(HestiaBudgetAccountHolder.Person("Anna"), BigDecimal("4500")),
@@ -610,7 +610,7 @@ class HestiaBudgetApiTest {
     fun aForecastToleratesUnknownWordsAndMissingSavings() = runTest {
         mapOf(
             "already_reached" to HestiaBudgetForecastStatus.AlreadyReached,
-            "no_budget" to HestiaBudgetForecastStatus.Other,
+            "no_budget" to HestiaBudgetForecastStatus.NoBudget,
             "something_new" to HestiaBudgetForecastStatus.Other,
         ).forEach { (raw, status) ->
             assertEquals(raw, status, month(ForecastJson.replace("within_budget", raw)).forecast.available().status)
@@ -619,19 +619,20 @@ class HestiaBudgetApiTest {
         assertNull(month(without).forecast.available().savings)
     }
 
-    /** "Partial" with an amount means a balance is out of date. Without one, a balance or a card limit isn't known. */
+    /** "Partial" with an amount leaves something out. Without one, a balance or a card limit isn't known. */
     @Test
-    fun savingsTellAnOldBalanceFromAnUnknownOne() = runTest {
+    fun savingsSayThatSomethingIsLeftOut() = runTest {
         val partial = ForecastJson.replace(""""status":"available"""", """"status":"partial"""")
-        val old = requireNotNull(month(partial).forecast.available().savings)
-        assertEquals(BigDecimal("8200"), old.spare)
-        assertTrue(old.isOutOfDate)
+        val known = requireNotNull(month(partial).forecast.available().savings)
+        assertEquals(BigDecimal("8200"), known.spare)
+        assertTrue(known.isIncomplete)
 
         val unknown = requireNotNull(
             month(partial.replace(""""spare":"8200"""", """"spare":null""")).forecast.available().savings,
         )
         assertNull(unknown.spare)
-        assertFalse(unknown.isOutOfDate)
+        assertFalse(unknown.isMissing)
+        assertTrue(unknown.isIncomplete)
     }
 
     @Test

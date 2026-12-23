@@ -50,7 +50,7 @@
     <string name="hestia_budget_unsettled">Noch nicht gebucht</string>
     <string name="hestia_budget_fixed_payments">Noch fällige feste Zahlungen</string>
     <string name="hestia_budget_everyday_spending">Alltagsausgaben bei diesem Tempo</string>
-    <string name="hestia_budget_savings_spare">Kannst du zurücklegen</string>
+    <string name="hestia_budget_savings_spare">Zum Sparen verfügbar</string>
     <string name="hestia_budget_savings_missing">Auf den Konten fehlen</string>
     <string name="hestia_budget_forecast_no_history">Zu wenig Daten für eine Prognose</string>
 </resources>

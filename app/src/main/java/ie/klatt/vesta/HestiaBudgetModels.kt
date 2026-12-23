@@ -125,8 +125,8 @@ internal sealed interface HestiaBudgetMonthForecast {
     data class Available(val forecast: HestiaBudgetForecast) : HestiaBudgetMonthForecast
 }
 
-/** [Other] is a month without a budget, or something hestia added later. The figures still say it all. */
-internal enum class HestiaBudgetForecastStatus { WithinBudget, RunsOut, AlreadyReached, Other }
+/** [Other] is something hestia added later. The figures still say it all. */
+internal enum class HestiaBudgetForecastStatus { WithinBudget, RunsOut, AlreadyReached, NoBudget, Other }
 
 /**
  * The rest of the month at the present pace, and what can be moved to savings now.
@@ -152,9 +152,15 @@ internal data class HestiaBudgetSavingsShare(val holder: HestiaBudgetAccountHold
 internal data class HestiaBudgetSavings(
     /** Below zero, so much is missing on the accounts. Null while a balance or a card limit isn't known. */
     val spare: BigDecimal?,
-    val isOutOfDate: Boolean,
+    /** A balance is old, or an account or a card limit is left out. */
+    val isIncomplete: Boolean,
     val shares: List<HestiaBudgetSavingsShare>,
 ) {
+    val isMissing: Boolean get() = spare?.let { it.signum() < 0 } == true
+
+    /** Below a title about missing money, a plus marks what somebody has to spare. */
+    fun needsPlus(share: HestiaBudgetSavingsShare): Boolean = isMissing && share.spare?.let { it.signum() > 0 } == true
+
     /** Without any holder there is only the total. */
     val showsShares: Boolean get() = shares.any { it.holder != null }
 }

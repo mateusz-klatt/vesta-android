@@ -38,11 +38,12 @@ internal fun HestiaBudgetForecastCard(
             ForecastAmount(formats.amount(forecast.remaining), isMissing = forecast.remaining.signum() < 0)
             // In words too, so that it doesn't depend on the colour.
             forecast.status.title?.let { title ->
-                val isGood = forecast.status == HestiaBudgetForecastStatus.WithinBudget
+                val isWarning = forecast.status == HestiaBudgetForecastStatus.RunsOut ||
+                    forecast.status == HestiaBudgetForecastStatus.AlreadyReached
                 Text(
                     stringResource(title),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (isGood) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                    color = if (isWarning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -63,13 +64,12 @@ internal fun HestiaBudgetForecastCard(
 /** How much can be moved to savings now, in total and from whose accounts. */
 @Composable
 internal fun HestiaBudgetSavingsCard(savings: HestiaBudgetSavings, formats: BudgetFormats) {
-    val isMissing = savings.spare?.let { it.signum() < 0 } == true
+    val isMissing = savings.isMissing
     HestiaCard(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ForecastHeading(if (isMissing) R.string.hestia_budget_savings_missing else R.string.hestia_budget_savings_spare)
         savings.spare?.let { ForecastAmount(formats.amount(it.abs()), isMissing) }
-        if (savings.spare == null) BalanceWarning(R.string.hestia_budget_balances_incomplete)
-        if (savings.isOutOfDate) BalanceWarning(R.string.hestia_budget_balance_stale)
-        if (savings.showsShares) savings.shares.forEach { ForecastShare(it, formats) }
+        if (savings.isIncomplete) BalanceWarning(R.string.hestia_budget_balances_incomplete)
+        if (savings.showsShares) savings.shares.forEach { ForecastShare(it, formats, plus = savings.needsPlus(it)) }
     }
 }
 
@@ -88,7 +88,7 @@ private fun ForecastStep(@StringRes label: Int, value: String) {
 }
 
 @Composable
-private fun ForecastShare(share: HestiaBudgetSavingsShare, formats: BudgetFormats) {
+private fun ForecastShare(share: HestiaBudgetSavingsShare, formats: BudgetFormats, plus: Boolean) {
     BudgetRow(
         name = { Text(holderName(share.holder), style = MaterialTheme.typography.bodyMedium) },
         amount = {
@@ -96,7 +96,7 @@ private fun ForecastShare(share: HestiaBudgetSavingsShare, formats: BudgetFormat
                 BalanceWarning(R.string.hestia_budget_balances_incomplete)
             } else {
                 Text(
-                    formats.amount(share.spare),
+                    if (plus) formats.amountWithPlus(share.spare) else formats.amount(share.spare),
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (share.spare.signum() < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                 )
@@ -128,5 +128,6 @@ private val HestiaBudgetForecastStatus.title: Int?
         HestiaBudgetForecastStatus.WithinBudget -> R.string.hestia_budget_within_budget
         HestiaBudgetForecastStatus.RunsOut -> R.string.hestia_budget_over_budget_pace
         HestiaBudgetForecastStatus.AlreadyReached -> R.string.hestia_budget_reached
+        HestiaBudgetForecastStatus.NoBudget -> R.string.hestia_budget_no_budget
         HestiaBudgetForecastStatus.Other -> null
     }
