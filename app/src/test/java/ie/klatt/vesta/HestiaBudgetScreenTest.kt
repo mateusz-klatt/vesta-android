@@ -482,9 +482,9 @@ class HestiaBudgetScreenTest {
         }
 
         listOf(
-            "Where the money is", "Current accounts", "Incomplete", "$9,000.00", "Joint", "Example Bank · Everyday …1234",
-            "$4,900.00", "$100.00 blocked", "Example Person", "$4,100.00", "Card debt", "Example Bank · Card …9999",
-            "Card limit not set",
+            "Where the money is", "Current accounts", "Incomplete", "$9,000.00", "Joint",
+            "Example Bank · Everyday …\u20601234", "$4,900.00", "$100.00 blocked", "Example Person", "$4,100.00",
+            "Card debt", "Example Bank · Card …\u20609999", "Card limit not set",
         ).forEach { compose.onNodeWithText(it, substring = true).assertIsDisplayed() }
         compose.onAllNodesWithText("Out of date", substring = true).assertCountEquals(2)
         compose.onAllNodesWithText("No balance from the bank", substring = true).assertCountEquals(2)

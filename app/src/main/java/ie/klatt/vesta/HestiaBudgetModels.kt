@@ -205,7 +205,7 @@ internal data class HestiaBudgetAccount(
     val title: String
         get() = listOfNotNull(
             listOfNotNull(bankName, product).filter { it.isNotEmpty() }.joinToString(" · "),
-            maskedSuffix?.let { "…$it" },
+            maskedSuffix?.let { "…\u2060$it" }, // The word joiner keeps the digits on the line of the "…".
         ).joinToString(" ")
 }
 

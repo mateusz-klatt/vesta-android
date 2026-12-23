@@ -729,7 +729,7 @@ class HestiaBudgetApiTest {
         assertEquals(listOf(false, true, false, false), current.groups.map(current::showsSubtotal))
 
         val joint = current.groups.first().accounts.single()
-        assertEquals("Example Bank · Everyday …1234", joint.title)
+        assertEquals("Example Bank · Everyday …\u20601234", joint.title)
         assertEquals(amount("4900"), joint.amount)
         assertEquals(amount("100"), joint.held)
         assertEquals(Instant.ofEpochSecond(1_798_030_000L), joint.fetchedAt)
