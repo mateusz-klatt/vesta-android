@@ -44,4 +44,13 @@
     <string name="hestia_budget_balances_incomplete">Belum lengkap</string>
     <string name="hestia_budget_blocked">%1$s ditahan</string>
     <string name="hestia_budget_balances_failed">Saldo rekening tidak dapat dimuat.</string>
+    <string name="hestia_budget_remaining_now">Sisa saat ini</string>
+    <string name="hestia_budget_forecast">Proyeksi akhir bulan</string>
+    <string name="hestia_budget_expected_income">Pendapatan yang diharapkan</string>
+    <string name="hestia_budget_unsettled">Belum dibukukan</string>
+    <string name="hestia_budget_fixed_payments">Pembayaran tetap yang tersisa</string>
+    <string name="hestia_budget_everyday_spending">Pengeluaran harian dengan laju ini</string>
+    <string name="hestia_budget_savings_spare">Bisa dipindahkan ke tabungan</string>
+    <string name="hestia_budget_savings_missing">Kurang di rekening</string>
+    <string name="hestia_budget_forecast_no_history">Data terlalu sedikit untuk proyeksi</string>
 </resources>

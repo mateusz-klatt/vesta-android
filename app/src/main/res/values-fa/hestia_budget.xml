@@ -44,4 +44,13 @@
     <string name="hestia_budget_balances_incomplete">ناقص</string>
     <string name="hestia_budget_blocked">%1$s مسدودشده</string>
     <string name="hestia_budget_balances_failed">بارگیری ماندهٔ حساب‌ها ممکن نشد.</string>
+    <string name="hestia_budget_remaining_now">باقی‌مانده اکنون</string>
+    <string name="hestia_budget_forecast">پیش‌بینی پایان ماه</string>
+    <string name="hestia_budget_expected_income">درآمد مورد انتظار</string>
+    <string name="hestia_budget_unsettled">هنوز ثبت نشده</string>
+    <string name="hestia_budget_fixed_payments">پرداخت‌های ثابت باقی‌مانده</string>
+    <string name="hestia_budget_everyday_spending">هزینه‌های روزمره با این آهنگ</string>
+    <string name="hestia_budget_savings_spare">قابل انتقال به پس‌انداز</string>
+    <string name="hestia_budget_savings_missing">کسری در حساب‌ها</string>
+    <string name="hestia_budget_forecast_no_history">داده کافی برای پیش‌بینی نیست</string>
 </resources>

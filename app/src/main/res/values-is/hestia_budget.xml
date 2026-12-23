@@ -44,4 +44,13 @@
     <string name="hestia_budget_balances_incomplete">Ófullnægjandi</string>
     <string name="hestia_budget_blocked">%1$s frátekið</string>
     <string name="hestia_budget_balances_failed">Ekki tókst að hlaða reikningsstöðum.</string>
+    <string name="hestia_budget_remaining_now">Eftir núna</string>
+    <string name="hestia_budget_forecast">Spá fyrir lok mánaðar</string>
+    <string name="hestia_budget_expected_income">Væntanlegar tekjur</string>
+    <string name="hestia_budget_unsettled">Ekki bókað enn</string>
+    <string name="hestia_budget_fixed_payments">Fastar greiðslur út mánuðinn</string>
+    <string name="hestia_budget_everyday_spending">Dagleg útgjöld á þessum hraða</string>
+    <string name="hestia_budget_savings_spare">Þú getur fært í sparnað</string>
+    <string name="hestia_budget_savings_missing">Vantar á reikningana</string>
+    <string name="hestia_budget_forecast_no_history">Of lítið af gögnum fyrir spá</string>
 </resources>

@@ -44,4 +44,13 @@
     <string name="hestia_budget_balances_incomplete">অসম্পূর্ণ</string>
     <string name="hestia_budget_blocked">%1$s আটকে রাখা আছে</string>
     <string name="hestia_budget_balances_failed">অ্যাকাউন্টের স্থিতি লোড করা যায়নি।</string>
+    <string name="hestia_budget_remaining_now">এখন অবশিষ্ট</string>
+    <string name="hestia_budget_forecast">মাসের শেষের পূর্বাভাস</string>
+    <string name="hestia_budget_expected_income">প্রত্যাশিত আয়</string>
+    <string name="hestia_budget_unsettled">এখনও হিসাবভুক্ত হয়নি</string>
+    <string name="hestia_budget_fixed_payments">বাকি থাকা নির্দিষ্ট পেমেন্ট</string>
+    <string name="hestia_budget_everyday_spending">এই গতিতে দৈনন্দিন খরচ</string>
+    <string name="hestia_budget_savings_spare">সঞ্চয়ে সরাতে পারেন</string>
+    <string name="hestia_budget_savings_missing">অ্যাকাউন্টে ঘাটতি</string>
+    <string name="hestia_budget_forecast_no_history">পূর্বাভাসের জন্য যথেষ্ট তথ্য নেই</string>
 </resources>

@@ -14,7 +14,10 @@ internal data class HestiaBudgetMonthly(
     val categories: List<HestiaBudgetCategory>,
     val currentMonth: YearMonth? = null,
     val ledgerAsOf: Instant? = null,
-)
+    val forecast: HestiaBudgetMonthForecast = HestiaBudgetMonthForecast.NotOffered,
+) {
+    val isCurrentMonth: Boolean get() = period == currentMonth
+}
 
 internal data class HestiaBudgetSummary(
     val startBudget: BigDecimal,
@@ -111,6 +114,57 @@ internal data class HestiaBudgetAnalytics(
     val months: List<HestiaBudgetChartMonth>,
 )
 
+/** What the month's answer says about its forecast. */
+internal sealed interface HestiaBudgetMonthForecast {
+    /** hestia is older than 0.111.0 and sends its earlier pace only. */
+    data object NotOffered : HestiaBudgetMonthForecast
+
+    /** An earlier month, or one without a budget. */
+    data object None : HestiaBudgetMonthForecast
+    data object TooLittleHistory : HestiaBudgetMonthForecast
+    data class Available(val forecast: HestiaBudgetForecast) : HestiaBudgetMonthForecast
+}
+
+/** [Other] is something hestia added later. The figures still say it all. */
+internal enum class HestiaBudgetForecastStatus { WithinBudget, RunsOut, AlreadyReached, NoBudget, Other }
+
+/**
+ * The rest of the month at the present pace, and what can be moved to savings now.
+ * Every figure is hestia's, so the web and both apps show the same ones.
+ */
+internal data class HestiaBudgetForecast(
+    val status: HestiaBudgetForecastStatus,
+    /** Still expected this month. hestia counts it in the forecast, and "remaining now" doesn't have it yet. */
+    val expectedIncome: BigDecimal,
+    /** Paid already, but not booked by the bank yet. */
+    val unsettled: BigDecimal,
+    val fixedPayments: BigDecimal,
+    val everydaySpending: BigDecimal,
+    /** Left at the month end. Below zero, so much is missing. */
+    val remaining: BigDecimal,
+    /** The day of this month on which the budget runs out. */
+    val exhaustionDay: Int? = null,
+    val savings: HestiaBudgetSavings? = null,
+)
+
+internal data class HestiaBudgetSavingsShare(val holder: HestiaBudgetAccountHolder?, val spare: BigDecimal?)
+
+internal data class HestiaBudgetSavings(
+    /** Below zero, so much is missing on the accounts. Null while a balance or a card limit isn't known. */
+    val spare: BigDecimal?,
+    /** A balance is old, or an account or a card limit is left out. */
+    val isIncomplete: Boolean,
+    val shares: List<HestiaBudgetSavingsShare>,
+) {
+    val isMissing: Boolean get() = spare?.let { it.signum() < 0 } == true
+
+    /** Below a title about missing money, a plus marks what somebody has to spare. */
+    fun needsPlus(share: HestiaBudgetSavingsShare): Boolean = isMissing && share.spare?.let { it.signum() > 0 } == true
+
+    /** Without any holder there is only the total. */
+    val showsShares: Boolean get() = shares.any { it.holder != null }
+}
+
 /** The money on the selected accounts now. Every amount comes from hestia: Vesta never adds accounts up. */
 internal data class HestiaBudgetMoney(val sections: List<HestiaBudgetMoneySection>)
 
@@ -157,7 +211,7 @@ internal data class HestiaBudgetAccount(
     val title: String
         get() = listOfNotNull(
             listOfNotNull(bankName, product).filter { it.isNotEmpty() }.joinToString(" · "),
-            maskedSuffix?.let { "…$it" },
+            maskedSuffix?.let { "…\u2060$it" }, // The word joiner keeps the digits on the line of the "…".
         ).joinToString(" ")
 }
 

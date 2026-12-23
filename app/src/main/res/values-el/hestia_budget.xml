@@ -44,4 +44,13 @@
     <string name="hestia_budget_balances_incomplete">Ελλιπές</string>
     <string name="hestia_budget_blocked">%1$s δεσμευμένα</string>
     <string name="hestia_budget_balances_failed">Δεν ήταν δυνατή η φόρτωση των υπολοίπων των λογαριασμών.</string>
+    <string name="hestia_budget_remaining_now">Υπόλοιπο τώρα</string>
+    <string name="hestia_budget_forecast">Πρόβλεψη για το τέλος του μήνα</string>
+    <string name="hestia_budget_expected_income">Αναμενόμενα έσοδα</string>
+    <string name="hestia_budget_unsettled">Δεν έχουν καταχωριστεί ακόμη</string>
+    <string name="hestia_budget_fixed_payments">Πάγιες πληρωμές που απομένουν</string>
+    <string name="hestia_budget_everyday_spending">Καθημερινά έξοδα με αυτόν τον ρυθμό</string>
+    <string name="hestia_budget_savings_spare">Μπορείτε να μεταφέρετε στις αποταμιεύσεις</string>
+    <string name="hestia_budget_savings_missing">Λείπουν από τους λογαριασμούς</string>
+    <string name="hestia_budget_forecast_no_history">Πολύ λίγα δεδομένα για πρόβλεψη</string>
 </resources>

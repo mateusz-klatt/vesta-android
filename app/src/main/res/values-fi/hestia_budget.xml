@@ -44,4 +44,13 @@
     <string name="hestia_budget_balances_incomplete">Puutteellinen</string>
     <string name="hestia_budget_blocked">%1$s varattu</string>
     <string name="hestia_budget_balances_failed">Tilien saldoja ei voitu ladata.</string>
+    <string name="hestia_budget_remaining_now">Jäljellä nyt</string>
+    <string name="hestia_budget_forecast">Ennuste kuukauden loppuun</string>
+    <string name="hestia_budget_expected_income">Odotetut tulot</string>
+    <string name="hestia_budget_unsettled">Ei vielä kirjattu</string>
+    <string name="hestia_budget_fixed_payments">Kiinteät maksut kuun loppuun</string>
+    <string name="hestia_budget_everyday_spending">Arjen kulut tällä tahdilla</string>
+    <string name="hestia_budget_savings_spare">Voit siirtää säästöihin</string>
+    <string name="hestia_budget_savings_missing">Tileiltä puuttuu</string>
+    <string name="hestia_budget_forecast_no_history">Liian vähän tietoja ennusteeseen</string>
 </resources>

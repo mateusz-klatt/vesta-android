@@ -44,4 +44,13 @@
     <string name="hestia_budget_balances_incomplete">Ufullstendig</string>
     <string name="hestia_budget_blocked">%1$s reservert</string>
     <string name="hestia_budget_balances_failed">Kontosaldoene kunne ikke lastes.</string>
+    <string name="hestia_budget_remaining_now">Gjenstår nå</string>
+    <string name="hestia_budget_forecast">Prognose for månedsslutt</string>
+    <string name="hestia_budget_expected_income">Forventede inntekter</string>
+    <string name="hestia_budget_unsettled">Ikke bokført ennå</string>
+    <string name="hestia_budget_fixed_payments">Faste betalinger ut måneden</string>
+    <string name="hestia_budget_everyday_spending">Daglige utgifter i dette tempoet</string>
+    <string name="hestia_budget_savings_spare">Du kan flytte til sparing</string>
+    <string name="hestia_budget_savings_missing">Mangler på kontoene</string>
+    <string name="hestia_budget_forecast_no_history">For lite historikk til en prognose</string>
 </resources>

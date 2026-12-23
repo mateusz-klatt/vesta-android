@@ -136,7 +136,8 @@ class HestiaDelegatedBudgetTest {
         assertTrue(loaded?.sharedReadOnly == true)
         assertEquals(YearMonth.of(2030, 7), (loaded?.content as HestiaBudgetContent.Loaded).monthly.period)
         assertTrue(budgetRequests.isNotEmpty())
-        assertTrue(budgetRequests.all { it.contractVersion == null && it.bearerToken == access.credential.token })
+        assertTrue(budgetRequests.all { it.bearerToken == access.credential.token })
+        assertTrue("The same requests as the owner's", budgetRequests.none { it.contractVersion == HestiaDelegatedBudgetContract })
         assertEquals(0, denials)
     }
 

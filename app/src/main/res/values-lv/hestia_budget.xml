@@ -44,4 +44,13 @@
     <string name="hestia_budget_balances_incomplete">Nepilnīgi</string>
     <string name="hestia_budget_blocked">%1$s rezervēts</string>
     <string name="hestia_budget_balances_failed">Neizdevās ielādēt kontu atlikumus.</string>
+    <string name="hestia_budget_remaining_now">Atlicis tagad</string>
+    <string name="hestia_budget_forecast">Prognoze mēneša beigām</string>
+    <string name="hestia_budget_expected_income">Gaidāmie ienākumi</string>
+    <string name="hestia_budget_unsettled">Vēl nav iegrāmatots</string>
+    <string name="hestia_budget_fixed_payments">Atlikušie fiksētie maksājumi</string>
+    <string name="hestia_budget_everyday_spending">Ikdienas tēriņi šādā tempā</string>
+    <string name="hestia_budget_savings_spare">Varat pārskaitīt uzkrājumos</string>
+    <string name="hestia_budget_savings_missing">Kontos trūkst</string>
+    <string name="hestia_budget_forecast_no_history">Pārāk maz datu prognozei</string>
 </resources>

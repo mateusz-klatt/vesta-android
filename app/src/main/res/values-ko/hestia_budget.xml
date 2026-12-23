@@ -44,4 +44,13 @@
     <string name="hestia_budget_balances_incomplete">불완전</string>
     <string name="hestia_budget_blocked">%1$s 보류 중</string>
     <string name="hestia_budget_balances_failed">계좌 잔액을 불러오지 못했습니다.</string>
+    <string name="hestia_budget_remaining_now">현재 남은 금액</string>
+    <string name="hestia_budget_forecast">월말 예측</string>
+    <string name="hestia_budget_expected_income">예상 수입</string>
+    <string name="hestia_budget_unsettled">아직 기장되지 않음</string>
+    <string name="hestia_budget_fixed_payments">남은 고정 지출</string>
+    <string name="hestia_budget_everyday_spending">이 속도의 일상 지출</string>
+    <string name="hestia_budget_savings_spare">저축으로 옮길 수 있는 금액</string>
+    <string name="hestia_budget_savings_missing">계좌 부족액</string>
+    <string name="hestia_budget_forecast_no_history">예측하기에 데이터가 부족합니다</string>
 </resources>

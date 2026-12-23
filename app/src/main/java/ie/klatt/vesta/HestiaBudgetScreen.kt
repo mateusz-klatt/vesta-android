@@ -59,7 +59,6 @@ import androidx.compose.ui.unit.dp
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.NumberFormat
-import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
 import java.util.Date
@@ -185,9 +184,20 @@ private fun MonthlyBudget(
                 )
             }
         }
-        item(key = "summary") { BudgetSummaryCard(monthly.summary, monthly.ledgerAsOf, formats) }
+        item(key = "summary") { BudgetSummaryCard(monthly, formats) }
         balances?.let { item(key = "balances") { HestiaBudgetBalancesCard(it, locale) } }
-        monthly.pace?.let { pace -> item(key = "pace") { BudgetPaceCard(pace, formats) } }
+        when (val month = monthly.forecast) {
+            HestiaBudgetMonthForecast.NotOffered -> monthly.pace?.let { item(key = "pace") { BudgetPaceCard(it, formats) } }
+            HestiaBudgetMonthForecast.None -> Unit
+            HestiaBudgetMonthForecast.TooLittleHistory ->
+                item(key = "forecast") { HestiaBudgetForecastCard(null, null, formats) }
+            is HestiaBudgetMonthForecast.Available -> {
+                item(key = "forecast") {
+                    HestiaBudgetForecastCard(month.forecast, monthly.summary?.remaining, formats)
+                }
+                month.forecast.savings?.let { item(key = "savings") { HestiaBudgetSavingsCard(it, formats) } }
+            }
+        }
         item(key = "categories") { BudgetCategoryCard(monthly.categories, formats, onCategory) }
         when (val content = analytics.content) {
             null -> Unit
@@ -292,35 +302,40 @@ private fun BudgetCurrencyMenu(currency: String, currencies: List<String>, onSel
 }
 
 @Composable
-private fun BudgetSummaryCard(summary: HestiaBudgetSummary?, ledgerAsOf: Instant?, formats: BudgetFormats) {
+private fun BudgetSummaryCard(monthly: HestiaBudgetMonthly, formats: BudgetFormats) {
+    val summary = monthly.summary
     BudgetCard {
         if (summary == null) {
             Text(stringResource(R.string.hestia_budget_no_configuration), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
+            val isOver = summary.remaining.signum() < 0
+            Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    stringResource(
+                        if (monthly.isCurrentMonth) R.string.hestia_budget_remaining_now else R.string.hestia_budget_remaining,
+                    ),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    formats.amount(summary.remaining),
+                    style = MaterialTheme.typography.displaySmall,
+                    color = if (isOver) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                )
+            }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BudgetMetric(R.string.hestia_budget_spent, formats.amount(summary.spent), Modifier.weight(1f))
                 BudgetMetric(R.string.hestia_budget_title, formats.amount(summary.startBudget), Modifier.weight(1f))
-                BudgetMetric(
-                    R.string.hestia_budget_remaining,
-                    formats.amount(summary.remaining),
-                    Modifier.weight(1f),
-                    overBudget = summary.remaining.signum() < 0,
-                )
             }
         }
-        ledgerAsOf?.let { BudgetLabeledValue(R.string.hestia_budget_data_as_of, formats.dateTime.format(Date.from(it))) }
+        monthly.ledgerAsOf?.let { BudgetLabeledValue(R.string.hestia_budget_data_as_of, formats.dateTime.format(Date.from(it))) }
     }
 }
 
 @Composable
-private fun BudgetMetric(@StringRes label: Int, amount: String, modifier: Modifier, overBudget: Boolean = false) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+private fun BudgetMetric(@StringRes label: Int, amount: String, modifier: Modifier) {
+    Column(modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-            amount,
-            style = MaterialTheme.typography.titleMedium,
-            color = if (overBudget) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-        )
+        Text(amount, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -613,11 +628,14 @@ internal fun formatHestiaBudgetMonth(month: YearMonth, locale: Locale): String {
     }.format(Date.from(month.atDay(1).atStartOfDay(budgetTimeZone).toInstant()))
 }
 
-private class BudgetFormats(locale: Locale, private val code: String) {
+internal class BudgetFormats(locale: Locale, private val code: String) {
     val wholeNumber: NumberFormat = NumberFormat.getIntegerInstance(locale)
     val percent: NumberFormat = NumberFormat.getPercentInstance(locale)
     val dateTime: DateFormat = DateFormat.getInstanceForSkeleton("yMMMdjm", locale)
     private val money = hestiaMoneyFormat(locale, code)
+    private val moneyWithPlus = hestiaMoneyFormat(locale, code, plus = true)
 
     fun amount(value: BigDecimal): String = money?.invoke(value) ?: "${value.toPlainString()} $code"
+
+    fun amountWithPlus(value: BigDecimal): String = moneyWithPlus?.invoke(value) ?: "+${value.toPlainString()} $code"
 }

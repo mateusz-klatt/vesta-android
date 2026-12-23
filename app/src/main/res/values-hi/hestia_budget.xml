@@ -44,4 +44,13 @@
     <string name="hestia_budget_balances_incomplete">अधूरा</string>
     <string name="hestia_budget_blocked">%1$s होल्ड पर</string>
     <string name="hestia_budget_balances_failed">खातों की शेष राशि लोड नहीं हो सकी।</string>
+    <string name="hestia_budget_remaining_now">अभी शेष</string>
+    <string name="hestia_budget_forecast">महीने के अंत का पूर्वानुमान</string>
+    <string name="hestia_budget_expected_income">अपेक्षित आय</string>
+    <string name="hestia_budget_unsettled">अभी दर्ज नहीं हुआ</string>
+    <string name="hestia_budget_fixed_payments">बाकी निश्चित भुगतान</string>
+    <string name="hestia_budget_everyday_spending">इस गति से रोज़मर्रा का खर्च</string>
+    <string name="hestia_budget_savings_spare">बचत में डाल सकते हैं</string>
+    <string name="hestia_budget_savings_missing">खातों में कमी</string>
+    <string name="hestia_budget_forecast_no_history">पूर्वानुमान के लिए पर्याप्त डेटा नहीं</string>
 </resources>

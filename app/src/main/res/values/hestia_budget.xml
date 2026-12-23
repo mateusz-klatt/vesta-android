@@ -44,4 +44,13 @@
     <string name="hestia_budget_balances_incomplete">Incomplete</string>
     <string name="hestia_budget_blocked">%1$s blocked</string>
     <string name="hestia_budget_balances_failed">Account balances could not be loaded.</string>
+    <string name="hestia_budget_remaining_now">Remaining now</string>
+    <string name="hestia_budget_forecast">Forecast for the month end</string>
+    <string name="hestia_budget_expected_income">Expected income</string>
+    <string name="hestia_budget_unsettled">Not booked yet</string>
+    <string name="hestia_budget_fixed_payments">Fixed payments still due</string>
+    <string name="hestia_budget_everyday_spending">Everyday spending at this pace</string>
+    <string name="hestia_budget_savings_spare">You can move to savings</string>
+    <string name="hestia_budget_savings_missing">Missing on the accounts</string>
+    <string name="hestia_budget_forecast_no_history">Too little history for a forecast</string>
 </resources>

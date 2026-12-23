@@ -44,4 +44,13 @@
     <string name="hestia_budget_balances_incomplete">Hindi kumpleto</string>
     <string name="hestia_budget_blocked">%1$s ang naka-hold</string>
     <string name="hestia_budget_balances_failed">Hindi ma-load ang mga balanse ng account.</string>
+    <string name="hestia_budget_remaining_now">Natitira ngayon</string>
+    <string name="hestia_budget_forecast">Pagtataya sa katapusan ng buwan</string>
+    <string name="hestia_budget_expected_income">Inaasahang kita</string>
+    <string name="hestia_budget_unsettled">Hindi pa naitala</string>
+    <string name="hestia_budget_fixed_payments">Mga nakapirming bayaring natitira</string>
+    <string name="hestia_budget_everyday_spending">Pang-araw-araw na gastos sa bilis na ito</string>
+    <string name="hestia_budget_savings_spare">Maaari mong ilipat sa savings</string>
+    <string name="hestia_budget_savings_missing">Kulang sa mga account</string>
+    <string name="hestia_budget_forecast_no_history">Kulang ang datos para sa pagtataya</string>
 </resources>

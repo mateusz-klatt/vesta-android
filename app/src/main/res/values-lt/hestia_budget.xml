@@ -44,4 +44,13 @@
     <string name="hestia_budget_balances_incomplete">Neišsamu</string>
     <string name="hestia_budget_blocked">%1$s rezervuota</string>
     <string name="hestia_budget_balances_failed">Nepavyko įkelti sąskaitų likučių.</string>
+    <string name="hestia_budget_remaining_now">Liko dabar</string>
+    <string name="hestia_budget_forecast">Prognozė mėnesio pabaigai</string>
+    <string name="hestia_budget_expected_income">Numatomos pajamos</string>
+    <string name="hestia_budget_unsettled">Dar neįskaityta</string>
+    <string name="hestia_budget_fixed_payments">Likę pastovūs mokėjimai</string>
+    <string name="hestia_budget_everyday_spending">Kasdienės išlaidos tokiu tempu</string>
+    <string name="hestia_budget_savings_spare">Galite pervesti į santaupas</string>
+    <string name="hestia_budget_savings_missing">Trūksta sąskaitose</string>
+    <string name="hestia_budget_forecast_no_history">Per mažai duomenų prognozei</string>
 </resources>

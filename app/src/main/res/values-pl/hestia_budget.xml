@@ -44,4 +44,13 @@
     <string name="hestia_budget_balances_incomplete">Niepełne</string>
     <string name="hestia_budget_blocked">Zablokowane: %1$s</string>
     <string name="hestia_budget_balances_failed">Nie udało się wczytać stanu kont.</string>
+    <string name="hestia_budget_remaining_now">Pozostało teraz</string>
+    <string name="hestia_budget_forecast">Prognoza na koniec miesiąca</string>
+    <string name="hestia_budget_expected_income">Oczekiwane wpływy</string>
+    <string name="hestia_budget_unsettled">Jeszcze niezaksięgowane</string>
+    <string name="hestia_budget_fixed_payments">Stałe opłaty do końca miesiąca</string>
+    <string name="hestia_budget_everyday_spending">Codzienne wydatki w tym tempie</string>
+    <string name="hestia_budget_savings_spare">Możesz przelać na oszczędności</string>
+    <string name="hestia_budget_savings_missing">Brakuje na kontach</string>
+    <string name="hestia_budget_forecast_no_history">Za mało danych na prognozę</string>
 </resources>

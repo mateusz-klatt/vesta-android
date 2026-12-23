@@ -44,4 +44,13 @@
     <string name="hestia_budget_balances_incomplete">Haijakamilika</string>
     <string name="hestia_budget_blocked">%1$s imezuiwa</string>
     <string name="hestia_budget_balances_failed">Salio za akaunti hazikuweza kupakiwa.</string>
+    <string name="hestia_budget_remaining_now">Iliyobaki sasa</string>
+    <string name="hestia_budget_forecast">Makadirio ya mwisho wa mwezi</string>
+    <string name="hestia_budget_expected_income">Mapato yanayotarajiwa</string>
+    <string name="hestia_budget_unsettled">Bado haijaandikwa</string>
+    <string name="hestia_budget_fixed_payments">Malipo ya kudumu yaliyobaki</string>
+    <string name="hestia_budget_everyday_spending">Matumizi ya kila siku kwa kasi hii</string>
+    <string name="hestia_budget_savings_spare">Unaweza kuhamishia kwenye akiba</string>
+    <string name="hestia_budget_savings_missing">Pungufu kwenye akaunti</string>
+    <string name="hestia_budget_forecast_no_history">Data haitoshi kwa makadirio</string>
 </resources>
