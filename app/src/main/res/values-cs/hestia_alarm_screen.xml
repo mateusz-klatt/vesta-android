@@ -57,4 +57,23 @@
         <item quantity="many">Příliš mnoho požadavků. Zkuste to znovu za %d sekundy.</item>
         <item quantity="other">Příliš mnoho požadavků. Zkuste to znovu za %d sekund.</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">V automatickém režimu nelze alarm zapnout: žádné zařízení hlásící přítomnost není aktivní.</string>
+    <string name="hestia_alarm_idle_silent_devices">V automatickém režimu nelze alarm zapnout: zařízení hlásící přítomnost příliš dlouho mlčí.</string>
+    <string name="hestia_alarm_idle_location_unknown">V automatickém režimu nelze alarm zapnout: není známo, zda jsou všichni pryč.</string>
+    <string name="hestia_alarm_idle_member_not_counted">V automatickém režimu nelze alarm zapnout: někdo, kdo se dříve započítával, se už nezapočítává.</string>
+    <string name="hestia_alarm_idle_other">V automatickém režimu teď nelze alarm zapnout.</string>
+    <string name="hestia_alarm_uncounted_heading">Nezapočítávají se v automatickém režimu</string>
+    <string name="hestia_alarm_uncounted_missing">Telefon této osoby už nehlásí, zda je doma. Automatický režim alarm nezapne, dokud to telefon nezačne znovu hlásit nebo dokud správce tuto osobu nevynechá.</string>
+    <string name="hestia_alarm_uncounted_held">Telefon této osoby přestal hlásit, když byl alarm zapnutý. Automatický režim může alarm zapnout i bez ní, dokud se někdo ze započítávaných nevrátí domů nebo dokud se nezmění režim.</string>
+    <string name="hestia_alarm_uncounted_left_out">Osobu vynechal správce. Automatický režim může alarm zapnout, i když je doma.</string>
+    <string name="hestia_alarm_uncounted_never">Tato osoba nikdy neměla telefon, který se započítává. Automatický režim může alarm zapnout, i když je doma.</string>
+    <string name="hestia_alarm_uncounted_other">Automatický režim nekontroluje, zda je tato osoba doma.</string>
+    <string name="hestia_alarm_uncounted_start_afresh">Chcete-li začít znovu, přepněte na „Vypnuto“ a zpět na „Automaticky“. Automatický režim pak čeká, dokud tyto osoby nebudou znovu započítány nebo vynechány.</string>
+    <string name="hestia_alarm_leave_out">Vynechat</string>
+    <string name="hestia_alarm_leave_out_undo">Už nevynechávat</string>
+    <string name="hestia_alarm_leave_out_title">Vynechat uživatele %1$s?</string>
+    <string name="hestia_alarm_leave_out_undo_title">Přestat vynechávat uživatele %1$s?</string>
+    <string name="hestia_alarm_leave_out_message">Automatický režim bude alarm zapínat bez ověření, zda je tato osoba doma, možná i hned. Pokud v tu chvíli bude doma, může alarm spustit.</string>
+    <string name="hestia_alarm_leave_out_undo_message">Pokud je alarm zapnutý, může se tím vypnout a automatický režim ho možná znovu nezapne, dokud se telefon této osoby nezačne započítávat.</string>
+    <string name="hestia_alarm_leave_out_failed">Změnu se nepodařilo uložit. Zkuste to znovu.</string>
 </resources>

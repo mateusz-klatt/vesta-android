@@ -55,4 +55,23 @@
         <item quantity="one">Չափազանց շատ հարցումներ։ Կրկին փորձեք %d վայրկյանից։</item>
         <item quantity="other">Չափազանց շատ հարցումներ։ Կրկին փորձեք %d վայրկյանից։</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">Ավտոմատ ռեժիմը չի կարող զինել ահազանգը՝ ներկայության ակտիվ սարք չկա։</string>
+    <string name="hestia_alarm_idle_silent_devices">Ավտոմատ ռեժիմը չի կարող զինել ահազանգը՝ ներկայության սարքերը շատ երկար ժամանակ լուռ են։</string>
+    <string name="hestia_alarm_idle_location_unknown">Ավտոմատ ռեժիմը չի կարող զինել ահազանգը՝ հայտնի չէ, թե արդյոք բոլորը բացակայում են։</string>
+    <string name="hestia_alarm_idle_member_not_counted">Ավտոմատ ռեժիմը չի կարող զինել ահազանգը՝ նախկինում հաշվառվող մեկն այլևս չի հաշվառվում։</string>
+    <string name="hestia_alarm_idle_other">Ավտոմատ ռեժիմն այժմ չի կարող զինել ահազանգը։</string>
+    <string name="hestia_alarm_uncounted_heading">Չեն հաշվառվում ավտոմատ ռեժիմում</string>
+    <string name="hestia_alarm_uncounted_missing">Այս անձի հեռախոսն այլևս չի հաղորդում՝ արդյոք նա տանն է։ Ավտոմատ ռեժիմը չի զինի ահազանգը, մինչև հեռախոսը նորից չհաղորդի կամ կառավարիչը բաց չթողնի այս անձին։</string>
+    <string name="hestia_alarm_uncounted_held">Այս անձի հեռախոսը դադարել է հաղորդել, երբ ահազանգը զինված էր։ Ավտոմատ ռեժիմը դեռ կարող է այն զինել առանց այս անձի, մինչև հաշվառվող որևէ մեկը տուն վերադառնա կամ ռեժիմը փոխվի։</string>
+    <string name="hestia_alarm_uncounted_left_out">Այս անձին բաց է թողել կառավարիչը։ Ավտոմատ ռեժիմը կարող է զինել ահազանգը, նույնիսկ երբ նա տանն է։</string>
+    <string name="hestia_alarm_uncounted_never">Այս անձը երբեք չի ունեցել հաշվառվող հեռախոս։ Ավտոմատ ռեժիմը կարող է զինել ահազանգը, նույնիսկ երբ նա տանն է։</string>
+    <string name="hestia_alarm_uncounted_other">Ավտոմատ ռեժիմը չի ստուգում՝ արդյոք այս անձը տանն է։</string>
+    <string name="hestia_alarm_uncounted_start_afresh">Նորից սկսելու համար ընտրեք «Զինաթափված», ապա կրկին ընտրեք «Ավտոմատ»։ Դրանից հետո ավտոմատ ռեժիմը կսպասի, մինչև այս մարդիկ նորից հաշվառվեն կամ բաց թողնվեն։</string>
+    <string name="hestia_alarm_leave_out">Բաց թողնել</string>
+    <string name="hestia_alarm_leave_out_undo">Այլևս բաց չթողնել</string>
+    <string name="hestia_alarm_leave_out_title">Բաց թողնե՞լ %1$s օգտատիրոջը</string>
+    <string name="hestia_alarm_leave_out_undo_title">Այլևս բաց չթողնե՞լ %1$s օգտատիրոջը</string>
+    <string name="hestia_alarm_leave_out_message">Ավտոմատ ռեժիմը կզինի ահազանգը՝ առանց ստուգելու, թե արդյոք այս անձը տանն է, հնարավոր է՝ անմիջապես։ Եթե նա այդ պահին տանը լինի, կարող է գործարկել ահազանգը։</string>
+    <string name="hestia_alarm_leave_out_undo_message">Եթե ահազանգը զինված է, սա կարող է զինաթափել այն, և ավտոմատ ռեժիմը գուցե նորից չզինի այն, մինչև այս անձի հեռախոսը չհաշվառվի։</string>
+    <string name="hestia_alarm_leave_out_failed">Չհաջողվեց պահել փոփոխությունը։ Կրկին փորձեք։</string>
 </resources>

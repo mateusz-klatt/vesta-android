@@ -56,4 +56,23 @@
         <item quantity="few">Previše zahtjeva. Pokušajte ponovno za %d sekunde.</item>
         <item quantity="other">Previše zahtjeva. Pokušajte ponovno za %d sekundi.</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">U automatskom načinu rada alarm se ne može uključiti: nema aktivnog uređaja za prisutnost.</string>
+    <string name="hestia_alarm_idle_silent_devices">U automatskom načinu rada alarm se ne može uključiti: uređaji za prisutnost predugo se ne javljaju.</string>
+    <string name="hestia_alarm_idle_location_unknown">U automatskom načinu rada alarm se ne može uključiti: ne zna se jesu li svi odsutni.</string>
+    <string name="hestia_alarm_idle_member_not_counted">U automatskom načinu rada alarm se ne može uključiti: netko tko se prije računao više se ne računa.</string>
+    <string name="hestia_alarm_idle_other">U automatskom načinu rada alarm se trenutačno ne može uključiti.</string>
+    <string name="hestia_alarm_uncounted_heading">Ne računaju se u automatskom načinu rada</string>
+    <string name="hestia_alarm_uncounted_missing">Telefon ove osobe više ne javlja je li ona kod kuće. Automatski način rada neće uključiti alarm dok telefon to ponovno ne počne javljati ili dok upravitelj ne izostavi ovu osobu.</string>
+    <string name="hestia_alarm_uncounted_held">Telefon ove osobe prestao je javljati dok je alarm bio uključen. Automatski način rada i dalje može uključiti alarm bez te osobe dok se netko tko se računa ne vrati kući ili dok se način rada ne promijeni.</string>
+    <string name="hestia_alarm_uncounted_left_out">Osobu je izostavio upravitelj. Automatski način rada može uključiti alarm i dok je ona kod kuće.</string>
+    <string name="hestia_alarm_uncounted_never">Ova osoba nikada nije imala telefon koji se računa. Automatski način rada može uključiti alarm i dok je ona kod kuće.</string>
+    <string name="hestia_alarm_uncounted_other">Automatski način rada ne provjerava je li ova osoba kod kuće.</string>
+    <string name="hestia_alarm_uncounted_start_afresh">Za novi početak prebacite na „Isključen” pa natrag na „Automatski”. Automatski način rada tada čeka dok se te osobe ponovno ne počnu računati ili ne budu izostavljene.</string>
+    <string name="hestia_alarm_leave_out">Izostavi</string>
+    <string name="hestia_alarm_leave_out_undo">Više ne izostavljaj</string>
+    <string name="hestia_alarm_leave_out_title">Izostaviti korisnika %1$s?</string>
+    <string name="hestia_alarm_leave_out_undo_title">Prestati izostavljati korisnika %1$s?</string>
+    <string name="hestia_alarm_leave_out_message">Automatski način rada uključivat će alarm bez provjere je li ta osoba kod kuće, možda i odmah. Ako tada bude kod kuće, može pokrenuti alarm.</string>
+    <string name="hestia_alarm_leave_out_undo_message">Ako je alarm uključen, to ga može isključiti, a automatski način rada ga možda neće ponovno uključiti dok se telefon te osobe ne počne računati.</string>
+    <string name="hestia_alarm_leave_out_failed">Promjena nije spremljena. Pokušajte ponovno.</string>
 </resources>

@@ -54,4 +54,23 @@
     <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
         <item quantity="other">Terlalu banyak permintaan. Cuba lagi dalam %d saat.</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">Mod automatik tidak dapat mengaktifkan penggera: tiada peranti kehadiran yang aktif.</string>
+    <string name="hestia_alarm_idle_silent_devices">Mod automatik tidak dapat mengaktifkan penggera: peranti kehadiran sudah terlalu lama tidak melapor.</string>
+    <string name="hestia_alarm_idle_location_unknown">Mod automatik tidak dapat mengaktifkan penggera: tidak diketahui sama ada semua orang tiada di rumah.</string>
+    <string name="hestia_alarm_idle_member_not_counted">Mod automatik tidak dapat mengaktifkan penggera: seseorang yang dahulunya dikira kini tidak lagi dikira.</string>
+    <string name="hestia_alarm_idle_other">Mod automatik tidak dapat mengaktifkan penggera sekarang.</string>
+    <string name="hestia_alarm_uncounted_heading">Tidak dikira dalam mod automatik</string>
+    <string name="hestia_alarm_uncounted_missing">Telefon orang ini tidak lagi melaporkan sama ada dia di rumah. Mod automatik tidak akan mengaktifkan penggera sehingga telefon itu melapor semula atau pengurus mengecualikan orang ini.</string>
+    <string name="hestia_alarm_uncounted_held">Telefon orang ini berhenti melapor semasa penggera diaktifkan. Mod automatik masih boleh mengaktifkan penggera tanpa orang ini sehingga seseorang yang dikira pulang atau mod ditukar.</string>
+    <string name="hestia_alarm_uncounted_left_out">Dikecualikan oleh pengurus. Mod automatik boleh mengaktifkan penggera walaupun orang ini di rumah.</string>
+    <string name="hestia_alarm_uncounted_never">Orang ini tidak pernah mempunyai telefon yang dikira. Mod automatik boleh mengaktifkan penggera walaupun dia di rumah.</string>
+    <string name="hestia_alarm_uncounted_other">Mod automatik tidak menyemak sama ada orang ini di rumah.</string>
+    <string name="hestia_alarm_uncounted_start_afresh">Untuk bermula semula, tukar kepada “Dinyahaktifkan” dan kembali kepada “Automatik”. Mod automatik kemudian menunggu sehingga mereka ini dikira semula atau dikecualikan.</string>
+    <string name="hestia_alarm_leave_out">Kecualikan</string>
+    <string name="hestia_alarm_leave_out_undo">Jangan kecualikan lagi</string>
+    <string name="hestia_alarm_leave_out_title">Kecualikan %1$s?</string>
+    <string name="hestia_alarm_leave_out_undo_title">Berhenti mengecualikan %1$s?</string>
+    <string name="hestia_alarm_leave_out_message">Mod automatik akan mengaktifkan penggera tanpa menyemak sama ada orang ini di rumah, mungkin serta-merta. Jika dia di rumah ketika itu, dia boleh mencetuskan penggera.</string>
+    <string name="hestia_alarm_leave_out_undo_message">Jika penggera diaktifkan, tindakan ini boleh menyahaktifkannya, dan mod automatik mungkin tidak mengaktifkannya semula sehingga telefon orang ini dikira.</string>
+    <string name="hestia_alarm_leave_out_failed">Perubahan tidak dapat disimpan. Cuba lagi.</string>
 </resources>

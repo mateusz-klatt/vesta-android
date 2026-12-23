@@ -59,4 +59,23 @@
         <item quantity="many">طلبات كثيرة جدًا. حاول مجددًا بعد %d ثانية.</item>
         <item quantity="other">طلبات كثيرة جدًا. حاول مجددًا بعد %d ثانية.</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">لا يمكن للوضع التلقائي تفعيل الإنذار: لا يوجد جهاز حضور نشط.</string>
+    <string name="hestia_alarm_idle_silent_devices">لا يمكن للوضع التلقائي تفعيل الإنذار: أجهزة الحضور صامتة منذ مدة طويلة جدًا.</string>
+    <string name="hestia_alarm_idle_location_unknown">لا يمكن للوضع التلقائي تفعيل الإنذار: لا يُعرف ما إذا كان الجميع خارج المنزل.</string>
+    <string name="hestia_alarm_idle_member_not_counted">لا يمكن للوضع التلقائي تفعيل الإنذار: شخص كان محسوبًا من قبل لم يعد كذلك.</string>
+    <string name="hestia_alarm_idle_other">لا يمكن للوضع التلقائي تفعيل الإنذار الآن.</string>
+    <string name="hestia_alarm_uncounted_heading">غير محسوبين في الوضع التلقائي</string>
+    <string name="hestia_alarm_uncounted_missing">لم يعد هاتف هذا الشخص يبلّغ عمّا إذا كان في المنزل. لن يفعّل الوضع التلقائي الإنذار حتى يعود الهاتف إلى الإبلاغ أو يستثني أحد المديرين هذا الشخص.</string>
+    <string name="hestia_alarm_uncounted_held">توقف هاتف هذا الشخص عن الإبلاغ بينما كان الإنذار مُفعَّلًا. لا يزال بإمكان الوضع التلقائي تفعيل الإنذار من دونه حتى يعود شخص محسوب إلى المنزل أو يتغيّر الوضع.</string>
+    <string name="hestia_alarm_uncounted_left_out">استثناه أحد المديرين. يمكن للوضع التلقائي تفعيل الإنذار حتى أثناء وجود هذا الشخص في المنزل.</string>
+    <string name="hestia_alarm_uncounted_never">لم يكن لهذا الشخص هاتف محسوب قط. يمكن للوضع التلقائي تفعيل الإنذار حتى أثناء وجوده في المنزل.</string>
+    <string name="hestia_alarm_uncounted_other">لا يتحقق الوضع التلقائي مما إذا كان هذا الشخص في المنزل.</string>
+    <string name="hestia_alarm_uncounted_start_afresh">للبدء من جديد، بدّل إلى «معطَّل» ثم عُد إلى «تلقائي». سينتظر الوضع التلقائي بعدها حتى يُحتسب هؤلاء الأشخاص مجددًا أو يُستثنوا.</string>
+    <string name="hestia_alarm_leave_out">استثناء</string>
+    <string name="hestia_alarm_leave_out_undo">إلغاء الاستثناء</string>
+    <string name="hestia_alarm_leave_out_title">هل تريد استثناء %1$s؟</string>
+    <string name="hestia_alarm_leave_out_undo_title">هل تريد إلغاء استثناء %1$s؟</string>
+    <string name="hestia_alarm_leave_out_message">سيفعّل الوضع التلقائي الإنذار دون التحقق من وجود هذا الشخص في المنزل، وربما فورًا. وإذا كان في المنزل حينها فقد يتسبب في إطلاق الإنذار.</string>
+    <string name="hestia_alarm_leave_out_undo_message">إذا كان الإنذار مُفعَّلًا فقد يؤدي ذلك إلى تعطيله، وقد لا يفعّله الوضع التلقائي مجددًا حتى يُحتسب هاتف هذا الشخص.</string>
+    <string name="hestia_alarm_leave_out_failed">تعذّر حفظ التغيير. حاول مرة أخرى.</string>
 </resources>

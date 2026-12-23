@@ -68,6 +68,9 @@ internal class HestiaAlarmActions(
     val onLoadMore: () -> Unit,
     val onClose: () -> Unit,
     val onOpenDevices: () -> Unit = {},
+    val onRequestLeaveOut: (AlarmLeaveOut) -> Unit = {},
+    val onConfirmLeaveOut: () -> Unit = {},
+    val onCancelLeaveOut: () -> Unit = {},
 ) {
     companion object {
         fun of(store: HestiaAlarmStore) = HestiaAlarmActions(
@@ -82,6 +85,9 @@ internal class HestiaAlarmActions(
             onLoadMore = store::loadMore,
             onClose = store::close,
             onOpenDevices = store.devices::open,
+            onRequestLeaveOut = store::requestLeaveOut,
+            onConfirmLeaveOut = store::confirmLeaveOut,
+            onCancelLeaveOut = store::cancelLeaveOut,
         )
     }
 }
@@ -137,6 +143,7 @@ internal fun HestiaAlarmScreen(
                         item { AlarmStatusSection(status) }
                         item { AlarmModeSection(state, actions.onRequestMode) }
                         if (status.members.isNotEmpty()) item { AlarmMembersSection(status.members) }
+                        if (status.uncountedInAuto.isNotEmpty()) item { AlarmUncountedSection(state, status, actions.onRequestLeaveOut) }
                         if (state.canManageDevices) item { AlarmDevicesLink(actions.onOpenDevices) }
                         item {
                             AlarmEventsHeading(
@@ -194,6 +201,19 @@ internal fun HestiaAlarmScreen(
             },
             dismissButton = {
                 HestiaTextButton(onClick = actions.onCancelMode) { Text(stringResource(R.string.hestia_alarm_cancel)) }
+            },
+        )
+    }
+    state.pendingLeaveOut?.let { choice ->
+        AlertDialog(
+            onDismissRequest = actions.onCancelLeaveOut,
+            title = { Text(stringResource(choice.title(), choice.username)) },
+            text = { Text(stringResource(choice.message())) },
+            confirmButton = {
+                HestiaTextButton(onClick = actions.onConfirmLeaveOut) { Text(stringResource(choice.label())) }
+            },
+            dismissButton = {
+                HestiaTextButton(onClick = actions.onCancelLeaveOut) { Text(stringResource(R.string.hestia_alarm_cancel)) }
             },
         )
     }
@@ -278,6 +298,13 @@ private fun AlarmStatusSection(status: AlarmStatus) {
             )
         }
         Text(stringResource(status.household.label()), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        status.idleReason?.let {
+            Text(
+                stringResource(it.label()),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
     }
 }
 
@@ -288,6 +315,38 @@ private fun AlarmMembersSection(members: List<AlarmMember>) {
         ListItem(
             headlineContent = { Text(member.username) },
             trailingContent = { Text(stringResource(member.place.label())) },
+        )
+    }
+}
+
+/** The sentences are long, so the button stands below them. */
+@Composable
+private fun AlarmUncountedSection(state: HestiaAlarmUi, status: AlarmStatus, onRequest: (AlarmLeaveOut) -> Unit) {
+    AlarmHeading(R.string.hestia_alarm_uncounted_heading)
+    status.uncountedInAuto.forEach { member ->
+        ListItem(
+            headlineContent = { Text(member.username) },
+            supportingContent = {
+                Column {
+                    Text(stringResource(member.status.label(status.isNobodyCounted)))
+                    state.leaveOutChoice(member)?.let { choice ->
+                        OutlinedButton(
+                            onClick = { onRequest(choice) },
+                            enabled = state.changingMember == null,
+                            modifier = Modifier.padding(top = 8.dp),
+                        ) { Text(stringResource(choice.label())) }
+                    }
+                }
+            },
+        )
+    }
+    // Choosing Automatic while it is on ends no hold, so say what does.
+    if (status.canStartAfresh) {
+        Text(
+            stringResource(R.string.hestia_alarm_uncounted_start_afresh),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
     }
 }
@@ -434,6 +493,38 @@ internal fun AlarmMemberPlace.label(): Int = when (this) {
     AlarmMemberPlace.Away -> R.string.hestia_alarm_presence_away
     AlarmMemberPlace.Unknown -> R.string.hestia_alarm_presence_unknown
 }
+
+@StringRes
+internal fun AlarmIdleReason.label(): Int = when (this) {
+    AlarmIdleReason.NoDevice -> R.string.hestia_alarm_idle_no_device
+    AlarmIdleReason.SilentDevices -> R.string.hestia_alarm_idle_silent_devices
+    AlarmIdleReason.LocationUnknown -> R.string.hestia_alarm_idle_location_unknown
+    AlarmIdleReason.MemberNotCounted -> R.string.hestia_alarm_idle_member_not_counted
+    AlarmIdleReason.Unknown -> R.string.hestia_alarm_idle_other
+}
+
+/** What it means that Auto doesn't count a member. With nobody counted the reasons don't matter. */
+@StringRes
+internal fun AlarmUncountedStatus.label(nobodyCounted: Boolean): Int =
+    when (if (nobodyCounted) AlarmUncountedStatus.Unknown else this) {
+        AlarmUncountedStatus.Missing -> R.string.hestia_alarm_uncounted_missing
+        AlarmUncountedStatus.Held -> R.string.hestia_alarm_uncounted_held
+        AlarmUncountedStatus.LeftOut -> R.string.hestia_alarm_uncounted_left_out
+        AlarmUncountedStatus.NeverCounted -> R.string.hestia_alarm_uncounted_never
+        AlarmUncountedStatus.Unknown -> R.string.hestia_alarm_uncounted_other
+    }
+
+@StringRes
+internal fun AlarmLeaveOut.label(): Int = if (leftOut) R.string.hestia_alarm_leave_out else R.string.hestia_alarm_leave_out_undo
+
+@StringRes
+internal fun AlarmLeaveOut.title(): Int =
+    if (leftOut) R.string.hestia_alarm_leave_out_title else R.string.hestia_alarm_leave_out_undo_title
+
+/** Either choice can change at once whether the alarm is armed. */
+@StringRes
+internal fun AlarmLeaveOut.message(): Int =
+    if (leftOut) R.string.hestia_alarm_leave_out_message else R.string.hestia_alarm_leave_out_undo_message
 
 @StringRes
 internal fun AlarmEventKind.label(): Int = when (this) {

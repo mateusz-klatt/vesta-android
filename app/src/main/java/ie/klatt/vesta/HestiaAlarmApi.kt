@@ -25,11 +25,18 @@ internal const val HestiaAlarmEventsPath = "/api/alarm/events"
 internal const val HestiaAlarmModePath = "/api/alarm/mode"
 internal const val HestiaAlarmAckPath = "/api/alarm/events/ack"
 internal const val HestiaAlarmAckAllPath = "/api/alarm/events/ack-all"
+internal const val HestiaAlarmLeaveOutPath = "/api/alarm/members/leave-out"
 internal const val HestiaAlarmPushTokenPath = "/api/alarm/push-token"
 internal const val HestiaAuthFeaturesPath = "/api/auth/features"
 
 /** Hestia contract that adds `/api/alarm/events/ack-all`; hestia refuses an older header there. */
 internal const val HestiaAlarmAckAllContract = "0.103.0"
+
+/**
+ * Hestia contract that tells which members Auto doesn't count and lets a manager leave them out. An older hestia
+ * ignores it on the status, which then has no such fields.
+ */
+internal const val HestiaAlarmMembersContract = "0.104.0"
 
 /**
  * Hestia contract of the presence-device routes. Only those two calls send it: hestia refuses them without it, and
@@ -62,11 +69,33 @@ internal enum class AlarmHousehold { Empty, Occupied, Unknown }
 
 internal enum class AlarmMemberPlace { Home, Away, Unknown }
 
+/** Why Auto can't arm the alarm. A future value is [Unknown]. */
+internal enum class AlarmIdleReason { NoDevice, SilentDevices, LocationUnknown, MemberNotCounted, Unknown }
+
+/** Why Auto doesn't count a member. A future value is [Unknown]: not counted. */
+internal enum class AlarmUncountedStatus {
+    /** Counted before, so Auto doesn't arm until they are counted again or left out. */
+    Missing,
+
+    /** Dropped out while the alarm was armed, so Auto can stay armed or arm again without them. */
+    Held,
+
+    /** A manager confirmed that Auto may arm without them. */
+    LeftOut,
+    NeverCounted,
+    Unknown,
+}
+
 internal enum class AlarmEventKind { Door, Motion, Unknown }
 
 internal enum class AlarmEventState { Pending, Fired, Cancelled, Unknown }
 
 internal data class AlarmMember(val username: String, val place: AlarmMemberPlace)
+
+internal data class AlarmUncountedMember(val username: String, val status: AlarmUncountedStatus)
+
+/** A manager's choice about a member Auto doesn't count: let it arm without them, or take that back. */
+internal data class AlarmLeaveOut(val username: String, val leftOut: Boolean)
 
 internal data class AlarmEvent(
     val id: String,
@@ -101,7 +130,23 @@ internal data class AlarmStatus(
     val household: AlarmHousehold,
     val members: List<AlarmMember>,
     val lastEvent: AlarmEvent?,
-)
+    /** Null in another mode, while Auto can arm, and from an older hestia. */
+    val autoIdleReason: AlarmIdleReason? = null,
+    /** Empty from an older hestia. They matter only in Auto. */
+    val uncountedMembers: List<AlarmUncountedMember> = emptyList(),
+) {
+    /** Why Auto can't arm the alarm right now. */
+    val idleReason: AlarmIdleReason? get() = autoIdleReason.takeIf { mode == AlarmMode.Auto }
+
+    /** The members Auto arms or waits without. */
+    val uncountedInAuto: List<AlarmUncountedMember> get() = if (mode == AlarmMode.Auto) uncountedMembers else emptyList()
+
+    /** With nobody counted Auto can't arm, whoever is left out. */
+    val isNobodyCounted: Boolean get() = members.isEmpty()
+
+    /** Changing the mode ends a hold: Auto then waits for the member again. */
+    val canStartAfresh: Boolean get() = !isNobodyCounted && uncountedInAuto.any { it.status == AlarmUncountedStatus.Held }
+}
 
 internal data class AlarmEventsPage(val events: List<AlarmEvent>, val nextCursor: String?)
 
@@ -202,7 +247,8 @@ internal sealed interface HestiaAlarmAckAll {
 }
 
 /**
- * The manager-session alarm routes. The status, mode and single acknowledgement send no contract version.
+ * The manager-session alarm routes. The mode and single acknowledgement send no contract version.
+ * The status and `/api/alarm/members/leave-out` send [HestiaAlarmMembersContract].
  * The event list, `/api/alarm/events/ack-all` and its `/api/auth/features` probe send [HestiaAlarmAckAllContract].
  * 401 and 403 are thrown as [HestiaFailure] on the base routes; a route an older server lacks reads as [HestiaAlarmRead.Unavailable].
  */
@@ -214,7 +260,11 @@ internal class HestiaAlarmApi(
     val devices = HestiaAlarmDevicesApi(transport)
 
     suspend fun status(session: HestiaSession): HestiaAlarmRead<AlarmStatus> {
-        val response = transport.execute(HestiaRequest(session.origin, "GET", HestiaAlarmStatusPath, session.bearerToken))
+        val response = transport.execute(
+            HestiaRequest(
+                session.origin, "GET", HestiaAlarmStatusPath, session.bearerToken, contractVersion = HestiaAlarmMembersContract,
+            ),
+        )
         if (response.status in MissingRouteStatuses) return HestiaAlarmRead.Unavailable
         return HestiaAlarmRead.Loaded(decodeAlarmStatus(response.json()))
     }
@@ -249,6 +299,31 @@ internal class HestiaAlarmApi(
         val body = buildJsonObject { put("id", eventId) }.toString()
         val response = transport.execute(HestiaRequest(session.origin, "POST", HestiaAlarmAckPath, session.bearerToken, body))
         return write(response) { root -> decodeAlarmEvent(root["event"] as? JsonObject ?: throw invalid()) }
+    }
+
+    /**
+     * Answers whether the alarm is armed now: either choice can arm or disarm it at once. [HestiaAlarmWrite.Stale] is a
+     * member who is gone, was counted again or never counted.
+     */
+    suspend fun leaveOut(session: HestiaSession, choice: AlarmLeaveOut): HestiaAlarmWrite<Boolean> {
+        val body = buildJsonObject {
+            put("username", choice.username)
+            put("left_out", choice.leftOut)
+        }.toString()
+        val response = transport.execute(
+            HestiaRequest(
+                session.origin, "POST", HestiaAlarmLeaveOutPath, session.bearerToken, body,
+                contractVersion = HestiaAlarmMembersContract,
+            ),
+        )
+        // Without its code a 404 is an older hestia without this route.
+        if (response.status == 404 && response.body.jsonObjectOrNull()?.string("error") != "alarm_member_missing") {
+            return HestiaAlarmWrite.Failed
+        }
+        return write(response) { root ->
+            if (root.string("username") != choice.username || root.boolean("left_out") != choice.leftOut) throw invalid()
+            root.boolean("effective_armed") ?: throw invalid()
+        }
     }
 
     /**
@@ -465,8 +540,29 @@ internal fun decodeAlarmStatus(root: JsonObject): AlarmStatus {
         }
         AlarmMember(name, place)
     }
+    val uncounted = (root["uncounted_members"] as? JsonArray).orEmpty().mapNotNull { element ->
+        val member = element as? JsonObject ?: return@mapNotNull null
+        AlarmUncountedMember(member.string("username") ?: return@mapNotNull null, uncountedStatus(member.string("status")))
+    }
     val last = (root["last_event"] as? JsonObject)?.let(::decodeAlarmEventOrNull)
-    return AlarmStatus(mode, armed, household(root.string("household")), members, last)
+    val idle = root.string("auto_idle_reason")?.let(::idleReason)
+    return AlarmStatus(mode, armed, household(root.string("household")), members, last, idle, uncounted)
+}
+
+private fun idleReason(value: String): AlarmIdleReason = when (value) {
+    "no_device" -> AlarmIdleReason.NoDevice
+    "silent_devices" -> AlarmIdleReason.SilentDevices
+    "location_unknown" -> AlarmIdleReason.LocationUnknown
+    "member_not_counted" -> AlarmIdleReason.MemberNotCounted
+    else -> AlarmIdleReason.Unknown
+}
+
+private fun uncountedStatus(value: String?): AlarmUncountedStatus = when (value) {
+    "missing" -> AlarmUncountedStatus.Missing
+    "held" -> AlarmUncountedStatus.Held
+    "left_out" -> AlarmUncountedStatus.LeftOut
+    "never_counted" -> AlarmUncountedStatus.NeverCounted
+    else -> AlarmUncountedStatus.Unknown
 }
 
 internal fun decodeAlarmEvents(root: JsonObject): AlarmEventsPage {

@@ -54,4 +54,23 @@
     <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
         <item quantity="other">มีคำขอมากเกินไป ลองอีกครั้งในอีก %d วินาที</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">โหมดอัตโนมัติเปิดใช้งานสัญญาณกันขโมยไม่ได้ เนื่องจากไม่มีอุปกรณ์ที่รายงานสถานะซึ่งใช้งานอยู่</string>
+    <string name="hestia_alarm_idle_silent_devices">โหมดอัตโนมัติเปิดใช้งานสัญญาณกันขโมยไม่ได้ เนื่องจากอุปกรณ์ที่รายงานสถานะเงียบไปนานเกินไป</string>
+    <string name="hestia_alarm_idle_location_unknown">โหมดอัตโนมัติเปิดใช้งานสัญญาณกันขโมยไม่ได้ เนื่องจากไม่ทราบว่าทุกคนออกจากบ้านแล้วหรือไม่</string>
+    <string name="hestia_alarm_idle_member_not_counted">โหมดอัตโนมัติเปิดใช้งานสัญญาณกันขโมยไม่ได้ เนื่องจากคนที่เคยถูกนับไม่ถูกนับแล้ว</string>
+    <string name="hestia_alarm_idle_other">ขณะนี้โหมดอัตโนมัติเปิดใช้งานสัญญาณกันขโมยไม่ได้</string>
+    <string name="hestia_alarm_uncounted_heading">ไม่ถูกนับในโหมดอัตโนมัติ</string>
+    <string name="hestia_alarm_uncounted_missing">โทรศัพท์ของคนนี้ไม่รายงานแล้วว่าเขาอยู่บ้านหรือไม่ โหมดอัตโนมัติจะไม่เปิดใช้งานสัญญาณกันขโมยจนกว่าโทรศัพท์จะรายงานอีกครั้งหรือผู้จัดการจะยกเว้นคนนี้</string>
+    <string name="hestia_alarm_uncounted_held">โทรศัพท์ของคนนี้หยุดรายงานขณะที่สัญญาณกันขโมยเปิดใช้งานอยู่ โหมดอัตโนมัติยังเปิดใช้งานสัญญาณกันขโมยได้โดยไม่ต้องนับคนนี้จนกว่าคนที่ถูกนับจะกลับบ้านหรือมีการเปลี่ยนโหมด</string>
+    <string name="hestia_alarm_uncounted_left_out">ผู้จัดการยกเว้นคนนี้ไว้ โหมดอัตโนมัติอาจเปิดใช้งานสัญญาณกันขโมยได้แม้เขาจะอยู่บ้าน</string>
+    <string name="hestia_alarm_uncounted_never">คนนี้ไม่เคยมีโทรศัพท์ที่ถูกนับ โหมดอัตโนมัติอาจเปิดใช้งานสัญญาณกันขโมยได้แม้เขาจะอยู่บ้าน</string>
+    <string name="hestia_alarm_uncounted_other">โหมดอัตโนมัติไม่ตรวจสอบว่าคนนี้อยู่บ้านหรือไม่</string>
+    <string name="hestia_alarm_uncounted_start_afresh">หากต้องการเริ่มใหม่ ให้เปลี่ยนเป็น “ปิดใช้งาน” แล้วกลับมาที่ “อัตโนมัติ” จากนั้นโหมดอัตโนมัติจะรอจนกว่าคนเหล่านี้จะถูกนับอีกครั้งหรือถูกยกเว้น</string>
+    <string name="hestia_alarm_leave_out">ยกเว้น</string>
+    <string name="hestia_alarm_leave_out_undo">เลิกยกเว้น</string>
+    <string name="hestia_alarm_leave_out_title">ยกเว้น %1$s ไหม</string>
+    <string name="hestia_alarm_leave_out_undo_title">เลิกยกเว้น %1$s ไหม</string>
+    <string name="hestia_alarm_leave_out_message">โหมดอัตโนมัติจะเปิดใช้งานสัญญาณกันขโมยโดยไม่ตรวจสอบว่าคนนี้อยู่บ้านหรือไม่ และอาจเปิดทันที หากตอนนั้นเขาอยู่บ้าน อาจทำให้สัญญาณดังได้</string>
+    <string name="hestia_alarm_leave_out_undo_message">หากสัญญาณกันขโมยเปิดใช้งานอยู่ การทำเช่นนี้อาจปิดใช้งานสัญญาณ และโหมดอัตโนมัติอาจไม่เปิดใช้งานอีกจนกว่าโทรศัพท์ของคนนี้จะถูกนับ</string>
+    <string name="hestia_alarm_leave_out_failed">บันทึกการเปลี่ยนแปลงไม่สำเร็จ โปรดลองอีกครั้ง</string>
 </resources>
