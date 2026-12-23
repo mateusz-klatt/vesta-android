@@ -322,6 +322,10 @@ internal class AlarmPresenceCoordinator(
     /** The last look at the vault failed, so a token may be there. Any look that ends in an answer settles it. */
     private var credentialUnreadable = false
     private var paired = false
+    /** While [accessKnown] is not set: the vault was read, and no token in it may report. A failed read says nothing. */
+    private var tokenAbsent = false
+    /** Known to have nothing to report with, so a fence or work left by an earlier process goes as well. */
+    private val unpaired: Boolean get() = if (accessKnown) allowed && !paired else tokenAbsent
     private var locationReady = false
     private var credential: AlarmReporterCredential? = null
     private var expiredCredential: AlarmReporterCredential? = null
@@ -358,7 +362,8 @@ internal class AlarmPresenceCoordinator(
         }
     /** The signed-in account, from the app; null until it is known. */
     private var account: String? = null
-    private var refreshScheduled = false
+    /** Null until this process has settled it: an earlier one may have left the periodic work scheduled. */
+    private var refreshScheduled: Boolean? = null
 
     /** A report found the token expired; the pairing controller re-reads it so Pair again is offered. */
     var onCredentialExpired: () -> Unit = {}
@@ -575,6 +580,7 @@ internal class AlarmPresenceCoordinator(
         // A token that can't be read now may still be there: like in a process without the app, monitoring goes on, and
         // each wake tries to read it again.
         accessKnown = !credentialUnreadable
+        tokenAbsent = false
         this.credentialUnreadable = credentialUnreadable
         credential?.let(::noteToken)
         this.allowed = allowed
@@ -640,6 +646,7 @@ internal class AlarmPresenceCoordinator(
      * the session, so the geofence, home and reports carry on, through the stored token as after a cold start.
      */
     fun onSessionEnded() {
+        tokenAbsent = unpaired
         accessKnown = false
         heldAccess.lastOrNull()?.sessionEnded = true
     }
@@ -874,7 +881,8 @@ internal class AlarmPresenceCoordinator(
         val readable = accessKnown || adoptStoredCredential()
         locationReady = locationGranted()
         readEnrollment()?.let(::fenceIsCurrent)
-        if (credential != null) reconcile()
+        // Where nothing can be reported either: an earlier process may have left a fence and its work.
+        if (credential != null || readEnrollment()?.let(::interrupted) == true) reconcile()
         if (owesDelivery()) redelivered = scheduler.deliverSoonStored()
         return when (val left = readRecord()) {
             is RecordState.Readable ->
@@ -1052,7 +1060,10 @@ internal class AlarmPresenceCoordinator(
             return false
         }
         if (!accessKnown) credentialUnreadable = false
-        if (stored == null) return true
+        if (stored == null) {
+            if (!accessKnown) tokenAbsent = true
+            return true
+        }
         // The app may have resolved access, or the person may have opted out, while the token was read.
         // A token for another account on this phone never reports for this one's home.
         val current = when (val record = readRecord()) {
@@ -1066,6 +1077,7 @@ internal class AlarmPresenceCoordinator(
         if (stored == refusedCredential) return true
         allowed = true
         paired = true
+        tokenAbsent = false
         deviceExpired = false
         credential = stored
         locationReady = locationGranted()
@@ -1138,6 +1150,7 @@ internal class AlarmPresenceCoordinator(
             }
         }
         stopMonitoring()
+        restingHomeId = readEnrollment()?.homeId
         credential = null
         refusedCredential = null
         if (clearGate.unrecognizedToken != null) clearGate.unrecognizedToken = null
@@ -1440,7 +1453,7 @@ internal class AlarmPresenceCoordinator(
                 // The publish below shows it.
                 if (!accepted && installedHomeId == homeId) onFenceSettled(AlarmFenceResult.Failed)
             }
-            if (!refreshScheduled) {
+            if (refreshScheduled != true) {
                 scheduler.ensure()
                 refreshScheduled = true
             }
@@ -1449,14 +1462,18 @@ internal class AlarmPresenceCoordinator(
             // refresh stores and registers a new one once storage recovers.
             if (installedHomeId != null) geofence.clear()
             installedHomeId = null
-            if (!refreshScheduled) {
+            if (refreshScheduled != true) {
                 scheduler.ensure()
                 refreshScheduled = true
             }
         } else {
             clearFence()
-            if (refreshScheduled) scheduler.cancel()
-            refreshScheduled = false
+            // Work from an earlier process stays while anything else interrupts monitoring, and notices when, say,
+            // location access is back. Without a token it leads nowhere.
+            if (refreshScheduled ?: (unpaired && enrollment.home != null)) {
+                scheduler.cancel()
+                refreshScheduled = false
+            }
         }
     }
 
@@ -1470,19 +1487,18 @@ internal class AlarmPresenceCoordinator(
     }
 
     private fun monitoring(enrollment: AlarmEnrollment = currentEnrollment()): Boolean {
-        // An unpaired phone has nothing to report with, so nothing is watched; a cold process has yet to find out.
         return allowed && !deviceExpired && locationReady && enrollment.reporting && enrollment.home != null &&
-            enrollment.homeId != null && (paired || !accessKnown) && !interrupted(enrollment)
+            enrollment.homeId != null && !interrupted(enrollment)
     }
 
     /**
-     * Enrolled, but this phone cannot observe or report its place: no location access, an expired token, or one
+     * Enrolled, but this phone cannot observe or report its place: no location access, no token, an expired one, or one
      * hestia refused.
      */
     private fun interrupted(enrollment: AlarmEnrollment): Boolean =
         enrollment.reporting && enrollment.home != null &&
-            (!locationGranted() || deviceExpired || refusedCredential != null || enrollment.refusedToken != null ||
-                enrollment.unpairing)
+            (!locationGranted() || unpaired || deviceExpired || refusedCredential != null ||
+                enrollment.refusedToken != null || enrollment.unpairing)
 
     /** The person is partway through turning reporting on (rationale or system permission prompt). */
     private fun enabling(): Boolean = mutableUi.value.phase in setOf(
