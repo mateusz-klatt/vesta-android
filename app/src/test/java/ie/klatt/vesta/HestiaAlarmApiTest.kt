@@ -154,14 +154,14 @@ class HestiaAlarmApiTest {
         var reply = HestiaResponse(200, saved)
         val api = HestiaAlarmApi { request -> sent += request; reply }
         val choice = AlarmLeaveOut("gone", leftOut = true)
-        assertEquals(HestiaAlarmWrite.Done(Unit), api.leaveOut(session, choice))
+        assertEquals(HestiaAlarmWrite.Done(true), api.leaveOut(session, choice))
         val request = sent.single()
         assertEquals(listOf("POST", "/api/alarm/members/leave-out", "0.104.0", "fixture-session"),
             listOf(request.method, request.path, request.contractVersion, request.bearerToken))
         assertEquals("""{"username":"gone","left_out":true}""", request.body)
 
         for (wrong in listOf(saved.replace("gone", "other"), saved.replace("\"left_out\":true", "\"left_out\":false"),
-            saved.replace("\"ok\":true", "\"ok\":false"), "{}")) {
+            saved.replace("\"ok\":true", "\"ok\":false"), saved.replace("effective_armed", "armed"), "{}")) {
             reply = HestiaResponse(200, wrong)
             assertEquals(wrong, HestiaFailureKind.InvalidResponse, leaveOutFailure(api, choice))
         }

@@ -381,7 +381,7 @@ internal class HestiaAlarmStore(
                             autoIdleReason = null,
                         ),
                         failure = now.failure.takeIf { it == HestiaAlarmFailure.Forbidden },
-                    )
+                    ).withoutOutdatedQuestion()
                     // Who set it and when come from hestia's status.
                     reload()
                 }
@@ -424,8 +424,12 @@ internal class HestiaAlarmStore(
                         return@launch
                     }
                     HestiaAlarmWrite.Failed -> state.value = now.failing(HestiaAlarmFailure.Member)
-                    // Stale: counted again or gone meanwhile, and the current list says so.
-                    is HestiaAlarmWrite.Done, HestiaAlarmWrite.Stale -> Unit
+                    // Shown at once, as after a mode change: the read below can fail.
+                    is HestiaAlarmWrite.Done -> state.value = now.copy(
+                        status = now.status?.copy(effectiveArmed = result.value, autoIdleReason = null),
+                    )
+                    // Counted again or gone meanwhile, and the current list says so.
+                    HestiaAlarmWrite.Stale -> Unit
                 }
                 reload()
                 // The buttons wait for the new list.
@@ -437,7 +441,7 @@ internal class HestiaAlarmStore(
     }
 
     /** hestia may have saved the choice although its answer was lost, so that failure reads the list again too. */
-    private suspend fun sendLeaveOut(held: HestiaSession, choice: AlarmLeaveOut): HestiaAlarmWrite<Unit> = try {
+    private suspend fun sendLeaveOut(held: HestiaSession, choice: AlarmLeaveOut): HestiaAlarmWrite<Boolean> = try {
         api.leaveOut(held, choice)
     } catch (failure: HestiaFailure) {
         if (failure.kind == HestiaFailureKind.Unauthorized || failure.kind == HestiaFailureKind.Forbidden) throw failure
@@ -785,7 +789,7 @@ internal class HestiaAlarmStore(
                                 it == HestiaAlarmFailure.RateLimited || it == HestiaAlarmFailure.MemberRateLimited ||
                                 it == HestiaAlarmFailure.Forbidden
                         },
-                    )
+                    ).withoutOutdatedQuestion()
                     syncAckAllSupport()
                     if (recovered) {
                         devices.bind()
@@ -906,10 +910,16 @@ internal class HestiaAlarmStore(
      * Drops the notice that [choice] wasn't saved, unless the list still has a button for this very choice. Otherwise it
      * was saved after all or isn't needed any more, and "Try again" would do nothing, or the opposite.
      */
-    private fun HestiaAlarmUi.settling(choice: AlarmLeaveOut): HestiaAlarmUi {
-        val offered = status?.uncountedInAuto.orEmpty().any { leaveOutChoice(it) == choice }
-        return if (failure == HestiaAlarmFailure.Member && !offered) copy(failure = null) else this
-    }
+    private fun HestiaAlarmUi.settling(choice: AlarmLeaveOut): HestiaAlarmUi =
+        if (failure == HestiaAlarmFailure.Member && !offers(choice)) copy(failure = null) else this
+
+    /** The member was counted again meanwhile, or the mode isn't Auto any more: there is nothing left to ask. */
+    private fun HestiaAlarmUi.withoutOutdatedQuestion(): HestiaAlarmUi =
+        if (pendingLeaveOut == null || offers(pendingLeaveOut)) this else copy(pendingLeaveOut = null)
+
+    /** The list on the screen has a button for this very choice. */
+    private fun HestiaAlarmUi.offers(choice: AlarmLeaveOut) =
+        status?.uncountedInAuto.orEmpty().any { leaveOutChoice(it) == choice }
 
     /** Shows [failure], unless a write failed while a refused read already says more. */
     private fun HestiaAlarmUi.failing(failure: HestiaAlarmFailure): HestiaAlarmUi =
