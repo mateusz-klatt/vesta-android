@@ -79,7 +79,7 @@ private fun BalanceTotals(
     style: TextStyle,
     isIncomplete: Boolean = false,
 ) {
-    BalanceRow(
+    BudgetRow(
         name = {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(title, Modifier.alignByBaseline(), style = style)
@@ -94,7 +94,7 @@ private fun BalanceTotals(
 private fun BalanceAccount(account: HestiaBudgetAccount, formats: BalanceFormats) {
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     val caption = MaterialTheme.typography.bodySmall
-    BalanceRow(
+    BudgetRow(
         name = {
             Text(account.title, style = MaterialTheme.typography.bodyMedium, color = secondary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -120,7 +120,7 @@ private fun BalanceAccount(account: HestiaBudgetAccount, formats: BalanceFormats
  * Reads as one element, so that TalkBack says the amount with the account it belongs to.
  */
 @Composable
-private fun BalanceRow(name: @Composable ColumnScope.() -> Unit, amount: @Composable ColumnScope.() -> Unit) {
+internal fun BudgetRow(name: @Composable ColumnScope.() -> Unit, amount: @Composable ColumnScope.() -> Unit) {
     val row = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}
     val lines = Arrangement.spacedBy(2.dp)
     if (LocalDensity.current.fontScale >= StackedFontScale) {
@@ -140,7 +140,7 @@ private fun BalanceRow(name: @Composable ColumnScope.() -> Unit, amount: @Compos
 private const val StackedFontScale = 1.5f
 
 @Composable
-private fun BalanceWarning(@StringRes text: Int, modifier: Modifier = Modifier) {
+internal fun BalanceWarning(@StringRes text: Int, modifier: Modifier = Modifier) {
     Text(
         stringResource(text), modifier,
         style = MaterialTheme.typography.bodySmall,
@@ -149,7 +149,7 @@ private fun BalanceWarning(@StringRes text: Int, modifier: Modifier = Modifier) 
 }
 
 @Composable
-private fun holderName(holder: HestiaBudgetAccountHolder?): String = when (holder) {
+internal fun holderName(holder: HestiaBudgetAccountHolder?): String = when (holder) {
     HestiaBudgetAccountHolder.Joint -> stringResource(R.string.hestia_budget_joint)
     is HestiaBudgetAccountHolder.Person -> holder.name.ifEmpty { stringResource(R.string.hestia_budget_holder_unset) }
     is HestiaBudgetAccountHolder.Other -> holder.name

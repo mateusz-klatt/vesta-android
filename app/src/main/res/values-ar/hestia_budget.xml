@@ -43,4 +43,13 @@
     <string name="hestia_budget_balances_incomplete">غير مكتمل</string>
     <string name="hestia_budget_blocked">%1$s محجوز</string>
     <string name="hestia_budget_balances_failed">تعذّر تحميل أرصدة الحسابات.</string>
+    <string name="hestia_budget_remaining_now">المتبقي الآن</string>
+    <string name="hestia_budget_forecast">التوقعات لنهاية الشهر</string>
+    <string name="hestia_budget_expected_income">الدخل المتوقع</string>
+    <string name="hestia_budget_unsettled">لم تُقيَّد بعد</string>
+    <string name="hestia_budget_fixed_payments">المدفوعات الثابتة المتبقية</string>
+    <string name="hestia_budget_everyday_spending">الإنفاق اليومي بهذه الوتيرة</string>
+    <string name="hestia_budget_savings_spare">يمكنك تحويله إلى المدخرات</string>
+    <string name="hestia_budget_savings_missing">ينقص في الحسابات</string>
+    <string name="hestia_budget_forecast_no_history">البيانات غير كافية للتوقع</string>
 </resources>

@@ -43,4 +43,13 @@
     <string name="hestia_budget_balances_incomplete">חלקי</string>
     <string name="hestia_budget_blocked">%1$s חסומים</string>
     <string name="hestia_budget_balances_failed">לא ניתן לטעון את יתרות החשבונות.</string>
+    <string name="hestia_budget_remaining_now">נותר עכשיו</string>
+    <string name="hestia_budget_forecast">תחזית לסוף החודש</string>
+    <string name="hestia_budget_expected_income">הכנסה צפויה</string>
+    <string name="hestia_budget_unsettled">טרם נרשם</string>
+    <string name="hestia_budget_fixed_payments">תשלומים קבועים שנותרו</string>
+    <string name="hestia_budget_everyday_spending">הוצאות יומיומיות בקצב זה</string>
+    <string name="hestia_budget_savings_spare">אפשר להעביר לחיסכון</string>
+    <string name="hestia_budget_savings_missing">חסר בחשבונות</string>
+    <string name="hestia_budget_forecast_no_history">אין מספיק נתונים לתחזית</string>
 </resources>

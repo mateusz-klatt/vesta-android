@@ -43,4 +43,13 @@
     <string name="hestia_budget_balances_incomplete">Eksik</string>
     <string name="hestia_budget_blocked">%1$s blokeli</string>
     <string name="hestia_budget_balances_failed">Hesap bakiyeleri yüklenemedi.</string>
+    <string name="hestia_budget_remaining_now">Şu an kalan</string>
+    <string name="hestia_budget_forecast">Ay sonu öngörüsü</string>
+    <string name="hestia_budget_expected_income">Beklenen gelir</string>
+    <string name="hestia_budget_unsettled">Henüz hesaba işlenmedi</string>
+    <string name="hestia_budget_fixed_payments">Kalan sabit ödemeler</string>
+    <string name="hestia_budget_everyday_spending">Bu hızla günlük harcamalar</string>
+    <string name="hestia_budget_savings_spare">Birikime aktarabilirsiniz</string>
+    <string name="hestia_budget_savings_missing">Hesaplarda eksik</string>
+    <string name="hestia_budget_forecast_no_history">Öngörü için yeterli veri yok</string>
 </resources>

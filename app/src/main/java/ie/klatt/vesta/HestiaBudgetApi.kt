@@ -55,7 +55,24 @@ internal class HestiaBudgetApi(private val transport: HestiaTransport = HttpsHes
             period?.let { put("period", it.toString()) }
             currency?.let { put("currency", it) }
         }
-        return readBudget(access, MonthlyBudgetPath, isCurrent, query, JsonObject::budgetMonthly)
+        return month(access, query, BudgetForecastContract, isCurrent)
+            // hestia is older than the forecast. It still has the month without one.
+            ?: month(access, query, contractVersion = null, isCurrent)
+            ?: throw HestiaBudgetFailure(HestiaBudgetFailureKind.InvalidRequest)
+    }
+
+    /** Null when hestia refuses the contract version. */
+    private suspend fun month(
+        access: HestiaBudgetAccess,
+        query: Map<String, String>,
+        contractVersion: String?,
+        isCurrent: () -> Boolean,
+    ): HestiaBudgetMonthly? = requestBudget(access, MonthlyBudgetPath, isCurrent, query, contractVersion) { response ->
+        when {
+            response.status == 200 -> response.json().budgetMonthly()
+            response.status == 400 && response.errorCode() == "budget_analytics_contract_version_invalid" -> null
+            else -> throw response.status.budgetFailure()
+        }
     }
 
     suspend fun categoryCatalog(access: HestiaBudgetAccess, isCurrent: () -> Boolean): List<HestiaBudgetCategoryDefinition> =
@@ -149,7 +166,10 @@ internal class HestiaBudgetApi(private val transport: HestiaTransport = HttpsHes
     }
 }
 
-private const val MonthlyBudgetPath = "/api/budget/analytics/monthly-budget"
+internal const val MonthlyBudgetPath = "/api/budget/analytics/monthly-budget"
+
+/** The first version with the month's forecast. An older hestia refuses a request that names it. */
+private const val BudgetForecastContract = "0.111.0"
 private const val BudgetCategoriesPath = "/api/budget/analytics/categories"
 private const val BudgetOverviewPath = "/api/budget/analytics/overview"
 private const val BudgetChartsPath = "/api/budget/analytics/monthly-budget/charts"
@@ -178,17 +198,57 @@ private fun JsonObject.budgetMonthly(): HestiaBudgetMonthly {
         it.budgetString()?.takeIf(BudgetCurrency::matches) ?: invalidBudget()
     } ?: invalidBudget()
     val rows = this["category_spend"] as? JsonArray ?: invalidBudget()
+    val summary = budgetObject("summary")?.budgetSummary()
     return HestiaBudgetMonthly(
         period = period,
         currency = currency,
         availableCurrencies = currencies,
-        summary = budgetObject("summary")?.budgetSummary(),
+        summary = summary,
         pace = budgetObject("pace")?.budgetPace(),
         categories = rows.map { (it as? JsonObject)?.budgetCategory() ?: invalidBudget() },
         currentMonth = currentMonth,
         ledgerAsOf = budgetObject("coverage")?.budgetTimestamp("ledger_as_of"),
+        forecast = when {
+            "forecast" !in this -> HestiaBudgetMonthForecast.NotOffered
+            this["forecast"] !is JsonNull ->
+                HestiaBudgetMonthForecast.Available(requiredBudgetObject("forecast").budgetForecast())
+            period == currentMonth && summary != null -> HestiaBudgetMonthForecast.TooLittleHistory
+            else -> HestiaBudgetMonthForecast.None
+        },
     )
 }
+
+private fun JsonObject.budgetForecast(): HestiaBudgetForecast = HestiaBudgetForecast(
+    status = when (budgetText("status")) {
+        "within_budget" -> HestiaBudgetForecastStatus.WithinBudget
+        "runs_out" -> HestiaBudgetForecastStatus.RunsOut
+        "already_reached" -> HestiaBudgetForecastStatus.AlreadyReached
+        else -> HestiaBudgetForecastStatus.Other
+    },
+    expectedIncome = budgetMoney("expected_income"),
+    unsettled = requiredBudgetObject("unsettled").budgetMoney("amount"),
+    fixedPayments = requiredBudgetObject("fixed").budgetMoney("budget_amount"),
+    everydaySpending = requiredBudgetObject("everyday").budgetMoney("expected"),
+    remaining = requiredBudgetObject("month_end").budgetMoney("remaining"),
+    // A date of this month, as 2026-12-28.
+    exhaustionDay = budgetText("runs_out_on")?.takeLast(2)?.toIntOrNull(),
+    savings = budgetObject("savings")?.let { savings ->
+        val spare = savings.nullableBudgetMoney("spare")
+        HestiaBudgetSavings(
+            spare = spare,
+            isOutOfDate = savings.budgetText("status") == "partial" && spare != null,
+            shares = savings.budgetObjects("holders").map { share ->
+                HestiaBudgetSavingsShare(share.budgetObject("holder")?.budgetHolder(), share.nullableBudgetMoney("spare"))
+            },
+        )
+    },
+)
+
+/** Null only when hestia says so. A bad amount is still an error. */
+private fun JsonObject.nullableBudgetMoney(field: String): BigDecimal? =
+    if (this[field] == null || this[field] is JsonNull) null else budgetMoney(field)
+
+private fun JsonObject.requiredBudgetObject(field: String): JsonObject = budgetObject(field) ?: invalidBudget()
 
 /** A row without a usable id fails the whole catalog; unknown fields and unusable optional hues are tolerated. */
 private fun JsonObject.budgetCategoryCatalog(): List<HestiaBudgetCategoryDefinition> {

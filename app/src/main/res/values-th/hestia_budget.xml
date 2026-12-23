@@ -43,4 +43,13 @@
     <string name="hestia_budget_balances_incomplete">ไม่ครบถ้วน</string>
     <string name="hestia_budget_blocked">กันวงเงินไว้ %1$s</string>
     <string name="hestia_budget_balances_failed">โหลดยอดคงเหลือของบัญชีไม่ได้</string>
+    <string name="hestia_budget_remaining_now">คงเหลือตอนนี้</string>
+    <string name="hestia_budget_forecast">การคาดการณ์สิ้นเดือน</string>
+    <string name="hestia_budget_expected_income">รายรับที่คาดไว้</string>
+    <string name="hestia_budget_unsettled">ยังไม่ลงบัญชี</string>
+    <string name="hestia_budget_fixed_payments">รายจ่ายคงที่ที่ยังต้องชำระ</string>
+    <string name="hestia_budget_everyday_spending">รายจ่ายประจำวันในอัตรานี้</string>
+    <string name="hestia_budget_savings_spare">ย้ายไปเงินออมได้</string>
+    <string name="hestia_budget_savings_missing">เงินในบัญชีขาดอยู่</string>
+    <string name="hestia_budget_forecast_no_history">ข้อมูลไม่พอสำหรับการคาดการณ์</string>
 </resources>

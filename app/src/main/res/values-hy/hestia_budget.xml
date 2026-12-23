@@ -43,4 +43,13 @@
     <string name="hestia_budget_balances_incomplete">Թերի</string>
     <string name="hestia_budget_blocked">%1$s արգելափակված</string>
     <string name="hestia_budget_balances_failed">Չհաջողվեց բեռնել հաշիվների մնացորդները։</string>
+    <string name="hestia_budget_remaining_now">Մնացորդն այժմ</string>
+    <string name="hestia_budget_forecast">Կանխատեսում ամսվա վերջի համար</string>
+    <string name="hestia_budget_expected_income">Սպասվող եկամուտ</string>
+    <string name="hestia_budget_unsettled">Դեռ չգրանցված</string>
+    <string name="hestia_budget_fixed_payments">Մնացած հաստատուն վճարումներ</string>
+    <string name="hestia_budget_everyday_spending">Ամենօրյա ծախսերն այս տեմպով</string>
+    <string name="hestia_budget_savings_spare">Կարող եք փոխանցել խնայողություններին</string>
+    <string name="hestia_budget_savings_missing">Պակասում է հաշիվներում</string>
+    <string name="hestia_budget_forecast_no_history">Կանխատեսման համար տվյալները քիչ են</string>
 </resources>

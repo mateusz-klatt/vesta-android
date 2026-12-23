@@ -43,4 +43,13 @@
     <string name="hestia_budget_balances_incomplete">Unvollständig</string>
     <string name="hestia_budget_blocked">%1$s vorgemerkt</string>
     <string name="hestia_budget_balances_failed">Kontostände konnten nicht geladen werden.</string>
+    <string name="hestia_budget_remaining_now">Jetzt verbleibend</string>
+    <string name="hestia_budget_forecast">Prognose zum Monatsende</string>
+    <string name="hestia_budget_expected_income">Erwartete Einnahmen</string>
+    <string name="hestia_budget_unsettled">Noch nicht gebucht</string>
+    <string name="hestia_budget_fixed_payments">Noch fällige feste Zahlungen</string>
+    <string name="hestia_budget_everyday_spending">Alltagsausgaben bei diesem Tempo</string>
+    <string name="hestia_budget_savings_spare">Kannst du zurücklegen</string>
+    <string name="hestia_budget_savings_missing">Auf den Konten fehlen</string>
+    <string name="hestia_budget_forecast_no_history">Zu wenig Daten für eine Prognose</string>
 </resources>

@@ -43,4 +43,13 @@
     <string name="hestia_budget_balances_incomplete">不完整</string>
     <string name="hestia_budget_blocked">已冻结 %1$s</string>
     <string name="hestia_budget_balances_failed">无法加载账户余额。</string>
+    <string name="hestia_budget_remaining_now">当前剩余</string>
+    <string name="hestia_budget_forecast">月末预测</string>
+    <string name="hestia_budget_expected_income">预计收入</string>
+    <string name="hestia_budget_unsettled">尚未入账</string>
+    <string name="hestia_budget_fixed_payments">本月剩余固定付款</string>
+    <string name="hestia_budget_everyday_spending">按此速度的日常支出</string>
+    <string name="hestia_budget_savings_spare">可转入储蓄</string>
+    <string name="hestia_budget_savings_missing">账户缺口</string>
+    <string name="hestia_budget_forecast_no_history">历史数据不足，无法预测</string>
 </resources>

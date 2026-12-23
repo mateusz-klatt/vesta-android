@@ -43,4 +43,13 @@
     <string name="hestia_budget_balances_incomplete">E paplotë</string>
     <string name="hestia_budget_blocked">%1$s të bllokuara</string>
     <string name="hestia_budget_balances_failed">Gjendjet e llogarive nuk mund të ngarkoheshin.</string>
+    <string name="hestia_budget_remaining_now">Mbetur tani</string>
+    <string name="hestia_budget_forecast">Parashikimi për fundin e muajit</string>
+    <string name="hestia_budget_expected_income">Të ardhurat e pritshme</string>
+    <string name="hestia_budget_unsettled">Ende e paregjistruar</string>
+    <string name="hestia_budget_fixed_payments">Pagesat fikse të mbetura</string>
+    <string name="hestia_budget_everyday_spending">Shpenzimet e përditshme me këtë ritëm</string>
+    <string name="hestia_budget_savings_spare">Mund të kaloni te kursimet</string>
+    <string name="hestia_budget_savings_missing">Mungon në llogari</string>
+    <string name="hestia_budget_forecast_no_history">Shumë pak të dhëna për parashikim</string>
 </resources>

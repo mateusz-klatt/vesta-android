@@ -43,4 +43,13 @@
     <string name="hestia_budget_balances_incomplete">Incomplet</string>
     <string name="hestia_budget_blocked">Blocat: %1$s</string>
     <string name="hestia_budget_balances_failed">Soldurile conturilor nu au putut fi încărcate.</string>
+    <string name="hestia_budget_remaining_now">Rămas acum</string>
+    <string name="hestia_budget_forecast">Prognoză pentru sfârșitul lunii</string>
+    <string name="hestia_budget_expected_income">Venituri așteptate</string>
+    <string name="hestia_budget_unsettled">Încă neînregistrat</string>
+    <string name="hestia_budget_fixed_payments">Plăți fixe rămase</string>
+    <string name="hestia_budget_everyday_spending">Cheltuieli zilnice în acest ritm</string>
+    <string name="hestia_budget_savings_spare">Poți muta în economii</string>
+    <string name="hestia_budget_savings_missing">Lipsește din conturi</string>
+    <string name="hestia_budget_forecast_no_history">Prea puține date pentru o prognoză</string>
 </resources>

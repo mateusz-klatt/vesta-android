@@ -43,4 +43,13 @@
     <string name="hestia_budget_balances_incomplete">Neamhiomlán</string>
     <string name="hestia_budget_blocked">%1$s coinnithe siar</string>
     <string name="hestia_budget_balances_failed">Níorbh fhéidir iarmhéideanna na gcuntas a lódáil.</string>
+    <string name="hestia_budget_remaining_now">Fágtha anois</string>
+    <string name="hestia_budget_forecast">Réamhaisnéis do dheireadh na míosa</string>
+    <string name="hestia_budget_expected_income">Ioncam ionchais</string>
+    <string name="hestia_budget_unsettled">Gan taifeadadh fós</string>
+    <string name="hestia_budget_fixed_payments">Íocaíochtaí seasta fós le híoc</string>
+    <string name="hestia_budget_everyday_spending">Caiteachas laethúil ag an luas seo</string>
+    <string name="hestia_budget_savings_spare">Is féidir leat a aistriú chuig coigiltis</string>
+    <string name="hestia_budget_savings_missing">In easnamh ar na cuntais</string>
+    <string name="hestia_budget_forecast_no_history">Róbheag sonraí le haghaidh réamhaisnéise</string>
 </resources>

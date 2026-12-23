@@ -43,4 +43,13 @@
     <string name="hestia_budget_balances_incomplete">不完全</string>
     <string name="hestia_budget_blocked">%1$s 保留中</string>
     <string name="hestia_budget_balances_failed">口座残高を読み込めませんでした。</string>
+    <string name="hestia_budget_remaining_now">現在の残り</string>
+    <string name="hestia_budget_forecast">月末の予測</string>
+    <string name="hestia_budget_expected_income">見込み収入</string>
+    <string name="hestia_budget_unsettled">未記帳</string>
+    <string name="hestia_budget_fixed_payments">今月残りの固定支払い</string>
+    <string name="hestia_budget_everyday_spending">このペースでの日常支出</string>
+    <string name="hestia_budget_savings_spare">貯蓄に回せる金額</string>
+    <string name="hestia_budget_savings_missing">口座の不足額</string>
+    <string name="hestia_budget_forecast_no_history">予測に必要なデータが不足しています</string>
 </resources>

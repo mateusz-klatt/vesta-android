@@ -43,4 +43,13 @@
     <string name="hestia_budget_balances_incomplete">Hiányos</string>
     <string name="hestia_budget_blocked">%1$s zárolva</string>
     <string name="hestia_budget_balances_failed">A számlaegyenlegek nem tölthetők be.</string>
+    <string name="hestia_budget_remaining_now">Most fennmaradó</string>
+    <string name="hestia_budget_forecast">Előrejelzés a hónap végére</string>
+    <string name="hestia_budget_expected_income">Várható bevétel</string>
+    <string name="hestia_budget_unsettled">Még nincs könyvelve</string>
+    <string name="hestia_budget_fixed_payments">Hátralévő állandó fizetések</string>
+    <string name="hestia_budget_everyday_spending">Mindennapi kiadások ebben az ütemben</string>
+    <string name="hestia_budget_savings_spare">Megtakarításba teheted</string>
+    <string name="hestia_budget_savings_missing">Hiányzik a számlákról</string>
+    <string name="hestia_budget_forecast_no_history">Túl kevés adat az előrejelzéshez</string>
 </resources>

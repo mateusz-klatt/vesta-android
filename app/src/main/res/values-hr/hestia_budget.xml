@@ -43,4 +43,13 @@
     <string name="hestia_budget_balances_incomplete">Nepotpuno</string>
     <string name="hestia_budget_blocked">%1$s rezervirano</string>
     <string name="hestia_budget_balances_failed">Nije moguće učitati stanja računa.</string>
+    <string name="hestia_budget_remaining_now">Preostalo sada</string>
+    <string name="hestia_budget_forecast">Prognoza za kraj mjeseca</string>
+    <string name="hestia_budget_expected_income">Očekivani prihodi</string>
+    <string name="hestia_budget_unsettled">Još nije proknjiženo</string>
+    <string name="hestia_budget_fixed_payments">Fiksna plaćanja do kraja mjeseca</string>
+    <string name="hestia_budget_everyday_spending">Svakodnevna potrošnja ovim tempom</string>
+    <string name="hestia_budget_savings_spare">Možete prebaciti u štednju</string>
+    <string name="hestia_budget_savings_missing">Nedostaje na računima</string>
+    <string name="hestia_budget_forecast_no_history">Premalo podataka za prognozu</string>
 </resources>

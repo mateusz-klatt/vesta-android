@@ -43,4 +43,13 @@
     <string name="hestia_budget_balances_incomplete">Chưa đầy đủ</string>
     <string name="hestia_budget_blocked">%1$s đang bị giữ</string>
     <string name="hestia_budget_balances_failed">Không tải được số dư tài khoản.</string>
+    <string name="hestia_budget_remaining_now">Còn lại hiện tại</string>
+    <string name="hestia_budget_forecast">Dự báo cuối tháng</string>
+    <string name="hestia_budget_expected_income">Thu nhập dự kiến</string>
+    <string name="hestia_budget_unsettled">Chưa ghi sổ</string>
+    <string name="hestia_budget_fixed_payments">Khoản chi cố định còn phải trả</string>
+    <string name="hestia_budget_everyday_spending">Chi tiêu hằng ngày với tốc độ này</string>
+    <string name="hestia_budget_savings_spare">Có thể chuyển vào tiết kiệm</string>
+    <string name="hestia_budget_savings_missing">Còn thiếu trong tài khoản</string>
+    <string name="hestia_budget_forecast_no_history">Quá ít dữ liệu để dự báo</string>
 </resources>

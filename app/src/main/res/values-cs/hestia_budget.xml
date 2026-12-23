@@ -43,4 +43,13 @@
     <string name="hestia_budget_balances_incomplete">Neúplné</string>
     <string name="hestia_budget_blocked">%1$s blokováno</string>
     <string name="hestia_budget_balances_failed">Zůstatky účtů se nepodařilo načíst.</string>
+    <string name="hestia_budget_remaining_now">Zbývá nyní</string>
+    <string name="hestia_budget_forecast">Prognóza na konec měsíce</string>
+    <string name="hestia_budget_expected_income">Očekávané příjmy</string>
+    <string name="hestia_budget_unsettled">Zatím nezaúčtováno</string>
+    <string name="hestia_budget_fixed_payments">Pevné platby do konce měsíce</string>
+    <string name="hestia_budget_everyday_spending">Běžné výdaje tímto tempem</string>
+    <string name="hestia_budget_savings_spare">Můžete převést do úspor</string>
+    <string name="hestia_budget_savings_missing">Na účtech chybí</string>
+    <string name="hestia_budget_forecast_no_history">Příliš málo dat pro prognózu</string>
 </resources>

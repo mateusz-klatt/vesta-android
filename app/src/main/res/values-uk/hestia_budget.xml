@@ -43,4 +43,13 @@
     <string name="hestia_budget_balances_incomplete">Неповні дані</string>
     <string name="hestia_budget_blocked">Заблоковано: %1$s</string>
     <string name="hestia_budget_balances_failed">Не вдалося завантажити залишки на рахунках.</string>
+    <string name="hestia_budget_remaining_now">Залишилося зараз</string>
+    <string name="hestia_budget_forecast">Прогноз на кінець місяця</string>
+    <string name="hestia_budget_expected_income">Очікувані доходи</string>
+    <string name="hestia_budget_unsettled">Ще не проведено</string>
+    <string name="hestia_budget_fixed_payments">Постійні платежі до кінця місяця</string>
+    <string name="hestia_budget_everyday_spending">Щоденні витрати за такого темпу</string>
+    <string name="hestia_budget_savings_spare">Можна переказати в заощадження</string>
+    <string name="hestia_budget_savings_missing">Бракує на рахунках</string>
+    <string name="hestia_budget_forecast_no_history">Замало даних для прогнозу</string>
 </resources>

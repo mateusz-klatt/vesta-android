@@ -115,6 +115,9 @@ internal class HttpsHestiaTransport(
             request.bearerToken == null && request.query.isEmpty()
         val captureBudgetCursorError = request.method == "GET" && request.path == BudgetTransactionsPath &&
             request.bearerToken != null && request.contractVersion != null && !request.query["cursor"].isNullOrEmpty()
+        // An older hestia refuses the month's contract version by code, and is asked again without it.
+        val captureMonthVersionError = request.method == "GET" && request.path == MonthlyBudgetPath &&
+            request.bearerToken != null && request.contractVersion != null
         // Only the device-limit conflict is read from a native exchange error; nothing else in it is used.
         val captureExchangeError = request.method == "POST" && request.path == HestiaDeviceExchangePath &&
             request.query.isEmpty() && request.bearerToken != null && request.body != null
@@ -140,6 +143,7 @@ internal class HttpsHestiaTransport(
             captureReceiptConfirmError && request.contractVersion != null -> VersionedReceiptConfirmErrors
             captureReceiptConfirmError -> ReceiptConfirmErrors + HttpURLConnection.HTTP_UNAUTHORIZED
             captureBudgetCursorError -> BudgetCursorErrors
+            captureMonthVersionError -> setOf(HttpURLConnection.HTTP_BAD_REQUEST)
             captureReceiptWriteDenial -> setOf(HttpURLConnection.HTTP_UNAUTHORIZED)
             captureQrRedeemError -> QrRedeemErrors
             captureAlarmDevicesError -> AlarmDevicesErrors

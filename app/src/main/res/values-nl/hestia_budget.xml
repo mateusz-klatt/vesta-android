@@ -43,4 +43,13 @@
     <string name="hestia_budget_balances_incomplete">Onvolledig</string>
     <string name="hestia_budget_blocked">%1$s gereserveerd</string>
     <string name="hestia_budget_balances_failed">De rekeningsaldi konden niet worden geladen.</string>
+    <string name="hestia_budget_remaining_now">Nu resterend</string>
+    <string name="hestia_budget_forecast">Prognose voor maandeinde</string>
+    <string name="hestia_budget_expected_income">Verwachte inkomsten</string>
+    <string name="hestia_budget_unsettled">Nog niet geboekt</string>
+    <string name="hestia_budget_fixed_payments">Vaste betalingen tot maandeinde</string>
+    <string name="hestia_budget_everyday_spending">Dagelijkse uitgaven in dit tempo</string>
+    <string name="hestia_budget_savings_spare">Je kunt opzijzetten</string>
+    <string name="hestia_budget_savings_missing">Tekort op de rekeningen</string>
+    <string name="hestia_budget_forecast_no_history">Te weinig gegevens voor een prognose</string>
 </resources>

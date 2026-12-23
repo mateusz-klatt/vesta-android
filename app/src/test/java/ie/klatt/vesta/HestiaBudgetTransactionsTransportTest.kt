@@ -18,10 +18,22 @@ class HestiaBudgetTransactionsTransportTest {
         errors.forEach { (status, body) -> checkErrorBodyScope(status, body) }
     }
 
-    private suspend fun checkErrorBodyScope(status: Int, body: String) {
-        val origin = requireNotNull(HestiaOrigin.parse("https://budget.example.test"))
-        val path = "/api/budget/analytics/transactions"
-        val cursor = mapOf("cursor" to "fixture-cursor")
+    @Test
+    fun keepsTheMonthsErrorBodyOnlyWhenItsContractVersionMayBeRefused() = runBlocking {
+        val body = """{"ok":false,"error":"budget_analytics_contract_version_invalid"}"""
+        val month = HestiaRequest(origin, "GET", MonthlyBudgetPath, "fixture-device", contractVersion = "0.111.0")
+        assertEquals(body, transport(400, body).execute(month).body)
+        listOf(401, 403, 404).forEach { assertEquals("", transport(it, body).execute(month).body) }
+        listOf(
+            HestiaRequest(origin, "GET", MonthlyBudgetPath, "fixture-device"),
+            HestiaRequest(origin, "GET", MonthlyBudgetPath, contractVersion = "0.111.0"),
+            HestiaRequest(origin, "GET", "$MonthlyBudgetPath/charts", "fixture-device", contractVersion = "0.111.0"),
+        ).forEach { assertEquals("", transport(400, body).execute(it).body) }
+    }
+
+    private val origin = requireNotNull(HestiaOrigin.parse("https://budget.example.test"))
+
+    private fun transport(status: Int, body: String): HestiaTransport {
         val client = HttpsHestiaTransport.defaultClient.newBuilder().addInterceptor { chain ->
             Response.Builder()
                 .request(chain.request())
@@ -31,7 +43,13 @@ class HestiaBudgetTransactionsTransportTest {
                 .body(body.toResponseBody("application/json".toMediaType()))
                 .build()
         }.build()
-        val transport = HttpsHestiaTransport(client)
+        return HttpsHestiaTransport(client)
+    }
+
+    private suspend fun checkErrorBodyScope(status: Int, body: String) {
+        val path = "/api/budget/analytics/transactions"
+        val cursor = mapOf("cursor" to "fixture-cursor")
+        val transport = transport(status, body)
         val page = HestiaRequest(origin, "GET", path, "fixture-device", query = cursor, contractVersion = "0.60.0")
         val response = transport.execute(page)
         assertEquals(status, response.status)

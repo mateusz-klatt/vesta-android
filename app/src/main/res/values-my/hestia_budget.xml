@@ -43,4 +43,13 @@
     <string name="hestia_budget_balances_incomplete">မပြည့်စုံ</string>
     <string name="hestia_budget_blocked">%1$s ထိန်းထားသည်</string>
     <string name="hestia_budget_balances_failed">အကောင့် လက်ကျန်များကို မတင်နိုင်ပါ။</string>
+    <string name="hestia_budget_remaining_now">ယခုကျန်ငွေ</string>
+    <string name="hestia_budget_forecast">လကုန်ခန့်မှန်းချက်</string>
+    <string name="hestia_budget_expected_income">မျှော်မှန်းဝင်ငွေ</string>
+    <string name="hestia_budget_unsettled">စာရင်းမသွင်းရသေး</string>
+    <string name="hestia_budget_fixed_payments">ကျန်ရှိသော ပုံသေပေးချေမှုများ</string>
+    <string name="hestia_budget_everyday_spending">ဤနှုန်းဖြင့် နေ့စဉ်အသုံးစရိတ်</string>
+    <string name="hestia_budget_savings_spare">ငွေစုသို့ ရွှေ့နိုင်သည်</string>
+    <string name="hestia_budget_savings_missing">အကောင့်များတွင် လိုငွေ</string>
+    <string name="hestia_budget_forecast_no_history">ခန့်မှန်းရန် အချက်အလက် မလုံလောက်ပါ</string>
 </resources>

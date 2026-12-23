@@ -43,4 +43,13 @@
     <string name="hestia_budget_balances_incomplete">Ofullständigt</string>
     <string name="hestia_budget_blocked">%1$s reserverat</string>
     <string name="hestia_budget_balances_failed">Kontosaldona kunde inte läsas in.</string>
+    <string name="hestia_budget_remaining_now">Kvar nu</string>
+    <string name="hestia_budget_forecast">Prognos för månadsslutet</string>
+    <string name="hestia_budget_expected_income">Förväntade inkomster</string>
+    <string name="hestia_budget_unsettled">Ännu inte bokfört</string>
+    <string name="hestia_budget_fixed_payments">Fasta betalningar kvar</string>
+    <string name="hestia_budget_everyday_spending">Vardagsutgifter i den här takten</string>
+    <string name="hestia_budget_savings_spare">Du kan flytta till sparande</string>
+    <string name="hestia_budget_savings_missing">Saknas på kontona</string>
+    <string name="hestia_budget_forecast_no_history">För lite historik för en prognos</string>
 </resources>

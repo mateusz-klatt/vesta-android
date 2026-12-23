@@ -523,6 +523,98 @@ class HestiaBudgetScreenTest {
     }
 
     @Test
+    fun showsWhatIsLeftNowTheForecastAndWhatCanBeMovedToSavings() {
+        val state = mutableStateOf(HestiaBudgetUi(HestiaBudgetContent.Loaded(forecastMonth(sampleForecast()))))
+        compose.setContent { MaterialTheme { HestiaBudgetScreen(state.value, {}, {}, {}, {}, {}) } }
+        fun shows(vararg texts: String) = texts.forEach {
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText(it))
+            compose.onNodeWithText(it).assertIsDisplayed()
+        }
+
+        compose.onAllNodesWithText("Remaining now").assertCountEquals(2)
+        compose.onAllNodesWithText("$47.50").assertCountEquals(2)
+        shows(
+            "Forecast for the month end", "$32.80", "Within budget", "Not booked yet", "-$1.20",
+            "Fixed payments still due", "-$6.00", "Everyday spending at this pace", "-$10.00", "Expected income", "$2.50",
+            "You can move to savings", "$82.00", "Joint", "$97.00", "Ben", "-$15.00", "Not set", "Incomplete",
+        )
+        compose.onNodeWithText("Pace").assertDoesNotExist()
+        compose.onNodeWithText("Budget runs out on day").assertDoesNotExist()
+
+        compose.runOnIdle {
+            state.value = HestiaBudgetUi(HestiaBudgetContent.Loaded(forecastMonth(sampleForecast().copy(
+                status = HestiaBudgetForecastStatus.RunsOut,
+                expectedIncome = BigDecimal.ZERO,
+                unsettled = BigDecimal("0.00"),
+                remaining = BigDecimal("-3.21"),
+                exhaustionDay = 28,
+                savings = HestiaBudgetSavings(BigDecimal("-7"), isOutOfDate = true, shares = listOf(
+                    HestiaBudgetSavingsShare(null, BigDecimal("-7")),
+                )),
+            ))))
+        }
+        shows("-$3.21", "Over budget pace", "Budget runs out on day", "28", "Missing on the accounts", "$7.00", "Out of date")
+        // A step of nothing explains nothing, and without a holder there is only the total.
+        listOf("Not booked yet", "Expected income", "Not set", "You can move to savings").forEach {
+            compose.onNodeWithText(it).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun saysWhyThereIsNoForecastAndKeepsThePaceOfAnOlderHestia() {
+        val pace = HestiaBudgetPace(HestiaBudgetPaceStatus.WithinBudget)
+        val state = mutableStateOf(sampleBudget())
+        compose.setContent {
+            MaterialTheme { HestiaBudgetScreen(HestiaBudgetUi(HestiaBudgetContent.Loaded(state.value)), {}, {}, {}, {}, {}) }
+        }
+        fun show(forecast: HestiaBudgetMonthForecast) =
+            compose.runOnIdle { state.value = forecastMonth(forecast).copy(pace = pace) }
+
+        show(HestiaBudgetMonthForecast.TooLittleHistory)
+        compose.onNodeWithText("Too little history for a forecast").assertIsDisplayed()
+        compose.onNodeWithText("Pace").assertDoesNotExist()
+        show(HestiaBudgetMonthForecast.None)
+        compose.onNodeWithText("Forecast for the month end").assertDoesNotExist()
+        compose.onNodeWithText("Pace").assertDoesNotExist()
+        show(HestiaBudgetMonthForecast.NotOffered)
+        compose.onNodeWithText("Forecast for the month end").assertDoesNotExist()
+        compose.onNodeWithText("Pace").assertIsDisplayed()
+    }
+
+    @Test
+    fun savingsWithoutAKnownBalanceShowNoAmount() {
+        val savings = HestiaBudgetSavings(spare = null, isOutOfDate = false, shares = emptyList())
+        compose.setContent {
+            MaterialTheme { HestiaBudgetSavingsCard(savings, BudgetFormats(Locale.US, "USD")) }
+        }
+        compose.onNodeWithText("You can move to savings").assertIsDisplayed()
+        compose.onNodeWithText("Incomplete").assertIsDisplayed()
+        compose.onNodeWithText("$", substring = true).assertDoesNotExist()
+    }
+
+    private fun sampleForecast() = HestiaBudgetForecast(
+        status = HestiaBudgetForecastStatus.WithinBudget,
+        expectedIncome = BigDecimal("2.50"),
+        unsettled = BigDecimal("1.20"),
+        fixedPayments = BigDecimal("6"),
+        everydaySpending = BigDecimal("10"),
+        remaining = BigDecimal("32.80"),
+        savings = HestiaBudgetSavings(BigDecimal("82"), isOutOfDate = false, shares = listOf(
+            HestiaBudgetSavingsShare(HestiaBudgetAccountHolder.Joint, BigDecimal("97")),
+            HestiaBudgetSavingsShare(HestiaBudgetAccountHolder.Person("Ben"), BigDecimal("-15")),
+            HestiaBudgetSavingsShare(null, null),
+        )),
+    )
+
+    private fun forecastMonth(forecast: HestiaBudgetForecast) = forecastMonth(HestiaBudgetMonthForecast.Available(forecast))
+
+    private fun forecastMonth(forecast: HestiaBudgetMonthForecast) = sampleBudget().copy(
+        summary = HestiaBudgetSummary(BigDecimal("80"), BigDecimal("32.50"), BigDecimal("47.50")),
+        currentMonth = period,
+        forecast = forecast,
+    )
+
+    @Test
     fun ordersCategoriesByTheAmountTheirRowsShow() {
         fun category(name: String, spent: String, basis: String? = null) = HestiaBudgetCategory(
             categoryId = name, name = name, netSpending = BigDecimal(spent),
