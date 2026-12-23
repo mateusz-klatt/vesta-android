@@ -917,6 +917,33 @@
         "title": "AuthFeatures",
         "type": "object"
       },
+      "BudgetAccountHolder": {
+        "properties": {
+          "kind": {
+            "description": "person or joint; clients must handle future values.",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Free text from the owner, null for a joint account.",
+            "title": "Name"
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ],
+        "title": "BudgetAccountHolder",
+        "type": "object"
+      },
       "BudgetAccountStatus": {
         "properties": {
           "components": {
@@ -1491,6 +1518,439 @@
           "mcc"
         ],
         "title": "BudgetAnalyticsMetadata",
+        "type": "object"
+      },
+      "BudgetAnalyticsMoney": {
+        "description": "Balances and incomes on the selected accounts, from the last fetches. Makes no bank request.",
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/BudgetAnalyticsMoneyAccount"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "evaluated_at": {
+            "title": "Evaluated At",
+            "type": "number"
+          },
+          "evaluation_date": {
+            "title": "Evaluation Date",
+            "type": "string"
+          },
+          "holders": {
+            "description": "Joint accounts first, then people, then accounts without a holder. Empty while no account has one. Omitted before 0.110.0.",
+            "items": {
+              "$ref": "#/components/schemas/BudgetAnalyticsMoneyHolder"
+            },
+            "title": "Holders",
+            "type": "array"
+          },
+          "income_window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BudgetAnalyticsMonthlyBudgetIncomeWindow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "period": {
+            "title": "Period",
+            "type": "string"
+          },
+          "totals": {
+            "items": {
+              "$ref": "#/components/schemas/BudgetAnalyticsMoneyTotal"
+            },
+            "title": "Totals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "evaluated_at",
+          "evaluation_date",
+          "period",
+          "income_window",
+          "accounts",
+          "totals"
+        ],
+        "title": "BudgetAnalyticsMoney",
+        "type": "object"
+      },
+      "BudgetAnalyticsMoneyAccount": {
+        "properties": {
+          "account_id": {
+            "title": "Account Id",
+            "type": "string"
+          },
+          "available": {
+            "anyOf": [
+              {
+                "maxLength": 192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available"
+          },
+          "bank_name": {
+            "title": "Bank Name",
+            "type": "string"
+          },
+          "booked": {
+            "anyOf": [
+              {
+                "maxLength": 192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for a credit card, because banks report different things there.",
+            "title": "Booked"
+          },
+          "credit_limit": {
+            "anyOf": [
+              {
+                "maxLength": 192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credit Limit"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "debt": {
+            "anyOf": [
+              {
+                "maxLength": 192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Credit card only: the limit minus what is available, blocked purchases included.",
+            "title": "Debt"
+          },
+          "fetched_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fetched At"
+          },
+          "for_later": {
+            "anyOf": [
+              {
+                "maxLength": 192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Current account only: income that came in here and belongs to the budget of a later month. Null when transactions are not from the same joint refresh, when a quarantined credit or post-reference-date credit could affect it, or when transactions are stale.",
+            "title": "For Later"
+          },
+          "held": {
+            "anyOf": [
+              {
+                "maxLength": 192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Booked minus available: blocked, but not booked yet. Null if unknown or if more is available.",
+            "title": "Held"
+          },
+          "holder": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BudgetAccountHolder"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The account holder, or null when unassigned. Omitted before 0.110.0."
+          },
+          "incomes": {
+            "items": {
+              "$ref": "#/components/schemas/BudgetAnalyticsMoneyIncome"
+            },
+            "title": "Incomes",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "unknown",
+              "current",
+              "savings",
+              "credit_card",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "left_now": {
+            "anyOf": [
+              {
+                "maxLength": 192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "available minus for_later. Null when available or for_later is unknown. Same-day separate bank balance and transaction requests carry date-only timestamps without a shared provider snapshot token. It can include money left over from earlier months, and is too low if the later income was already moved to another account.",
+            "title": "Left Now"
+          },
+          "masked_suffix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Masked Suffix"
+          },
+          "product": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product"
+          },
+          "status": {
+            "description": "unavailable: no single usable available balance (ITAV) is stored.",
+            "enum": [
+              "available",
+              "stale",
+              "unavailable"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "kind",
+          "bank_name",
+          "product",
+          "masked_suffix",
+          "currency",
+          "status",
+          "available",
+          "booked",
+          "held",
+          "credit_limit",
+          "debt",
+          "fetched_at",
+          "incomes",
+          "for_later",
+          "left_now"
+        ],
+        "title": "BudgetAnalyticsMoneyAccount",
+        "type": "object"
+      },
+      "BudgetAnalyticsMoneyHolder": {
+        "description": "The totals of one holder's accounts. A joint account is its own group and is never split.",
+        "properties": {
+          "holder": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BudgetAccountHolder"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: the accounts without a holder."
+          },
+          "totals": {
+            "items": {
+              "$ref": "#/components/schemas/BudgetAnalyticsMoneyTotal"
+            },
+            "title": "Totals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "holder",
+          "totals"
+        ],
+        "title": "BudgetAnalyticsMoneyHolder",
+        "type": "object"
+      },
+      "BudgetAnalyticsMoneyIncome": {
+        "description": "What came in, never what is left of it: money cannot be traced inside an account.",
+        "properties": {
+          "amount": {
+            "maxLength": 192,
+            "title": "Amount",
+            "type": "string"
+          },
+          "budget_period": {
+            "description": "The month (YYYY-MM) whose budget the income belongs to. It can be the next month. Rent belongs to its calendar month.",
+            "title": "Budget Period",
+            "type": "string"
+          },
+          "category_id": {
+            "title": "Category Id",
+            "type": "string"
+          },
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "income",
+              "rent"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category_id",
+          "name",
+          "source",
+          "budget_period",
+          "currency",
+          "amount"
+        ],
+        "title": "BudgetAnalyticsMoneyIncome",
+        "type": "object"
+      },
+      "BudgetAnalyticsMoneyTotal": {
+        "properties": {
+          "after_cards": {
+            "anyOf": [
+              {
+                "maxLength": 192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "current minus card_debt. Null if a current account or a card of this currency is unknown.",
+            "title": "After Cards"
+          },
+          "card_debt": {
+            "maxLength": 192,
+            "title": "Card Debt",
+            "type": "string"
+          },
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "current": {
+            "maxLength": 192,
+            "title": "Current",
+            "type": "string"
+          },
+          "for_later": {
+            "maxLength": 192,
+            "title": "For Later",
+            "type": "string"
+          },
+          "left_now": {
+            "anyOf": [
+              {
+                "maxLength": 192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "after_cards minus for_later: what is left for the rest of this month and for saving. Null when after_cards or a current account's for_later is unknown. Planned and everyday spending until the month ends is not subtracted.",
+            "title": "Left Now"
+          },
+          "other": {
+            "description": "Accounts of the kind other, or without a confirmed kind.",
+            "maxLength": 192,
+            "title": "Other",
+            "type": "string"
+          },
+          "savings": {
+            "maxLength": 192,
+            "title": "Savings",
+            "type": "string"
+          },
+          "status": {
+            "description": "partial: an account balance or current-account transaction fetch is stale, or an amount or currency is unknown.",
+            "enum": [
+              "available",
+              "partial"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "status",
+          "current",
+          "savings",
+          "other",
+          "card_debt",
+          "after_cards",
+          "for_later",
+          "left_now"
+        ],
+        "title": "BudgetAnalyticsMoneyTotal",
         "type": "object"
       },
       "BudgetAnalyticsMonth": {
@@ -9283,6 +9743,108 @@
         "x-required-role": "admin"
       }
     },
+    "/api/budget/analytics/money": {
+      "get": {
+        "description": "Available from 0.109.0. Returns each selected account with its available and booked balance or its card debt, the time of the last fetch, and the configured income and rent that came in for the current budget month or a later one. Totals are by currency. Amounts come from the last stored fetches. Makes no bank requests and leaves ledger data untouched (delegated reads record an access audit entry).",
+        "operationId": "getBudgetAnalyticsMoney",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetAnalyticsMoney"
+                }
+              }
+            },
+            "description": "owner-scoped stored state; no bank request"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "session required; middleware may return an empty body"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "admin owner or browser-origin requirement failed; middleware may return an empty body"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "unknown, disabled or foreign resource"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "Version, financial source, reserved transfer leg, preview or cursor changed; reload and review."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "Explicit analytics processing or owner configuration limit; no partial totals."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "internal error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetError"
+                }
+              }
+            },
+            "description": "budget configuration unavailable"
+          }
+        },
+        "summary": "Read the money on the selected accounts",
+        "x-required-permission": "budget.view",
+        "x-required-role": "admin"
+      }
+    },
     "/api/budget/analytics/monthly-budget": {
       "get": {
         "description": "Pure read-only single-snapshot monthly budget dashboard evaluated in Europe/Warsaw from one UTC instant. Computes booked configured start budget, adjusted category spending and limits, rent/mortgage pass-through, unresolved transfer and repayment candidate provisional flags, previous-month expected income estimates (including cross-account salary matching), and spending pace. Legacy card_exposure stays unavailable for 0.47.0 compatibility; additive card_debt computes credit card debt as max(0, credit_limit - ITAV) in the budget currency from owner-set limits and fresh ITAV balances. Makes no bank requests and no database writes.",
@@ -11619,6 +12181,9 @@
     "alarmPath": "docs/api/openapi.json",
     "alarmSha256": "e571879d9ecd68ed209866830c13489bfcec193b616a0c2fdea575a73b0350f8",
     "commit": "6c5a13da78685e5f869ad1649b3db8dc19dbfee6",
+    "moneyCommit": "21efb07fc9f3c548e1af593cefeae8d183d22d6b",
+    "moneyPath": "docs/api/openapi.json",
+    "moneySha256": "5d7824d856f8fafc5cb9822997da3d64914c857b60a6323ee124e1e57131cd96",
     "path": "docs/api/openapi.json",
     "sha256": "1eff99375b23afa0aabc121bc14fe32527ef89cdf6d98f1a6b9f4e331611541a"
   }
