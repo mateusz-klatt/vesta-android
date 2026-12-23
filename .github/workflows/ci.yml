@@ -29,9 +29,12 @@ jobs:
             contracts/hestia-connection.openapi.json)
           money_revision=$(jq -er '."x-hestia-source".moneyCommit | select(test("^[0-9a-f]{40}$"))' \
             contracts/hestia-connection.openapi.json)
+          members_revision=$(jq -er '."x-hestia-source".membersCommit | select(test("^[0-9a-f]{40}$"))' \
+            contracts/hestia-connection.openapi.json)
           schema=$(mktemp)
           alarm_schema=$(mktemp)
           money_schema=$(mktemp)
+          members_schema=$(mktemp)
           curl --proto '=https' --fail --silent --show-error --retry 2 --max-time 20 \
             --output "$schema" \
             "https://raw.githubusercontent.com/mateusz-klatt/hestia/${revision}/docs/api/openapi.json"
@@ -41,9 +44,13 @@ jobs:
           curl --proto '=https' --fail --silent --show-error --retry 2 --max-time 20 \
             --output "$money_schema" \
             "https://raw.githubusercontent.com/mateusz-klatt/hestia/${money_revision}/docs/api/openapi.json"
+          curl --proto '=https' --fail --silent --show-error --retry 2 --max-time 20 \
+            --output "$members_schema" \
+            "https://raw.githubusercontent.com/mateusz-klatt/hestia/${members_revision}/docs/api/openapi.json"
           python3 scripts/hestia_contract.py "$schema" --revision "$revision" \
             --alarm-source "$alarm_schema" --alarm-revision "$alarm_revision" \
-            --money-source "$money_schema" --money-revision "$money_revision" --check
+            --money-source "$money_schema" --money-revision "$money_revision" \
+            --members-source "$members_schema" --members-revision "$members_revision" --check
 
       - name: Set up Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0

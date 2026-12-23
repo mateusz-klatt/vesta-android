@@ -56,4 +56,23 @@
         <item quantity="many">Muitas solicitações. Tente novamente em %d segundos.</item>
         <item quantity="other">Muitas solicitações. Tente novamente em %d segundos.</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">O modo automático não consegue armar o alarme: não há nenhum dispositivo de presença ativo.</string>
+    <string name="hestia_alarm_idle_silent_devices">O modo automático não consegue armar o alarme: os dispositivos de presença estão em silêncio há tempo demais.</string>
+    <string name="hestia_alarm_idle_location_unknown">O modo automático não consegue armar o alarme: não se sabe se todos estão fora.</string>
+    <string name="hestia_alarm_idle_member_not_counted">O modo automático não consegue armar o alarme: alguém que antes era considerado não é mais.</string>
+    <string name="hestia_alarm_idle_other">O modo automático não consegue armar o alarme no momento.</string>
+    <string name="hestia_alarm_uncounted_heading">Não considerados no modo automático</string>
+    <string name="hestia_alarm_uncounted_missing">O telefone desta pessoa não informa mais se ela está em casa. O modo automático só vai armar o alarme quando o telefone voltar a informar ou quando um gestor desconsiderar esta pessoa.</string>
+    <string name="hestia_alarm_uncounted_held">O telefone desta pessoa parou de informar enquanto o alarme estava armado. O modo automático ainda pode armar o alarme sem esta pessoa até que alguém considerado chegue em casa ou o modo seja alterado.</string>
+    <string name="hestia_alarm_uncounted_left_out">Um gestor desconsiderou esta pessoa. O modo automático pode armar o alarme mesmo que ela esteja em casa.</string>
+    <string name="hestia_alarm_uncounted_never">Esta pessoa nunca teve um telefone considerado. O modo automático pode armar o alarme mesmo que ela esteja em casa.</string>
+    <string name="hestia_alarm_uncounted_other">O modo automático não verifica se esta pessoa está em casa.</string>
+    <string name="hestia_alarm_uncounted_start_afresh">Para recomeçar, mude para “Desarmado” e volte para “Automático”. O modo automático então espera até que estas pessoas voltem a ser consideradas ou sejam desconsideradas.</string>
+    <string name="hestia_alarm_leave_out">Desconsiderar</string>
+    <string name="hestia_alarm_leave_out_undo">Voltar a considerar</string>
+    <string name="hestia_alarm_leave_out_title">Desconsiderar %1$s?</string>
+    <string name="hestia_alarm_leave_out_undo_title">Voltar a considerar %1$s?</string>
+    <string name="hestia_alarm_leave_out_message">O modo automático vai armar o alarme sem verificar se esta pessoa está em casa, talvez imediatamente. Se ela estiver em casa nesse momento, pode disparar o alarme.</string>
+    <string name="hestia_alarm_leave_out_undo_message">Se o alarme estiver armado, isso pode desarmá-lo, e o modo automático talvez não volte a armá-lo até que o telefone desta pessoa seja considerado.</string>
+    <string name="hestia_alarm_leave_out_failed">Não foi possível salvar a alteração. Tente novamente.</string>
 </resources>

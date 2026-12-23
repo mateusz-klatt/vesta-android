@@ -55,4 +55,23 @@
         <item quantity="one">Çok fazla istek var. %d saniye sonra tekrar deneyin.</item>
         <item quantity="other">Çok fazla istek var. %d saniye sonra tekrar deneyin.</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">Otomatik mod alarmı kuramıyor: durum bildiren etkin bir cihaz yok.</string>
+    <string name="hestia_alarm_idle_silent_devices">Otomatik mod alarmı kuramıyor: durum bildiren cihazlar çok uzun süredir sessiz.</string>
+    <string name="hestia_alarm_idle_location_unknown">Otomatik mod alarmı kuramıyor: herkesin dışarıda olup olmadığı bilinmiyor.</string>
+    <string name="hestia_alarm_idle_member_not_counted">Otomatik mod alarmı kuramıyor: daha önce sayılan biri artık sayılmıyor.</string>
+    <string name="hestia_alarm_idle_other">Otomatik mod şu anda alarmı kuramıyor.</string>
+    <string name="hestia_alarm_uncounted_heading">Otomatik modda sayılmayanlar</string>
+    <string name="hestia_alarm_uncounted_missing">Bu kişinin telefonu artık evde olup olmadığını bildirmiyor. Telefon yeniden bildirene veya bir yönetici bu kişiyi hariç tutana kadar otomatik mod alarmı kurmaz.</string>
+    <string name="hestia_alarm_uncounted_held">Alarm kuruluyken bu kişinin telefonu bildirim göndermeyi bıraktı. Sayılan biri eve dönene veya mod değiştirilene kadar otomatik mod bu kişi olmadan da alarmı kurabilir.</string>
+    <string name="hestia_alarm_uncounted_left_out">Bir yönetici tarafından hariç tutuldu. Otomatik mod, bu kişi evdeyken bile alarmı kurabilir.</string>
+    <string name="hestia_alarm_uncounted_never">Bu kişinin hiçbir zaman sayılan bir telefonu olmadı. Otomatik mod, bu kişi evdeyken bile alarmı kurabilir.</string>
+    <string name="hestia_alarm_uncounted_other">Otomatik mod bu kişinin evde olup olmadığını kontrol etmez.</string>
+    <string name="hestia_alarm_uncounted_start_afresh">Baştan başlamak için “Devre dışı” seçeneğine geçip “Otomatik” seçeneğine dönün. Otomatik mod bundan sonra bu kişiler yeniden sayılana veya hariç tutulana kadar bekler.</string>
+    <string name="hestia_alarm_leave_out">Hariç tut</string>
+    <string name="hestia_alarm_leave_out_undo">Artık hariç tutma</string>
+    <string name="hestia_alarm_leave_out_title">%1$s hariç tutulsun mu?</string>
+    <string name="hestia_alarm_leave_out_undo_title">%1$s artık hariç tutulmasın mı?</string>
+    <string name="hestia_alarm_leave_out_message">Otomatik mod, bu kişinin evde olup olmadığını kontrol etmeden, belki de hemen, alarmı kurar. O sırada evdeyse alarmı tetikleyebilir.</string>
+    <string name="hestia_alarm_leave_out_undo_message">Alarm kuruluysa bu işlem onu devre dışı bırakabilir ve otomatik mod, bu kişinin telefonu sayılana kadar alarmı yeniden kurmayabilir.</string>
+    <string name="hestia_alarm_leave_out_failed">Değişiklik kaydedilemedi. Tekrar deneyin.</string>
 </resources>

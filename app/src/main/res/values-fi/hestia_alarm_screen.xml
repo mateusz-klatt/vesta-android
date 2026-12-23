@@ -55,4 +55,23 @@
         <item quantity="one">Liian monta pyyntöä. Yritä uudelleen %d sekunnin kuluttua.</item>
         <item quantity="other">Liian monta pyyntöä. Yritä uudelleen %d sekunnin kuluttua.</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">Automaattitila ei voi virittää hälytystä: aktiivista läsnäololaitetta ei ole.</string>
+    <string name="hestia_alarm_idle_silent_devices">Automaattitila ei voi virittää hälytystä: läsnäololaitteet ovat olleet liian kauan hiljaa.</string>
+    <string name="hestia_alarm_idle_location_unknown">Automaattitila ei voi virittää hälytystä: ei tiedetä, ovatko kaikki poissa.</string>
+    <string name="hestia_alarm_idle_member_not_counted">Automaattitila ei voi virittää hälytystä: joku aiemmin mukaan laskettu ei enää ole mukana.</string>
+    <string name="hestia_alarm_idle_other">Automaattitila ei voi juuri nyt virittää hälytystä.</string>
+    <string name="hestia_alarm_uncounted_heading">Ei lasketa mukaan automaattitilassa</string>
+    <string name="hestia_alarm_uncounted_missing">Henkilön puhelin ei enää ilmoita, onko hän kotona. Automaattitila ei viritä hälytystä, ennen kuin puhelin taas ilmoittaa sen tai ylläpitäjä jättää henkilön pois.</string>
+    <string name="hestia_alarm_uncounted_held">Henkilön puhelin lakkasi ilmoittamasta hälytyksen ollessa viritettynä. Automaattitila voi yhä virittää hälytyksen ilman häntä, kunnes joku mukaan laskettu palaa kotiin tai tilaa vaihdetaan.</string>
+    <string name="hestia_alarm_uncounted_left_out">Ylläpitäjä on jättänyt henkilön pois. Automaattitila voi virittää hälytyksen, vaikka hän olisi kotona.</string>
+    <string name="hestia_alarm_uncounted_never">Henkilöllä ei ole koskaan ollut mukaan laskettavaa puhelinta. Automaattitila voi virittää hälytyksen, vaikka hän olisi kotona.</string>
+    <string name="hestia_alarm_uncounted_other">Automaattitila ei tarkista, onko henkilö kotona.</string>
+    <string name="hestia_alarm_uncounted_start_afresh">Aloita alusta vaihtamalla tilaan ”Pois päältä” ja takaisin tilaan ”Automaattinen”. Automaattitila odottaa sitten, kunnes nämä henkilöt lasketaan taas mukaan tai jätetään pois.</string>
+    <string name="hestia_alarm_leave_out">Jätä pois</string>
+    <string name="hestia_alarm_leave_out_undo">Älä jätä enää pois</string>
+    <string name="hestia_alarm_leave_out_title">Jätetäänkö %1$s pois?</string>
+    <string name="hestia_alarm_leave_out_undo_title">Lopetetaanko käyttäjän %1$s pois jättäminen?</string>
+    <string name="hestia_alarm_leave_out_message">Automaattitila virittää hälytyksen tarkistamatta, onko henkilö kotona, mahdollisesti heti. Jos hän on silloin kotona, hän voi laukaista hälytyksen.</string>
+    <string name="hestia_alarm_leave_out_undo_message">Jos hälytys on viritetty, se voi poistua käytöstä, eikä automaattitila ehkä viritä sitä uudelleen ennen kuin henkilön puhelin lasketaan mukaan.</string>
+    <string name="hestia_alarm_leave_out_failed">Muutosta ei voitu tallentaa. Yritä uudelleen.</string>
 </resources>

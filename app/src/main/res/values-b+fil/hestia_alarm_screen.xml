@@ -55,4 +55,23 @@
         <item quantity="one">Masyadong maraming kahilingan. Subukan muli pagkalipas ng %d segundo.</item>
         <item quantity="other">Masyadong maraming kahilingan. Subukan muli pagkalipas ng %d segundo.</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">Hindi ma-arm ng awtomatikong mode ang alarm: walang aktibong device ng presensya.</string>
+    <string name="hestia_alarm_idle_silent_devices">Hindi ma-arm ng awtomatikong mode ang alarm: masyado nang matagal na tahimik ang mga device ng presensya.</string>
+    <string name="hestia_alarm_idle_location_unknown">Hindi ma-arm ng awtomatikong mode ang alarm: hindi alam kung wala sa bahay ang lahat.</string>
+    <string name="hestia_alarm_idle_member_not_counted">Hindi ma-arm ng awtomatikong mode ang alarm: may taong dating ibinibilang na hindi na ibinibilang.</string>
+    <string name="hestia_alarm_idle_other">Hindi ma-arm ng awtomatikong mode ang alarm sa ngayon.</string>
+    <string name="hestia_alarm_uncounted_heading">Hindi ibinibilang sa awtomatikong mode</string>
+    <string name="hestia_alarm_uncounted_missing">Hindi na iniuulat ng telepono ng taong ito kung nasa bahay siya. Hindi ia-arm ng awtomatikong mode ang alarm hangga’t hindi ito muling nag-uulat o hangga’t hindi siya inaalis sa bilang ng isang manager.</string>
+    <string name="hestia_alarm_uncounted_held">Tumigil sa pag-uulat ang telepono ng taong ito habang naka-arm ang alarm. Maaari pa rin itong i-arm ng awtomatikong mode nang wala ang taong ito hanggang may umuwing taong ibinibilang o hanggang palitan ang mode.</string>
+    <string name="hestia_alarm_uncounted_left_out">Inalis sa bilang ng isang manager. Maaaring i-arm ng awtomatikong mode ang alarm kahit nasa bahay siya.</string>
+    <string name="hestia_alarm_uncounted_never">Hindi pa nagkaroon ang taong ito ng teleponong ibinibilang. Maaaring i-arm ng awtomatikong mode ang alarm kahit nasa bahay siya.</string>
+    <string name="hestia_alarm_uncounted_other">Hindi tinitingnan ng awtomatikong mode kung nasa bahay ang taong ito.</string>
+    <string name="hestia_alarm_uncounted_start_afresh">Para magsimulang muli, lumipat sa “Naka-disarm” at bumalik sa “Awtomatiko”. Maghihintay ang awtomatikong mode hanggang ibilang muli ang mga taong ito o alisin sila sa bilang.</string>
+    <string name="hestia_alarm_leave_out">Alisin sa bilang</string>
+    <string name="hestia_alarm_leave_out_undo">Ibalik sa bilang</string>
+    <string name="hestia_alarm_leave_out_title">Alisin sa bilang si %1$s?</string>
+    <string name="hestia_alarm_leave_out_undo_title">Ibalik sa bilang si %1$s?</string>
+    <string name="hestia_alarm_leave_out_message">Ia-arm ng awtomatikong mode ang alarm nang hindi tinitingnan kung nasa bahay siya, posibleng kaagad. Kung nasa bahay siya noon, maaari niyang mapatunog ang alarm.</string>
+    <string name="hestia_alarm_leave_out_undo_message">Kung naka-arm ang alarm, maaari itong ma-disarm, at maaaring hindi ito muling i-arm ng awtomatikong mode hangga’t hindi ibinibilang ang telepono niya.</string>
+    <string name="hestia_alarm_leave_out_failed">Hindi na-save ang pagbabago. Subukang muli.</string>
 </resources>

@@ -55,4 +55,23 @@
         <item quantity="one">Shumë kërkesa. Provo përsëri pas %d sekonde.</item>
         <item quantity="other">Shumë kërkesa. Provo përsëri pas %d sekondash.</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">Modaliteti automatik nuk mund ta aktivizojë alarmin: nuk ka asnjë pajisje pranie aktive.</string>
+    <string name="hestia_alarm_idle_silent_devices">Modaliteti automatik nuk mund ta aktivizojë alarmin: pajisjet e pranisë nuk kanë njoftuar prej shumë kohësh.</string>
+    <string name="hestia_alarm_idle_location_unknown">Modaliteti automatik nuk mund ta aktivizojë alarmin: nuk dihet nëse të gjithë janë larg.</string>
+    <string name="hestia_alarm_idle_member_not_counted">Modaliteti automatik nuk mund ta aktivizojë alarmin: dikush që më parë llogaritej nuk llogaritet më.</string>
+    <string name="hestia_alarm_idle_other">Modaliteti automatik nuk mund ta aktivizojë alarmin tani.</string>
+    <string name="hestia_alarm_uncounted_heading">Nuk llogariten në modalitetin automatik</string>
+    <string name="hestia_alarm_uncounted_missing">Telefoni i këtij personi nuk njofton më nëse ai është në shtëpi. Modaliteti automatik nuk do ta aktivizojë alarmin derisa telefoni të njoftojë përsëri ose derisa një administrues ta përjashtojë këtë person.</string>
+    <string name="hestia_alarm_uncounted_held">Telefoni i këtij personi pushoi së njoftuari ndërsa alarmi ishte aktiv. Modaliteti automatik mund ta aktivizojë ende alarmin pa këtë person derisa një person që llogaritet të kthehet në shtëpi ose të ndryshohet modaliteti.</string>
+    <string name="hestia_alarm_uncounted_left_out">Një administrues e ka përjashtuar këtë person. Modaliteti automatik mund ta aktivizojë alarmin edhe kur ky person është në shtëpi.</string>
+    <string name="hestia_alarm_uncounted_never">Ky person nuk ka pasur kurrë një telefon që llogaritet. Modaliteti automatik mund ta aktivizojë alarmin edhe kur ai është në shtëpi.</string>
+    <string name="hestia_alarm_uncounted_other">Modaliteti automatik nuk kontrollon nëse ky person është në shtëpi.</string>
+    <string name="hestia_alarm_uncounted_start_afresh">Për të filluar nga e para, kalo te “Joaktiv” dhe kthehu te “Automatik”. Modaliteti automatik pastaj pret derisa këta persona të llogariten përsëri ose të përjashtohen.</string>
+    <string name="hestia_alarm_leave_out">Përjashto</string>
+    <string name="hestia_alarm_leave_out_undo">Mos e përjashto më</string>
+    <string name="hestia_alarm_leave_out_title">Të përjashtohet %1$s?</string>
+    <string name="hestia_alarm_leave_out_undo_title">Të mos përjashtohet më %1$s?</string>
+    <string name="hestia_alarm_leave_out_message">Modaliteti automatik do ta aktivizojë alarmin pa kontrolluar nëse ky person është në shtëpi, ndoshta menjëherë. Nëse atëherë është në shtëpi, mund ta bëjë alarmin të bjerë.</string>
+    <string name="hestia_alarm_leave_out_undo_message">Nëse alarmi është aktiv, kjo mund ta çaktivizojë, dhe modaliteti automatik mund të mos e aktivizojë përsëri derisa të llogaritet telefoni i këtij personi.</string>
+    <string name="hestia_alarm_leave_out_failed">Ndryshimi nuk u ruajt. Provo përsëri.</string>
 </resources>

@@ -55,4 +55,23 @@
         <item quantity="one">অনেক বেশি অনুরোধ করা হয়েছে। %d সেকেন্ড পরে আবার চেষ্টা করুন।</item>
         <item quantity="other">অনেক বেশি অনুরোধ করা হয়েছে। %d সেকেন্ড পরে আবার চেষ্টা করুন।</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">স্বয়ংক্রিয় মোড অ্যালার্ম সক্রিয় করতে পারছে না: উপস্থিতি জানানো কোনো ডিভাইস সক্রিয় নেই।</string>
+    <string name="hestia_alarm_idle_silent_devices">স্বয়ংক্রিয় মোড অ্যালার্ম সক্রিয় করতে পারছে না: উপস্থিতি জানানো ডিভাইসগুলো অনেক সময় ধরে নীরব।</string>
+    <string name="hestia_alarm_idle_location_unknown">স্বয়ংক্রিয় মোড অ্যালার্ম সক্রিয় করতে পারছে না: সবাই বাইরে আছেন কি না তা জানা নেই।</string>
+    <string name="hestia_alarm_idle_member_not_counted">স্বয়ংক্রিয় মোড অ্যালার্ম সক্রিয় করতে পারছে না: আগে গণনা করা হতো এমন একজনকে আর গণনা করা হচ্ছে না।</string>
+    <string name="hestia_alarm_idle_other">স্বয়ংক্রিয় মোড এখন অ্যালার্ম সক্রিয় করতে পারছে না।</string>
+    <string name="hestia_alarm_uncounted_heading">স্বয়ংক্রিয় মোডে গণনা করা হয় না</string>
+    <string name="hestia_alarm_uncounted_missing">এই ব্যক্তি বাড়িতে আছেন কি না তা তাঁর ফোন আর জানাচ্ছে না। ফোনটি আবার না জানানো পর্যন্ত বা কোনো ম্যানেজার তাঁকে বাদ না দেওয়া পর্যন্ত স্বয়ংক্রিয় মোড অ্যালার্ম সক্রিয় করবে না।</string>
+    <string name="hestia_alarm_uncounted_held">অ্যালার্ম সক্রিয় থাকার সময় এই ব্যক্তির ফোন তথ্য জানানো বন্ধ করেছে। গণনায় থাকা কেউ বাড়িতে না ফেরা বা মোড না বদলানো পর্যন্ত স্বয়ংক্রিয় মোড এই ব্যক্তিকে ছাড়াই অ্যালার্ম সক্রিয় করতে পারবে।</string>
+    <string name="hestia_alarm_uncounted_left_out">একজন ম্যানেজার বাদ দিয়েছেন। এই ব্যক্তি বাড়িতে থাকলেও স্বয়ংক্রিয় মোড অ্যালার্ম সক্রিয় করতে পারে।</string>
+    <string name="hestia_alarm_uncounted_never">এই ব্যক্তির গণনাযোগ্য কোনো ফোন কখনও ছিল না। তিনি বাড়িতে থাকলেও স্বয়ংক্রিয় মোড অ্যালার্ম সক্রিয় করতে পারে।</string>
+    <string name="hestia_alarm_uncounted_other">এই ব্যক্তি বাড়িতে আছেন কি না তা স্বয়ংক্রিয় মোড যাচাই করে না।</string>
+    <string name="hestia_alarm_uncounted_start_afresh">নতুন করে শুরু করতে “নিষ্ক্রিয়” বেছে নিন, তারপর আবার “স্বয়ংক্রিয়” বেছে নিন। এরপর এই ব্যক্তিরা আবার গণনায় না আসা বা বাদ না পড়া পর্যন্ত স্বয়ংক্রিয় মোড অপেক্ষা করবে।</string>
+    <string name="hestia_alarm_leave_out">বাদ দিন</string>
+    <string name="hestia_alarm_leave_out_undo">আর বাদ দেবেন না</string>
+    <string name="hestia_alarm_leave_out_title">%1$s-কে বাদ দেবেন?</string>
+    <string name="hestia_alarm_leave_out_undo_title">%1$s-কে আর বাদ দেবেন না?</string>
+    <string name="hestia_alarm_leave_out_message">এই ব্যক্তি বাড়িতে আছেন কি না তা যাচাই না করেই স্বয়ংক্রিয় মোড অ্যালার্ম সক্রিয় করবে, হয়তো এখনই। তখন তিনি বাড়িতে থাকলে তাঁর কারণে অ্যালার্ম বেজে উঠতে পারে।</string>
+    <string name="hestia_alarm_leave_out_undo_message">অ্যালার্ম সক্রিয় থাকলে এতে তা নিষ্ক্রিয় হয়ে যেতে পারে, এবং এই ব্যক্তির ফোন গণনায় না আসা পর্যন্ত স্বয়ংক্রিয় মোড তা আবার সক্রিয় নাও করতে পারে।</string>
+    <string name="hestia_alarm_leave_out_failed">পরিবর্তনটি সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।</string>
 </resources>

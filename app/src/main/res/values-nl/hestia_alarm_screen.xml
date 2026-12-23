@@ -55,4 +55,23 @@
         <item quantity="one">Te veel verzoeken. Probeer het over %d seconde opnieuw.</item>
         <item quantity="other">Te veel verzoeken. Probeer het over %d seconden opnieuw.</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">De automatische modus kan het alarm niet inschakelen: er is geen actief aanwezigheidsapparaat.</string>
+    <string name="hestia_alarm_idle_silent_devices">De automatische modus kan het alarm niet inschakelen: de aanwezigheidsapparaten zijn te lang stil.</string>
+    <string name="hestia_alarm_idle_location_unknown">De automatische modus kan het alarm niet inschakelen: het is niet bekend of iedereen weg is.</string>
+    <string name="hestia_alarm_idle_member_not_counted">De automatische modus kan het alarm niet inschakelen: iemand die eerder werd meegeteld, telt niet meer mee.</string>
+    <string name="hestia_alarm_idle_other">De automatische modus kan het alarm nu niet inschakelen.</string>
+    <string name="hestia_alarm_uncounted_heading">Niet meegeteld in de automatische modus</string>
+    <string name="hestia_alarm_uncounted_missing">De telefoon van deze persoon meldt niet meer of die thuis is. De automatische modus schakelt het alarm pas weer in als de telefoon dat wel doet of als een beheerder deze persoon weglaat.</string>
+    <string name="hestia_alarm_uncounted_held">De telefoon van deze persoon stopte met melden terwijl het alarm was ingeschakeld. De automatische modus kan het alarm nog steeds zonder deze persoon inschakelen totdat iemand die meetelt thuiskomt of de modus wordt gewijzigd.</string>
+    <string name="hestia_alarm_uncounted_left_out">Weggelaten door een beheerder. De automatische modus kan het alarm inschakelen, ook als deze persoon thuis is.</string>
+    <string name="hestia_alarm_uncounted_never">Deze persoon heeft nooit een telefoon gehad die meetelt. De automatische modus kan het alarm inschakelen, ook als die thuis is.</string>
+    <string name="hestia_alarm_uncounted_other">De automatische modus controleert niet of deze persoon thuis is.</string>
+    <string name="hestia_alarm_uncounted_start_afresh">Schakel naar ‘Uitgeschakeld’ en terug naar ‘Automatisch’ om opnieuw te beginnen. De automatische modus wacht dan totdat deze personen weer meetellen of worden weggelaten.</string>
+    <string name="hestia_alarm_leave_out">Weglaten</string>
+    <string name="hestia_alarm_leave_out_undo">Niet meer weglaten</string>
+    <string name="hestia_alarm_leave_out_title">%1$s weglaten?</string>
+    <string name="hestia_alarm_leave_out_undo_title">%1$s niet meer weglaten?</string>
+    <string name="hestia_alarm_leave_out_message">De automatische modus schakelt het alarm dan in zonder te controleren of deze persoon thuis is, mogelijk meteen. Als die dan thuis is, kan het alarm afgaan.</string>
+    <string name="hestia_alarm_leave_out_undo_message">Als het alarm is ingeschakeld, kan dit het uitschakelen, en de automatische modus schakelt het mogelijk pas weer in als de telefoon van deze persoon meetelt.</string>
+    <string name="hestia_alarm_leave_out_failed">De wijziging is niet opgeslagen. Probeer het opnieuw.</string>
 </resources>

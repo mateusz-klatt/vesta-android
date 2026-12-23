@@ -55,4 +55,23 @@
         <item quantity="one">Túl sok kérés. Próbáld újra %d másodperc múlva.</item>
         <item quantity="other">Túl sok kérés. Próbáld újra %d másodperc múlva.</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">Az automatikus mód nem tudja élesíteni a riasztót: nincs aktív jelenléti eszköz.</string>
+    <string name="hestia_alarm_idle_silent_devices">Az automatikus mód nem tudja élesíteni a riasztót: a jelenléti eszközök túl régóta némák.</string>
+    <string name="hestia_alarm_idle_location_unknown">Az automatikus mód nem tudja élesíteni a riasztót: nem tudni, hogy mindenki távol van-e.</string>
+    <string name="hestia_alarm_idle_member_not_counted">Az automatikus mód nem tudja élesíteni a riasztót: valaki, aki korábban beleszámított, már nem számít bele.</string>
+    <string name="hestia_alarm_idle_other">Az automatikus mód jelenleg nem tudja élesíteni a riasztót.</string>
+    <string name="hestia_alarm_uncounted_heading">Automatikus módban nem számítanak bele</string>
+    <string name="hestia_alarm_uncounted_missing">Ennek a személynek a telefonja már nem jelzi, hogy otthon van-e. Az automatikus mód addig nem élesíti a riasztót, amíg a telefon újra nem jelez, vagy egy kezelő ki nem hagyja ezt a személyt.</string>
+    <string name="hestia_alarm_uncounted_held">Ennek a személynek a telefonja élesített riasztó mellett hagyta abba a jelzést. Az automatikus mód nélküle is élesítheti a riasztót, amíg egy beszámított személy haza nem ér, vagy meg nem változtatják a módot.</string>
+    <string name="hestia_alarm_uncounted_left_out">Egy kezelő kihagyta. Az automatikus mód akkor is élesítheti a riasztót, ha ez a személy otthon van.</string>
+    <string name="hestia_alarm_uncounted_never">Ennek a személynek sosem volt beszámított telefonja. Az automatikus mód akkor is élesítheti a riasztót, ha otthon van.</string>
+    <string name="hestia_alarm_uncounted_other">Az automatikus mód nem ellenőrzi, hogy ez a személy otthon van-e.</string>
+    <string name="hestia_alarm_uncounted_start_afresh">Az újrakezdéshez válts erre: „Hatástalanítva”, majd vissza erre: „Automatikus”. Az automatikus mód ezután megvárja, amíg ezek a személyek újra beleszámítanak, vagy kihagyják őket.</string>
+    <string name="hestia_alarm_leave_out">Kihagyás</string>
+    <string name="hestia_alarm_leave_out_undo">Kihagyás megszüntetése</string>
+    <string name="hestia_alarm_leave_out_title">Kihagyod %1$s felhasználót?</string>
+    <string name="hestia_alarm_leave_out_undo_title">Megszünteted %1$s felhasználó kihagyását?</string>
+    <string name="hestia_alarm_leave_out_message">Az automatikus mód anélkül élesíti a riasztót, hogy ellenőrizné, otthon van-e ez a személy, akár azonnal is. Ha akkor otthon van, kiválthatja a riasztást.</string>
+    <string name="hestia_alarm_leave_out_undo_message">Ha a riasztó élesítve van, ez hatástalaníthatja, és az automatikus mód esetleg nem élesíti újra, amíg ennek a személynek a telefonja bele nem számít.</string>
+    <string name="hestia_alarm_leave_out_failed">A módosítást nem sikerült menteni. Próbáld újra.</string>
 </resources>
