@@ -104,15 +104,17 @@ private fun BalanceAccount(account: HestiaBudgetAccount, formats: BalanceFormats
             account.held?.let {
                 Text(stringResource(R.string.hestia_budget_blocked, formats.amount(it)), style = caption, color = secondary)
             }
+            // Not in place of the amount: a sentence there would leave no room for the name.
+            if (account.amount == null) {
+                BalanceWarning(
+                    if (account.lacksLimit) R.string.hestia_budget_no_card_limit else R.string.hestia_budget_no_balance,
+                )
+            }
         },
         amount = {
-            Text(
-                account.amount?.let(formats::amount) ?: stringResource(
-                    if (account.lacksLimit) R.string.hestia_budget_no_card_limit else R.string.hestia_budget_no_balance,
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = secondary,
-            )
+            account.amount?.let {
+                Text(formats.amount(it), style = MaterialTheme.typography.bodyMedium, color = secondary)
+            }
         },
     )
 }
