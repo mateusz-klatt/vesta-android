@@ -271,6 +271,45 @@ class HestiaAlarmStoreTest {
     }
 
     @Test
+    fun aSavedChoiceSaysWhetherTheAlarmIsArmedEvenIfTheNextReadFails() = runTest {
+        val fixture = managerFixture()
+        assertEquals(AlarmIdleReason.MemberNotCounted, fixture.ui.status?.idleReason)
+        fixture.replies[HestiaAlarmStatusPath] = { throw HestiaFailure(HestiaFailureKind.Network) }
+
+        fixture.leaveOut()
+        runCurrent()
+        assertEquals(true, fixture.ui.status?.effectiveArmed)
+        assertNull("Why Auto couldn't arm doesn't hold any more", fixture.ui.status?.idleReason)
+        assertEquals(HestiaAlarmFailure.Load, fixture.ui.failure)
+
+        fixture.replies[HestiaAlarmLeaveOutPath] = { HestiaResponse(200, saved(leftOut = false, username = "excused")) }
+        fixture.leaveOut(AlarmLeaveOut("excused", leftOut = false))
+        runCurrent()
+        assertEquals(false, fixture.ui.status?.effectiveArmed)
+        assertEquals(HestiaAlarmFailure.Load, fixture.ui.failure)
+    }
+
+    @Test
+    fun theQuestionGoesAwayOnceThereIsNothingToAsk() = runTest {
+        val counted = managerFixture()
+        counted.store.requestLeaveOut(gone)
+        counted.store.refresh()
+        runCurrent()
+        assertEquals("The same list changes nothing", gone, counted.ui.pendingLeaveOut)
+        counted.replies[HestiaAlarmStatusPath] = { HestiaResponse(200, Status) }
+        counted.store.refresh()
+        runCurrent()
+        assertNull("Counted again", counted.ui.pendingLeaveOut)
+
+        val changed = managerFixture()
+        changed.store.requestLeaveOut(gone)
+        changed.held[HestiaAlarmStatusPath] = CompletableDeferred()
+        changed.setMode()
+        runCurrent()
+        assertNull("Not in Auto any more", changed.ui.pendingLeaveOut)
+    }
+
+    @Test
     fun aReadStartedBeforeAChoiceCannotShowTheOldList() = runTest {
         val fixture = managerFixture()
         val stale = CompletableDeferred<HestiaResponse>()
@@ -321,6 +360,30 @@ class HestiaAlarmStoreTest {
             assertNull(fixture.ui.changingMember)
             assertEquals("The screen stays", AlarmMode.Auto, fixture.ui.status?.mode)
             assertEquals(if (failure == HestiaAlarmFailure.MemberRefused) 1 else 0, fixture.denied)
+        }
+    }
+
+    @Test
+    fun aLostAnswerLeavesANoticeOnlyWhileTheListStillOffersTheChoice() = runTest {
+        val back = AlarmLeaveOut("excused", leftOut = false)
+        fun list(status: String, mode: String = "auto") = """{"mode":"$mode","effective_armed":false,"household":"occupied",
+            "members":[{"username":"fixture-manager","presence":"home"}],"uncounted_members":[$status]}"""
+        val cases = listOf(
+            Triple(gone, list("""{"username":"gone","status":"left_out"}"""), null),
+            Triple(gone, list(""), null),
+            Triple(gone, list("""{"username":"gone","status":"missing"}""", mode = "armed"), null),
+            Triple(gone, list("""{"username":"gone","status":"held"},{"username":"kept","status":"left_out"}"""), HestiaAlarmFailure.Member),
+            Triple(back, list("""{"username":"excused","status":"missing"}"""), null),
+            Triple(back, list("""{"username":"excused","status":"left_out"}"""), HestiaAlarmFailure.Member),
+        )
+        for ((choice, list, notice) in cases) {
+            val fixture = managerFixture()
+            fixture.replies[HestiaAlarmLeaveOutPath] = { throw HestiaFailure(HestiaFailureKind.Network) }
+            fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(200, list) }
+            fixture.leaveOut(choice)
+            runCurrent()
+            assertEquals(list, notice, fixture.ui.failure)
+            assertNull(fixture.ui.changingMember)
         }
     }
 
@@ -2001,8 +2064,9 @@ class HestiaAlarmStoreTest {
             "members":[$members],"last_event":null,"auto_idle_reason":"member_not_counted","uncounted_members":[
             {"username":"gone","status":"missing"},{"username":"kept","status":"held"},{"username":"excused","status":"left_out"},
             {"username":"phoneless","status":"never_counted"},{"username":"future","status":"on_holiday"}]}"""
+        /** With the last member left out, Auto arms an empty home. Taking that back disarms it. */
         fun saved(leftOut: Boolean, username: String = "gone") =
-            """{"ok":true,"username":"$username","left_out":$leftOut,"effective_armed":false}"""
+            """{"ok":true,"username":"$username","left_out":$leftOut,"effective_armed":$leftOut}"""
         val Hidden = HestiaAlarmUi(failure = HestiaAlarmFailure.Forbidden)
         const val Devices = """{"devices":[{"device_id":"d1","username":"fixture-user","device_name":"Synthetic Phone",
             "platform":"ios","state":"away","last_seen_at":1800000000,"enrolled_at":1799000000,"silent":false}]}"""

@@ -309,10 +309,10 @@ internal class HestiaAlarmApi(
     }
 
     /**
-     * Either choice can arm or disarm the alarm at once: the next status says whether it did. [HestiaAlarmWrite.Stale] is
-     * a member who is gone, was counted again or never counted.
+     * Answers whether the alarm is armed now: either choice can arm or disarm it at once. [HestiaAlarmWrite.Stale] is a
+     * member who is gone, was counted again or never counted.
      */
-    suspend fun leaveOut(session: HestiaSession, choice: AlarmLeaveOut): HestiaAlarmWrite<Unit> {
+    suspend fun leaveOut(session: HestiaSession, choice: AlarmLeaveOut): HestiaAlarmWrite<Boolean> {
         val body = buildJsonObject {
             put("username", choice.username)
             put("left_out", choice.leftOut)
@@ -329,6 +329,7 @@ internal class HestiaAlarmApi(
         }
         return write(response) { root ->
             if (root.string("username") != choice.username || root.boolean("left_out") != choice.leftOut) throw invalid()
+            root.boolean("effective_armed") ?: throw invalid()
         }
     }
 
