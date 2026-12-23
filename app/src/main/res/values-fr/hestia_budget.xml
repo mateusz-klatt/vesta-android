@@ -31,4 +31,17 @@
     <string name="hestia_budget_shared_read_only">Vous consultez un budget partagé (lecture seule)</string>
     <string name="hestia_budget_pair_again">Pour voir le budget partagé, dissociez cet appareil, puis jumelez-le à nouveau dans Réglages.</string>
     <string name="hestia_budget_pair_device">Pour voir le budget partagé, jumelez cet appareil dans Réglages.</string>
+    <string name="hestia_budget_balances">Où est l’argent</string>
+    <string name="hestia_budget_current_accounts">Comptes courants</string>
+    <string name="hestia_budget_card_debt">Encours des cartes</string>
+    <string name="hestia_budget_savings">Épargne</string>
+    <string name="hestia_budget_other_accounts">Autres comptes</string>
+    <string name="hestia_budget_joint">En commun</string>
+    <string name="hestia_budget_holder_unset">Non renseigné</string>
+    <string name="hestia_budget_no_balance">Solde non communiqué par la banque</string>
+    <string name="hestia_budget_no_card_limit">Plafond de la carte non défini</string>
+    <string name="hestia_budget_balance_stale">Pas à jour</string>
+    <string name="hestia_budget_balances_incomplete">Incomplet</string>
+    <string name="hestia_budget_blocked">%1$s bloqués</string>
+    <string name="hestia_budget_balances_failed">Les soldes des comptes n’ont pas pu être chargés.</string>
 </resources>

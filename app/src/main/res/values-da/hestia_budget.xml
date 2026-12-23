@@ -31,4 +31,17 @@
     <string name="hestia_budget_shared_read_only">Du ser et delt budget (skrivebeskyttet)</string>
     <string name="hestia_budget_pair_again">For at se det delte budget skal du fjerne parringen med denne enhed og danne par igen under Indstillinger.</string>
     <string name="hestia_budget_pair_device">For at se det delte budget skal du danne par med denne enhed under Indstillinger.</string>
+    <string name="hestia_budget_balances">Hvor pengene er</string>
+    <string name="hestia_budget_current_accounts">Betalingskonti</string>
+    <string name="hestia_budget_card_debt">Kortgæld</string>
+    <string name="hestia_budget_savings">Opsparing</string>
+    <string name="hestia_budget_other_accounts">Andre konti</string>
+    <string name="hestia_budget_joint">Fælles</string>
+    <string name="hestia_budget_holder_unset">Ikke angivet</string>
+    <string name="hestia_budget_no_balance">Ingen saldo fra banken</string>
+    <string name="hestia_budget_no_card_limit">Kreditgrænse ikke angivet</string>
+    <string name="hestia_budget_balance_stale">Forældet</string>
+    <string name="hestia_budget_balances_incomplete">Ufuldstændig</string>
+    <string name="hestia_budget_blocked">%1$s reserveret</string>
+    <string name="hestia_budget_balances_failed">Kontosaldi kunne ikke indlæses.</string>
 </resources>

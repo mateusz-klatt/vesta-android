@@ -31,4 +31,17 @@
     <string name="hestia_budget_shared_read_only">आप एक साझा बजट देख रहे हैं (केवल पढ़ने के लिए)</string>
     <string name="hestia_budget_pair_again">साझा बजट देखने के लिए, सेटिंग्स में इस डिवाइस को अनपेयर करें और फिर से पेयर करें।</string>
     <string name="hestia_budget_pair_device">साझा बजट देखने के लिए, सेटिंग्स में इस डिवाइस को पेयर करें।</string>
+    <string name="hestia_budget_balances">पैसा कहाँ है</string>
+    <string name="hestia_budget_current_accounts">चालू खाते</string>
+    <string name="hestia_budget_card_debt">कार्ड बकाया</string>
+    <string name="hestia_budget_savings">बचत</string>
+    <string name="hestia_budget_other_accounts">अन्य खाते</string>
+    <string name="hestia_budget_joint">संयुक्त</string>
+    <string name="hestia_budget_holder_unset">निर्धारित नहीं</string>
+    <string name="hestia_budget_no_balance">बैंक से शेष राशि नहीं मिली</string>
+    <string name="hestia_budget_no_card_limit">कार्ड की सीमा सेट नहीं है</string>
+    <string name="hestia_budget_balance_stale">पुराना</string>
+    <string name="hestia_budget_balances_incomplete">अधूरा</string>
+    <string name="hestia_budget_blocked">%1$s होल्ड पर</string>
+    <string name="hestia_budget_balances_failed">खातों की शेष राशि लोड नहीं हो सकी।</string>
 </resources>

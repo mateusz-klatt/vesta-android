@@ -31,4 +31,17 @@
     <string name="hestia_budget_shared_read_only">Ви переглядаєте спільний бюджет (лише читання)</string>
     <string name="hestia_budget_pair_again">Щоб побачити спільний бюджет, розірвіть пару з цим пристроєм і створіть її знову в Параметрах.</string>
     <string name="hestia_budget_pair_device">Щоб побачити спільний бюджет, створіть пару з цим пристроєм у Параметрах.</string>
+    <string name="hestia_budget_balances">Де гроші</string>
+    <string name="hestia_budget_current_accounts">Поточні рахунки</string>
+    <string name="hestia_budget_card_debt">Борг за картками</string>
+    <string name="hestia_budget_savings">Заощадження</string>
+    <string name="hestia_budget_other_accounts">Інші рахунки</string>
+    <string name="hestia_budget_joint">Спільні</string>
+    <string name="hestia_budget_holder_unset">Не вказано</string>
+    <string name="hestia_budget_no_balance">Банк не повідомив залишок</string>
+    <string name="hestia_budget_no_card_limit">Ліміт картки не вказано</string>
+    <string name="hestia_budget_balance_stale">Застаріло</string>
+    <string name="hestia_budget_balances_incomplete">Неповні дані</string>
+    <string name="hestia_budget_blocked">Заблоковано: %1$s</string>
+    <string name="hestia_budget_balances_failed">Не вдалося завантажити залишки на рахунках.</string>
 </resources>

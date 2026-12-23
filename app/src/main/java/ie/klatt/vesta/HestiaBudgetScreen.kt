@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.NumberFormat
+import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
 import java.util.Date
@@ -69,6 +70,8 @@ internal data class HestiaBudgetUi(
     val canGoNext: Boolean = false,
     val isRefreshing: Boolean = false,
     val analytics: HestiaBudgetAnalyticsContent? = null,
+    /** Null for an earlier month, without accounts, or when this hestia doesn't offer the balances. */
+    val balances: HestiaBudgetBalances? = null,
     val catalog: List<HestiaBudgetCategoryDefinition> = emptyList(),
     val catalogStatus: HestiaBudgetCatalogStatus = HestiaBudgetCatalogStatus.Loading,
     /** A delegated ledger. The screen stays the owner's, without write controls or the owner's name. */
@@ -136,7 +139,7 @@ internal fun HestiaBudgetScreen(
                     content.monthly, state.canGoNext, state.sharedReadOnly, onPreviousMonth, onNextMonth,
                     onSelectCurrency, onCategory, transactions,
                     BudgetAnalyticsState(state.analytics, state.catalog, state.catalogStatus, onRefresh),
-                    list,
+                    state.balances, list,
                 )
             }
             is HestiaBudgetContent.Failed -> Box(body.padding(24.dp), contentAlignment = Alignment.Center) {
@@ -157,6 +160,7 @@ private fun MonthlyBudget(
     onCategory: ((HestiaBudgetCategory) -> Unit)?,
     transactions: @Composable () -> Unit,
     analytics: BudgetAnalyticsState,
+    balances: HestiaBudgetBalances?,
     list: LazyListState,
 ) {
     val locale = LocalLocale.current.platformLocale
@@ -181,7 +185,8 @@ private fun MonthlyBudget(
                 )
             }
         }
-        item(key = "summary") { BudgetSummaryCard(monthly.summary, formats) }
+        item(key = "summary") { BudgetSummaryCard(monthly.summary, monthly.ledgerAsOf, formats) }
+        balances?.let { item(key = "balances") { HestiaBudgetBalancesCard(it, locale) } }
         monthly.pace?.let { pace -> item(key = "pace") { BudgetPaceCard(pace, formats) } }
         item(key = "categories") { BudgetCategoryCard(monthly.categories, formats, onCategory) }
         when (val content = analytics.content) {
@@ -204,11 +209,6 @@ private fun MonthlyBudget(
             }
         }
         item(key = "transactions") { transactions() }
-        monthly.ledgerAsOf?.let { stamp ->
-            item(key = "ledger-as-of") {
-                BudgetLabeledValue(R.string.hestia_budget_data_as_of, formats.dateTime.format(Date.from(stamp)))
-            }
-        }
     }
 }
 
@@ -292,7 +292,7 @@ private fun BudgetCurrencyMenu(currency: String, currencies: List<String>, onSel
 }
 
 @Composable
-private fun BudgetSummaryCard(summary: HestiaBudgetSummary?, formats: BudgetFormats) {
+private fun BudgetSummaryCard(summary: HestiaBudgetSummary?, ledgerAsOf: Instant?, formats: BudgetFormats) {
     BudgetCard {
         if (summary == null) {
             Text(stringResource(R.string.hestia_budget_no_configuration), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -308,6 +308,7 @@ private fun BudgetSummaryCard(summary: HestiaBudgetSummary?, formats: BudgetForm
                 )
             }
         }
+        ledgerAsOf?.let { BudgetLabeledValue(R.string.hestia_budget_data_as_of, formats.dateTime.format(Date.from(it))) }
     }
 }
 
@@ -356,7 +357,7 @@ private fun BudgetCategoryCard(
         if (categories.isEmpty()) {
             Text(stringResource(R.string.hestia_budget_no_categories), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        categories.forEach { category ->
+        categories.sortedByDescending { it.displayedSpending }.forEach { category ->
             val onClick = onCategory?.takeUnless { category.isOneOff }?.let { { it(category) } }
             BudgetCategoryRow(category, formats, onClick)
         }
@@ -504,7 +505,7 @@ private fun budgetCatalogRows(
     definitions: List<HestiaBudgetCategoryDefinition>,
 ): List<BudgetCatalogRow> {
     val byId = definitions.distinctBy { it.id }.associateBy { it.id }
-    val totals = overview.categories.map { total ->
+    val totals = overview.categories.sortedByDescending { it.netSpending }.map { total ->
         val definition = total.categoryId?.let(byId::get)
         BudgetCatalogRow(
             id = total.id,

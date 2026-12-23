@@ -49,8 +49,8 @@ android {
         applicationId = "ie.klatt.vesta"
         minSdk = 37
         targetSdk = 37
-        versionCode = 8
-        versionName = "2.2.2"
+        versionCode = 9
+        versionName = "2.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         fcm.forEach { (name, value) -> buildConfigField("String", name, "\"$value\"") }
     }

@@ -31,4 +31,17 @@
     <string name="hestia_budget_shared_read_only">Katselet jaettua budjettia (vain luku)</string>
     <string name="hestia_budget_pair_again">Jos haluat nähdä jaetun budjetin, poista tämän laitteen laitepari ja muodosta se uudelleen Asetuksissa.</string>
     <string name="hestia_budget_pair_device">Jos haluat nähdä jaetun budjetin, muodosta laitepari tälle laitteelle Asetuksissa.</string>
+    <string name="hestia_budget_balances">Missä rahat ovat</string>
+    <string name="hestia_budget_current_accounts">Käyttötilit</string>
+    <string name="hestia_budget_card_debt">Korttivelka</string>
+    <string name="hestia_budget_savings">Säästöt</string>
+    <string name="hestia_budget_other_accounts">Muut tilit</string>
+    <string name="hestia_budget_joint">Yhteiset</string>
+    <string name="hestia_budget_holder_unset">Ei asetettu</string>
+    <string name="hestia_budget_no_balance">Pankki ei antanut saldoa</string>
+    <string name="hestia_budget_no_card_limit">Luottorajaa ei ole asetettu</string>
+    <string name="hestia_budget_balance_stale">Vanhentunut</string>
+    <string name="hestia_budget_balances_incomplete">Puutteellinen</string>
+    <string name="hestia_budget_blocked">%1$s varattu</string>
+    <string name="hestia_budget_balances_failed">Tilien saldoja ei voitu ladata.</string>
 </resources>

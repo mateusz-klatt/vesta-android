@@ -4,8 +4,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -31,6 +34,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import java.math.BigDecimal
 import java.time.Instant
@@ -437,6 +441,124 @@ class HestiaBudgetScreenTest {
         val thai = formatHestiaBudgetMonth(period, Locale.forLanguageTag("th-TH-u-nu-latn"))
         assertTrue(thai, thai.contains("2030") && thai.contains("เมษายน"))
     }
+
+    @Test
+    fun showsTheBalancesBelowTheSummaryByKindAndHolder() {
+        val joint = HestiaBudgetAccount(
+            id = "fixture-id-1", kind = HestiaBudgetAccountKind.Current, bankName = "Example Bank", product = "Everyday",
+            maskedSuffix = "1234", amount = usd("4900"), held = usd("100"), fetchedAt = Instant.parse("2030-04-04T07:15:00Z"),
+            holder = HestiaBudgetAccountHolder.Joint,
+        )
+        val stale = joint.copy(
+            id = "fixture-id-2", product = null, maskedSuffix = null, amount = null, held = null, isStale = true,
+            holder = HestiaBudgetAccountHolder.Person("Example Person"),
+        )
+        val card = joint.copy(
+            id = "fixture-id-3", kind = HestiaBudgetAccountKind.CreditCard, product = "Card", maskedSuffix = "9999",
+            amount = usd("321.09"), held = null, holder = null,
+        )
+        val cardWithoutLimit = card.copy(id = "fixture-id-5", maskedSuffix = "8888", amount = null, lacksLimit = true)
+        val money = HestiaBudgetMoney(listOf(
+            HestiaBudgetMoneySection(
+                HestiaBudgetAccountKind.Current, listOf(usd("9000")), isIncomplete = true,
+                groups = listOf(
+                    HestiaBudgetMoneyGroup(HestiaBudgetAccountHolder.Joint, listOf(usd("4900")), listOf(joint)),
+                    HestiaBudgetMoneyGroup(stale.holder, listOf(usd("4100")), listOf(stale, stale.copy(id = "fixture-id-4"))),
+                ),
+            ),
+            HestiaBudgetMoneySection(
+                HestiaBudgetAccountKind.CreditCard, listOf(usd("321.09")), isIncomplete = false,
+                groups = listOf(HestiaBudgetMoneyGroup(null, emptyList(), listOf(card, cardWithoutLimit))),
+            ),
+        ))
+        val monthly = sampleBudget().copy(ledgerAsOf = Instant.parse("2030-04-04T07:15:00Z"))
+        val balances = mutableStateOf<HestiaBudgetBalances?>(HestiaBudgetBalances.Loaded(money))
+        compose.setContent {
+            MaterialTheme {
+                HestiaBudgetScreen(
+                    HestiaBudgetUi(HestiaBudgetContent.Loaded(monthly), balances = balances.value), {}, {}, {}, {}, {},
+                )
+            }
+        }
+
+        listOf(
+            "Where the money is", "Current accounts", "Incomplete", "$9,000.00", "Joint", "Example Bank · Everyday …1234",
+            "$4,900.00", "$100.00 blocked", "Example Person", "$4,100.00", "Card debt", "Example Bank · Card …9999",
+            "Card limit not set",
+        ).forEach { compose.onNodeWithText(it, substring = true).assertIsDisplayed() }
+        compose.onAllNodesWithText("Out of date", substring = true).assertCountEquals(2)
+        compose.onAllNodesWithText("No balance from the bank", substring = true).assertCountEquals(2)
+        compose.onNodeWithText("fixture-id", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Not set").assertDoesNotExist()
+        val summary = compose.onNodeWithText("Data as of").getUnclippedBoundsInRoot()
+        val heading = compose.onNodeWithText("Where the money is").getUnclippedBoundsInRoot()
+        val categories = compose.onNodeWithText("Categories").getUnclippedBoundsInRoot()
+        assertTrue(summary.top < heading.top && heading.top < categories.top)
+
+        balances.value = HestiaBudgetBalances.Failed
+        compose.onNodeWithText("Account balances could not be loaded.").assertIsDisplayed()
+        compose.onNodeWithText("Current accounts").assertDoesNotExist()
+        balances.value = null
+        compose.onNodeWithText("Where the money is").assertDoesNotExist()
+    }
+
+    @Test
+    fun putsTheAmountBelowTheAccountWhenTheTextIsVeryLarge() {
+        val money = oneAccount(amount = usd("120.50"))
+        val scale = mutableFloatStateOf(1f)
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale.floatValue)) {
+                MaterialTheme { HestiaBudgetBalancesCard(HestiaBudgetBalances.Loaded(money), Locale.US) }
+            }
+        }
+
+        assertEquals(bounds("Example Bank").top, bounds("$120.50").top)
+        scale.floatValue = 2f
+        assertTrue(bounds("$120.50").top >= bounds("Example Bank").bottom)
+    }
+
+    /** Beside the name, a long reason would leave no room for it. */
+    @Test
+    fun putsTheReasonForAMissingAmountBelowTheAccount() {
+        compose.setContent {
+            MaterialTheme { HestiaBudgetBalancesCard(HestiaBudgetBalances.Loaded(oneAccount(amount = null)), Locale.US) }
+        }
+
+        val name = bounds("Example Bank")
+        val reason = bounds("No balance from the bank")
+        assertEquals(name.left, reason.left)
+        assertTrue(reason.top >= name.bottom)
+    }
+
+    private fun bounds(text: String) = compose.onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot()
+
+    private fun oneAccount(amount: HestiaBudgetAmount?) = HestiaBudgetMoney(listOf(HestiaBudgetMoneySection(
+        HestiaBudgetAccountKind.Current, emptyList(), isIncomplete = amount == null,
+        groups = listOf(HestiaBudgetMoneyGroup(null, emptyList(), listOf(HestiaBudgetAccount(
+            id = "fixture-id", kind = HestiaBudgetAccountKind.Current, bankName = "Example Bank", amount = amount,
+        )))),
+    )))
+
+    @Test
+    fun ordersCategoriesByTheAmountTheirRowsShow() {
+        fun category(name: String, spent: String, basis: String? = null) = HestiaBudgetCategory(
+            categoryId = name, name = name, netSpending = BigDecimal(spent),
+            limit = basis?.let { HestiaBudgetCategoryLimit(BigDecimal("500"), BigDecimal("10"), false, BigDecimal(it)) },
+        )
+        val monthly = sampleBudget().copy(
+            categories = listOf(category("Least", "-5"), category("Middle", "40"), category("Most", "1", basis = "90")),
+        )
+        compose.setContent {
+            MaterialTheme {
+                HestiaBudgetScreen(HestiaBudgetUi(HestiaBudgetContent.Loaded(monthly)), {}, {}, {}, {}, {})
+            }
+        }
+
+        val tops = listOf("Most", "Middle", "Least").map { compose.onNodeWithText(it).getUnclippedBoundsInRoot().top }
+        assertEquals(tops.sorted(), tops)
+    }
+
+    private fun usd(value: String) = HestiaBudgetAmount(BigDecimal(value), "USD")
 
     private fun sampleBudget(currency: String = "USD", currencies: List<String> = listOf(currency)) = HestiaBudgetMonthly(
         period = period,

@@ -21,23 +21,27 @@ A verified installation login is restored from Android Keystore-encrypted, no-ba
 
 ## CI sideloads
 
-Use the `vesta-debug` artifact for a standard debug sideload. Its version name ends with the commit it was built from, such as `2.2.2-0123abcd`; for a pull request that is GitHub's test merge commit. To update an existing fleet-signed installation in place, download the `vesta-fleet` artifact, extract it, and run `adb install -r vesta-fleet.apk`.
+Use the `vesta-debug` artifact for a standard debug sideload. Its version name ends with the commit it was built from, such as `2.3.0-0123abcd`; for a pull request that is GitHub's test merge commit. To update an existing fleet-signed installation in place, download the `vesta-fleet` artifact, extract it, and run `adb install -r vesta-fleet.apk`.
 
 The `fleet-apk` CI job signs `vesta-debug` and publishes `vesta-fleet` after a successful build on pushes to `master`. Configure the `fleet-sideload` GitHub Actions environment to allow deployments from `master` only and store `FLEET_SIDELOAD_KEYSTORE_B64`, `FLEET_SIDELOAD_STORE_PASSWORD`, `FLEET_SIDELOAD_KEY_ALIAS`, and `FLEET_SIDELOAD_KEY_PASSWORD` there. If any secret is missing, the job succeeds without publishing a fleet APK.
 
 ## Hestia connection contract
 
-[`contracts/hestia-connection.openapi.json`](contracts/hestia-connection.openapi.json) pins the OpenAPI schemas for login, QR sign-in, session identity, discovery, events, device control, and logout. The app uses the unversioned HTTP contract for these operations. The Rooms screen reads the discovery snapshot and refreshes it when the event stream connects or reports a change. It can switch supported lights and plugs when the session permits it. Away-alarm paths from Hestia 0.103.0 are pinned as additions only; the earlier operations stay on the commit that first pinned them. The pin records both source commits and the SHA-256 of each OpenAPI file. Run the following from the Android checkout with Hestia checked out alongside it.
+[`contracts/hestia-connection.openapi.json`](contracts/hestia-connection.openapi.json) pins the OpenAPI schemas for login, QR sign-in, session identity, discovery, events, device control, and logout. The app uses the unversioned HTTP contract for these operations. The Rooms screen reads the discovery snapshot and refreshes it when the event stream connects or reports a change. It can switch supported lights and plugs when the session permits it. Away-alarm paths from Hestia 0.103.0 and the account balances from 0.110.0 are pinned as additions only; the earlier operations stay on the commit that first pinned them. The pin records every source commit and the SHA-256 of each OpenAPI file. Run the following from the Android checkout with Hestia checked out alongside it.
 
 ```sh
 revision=6c5a13da78685e5f869ad1649b3db8dc19dbfee6
 alarm_revision=69a8fe2628ae92467e7c12b94fd50a179ffdc9bc
+money_revision=21efb07fc9f3c548e1af593cefeae8d183d22d6b
 schema=$(mktemp)
 alarm_schema=$(mktemp)
+money_schema=$(mktemp)
 git -C ../hestia show "${revision}:docs/api/openapi.json" > "$schema"
 git -C ../hestia show "${alarm_revision}:docs/api/openapi.json" > "$alarm_schema"
+git -C ../hestia show "${money_revision}:docs/api/openapi.json" > "$money_schema"
 python3 scripts/hestia_contract.py "$schema" --revision "$revision" \
-  --alarm-source "$alarm_schema" --alarm-revision "$alarm_revision" --check
+  --alarm-source "$alarm_schema" --alarm-revision "$alarm_revision" \
+  --money-source "$money_schema" --money-revision "$money_revision" --check
 ```
 
 Omit `--check` to regenerate the subset when adopting a reviewed Hestia revision. CI runs the same check against the exact upstream commits recorded in the subset. Compatibility with a newer server needs separate tests against the contract of each platform's last published client. Android 0.1.0 is an offline OCR pilot. Its released API baseline starts with the first published networked client.

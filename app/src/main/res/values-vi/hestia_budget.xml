@@ -31,4 +31,17 @@
     <string name="hestia_budget_shared_read_only">Đang xem ngân sách được chia sẻ (chỉ đọc)</string>
     <string name="hestia_budget_pair_again">Để xem ngân sách được chia sẻ, hãy hủy ghép đôi thiết bị này rồi ghép đôi lại trong Cài đặt.</string>
     <string name="hestia_budget_pair_device">Để xem ngân sách được chia sẻ, hãy ghép đôi thiết bị này trong Cài đặt.</string>
+    <string name="hestia_budget_balances">Tiền đang ở đâu</string>
+    <string name="hestia_budget_current_accounts">Tài khoản thanh toán</string>
+    <string name="hestia_budget_card_debt">Dư nợ thẻ</string>
+    <string name="hestia_budget_savings">Tiết kiệm</string>
+    <string name="hestia_budget_other_accounts">Tài khoản khác</string>
+    <string name="hestia_budget_joint">Chung</string>
+    <string name="hestia_budget_holder_unset">Chưa đặt</string>
+    <string name="hestia_budget_no_balance">Ngân hàng không cung cấp số dư</string>
+    <string name="hestia_budget_no_card_limit">Chưa đặt hạn mức thẻ</string>
+    <string name="hestia_budget_balance_stale">Đã cũ</string>
+    <string name="hestia_budget_balances_incomplete">Chưa đầy đủ</string>
+    <string name="hestia_budget_blocked">%1$s đang bị giữ</string>
+    <string name="hestia_budget_balances_failed">Không tải được số dư tài khoản.</string>
 </resources>
