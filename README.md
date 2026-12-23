@@ -13,7 +13,7 @@ Install Android SDK Platform 37.2 and use a JDK supported by Android Gradle Plug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-With an Android 17 emulator or device connected, run `./gradlew :app:connectedDebugAndroidTest` to check the bundled OCR, Android Keystore storage, and installation session recovery on a fresh startup.
+With an Android 17 emulator or device connected, run `./gradlew :app:connectedDebugAndroidTest` to check the bundled OCR, Android Keystore storage, and installation session recovery on a fresh startup. CI runs the same tests on an emulator in its `Device tests` job.
 
 Debug builds also trust user-installed CAs, so they can reach a local Hestia devstack over HTTPS such as `https://localhost:8443`; release builds trust only system CAs. On the emulator, run `adb reverse tcp:8443 tcp:8443`, push the dev CA certificate with `adb push dev-ca.crt /sdcard/Download/`, and install it from Settings > Security & privacy > More security settings > Encryption & credentials > Install a certificate > CA certificate. The dev server certificate must name the host the app connects to, such as `localhost` or `hestia.example.test`.
 
