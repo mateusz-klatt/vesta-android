@@ -41,6 +41,8 @@ internal class AlarmHostTestApplication : Application(), AlarmPresenceHost {
     val requests = mutableListOf<HestiaRequest>()
     val store = MemoryAlarmEnrollmentStore()
     var vaultLocked = false
+    var token: AlarmReporterCredential? =
+        AlarmReporterCredential(checkNotNull(HestiaOrigin.parse("https://hestia.example")), "hdt1.synthetic-device-token")
     override val alarm: AlarmPresenceCoordinator by lazy {
         AlarmPresenceCoordinator(
             store = store,
@@ -59,7 +61,7 @@ internal class AlarmHostTestApplication : Application(), AlarmPresenceHost {
             }),
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
             locationGranted = { true },
-            headlessCredential = { if (vaultLocked) throw IOException("Synthetic locked vault") else null },
+            headlessCredential = { if (vaultLocked) throw IOException("Synthetic locked vault") else token },
         )
     }
 }
@@ -130,6 +132,23 @@ class AlarmWorkerPathTest {
         receiver.onReceive(app, Intent(Intent.ACTION_MY_PACKAGE_REPLACED))
         assertFenceReplaced(app)
         assertEquals(0, reconciles(app))
+    }
+
+    @Test
+    fun aPhoneWithoutATokenEndsTheRegularWorkOfAnEarlierProcess() {
+        val app = enrolledApp()
+        WorkAlarmRefreshScheduler(app).ensure()
+        fun periodic() = WorkManager.getInstance(app).getWorkInfosForUniqueWork("alarm-presence-refresh").get().single().state
+        fun refresh() = runBlocking { TestListenableWorkerBuilder<AlarmPresenceRefreshWorker>(app).build().doWork() }
+        app.vaultLocked = true
+        refresh()
+        assertEquals(WorkInfo.State.ENQUEUED, periodic())
+
+        app.vaultLocked = false
+        app.token = null
+        assertEquals(ListenableWorker.Result.success(), refresh())
+        assertEquals(WorkInfo.State.CANCELLED, periodic())
+        assertFenceReplaced(app)
     }
 
     @Test

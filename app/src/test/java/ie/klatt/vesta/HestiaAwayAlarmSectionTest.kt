@@ -102,6 +102,23 @@ class HestiaAwayAlarmSectionTest {
     }
 
     @Test
+    fun aRejectedReportIsExplainedWithoutAskingToPairAgain() {
+        grantLocation()
+        val coordinator = coordinator(home, reporter = AlarmPresenceReporter { _, _, _ -> AlarmReportResult.Rejected })
+        val token = AlarmReporterCredential(checkNotNull(HestiaOrigin.parse("https://hestia.example.test")), "hdt1.synthetic")
+        show(coordinator)
+        compose.runOnIdle {
+            coordinator.onAccess(true, token, paired = true)
+            coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+            coordinator.setHomeHere()
+            coordinator.onPlace(AlarmPlace.Away)
+            coordinator.onForeground()
+        }
+        compose.onNodeWithText("The server refused this phone’s presence report.").assertIsDisplayed()
+        compose.onNodeWithText("pair it again", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun aPairingThatCannotBeReadIsExplainedUntilItCan() {
         grantLocation()
         val coordinator = coordinator(home)

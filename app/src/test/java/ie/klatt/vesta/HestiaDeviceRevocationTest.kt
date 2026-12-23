@@ -317,6 +317,30 @@ class HestiaDeviceRevocationTest {
     }
 
     @Test
+    fun aReplacedInstallLeavesOnDiskAllThatWasKnownAboutTheTokenGivenUp() = runTest {
+        for (answer in listOf(null, HestiaDeviceRevocation.Done)) {
+            val phone = Phone()
+            phone.reply = { Revoked }
+            val attempts = FileHestiaDevicePairingAttemptStore(phone.directory)
+            (attempts.start(Origin, Actor) as HestiaPairingAttemptStart.Started).lease.close()
+            val marker = (attempts.read(Origin, Actor) as HestiaPairingAttemptRead.Pending).attempt
+            val installed = phone.install("first")
+            phone.disk.refuse(DiskStep.Write) { it.extension == "revoke" }
+            assertFalse(phone.store.handoff(HestiaRevocationHandoff(installed, LinkedPairingAttempt(Actor, marker), answer)))
+            phone.disk.heal()
+            assertEquals(HestiaDeviceCredentialSave.Saved, phone.store.saveIfEmpty(credential("second")))
+
+            // The process dies before anything else looks at the queue.
+            phone.restart()
+            assertTrue(phone.drain().settled)
+            assertEquals(HestiaPairingAttemptRead.Missing, attempts.read(Origin, Actor))
+            // Hestia is not asked again about a token that it has already revoked.
+            assertEquals("$answer", if (answer == null) listOf("first") else emptyList(), phone.sent)
+            assertEquals("second", phone.installedToken())
+        }
+    }
+
+    @Test
     fun aHandoffWhoseWriteWasUnconfirmedIsNotQueuedAgainAfterTheWorkerFinished() = runTest {
         val phone = Phone()
         phone.reply = { Revoked }

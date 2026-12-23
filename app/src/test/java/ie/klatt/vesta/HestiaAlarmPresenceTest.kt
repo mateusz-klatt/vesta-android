@@ -1,6 +1,7 @@
 package ie.klatt.vesta
 
 import java.io.File
+import java.io.IOException
 import java.util.ArrayDeque
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -369,6 +370,45 @@ class HestiaAlarmPresenceTest {
         assertTrue(harness.coordinator.refreshFromWorker())
         assertEquals(5, harness.requests.size)
         assertFalse(harness.store.read().undelivered)
+    }
+
+    @Test
+    fun aReportHestiaRejectsIsSentOnceAndShownUntilItTakesOne() = runTest {
+        val harness = harness()
+        harness.arm()
+        harness.statuses.add(400)
+        harness.errorCode = "alarm_invalid_request"
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        advanceUntilIdle()
+        assertEquals(1, harness.requests.size)
+        assertTrue(harness.coordinator.ui.value.reportRejected)
+        // Another token would change nothing, so none is asked for.
+        assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
+
+        harness.coordinator.onForeground()
+        advanceUntilIdle()
+        assertEquals(2, harness.requests.size)
+        assertFalse(harness.coordinator.ui.value.reportRejected)
+    }
+
+    @Test
+    fun aRejectedReportSaysNothingAboutAnotherTokenOrAPhoneThatDoesNotReport() = runTest {
+        val harness = harness()
+        harness.arm()
+        harness.statuses.addAll(listOf(400, 400))
+        harness.errorCode = "alarm_invalid_request"
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        harness.coordinator.refreshFromWorker()
+        assertTrue(harness.coordinator.ui.value.reportRejected)
+        harness.coordinator.onAccess(true, credential.copy(token = "hdt1.synthetic-other-token"), paired = true)
+        assertFalse(harness.coordinator.ui.value.reportRejected)
+
+        harness.coordinator.refreshFromWorker()
+        assertTrue(harness.coordinator.ui.value.reportRejected)
+        harness.coordinator.onToggle(false, fineGranted = true, backgroundGranted = true)
+        advanceUntilIdle()
+        assertFalse(harness.coordinator.ui.value.reportRejected)
     }
 
     @Test
@@ -1046,6 +1086,126 @@ class HestiaAlarmPresenceTest {
         assertNull(next.store.read().lastPlace)
         assertTrue(next.coordinator.refreshFromWorker())
         assertEquals(resting, next.geofence.requestId)
+    }
+
+    @Test
+    fun aPhoneThatIsNotPairedAnyMoreEndsWhatAnEarlierProcessLeft() = runTest {
+        val wakes = listOf<Pair<String, suspend (AlarmPresenceCoordinator) -> Unit>>(
+            "app" to { it.onAccess(true, null, paired = false, account = account, credentialMissing = true) },
+            "foreground" to { it.onForeground() },
+            "refresh" to { assertTrue(it.refreshFromWorker()) },
+            "broadcast" to { assertTrue(it.recoverGeofence(replace = false)) },
+        )
+        for ((name, wake) in wakes) {
+            val harness = harness(enrolledStore(AlarmPlace.Home))
+            wake(harness.coordinator)
+            advanceUntilIdle()
+            assertEquals(name, 1, harness.geofence.clears)
+            assertEquals(name, 1, harness.scheduler.cancelled)
+            val left = harness.store.read()
+            assertNull(name, left.lastPlace)
+            // What a new pairing needs stays, while an event of the old fence counts no more.
+            assertEquals(name, home, left.home)
+            assertTrue(name, left.reporting)
+            assertNotEquals(name, "synthetic-home", left.homeId)
+
+            harness.coordinator.onTransition(AlarmPlace.Away, listOf("synthetic-home"))
+            assertTrue(harness.coordinator.refreshFromWorker())
+            assertEquals(name, left, harness.store.read())
+            assertEquals(name, 1, harness.geofence.clears)
+            assertTrue(name, harness.requests.isEmpty())
+
+            harness.coordinator.onAccess(true, credential, paired = true, account = account)
+            assertEquals(name, left.homeId, harness.geofence.requestId)
+            assertEquals(name, 1, harness.scheduler.ensured)
+        }
+    }
+
+    @Test
+    fun aVaultThatOpensAndHoldsNoTokenEndsMonitoring() = runTest {
+        var locked = true
+        val harness = harness(enrolledStore(), headless = {
+            if (locked) throw IOException("Synthetic locked vault")
+            null
+        })
+        harness.coordinator.onAccess(true, null, paired = false, account = account, credentialUnreadable = true)
+        assertEquals(home, harness.geofence.installed)
+        harness.coordinator.refreshFromWorker()
+        assertFalse(harness.coordinator.recoverGeofence(replace = false))
+        assertEquals(home, harness.geofence.installed)
+        assertEquals(0, harness.scheduler.cancelled)
+
+        locked = false
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertNull(harness.geofence.installed)
+        assertEquals(1, harness.scheduler.cancelled)
+        // A later look that fails says nothing new.
+        locked = true
+        harness.coordinator.refreshFromWorker()
+        assertNull(harness.geofence.installed)
+        assertEquals(1, harness.scheduler.ensured)
+    }
+
+    @Test
+    fun theWorkOfAnEarlierProcessOutlivesMissingLocationAccessButNotAMissingToken() = runTest {
+        val harness = harness(enrolledStore(), granted = false)
+        harness.coordinator.onAccess(true, null, paired = false, account = account, credentialUnreadable = true)
+        assertEquals(1, harness.geofence.clears)
+        assertEquals(0, harness.scheduler.cancelled)
+        repeat(2) { harness.coordinator.onAccess(true, null, paired = false, account = account) }
+        assertEquals(1, harness.geofence.clears)
+        assertEquals(1, harness.scheduler.cancelled)
+    }
+
+    @Test
+    fun anUnpairEndsMonitoringOnce() = runTest {
+        val harness = harness()
+        harness.arm()
+        harness.coordinator.onUnpairing()
+        harness.coordinator.onUnpaired()
+        val clears = harness.geofence.clears
+        val left = harness.store.read().homeId
+        harness.coordinator.onAccess(true, null, paired = false, credentialMissing = true)
+        harness.coordinator.refreshFromWorker()
+        assertEquals(clears, harness.geofence.clears)
+        assertEquals(left, harness.store.read().homeId)
+    }
+
+    @Test
+    fun aFenceLeftByAProcessThatDiedWhileItClearedOneGoesWithTheNextProcess() = runTest {
+        val before = harness(enrolledStore())
+        var noted: String? = null
+        before.geofence.onClear = {
+            noted = before.store.read().homeId
+            throw IllegalStateException("Synthetic process death")
+        }
+        assertTrue(runCatching { before.coordinator.onAccess(true, null, paired = false, account = account) }.isFailure)
+        assertNotEquals("synthetic-home", noted)
+
+        val next = harness(before.store)
+        next.coordinator.onTransition(AlarmPlace.Away, listOf("synthetic-home"))
+        assertEquals(1, next.scheduler.reconciles)
+        assertEquals(0, next.geofence.clears)
+        assertTrue(next.coordinator.recoverGeofence(replace = false))
+        assertEquals(1, next.geofence.clears)
+        assertEquals(1, next.scheduler.cancelled)
+    }
+
+    @Test
+    fun aLostSessionDoesNotBringMonitoringBackToAPhoneThatIsNotPaired() = runTest {
+        var locked = false
+        val harness = harness(enrolledStore(), headless = {
+            if (locked) throw IOException("Synthetic locked vault")
+            null
+        })
+        harness.coordinator.onAccess(true, null, paired = false, account = account)
+        harness.coordinator.onSessionEnded()
+        locked = true
+        harness.coordinator.onForeground()
+        harness.coordinator.refreshFromWorker()
+        advanceUntilIdle()
+        assertEquals(0, harness.geofence.replacements)
+        assertEquals(0, harness.scheduler.ensured)
     }
 
     @Test
@@ -2606,7 +2766,8 @@ class HestiaAlarmPresenceTest {
         assertEquals(0, cold.geofence.clears + cold.scheduler.cancelled + cold.geofence.replacements)
         assertEquals(0, withdrawals + enrollments + cold.scheduler.delivered)
         assertTrue(cold.requests.isEmpty())
-        assertFalse(cold.coordinator.reportingIntent)
+        // So a token that is replaced now keeps its presence, while a new one gets none yet.
+        assertTrue(cold.coordinator.reportingIntent)
         assertFalse(cold.coordinator.enrollmentReady)
 
         store.readable = true
@@ -3141,7 +3302,8 @@ class HestiaAlarmPresenceTest {
                 assertTrue(next.requests.isEmpty())
                 assertNull(next.geofence.installed)
                 assertEquals(0, next.scheduler.delivered)
-                assertFalse(next.coordinator.reportingIntent)
+                // A note that cannot be read may be of an opt-out, or of nothing.
+                assertEquals(unavailable, next.coordinator.reportingIntent)
             }
             assertEquals(home, store.read().home)
 
@@ -3222,6 +3384,44 @@ class HestiaAlarmPresenceTest {
         advanceUntilIdle()
         assertEquals(2, withdrawals)
         assertEquals(AlarmEnrollment(), store.read())
+    }
+
+    @Test
+    fun aSignOutClearsEverythingWhetherAnOptOutCameBeforeOrAfterIt() = runTest {
+        for (signOutFirst in listOf(false, true)) {
+            val store = RefusingStore(enrolledStore(AlarmPlace.Away))
+            store.update { it.copy(refusedToken = "synthetic-refused") }
+            store.refuse = true
+            val files = GateFiles()
+            val before = harness(store, gate = files.gate())
+            // Hestia still has to forget a token that carries presence.
+            before.coordinator.onAccess(true, credential, paired = true)
+            val optOut = { before.coordinator.onToggle(false, fineGranted = true, backgroundGranted = true) }
+            if (signOutFirst) {
+                before.coordinator.clearEnrollment()
+                optOut()
+            } else {
+                optOut()
+                files.disk.refuse(DiskStep.Write) { it == files.markers[1] }
+                before.coordinator.clearEnrollment()
+                files.disk.heal()
+            }
+            assertEquals("synthetic-refused", store.read().refusedToken)
+
+            store.refuse = false
+            assertTrue(harness(store, gate = files.gate()).coordinator.refreshFromWorker())
+            assertEquals("sign-out first: $signOutFirst", AlarmEnrollment(), store.read())
+        }
+    }
+
+    @Test
+    fun aSignOutThatDiedAfterItsNoteStillForgetsWhatHestiaSaidAboutTheToken() = runTest {
+        val store = enrolledStore(AlarmPlace.Away)
+        val files = GateFiles()
+        files.gate().apply { unrecognizedToken = "synthetic-unrecognized" }.record(AlarmClearIntent.Clear)
+        assertTrue(harness(store, gate = files.gate()).coordinator.refreshFromWorker())
+        assertEquals(AlarmEnrollment(), store.read())
+        assertNull(files.gate().unrecognizedToken)
     }
 
     @Test

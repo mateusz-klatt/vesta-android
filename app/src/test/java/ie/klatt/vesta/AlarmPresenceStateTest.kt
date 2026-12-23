@@ -258,6 +258,17 @@ class AlarmPresenceStateTest {
     }
 
     @Test
+    fun aSignOutCountsMoreThanAnEarlierOptOutEvenIfOnlyOneNoteOfItIsWritten() {
+        for (refused in markers) for (earlier in AlarmClearIntent.entries - AlarmClearIntent.Clear) {
+            assertTrue(gate().record(earlier))
+            disk.refuse(DiskStep.Write) { it == refused }
+            assertTrue(gate().record(AlarmClearIntent.Clear))
+            disk.heal()
+            assertEquals("$earlier", AlarmClearIntent.Clear, gate().intent())
+        }
+    }
+
+    @Test
     fun anUnconfirmedChangeIsReadAgain() {
         val gate = gate()
         assertFalse(gate.pending)
