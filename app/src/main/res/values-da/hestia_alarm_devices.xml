@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">Din server understøtter ikke dette endnu.</string>
     <string name="hestia_alarm_devices_forbidden">Du har ikke adgang til tilstedeværelsesenheder.</string>
     <string name="hestia_alarm_devices_rate_limited">For mange anmodninger. Prøv igen senere.</string>
+    <string name="hestia_alarm_devices_pairing_end">Parringen gælder til %1$s</string>
+    <string name="hestia_alarm_devices_pair_again">Ophæv parringen, og par igen</string>
 </resources>

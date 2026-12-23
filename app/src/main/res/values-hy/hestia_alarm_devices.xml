@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">Ձեր սերվերը դեռ չի աջակցում սա։</string>
     <string name="hestia_alarm_devices_forbidden">Դուք ներկայության սարքերին հասանելիություն չունեք։</string>
     <string name="hestia_alarm_devices_rate_limited">Չափազանց շատ հարցումներ։ Նորից փորձեք ավելի ուշ։</string>
+    <string name="hestia_alarm_devices_pairing_end">Զուգակցումը վավեր է մինչև %1$s</string>
+    <string name="hestia_alarm_devices_pair_again">Ապազուգակցեք և նորից զուգակցեք</string>
 </resources>

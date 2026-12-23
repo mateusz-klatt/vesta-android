@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">Ваш сервер поки що цього не підтримує.</string>
     <string name="hestia_alarm_devices_forbidden">У вас немає доступу до пристроїв присутності.</string>
     <string name="hestia_alarm_devices_rate_limited">Забагато запитів. Спробуйте ще раз пізніше.</string>
+    <string name="hestia_alarm_devices_pairing_end">Сполучення дійсне до %1$s</string>
+    <string name="hestia_alarm_devices_pair_again">Скасуйте сполучення та виконайте його знову</string>
 </resources>

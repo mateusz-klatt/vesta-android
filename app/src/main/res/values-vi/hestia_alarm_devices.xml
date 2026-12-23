@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">Máy chủ của bạn chưa hỗ trợ tính năng này.</string>
     <string name="hestia_alarm_devices_forbidden">Bạn không có quyền truy cập các thiết bị báo có mặt.</string>
     <string name="hestia_alarm_devices_rate_limited">Quá nhiều yêu cầu. Hãy thử lại sau.</string>
+    <string name="hestia_alarm_devices_pairing_end">Ghép đôi có hiệu lực đến %1$s</string>
+    <string name="hestia_alarm_devices_pair_again">Hủy ghép đôi rồi ghép đôi lại</string>
 </resources>

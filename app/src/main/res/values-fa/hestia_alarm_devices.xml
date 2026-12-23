@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">سرور شما هنوز از این پشتیبانی نمی‌کند.</string>
     <string name="hestia_alarm_devices_forbidden">به دستگاه‌های حضور دسترسی ندارید.</string>
     <string name="hestia_alarm_devices_rate_limited">تعداد درخواست‌ها زیاد است. بعداً دوباره امتحان کنید.</string>
+    <string name="hestia_alarm_devices_pairing_end">جفت‌سازی تا %1$s معتبر است</string>
+    <string name="hestia_alarm_devices_pair_again">جفت‌سازی را لغو و دوباره جفت کنید</string>
 </resources>

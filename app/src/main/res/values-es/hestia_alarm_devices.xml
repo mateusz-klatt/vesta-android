@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">Tu servidor aún no admite esto.</string>
     <string name="hestia_alarm_devices_forbidden">No tienes acceso a los dispositivos de presencia.</string>
     <string name="hestia_alarm_devices_rate_limited">Demasiadas solicitudes. Inténtalo más tarde.</string>
+    <string name="hestia_alarm_devices_pairing_end">Enlace válido hasta el %1$s</string>
+    <string name="hestia_alarm_devices_pair_again">Desenlaza y vuelve a enlazar</string>
 </resources>

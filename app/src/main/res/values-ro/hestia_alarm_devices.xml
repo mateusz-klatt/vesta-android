@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">Serverul tău nu acceptă încă această funcție.</string>
     <string name="hestia_alarm_devices_forbidden">Nu ai acces la dispozitivele de prezență.</string>
     <string name="hestia_alarm_devices_rate_limited">Prea multe solicitări. Încearcă mai târziu.</string>
+    <string name="hestia_alarm_devices_pairing_end">Asociere valabilă până la %1$s</string>
+    <string name="hestia_alarm_devices_pair_again">Anulează asocierea și asociază din nou</string>
 </resources>

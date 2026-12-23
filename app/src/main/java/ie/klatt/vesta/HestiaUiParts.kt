@@ -140,6 +140,16 @@ internal fun alarmTimeFormat(locale: Locale, is24Hour: Boolean): (Double) -> Str
     return { seconds -> format.format(Date((seconds * 1_000).toLong())) }
 }
 
+/** A day that can be months away, so with its year, as iOS shows it. */
+@Composable
+internal fun rememberAlarmDateFormat(): (Double) -> String {
+    val locale = LocalLocale.current.platformLocale
+    return remember(locale) {
+        val format = DateFormat.getInstanceForSkeleton("yMMMd", locale)
+        return@remember { seconds: Double -> format.format(Date((seconds * 1_000).toLong())) }
+    }
+}
+
 /** Hestia keeps receipt amounts with up to four decimals. */
 private const val ReceiptMoneyDecimals = 4
 

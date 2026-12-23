@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">Ο διακομιστής σας δεν το υποστηρίζει ακόμη.</string>
     <string name="hestia_alarm_devices_forbidden">Δεν έχετε πρόσβαση στις συσκευές παρουσίας.</string>
     <string name="hestia_alarm_devices_rate_limited">Πάρα πολλά αιτήματα. Δοκιμάστε ξανά αργότερα.</string>
+    <string name="hestia_alarm_devices_pairing_end">Η σύζευξη ισχύει έως %1$s</string>
+    <string name="hestia_alarm_devices_pair_again">Καταργήστε τη σύζευξη και κάντε την ξανά</string>
 </resources>

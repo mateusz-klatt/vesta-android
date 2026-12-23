@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">你的伺服器尚不支援此功能。</string>
     <string name="hestia_alarm_devices_forbidden">你沒有存取在家狀態裝置的權限。</string>
     <string name="hestia_alarm_devices_rate_limited">要求過多。請稍後再試。</string>
+    <string name="hestia_alarm_devices_pairing_end">配對有效期限：%1$s</string>
+    <string name="hestia_alarm_devices_pair_again">取消配對後重新配對</string>
 </resources>

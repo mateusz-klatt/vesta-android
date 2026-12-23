@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">Netþjónninn þinn styður þetta ekki enn.</string>
     <string name="hestia_alarm_devices_forbidden">Þú hefur ekki aðgang að viðverutækjum.</string>
     <string name="hestia_alarm_devices_rate_limited">Of margar beiðnir. Reyndu aftur síðar.</string>
+    <string name="hestia_alarm_devices_pairing_end">Pörunin gildir til %1$s</string>
+    <string name="hestia_alarm_devices_pair_again">Afparaðu og paraðu aftur</string>
 </resources>

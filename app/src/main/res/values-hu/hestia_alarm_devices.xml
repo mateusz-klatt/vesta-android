@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">A szervered ezt még nem támogatja.</string>
     <string name="hestia_alarm_devices_forbidden">Nincs hozzáférésed a jelenléti eszközökhöz.</string>
     <string name="hestia_alarm_devices_rate_limited">Túl sok kérés. Próbáld újra később.</string>
+    <string name="hestia_alarm_devices_pairing_end">A párosítás érvényes eddig: %1$s</string>
+    <string name="hestia_alarm_devices_pair_again">Szüntesse meg a párosítást, majd párosítsa újra</string>
 </resources>

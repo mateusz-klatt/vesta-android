@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">Serveri yt nuk e mbështet ende këtë.</string>
     <string name="hestia_alarm_devices_forbidden">Nuk ke qasje te pajisjet e pranisë.</string>
     <string name="hestia_alarm_devices_rate_limited">Shumë kërkesa. Provo sërish më vonë.</string>
+    <string name="hestia_alarm_devices_pairing_end">Çiftimi vlen deri më %1$s</string>
+    <string name="hestia_alarm_devices_pair_again">Hiqni çiftimin dhe çiftojeni përsëri</string>
 </resources>

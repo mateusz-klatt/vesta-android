@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">Seva yako bado haitumii kipengele hiki.</string>
     <string name="hestia_alarm_devices_forbidden">Huna ruhusa ya kufikia vifaa vya uwepo.</string>
     <string name="hestia_alarm_devices_rate_limited">Maombi mengi mno. Jaribu tena baadaye.</string>
+    <string name="hestia_alarm_devices_pairing_end">Uoanishaji ni halali hadi %1$s</string>
+    <string name="hestia_alarm_devices_pair_again">Ondoa uoanishaji kisha uoanishe tena</string>
 </resources>

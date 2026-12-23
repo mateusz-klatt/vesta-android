@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">Váš server to zatím nepodporuje.</string>
     <string name="hestia_alarm_devices_forbidden">Nemáte přístup k zařízením hlásícím přítomnost.</string>
     <string name="hestia_alarm_devices_rate_limited">Příliš mnoho požadavků. Zkuste to později.</string>
+    <string name="hestia_alarm_devices_pairing_end">Párování platí do %1$s</string>
+    <string name="hestia_alarm_devices_pair_again">Zrušte spárování a spárujte znovu</string>
 </resources>

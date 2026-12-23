@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -355,6 +356,22 @@ class HestiaAlarmScreensTest {
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.runOnIdle { assertEquals(listOf("confirm", "cancel", "confirm", "cancel", "close"), actions) }
+    }
+
+    @Test
+    fun aDeviceSaysUntilWhenItsPairingIsValidAndWhenToPairAgain() {
+        // Noon UTC on 11 and 26 January 2027, so the day is the same almost everywhere.
+        val valid = device(1).copy(pairingEndsAt = 1_799_668_800.0)
+        val ending = device(2).copy(pairingEndsAt = 1_800_964_800.0, needsNewPairing = true)
+        var devices by mutableStateOf(listOf(valid, ending))
+        compose.setContent { MaterialTheme { HestiaAlarmDevicesScreen(HestiaAlarmDevicesUi(devices = devices), devicesActions()) } }
+        compose.onNodeWithText("Pairing valid until Jan 11, 2027").assertIsDisplayed()
+        compose.onNodeWithText("Pairing valid until Jan 26, 2027").assertIsDisplayed()
+        compose.onAllNodesWithText("Unpair and pair again").assertCountEquals(1)
+
+        devices = listOf(device(1))
+        compose.onNodeWithText("Pairing valid", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Unpair and pair again").assertDoesNotExist()
     }
 
     @Test
