@@ -556,6 +556,145 @@ class HestiaBudgetApiTest {
         }
     }
 
+    @Test
+    fun readsTheBalancesByKindAndHolderWithHestiasTotals() = runTest {
+        val requests = mutableListOf<HestiaRequest>()
+        val api = HestiaBudgetApi(HestiaTransport {
+            requests += it
+            HestiaResponse(200, MoneyReply)
+        })
+
+        val sections = requireNotNull(api.money(access()) { true }).sections
+        val request = requests.single()
+        assertEquals("GET", request.method)
+        assertEquals("/api/budget/analytics/money", request.path)
+        assertEquals("0.110.0", request.contractVersion)
+        assertEquals(DeviceBearer, request.bearerToken)
+        assertTrue(request.query.isEmpty())
+
+        assertEquals(HestiaBudgetAccountKind.entries, sections.map { it.kind })
+        val current = sections.first()
+        // The totals are hestia's: they differ here from what the accounts would add up to.
+        assertEquals(listOf(amount("9000.5"), amount("70", "EUR")), current.totals)
+        assertTrue(current.isIncomplete)
+        assertTrue(current.showsHolders)
+        assertEquals(
+            listOf(Joint, HestiaBudgetAccountHolder.Person("Ola"), HestiaBudgetAccountHolder.Person("Jan"), null),
+            current.groups.map { it.holder },
+        )
+        assertEquals(
+            listOf(listOf(amount("5000")), listOf(amount("3000.5"), amount("70", "EUR")), listOf(amount("1000")), emptyList()),
+            current.groups.map { it.totals },
+        )
+        assertEquals(
+            listOf(listOf("joint"), listOf("ola", "ola-eur"), listOf("jan"), listOf("silent")),
+            current.groups.map { group -> group.accounts.map { it.id } },
+        )
+        assertEquals(listOf(false, true, false, false), current.groups.map(current::showsSubtotal))
+
+        val joint = current.groups.first().accounts.single()
+        assertEquals("Example Bank · Everyday …1234", joint.title)
+        assertEquals(amount("4900"), joint.amount)
+        assertEquals(amount("100"), joint.held)
+        assertEquals(Instant.ofEpochSecond(1_798_030_000L), joint.fetchedAt)
+        assertFalse(joint.isStale)
+        val stale = current.groups[1].accounts.first()
+        assertTrue(stale.isStale)
+        assertNull("Nothing is blocked", stale.held)
+        val silent = current.groups.last().accounts.single()
+        assertEquals("Other Bank", silent.title)
+        assertNull(silent.amount)
+        assertNull(silent.fetchedAt)
+
+        val cards = sections[1]
+        assertEquals("What is owed, not what is available", amount("321.09"), cards.groups.single().accounts.single().amount)
+        assertEquals(listOf(amount("321.09")), cards.totals)
+        assertTrue(cards.showsHolders)
+        assertFalse(cards.showsSubtotal(cards.groups.single()))
+        assertFalse(cards.isIncomplete)
+        val accounts = sections.flatMap { it.groups }.flatMap { it.accounts }
+        assertTrue("Only a card has a limit, and this one's is set", accounts.none { it.lacksLimit })
+    }
+
+    @Test
+    fun aCardWithoutALimitIsToldApartFromOneWithoutABalance() = runTest {
+        val noDebt = MoneyReply.replace("\"debt\":\"321.09\"", "\"debt\":null")
+        val noBalance = noDebt.replace("\"available\":\"678.91\"", "\"available\":null")
+        for ((reply, lacksLimit) in listOf(noDebt to true, noBalance to false)) {
+            val api = HestiaBudgetApi(HestiaTransport { HestiaResponse(200, reply) })
+
+            val cards = requireNotNull(api.money(access()) { true }).sections[1]
+            assertEquals(HestiaBudgetAccountKind.CreditCard, cards.kind)
+            assertTrue(cards.isIncomplete)
+            assertEquals("A total of nothing would read as no debt", emptyList<HestiaBudgetAmount>(), cards.totals)
+            val card = cards.groups.single().accounts.single()
+            assertNull(card.amount)
+            assertEquals(lacksLimit, card.lacksLimit)
+        }
+    }
+
+    @Test
+    fun balancesWithoutHoldersAreOneGroupPerKind() = runTest {
+        for (holders in listOf("", "\"holders\":[],")) {
+            val api = HestiaBudgetApi(HestiaTransport {
+                HestiaResponse(200, """
+                    {$holders"accounts":[
+                       {"account_id":"a","kind":"current","bank_name":"Example Bank","currency":"PLN","status":"available","available":"10.10"},
+                       {"account_id":"b","kind":"current","bank_name":"Other Bank","currency":"PLN","status":"available","available":"20.20"}],
+                     "totals":[{"currency":"PLN","status":"available","current":"30.30","savings":"0","other":"0","card_debt":"0"}]}
+                """.trimIndent())
+            })
+
+            val section = requireNotNull(api.money(access()) { true }).sections.single()
+            assertEquals(listOf(amount("30.30")), section.totals)
+            assertEquals(listOf("a", "b"), section.groups.single().accounts.map { it.id })
+            assertFalse(section.showsHolders)
+            assertFalse(section.showsSubtotal(section.groups.single()))
+        }
+    }
+
+    @Test
+    fun balancesKeepKindsStatusesAndHoldersThatHestiaMayAdd() = runTest {
+        val api = HestiaBudgetApi(HestiaTransport {
+            HestiaResponse(200, """
+                {"holders":[],"accounts":[
+                   {"account_id":"a","kind":"pension","bank_name":"Example Bank","currency":"PLN","status":"frozen","available":"10",
+                    "holder":{"kind":"company","name":"Example Ltd"}},
+                   {"account_id":"b","kind":"other","bank_name":"Example Bank","currency":"PLN","status":"available","available":"5",
+                    "holder":{"kind":"trust","name":null}}],
+                 "totals":[{"currency":"PLN","status":"partial","current":"0","savings":"0","other":"15","card_debt":"0"}]}
+            """.trimIndent())
+        })
+
+        val section = requireNotNull(api.money(access()) { true }).sections.single()
+        assertEquals(HestiaBudgetAccountKind.Other, section.kind)
+        assertEquals(listOf(amount("15")), section.totals)
+        assertEquals(
+            listOf(HestiaBudgetAccountHolder.Other("Example Ltd"), HestiaBudgetAccountHolder.Other("trust")),
+            section.groups.map { it.holder },
+        )
+    }
+
+    /** Before 0.109.0 hestia refuses the unknown route like a lost permission. That must not close the budget. */
+    @Test
+    fun balancesThatAnOlderHestiaDoesNotOfferAreNotADenial() = runTest {
+        fun api(status: Int, body: String = "") = HestiaBudgetApi(HestiaTransport { HestiaResponse(status, body) })
+
+        assertNull(api(403, """{"ok":false,"error":"budget_forbidden"}""").money(access()) { true })
+        assertNull(api(404).money(access()) { true })
+        for ((status, kind) in listOf(
+            401 to HestiaBudgetFailureKind.Unauthorized,
+            500 to HestiaBudgetFailureKind.InvalidResponse,
+            503 to HestiaBudgetFailureKind.Unavailable,
+        )) {
+            assertEquals(kind, fails<HestiaBudgetFailure> { api(status).money(access()) { true } }.kind)
+        }
+        for (broken in listOf(MoneyReply.replace("\"4900\"", "\"a lot\""), MoneyReply.replace("\"totals\"", "\"sums\""), "{}")) {
+            val failure = fails<HestiaBudgetFailure> { api(200, broken).money(access()) { true } }
+            assertEquals(HestiaBudgetFailureKind.InvalidResponse, failure.kind)
+        }
+    }
+
     private suspend inline fun <reified T : Throwable> fails(block: () -> Unit): T {
         try {
             block()
@@ -610,6 +749,66 @@ class HestiaBudgetApiTest {
              "owner_key":"${"b".repeat(43)}","scope":"$scope","expires_at":"2035-01-02T03:04:05Z",
              "issued_permissions":["$grants"]}
         """.trimIndent()) as JsonObject
+
+        val Joint = HestiaBudgetAccountHolder.Joint
+
+        fun amount(value: String, currency: String = "PLN") = HestiaBudgetAmount(BigDecimal(value), currency)
+
+        /** Two people, a joint account, a card and an account that nobody is named for. The name's case differs once. */
+        val MoneyReply = """
+        {
+          "evaluated_at":1798030800,"evaluation_date":"2026-12-23","period":"2026-12","income_window":null,
+          "accounts":[
+            {"account_id":"ola","kind":"current","bank_name":"Example Bank","product":"Everyday","masked_suffix":"2222",
+             "currency":"PLN","status":"stale","available":"3000.5","booked":"3000.5","held":"0.00","credit_limit":null,"debt":null,
+             "for_later":"0","left_now":"3000.5","fetched_at":1797900000,"incomes":[],"holder":{"kind":"person","name":"Ola"}},
+            {"account_id":"joint","kind":"current","bank_name":"Example Bank","product":"Everyday","masked_suffix":"1234",
+             "currency":"PLN","status":"available","available":"4900","booked":"5000","held":"100","credit_limit":null,"debt":null,
+             "for_later":"0","left_now":"4900","fetched_at":1798030000,"incomes":[],"holder":{"kind":"joint","name":null}},
+            {"account_id":"jan","kind":"current","bank_name":"Other Bank","product":"","masked_suffix":"3333",
+             "currency":"PLN","status":"available","available":"1000","booked":null,"held":null,"credit_limit":null,"debt":null,
+             "for_later":null,"left_now":null,"fetched_at":1798030000,"incomes":[],"holder":{"kind":"person","name":"Jan"}},
+            {"account_id":"ola-eur","kind":"current","bank_name":"Other Bank","product":null,"masked_suffix":"4444",
+             "currency":"EUR","status":"available","available":"70","booked":"70","held":null,"credit_limit":null,"debt":null,
+             "for_later":"0","left_now":"70","fetched_at":1798030000,"incomes":[],"holder":{"kind":"person","name":"ola"}},
+            {"account_id":"silent","kind":"current","bank_name":"Other Bank","product":null,"masked_suffix":null,
+             "currency":null,"status":"unavailable","available":null,"booked":null,"held":null,"credit_limit":null,"debt":null,
+             "for_later":null,"left_now":null,"fetched_at":null,"incomes":[],"holder":null},
+            {"account_id":"card","kind":"credit_card","bank_name":"Example Bank","product":"Card","masked_suffix":"9999",
+             "currency":"PLN","status":"available","available":"678.91","booked":null,"held":null,"credit_limit":"1000",
+             "debt":"321.09","for_later":null,"left_now":null,"fetched_at":1798030000,"incomes":[],
+             "holder":{"kind":"person","name":"Jan"}},
+            {"account_id":"savings","kind":"savings","bank_name":"Example Bank","product":null,"masked_suffix":"5555",
+             "currency":"PLN","status":"available","available":"20000","booked":"20000","held":null,"credit_limit":null,"debt":null,
+             "for_later":null,"left_now":null,"fetched_at":1798030000,"incomes":[],"holder":{"kind":"joint","name":null}},
+            {"account_id":"unknown","kind":"unknown","bank_name":"Example Bank","product":null,"masked_suffix":"6666",
+             "currency":"PLN","status":"available","available":"8","booked":"8","held":null,"credit_limit":null,"debt":null,
+             "for_later":null,"left_now":null,"fetched_at":1798030000,"incomes":[],"holder":null}
+          ],
+          "totals":[
+            {"currency":"PLN","status":"partial","current":"9000.5","savings":"20000","other":"8","card_debt":"321.09",
+             "after_cards":null,"for_later":"0","left_now":null},
+            {"currency":"EUR","status":"available","current":"70","savings":"0","other":"0","card_debt":"0",
+             "after_cards":"70","for_later":"0","left_now":"70"}
+          ],
+          "holders":[
+            {"holder":{"kind":"joint","name":null},"totals":[
+              {"currency":"PLN","status":"available","current":"5000","savings":"20000","other":"0","card_debt":"0",
+               "after_cards":"5000","for_later":"0","left_now":"5000"}]},
+            {"holder":{"kind":"person","name":"Ola"},"totals":[
+              {"currency":"PLN","status":"partial","current":"3000.5","savings":"0","other":"0","card_debt":"0",
+               "after_cards":"3000.5","for_later":"0","left_now":null},
+              {"currency":"EUR","status":"available","current":"70","savings":"0","other":"0","card_debt":"0",
+               "after_cards":"70","for_later":"0","left_now":"70"}]},
+            {"holder":{"kind":"person","name":"Jan"},"totals":[
+              {"currency":"PLN","status":"available","current":"1000","savings":"0","other":"0","card_debt":"321.09",
+               "after_cards":"678.91","for_later":"0","left_now":null}]},
+            {"holder":null,"totals":[
+              {"currency":"PLN","status":"partial","current":"0","savings":"0","other":"8","card_debt":"0",
+               "after_cards":null,"for_later":"0","left_now":null}]}
+          ]
+        }
+        """.trimIndent()
 
         fun monthReply() = HestiaResponse(200, """
             {

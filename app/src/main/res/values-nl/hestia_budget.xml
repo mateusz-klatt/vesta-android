@@ -31,4 +31,17 @@
     <string name="hestia_budget_shared_read_only">U bekijkt een gedeeld budget (alleen-lezen)</string>
     <string name="hestia_budget_pair_again">Ontkoppel dit apparaat en koppel het opnieuw in Instellingen om het gedeelde budget te zien.</string>
     <string name="hestia_budget_pair_device">Koppel dit apparaat in Instellingen om het gedeelde budget te zien.</string>
+    <string name="hestia_budget_balances">Waar het geld staat</string>
+    <string name="hestia_budget_current_accounts">Betaalrekeningen</string>
+    <string name="hestia_budget_card_debt">Kaartschuld</string>
+    <string name="hestia_budget_savings">Spaargeld</string>
+    <string name="hestia_budget_other_accounts">Andere rekeningen</string>
+    <string name="hestia_budget_joint">Gezamenlijk</string>
+    <string name="hestia_budget_holder_unset">Niet ingesteld</string>
+    <string name="hestia_budget_no_balance">Geen saldo van de bank</string>
+    <string name="hestia_budget_no_card_limit">Kaartlimiet niet ingesteld</string>
+    <string name="hestia_budget_balance_stale">Verouderd</string>
+    <string name="hestia_budget_balances_incomplete">Onvolledig</string>
+    <string name="hestia_budget_blocked">%1$s gereserveerd</string>
+    <string name="hestia_budget_balances_failed">De rekeningsaldi konden niet worden geladen.</string>
 </resources>

@@ -31,4 +31,17 @@
     <string name="hestia_budget_shared_read_only">共有された予算を表示中（読み取り専用）</string>
     <string name="hestia_budget_pair_again">共有された予算を見るには、設定でこのデバイスのペアリングを解除してから、もう一度ペアリングしてください。</string>
     <string name="hestia_budget_pair_device">共有された予算を見るには、設定でこのデバイスをペアリングしてください。</string>
+    <string name="hestia_budget_balances">お金のある場所</string>
+    <string name="hestia_budget_current_accounts">普通預金口座</string>
+    <string name="hestia_budget_card_debt">カード残債</string>
+    <string name="hestia_budget_savings">貯蓄</string>
+    <string name="hestia_budget_other_accounts">その他の口座</string>
+    <string name="hestia_budget_joint">共同名義</string>
+    <string name="hestia_budget_holder_unset">未設定</string>
+    <string name="hestia_budget_no_balance">銀行から残高が届いていません</string>
+    <string name="hestia_budget_no_card_limit">カードの限度額が未設定です</string>
+    <string name="hestia_budget_balance_stale">最新ではありません</string>
+    <string name="hestia_budget_balances_incomplete">不完全</string>
+    <string name="hestia_budget_blocked">%1$s 保留中</string>
+    <string name="hestia_budget_balances_failed">口座残高を読み込めませんでした。</string>
 </resources>

@@ -31,4 +31,17 @@
     <string name="hestia_budget_shared_read_only">تعرض ميزانية مشتركة (للقراءة فقط)</string>
     <string name="hestia_budget_pair_again">لرؤية الميزانية المشتركة، ألغِ إقران هذا الجهاز ثم أعد إقرانه في الإعدادات.</string>
     <string name="hestia_budget_pair_device">لرؤية الميزانية المشتركة، أقرن هذا الجهاز في الإعدادات.</string>
+    <string name="hestia_budget_balances">أين توجد الأموال</string>
+    <string name="hestia_budget_current_accounts">الحسابات الجارية</string>
+    <string name="hestia_budget_card_debt">ديون البطاقات</string>
+    <string name="hestia_budget_savings">المدخرات</string>
+    <string name="hestia_budget_other_accounts">حسابات أخرى</string>
+    <string name="hestia_budget_joint">مشترك</string>
+    <string name="hestia_budget_holder_unset">غير محدد</string>
+    <string name="hestia_budget_no_balance">لم يُرسل البنك الرصيد</string>
+    <string name="hestia_budget_no_card_limit">لم يُحدَّد حد البطاقة</string>
+    <string name="hestia_budget_balance_stale">غير محدَّث</string>
+    <string name="hestia_budget_balances_incomplete">غير مكتمل</string>
+    <string name="hestia_budget_blocked">%1$s محجوز</string>
+    <string name="hestia_budget_balances_failed">تعذّر تحميل أرصدة الحسابات.</string>
 </resources>

@@ -31,4 +31,17 @@
     <string name="hestia_budget_shared_read_only">در حال مشاهدهٔ یک بودجهٔ مشترک (فقط خواندنی)</string>
     <string name="hestia_budget_pair_again">برای دیدن بودجهٔ مشترک، جفت‌سازی این دستگاه را لغو کنید و دوباره آن را در تنظیمات جفت کنید.</string>
     <string name="hestia_budget_pair_device">برای دیدن بودجهٔ مشترک، این دستگاه را در تنظیمات جفت کنید.</string>
+    <string name="hestia_budget_balances">پول کجاست</string>
+    <string name="hestia_budget_current_accounts">حساب‌های جاری</string>
+    <string name="hestia_budget_card_debt">بدهی کارت‌ها</string>
+    <string name="hestia_budget_savings">پس‌انداز</string>
+    <string name="hestia_budget_other_accounts">حساب‌های دیگر</string>
+    <string name="hestia_budget_joint">مشترک</string>
+    <string name="hestia_budget_holder_unset">تعیین نشده</string>
+    <string name="hestia_budget_no_balance">بانک مانده‌ای اعلام نکرده است</string>
+    <string name="hestia_budget_no_card_limit">سقف کارت تعیین نشده است</string>
+    <string name="hestia_budget_balance_stale">به‌روز نیست</string>
+    <string name="hestia_budget_balances_incomplete">ناقص</string>
+    <string name="hestia_budget_blocked">%1$s مسدودشده</string>
+    <string name="hestia_budget_balances_failed">بارگیری ماندهٔ حساب‌ها ممکن نشد.</string>
 </resources>

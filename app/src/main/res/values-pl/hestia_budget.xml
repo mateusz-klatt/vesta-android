@@ -31,4 +31,17 @@
     <string name="hestia_budget_shared_read_only">Przeglądasz udostępniony budżet (tylko do odczytu)</string>
     <string name="hestia_budget_pair_again">Aby zobaczyć udostępniony budżet, rozparuj to urządzenie i sparuj je ponownie w Ustawieniach.</string>
     <string name="hestia_budget_pair_device">Aby zobaczyć udostępniony budżet, sparuj to urządzenie w Ustawieniach.</string>
+    <string name="hestia_budget_balances">Gdzie są pieniądze</string>
+    <string name="hestia_budget_current_accounts">Konta bieżące</string>
+    <string name="hestia_budget_card_debt">Zadłużenie kart</string>
+    <string name="hestia_budget_savings">Oszczędności</string>
+    <string name="hestia_budget_other_accounts">Inne konta</string>
+    <string name="hestia_budget_joint">Wspólne</string>
+    <string name="hestia_budget_holder_unset">Nie ustawiono</string>
+    <string name="hestia_budget_no_balance">Bank nie podał salda</string>
+    <string name="hestia_budget_no_card_limit">Nie ustawiono limitu karty</string>
+    <string name="hestia_budget_balance_stale">Nieaktualne</string>
+    <string name="hestia_budget_balances_incomplete">Niepełne</string>
+    <string name="hestia_budget_blocked">Zablokowane: %1$s</string>
+    <string name="hestia_budget_balances_failed">Nie udało się wczytać stanu kont.</string>
 </resources>

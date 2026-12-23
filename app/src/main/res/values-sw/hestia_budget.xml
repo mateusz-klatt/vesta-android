@@ -31,4 +31,17 @@
     <string name="hestia_budget_shared_read_only">Unatazama bajeti iliyoshirikiwa (kusoma tu)</string>
     <string name="hestia_budget_pair_again">Ili kuona bajeti iliyoshirikiwa, ondoa uoanishaji wa kifaa hiki kisha kioanishe tena katika Mipangilio.</string>
     <string name="hestia_budget_pair_device">Ili kuona bajeti iliyoshirikiwa, oanisha kifaa hiki katika Mipangilio.</string>
+    <string name="hestia_budget_balances">Pesa ziko wapi</string>
+    <string name="hestia_budget_current_accounts">Akaunti za miamala</string>
+    <string name="hestia_budget_card_debt">Deni la kadi</string>
+    <string name="hestia_budget_savings">Akiba</string>
+    <string name="hestia_budget_other_accounts">Akaunti nyingine</string>
+    <string name="hestia_budget_joint">Za pamoja</string>
+    <string name="hestia_budget_holder_unset">Haijawekwa</string>
+    <string name="hestia_budget_no_balance">Benki haikutoa salio</string>
+    <string name="hestia_budget_no_card_limit">Kikomo cha kadi hakijawekwa</string>
+    <string name="hestia_budget_balance_stale">Imepitwa na wakati</string>
+    <string name="hestia_budget_balances_incomplete">Haijakamilika</string>
+    <string name="hestia_budget_blocked">%1$s imezuiwa</string>
+    <string name="hestia_budget_balances_failed">Salio za akaunti hazikuweza kupakiwa.</string>
 </resources>

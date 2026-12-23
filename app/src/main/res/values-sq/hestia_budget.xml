@@ -31,4 +31,17 @@
     <string name="hestia_budget_shared_read_only">Po shikoni një buxhet të ndarë (vetëm për lexim)</string>
     <string name="hestia_budget_pair_again">Për të parë buxhetin e ndarë, hiqni çiftimin e kësaj pajisjeje dhe çiftojeni përsëri te Cilësimet.</string>
     <string name="hestia_budget_pair_device">Për të parë buxhetin e ndarë, çiftoni këtë pajisje te Cilësimet.</string>
+    <string name="hestia_budget_balances">Ku janë paratë</string>
+    <string name="hestia_budget_current_accounts">Llogaritë rrjedhëse</string>
+    <string name="hestia_budget_card_debt">Borxhi i kartave</string>
+    <string name="hestia_budget_savings">Kursimet</string>
+    <string name="hestia_budget_other_accounts">Llogari të tjera</string>
+    <string name="hestia_budget_joint">Të përbashkëta</string>
+    <string name="hestia_budget_holder_unset">Nuk është caktuar</string>
+    <string name="hestia_budget_no_balance">Banka nuk e dha gjendjen</string>
+    <string name="hestia_budget_no_card_limit">Kufiri i kartës nuk është caktuar</string>
+    <string name="hestia_budget_balance_stale">E vjetruar</string>
+    <string name="hestia_budget_balances_incomplete">E paplotë</string>
+    <string name="hestia_budget_blocked">%1$s të bllokuara</string>
+    <string name="hestia_budget_balances_failed">Gjendjet e llogarive nuk mund të ngarkoheshin.</string>
 </resources>

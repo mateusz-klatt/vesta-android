@@ -31,4 +31,17 @@
     <string name="hestia_budget_shared_read_only">Sie sehen ein geteiltes Budget (schreibgeschützt)</string>
     <string name="hestia_budget_pair_again">Um das geteilte Budget zu sehen, heben Sie die Kopplung dieses Geräts auf und koppeln Sie es in den Einstellungen erneut.</string>
     <string name="hestia_budget_pair_device">Um das geteilte Budget zu sehen, koppeln Sie dieses Gerät in den Einstellungen.</string>
+    <string name="hestia_budget_balances">Wo das Geld ist</string>
+    <string name="hestia_budget_current_accounts">Girokonten</string>
+    <string name="hestia_budget_card_debt">Kartenschulden</string>
+    <string name="hestia_budget_savings">Ersparnisse</string>
+    <string name="hestia_budget_other_accounts">Andere Konten</string>
+    <string name="hestia_budget_joint">Gemeinsam</string>
+    <string name="hestia_budget_holder_unset">Nicht festgelegt</string>
+    <string name="hestia_budget_no_balance">Kein Saldo von der Bank</string>
+    <string name="hestia_budget_no_card_limit">Kartenlimit nicht festgelegt</string>
+    <string name="hestia_budget_balance_stale">Nicht aktuell</string>
+    <string name="hestia_budget_balances_incomplete">Unvollständig</string>
+    <string name="hestia_budget_blocked">%1$s vorgemerkt</string>
+    <string name="hestia_budget_balances_failed">Kontostände konnten nicht geladen werden.</string>
 </resources>
