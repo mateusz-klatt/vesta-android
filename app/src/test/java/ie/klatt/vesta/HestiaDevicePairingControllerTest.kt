@@ -2037,6 +2037,22 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
+    fun aTokenGivenUpWhoseRevokeCannotBeStoredIsNotAnUnreadableVault() = runTest {
+        val fixture = Fixture(backgroundScope)
+        val token = credential(Session)
+        assertTrue(fixture.store.save(token))
+        fixture.bindReady()
+        fixture.disk.refuse(DiskStep.Write) { it.extension == "revoke" }
+        assertFalse(fixture.store.queueRevocation(token))
+        fixture.controller.refresh()
+        fixture.await { it.problem == HestiaDevicePairingProblem.Storage && !it.isChecking }
+        assertFalse(fixture.controller.hasPairedDevice())
+        assertFalse(fixture.controller.credentialUnreadable())
+        // Its slot is not free yet either.
+        assertFalse(fixture.controller.credentialMissing())
+    }
+
+    @Test
     fun aCorruptCredentialIsNotAnUnreadableVault() = runTest {
         val fixture = Fixture(backgroundScope)
         assertTrue(fixture.store.save(credential(Session)))

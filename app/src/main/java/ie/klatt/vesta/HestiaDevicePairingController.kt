@@ -1036,10 +1036,8 @@ internal class HestiaDevicePairingController(
             } else {
                 HestiaDevicePairingProblem.Occupied
             }
-            HestiaDeviceCredentialRead.Missing -> store.availability().problem().also {
-                missing = it == null
-                unreadable = it == HestiaDevicePairingProblem.Storage
-            }
+            // Read, and there is none in use, even if the slot can't be used for another one yet.
+            HestiaDeviceCredentialRead.Missing -> store.availability().problem().also { missing = it == null }
             // A corrupt credential never comes back, so this phone counts as not paired.
             HestiaDeviceCredentialRead.Corrupt -> HestiaDevicePairingProblem.Storage
             HestiaDeviceCredentialRead.Unavailable -> HestiaDevicePairingProblem.Storage.also { unreadable = true }
