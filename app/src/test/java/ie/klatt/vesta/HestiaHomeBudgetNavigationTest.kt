@@ -273,6 +273,8 @@ class HestiaHomeBudgetNavigationTest {
             "/api/budget/analytics/transactions" -> HestiaResponse(200, """
                 {"period":"2030-07","transactions":[],"filtered_total":0,"next_cursor":null}
             """.trimIndent())
+            // How hestia answers before it has the balances. The budget must stay open.
+            "/api/budget/analytics/money" -> HestiaResponse(403)
             // Navigation does not depend on analytics; an unavailable reply only shows the retry card.
             "/api/budget/analytics/overview", "/api/budget/analytics/monthly-budget/charts" -> HestiaResponse(503)
             "/api/logout" -> HestiaResponse(200, """{"ok":true}""")
