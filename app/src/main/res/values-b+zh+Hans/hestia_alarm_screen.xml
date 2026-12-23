@@ -54,4 +54,23 @@
     <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
         <item quantity="other">请求过多。请在%d秒后重试。</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">自动模式无法布防警报：没有可用的在家状态设备。</string>
+    <string name="hestia_alarm_idle_silent_devices">自动模式无法布防警报：在家状态设备静默时间过长。</string>
+    <string name="hestia_alarm_idle_location_unknown">自动模式无法布防警报：无法确定是否全员外出。</string>
+    <string name="hestia_alarm_idle_member_not_counted">自动模式无法布防警报：之前计入的某人已不再计入。</string>
+    <string name="hestia_alarm_idle_other">自动模式目前无法布防警报。</string>
+    <string name="hestia_alarm_uncounted_heading">自动模式未计入的成员</string>
+    <string name="hestia_alarm_uncounted_missing">此人的手机不再报告是否在家。在手机恢复报告或管理员排除此人之前，自动模式不会布防警报。</string>
+    <string name="hestia_alarm_uncounted_held">警报布防期间，此人的手机停止报告。在计入的成员回家或模式更改之前，自动模式仍可在不计入此人的情况下布防。</string>
+    <string name="hestia_alarm_uncounted_left_out">已由管理员排除。即使此人在家，自动模式也可能布防警报。</string>
+    <string name="hestia_alarm_uncounted_never">此人从未有过计入的手机。即使此人在家，自动模式也可能布防警报。</string>
+    <string name="hestia_alarm_uncounted_other">自动模式不会检查此人是否在家。</string>
+    <string name="hestia_alarm_uncounted_start_afresh">如需重新开始，请切换到“撤防”，再切换回“自动”。之后自动模式会等待，直到这些人重新被计入或被排除。</string>
+    <string name="hestia_alarm_leave_out">排除</string>
+    <string name="hestia_alarm_leave_out_undo">取消排除</string>
+    <string name="hestia_alarm_leave_out_title">要排除 %1$s 吗？</string>
+    <string name="hestia_alarm_leave_out_undo_title">要停止排除 %1$s 吗？</string>
+    <string name="hestia_alarm_leave_out_message">自动模式将不检查此人是否在家就布防警报，可能会立即布防。如果此人当时在家，可能会触发警报。</string>
+    <string name="hestia_alarm_leave_out_undo_message">如果警报已布防，这可能会使其撤防，并且在此人的手机被计入之前，自动模式可能不会再次布防。</string>
+    <string name="hestia_alarm_leave_out_failed">无法保存更改。请重试。</string>
 </resources>

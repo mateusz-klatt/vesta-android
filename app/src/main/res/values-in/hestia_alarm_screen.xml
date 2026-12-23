@@ -54,4 +54,23 @@
     <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
         <item quantity="other">Terlalu banyak permintaan. Coba lagi dalam %d detik.</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">Mode otomatis tidak dapat mengaktifkan alarm: tidak ada perangkat kehadiran yang aktif.</string>
+    <string name="hestia_alarm_idle_silent_devices">Mode otomatis tidak dapat mengaktifkan alarm: perangkat kehadiran sudah terlalu lama tidak melapor.</string>
+    <string name="hestia_alarm_idle_location_unknown">Mode otomatis tidak dapat mengaktifkan alarm: tidak diketahui apakah semua orang sedang pergi.</string>
+    <string name="hestia_alarm_idle_member_not_counted">Mode otomatis tidak dapat mengaktifkan alarm: seseorang yang sebelumnya dihitung kini tidak lagi dihitung.</string>
+    <string name="hestia_alarm_idle_other">Mode otomatis saat ini tidak dapat mengaktifkan alarm.</string>
+    <string name="hestia_alarm_uncounted_heading">Tidak dihitung dalam mode otomatis</string>
+    <string name="hestia_alarm_uncounted_missing">Ponsel orang ini tidak lagi melaporkan apakah ia ada di rumah. Mode otomatis tidak akan mengaktifkan alarm sampai ponsel itu melapor lagi atau pengelola mengecualikan orang ini.</string>
+    <string name="hestia_alarm_uncounted_held">Ponsel orang ini berhenti melapor saat alarm aktif. Mode otomatis masih dapat mengaktifkan alarm tanpa orang ini sampai seseorang yang dihitung pulang atau mode diubah.</string>
+    <string name="hestia_alarm_uncounted_left_out">Dikecualikan oleh pengelola. Mode otomatis dapat mengaktifkan alarm meskipun orang ini ada di rumah.</string>
+    <string name="hestia_alarm_uncounted_never">Orang ini belum pernah memiliki ponsel yang dihitung. Mode otomatis dapat mengaktifkan alarm meskipun ia ada di rumah.</string>
+    <string name="hestia_alarm_uncounted_other">Mode otomatis tidak memeriksa apakah orang ini ada di rumah.</string>
+    <string name="hestia_alarm_uncounted_start_afresh">Untuk memulai dari awal, beralihlah ke “Nonaktif” lalu kembali ke “Otomatis”. Mode otomatis kemudian menunggu sampai orang-orang ini dihitung lagi atau dikecualikan.</string>
+    <string name="hestia_alarm_leave_out">Kecualikan</string>
+    <string name="hestia_alarm_leave_out_undo">Jangan kecualikan lagi</string>
+    <string name="hestia_alarm_leave_out_title">Kecualikan %1$s?</string>
+    <string name="hestia_alarm_leave_out_undo_title">Berhenti mengecualikan %1$s?</string>
+    <string name="hestia_alarm_leave_out_message">Mode otomatis akan mengaktifkan alarm tanpa memeriksa apakah orang ini ada di rumah, mungkin saat ini juga. Jika saat itu ia ada di rumah, ia dapat memicu alarm.</string>
+    <string name="hestia_alarm_leave_out_undo_message">Jika alarm aktif, tindakan ini dapat menonaktifkannya, dan mode otomatis mungkin tidak mengaktifkannya lagi sampai ponsel orang ini dihitung.</string>
+    <string name="hestia_alarm_leave_out_failed">Perubahan tidak dapat disimpan. Coba lagi.</string>
 </resources>

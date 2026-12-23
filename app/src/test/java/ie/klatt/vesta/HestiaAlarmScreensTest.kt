@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -64,6 +65,9 @@ class HestiaAlarmScreensTest {
         onLoadMore = { actions += "more" },
         onClose = { actions += "close" },
         onOpenDevices = { actions += "devices" },
+        onRequestLeaveOut = { actions += "leave-out $it" },
+        onConfirmLeaveOut = { actions += "confirm-leave-out" },
+        onCancelLeaveOut = { actions += "cancel-leave-out" },
     )
 
     private fun devicesActions() = HestiaAlarmDevicesActions(
@@ -114,6 +118,91 @@ class HestiaAlarmScreensTest {
     }
 
     @After fun stopRequests() = scope.cancel()
+
+    private val uncounted = listOf(
+        AlarmUncountedMember("fixture-gone", AlarmUncountedStatus.Missing),
+        AlarmUncountedMember("fixture-kept", AlarmUncountedStatus.Held),
+        AlarmUncountedMember("fixture-excused", AlarmUncountedStatus.LeftOut),
+        AlarmUncountedMember("fixture-phoneless", AlarmUncountedStatus.NeverCounted),
+        AlarmUncountedMember("fixture-future", AlarmUncountedStatus.Unknown),
+    )
+
+    private fun reach(text: String): SemanticsNodeInteraction {
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText(text, substring = true))
+        return compose.onNodeWithText(text, substring = true)
+    }
+
+    @Test
+    fun membersThatAutoDoesNotCountAreExplainedAndCanBeLeftOut() {
+        val counted = status.copy(
+            effectiveArmed = false, members = listOf(AlarmMember("fixture-owner", AlarmMemberPlace.Home)),
+            autoIdleReason = AlarmIdleReason.MemberNotCounted, uncountedMembers = uncounted,
+        )
+        var state by mutableStateOf(HestiaAlarmUi(counted, canControl = true, canManageDevices = true))
+        compose.setContent { MaterialTheme { HestiaAlarmScreen(state, alarmActions()) } }
+
+        reach("someone who used to be counted no longer is").assertIsDisplayed()
+        reach("Not counted in automatic mode").assertIsDisplayed()
+        reach("won’t arm the alarm until it does or a manager leaves them out").assertIsDisplayed()
+        reach("can still arm the alarm without them until").assertIsDisplayed()
+        reach("Left out by a manager").assertIsDisplayed()
+        reach("They’ve never had a phone that counts").assertIsDisplayed()
+        reach("doesn’t check whether they’re home").assertIsDisplayed()
+        reach("To start afresh, switch to Disarmed and back to Automatic").assertIsDisplayed()
+
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Leave out"))
+        assertEquals("Only for the two who hold Auto back", 2, compose.onAllNodesWithText("Leave out").fetchSemanticsNodes().size)
+        compose.onAllNodesWithText("Leave out")[0].performClick()
+        reach("Don’t leave out").performClick()
+        assertEquals(
+            listOf("leave-out ${AlarmLeaveOut("fixture-gone", true)}", "leave-out ${AlarmLeaveOut("fixture-excused", false)}"),
+            actions,
+        )
+
+        compose.runOnIdle { state = state.copy(changingMember = "fixture-gone") }
+        reach("Don’t leave out").assertIsNotEnabled()
+        compose.runOnIdle { state = state.copy(changingMember = null, canManageDevices = false) }
+        compose.onNodeWithText("Leave out").assertDoesNotExist()
+        compose.onNodeWithText("Don’t leave out").assertDoesNotExist()
+        reach("Left out by a manager").assertIsDisplayed()
+        compose.runOnIdle { state = state.copy(status = counted.copy(mode = AlarmMode.Disarmed)) }
+        compose.onNodeWithText("Not counted in automatic mode").assertDoesNotExist()
+        compose.onNodeWithText("someone who used to be counted", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun withNobodyCountedEveryRowSaysTheSame() {
+        val nobody = status.copy(effectiveArmed = false, uncountedMembers = uncounted)
+        compose.setContent {
+            MaterialTheme { HestiaAlarmScreen(HestiaAlarmUi(nobody, canControl = true, canManageDevices = true), alarmActions()) }
+        }
+        reach("Not counted in automatic mode")
+        assertEquals(
+            uncounted.size,
+            compose.onAllNodesWithText("Automatic mode doesn’t check whether they’re home.").fetchSemanticsNodes().size,
+        )
+        compose.onNodeWithText("Leave out").assertDoesNotExist()
+        compose.onNodeWithText("Don’t leave out").assertExists()
+        compose.onNodeWithText("To start afresh", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun bothChoicesAskFirstAndSayWhatTheyChange() {
+        var state by mutableStateOf(HestiaAlarmUi(status, canControl = true, canManageDevices = true))
+        compose.setContent { MaterialTheme { HestiaAlarmScreen(state, alarmActions()) } }
+        fun inDialog(text: String) = compose.onNode(hasText(text, substring = true) and hasAnyAncestor(isDialog()))
+
+        compose.runOnIdle { state = state.copy(pendingLeaveOut = AlarmLeaveOut("fixture-gone", true)) }
+        inDialog("Leave fixture-gone out?").assertIsDisplayed()
+        inDialog("possibly right away").assertIsDisplayed()
+        inDialog("Cancel").performClick()
+        compose.onNode(hasText("Leave out") and hasAnyAncestor(isDialog())).performClick()
+        compose.runOnIdle { state = state.copy(pendingLeaveOut = AlarmLeaveOut("fixture-gone", false)) }
+        inDialog("Stop leaving fixture-gone out?").assertIsDisplayed()
+        inDialog("this can turn it off").assertIsDisplayed()
+        compose.onNode(hasText("Don’t leave out") and hasAnyAncestor(isDialog())).performClick()
+        assertEquals(listOf("cancel-leave-out", "confirm-leave-out", "confirm-leave-out"), actions)
+    }
 
     @Test
     fun aRefusalIsPinnedWhileTheListStaysScrolledFarDown() {
@@ -267,6 +356,22 @@ class HestiaAlarmScreensTest {
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.runOnIdle { assertEquals(listOf("confirm", "cancel", "confirm", "cancel", "close"), actions) }
+    }
+
+    @Test
+    fun aDeviceSaysUntilWhenItsPairingIsValidAndWhenToPairAgain() {
+        // Noon UTC on 11 and 26 January 2027, so the day is the same almost everywhere.
+        val valid = device(1).copy(pairingEndsAt = 1_799_668_800.0)
+        val ending = device(2).copy(pairingEndsAt = 1_800_964_800.0, needsNewPairing = true)
+        var devices by mutableStateOf(listOf(valid, ending))
+        compose.setContent { MaterialTheme { HestiaAlarmDevicesScreen(HestiaAlarmDevicesUi(devices = devices), devicesActions()) } }
+        compose.onNodeWithText("Pairing valid until Jan 11, 2027").assertIsDisplayed()
+        compose.onNodeWithText("Pairing valid until Jan 26, 2027").assertIsDisplayed()
+        compose.onAllNodesWithText("Unpair and pair again").assertCountEquals(1)
+
+        devices = listOf(device(1))
+        compose.onNodeWithText("Pairing valid", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Unpair and pair again").assertDoesNotExist()
     }
 
     @Test

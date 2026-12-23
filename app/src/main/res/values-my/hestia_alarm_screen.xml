@@ -54,4 +54,23 @@
     <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
         <item quantity="other">တောင်းဆိုမှု များလွန်းပါသည်။ %d စက္ကန့်ကြာလျှင် ထပ်စမ်းကြည့်ပါ။</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">အလိုအလျောက်မုဒ်က အချက်ပေးစနစ်ကို အသက်သွင်း၍ မရပါ။ အလုပ်လုပ်နေသော ရှိ/မရှိ အသိပေးသည့် စက် မရှိပါ။</string>
+    <string name="hestia_alarm_idle_silent_devices">အလိုအလျောက်မုဒ်က အချက်ပေးစနစ်ကို အသက်သွင်း၍ မရပါ။ ရှိ/မရှိ အသိပေးသည့် စက်များ တိတ်ဆိတ်နေသည်မှာ ကြာလွန်းပါပြီ။</string>
+    <string name="hestia_alarm_idle_location_unknown">အလိုအလျောက်မုဒ်က အချက်ပေးစနစ်ကို အသက်သွင်း၍ မရပါ။ အားလုံး အပြင်ရောက်နေသလား မသိရပါ။</string>
+    <string name="hestia_alarm_idle_member_not_counted">အလိုအလျောက်မုဒ်က အချက်ပေးစနစ်ကို အသက်သွင်း၍ မရပါ။ ယခင်က ထည့်တွက်ထားသူတစ်ဦးကို ယခု ထည့်မတွက်တော့ပါ။</string>
+    <string name="hestia_alarm_idle_other">အလိုအလျောက်မုဒ်က အချက်ပေးစနစ်ကို ယခု အသက်သွင်း၍ မရပါ။</string>
+    <string name="hestia_alarm_uncounted_heading">အလိုအလျောက်မုဒ်တွင် ထည့်မတွက်သူများ</string>
+    <string name="hestia_alarm_uncounted_missing">ဤသူ၏ဖုန်းက အိမ်တွင် ရှိ/မရှိ အသိမပေးတော့ပါ။ ဖုန်းက ပြန်အသိပေးသည်အထိ သို့မဟုတ် စီမံသူက ဤသူကို ချန်လှပ်သည်အထိ အလိုအလျောက်မုဒ်က အချက်ပေးစနစ်ကို အသက်သွင်းမည်မဟုတ်ပါ။</string>
+    <string name="hestia_alarm_uncounted_held">အချက်ပေးစနစ် အသက်ဝင်နေစဉ် ဤသူ၏ဖုန်းက အသိပေးခြင်း ရပ်သွားသည်။ ထည့်တွက်ထားသူတစ်ဦး အိမ်ပြန်ရောက်သည်အထိ သို့မဟုတ် မုဒ်ပြောင်းသည်အထိ အလိုအလျောက်မုဒ်က ဤသူမပါဘဲ အချက်ပေးစနစ်ကို အသက်သွင်းနိုင်သေးသည်။</string>
+    <string name="hestia_alarm_uncounted_left_out">စီမံသူက ချန်လှပ်ထားသည်။ ဤသူ အိမ်တွင်ရှိနေသော်လည်း အလိုအလျောက်မုဒ်က အချက်ပေးစနစ်ကို အသက်သွင်းနိုင်သည်။</string>
+    <string name="hestia_alarm_uncounted_never">ဤသူတွင် ထည့်တွက်သည့်ဖုန်း တစ်ခါမျှ မရှိခဲ့ပါ။ အိမ်တွင်ရှိနေသော်လည်း အလိုအလျောက်မုဒ်က အချက်ပေးစနစ်ကို အသက်သွင်းနိုင်သည်။</string>
+    <string name="hestia_alarm_uncounted_other">ဤသူ အိမ်တွင် ရှိ/မရှိကို အလိုအလျောက်မုဒ်က မစစ်ဆေးပါ။</string>
+    <string name="hestia_alarm_uncounted_start_afresh">အစမှ ပြန်စရန် “ပိတ်ထား” သို့ပြောင်းပြီး “အလိုအလျောက်” သို့ ပြန်ပြောင်းပါ။ ထို့နောက် ဤသူများကို ပြန်ထည့်တွက်သည်အထိ သို့မဟုတ် ချန်လှပ်သည်အထိ အလိုအလျောက်မုဒ်က စောင့်မည်။</string>
+    <string name="hestia_alarm_leave_out">ချန်လှပ်ရန်</string>
+    <string name="hestia_alarm_leave_out_undo">ဆက်မချန်လှပ်ရန်</string>
+    <string name="hestia_alarm_leave_out_title">%1$s ကို ချန်လှပ်မလား။</string>
+    <string name="hestia_alarm_leave_out_undo_title">%1$s ကို ချန်လှပ်ထားခြင်း ရပ်မလား။</string>
+    <string name="hestia_alarm_leave_out_message">ဤသူ အိမ်တွင် ရှိ/မရှိ မစစ်ဆေးဘဲ အလိုအလျောက်မုဒ်က အချက်ပေးစနစ်ကို အသက်သွင်းမည်ဖြစ်ပြီး ချက်ချင်းလည်း ဖြစ်နိုင်သည်။ ထိုအချိန်တွင် အိမ်၌ရှိနေပါက အချက်ပေးသံ မြည်စေနိုင်သည်။</string>
+    <string name="hestia_alarm_leave_out_undo_message">အချက်ပေးစနစ် အသက်ဝင်နေပါက ၎င်း ပိတ်သွားနိုင်ပြီး ဤသူ၏ဖုန်းကို ထည့်မတွက်မချင်း အလိုအလျောက်မုဒ်က ပြန်အသက်မသွင်းဘဲ နေနိုင်သည်။</string>
+    <string name="hestia_alarm_leave_out_failed">ပြောင်းလဲမှုကို မသိမ်းနိုင်ပါ။ ထပ်စမ်းကြည့်ပါ။</string>
 </resources>

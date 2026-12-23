@@ -55,4 +55,23 @@
         <item quantity="one">För många förfrågningar. Försök igen om %d sekund.</item>
         <item quantity="other">För många förfrågningar. Försök igen om %d sekunder.</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">Automatiskt läge kan inte slå på larmet: det finns ingen aktiv närvaroenhet.</string>
+    <string name="hestia_alarm_idle_silent_devices">Automatiskt läge kan inte slå på larmet: närvaroenheterna har varit tysta för länge.</string>
+    <string name="hestia_alarm_idle_location_unknown">Automatiskt läge kan inte slå på larmet: det är inte känt om alla är borta.</string>
+    <string name="hestia_alarm_idle_member_not_counted">Automatiskt läge kan inte slå på larmet: någon som tidigare räknades med gör det inte längre.</string>
+    <string name="hestia_alarm_idle_other">Automatiskt läge kan inte slå på larmet just nu.</string>
+    <string name="hestia_alarm_uncounted_heading">Räknas inte med i automatiskt läge</string>
+    <string name="hestia_alarm_uncounted_missing">Personens telefon meddelar inte längre om personen är hemma. Automatiskt läge slår inte på larmet förrän telefonen gör det igen eller en administratör utelämnar personen.</string>
+    <string name="hestia_alarm_uncounted_held">Personens telefon slutade rapportera medan larmet var på. Automatiskt läge kan fortfarande slå på larmet utan personen tills någon som räknas med kommer hem eller läget ändras.</string>
+    <string name="hestia_alarm_uncounted_left_out">Utelämnad av en administratör. Automatiskt läge kan slå på larmet även när personen är hemma.</string>
+    <string name="hestia_alarm_uncounted_never">Personen har aldrig haft en telefon som räknas med. Automatiskt läge kan slå på larmet även när personen är hemma.</string>
+    <string name="hestia_alarm_uncounted_other">Automatiskt läge kontrollerar inte om personen är hemma.</string>
+    <string name="hestia_alarm_uncounted_start_afresh">Växla till ”Avlarmat” och tillbaka till ”Automatiskt” för att börja om. Automatiskt läge väntar sedan tills dessa personer räknas med igen eller utelämnas.</string>
+    <string name="hestia_alarm_leave_out">Utelämna</string>
+    <string name="hestia_alarm_leave_out_undo">Utelämna inte längre</string>
+    <string name="hestia_alarm_leave_out_title">Vill du utelämna %1$s?</string>
+    <string name="hestia_alarm_leave_out_undo_title">Vill du sluta utelämna %1$s?</string>
+    <string name="hestia_alarm_leave_out_message">Automatiskt läge slår på larmet utan att kontrollera om personen är hemma, kanske direkt. Om personen är hemma då kan larmet utlösas.</string>
+    <string name="hestia_alarm_leave_out_undo_message">Om larmet är på kan detta stänga av det, och automatiskt läge kanske inte slår på det igen förrän personens telefon räknas med.</string>
+    <string name="hestia_alarm_leave_out_failed">Det gick inte att spara ändringen. Försök igen.</string>
 </resources>

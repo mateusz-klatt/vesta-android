@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">Vaš server to još ne podržava.</string>
     <string name="hestia_alarm_devices_forbidden">Nemate pristup uređajima za prisustvo.</string>
     <string name="hestia_alarm_devices_rate_limited">Previše zahtjeva. Pokušajte ponovo kasnije.</string>
+    <string name="hestia_alarm_devices_pairing_end">Uparivanje važi do %1$s</string>
+    <string name="hestia_alarm_devices_pair_again">Rasparite i ponovo uparite</string>
 </resources>

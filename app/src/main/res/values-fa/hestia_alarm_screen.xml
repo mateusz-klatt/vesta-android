@@ -55,4 +55,23 @@
         <item quantity="one">تعداد درخواست‌ها بیش از حد است. %d ثانیه دیگر دوباره تلاش کنید.</item>
         <item quantity="other">تعداد درخواست‌ها بیش از حد است. %d ثانیه دیگر دوباره تلاش کنید.</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">حالت خودکار نمی‌تواند هشدار را مسلح کند: هیچ دستگاه حضور فعالی وجود ندارد.</string>
+    <string name="hestia_alarm_idle_silent_devices">حالت خودکار نمی‌تواند هشدار را مسلح کند: دستگاه‌های حضور مدت زیادی است گزارشی نداده‌اند.</string>
+    <string name="hestia_alarm_idle_location_unknown">حالت خودکار نمی‌تواند هشدار را مسلح کند: معلوم نیست که همه بیرون هستند یا نه.</string>
+    <string name="hestia_alarm_idle_member_not_counted">حالت خودکار نمی‌تواند هشدار را مسلح کند: کسی که پیش‌تر به حساب می‌آمد دیگر به حساب نمی‌آید.</string>
+    <string name="hestia_alarm_idle_other">حالت خودکار اکنون نمی‌تواند هشدار را مسلح کند.</string>
+    <string name="hestia_alarm_uncounted_heading">در حالت خودکار به حساب نمی‌آیند</string>
+    <string name="hestia_alarm_uncounted_missing">تلفن این شخص دیگر گزارش نمی‌دهد که او در خانه است یا نه. حالت خودکار هشدار را مسلح نمی‌کند تا وقتی که تلفن دوباره گزارش دهد یا یک مدیر این شخص را کنار بگذارد.</string>
+    <string name="hestia_alarm_uncounted_held">تلفن این شخص هنگامی که هشدار مسلح بود از گزارش دادن بازماند. حالت خودکار همچنان می‌تواند بدون او هشدار را مسلح کند تا کسی که به حساب می‌آید به خانه برگردد یا حالت تغییر کند.</string>
+    <string name="hestia_alarm_uncounted_left_out">یک مدیر این شخص را کنار گذاشته است. حالت خودکار می‌تواند حتی وقتی او در خانه است هشدار را مسلح کند.</string>
+    <string name="hestia_alarm_uncounted_never">این شخص هرگز تلفنی نداشته که به حساب بیاید. حالت خودکار می‌تواند حتی وقتی او در خانه است هشدار را مسلح کند.</string>
+    <string name="hestia_alarm_uncounted_other">حالت خودکار بررسی نمی‌کند که این شخص در خانه است یا نه.</string>
+    <string name="hestia_alarm_uncounted_start_afresh">برای شروع دوباره، «غیرمسلح» را انتخاب کنید و سپس به «خودکار» برگردید. پس از آن حالت خودکار منتظر می‌ماند تا این افراد دوباره به حساب بیایند یا کنار گذاشته شوند.</string>
+    <string name="hestia_alarm_leave_out">کنار گذاشتن</string>
+    <string name="hestia_alarm_leave_out_undo">دیگر کنار گذاشته نشود</string>
+    <string name="hestia_alarm_leave_out_title">%1$s کنار گذاشته شود؟</string>
+    <string name="hestia_alarm_leave_out_undo_title">%1$s دیگر کنار گذاشته نشود؟</string>
+    <string name="hestia_alarm_leave_out_message">حالت خودکار بدون بررسی اینکه این شخص در خانه است یا نه هشدار را مسلح می‌کند، شاید همین حالا. اگر آن زمان در خانه باشد، ممکن است هشدار را به صدا درآورد.</string>
+    <string name="hestia_alarm_leave_out_undo_message">اگر هشدار مسلح باشد، این کار ممکن است آن را غیرمسلح کند و شاید حالت خودکار تا وقتی تلفن این شخص به حساب نیاید دوباره آن را مسلح نکند.</string>
+    <string name="hestia_alarm_leave_out_failed">تغییر ذخیره نشد. دوباره امتحان کنید.</string>
 </resources>

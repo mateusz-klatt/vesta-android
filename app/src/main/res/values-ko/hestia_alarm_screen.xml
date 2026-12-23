@@ -54,4 +54,23 @@
     <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
         <item quantity="other">요청이 너무 많습니다. %d초 후에 다시 시도하세요.</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">자동 모드에서 경보를 경계로 설정할 수 없습니다: 활성 상태인 재실 알림 기기가 없습니다.</string>
+    <string name="hestia_alarm_idle_silent_devices">자동 모드에서 경보를 경계로 설정할 수 없습니다: 재실 알림 기기가 너무 오랫동안 응답하지 않았습니다.</string>
+    <string name="hestia_alarm_idle_location_unknown">자동 모드에서 경보를 경계로 설정할 수 없습니다: 모두 외출했는지 알 수 없습니다.</string>
+    <string name="hestia_alarm_idle_member_not_counted">자동 모드에서 경보를 경계로 설정할 수 없습니다: 이전에 집계되던 사람이 더 이상 집계되지 않습니다.</string>
+    <string name="hestia_alarm_idle_other">지금은 자동 모드에서 경보를 경계로 설정할 수 없습니다.</string>
+    <string name="hestia_alarm_uncounted_heading">자동 모드에서 집계되지 않음</string>
+    <string name="hestia_alarm_uncounted_missing">이 사람의 휴대전화가 더 이상 재실 여부를 알리지 않습니다. 휴대전화가 다시 알리거나 관리자가 이 사람을 제외할 때까지 자동 모드는 경보를 경계로 설정하지 않습니다.</string>
+    <string name="hestia_alarm_uncounted_held">경보가 경계 중일 때 이 사람의 휴대전화가 알림을 멈췄습니다. 집계되는 사람이 귀가하거나 모드를 변경할 때까지 자동 모드는 이 사람 없이도 경보를 경계로 설정할 수 있습니다.</string>
+    <string name="hestia_alarm_uncounted_left_out">관리자가 제외했습니다. 이 사람이 집에 있어도 자동 모드가 경보를 경계로 설정할 수 있습니다.</string>
+    <string name="hestia_alarm_uncounted_never">이 사람에게는 집계되는 휴대전화가 한 번도 없었습니다. 집에 있어도 자동 모드가 경보를 경계로 설정할 수 있습니다.</string>
+    <string name="hestia_alarm_uncounted_other">자동 모드는 이 사람이 집에 있는지 확인하지 않습니다.</string>
+    <string name="hestia_alarm_uncounted_start_afresh">새로 시작하려면 ‘해제’로 바꿨다가 ‘자동’으로 돌아오세요. 그러면 자동 모드는 이 사람들이 다시 집계되거나 제외될 때까지 기다립니다.</string>
+    <string name="hestia_alarm_leave_out">제외</string>
+    <string name="hestia_alarm_leave_out_undo">제외 취소</string>
+    <string name="hestia_alarm_leave_out_title">%1$s 님을 제외할까요?</string>
+    <string name="hestia_alarm_leave_out_undo_title">%1$s 님을 더 이상 제외하지 않을까요?</string>
+    <string name="hestia_alarm_leave_out_message">자동 모드는 이 사람이 집에 있는지 확인하지 않고 경보를 경계로 설정하며, 바로 설정될 수도 있습니다. 그때 집에 있으면 경보를 울리게 할 수 있습니다.</string>
+    <string name="hestia_alarm_leave_out_undo_message">경보가 경계 중이면 해제될 수 있으며, 이 사람의 휴대전화가 집계될 때까지 자동 모드가 경보를 다시 경계로 설정하지 않을 수 있습니다.</string>
+    <string name="hestia_alarm_leave_out_failed">변경 사항을 저장하지 못했습니다. 다시 시도하세요.</string>
 </resources>

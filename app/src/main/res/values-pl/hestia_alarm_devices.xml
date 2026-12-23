@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">Twój serwer jeszcze tego nie obsługuje.</string>
     <string name="hestia_alarm_devices_forbidden">Nie masz dostępu do urządzeń zgłaszających obecność.</string>
     <string name="hestia_alarm_devices_rate_limited">Zbyt wiele prób. Spróbuj ponownie później.</string>
+    <string name="hestia_alarm_devices_pairing_end">Parowanie ważne do %1$s</string>
+    <string name="hestia_alarm_devices_pair_again">Rozparuj i sparuj ponownie</string>
 </resources>

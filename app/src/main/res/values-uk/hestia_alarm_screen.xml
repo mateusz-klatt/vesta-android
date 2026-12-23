@@ -57,4 +57,23 @@
         <item quantity="many">Забагато запитів. Спробуйте ще раз за %d секунд.</item>
         <item quantity="other">Забагато запитів. Спробуйте ще раз за %d секунди.</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">Автоматичний режим не може поставити сигналізацію на охорону: немає активного пристрою присутності.</string>
+    <string name="hestia_alarm_idle_silent_devices">Автоматичний режим не може поставити сигналізацію на охорону: пристрої присутності занадто довго мовчать.</string>
+    <string name="hestia_alarm_idle_location_unknown">Автоматичний режим не може поставити сигналізацію на охорону: невідомо, чи всі відсутні.</string>
+    <string name="hestia_alarm_idle_member_not_counted">Автоматичний режим не може поставити сигналізацію на охорону: хтось, хто раніше враховувався, більше не враховується.</string>
+    <string name="hestia_alarm_idle_other">Зараз автоматичний режим не може поставити сигналізацію на охорону.</string>
+    <string name="hestia_alarm_uncounted_heading">Не враховуються в автоматичному режимі</string>
+    <string name="hestia_alarm_uncounted_missing">Телефон цієї людини більше не повідомляє, чи вона вдома. Автоматичний режим не поставить сигналізацію на охорону, доки телефон знову не почне повідомляти або доки керівник не виключить цю людину.</string>
+    <string name="hestia_alarm_uncounted_held">Телефон цієї людини перестав повідомляти, коли сигналізація була на охороні. Автоматичний режим може ставити її на охорону без цієї людини, доки хтось із тих, кого враховано, не повернеться додому або доки не змінять режим.</string>
+    <string name="hestia_alarm_uncounted_left_out">Цю людину виключив керівник. Автоматичний режим може поставити сигналізацію на охорону, навіть коли вона вдома.</string>
+    <string name="hestia_alarm_uncounted_never">Ця людина ніколи не мала телефона, який враховується. Автоматичний режим може поставити сигналізацію на охорону, навіть коли вона вдома.</string>
+    <string name="hestia_alarm_uncounted_other">Автоматичний режим не перевіряє, чи ця людина вдома.</string>
+    <string name="hestia_alarm_uncounted_start_afresh">Щоб почати заново, перемкніть на «Знято з охорони» і назад на «Автоматично». Після цього автоматичний режим чекатиме, доки цих людей знову не враховуватимуть або не виключать.</string>
+    <string name="hestia_alarm_leave_out">Виключити</string>
+    <string name="hestia_alarm_leave_out_undo">Більше не виключати</string>
+    <string name="hestia_alarm_leave_out_title">Виключити користувача %1$s?</string>
+    <string name="hestia_alarm_leave_out_undo_title">Більше не виключати користувача %1$s?</string>
+    <string name="hestia_alarm_leave_out_message">Автоматичний режим ставитиме сигналізацію на охорону, не перевіряючи, чи ця людина вдома, можливо, одразу. Якщо вона тоді буде вдома, сигналізація може спрацювати.</string>
+    <string name="hestia_alarm_leave_out_undo_message">Якщо сигналізація на охороні, це може зняти її з охорони, і автоматичний режим може не поставити її знову, доки телефон цієї людини не враховуватиметься.</string>
+    <string name="hestia_alarm_leave_out_failed">Не вдалося зберегти зміну. Спробуйте ще раз.</string>
 </resources>

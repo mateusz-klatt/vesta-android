@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">Jūsų serveris to dar nepalaiko.</string>
     <string name="hestia_alarm_devices_forbidden">Neturite prieigos prie buvimo įrenginių.</string>
     <string name="hestia_alarm_devices_rate_limited">Per daug užklausų. Bandykite vėliau.</string>
+    <string name="hestia_alarm_devices_pairing_end">Susiejimas galioja iki %1$s</string>
+    <string name="hestia_alarm_devices_pair_again">Atsiekite ir susiekite iš naujo</string>
 </resources>

@@ -56,4 +56,23 @@
         <item quantity="many">Troppe richieste. Riprova tra %d secondi.</item>
         <item quantity="other">Troppe richieste. Riprova tra %d secondi.</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">La modalità automatica non può inserire l’allarme: non c’è alcun dispositivo di presenza attivo.</string>
+    <string name="hestia_alarm_idle_silent_devices">La modalità automatica non può inserire l’allarme: i dispositivi di presenza sono silenziosi da troppo tempo.</string>
+    <string name="hestia_alarm_idle_location_unknown">La modalità automatica non può inserire l’allarme: non si sa se sono tutti fuori casa.</string>
+    <string name="hestia_alarm_idle_member_not_counted">La modalità automatica non può inserire l’allarme: una persona che prima veniva considerata non lo è più.</string>
+    <string name="hestia_alarm_idle_other">Al momento la modalità automatica non può inserire l’allarme.</string>
+    <string name="hestia_alarm_uncounted_heading">Non considerati in modalità automatica</string>
+    <string name="hestia_alarm_uncounted_missing">Il telefono di questa persona non comunica più se è in casa. La modalità automatica non inserirà l’allarme finché non riprenderà a farlo o finché un gestore non escluderà la persona.</string>
+    <string name="hestia_alarm_uncounted_held">Il telefono di questa persona ha smesso di comunicare mentre l’allarme era inserito. La modalità automatica può ancora inserire l’allarme senza tenerne conto finché una persona considerata non torna a casa o la modalità non viene cambiata.</string>
+    <string name="hestia_alarm_uncounted_left_out">Persona esclusa da un gestore. La modalità automatica può inserire l’allarme anche quando è in casa.</string>
+    <string name="hestia_alarm_uncounted_never">Questa persona non ha mai avuto un telefono considerato. La modalità automatica può inserire l’allarme anche quando è in casa.</string>
+    <string name="hestia_alarm_uncounted_other">La modalità automatica non controlla se questa persona è in casa.</string>
+    <string name="hestia_alarm_uncounted_start_afresh">Per ricominciare, passa a “Disinserito” e poi di nuovo a “Automatico”. La modalità automatica attende quindi che queste persone siano di nuovo considerate o escluse.</string>
+    <string name="hestia_alarm_leave_out">Escludi</string>
+    <string name="hestia_alarm_leave_out_undo">Non escludere più</string>
+    <string name="hestia_alarm_leave_out_title">Escludere %1$s?</string>
+    <string name="hestia_alarm_leave_out_undo_title">Non escludere più %1$s?</string>
+    <string name="hestia_alarm_leave_out_message">La modalità automatica inserirà l’allarme senza controllare se questa persona è in casa, forse subito. Se in quel momento è in casa, può farlo scattare.</string>
+    <string name="hestia_alarm_leave_out_undo_message">Se l’allarme è inserito, questo può disinserirlo e la modalità automatica potrebbe non reinserirlo finché il telefono di questa persona non viene considerato.</string>
+    <string name="hestia_alarm_leave_out_failed">Impossibile salvare la modifica. Riprova.</string>
 </resources>

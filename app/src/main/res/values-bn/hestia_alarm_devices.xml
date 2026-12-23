@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">আপনার সার্ভারে এটি এখনো সমর্থিত নয়।</string>
     <string name="hestia_alarm_devices_forbidden">উপস্থিতি জানানো ডিভাইসে আপনার প্রবেশাধিকার নেই।</string>
     <string name="hestia_alarm_devices_rate_limited">অনেক বেশি অনুরোধ। পরে আবার চেষ্টা করুন।</string>
+    <string name="hestia_alarm_devices_pairing_end">পেয়ারিং %1$s পর্যন্ত বৈধ</string>
+    <string name="hestia_alarm_devices_pair_again">আনপেয়ার করে আবার পেয়ার করুন</string>
 </resources>
