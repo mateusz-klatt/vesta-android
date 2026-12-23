@@ -112,7 +112,7 @@ internal fun HestiaDevicePairingSection(
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
-        if (requiresUpdate || denied || (canPair && !ui.needsSignIn && (!paired || ui.canPairAgain))) {
+        if (requiresUpdate || denied || (!ui.needsSignIn && ((canPair && !paired) || (paired && ui.canPairAgain)))) {
             HestiaTextButton(
                 onClick = onPair,
                 modifier = Modifier.padding(horizontal = 16.dp),

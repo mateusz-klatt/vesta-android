@@ -99,7 +99,10 @@ internal data class AlarmEnrollment(
      * refusal sets it, and a refusal clears it.
      */
     val enrollAsked: Boolean = false,
-)
+) {
+    /** A manager removed this phone from the alarm. That also holds for a token that replaced the refused one. */
+    val removed: Boolean get() = refusedToken != null && !enrollAsked
+}
 
 /**
  * Asked twice before a replacement: once, without side effects, before it starts, and again, to commit, right before
@@ -506,6 +509,9 @@ internal class AlarmPresenceCoordinator(
 
     /** An enrolled device keeps `presence_opt_in` while this is on, even without location access. */
     val reportingIntent: Boolean get() = currentEnrollment().reporting
+
+    /** Hestia takes no more reports from this phone, and the person has not asked to bring it back since. */
+    val removed: Boolean get() = currentEnrollment().removed
 
     /**
      * Whether a fresh token may enroll this device. One that can't report yet makes its person unknown, and then
@@ -1220,12 +1226,8 @@ internal class AlarmPresenceCoordinator(
     private fun beginEnrollment(bearer: AlarmReporterCredential, commit: Boolean): Boolean {
         val key = tokenKey(bearer)
         val enrollment = readEnrollment() ?: return false
-        if (!canEnroll() || enrollment.enrollUnsettled || enrollment.unpairing) return false
-        if (!enrollment.enrollAsked &&
-            (key == enrollment.replacedToken || key == enrollment.refusedToken || bearer == refusedCredential)
-        ) {
-            return false
-        }
+        if (!canEnroll() || enrollment.enrollUnsettled || enrollment.unpairing || enrollment.removed) return false
+        if (!enrollment.enrollAsked && (key == enrollment.replacedToken || bearer == refusedCredential)) return false
         if (!commit) return true
         // Written before anything is sent, so a lost reply or a crash leaves the attempt unsettled.
         return updateEnrollment(pairing = true) { it.copy(replacedToken = key, enrollUnsettled = true, enrollAsked = false) }
@@ -1338,7 +1340,12 @@ internal class AlarmPresenceCoordinator(
     private fun noteToken(token: AlarmReporterCredential) {
         val key = tokenKey(token)
         val unrecognized = clearGate.unrecognizedToken
-        if (unrecognized != null && unrecognized != key) clearGate.unrecognizedToken = null
+        if (unrecognized != null && unrecognized != key) {
+            clearGate.unrecognizedToken = null
+            // Hestia had already replaced the earlier token when its last report arrived, so this one sends that place.
+            updateEnrollment { if (it.lastPlace == null) it else it.copy(undelivered = true) }
+            redelivered = false
+        }
         if (token == refusedCredential) return
         val refused = currentEnrollment().refusedToken
         refusedCredential = token.takeIf { refused == key }
