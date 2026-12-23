@@ -55,4 +55,23 @@
         <item quantity="one">Zu viele Anfragen. Versuche es in %d Sekunde erneut.</item>
         <item quantity="other">Zu viele Anfragen. Versuche es in %d Sekunden erneut.</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">Im automatischen Modus kann die Alarmanlage nicht scharf geschaltet werden: Es gibt kein aktives Anwesenheitsgerät.</string>
+    <string name="hestia_alarm_idle_silent_devices">Im automatischen Modus kann die Alarmanlage nicht scharf geschaltet werden: Die Anwesenheitsgeräte haben sich zu lange nicht gemeldet.</string>
+    <string name="hestia_alarm_idle_location_unknown">Im automatischen Modus kann die Alarmanlage nicht scharf geschaltet werden: Es ist nicht bekannt, ob alle unterwegs sind.</string>
+    <string name="hestia_alarm_idle_member_not_counted">Im automatischen Modus kann die Alarmanlage nicht scharf geschaltet werden: Eine Person, die bisher mitgezählt wurde, wird nicht mehr mitgezählt.</string>
+    <string name="hestia_alarm_idle_other">Im automatischen Modus kann die Alarmanlage derzeit nicht scharf geschaltet werden.</string>
+    <string name="hestia_alarm_uncounted_heading">Im automatischen Modus nicht mitgezählt</string>
+    <string name="hestia_alarm_uncounted_missing">Das Telefon dieser Person meldet nicht mehr, ob sie zu Hause ist. Der automatische Modus schaltet die Alarmanlage erst wieder scharf, wenn es das tut oder ein Verwalter die Person auslässt.</string>
+    <string name="hestia_alarm_uncounted_held">Das Telefon dieser Person hat aufgehört zu melden, während die Alarmanlage scharf war. Der automatische Modus kann sie auch ohne diese Person scharf schalten, bis eine mitgezählte Person nach Hause kommt oder der Modus geändert wird.</string>
+    <string name="hestia_alarm_uncounted_left_out">Von einem Verwalter ausgelassen. Der automatische Modus kann die Alarmanlage auch dann scharf schalten, wenn die Person zu Hause ist.</string>
+    <string name="hestia_alarm_uncounted_never">Diese Person hatte noch nie ein Telefon, das mitgezählt wird. Der automatische Modus kann die Alarmanlage auch dann scharf schalten, wenn sie zu Hause ist.</string>
+    <string name="hestia_alarm_uncounted_other">Der automatische Modus prüft nicht, ob diese Person zu Hause ist.</string>
+    <string name="hestia_alarm_uncounted_start_afresh">Wechsle für einen Neuanfang zu „Unscharf“ und zurück zu „Automatisch“. Der automatische Modus wartet dann, bis diese Personen wieder mitgezählt oder ausgelassen werden.</string>
+    <string name="hestia_alarm_leave_out">Auslassen</string>
+    <string name="hestia_alarm_leave_out_undo">Nicht mehr auslassen</string>
+    <string name="hestia_alarm_leave_out_title">%1$s auslassen?</string>
+    <string name="hestia_alarm_leave_out_undo_title">%1$s nicht mehr auslassen?</string>
+    <string name="hestia_alarm_leave_out_message">Der automatische Modus schaltet die Alarmanlage dann scharf, ohne zu prüfen, ob diese Person zu Hause ist, möglicherweise sofort. Ist sie dann zu Hause, kann sie den Alarm auslösen.</string>
+    <string name="hestia_alarm_leave_out_undo_message">Ist die Alarmanlage scharf, kann sie dadurch unscharf geschaltet werden, und der automatische Modus schaltet sie eventuell erst wieder scharf, wenn das Telefon dieser Person mitgezählt wird.</string>
+    <string name="hestia_alarm_leave_out_failed">Die Änderung konnte nicht gespeichert werden. Versuche es erneut.</string>
 </resources>

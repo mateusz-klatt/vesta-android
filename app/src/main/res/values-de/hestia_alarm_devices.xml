@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">Dein Server unterstützt das noch nicht.</string>
     <string name="hestia_alarm_devices_forbidden">Du hast keinen Zugriff auf die Anwesenheitsgeräte.</string>
     <string name="hestia_alarm_devices_rate_limited">Zu viele Anfragen. Versuche es später erneut.</string>
+    <string name="hestia_alarm_devices_pairing_end">Kopplung gültig bis %1$s</string>
+    <string name="hestia_alarm_devices_pair_again">Entkoppeln und erneut koppeln</string>
 </resources>

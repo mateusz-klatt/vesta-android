@@ -55,4 +55,23 @@
         <item quantity="one">For mange forespørsler. Prøv igjen om %d sekund.</item>
         <item quantity="other">For mange forespørsler. Prøv igjen om %d sekunder.</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">Automatisk modus kan ikke aktivere alarmen: Det finnes ingen aktiv tilstedeværelsesenhet.</string>
+    <string name="hestia_alarm_idle_silent_devices">Automatisk modus kan ikke aktivere alarmen: Tilstedeværelsesenhetene har vært stille for lenge.</string>
+    <string name="hestia_alarm_idle_location_unknown">Automatisk modus kan ikke aktivere alarmen: Det er ukjent om alle er borte.</string>
+    <string name="hestia_alarm_idle_member_not_counted">Automatisk modus kan ikke aktivere alarmen: En person som tidligere ble regnet med, blir ikke det lenger.</string>
+    <string name="hestia_alarm_idle_other">Automatisk modus kan ikke aktivere alarmen akkurat nå.</string>
+    <string name="hestia_alarm_uncounted_heading">Regnes ikke med i automatisk modus</string>
+    <string name="hestia_alarm_uncounted_missing">Telefonen til denne personen melder ikke lenger om vedkommende er hjemme. Automatisk modus aktiverer ikke alarmen før telefonen gjør det igjen, eller en administrator utelater personen.</string>
+    <string name="hestia_alarm_uncounted_held">Telefonen til denne personen sluttet å melde mens alarmen var aktivert. Automatisk modus kan fortsatt aktivere alarmen uten personen til en person som regnes med, kommer hjem, eller modusen endres.</string>
+    <string name="hestia_alarm_uncounted_left_out">Utelatt av en administrator. Automatisk modus kan aktivere alarmen selv om personen er hjemme.</string>
+    <string name="hestia_alarm_uncounted_never">Denne personen har aldri hatt en telefon som regnes med. Automatisk modus kan aktivere alarmen selv om personen er hjemme.</string>
+    <string name="hestia_alarm_uncounted_other">Automatisk modus sjekker ikke om denne personen er hjemme.</string>
+    <string name="hestia_alarm_uncounted_start_afresh">Bytt til «Deaktivert» og tilbake til «Automatisk» for å begynne på nytt. Automatisk modus venter da til disse personene regnes med igjen eller utelates.</string>
+    <string name="hestia_alarm_leave_out">Utelat</string>
+    <string name="hestia_alarm_leave_out_undo">Ikke utelat lenger</string>
+    <string name="hestia_alarm_leave_out_title">Utelate %1$s?</string>
+    <string name="hestia_alarm_leave_out_undo_title">Slutte å utelate %1$s?</string>
+    <string name="hestia_alarm_leave_out_message">Automatisk modus aktiverer alarmen uten å sjekke om personen er hjemme, kanskje med en gang. Er personen hjemme da, kan vedkommende utløse alarmen.</string>
+    <string name="hestia_alarm_leave_out_undo_message">Hvis alarmen er aktivert, kan dette deaktivere den, og automatisk modus aktiverer den kanskje ikke igjen før telefonen til personen regnes med.</string>
+    <string name="hestia_alarm_leave_out_failed">Endringen kunne ikke lagres. Prøv igjen.</string>
 </resources>

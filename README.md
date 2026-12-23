@@ -13,7 +13,7 @@ Install Android SDK Platform 37.2 and use a JDK supported by Android Gradle Plug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-With an Android 17 emulator or device connected, run `./gradlew :app:connectedDebugAndroidTest` to check the bundled OCR, Android Keystore storage, and installation session recovery on a fresh startup.
+With an Android 17 emulator or device connected, run `./gradlew :app:connectedDebugAndroidTest` to check the bundled OCR, Android Keystore storage, and installation session recovery on a fresh startup. CI runs the same tests on an emulator in its `Device tests` job.
 
 Debug builds also trust user-installed CAs, so they can reach a local Hestia devstack over HTTPS such as `https://localhost:8443`; release builds trust only system CAs. On the emulator, run `adb reverse tcp:8443 tcp:8443`, push the dev CA certificate with `adb push dev-ca.crt /sdcard/Download/`, and install it from Settings > Security & privacy > More security settings > Encryption & credentials > Install a certificate > CA certificate. The dev server certificate must name the host the app connects to, such as `localhost` or `hestia.example.test`.
 
@@ -27,21 +27,25 @@ The `fleet-apk` CI job signs `vesta-debug` and publishes `vesta-fleet` after a s
 
 ## Hestia connection contract
 
-[`contracts/hestia-connection.openapi.json`](contracts/hestia-connection.openapi.json) pins the OpenAPI schemas for login, QR sign-in, session identity, discovery, events, device control, and logout. The app uses the unversioned HTTP contract for these operations. The Rooms screen reads the discovery snapshot and refreshes it when the event stream connects or reports a change. It can switch supported lights and plugs when the session permits it. Away-alarm paths from Hestia 0.103.0 and the account balances from 0.110.0 are pinned as additions only; the earlier operations stay on the commit that first pinned them. The pin records every source commit and the SHA-256 of each OpenAPI file. Run the following from the Android checkout with Hestia checked out alongside it.
+[`contracts/hestia-connection.openapi.json`](contracts/hestia-connection.openapi.json) pins the OpenAPI schemas for login, QR sign-in, session identity, discovery, events, device control, and logout. The app uses the unversioned HTTP contract for these operations. The Rooms screen reads the discovery snapshot and refreshes it when the event stream connects or reports a change. It can switch supported lights and plugs when the session permits it. Away-alarm paths from Hestia 0.103.0, the account balances from 0.110.0 and leaving a member out of the alarm (since 0.104.0) are pinned as additions only; the earlier operations stay on the commit that first pinned them. So the pinned alarm status has no `uncounted_members` and doesn't name `member_not_counted` among the values of `auto_idle_reason`; the app reads both since 0.104.0. The pin records every source commit and the SHA-256 of each OpenAPI file. Run the following from the Android checkout with Hestia checked out alongside it.
 
 ```sh
 revision=6c5a13da78685e5f869ad1649b3db8dc19dbfee6
 alarm_revision=69a8fe2628ae92467e7c12b94fd50a179ffdc9bc
 money_revision=21efb07fc9f3c548e1af593cefeae8d183d22d6b
+members_revision=21efb07fc9f3c548e1af593cefeae8d183d22d6b
 schema=$(mktemp)
 alarm_schema=$(mktemp)
 money_schema=$(mktemp)
+members_schema=$(mktemp)
 git -C ../hestia show "${revision}:docs/api/openapi.json" > "$schema"
 git -C ../hestia show "${alarm_revision}:docs/api/openapi.json" > "$alarm_schema"
 git -C ../hestia show "${money_revision}:docs/api/openapi.json" > "$money_schema"
+git -C ../hestia show "${members_revision}:docs/api/openapi.json" > "$members_schema"
 python3 scripts/hestia_contract.py "$schema" --revision "$revision" \
   --alarm-source "$alarm_schema" --alarm-revision "$alarm_revision" \
-  --money-source "$money_schema" --money-revision "$money_revision" --check
+  --money-source "$money_schema" --money-revision "$money_revision" \
+  --members-source "$members_schema" --members-revision "$members_revision" --check
 ```
 
 Omit `--check` to regenerate the subset when adopting a reviewed Hestia revision. CI runs the same check against the exact upstream commits recorded in the subset. Compatibility with a newer server needs separate tests against the contract of each platform's last published client. Android 0.1.0 is an offline OCR pilot. Its released API baseline starts with the first published networked client.

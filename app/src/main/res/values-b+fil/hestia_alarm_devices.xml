@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">Hindi pa ito sinusuportahan ng server mo.</string>
     <string name="hestia_alarm_devices_forbidden">Wala kang access sa mga device ng presensya.</string>
     <string name="hestia_alarm_devices_rate_limited">Masyadong maraming request. Subukan ulit mamaya.</string>
+    <string name="hestia_alarm_devices_pairing_end">May bisa ang pag-pair hanggang %1$s</string>
+    <string name="hestia_alarm_devices_pair_again">I-unpair at i-pair ulit</string>
 </resources>

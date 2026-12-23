@@ -54,4 +54,23 @@
     <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
         <item quantity="other">Quá nhiều yêu cầu. Hãy thử lại sau %d giây.</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">Chế độ tự động không thể bật báo động: không có thiết bị báo có mặt nào đang hoạt động.</string>
+    <string name="hestia_alarm_idle_silent_devices">Chế độ tự động không thể bật báo động: các thiết bị báo có mặt đã im lặng quá lâu.</string>
+    <string name="hestia_alarm_idle_location_unknown">Chế độ tự động không thể bật báo động: không rõ mọi người đã đi vắng hết hay chưa.</string>
+    <string name="hestia_alarm_idle_member_not_counted">Chế độ tự động không thể bật báo động: một người trước đây được tính nay không còn được tính.</string>
+    <string name="hestia_alarm_idle_other">Hiện chế độ tự động không thể bật báo động.</string>
+    <string name="hestia_alarm_uncounted_heading">Không được tính trong chế độ tự động</string>
+    <string name="hestia_alarm_uncounted_missing">Điện thoại của người này không còn báo họ có ở nhà hay không. Chế độ tự động sẽ không bật báo động cho đến khi điện thoại báo lại hoặc người quản lý loại trừ người này.</string>
+    <string name="hestia_alarm_uncounted_held">Điện thoại của người này ngừng báo khi báo động đang bật. Chế độ tự động vẫn có thể bật báo động mà không cần người này cho đến khi một người được tính về nhà hoặc chế độ được thay đổi.</string>
+    <string name="hestia_alarm_uncounted_left_out">Đã được người quản lý loại trừ. Chế độ tự động có thể bật báo động ngay cả khi người này ở nhà.</string>
+    <string name="hestia_alarm_uncounted_never">Người này chưa từng có điện thoại nào được tính. Chế độ tự động có thể bật báo động ngay cả khi họ ở nhà.</string>
+    <string name="hestia_alarm_uncounted_other">Chế độ tự động không kiểm tra người này có ở nhà hay không.</string>
+    <string name="hestia_alarm_uncounted_start_afresh">Để bắt đầu lại, hãy chuyển sang “Đã tắt” rồi quay lại “Tự động”. Sau đó chế độ tự động sẽ chờ cho đến khi những người này được tính lại hoặc bị loại trừ.</string>
+    <string name="hestia_alarm_leave_out">Loại trừ</string>
+    <string name="hestia_alarm_leave_out_undo">Không loại trừ nữa</string>
+    <string name="hestia_alarm_leave_out_title">Loại trừ %1$s?</string>
+    <string name="hestia_alarm_leave_out_undo_title">Ngừng loại trừ %1$s?</string>
+    <string name="hestia_alarm_leave_out_message">Chế độ tự động sẽ bật báo động mà không kiểm tra người này có ở nhà hay không, có thể ngay lập tức. Nếu lúc đó họ ở nhà, họ có thể làm báo động kêu.</string>
+    <string name="hestia_alarm_leave_out_undo_message">Nếu báo động đang bật, việc này có thể tắt báo động, và chế độ tự động có thể không bật lại cho đến khi điện thoại của người này được tính.</string>
+    <string name="hestia_alarm_leave_out_failed">Không thể lưu thay đổi. Hãy thử lại.</string>
 </resources>

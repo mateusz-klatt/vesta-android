@@ -29,9 +29,12 @@ jobs:
             contracts/hestia-connection.openapi.json)
           money_revision=$(jq -er '."x-hestia-source".moneyCommit | select(test("^[0-9a-f]{40}$"))' \
             contracts/hestia-connection.openapi.json)
+          members_revision=$(jq -er '."x-hestia-source".membersCommit | select(test("^[0-9a-f]{40}$"))' \
+            contracts/hestia-connection.openapi.json)
           schema=$(mktemp)
           alarm_schema=$(mktemp)
           money_schema=$(mktemp)
+          members_schema=$(mktemp)
           curl --proto '=https' --fail --silent --show-error --retry 2 --max-time 20 \
             --output "$schema" \
             "https://raw.githubusercontent.com/mateusz-klatt/hestia/${revision}/docs/api/openapi.json"
@@ -41,9 +44,13 @@ jobs:
           curl --proto '=https' --fail --silent --show-error --retry 2 --max-time 20 \
             --output "$money_schema" \
             "https://raw.githubusercontent.com/mateusz-klatt/hestia/${money_revision}/docs/api/openapi.json"
+          curl --proto '=https' --fail --silent --show-error --retry 2 --max-time 20 \
+            --output "$members_schema" \
+            "https://raw.githubusercontent.com/mateusz-klatt/hestia/${members_revision}/docs/api/openapi.json"
           python3 scripts/hestia_contract.py "$schema" --revision "$revision" \
             --alarm-source "$alarm_schema" --alarm-revision "$alarm_revision" \
-            --money-source "$money_schema" --money-revision "$money_revision" --check
+            --money-source "$money_schema" --money-revision "$money_revision" \
+            --members-source "$members_schema" --members-revision "$members_revision" --check
 
       - name: Set up Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -66,6 +73,71 @@ jobs:
           name: vesta-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Upload the device tests
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vesta-device-tests
+          path: app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  # What only a phone can show: the bundled text recognition, the Android Keystore and accessibility events.
+  device-tests:
+    name: Device tests
+    needs: build-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      IMAGE: system-images;android-37.0;google_apis;x86_64
+    steps:
+      - name: Download the app
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: vesta-debug
+
+      - name: Download the device tests
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: vesta-device-tests
+
+      - name: Install the emulator
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: 'platform-tools emulator ${{ env.IMAGE }}'
+
+      - name: Start an emulator
+        run: |
+          sudo chmod 666 /dev/kvm
+          echo no | avdmanager create avd -n device-tests -k "$IMAGE" -d pixel_7
+          "$ANDROID_HOME/emulator/emulator" -avd device-tests -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
+          timeout 600 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+
+      - name: Run the device tests
+        run: |
+          adb install app-debug.apk
+          adb install -t app-debug-androidTest.apk
+          # One test is left out: on an emulator Compose doesn't send the event that it waits for (#54).
+          # `am instrument` ends with 0 even when a test fails; only the last line proves that all of them passed.
+          adb shell am instrument -w \
+            -e notClass ie.klatt.vesta.HestiaSecretTextFieldAccessibilityTest#textChangeEventsCarryOnlyTheMask \
+            ie.klatt.vesta.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
+          grep -E '^OK \([1-9][0-9]* tests?\)' result.txt
+
+      - name: Keep the logs of a failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: device-test-logs
+          path: |
+            result.txt
+            emulator.log
+          if-no-files-found: ignore
+          retention-days: 7
 
   fleet-apk:
     needs: build-test

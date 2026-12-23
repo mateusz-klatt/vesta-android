@@ -55,4 +55,23 @@
         <item quantity="one">Of margar beiðnir. Reyndu aftur eftir %d sekúndu.</item>
         <item quantity="other">Of margar beiðnir. Reyndu aftur eftir %d sekúndur.</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">Sjálfvirk stilling getur ekki virkjað viðvörunarkerfið: ekkert viðverutæki er virkt.</string>
+    <string name="hestia_alarm_idle_silent_devices">Sjálfvirk stilling getur ekki virkjað viðvörunarkerfið: viðverutækin hafa verið þögul of lengi.</string>
+    <string name="hestia_alarm_idle_location_unknown">Sjálfvirk stilling getur ekki virkjað viðvörunarkerfið: ekki er vitað hvort allir eru að heiman.</string>
+    <string name="hestia_alarm_idle_member_not_counted">Sjálfvirk stilling getur ekki virkjað viðvörunarkerfið: einhver sem var áður talinn með er það ekki lengur.</string>
+    <string name="hestia_alarm_idle_other">Sjálfvirk stilling getur ekki virkjað viðvörunarkerfið núna.</string>
+    <string name="hestia_alarm_uncounted_heading">Ekki talin með í sjálfvirkri stillingu</string>
+    <string name="hestia_alarm_uncounted_missing">Sími viðkomandi lætur ekki lengur vita hvort hann er heima. Sjálfvirk stilling virkjar viðvörunarkerfið ekki fyrr en síminn gerir það aftur eða stjórnandi undanskilur viðkomandi.</string>
+    <string name="hestia_alarm_uncounted_held">Sími viðkomandi hætti að láta vita á meðan viðvörunarkerfið var virkt. Sjálfvirk stilling getur áfram virkjað kerfið án viðkomandi þar til einhver sem er talinn með kemur heim eða stillingunni er breytt.</string>
+    <string name="hestia_alarm_uncounted_left_out">Stjórnandi hefur undanskilið viðkomandi. Sjálfvirk stilling getur virkjað viðvörunarkerfið þótt viðkomandi sé heima.</string>
+    <string name="hestia_alarm_uncounted_never">Viðkomandi hefur aldrei átt síma sem er talinn með. Sjálfvirk stilling getur virkjað viðvörunarkerfið þótt viðkomandi sé heima.</string>
+    <string name="hestia_alarm_uncounted_other">Sjálfvirk stilling athugar ekki hvort viðkomandi er heima.</string>
+    <string name="hestia_alarm_uncounted_start_afresh">Til að byrja upp á nýtt skaltu skipta yfir í „Óvirkt“ og aftur í „Sjálfvirkt“. Sjálfvirk stilling bíður þá þar til þetta fólk er aftur talið með eða undanskilið.</string>
+    <string name="hestia_alarm_leave_out">Undanskilja</string>
+    <string name="hestia_alarm_leave_out_undo">Hætta að undanskilja</string>
+    <string name="hestia_alarm_leave_out_title">Undanskilja %1$s?</string>
+    <string name="hestia_alarm_leave_out_undo_title">Hætta að undanskilja %1$s?</string>
+    <string name="hestia_alarm_leave_out_message">Sjálfvirk stilling virkjar viðvörunarkerfið án þess að athuga hvort viðkomandi er heima, hugsanlega strax. Ef viðkomandi er heima þá getur hann sett viðvörunina af stað.</string>
+    <string name="hestia_alarm_leave_out_undo_message">Ef viðvörunarkerfið er virkt getur þetta afvirkjað það og sjálfvirk stilling virkjar það hugsanlega ekki aftur fyrr en sími viðkomandi er talinn með.</string>
+    <string name="hestia_alarm_leave_out_failed">Ekki tókst að vista breytinguna. Reyndu aftur.</string>
 </resources>

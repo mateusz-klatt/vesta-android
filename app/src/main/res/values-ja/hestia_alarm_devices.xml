@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">お使いのサーバーはまだこの機能に対応していません。</string>
     <string name="hestia_alarm_devices_forbidden">在宅状況を通知するデバイスへのアクセス権がありません。</string>
     <string name="hestia_alarm_devices_rate_limited">リクエストが多すぎます。しばらくしてから再試行してください。</string>
+    <string name="hestia_alarm_devices_pairing_end">ペアリングの有効期限：%1$s</string>
+    <string name="hestia_alarm_devices_pair_again">ペアリングを解除して再ペアリング</string>
 </resources>

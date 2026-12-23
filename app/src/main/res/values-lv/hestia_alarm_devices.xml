@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">Jūsu serveris to vēl neatbalsta.</string>
     <string name="hestia_alarm_devices_forbidden">Jums nav piekļuves klātbūtnes ierīcēm.</string>
     <string name="hestia_alarm_devices_rate_limited">Pārāk daudz pieprasījumu. Mēģiniet vēlāk.</string>
+    <string name="hestia_alarm_devices_pairing_end">Savienojums pārī derīgs līdz %1$s</string>
+    <string name="hestia_alarm_devices_pair_again">Atvienojiet un vēlreiz savienojiet pārī</string>
 </resources>

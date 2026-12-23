@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">השרת שלך עדיין לא תומך בזה.</string>
     <string name="hestia_alarm_devices_forbidden">אין לך גישה למכשירי הנוכחות.</string>
     <string name="hestia_alarm_devices_rate_limited">יותר מדי בקשות. כדאי לנסות שוב מאוחר יותר.</string>
+    <string name="hestia_alarm_devices_pairing_end">הקישור בתוקף עד %1$s</string>
+    <string name="hestia_alarm_devices_pair_again">יש לבטל את הקישור ולקשר שוב</string>
 </resources>

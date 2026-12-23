@@ -17,14 +17,14 @@ import kotlinx.serialization.json.put
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
 
-/** What a clear still owes, by how much of the record it keeps. Each also covers what the ones before it owe. */
+/** What a clear still owes. Each also covers what the ones before it owe, so of two the later one here counts. */
 internal enum class AlarmClearIntent {
-    /** Sign-out, or the token is gone. */
-    Clear,
     /** Toggle off: whether hestia refused this token stays known. */
     Disable,
     /** Toggle off with a token that carries presence, which hestia still has to unenroll. */
     DisableAndWithdraw,
+    /** Sign-out, or the token is gone, and with it everything there was to withdraw or to know about it. */
+    Clear,
 }
 
 /**

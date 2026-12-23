@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">Your server doesn’t support this yet.</string>
     <string name="hestia_alarm_devices_forbidden">You don’t have access to presence devices.</string>
     <string name="hestia_alarm_devices_rate_limited">Too many requests. Try again later.</string>
+    <string name="hestia_alarm_devices_pairing_end">Pairing valid until %1$s</string>
+    <string name="hestia_alarm_devices_pair_again">Unpair and pair again</string>
 </resources>

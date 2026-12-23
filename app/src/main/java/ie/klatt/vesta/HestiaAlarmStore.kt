@@ -49,6 +49,10 @@ internal enum class HestiaAlarmFailure(@StringRes val message: Int) {
     /** hestia refused a mode change, or an acknowledgement, with 403. */
     ModeRefused(R.string.hestia_alarm_refused),
     AcknowledgeRefused(R.string.hestia_alarm_refused),
+    /** A choice about a member that Auto doesn't count was not saved, came too soon, or was refused with 403. */
+    Member(R.string.hestia_alarm_leave_out_failed),
+    MemberRateLimited(R.string.hestia_alarm_rate_limited),
+    MemberRefused(R.string.hestia_alarm_refused),
 }
 
 /** Captured when the "Acknowledge all" confirmation dialog opens; later arrivals do not shift the boundary. */
@@ -77,6 +81,10 @@ internal data class HestiaAlarmUi(
     val changingMode: AlarmMode? = null,
     /** Arming or disarming waits for this confirmation. */
     val pendingConfirmation: AlarmMode? = null,
+    /** Leaving a member out, or taking that back, waits for this confirmation. */
+    val pendingLeaveOut: AlarmLeaveOut? = null,
+    /** The member a choice is in flight for, until the status after it is read; other such taps are ignored meanwhile. */
+    val changingMember: String? = null,
     /** Events an acknowledgement is in flight for; a second tap on one sends nothing. */
     val acknowledging: Set<String> = emptySet(),
     /** A bulk acknowledgement is in flight; the button stays disabled until it settles. */
@@ -95,6 +103,22 @@ internal data class HestiaAlarmUi(
     /** The failure belongs to the mode picker; any other one is about the whole screen. */
     val modeFailure: HestiaAlarmFailure? get() = failure?.takeIf { it in ModeFailures }
     val hasMoreEvents: Boolean get() = nextCursor != null
+
+    /**
+     * What the button beside a member would change. Null means no button: nobody has to confirm a member who never
+     * counted, and with nobody counted Auto can't arm, whoever is left out.
+     */
+    fun leaveOutChoice(member: AlarmUncountedMember): AlarmLeaveOut? {
+        // Leaving a member out takes the same grants as managing presence devices.
+        if (!canManageDevices || status == null) return null
+        return when (member.status) {
+            AlarmUncountedStatus.LeftOut -> AlarmLeaveOut(member.username, leftOut = false)
+            AlarmUncountedStatus.Missing, AlarmUncountedStatus.Held ->
+                AlarmLeaveOut(member.username, leftOut = true).takeUnless { status.isNobodyCounted }
+            AlarmUncountedStatus.NeverCounted, AlarmUncountedStatus.Unknown -> null
+        }
+    }
+
     val unacknowledgedFiredCount: Int get() = events.count { it.canAcknowledge }
 
     /** The newest fired event shown, acknowledged or not: bulk acknowledgement covers the history through it. */
@@ -290,6 +314,7 @@ internal class HestiaAlarmStore(
                 canManageDevices = access.canManageDevices,
                 ackAllSupported = supported,
                 pendingConfirmation = current.pendingConfirmation.takeIf { access.canControl },
+                pendingLeaveOut = current.pendingLeaveOut.takeIf { access.canManageDevices },
                 pendingAckAll = current.pendingAckAll.takeIf { access.canControl && supported },
             )
             syncAckAllSupport()
@@ -353,9 +378,10 @@ internal class HestiaAlarmStore(
                             mode = result.value.mode,
                             effectiveArmed = result.value.effectiveArmed,
                             household = result.value.household,
+                            autoIdleReason = null,
                         ),
                         failure = now.failure.takeIf { it == HestiaAlarmFailure.Forbidden },
-                    )
+                    ).withoutOutdatedQuestion()
                     // Who set it and when come from hestia's status.
                     reload()
                 }
@@ -363,6 +389,66 @@ internal class HestiaAlarmStore(
                 HestiaAlarmWrite.Stale, HestiaAlarmWrite.Failed -> state.value = now.failing(HestiaAlarmFailure.Mode)
             }
         }
+    }
+
+    /** Either choice can change at once whether the alarm is armed, so both ask first. */
+    fun requestLeaveOut(choice: AlarmLeaveOut) {
+        val current = state.value ?: return
+        if (!current.canManageDevices || current.changingMember != null) return
+        state.value = current.copy(pendingLeaveOut = choice)
+    }
+
+    fun cancelLeaveOut() {
+        val current = state.value ?: return
+        state.value = current.copy(pendingLeaveOut = null)
+    }
+
+    fun confirmLeaveOut() {
+        val asked = state.value ?: return
+        val choice = asked.pendingLeaveOut ?: return
+        val current = asked.copy(pendingLeaveOut = null)
+        state.value = current
+        if (!current.canManageDevices || current.changingMember != null) return
+        val ticket = generation
+        val held = controlSession()?.takeIf { currentAccess()?.canManageDevices == true } ?: return
+        // A repeated failure is a new message, also for TalkBack.
+        state.value = current.copy(changingMember = choice.username, failure = current.failure.takeUnless { it in MemberFailures })
+        scope.launch {
+            val settle: (HestiaAlarmUi) -> HestiaAlarmUi = { it.copy(changingMember = null) }
+            try {
+                val result = guarded(held, ticket, HestiaAlarmFailure.Member, settle) { sendLeaveOut(held, choice) } ?: return@launch
+                val now = state.value ?: return@launch
+                when (result) {
+                    HestiaAlarmWrite.RateLimited -> {
+                        state.value = now.failing(HestiaAlarmFailure.MemberRateLimited)
+                        return@launch
+                    }
+                    HestiaAlarmWrite.Failed -> state.value = now.failing(HestiaAlarmFailure.Member)
+                    // Shown at once, as after a mode change: the read below can fail. Whatever changed the state
+                    // meanwhile has a newer answer.
+                    is HestiaAlarmWrite.Done -> if (
+                        now.status?.mode == current.status?.mode && now.status?.effectiveArmed == current.status?.effectiveArmed
+                    ) {
+                        state.value = now.copy(status = now.status?.copy(effectiveArmed = result.value, autoIdleReason = null))
+                    }
+                    // Counted again or gone meanwhile, and the current list says so.
+                    HestiaAlarmWrite.Stale -> Unit
+                }
+                reload()
+                // The buttons wait for the new list.
+                load?.join()
+            } finally {
+                if (ticket == generation && session === held) state.value = state.value?.let(settle)?.settling(choice)
+            }
+        }
+    }
+
+    /** hestia may have saved the choice although its answer was lost, so that failure reads the list again too. */
+    private suspend fun sendLeaveOut(held: HestiaSession, choice: AlarmLeaveOut): HestiaAlarmWrite<Boolean> = try {
+        api.leaveOut(held, choice)
+    } catch (failure: HestiaFailure) {
+        if (failure.kind == HestiaFailureKind.Unauthorized || failure.kind == HestiaFailureKind.Forbidden) throw failure
+        HestiaAlarmWrite.Failed
     }
 
     fun acknowledge(eventId: String) {
@@ -466,6 +552,7 @@ internal class HestiaAlarmStore(
                 if (ticket == generation && !hidden) {
                     state.value = state.value?.copy(
                         pendingConfirmation = null,
+                        pendingLeaveOut = null,
                         pendingAckAll = null,
                         ackAllNotice = HestiaAlarmAckAllNotice.Refused,
                     )
@@ -702,9 +789,10 @@ internal class HestiaAlarmStore(
                         notAcknowledged = now.notAcknowledged.afterReading(page.events),
                         failure = now.failure.takeUnless {
                             it == HestiaAlarmFailure.Load || it == HestiaAlarmFailure.Unavailable ||
-                                it == HestiaAlarmFailure.RateLimited || it == HestiaAlarmFailure.Forbidden
+                                it == HestiaAlarmFailure.RateLimited || it == HestiaAlarmFailure.MemberRateLimited ||
+                                it == HestiaAlarmFailure.Forbidden
                         },
-                    )
+                    ).withoutOutdatedQuestion()
                     syncAckAllSupport()
                     if (recovered) {
                         devices.bind()
@@ -779,9 +867,13 @@ internal class HestiaAlarmStore(
                     if (failure == HestiaAlarmFailure.Load) {
                         hide()
                     } else {
-                        val refusal = if (failure == HestiaAlarmFailure.Mode) HestiaAlarmFailure.ModeRefused
-                        else HestiaAlarmFailure.AcknowledgeRefused
-                        state.value = state.value?.let(settle)?.copy(pendingConfirmation = null)?.show(refusal)
+                        val refusal = when (failure) {
+                            HestiaAlarmFailure.Mode -> HestiaAlarmFailure.ModeRefused
+                            HestiaAlarmFailure.Member -> HestiaAlarmFailure.MemberRefused
+                            else -> HestiaAlarmFailure.AcknowledgeRefused
+                        }
+                        state.value = state.value?.let(settle)
+                            ?.copy(pendingConfirmation = null, pendingLeaveOut = null)?.show(refusal)
                     }
                     // Refused right after a check confirmed the access: the next poll or foreground check starts over.
                     if (!again) checks?.recheckAlarm()
@@ -809,12 +901,28 @@ internal class HestiaAlarmStore(
         // A write still in flight stays single.
         state.value = HestiaAlarmUi(
             changingMode = current.changingMode,
+            changingMember = current.changingMember,
             acknowledging = current.acknowledging,
             acknowledgingAll = current.acknowledgingAll,
             failure = HestiaAlarmFailure.Forbidden,
         )
         devices.bind()
     }
+
+    /**
+     * Drops the notice that [choice] wasn't saved, unless the list still has a button for this very choice. Otherwise it
+     * was saved after all or isn't needed any more, and "Try again" would do nothing, or the opposite.
+     */
+    private fun HestiaAlarmUi.settling(choice: AlarmLeaveOut): HestiaAlarmUi =
+        if (failure == HestiaAlarmFailure.Member && !offers(choice)) copy(failure = null) else this
+
+    /** The member was counted again meanwhile, or the mode isn't Auto any more: there is nothing left to ask. */
+    private fun HestiaAlarmUi.withoutOutdatedQuestion(): HestiaAlarmUi =
+        if (pendingLeaveOut == null || offers(pendingLeaveOut)) this else copy(pendingLeaveOut = null)
+
+    /** The list on the screen has a button for this very choice. */
+    private fun HestiaAlarmUi.offers(choice: AlarmLeaveOut) =
+        status?.uncountedInAuto.orEmpty().any { leaveOutChoice(it) == choice }
 
     /** Shows [failure], unless a write failed while a refused read already says more. */
     private fun HestiaAlarmUi.failing(failure: HestiaAlarmFailure): HestiaAlarmUi =
@@ -855,6 +963,8 @@ internal class HestiaAlarmStore(
     }
 
     private companion object {
+        val MemberFailures =
+            setOf(HestiaAlarmFailure.Member, HestiaAlarmFailure.MemberRateLimited, HestiaAlarmFailure.MemberRefused)
         const val InitialRetryMillis = 1_000L
         const val MaxRetryMillis = 30_000L
     }

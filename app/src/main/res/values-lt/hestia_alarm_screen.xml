@@ -57,4 +57,23 @@
         <item quantity="many">Per daug užklausų. Bandykite dar kartą po %d sekundžių.</item>
         <item quantity="other">Per daug užklausų. Bandykite dar kartą po %d sekundžių.</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">Automatinis režimas negali įjungti signalizacijos: nėra aktyvaus buvimo įrenginio.</string>
+    <string name="hestia_alarm_idle_silent_devices">Automatinis režimas negali įjungti signalizacijos: buvimo įrenginiai pernelyg ilgai tyli.</string>
+    <string name="hestia_alarm_idle_location_unknown">Automatinis režimas negali įjungti signalizacijos: nežinoma, ar visi išvykę.</string>
+    <string name="hestia_alarm_idle_member_not_counted">Automatinis režimas negali įjungti signalizacijos: žmogus, kuris anksčiau buvo įskaičiuojamas, nebeįskaičiuojamas.</string>
+    <string name="hestia_alarm_idle_other">Šiuo metu automatinis režimas negali įjungti signalizacijos.</string>
+    <string name="hestia_alarm_uncounted_heading">Neįskaičiuojami automatiniu režimu</string>
+    <string name="hestia_alarm_uncounted_missing">Šio žmogaus telefonas nebepraneša, ar jis namuose. Automatinis režimas neįjungs signalizacijos, kol telefonas vėl nepraneš arba kol valdytojas nepraleis šio žmogaus.</string>
+    <string name="hestia_alarm_uncounted_held">Šio žmogaus telefonas nustojo pranešti, kai signalizacija buvo įjungta. Automatinis režimas vis dar gali ją įjungti be šio žmogaus, kol kas nors iš įskaičiuojamų žmonių grįš namo arba bus pakeistas režimas.</string>
+    <string name="hestia_alarm_uncounted_left_out">Praleido valdytojas. Automatinis režimas gali įjungti signalizaciją, net kai šis žmogus namuose.</string>
+    <string name="hestia_alarm_uncounted_never">Šis žmogus niekada neturėjo įskaičiuojamo telefono. Automatinis režimas gali įjungti signalizaciją, net kai jis namuose.</string>
+    <string name="hestia_alarm_uncounted_other">Automatinis režimas netikrina, ar šis žmogus namuose.</string>
+    <string name="hestia_alarm_uncounted_start_afresh">Norėdami pradėti iš naujo, perjunkite į „Išjungta“ ir vėl į „Automatinis“. Tada automatinis režimas lauks, kol šie žmonės vėl bus įskaičiuojami arba praleisti.</string>
+    <string name="hestia_alarm_leave_out">Praleisti</string>
+    <string name="hestia_alarm_leave_out_undo">Nebepraleisti</string>
+    <string name="hestia_alarm_leave_out_title">Praleisti naudotoją %1$s?</string>
+    <string name="hestia_alarm_leave_out_undo_title">Nebepraleisti naudotojo %1$s?</string>
+    <string name="hestia_alarm_leave_out_message">Automatinis režimas įjungs signalizaciją netikrindamas, ar šis žmogus namuose, galbūt iš karto. Jei tuo metu jis bus namuose, gali sukelti pavojaus signalą.</string>
+    <string name="hestia_alarm_leave_out_undo_message">Jei signalizacija įjungta, ji gali išsijungti, o automatinis režimas gali jos vėl neįjungti, kol šio žmogaus telefonas nebus įskaičiuojamas.</string>
+    <string name="hestia_alarm_leave_out_failed">Pakeitimo išsaugoti nepavyko. Bandykite dar kartą.</string>
 </resources>

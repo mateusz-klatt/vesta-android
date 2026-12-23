@@ -55,4 +55,23 @@
         <item quantity="one">Maombi mengi kupita kiasi. Jaribu tena baada ya sekunde %d.</item>
         <item quantity="other">Maombi mengi kupita kiasi. Jaribu tena baada ya sekunde %d.</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">Hali ya kiotomatiki haiwezi kuwasha kengele: hakuna kifaa cha uwepo kinachotumika.</string>
+    <string name="hestia_alarm_idle_silent_devices">Hali ya kiotomatiki haiwezi kuwasha kengele: vifaa vya uwepo vimekuwa kimya kwa muda mrefu mno.</string>
+    <string name="hestia_alarm_idle_location_unknown">Hali ya kiotomatiki haiwezi kuwasha kengele: haijulikani kama kila mtu yuko mbali.</string>
+    <string name="hestia_alarm_idle_member_not_counted">Hali ya kiotomatiki haiwezi kuwasha kengele: mtu aliyekuwa akihesabiwa hahesabiwi tena.</string>
+    <string name="hestia_alarm_idle_other">Hali ya kiotomatiki haiwezi kuwasha kengele kwa sasa.</string>
+    <string name="hestia_alarm_uncounted_heading">Hawahesabiwi katika hali ya kiotomatiki</string>
+    <string name="hestia_alarm_uncounted_missing">Simu ya mtu huyu haitoi tena taarifa kama yuko nyumbani. Hali ya kiotomatiki haitawasha kengele hadi simu itoe taarifa tena au msimamizi amwache nje mtu huyu.</string>
+    <string name="hestia_alarm_uncounted_held">Simu ya mtu huyu iliacha kutoa taarifa wakati kengele ilikuwa imewashwa. Hali ya kiotomatiki bado inaweza kuwasha kengele bila mtu huyo hadi mtu anayehesabiwa arudi nyumbani au hali ibadilishwe.</string>
+    <string name="hestia_alarm_uncounted_left_out">Ameachwa nje na msimamizi. Hali ya kiotomatiki inaweza kuwasha kengele hata mtu huyu akiwa nyumbani.</string>
+    <string name="hestia_alarm_uncounted_never">Mtu huyu hajawahi kuwa na simu inayohesabiwa. Hali ya kiotomatiki inaweza kuwasha kengele hata akiwa nyumbani.</string>
+    <string name="hestia_alarm_uncounted_other">Hali ya kiotomatiki haikagui kama mtu huyu yuko nyumbani.</string>
+    <string name="hestia_alarm_uncounted_start_afresh">Ili kuanza upya, badilisha hadi “Imezimwa” kisha urudi “Kiotomatiki”. Hali ya kiotomatiki kisha itasubiri hadi watu hawa wahesabiwe tena au waachwe nje.</string>
+    <string name="hestia_alarm_leave_out">Mwache nje</string>
+    <string name="hestia_alarm_leave_out_undo">Usimwache nje tena</string>
+    <string name="hestia_alarm_leave_out_title">Umwache nje %1$s?</string>
+    <string name="hestia_alarm_leave_out_undo_title">Uache kumwacha nje %1$s?</string>
+    <string name="hestia_alarm_leave_out_message">Hali ya kiotomatiki itawasha kengele bila kukagua kama mtu huyu yuko nyumbani, huenda mara moja. Akiwa nyumbani wakati huo, anaweza kuisababisha ilie.</string>
+    <string name="hestia_alarm_leave_out_undo_message">Ikiwa kengele imewashwa, hili linaweza kuizima, na hali ya kiotomatiki huenda isiiwashe tena hadi simu ya mtu huyu ihesabiwe.</string>
+    <string name="hestia_alarm_leave_out_failed">Mabadiliko hayakuhifadhiwa. Jaribu tena.</string>
 </resources>

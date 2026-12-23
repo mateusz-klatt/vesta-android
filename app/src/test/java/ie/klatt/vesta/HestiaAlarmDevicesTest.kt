@@ -92,7 +92,7 @@ class HestiaAlarmDevicesTest {
         assertFalse(fixture.ui.isLoading)
         val read = fixture.sent.single { it.path == HestiaAlarmDevicesPath }
         assertEquals("GET", read.method)
-        assertEquals("0.94.0", read.contractVersion)
+        assertEquals("0.107.0", read.contractVersion)
         assertEquals("fixture-session", read.bearerToken)
 
         // A live alarm update reads the list again, without a loading sign.
@@ -110,9 +110,12 @@ class HestiaAlarmDevicesTest {
         runCurrent()
         assertEquals(3, fixture.count(HestiaAlarmDevicesPath))
 
-        // Of the other reads, only the event list names a contract.
+        // The other reads name their own contract.
         val others = fixture.sent.filter { it.path != HestiaAlarmDevicesPath }
-        assertTrue(others.all { it.contractVersion == "0.103.0".takeIf { _ -> it.path == HestiaAlarmEventsPath } })
+        assertEquals(
+            setOf(HestiaAlarmStatusPath to "0.104.0", HestiaAlarmEventsPath to "0.103.0"),
+            others.map { it.path to it.contractVersion }.toSet(),
+        )
     }
 
     @Test
@@ -562,8 +565,10 @@ class HestiaAlarmDevicesTest {
             {"devices":[
               $Phone,
               $Tablet,
-              {"device_id":"d3","username":"fixture-user","device_name":"","platform":"watchos","state":"asleep"},
-              {"device_id":"d4","platform":"android","state":"home","silent":"yes","last_seen_at":"soon"},
+              {"device_id":"d3","username":"fixture-user","device_name":"","platform":"watchos","state":"asleep",
+               "credential_ends_at":1801000000,"credential_ending":true},
+              {"device_id":"d4","platform":"android","state":"home","silent":"yes","last_seen_at":"soon",
+               "credential_ends_at":"later","credential_ending":"yes"},
               {"username":"fixture-user","device_name":"No id"},
               7
             ],"silent_device_threshold_s":604800,"future":{"nested":true}}
@@ -590,6 +595,9 @@ class HestiaAlarmDevicesTest {
         assertEquals("Android", devices[3].owner)
         assertFalse(devices[3].silent)
         assertNull(devices[3].lastSeenAt)
+        // The tablet's hestia is older and doesn't say until when a pairing is valid.
+        assertEquals(listOf(1_815_552_000.0, null, 1_801_000_000.0, null), devices.map { it.pairingEndsAt })
+        assertEquals(listOf(false, false, true, false), devices.map { it.needsNewPairing })
         assertEquals(AlarmDevicePlace.NotReported, checkNotNull(decodeAlarmDevices(json("""{"devices":[{"device_id":"d5"}]}"""))).single().place)
 
         assertNull(decodeAlarmDevices(json("""{"silent_device_threshold_s":604800}""")))
@@ -638,6 +646,22 @@ class HestiaAlarmDevicesTest {
     }
 
     @Test
+    fun anOlderServerIsAskedAgainWithTheContractThatItKnows() = runTest {
+        val sent = mutableListOf<HestiaRequest>()
+        val api = HestiaAlarmDevicesApi { request ->
+            sent += request
+            if (request.contractVersion == "0.94.0") {
+                HestiaResponse(200, devices(Phone))
+            } else {
+                HestiaResponse(400, """{"ok":false,"error":"contract_version_invalid"}""")
+            }
+        }
+        assertEquals(listOf("d1"), (api.list(session) as AlarmDevicesReply.Done).value.map { it.id })
+        assertEquals(listOf("0.107.0", "0.94.0"), sent.map { it.contractVersion })
+        assertTrue(sent.all { it.method == "GET" && it.path == HestiaAlarmDevicesPath })
+    }
+
+    @Test
     fun theTransportKeepsARefusalsCodeOnTheseCallsOnly() = runBlocking {
         val refusal = """{"ok":false,"error":"alarm_device_missing"}"""
         fun answering(status: Int) = HttpsHestiaTransport(
@@ -670,7 +694,8 @@ class HestiaAlarmDevicesTest {
 
     private companion object {
         const val Phone = """{"device_id":"d1","username":"fixture-user","device_name":"Synthetic Phone","platform":"ios",
-            "state":"away","last_seen_at":1800000000.0,"enrolled_at":1799000000.0,"silent":true,"future":[1]}"""
+            "state":"away","last_seen_at":1800000000.0,"enrolled_at":1799000000.0,"silent":true,"future":[1],
+            "credential_ends_at":1815552000.0,"credential_ending":false}"""
         const val Tablet = """{"device_id":"d2","username":"fixture-other","device_name":"Synthetic Tablet","platform":null,
             "state":null,"last_seen_at":null,"enrolled_at":1799000000.0,"silent":false}"""
 
