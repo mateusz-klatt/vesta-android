@@ -307,6 +307,27 @@ class HestiaAlarmStoreTest {
     }
 
     @Test
+    fun theAnswerToAChoiceDoesNotReplaceTheOneToAutoSetAgainMeanwhile() = runTest {
+        val fixture = managerFixture()
+        val answer = CompletableDeferred<HestiaResponse>()
+        fixture.held[HestiaAlarmLeaveOutPath] = answer
+        fixture.leaveOut()
+        runCurrent()
+        fixture.replies[HestiaAlarmStatusPath] = { throw HestiaFailure(HestiaFailureKind.Network) }
+        fixture.setMode()
+        runCurrent()
+        fixture.replies[HestiaAlarmModePath] = {
+            HestiaResponse(200, """{"ok":true,"mode":"auto","effective_armed":true,"household":"empty"}""")
+        }
+        fixture.store.requestMode(AlarmMode.Auto)
+        runCurrent()
+        assertEquals(AlarmMode.Auto, fixture.ui.status?.mode)
+        answer.complete(HestiaResponse(200, saved(leftOut = true).replace("\"effective_armed\":true", "\"effective_armed\":false")))
+        runCurrent()
+        assertEquals("Armed by the later change", true, fixture.ui.status?.effectiveArmed)
+    }
+
+    @Test
     fun theQuestionGoesAwayOnceThereIsNothingToAsk() = runTest {
         val counted = managerFixture()
         counted.store.requestLeaveOut(gone)

@@ -424,9 +424,11 @@ internal class HestiaAlarmStore(
                         return@launch
                     }
                     HestiaAlarmWrite.Failed -> state.value = now.failing(HestiaAlarmFailure.Member)
-                    // Shown at once, as after a mode change: the read below can fail. A mode set meanwhile has a
-                    // newer answer.
-                    is HestiaAlarmWrite.Done -> if (now.status?.mode == current.status?.mode) {
+                    // Shown at once, as after a mode change: the read below can fail. Whatever changed the state
+                    // meanwhile has a newer answer.
+                    is HestiaAlarmWrite.Done -> if (
+                        now.status?.mode == current.status?.mode && now.status?.effectiveArmed == current.status?.effectiveArmed
+                    ) {
                         state.value = now.copy(status = now.status?.copy(effectiveArmed = result.value, autoIdleReason = null))
                     }
                     // Counted again or gone meanwhile, and the current list says so.

@@ -44,7 +44,7 @@ internal const val HestiaAlarmMembersContract = "0.104.0"
  */
 internal const val HestiaAlarmDevicesContract = "0.94.0"
 
-/** The list since hestia #541 also says until when a pairing is valid. An older hestia leaves that out. */
+/** The list since hestia #541 also says until when a pairing is valid. An older hestia refuses this number. */
 internal const val HestiaAlarmDevicesListContract = "0.107.0"
 internal const val HestiaAlarmDevicesPath = "/api/alarm/devices"
 internal const val HestiaAlarmDevicesUnenrollPath = "/api/alarm/devices/unenroll"
@@ -438,8 +438,10 @@ internal fun JsonObject.alarm0103Support(): Boolean? {
  * is a value, so a refusal here is never taken for one of the alarm screen's own.
  */
 internal class HestiaAlarmDevicesApi(private val transport: HestiaTransport = HttpsHestiaTransport()) {
-    suspend fun list(session: HestiaSession): AlarmDevicesReply<List<AlarmDevice>> =
-        send(session, "GET", HestiaAlarmDevicesPath, null, HestiaAlarmDevicesListContract, ::decodeAlarmDevices)
+    suspend fun list(session: HestiaSession): AlarmDevicesReply<List<AlarmDevice>> = send(
+        session, "GET", HestiaAlarmDevicesPath, null, HestiaAlarmDevicesListContract, ::decodeAlarmDevices,
+        olderContract = HestiaAlarmDevicesContract,
+    )
 
     suspend fun unenroll(session: HestiaSession, deviceId: String): AlarmDevicesReply<AlarmDeviceRemoval> {
         val body = buildJsonObject { put("device_id", deviceId) }.toString()
@@ -453,6 +455,7 @@ internal class HestiaAlarmDevicesApi(private val transport: HestiaTransport = Ht
         body: String?,
         contract: String,
         decode: (JsonObject) -> T?,
+        olderContract: String? = null,
     ): AlarmDevicesReply<T> {
         val request = HestiaRequest(session.origin, method, path, session.bearerToken, body, contractVersion = contract)
         val response = try {
@@ -466,6 +469,10 @@ internal class HestiaAlarmDevicesApi(private val transport: HestiaTransport = Ht
             return AlarmDevicesReply.Done(value)
         }
         val code = reply?.string("error")
+        if (olderContract != null && response.status == 400 && code == "contract_version_invalid") {
+            // An older hestia is asked again with the contract that it knows.
+            return send(session, method, path, body, olderContract, decode)
+        }
         return AlarmDevicesReply.Refused(
             when (response.status) {
                 400 -> if (code == "contract_version_invalid") AlarmDevicesRefusal.Unsupported else AlarmDevicesRefusal.Failed

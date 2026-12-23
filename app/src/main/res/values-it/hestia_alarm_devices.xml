@@ -14,6 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">Il tuo server non lo supporta ancora.</string>
     <string name="hestia_alarm_devices_forbidden">Non hai accesso ai dispositivi di presenza.</string>
     <string name="hestia_alarm_devices_rate_limited">Troppe richieste. Riprova più tardi.</string>
-    <string name="hestia_alarm_devices_pairing_end">Abbinamento valido fino al %1$s</string>
+    <string name="hestia_alarm_devices_pairing_end">Scadenza dell’abbinamento: %1$s</string>
     <string name="hestia_alarm_devices_pair_again">Annulla l’abbinamento e abbina di nuovo</string>
 </resources>

@@ -646,6 +646,22 @@ class HestiaAlarmDevicesTest {
     }
 
     @Test
+    fun anOlderServerIsAskedAgainWithTheContractThatItKnows() = runTest {
+        val sent = mutableListOf<HestiaRequest>()
+        val api = HestiaAlarmDevicesApi { request ->
+            sent += request
+            if (request.contractVersion == "0.94.0") {
+                HestiaResponse(200, devices(Phone))
+            } else {
+                HestiaResponse(400, """{"ok":false,"error":"contract_version_invalid"}""")
+            }
+        }
+        assertEquals(listOf("d1"), (api.list(session) as AlarmDevicesReply.Done).value.map { it.id })
+        assertEquals(listOf("0.107.0", "0.94.0"), sent.map { it.contractVersion })
+        assertTrue(sent.all { it.method == "GET" && it.path == HestiaAlarmDevicesPath })
+    }
+
+    @Test
     fun theTransportKeepsARefusalsCodeOnTheseCallsOnly() = runBlocking {
         val refusal = """{"ok":false,"error":"alarm_device_missing"}"""
         fun answering(status: Int) = HttpsHestiaTransport(
