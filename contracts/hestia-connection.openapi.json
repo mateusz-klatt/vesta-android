@@ -283,6 +283,57 @@
         "title": "AlarmFcmRegistration",
         "type": "object"
       },
+      "AlarmMemberLeaveOutRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "left_out": {
+            "description": "True to let Auto mode arm without the member, false to take it back.",
+            "title": "Left Out",
+            "type": "boolean"
+          },
+          "username": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "left_out"
+        ],
+        "title": "AlarmMemberLeaveOutRequest",
+        "type": "object"
+      },
+      "AlarmMemberLeaveOutResult": {
+        "properties": {
+          "effective_armed": {
+            "title": "Effective Armed",
+            "type": "boolean"
+          },
+          "left_out": {
+            "title": "Left Out",
+            "type": "boolean"
+          },
+          "ok": {
+            "const": true,
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "username",
+          "left_out",
+          "effective_armed"
+        ],
+        "title": "AlarmMemberLeaveOutResult",
+        "type": "object"
+      },
       "AlarmMemberPresence": {
         "properties": {
           "presence": {
@@ -8769,6 +8820,127 @@
         "x-required-role": "admin"
       }
     },
+    "/api/alarm/members/leave-out": {
+      "post": {
+        "description": "Requires a session with alarm.control and system.manage_users. A cookie session also needs a same-origin Origin header. Being counted again clears the confirmation, so a later drop blocks Auto again, and so does losing the right to report presence. Leaving a member out can arm the alarm at once. Taking it back restores held if the member was held and that hold has not ended since, and missing otherwise, which can disarm the alarm at once. Repeating a choice changes nothing. Audited as alarm_member_left_out or alarm_member_restored. Available from 0.104.0.",
+        "operationId": "leaveAlarmMemberOut",
+        "parameters": [
+          {
+            "description": "At least 0.104.0.",
+            "in": "header",
+            "name": "X-Hestia-Contract-Version",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlarmMemberLeaveOutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlarmMemberLeaveOutResult"
+                }
+              }
+            },
+            "description": "saved"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlError"
+                }
+              }
+            },
+            "description": "invalid request or contract version"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlError"
+                }
+              }
+            },
+            "description": "authentication required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlError"
+                }
+              }
+            },
+            "description": "permission or origin denied"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlError"
+                }
+              }
+            },
+            "description": "alarm_member_missing: no such household member"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlError"
+                }
+              }
+            },
+            "description": "alarm_member_counted: the member is counted. alarm_member_never_counted: the member never was, so there is nothing to confirm"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlError"
+                }
+              }
+            },
+            "description": "rate limited",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until another password attempt is allowed.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlError"
+                }
+              }
+            },
+            "description": "alarm database or authorization unavailable"
+          }
+        },
+        "summary": "Let Auto mode arm without a member who is no longer counted, or take that back",
+        "x-required-permission": "alarm.control + system.manage_users",
+        "x-required-role": "admin"
+      }
+    },
     "/api/alarm/mode": {
       "put": {
         "description": "Requires alarm.control, which includes alarm.view. A cookie session also needs a same-origin Origin header. Available from 0.90.0.",
@@ -12181,6 +12353,9 @@
     "alarmPath": "docs/api/openapi.json",
     "alarmSha256": "e571879d9ecd68ed209866830c13489bfcec193b616a0c2fdea575a73b0350f8",
     "commit": "6c5a13da78685e5f869ad1649b3db8dc19dbfee6",
+    "membersCommit": "21efb07fc9f3c548e1af593cefeae8d183d22d6b",
+    "membersPath": "docs/api/openapi.json",
+    "membersSha256": "5d7824d856f8fafc5cb9822997da3d64914c857b60a6323ee124e1e57131cd96",
     "moneyCommit": "21efb07fc9f3c548e1af593cefeae8d183d22d6b",
     "moneyPath": "docs/api/openapi.json",
     "moneySha256": "5d7824d856f8fafc5cb9822997da3d64914c857b60a6323ee124e1e57131cd96",

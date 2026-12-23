@@ -56,4 +56,23 @@
         <item quantity="few">Previše zahteva. Pokušajte ponovo za %d sekunde.</item>
         <item quantity="other">Previše zahteva. Pokušajte ponovo za %d sekundi.</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">Automatski režim ne može da uključi alarm: nema aktivnog uređaja za prisustvo.</string>
+    <string name="hestia_alarm_idle_silent_devices">Automatski režim ne može da uključi alarm: uređaji za prisustvo se predugo ne javljaju.</string>
+    <string name="hestia_alarm_idle_location_unknown">Automatski režim ne može da uključi alarm: ne zna se da li su svi odsutni.</string>
+    <string name="hestia_alarm_idle_member_not_counted">Automatski režim ne može da uključi alarm: neko ko se ranije računao više se ne računa.</string>
+    <string name="hestia_alarm_idle_other">Automatski režim trenutno ne može da uključi alarm.</string>
+    <string name="hestia_alarm_uncounted_heading">Ne računaju se u automatskom režimu</string>
+    <string name="hestia_alarm_uncounted_missing">Telefon ove osobe više ne javlja da li je ona kod kuće. Automatski režim neće uključiti alarm dok telefon to ponovo ne počne da javlja ili dok upravnik ne izostavi ovu osobu.</string>
+    <string name="hestia_alarm_uncounted_held">Telefon ove osobe prestao je da javlja dok je alarm bio uključen. Automatski režim i dalje može da uključi alarm bez te osobe dok se neko ko se računa ne vrati kući ili dok se režim ne promeni.</string>
+    <string name="hestia_alarm_uncounted_left_out">Osobu je izostavio upravnik. Automatski režim može da uključi alarm i dok je ona kod kuće.</string>
+    <string name="hestia_alarm_uncounted_never">Ova osoba nikada nije imala telefon koji se računa. Automatski režim može da uključi alarm i dok je ona kod kuće.</string>
+    <string name="hestia_alarm_uncounted_other">Automatski režim ne proverava da li je ova osoba kod kuće.</string>
+    <string name="hestia_alarm_uncounted_start_afresh">Za novi početak prebacite na „Isključen“ pa nazad na „Automatski“. Automatski režim tada čeka dok te osobe ponovo ne počnu da se računaju ili ne budu izostavljene.</string>
+    <string name="hestia_alarm_leave_out">Izostavi</string>
+    <string name="hestia_alarm_leave_out_undo">Više ne izostavljaj</string>
+    <string name="hestia_alarm_leave_out_title">Izostaviti korisnika %1$s?</string>
+    <string name="hestia_alarm_leave_out_undo_title">Prestati sa izostavljanjem korisnika %1$s?</string>
+    <string name="hestia_alarm_leave_out_message">Automatski režim će uključivati alarm bez provere da li je ta osoba kod kuće, možda i odmah. Ako tada bude kod kuće, može da pokrene alarm.</string>
+    <string name="hestia_alarm_leave_out_undo_message">Ako je alarm uključen, to može da ga isključi, a automatski režim ga možda neće ponovo uključiti dok telefon te osobe ne počne da se računa.</string>
+    <string name="hestia_alarm_leave_out_failed">Promena nije sačuvana. Pokušajte ponovo.</string>
 </resources>

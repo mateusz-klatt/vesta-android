@@ -57,6 +57,8 @@ LATER_PATHS = {
     ),
     # Hestia 0.110.0
     "money": ("/api/budget/analytics/money",),
+    # Since Hestia 0.104.0
+    "members": ("/api/alarm/members/leave-out",),
 }
 SCHEMA_REF = re.compile(r"#/components/schemas/([A-Za-z0-9_.-]+)")
 DEFAULT_OUTPUT = Path(__file__).resolve().parents[1] / "contracts/hestia-connection.openapi.json"

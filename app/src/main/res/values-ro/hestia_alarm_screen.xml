@@ -56,4 +56,23 @@
         <item quantity="few">Prea multe solicitări. Încearcă din nou peste %d secunde.</item>
         <item quantity="other">Prea multe solicitări. Încearcă din nou peste %d de secunde.</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">Modul automat nu poate arma alarma: nu există niciun dispozitiv de prezență activ.</string>
+    <string name="hestia_alarm_idle_silent_devices">Modul automat nu poate arma alarma: dispozitivele de prezență nu au mai raportat de prea mult timp.</string>
+    <string name="hestia_alarm_idle_location_unknown">Modul automat nu poate arma alarma: nu se știe dacă toată lumea este plecată.</string>
+    <string name="hestia_alarm_idle_member_not_counted">Modul automat nu poate arma alarma: cineva care era luat în calcul nu mai este.</string>
+    <string name="hestia_alarm_idle_other">Modul automat nu poate arma alarma în acest moment.</string>
+    <string name="hestia_alarm_uncounted_heading">Neluați în calcul în modul automat</string>
+    <string name="hestia_alarm_uncounted_missing">Telefonul acestei persoane nu mai anunță dacă este acasă. Modul automat nu va arma alarma până când telefonul nu anunță din nou sau un administrator nu exclude persoana.</string>
+    <string name="hestia_alarm_uncounted_held">Telefonul acestei persoane a încetat să anunțe în timp ce alarma era armată. Modul automat poate arma în continuare alarma fără această persoană până când o persoană luată în calcul ajunge acasă sau se schimbă modul.</string>
+    <string name="hestia_alarm_uncounted_left_out">Persoană exclusă de un administrator. Modul automat poate arma alarma chiar dacă este acasă.</string>
+    <string name="hestia_alarm_uncounted_never">Această persoană nu a avut niciodată un telefon luat în calcul. Modul automat poate arma alarma chiar dacă este acasă.</string>
+    <string name="hestia_alarm_uncounted_other">Modul automat nu verifică dacă această persoană este acasă.</string>
+    <string name="hestia_alarm_uncounted_start_afresh">Pentru a începe din nou, treci la „Dezarmată” și înapoi la „Automat”. Modul automat așteaptă apoi până când aceste persoane sunt din nou luate în calcul sau excluse.</string>
+    <string name="hestia_alarm_leave_out">Exclude</string>
+    <string name="hestia_alarm_leave_out_undo">Nu mai exclude</string>
+    <string name="hestia_alarm_leave_out_title">Excluzi utilizatorul %1$s?</string>
+    <string name="hestia_alarm_leave_out_undo_title">Nu mai excluzi utilizatorul %1$s?</string>
+    <string name="hestia_alarm_leave_out_message">Modul automat va arma alarma fără să verifice dacă această persoană este acasă, posibil imediat. Dacă este acasă în acel moment, o poate declanșa.</string>
+    <string name="hestia_alarm_leave_out_undo_message">Dacă alarma este armată, acest lucru o poate dezarma, iar modul automat s-ar putea să nu o mai armeze până când telefonul acestei persoane este luat în calcul.</string>
+    <string name="hestia_alarm_leave_out_failed">Modificarea nu a putut fi salvată. Încearcă din nou.</string>
 </resources>

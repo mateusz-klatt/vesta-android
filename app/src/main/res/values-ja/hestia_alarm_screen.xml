@@ -54,4 +54,23 @@
     <plurals name="hestia_alarm_ack_all_rate_limited_seconds">
         <item quantity="other">リクエストが多すぎます。%d秒後にもう一度お試しください。</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">自動モードではアラームを警戒にできません。在宅状況を通知する有効なデバイスがありません。</string>
+    <string name="hestia_alarm_idle_silent_devices">自動モードではアラームを警戒にできません。在宅状況を通知するデバイスからの応答が長い間ありません。</string>
+    <string name="hestia_alarm_idle_location_unknown">自動モードではアラームを警戒にできません。全員が外出しているかどうかわかりません。</string>
+    <string name="hestia_alarm_idle_member_not_counted">自動モードではアラームを警戒にできません。以前は対象だった人が対象から外れています。</string>
+    <string name="hestia_alarm_idle_other">現在、自動モードではアラームを警戒にできません。</string>
+    <string name="hestia_alarm_uncounted_heading">自動モードの対象外</string>
+    <string name="hestia_alarm_uncounted_missing">この人のスマートフォンから、在宅かどうかの通知が届かなくなりました。通知が再開されるか、管理者がこの人を除外するまで、自動モードはアラームを警戒にしません。</string>
+    <string name="hestia_alarm_uncounted_held">アラームの警戒中に、この人のスマートフォンからの通知が止まりました。対象の人が帰宅するか、モードが変更されるまで、自動モードはこの人を数えずにアラームを警戒にできます。</string>
+    <string name="hestia_alarm_uncounted_left_out">管理者が除外しました。この人が在宅中でも、自動モードはアラームを警戒にすることがあります。</string>
+    <string name="hestia_alarm_uncounted_never">この人には対象となるスマートフォンが一度もありません。在宅中でも、自動モードはアラームを警戒にすることがあります。</string>
+    <string name="hestia_alarm_uncounted_other">自動モードは、この人が在宅かどうかを確認しません。</string>
+    <string name="hestia_alarm_uncounted_start_afresh">最初からやり直すには、「解除」に切り替えてから「自動」に戻します。その後、自動モードは、この人たちが再び対象になるか除外されるまで待ちます。</string>
+    <string name="hestia_alarm_leave_out">除外する</string>
+    <string name="hestia_alarm_leave_out_undo">除外をやめる</string>
+    <string name="hestia_alarm_leave_out_title">%1$sさんを除外しますか？</string>
+    <string name="hestia_alarm_leave_out_undo_title">%1$sさんの除外をやめますか？</string>
+    <string name="hestia_alarm_leave_out_message">自動モードは、この人が在宅かどうかを確認せずにアラームを警戒にします。すぐに警戒になることもあります。そのとき在宅していると、アラームを作動させてしまう可能性があります。</string>
+    <string name="hestia_alarm_leave_out_undo_message">アラームが警戒中の場合、解除されることがあります。この人のスマートフォンが対象になるまで、自動モードはアラームを再び警戒にしないことがあります。</string>
+    <string name="hestia_alarm_leave_out_failed">変更を保存できませんでした。もう一度お試しください。</string>
 </resources>

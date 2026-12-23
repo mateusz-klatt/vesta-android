@@ -58,4 +58,23 @@
         <item quantity="many">An iomarca iarratas. Bain triail eile as i gceann %d soicind.</item>
         <item quantity="other">An iomarca iarratas. Bain triail eile as i gceann %d soicind.</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">Ní féidir leis an mód uathoibríoch an t-aláram a armáil: níl aon ghléas láithreachta gníomhach ann.</string>
+    <string name="hestia_alarm_idle_silent_devices">Ní féidir leis an mód uathoibríoch an t-aláram a armáil: tá na gléasanna láithreachta ciúin le rófhada.</string>
+    <string name="hestia_alarm_idle_location_unknown">Ní féidir leis an mód uathoibríoch an t-aláram a armáil: ní fios an bhfuil gach duine as baile.</string>
+    <string name="hestia_alarm_idle_member_not_counted">Ní féidir leis an mód uathoibríoch an t-aláram a armáil: tá duine a bhíodh san áireamh nach bhfuil a thuilleadh.</string>
+    <string name="hestia_alarm_idle_other">Ní féidir leis an mód uathoibríoch an t-aláram a armáil faoi láthair.</string>
+    <string name="hestia_alarm_uncounted_heading">Gan a bheith san áireamh sa mhód uathoibríoch</string>
+    <string name="hestia_alarm_uncounted_missing">Ní thuairiscíonn fón an duine seo a thuilleadh an bhfuil siad sa bhaile. Ní armálfaidh an mód uathoibríoch an t-aláram go dtí go dtuairisceoidh sé arís nó go bhfágfaidh bainisteoir an duine ar lár.</string>
+    <string name="hestia_alarm_uncounted_held">Stop fón an duine seo de thuairisciú agus an t-aláram armáilte. Is féidir leis an mód uathoibríoch an t-aláram a armáil gan an duine sin go dtí go dtiocfaidh duine atá san áireamh abhaile nó go n-athrófar an mód.</string>
+    <string name="hestia_alarm_uncounted_left_out">D’fhág bainisteoir an duine seo ar lár. Is féidir leis an mód uathoibríoch an t-aláram a armáil fiú má tá siad sa bhaile.</string>
+    <string name="hestia_alarm_uncounted_never">Ní raibh fón san áireamh ag an duine seo riamh. Is féidir leis an mód uathoibríoch an t-aláram a armáil fiú má tá siad sa bhaile.</string>
+    <string name="hestia_alarm_uncounted_other">Ní sheiceálann an mód uathoibríoch an bhfuil an duine seo sa bhaile.</string>
+    <string name="hestia_alarm_uncounted_start_afresh">Chun tosú as an nua, athraigh go “Díarmáilte” agus ar ais go “Uathoibríoch”. Fanfaidh an mód uathoibríoch ansin go dtí go mbeidh na daoine seo san áireamh arís nó fágtha ar lár.</string>
+    <string name="hestia_alarm_leave_out">Fág ar lár</string>
+    <string name="hestia_alarm_leave_out_undo">Ná fág ar lár níos mó</string>
+    <string name="hestia_alarm_leave_out_title">An bhfuil tú ag iarraidh %1$s a fhágáil ar lár?</string>
+    <string name="hestia_alarm_leave_out_undo_title">An bhfuil tú ag iarraidh stopadh de %1$s a fhágáil ar lár?</string>
+    <string name="hestia_alarm_leave_out_message">Armálfaidh an mód uathoibríoch an t-aláram gan seiceáil an bhfuil an duine seo sa bhaile, láithreach b’fhéidir. Má tá siad sa bhaile ansin, d’fhéadfaidís an t-aláram a spreagadh.</string>
+    <string name="hestia_alarm_leave_out_undo_message">Má tá an t-aláram armáilte, d’fhéadfadh sé seo é a dhíarmáil, agus seans nach n-armálfaidh an mód uathoibríoch arís é go dtí go mbeidh fón an duine seo san áireamh.</string>
+    <string name="hestia_alarm_leave_out_failed">Níorbh fhéidir an t-athrú a shábháil. Bain triail eile as.</string>
 </resources>

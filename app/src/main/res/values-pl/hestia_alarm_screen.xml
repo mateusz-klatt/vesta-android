@@ -57,4 +57,23 @@
         <item quantity="many">Zbyt wiele żądań. Spróbuj ponownie za %d sekund.</item>
         <item quantity="other">Zbyt wiele żądań. Spróbuj ponownie za %d sekundy.</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">Tryb automatyczny nie może uzbroić alarmu: nie ma aktywnego urządzenia zgłaszającego obecność.</string>
+    <string name="hestia_alarm_idle_silent_devices">Tryb automatyczny nie może uzbroić alarmu: urządzenia zgłaszające obecność zbyt długo milczą.</string>
+    <string name="hestia_alarm_idle_location_unknown">Tryb automatyczny nie może uzbroić alarmu: nie wiadomo, czy wszyscy są poza domem.</string>
+    <string name="hestia_alarm_idle_member_not_counted">Tryb automatyczny nie może uzbroić alarmu: ktoś z domowników przestał być uwzględniany.</string>
+    <string name="hestia_alarm_idle_other">Tryb automatyczny nie może teraz uzbroić alarmu.</string>
+    <string name="hestia_alarm_uncounted_heading">Nieuwzględniani w trybie automatycznym</string>
+    <string name="hestia_alarm_uncounted_missing">Telefon tej osoby nie zgłasza już, czy jest ona w domu. Tryb automatyczny nie uzbroi alarmu, dopóki telefon znów tego nie zgłosi albo menedżer nie pominie tej osoby.</string>
+    <string name="hestia_alarm_uncounted_held">Telefon tej osoby przestał zgłaszać obecność, gdy alarm był uzbrojony. Tryb automatyczny może nadal uzbrajać alarm bez tej osoby, dopóki ktoś z uwzględnianych nie wróci do domu albo tryb nie zostanie zmieniony.</string>
+    <string name="hestia_alarm_uncounted_left_out">Osoba pominięta przez menedżera. Tryb automatyczny może uzbroić alarm, nawet gdy jest ona w domu.</string>
+    <string name="hestia_alarm_uncounted_never">Żaden telefon tej osoby nie był jeszcze uwzględniany. Tryb automatyczny może uzbroić alarm, nawet gdy jest ona w domu.</string>
+    <string name="hestia_alarm_uncounted_other">Tryb automatyczny nie sprawdza, czy ta osoba jest w domu.</string>
+    <string name="hestia_alarm_uncounted_start_afresh">Aby zacząć od nowa, przełącz na „Rozbrojony”, a potem z powrotem na „Automatyczny”. Tryb automatyczny poczeka wtedy, aż te osoby znów będą uwzględniane albo zostaną pominięte.</string>
+    <string name="hestia_alarm_leave_out">Pomiń</string>
+    <string name="hestia_alarm_leave_out_undo">Nie pomijaj</string>
+    <string name="hestia_alarm_leave_out_title">Pominąć użytkownika %1$s?</string>
+    <string name="hestia_alarm_leave_out_undo_title">Przestać pomijać użytkownika %1$s?</string>
+    <string name="hestia_alarm_leave_out_message">Tryb automatyczny będzie uzbrajać alarm bez sprawdzania, czy ta osoba jest w domu, być może od razu. Jeśli będzie wtedy w domu, może wywołać alarm.</string>
+    <string name="hestia_alarm_leave_out_undo_message">Jeśli alarm jest uzbrojony, może się przez to rozbroić, a tryb automatyczny może nie uzbroić go ponownie, dopóki telefon tej osoby nie będzie uwzględniany.</string>
+    <string name="hestia_alarm_leave_out_failed">Nie udało się zapisać zmiany. Spróbuj ponownie.</string>
 </resources>

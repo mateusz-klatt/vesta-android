@@ -55,4 +55,23 @@
         <item quantity="one">For mange anmodninger. Prøv igen om %d sekund.</item>
         <item quantity="other">For mange anmodninger. Prøv igen om %d sekunder.</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">Automatisk tilstand kan ikke tilkoble alarmen: Der er ingen aktiv tilstedeværelsesenhed.</string>
+    <string name="hestia_alarm_idle_silent_devices">Automatisk tilstand kan ikke tilkoble alarmen: Tilstedeværelsesenhederne har været tavse for længe.</string>
+    <string name="hestia_alarm_idle_location_unknown">Automatisk tilstand kan ikke tilkoble alarmen: Det vides ikke, om alle er væk.</string>
+    <string name="hestia_alarm_idle_member_not_counted">Automatisk tilstand kan ikke tilkoble alarmen: En person, der før blev talt med, bliver det ikke længere.</string>
+    <string name="hestia_alarm_idle_other">Automatisk tilstand kan ikke tilkoble alarmen lige nu.</string>
+    <string name="hestia_alarm_uncounted_heading">Tælles ikke med i automatisk tilstand</string>
+    <string name="hestia_alarm_uncounted_missing">Personens telefon melder ikke længere, om vedkommende er hjemme. Automatisk tilstand tilkobler ikke alarmen, før telefonen gør det igen, eller en administrator udelader personen.</string>
+    <string name="hestia_alarm_uncounted_held">Personens telefon holdt op med at melde, mens alarmen var tilkoblet. Automatisk tilstand kan stadig tilkoble alarmen uden vedkommende, indtil en person, der tælles med, kommer hjem, eller tilstanden ændres.</string>
+    <string name="hestia_alarm_uncounted_left_out">Udeladt af en administrator. Automatisk tilstand kan tilkoble alarmen, selvom personen er hjemme.</string>
+    <string name="hestia_alarm_uncounted_never">Personen har aldrig haft en telefon, der tælles med. Automatisk tilstand kan tilkoble alarmen, selvom personen er hjemme.</string>
+    <string name="hestia_alarm_uncounted_other">Automatisk tilstand kontrollerer ikke, om personen er hjemme.</string>
+    <string name="hestia_alarm_uncounted_start_afresh">Skift til “Frakoblet” og tilbage til “Automatisk” for at begynde forfra. Automatisk tilstand venter derefter, til disse personer igen tælles med eller udelades.</string>
+    <string name="hestia_alarm_leave_out">Udelad</string>
+    <string name="hestia_alarm_leave_out_undo">Udelad ikke længere</string>
+    <string name="hestia_alarm_leave_out_title">Vil du udelade %1$s?</string>
+    <string name="hestia_alarm_leave_out_undo_title">Vil du ikke længere udelade %1$s?</string>
+    <string name="hestia_alarm_leave_out_message">Automatisk tilstand tilkobler alarmen uden at kontrollere, om personen er hjemme, muligvis med det samme. Er personen hjemme på det tidspunkt, kan vedkommende udløse alarmen.</string>
+    <string name="hestia_alarm_leave_out_undo_message">Hvis alarmen er tilkoblet, kan det frakoble den, og automatisk tilstand tilkobler den måske ikke igen, før personens telefon tælles med.</string>
+    <string name="hestia_alarm_leave_out_failed">Ændringen kunne ikke gemmes. Prøv igen.</string>
 </resources>

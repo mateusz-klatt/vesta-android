@@ -56,4 +56,23 @@
         <item quantity="two">יותר מדי בקשות. יש לנסות שוב בעוד שתי שניות (%d).</item>
         <item quantity="other">יותר מדי בקשות. יש לנסות שוב בעוד %d שניות.</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">המצב האוטומטי אינו יכול לדרוך את האזעקה: אין מכשיר נוכחות פעיל.</string>
+    <string name="hestia_alarm_idle_silent_devices">המצב האוטומטי אינו יכול לדרוך את האזעקה: מכשירי הנוכחות שקטים זמן רב מדי.</string>
+    <string name="hestia_alarm_idle_location_unknown">המצב האוטומטי אינו יכול לדרוך את האזעקה: לא ידוע אם כולם מחוץ לבית.</string>
+    <string name="hestia_alarm_idle_member_not_counted">המצב האוטומטי אינו יכול לדרוך את האזעקה: מישהו שנספר בעבר כבר לא נספר.</string>
+    <string name="hestia_alarm_idle_other">המצב האוטומטי אינו יכול לדרוך את האזעקה כרגע.</string>
+    <string name="hestia_alarm_uncounted_heading">לא נספרים במצב אוטומטי</string>
+    <string name="hestia_alarm_uncounted_missing">הטלפון של אדם זה כבר לא מדווח אם הוא בבית. המצב האוטומטי לא ידרוך את האזעקה עד שהטלפון ידווח שוב או עד שמנהל יחריג את האדם.</string>
+    <string name="hestia_alarm_uncounted_held">הטלפון של אדם זה הפסיק לדווח בזמן שהאזעקה הייתה דרוכה. המצב האוטומטי עדיין יכול לדרוך את האזעקה בלי האדם הזה עד שמישהו שנספר יחזור הביתה או עד שהמצב ישתנה.</string>
+    <string name="hestia_alarm_uncounted_left_out">אדם זה הוחרג על ידי מנהל. המצב האוטומטי יכול לדרוך את האזעקה גם כשהוא בבית.</string>
+    <string name="hestia_alarm_uncounted_never">לאדם זה מעולם לא היה טלפון שנספר. המצב האוטומטי יכול לדרוך את האזעקה גם כשהוא בבית.</string>
+    <string name="hestia_alarm_uncounted_other">המצב האוטומטי אינו בודק אם אדם זה בבית.</string>
+    <string name="hestia_alarm_uncounted_start_afresh">כדי להתחיל מחדש, עברו אל „מנוטרלת” וחזרו אל „אוטומטי”. לאחר מכן המצב האוטומטי ימתין עד שאנשים אלה ייספרו שוב או יוחרגו.</string>
+    <string name="hestia_alarm_leave_out">החרגה</string>
+    <string name="hestia_alarm_leave_out_undo">ביטול ההחרגה</string>
+    <string name="hestia_alarm_leave_out_title">להחריג את %1$s?</string>
+    <string name="hestia_alarm_leave_out_undo_title">להפסיק להחריג את %1$s?</string>
+    <string name="hestia_alarm_leave_out_message">המצב האוטומטי ידרוך את האזעקה בלי לבדוק אם אדם זה בבית, אולי מייד. אם הוא יהיה אז בבית, הוא עלול להפעיל את האזעקה.</string>
+    <string name="hestia_alarm_leave_out_undo_message">אם האזעקה דרוכה, הדבר עלול לנטרל אותה, וייתכן שהמצב האוטומטי לא ידרוך אותה שוב עד שהטלפון של אדם זה ייספר.</string>
+    <string name="hestia_alarm_leave_out_failed">לא ניתן היה לשמור את השינוי. נסו שוב.</string>
 </resources>

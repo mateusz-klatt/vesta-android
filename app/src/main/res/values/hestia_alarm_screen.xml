@@ -55,4 +55,23 @@
         <item quantity="one">Too many requests. Try again in %d second.</item>
         <item quantity="other">Too many requests. Try again in %d seconds.</item>
     </plurals>
+    <string name="hestia_alarm_idle_no_device">Automatic mode can’t arm the alarm: there is no active presence device.</string>
+    <string name="hestia_alarm_idle_silent_devices">Automatic mode can’t arm the alarm: the presence devices have been silent for too long.</string>
+    <string name="hestia_alarm_idle_location_unknown">Automatic mode can’t arm the alarm: it isn’t known whether everyone is away.</string>
+    <string name="hestia_alarm_idle_member_not_counted">Automatic mode can’t arm the alarm: someone who used to be counted no longer is.</string>
+    <string name="hestia_alarm_idle_other">Automatic mode can’t arm the alarm right now.</string>
+    <string name="hestia_alarm_uncounted_heading">Not counted in automatic mode</string>
+    <string name="hestia_alarm_uncounted_missing">Their phone no longer reports whether they’re home. Automatic mode won’t arm the alarm until it does or a manager leaves them out.</string>
+    <string name="hestia_alarm_uncounted_held">Their phone stopped reporting while the alarm was armed. Automatic mode can still arm the alarm without them until a counted person comes home or the mode is changed.</string>
+    <string name="hestia_alarm_uncounted_left_out">Left out by a manager. Automatic mode can arm the alarm even while they’re home.</string>
+    <string name="hestia_alarm_uncounted_never">They’ve never had a phone that counts. Automatic mode can arm the alarm even while they’re home.</string>
+    <string name="hestia_alarm_uncounted_other">Automatic mode doesn’t check whether they’re home.</string>
+    <string name="hestia_alarm_uncounted_start_afresh">To start afresh, switch to Disarmed and back to Automatic. Automatic mode then waits until these people are counted again or left out.</string>
+    <string name="hestia_alarm_leave_out">Leave out</string>
+    <string name="hestia_alarm_leave_out_undo">Don’t leave out</string>
+    <string name="hestia_alarm_leave_out_title">Leave %1$s out?</string>
+    <string name="hestia_alarm_leave_out_undo_title">Stop leaving %1$s out?</string>
+    <string name="hestia_alarm_leave_out_message">Automatic mode will arm the alarm without checking whether they’re home, possibly right away. If they’re home then, they can set it off.</string>
+    <string name="hestia_alarm_leave_out_undo_message">If the alarm is armed, this can turn it off, and automatic mode may not arm it again until their phone is counted.</string>
+    <string name="hestia_alarm_leave_out_failed">Couldn’t save the change. Try again.</string>
 </resources>

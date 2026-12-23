@@ -80,7 +80,7 @@ class HestiaAlarmApiTest {
     }
 
     @Test
-    fun readsUseTheSessionAndOnlyEventsNameAContract() = runTest {
+    fun readsUseTheSessionAndNameTheirContract() = runTest {
         val sent = mutableListOf<HestiaRequest>()
         var status = 200
         val api = HestiaAlarmApi { request ->
@@ -94,8 +94,8 @@ class HestiaAlarmApiTest {
         assertTrue(api.events(session, cursor = "1.0:e") is HestiaAlarmRead.Loaded)
         assertEquals(mapOf("limit" to "50", "cursor" to "1.0:e"), sent.last().query)
         assertTrue(sent.all { it.bearerToken == "fixture-session" && it.method == "GET" })
-        // The version only adds fire_at; an older server ignores it.
-        assertEquals(listOf(null, "0.103.0"), sent.map { it.contractVersion })
+        // The versions only add fields; an older server ignores them.
+        assertEquals(listOf("0.104.0", "0.103.0"), sent.map { it.contractVersion })
         status = 404
         assertEquals(HestiaAlarmRead.Unavailable, api.status(session))
         assertEquals(HestiaAlarmRead.Unavailable, api.events(session))
@@ -104,6 +104,91 @@ class HestiaAlarmApiTest {
             kotlinx.coroutines.runBlocking { api.status(session) }
         }.kind)
     }
+
+    private fun status(fields: String = "", mode: String = "auto", members: String = """{"username":"owner","presence":"home"}""") =
+        decodeAlarmStatus(json("""{"mode":"$mode","effective_armed":false,"household":"unknown","members":[$members]$fields}"""))
+
+    @Test
+    fun uncountedMembersAndTheIdleReasonMatterOnlyInAuto() {
+        val listed = ""","auto_idle_reason":"member_not_counted","uncounted_members":[{"username":"gone","status":"missing"},
+            {"username":"kept","status":"held"},{"username":"excused","status":"left_out"},{"username":"phoneless","status":"never_counted"},
+            {"username":"future","status":"on_holiday"},{"username":"silent"},{"status":"missing"},7]"""
+        val uncounted = listOf(
+            AlarmUncountedMember("gone", AlarmUncountedStatus.Missing), AlarmUncountedMember("kept", AlarmUncountedStatus.Held),
+            AlarmUncountedMember("excused", AlarmUncountedStatus.LeftOut),
+            AlarmUncountedMember("phoneless", AlarmUncountedStatus.NeverCounted),
+            AlarmUncountedMember("future", AlarmUncountedStatus.Unknown), AlarmUncountedMember("silent", AlarmUncountedStatus.Unknown),
+        )
+        val auto = status(listed)
+        assertEquals(AlarmIdleReason.MemberNotCounted, auto.idleReason)
+        assertEquals("An unknown status still means not counted", uncounted, auto.uncountedInAuto)
+        assertFalse(auto.isNobodyCounted)
+        assertTrue(auto.canStartAfresh)
+
+        for (mode in listOf("armed", "disarmed", "vacation")) {
+            val other = status(listed, mode)
+            assertNull(mode, other.idleReason)
+            assertTrue(mode, other.uncountedInAuto.isEmpty())
+            assertFalse(mode, other.canStartAfresh)
+        }
+        assertFalse("With nobody counted there is nothing to wait for", status(listed, members = "").canStartAfresh)
+        assertFalse(
+            "Only a hold ends with the mode",
+            status(""","uncounted_members":[{"username":"gone","status":"missing"}]""").canStartAfresh,
+        )
+        val reasons = mapOf(
+            "no_device" to AlarmIdleReason.NoDevice, "silent_devices" to AlarmIdleReason.SilentDevices,
+            "location_unknown" to AlarmIdleReason.LocationUnknown, "something_new" to AlarmIdleReason.Unknown,
+        )
+        for ((wire, reason) in reasons) assertEquals(reason, status(""","auto_idle_reason":"$wire"""").idleReason)
+        for (fields in listOf("", ""","auto_idle_reason":null,"uncounted_members":null""")) {
+            assertNull(status(fields).idleReason)
+            assertTrue(status(fields).uncountedInAuto.isEmpty())
+        }
+    }
+
+    @Test
+    fun leavingAMemberOutSendsTheChoiceAndChecksTheAnswer() = runTest {
+        val sent = mutableListOf<HestiaRequest>()
+        val saved = """{"ok":true,"username":"gone","left_out":true,"effective_armed":true}"""
+        var reply = HestiaResponse(200, saved)
+        val api = HestiaAlarmApi { request -> sent += request; reply }
+        val choice = AlarmLeaveOut("gone", leftOut = true)
+        assertEquals(HestiaAlarmWrite.Done(Unit), api.leaveOut(session, choice))
+        val request = sent.single()
+        assertEquals(listOf("POST", "/api/alarm/members/leave-out", "0.104.0", "fixture-session"),
+            listOf(request.method, request.path, request.contractVersion, request.bearerToken))
+        assertEquals("""{"username":"gone","left_out":true}""", request.body)
+
+        for (wrong in listOf(saved.replace("gone", "other"), saved.replace("\"left_out\":true", "\"left_out\":false"),
+            saved.replace("\"ok\":true", "\"ok\":false"), "{}")) {
+            reply = HestiaResponse(200, wrong)
+            assertEquals(wrong, HestiaFailureKind.InvalidResponse, leaveOutFailure(api, choice))
+        }
+        val refusals = listOf(
+            HestiaResponse(404, """{"ok":false,"error":"alarm_member_missing"}""") to HestiaAlarmWrite.Stale,
+            HestiaResponse(409, """{"ok":false,"error":"alarm_member_counted"}""") to HestiaAlarmWrite.Stale,
+            HestiaResponse(409, """{"ok":false,"error":"alarm_member_never_counted"}""") to HestiaAlarmWrite.Stale,
+            // An older hestia has no such route or doesn't know the contract.
+            HestiaResponse(404, """{"ok":false,"error":"not_found"}""") to HestiaAlarmWrite.Failed,
+            HestiaResponse(404, "<html>") to HestiaAlarmWrite.Failed,
+            HestiaResponse(400, """{"ok":false,"error":"contract_version_invalid"}""") to HestiaAlarmWrite.Failed,
+            HestiaResponse(429, retryAfter = "5") to HestiaAlarmWrite.RateLimited,
+            HestiaResponse(503) to HestiaAlarmWrite.Failed,
+        )
+        for ((response, expected) in refusals) {
+            reply = response
+            assertEquals("${response.status} ${response.body}", expected, api.leaveOut(session, choice))
+        }
+        reply = HestiaResponse(401)
+        assertEquals(HestiaFailureKind.Unauthorized, leaveOutFailure(api, choice))
+        reply = HestiaResponse(403)
+        assertEquals(HestiaFailureKind.Forbidden, leaveOutFailure(api, choice))
+    }
+
+    private fun leaveOutFailure(api: HestiaAlarmApi, choice: AlarmLeaveOut) = assertThrows(HestiaFailure::class.java) {
+        kotlinx.coroutines.runBlocking { api.leaveOut(session, choice) }
+    }.kind
 
     @Test
     fun modeAndAcknowledgeSendTheSchemaBodiesAndMapRefusals() = runTest {

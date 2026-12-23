@@ -110,9 +110,12 @@ class HestiaAlarmDevicesTest {
         runCurrent()
         assertEquals(3, fixture.count(HestiaAlarmDevicesPath))
 
-        // Of the other reads, only the event list names a contract.
+        // The other reads name their own contract.
         val others = fixture.sent.filter { it.path != HestiaAlarmDevicesPath }
-        assertTrue(others.all { it.contractVersion == "0.103.0".takeIf { _ -> it.path == HestiaAlarmEventsPath } })
+        assertEquals(
+            setOf(HestiaAlarmStatusPath to "0.104.0", HestiaAlarmEventsPath to "0.103.0"),
+            others.map { it.path to it.contractVersion }.toSet(),
+        )
     }
 
     @Test
