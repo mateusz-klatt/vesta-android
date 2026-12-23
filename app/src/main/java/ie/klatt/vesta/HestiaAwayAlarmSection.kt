@@ -151,7 +151,7 @@ internal fun HestiaAwayAlarmSection(
             modifier = Modifier.padding(horizontal = 24.dp),
         )
     }
-    if (ui.tokenUnrecognized) {
+    if (ui.tokenUnrecognized || ui.reportRejected) {
         Text(
             text = stringResource(R.string.hestia_alarm_token_unrecognized),
             modifier = Modifier.padding(horizontal = 24.dp),

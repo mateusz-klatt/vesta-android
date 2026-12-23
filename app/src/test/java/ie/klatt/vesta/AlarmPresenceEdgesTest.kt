@@ -3,9 +3,14 @@ package ie.klatt.vesta
 import java.io.File
 import javax.crypto.KeyGenerator
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -156,6 +161,33 @@ class AlarmPresenceEdgesTest {
             HestiaResponse(200, """{"ok":true,"state":"travelling"}""")
         })
         assertEquals(AlarmReportResult.Degraded, degraded.report(credential, AlarmPlace.Home) { true })
+    }
+
+    @Test
+    fun theTransportTellsARejectedReportFromAProxysBadRequest() = runBlocking {
+        fun answering(body: String, type: String) = HestiaAlarmPresenceApi(HttpsHestiaTransport(
+            HttpsHestiaTransport.defaultClient.newBuilder().addInterceptor { chain ->
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(400)
+                    .message("Synthetic response")
+                    .body(body.toResponseBody(type.toMediaType()))
+                    .build()
+            }.build(),
+        ))
+        val json = "application/json; charset=utf-8"
+        val replies = listOf(
+            Triple("""{"ok":false,"error":"alarm_invalid_request"}""", json, AlarmReportResult.Rejected),
+            // hestia's codes for a request that arrived broken.
+            Triple("""{"ok":false,"error":"invalid JSON"}""", json, AlarmReportResult.Retry),
+            Triple("""{"ok":false,"error":"budget_auth_ambiguous"}""", json, AlarmReportResult.Retry),
+            Triple("<html>Bad Request</html>", "text/html", AlarmReportResult.Retry),
+            Triple("", json, AlarmReportResult.Retry),
+        )
+        replies.forEach { (body, type, expected) ->
+            assertEquals(body, expected, answering(body, type).report(credential, AlarmPlace.Away) { true })
+        }
     }
 
     @Test

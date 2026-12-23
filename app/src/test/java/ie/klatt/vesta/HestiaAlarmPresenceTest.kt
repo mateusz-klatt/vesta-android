@@ -372,6 +372,45 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
+    fun aReportHestiaRejectsIsSentOnceAndShownUntilItTakesOne() = runTest {
+        val harness = harness()
+        harness.arm()
+        harness.statuses.add(400)
+        harness.errorCode = "alarm_invalid_request"
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        advanceUntilIdle()
+        assertEquals(1, harness.requests.size)
+        assertTrue(harness.coordinator.ui.value.reportRejected)
+        // Another token would change nothing, so none is asked for.
+        assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
+
+        harness.coordinator.onForeground()
+        advanceUntilIdle()
+        assertEquals(2, harness.requests.size)
+        assertFalse(harness.coordinator.ui.value.reportRejected)
+    }
+
+    @Test
+    fun aRejectedReportSaysNothingAboutAnotherTokenOrAPhoneThatDoesNotReport() = runTest {
+        val harness = harness()
+        harness.arm()
+        harness.statuses.addAll(listOf(400, 400))
+        harness.errorCode = "alarm_invalid_request"
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        harness.coordinator.refreshFromWorker()
+        assertTrue(harness.coordinator.ui.value.reportRejected)
+        harness.coordinator.onAccess(true, credential.copy(token = "hdt1.synthetic-other-token"), paired = true)
+        assertFalse(harness.coordinator.ui.value.reportRejected)
+
+        harness.coordinator.refreshFromWorker()
+        assertTrue(harness.coordinator.ui.value.reportRejected)
+        harness.coordinator.onToggle(false, fineGranted = true, backgroundGranted = true)
+        advanceUntilIdle()
+        assertFalse(harness.coordinator.ui.value.reportRejected)
+    }
+
+    @Test
     fun anInvalidTokenThenAMissingRouteLeavesPeriodicRecoveryScheduled() = runTest {
         val harness = harness()
         harness.arm()

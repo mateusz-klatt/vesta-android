@@ -281,6 +281,8 @@ internal data class AlarmPresenceUi(
     val phase: AlarmPermissionPhase = AlarmPermissionPhase.Idle,
     val repair: AlarmRepair = AlarmRepair.None,
     val tokenUnrecognized: Boolean = false,
+    /** Hestia rejected the last report itself, which pairing again would not change. */
+    val reportRejected: Boolean = false,
     val savingHome: Boolean = false,
     val homeFailed: Boolean = false,
     /** Home is saved, but nothing watches it, so leaving goes unnoticed. */
@@ -325,6 +327,8 @@ internal class AlarmPresenceCoordinator(
     private var expiredCredential: AlarmReporterCredential? = null
     /** The token hestia last refused a report from. Until another replaces it, this device counts as unable to report. */
     private var refusedCredential: AlarmReporterCredential? = null
+    /** The token of the last report, if hestia rejected what the report said. */
+    private var rejectedCredential: AlarmReporterCredential? = null
     private var deviceExpired = false
     private var reportGeneration = 0L
     private var homeGeneration = 0L
@@ -1284,10 +1288,9 @@ internal class AlarmPresenceCoordinator(
                         AlarmReportResult.Recorded, AlarmReportResult.Degraded, AlarmReportResult.Replaced -> null
                         else -> marker
                     }
-                    if (nextMarker != marker) {
-                        clearGate.unrecognizedToken = nextMarker
-                        publish()
-                    }
+                    if (nextMarker != marker) clearGate.unrecognizedToken = nextMarker
+                    rejectedCredential = current.takeIf { result == AlarmReportResult.Rejected }
+                    publish()
                     if (currentEnrollment().let { it.undelivered && it.lastPlace == place }) {
                         updateEnrollment { if (it.lastPlace == place) it.copy(undelivered = false) else it }
                     }
@@ -1538,6 +1541,7 @@ internal class AlarmPresenceCoordinator(
             phase = phase,
             repair = repair,
             tokenUnrecognized = unrecognized && repair == AlarmRepair.PairAgain,
+            reportRejected = allowed && enrollment.reporting && credential != null && credential == rejectedCredential,
             savingHome = savingHome,
             homeFailed = homeFailed,
             // Also when the id of a replacement fence could not be stored, so none is registered.

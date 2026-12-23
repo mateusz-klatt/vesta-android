@@ -279,7 +279,11 @@ internal class HttpsHestiaTransport(
             BudgetTransactionsPath,
         )
         private const val MaxJsonErrorBytes = HestiaDeviceRevocationDenialMaxBytes
-        private val PresenceErrors = setOf(HttpURLConnection.HTTP_UNAUTHORIZED, HttpURLConnection.HTTP_FORBIDDEN)
+        private val PresenceErrors = setOf(
+            HttpURLConnection.HTTP_BAD_REQUEST,
+            HttpURLConnection.HTTP_UNAUTHORIZED,
+            HttpURLConnection.HTTP_FORBIDDEN,
+        )
         private val DeviceRevocationErrors = setOf(HttpURLConnection.HTTP_UNAUTHORIZED)
         private val DeviceExchangeErrors = setOf(
             HttpURLConnection.HTTP_BAD_REQUEST,
