@@ -26,6 +26,7 @@ internal class HestiaBudgetStore(
     private var request: Job? = null
     private var catalogRequest: Job? = null
     private var analyticsRequest: Job? = null
+    private var balancesRequest: Job? = null
     val transactions = transactionStore(transactionApi)
     val categoryTransactions = transactionStore(transactionApi)
 
@@ -51,6 +52,7 @@ internal class HestiaBudgetStore(
         request?.cancel()
         catalogRequest?.cancel()
         analyticsRequest?.cancel()
+        balancesRequest?.cancel()
         transactions.close()
         categoryTransactions.close()
         mutableUi.value = null
@@ -109,6 +111,7 @@ internal class HestiaBudgetStore(
         val previous = mutableUi.value?.takeIf { keepPrevious && it.content is HestiaBudgetContent.Loaded }
         val previousMonth = (previous?.content as? HestiaBudgetContent.Loaded)?.monthly
         analyticsRequest?.cancel()
+        balancesRequest?.cancel()
         mutableUi.value = previous?.copy(isRefreshing = true)
             ?: HestiaBudgetUi(
                 catalog = opened.catalog,
@@ -132,11 +135,17 @@ internal class HestiaBudgetStore(
                     content = HestiaBudgetContent.Loaded(result.withCatalogHues(opened.catalog.colorHues())),
                     canGoNext = result.period < currentMonth,
                     analytics = keptAnalytics ?: HestiaBudgetAnalyticsContent.Loading,
+                    balances = when {
+                        result.period != currentMonth -> null
+                        previousMonth?.period == result.period -> previous.balances
+                        else -> HestiaBudgetBalances.Loading
+                    },
                     catalog = opened.catalog,
                     catalogStatus = opened.catalogStatus,
                     sharedReadOnly = opened.sharedReadOnly,
                 )
                 loadAnalytics(opened, result.period, result.currency)
+                if (result.period == currentMonth) loadBalances(opened)
                 val query = HestiaBudgetTransactionQuery(result.period, result.currency)
                 if (transactions.ui.value?.query != query) transactions.open(query)
             } catch (failure: HestiaBudgetFailure) {
@@ -209,6 +218,20 @@ internal class HestiaBudgetStore(
                 HestiaBudgetAnalyticsContent.Loaded(HestiaBudgetAnalytics(overviewResult.getOrThrow(), monthsResult.getOrThrow()))
             }
             showAnalytics(opened, period, currency, analytics)
+        }
+    }
+
+    /** The balances describe now, so only the current month has them. Without them the rest of the budget stays. */
+    private fun loadBalances(opened: Active) {
+        balancesRequest = requests.launch {
+            val balances = try {
+                val money = api.money(opened.apiAccess) { isCurrent(opened) }
+                money?.takeIf { it.sections.isNotEmpty() }?.let(HestiaBudgetBalances::Loaded)
+            } catch (failure: HestiaBudgetFailure) {
+                if (!isCurrent(opened) || handleDenial(failure)) return@launch
+                HestiaBudgetBalances.Failed
+            }
+            if (isCurrent(opened)) mutableUi.value = mutableUi.value?.copy(balances = balances)
         }
     }
 

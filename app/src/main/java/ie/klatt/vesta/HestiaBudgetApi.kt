@@ -88,6 +88,18 @@ internal class HestiaBudgetApi(private val transport: HestiaTransport = HttpsHes
         return readBudget(access, BudgetChartsPath, isCurrent, query) { it.budgetChartMonths(period, currency) }
     }
 
+    /** Null when this hestia doesn't offer the balances. */
+    suspend fun money(access: HestiaBudgetAccess, isCurrent: () -> Boolean): HestiaBudgetMoney? =
+        requestBudget(access, BudgetMoneyPath, isCurrent, contractVersion = BudgetMoneyContract) { response ->
+            when (response.status) {
+                200 -> response.json().budgetMoneyOnAccounts()
+                // Before 0.109.0 hestia refuses the route it doesn't know with the same 403 as a withdrawn permission,
+                // so here that status says nothing about access. The other budget reads still do.
+                403, 404 -> null
+                else -> throw response.status.budgetFailure()
+            }
+        }
+
     private suspend fun requireValidAnalyticsQuery(period: YearMonth, currency: String, isCurrent: () -> Boolean) {
         if (period.year !in 1900..9999 || !BudgetCurrency.matches(currency)) {
             requireCurrentBudget(isCurrent)
@@ -101,6 +113,18 @@ internal class HestiaBudgetApi(private val transport: HestiaTransport = HttpsHes
         isCurrent: () -> Boolean,
         query: Map<String, String> = emptyMap(),
         decode: (JsonObject) -> T,
+    ): T = requestBudget(access, path, isCurrent, query) { response ->
+        if (response.status != 200) throw response.status.budgetFailure()
+        decode(response.json())
+    }
+
+    private suspend fun <T> requestBudget(
+        access: HestiaBudgetAccess,
+        path: String,
+        isCurrent: () -> Boolean,
+        query: Map<String, String> = emptyMap(),
+        contractVersion: String? = null,
+        read: (HestiaResponse) -> T,
     ): T {
         requireCurrentBudget(isCurrent)
         val credential = access.credential
@@ -110,12 +134,12 @@ internal class HestiaBudgetApi(private val transport: HestiaTransport = HttpsHes
             path = path,
             bearerToken = credential.token,
             query = query,
+            contractVersion = contractVersion,
         )
         return try {
             val response = transport.execute(request)
             requireCurrentBudget(isCurrent)
-            if (response.status != 200) throw response.status.budgetFailure()
-            val result = decode(response.json())
+            val result = read(response)
             requireCurrentBudget(isCurrent)
             result
         } catch (failure: HestiaFailure) {
@@ -129,6 +153,10 @@ private const val MonthlyBudgetPath = "/api/budget/analytics/monthly-budget"
 private const val BudgetCategoriesPath = "/api/budget/analytics/categories"
 private const val BudgetOverviewPath = "/api/budget/analytics/overview"
 private const val BudgetChartsPath = "/api/budget/analytics/monthly-budget/charts"
+private const val BudgetMoneyPath = "/api/budget/analytics/money"
+
+/** The first version that says whose account it is. */
+private const val BudgetMoneyContract = "0.110.0"
 internal const val BudgetChartHistory = 6
 private const val BudgetMoneyMaxLength = 192
 private val BudgetCurrency = Regex("[A-Z]{3}")
@@ -234,6 +262,89 @@ private fun JsonObject.budgetChartMonths(requestedPeriod: YearMonth, requestedCu
         )
     }
 }
+
+private fun JsonObject.budgetMoneyOnAccounts(): HestiaBudgetMoney {
+    val accounts = budgetObjects("accounts").map { it.budgetAccount() }
+    val totals = budgetObjects("totals")
+    // In hestia's order. There are none before 0.110.0, or while no account has a holder.
+    val holders = if (this["holders"] == null) {
+        emptyList()
+    } else {
+        budgetObjects("holders").map { it.budgetObject("holder")?.budgetHolder() to it.budgetObjects("totals") }
+    }
+    return HestiaBudgetMoney(
+        HestiaBudgetAccountKind.entries.mapNotNull { kind ->
+            val members = accounts.filter { it.kind == kind }
+            if (members.isEmpty()) return@mapNotNull null
+            HestiaBudgetMoneySection(
+                kind = kind,
+                totals = totals.budgetTotals(kind, members),
+                isIncomplete = members.any { it.amount == null },
+                groups = (holders.map { it.first } + members.map { it.holder }).distinctBy { it?.key }.mapNotNull { holder ->
+                    val own = members.filter { it.holder?.key == holder?.key }.ifEmpty { return@mapNotNull null }
+                    val subtotals = holders.firstOrNull { it.first?.key == holder?.key }?.second.orEmpty()
+                    HestiaBudgetMoneyGroup(holder, subtotals.budgetTotals(kind, own), own)
+                },
+            )
+        },
+    )
+}
+
+/** hestia sends every currency for every kind of account. Only those that these accounts use belong here. */
+private fun List<JsonObject>.budgetTotals(
+    kind: HestiaBudgetAccountKind,
+    accounts: List<HestiaBudgetAccount>,
+): List<HestiaBudgetAmount> {
+    val currencies = accounts.mapNotNull { it.amount?.currency }.toSet()
+    val field = when (kind) {
+        HestiaBudgetAccountKind.Current -> "current"
+        HestiaBudgetAccountKind.CreditCard -> "card_debt"
+        HestiaBudgetAccountKind.Savings -> "savings"
+        HestiaBudgetAccountKind.Other -> "other"
+    }
+    return filter { it.budgetCurrency("currency") in currencies }
+        .map { HestiaBudgetAmount(it.budgetMoney(field), it.budgetCurrency("currency")) }
+}
+
+private fun JsonObject.budgetAccount(): HestiaBudgetAccount {
+    val kind = when (budgetText("kind") ?: invalidBudget()) {
+        "current" -> HestiaBudgetAccountKind.Current
+        "credit_card" -> HestiaBudgetAccountKind.CreditCard
+        "savings" -> HestiaBudgetAccountKind.Savings
+        else -> HestiaBudgetAccountKind.Other
+    }
+    val currency = budgetText("currency")?.let { it.takeIf(BudgetCurrency::matches) ?: invalidBudget() }
+    fun amount(field: String): HestiaBudgetAmount? = budgetText(field)?.let { _ ->
+        currency?.let { HestiaBudgetAmount(budgetMoney(field), it) }
+    }
+    return HestiaBudgetAccount(
+        id = budgetText("account_id") ?: invalidBudget(),
+        kind = kind,
+        bankName = budgetText("bank_name") ?: invalidBudget(),
+        product = budgetText("product"),
+        maskedSuffix = budgetText("masked_suffix"),
+        amount = amount(if (kind == HestiaBudgetAccountKind.CreditCard) "debt" else "available"),
+        lacksLimit = kind == HestiaBudgetAccountKind.CreditCard &&
+            budgetText("debt") == null && budgetText("available") != null,
+        held = amount("held")?.takeUnless { it.value.signum() == 0 },
+        fetchedAt = budgetTimestamp("fetched_at"),
+        isStale = budgetText("status") == "stale",
+        holder = budgetObject("holder")?.budgetHolder(),
+    )
+}
+
+private fun JsonObject.budgetHolder(): HestiaBudgetAccountHolder {
+    val kind = budgetText("kind") ?: invalidBudget()
+    val name = budgetText("name")
+    return when (kind) {
+        "joint" -> HestiaBudgetAccountHolder.Joint
+        "person" -> HestiaBudgetAccountHolder.Person(name.orEmpty())
+        else -> HestiaBudgetAccountHolder.Other(name ?: kind)
+    }
+}
+
+private fun JsonObject.budgetObjects(field: String): List<JsonObject> =
+    (this[field] as? JsonArray ?: invalidBudget()).map { it as? JsonObject ?: invalidBudget() }
 
 private fun JsonObject.budgetCurrency(field: String): String =
     budgetText(field)?.takeIf(BudgetCurrency::matches) ?: invalidBudget()

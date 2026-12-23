@@ -31,4 +31,17 @@
     <string name="hestia_budget_shared_read_only">צפייה בתקציב משותף (לקריאה בלבד)</string>
     <string name="hestia_budget_pair_again">כדי לראות את התקציב המשותף, בטל את הצימוד של המכשיר הזה וקשר אותו שוב בהגדרות.</string>
     <string name="hestia_budget_pair_device">כדי לראות את התקציב המשותף, קשר את המכשיר הזה בהגדרות.</string>
+    <string name="hestia_budget_balances">איפה הכסף</string>
+    <string name="hestia_budget_current_accounts">חשבונות עו״ש</string>
+    <string name="hestia_budget_card_debt">חוב בכרטיסים</string>
+    <string name="hestia_budget_savings">חסכונות</string>
+    <string name="hestia_budget_other_accounts">חשבונות אחרים</string>
+    <string name="hestia_budget_joint">משותף</string>
+    <string name="hestia_budget_holder_unset">לא הוגדר</string>
+    <string name="hestia_budget_no_balance">הבנק לא מסר יתרה</string>
+    <string name="hestia_budget_no_card_limit">לא הוגדרה מסגרת אשראי</string>
+    <string name="hestia_budget_balance_stale">לא מעודכן</string>
+    <string name="hestia_budget_balances_incomplete">חלקי</string>
+    <string name="hestia_budget_blocked">%1$s חסומים</string>
+    <string name="hestia_budget_balances_failed">לא ניתן לטעון את יתרות החשבונות.</string>
 </resources>

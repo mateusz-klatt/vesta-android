@@ -31,4 +31,17 @@
     <string name="hestia_budget_shared_read_only">Þú skoðar sameiginlega fjárhagsáætlun (aðeins lesaðgangur)</string>
     <string name="hestia_budget_pair_again">Til að sjá sameiginlegu fjárhagsáætlunina skaltu aftengja þetta tæki og para það aftur í Stillingum.</string>
     <string name="hestia_budget_pair_device">Til að sjá sameiginlegu fjárhagsáætlunina skaltu para þetta tæki í Stillingum.</string>
+    <string name="hestia_budget_balances">Hvar peningarnir eru</string>
+    <string name="hestia_budget_current_accounts">Veltureikningar</string>
+    <string name="hestia_budget_card_debt">Kortaskuld</string>
+    <string name="hestia_budget_savings">Sparnaður</string>
+    <string name="hestia_budget_other_accounts">Aðrir reikningar</string>
+    <string name="hestia_budget_joint">Sameiginlegt</string>
+    <string name="hestia_budget_holder_unset">Ekki skráð</string>
+    <string name="hestia_budget_no_balance">Engin staða frá bankanum</string>
+    <string name="hestia_budget_no_card_limit">Kortaheimild ekki skráð</string>
+    <string name="hestia_budget_balance_stale">Úrelt</string>
+    <string name="hestia_budget_balances_incomplete">Ófullnægjandi</string>
+    <string name="hestia_budget_blocked">%1$s frátekið</string>
+    <string name="hestia_budget_balances_failed">Ekki tókst að hlaða reikningsstöðum.</string>
 </resources>

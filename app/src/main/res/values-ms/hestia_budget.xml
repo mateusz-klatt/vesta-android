@@ -31,4 +31,17 @@
     <string name="hestia_budget_shared_read_only">Melihat belanjawan yang dikongsi (baca sahaja)</string>
     <string name="hestia_budget_pair_again">Untuk melihat belanjawan yang dikongsi, nyahpasangkan peranti ini dan pasangkannya semula dalam Tetapan.</string>
     <string name="hestia_budget_pair_device">Untuk melihat belanjawan yang dikongsi, pasangkan peranti ini dalam Tetapan.</string>
+    <string name="hestia_budget_balances">Di mana wang berada</string>
+    <string name="hestia_budget_current_accounts">Akaun semasa</string>
+    <string name="hestia_budget_card_debt">Hutang kad</string>
+    <string name="hestia_budget_savings">Simpanan</string>
+    <string name="hestia_budget_other_accounts">Akaun lain</string>
+    <string name="hestia_budget_joint">Bersama</string>
+    <string name="hestia_budget_holder_unset">Tidak ditetapkan</string>
+    <string name="hestia_budget_no_balance">Tiada baki daripada bank</string>
+    <string name="hestia_budget_no_card_limit">Had kad belum ditetapkan</string>
+    <string name="hestia_budget_balance_stale">Tidak terkini</string>
+    <string name="hestia_budget_balances_incomplete">Tidak lengkap</string>
+    <string name="hestia_budget_blocked">%1$s ditahan</string>
+    <string name="hestia_budget_balances_failed">Baki akaun tidak dapat dimuatkan.</string>
 </resources>

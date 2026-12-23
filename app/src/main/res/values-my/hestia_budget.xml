@@ -31,4 +31,17 @@
     <string name="hestia_budget_shared_read_only">မျှဝေထားသော ဘတ်ဂျက်ကို ကြည့်နေသည် (ဖတ်ရန်သာ)</string>
     <string name="hestia_budget_pair_again">မျှဝေထားသော ဘတ်ဂျက်ကို ကြည့်ရန် ဆက်တင်များတွင် ဤစက်ကို တွဲချိတ်မှုဖြုတ်ပြီး ပြန်တွဲချိတ်ပါ။</string>
     <string name="hestia_budget_pair_device">မျှဝေထားသော ဘတ်ဂျက်ကို ကြည့်ရန် ဆက်တင်များတွင် ဤစက်ကို တွဲချိတ်ပါ။</string>
+    <string name="hestia_budget_balances">ငွေ ဘယ်မှာရှိသလဲ</string>
+    <string name="hestia_budget_current_accounts">စာရင်းရှင် အကောင့်များ</string>
+    <string name="hestia_budget_card_debt">ကတ်ကြွေးမြီ</string>
+    <string name="hestia_budget_savings">ငွေစု</string>
+    <string name="hestia_budget_other_accounts">အခြား အကောင့်များ</string>
+    <string name="hestia_budget_joint">ပူးတွဲ</string>
+    <string name="hestia_budget_holder_unset">မသတ်မှတ်ရသေး</string>
+    <string name="hestia_budget_no_balance">ဘဏ်မှ လက်ကျန် မရရှိပါ</string>
+    <string name="hestia_budget_no_card_limit">ကတ်ကန့်သတ်ပမာဏ မသတ်မှတ်ရသေးပါ</string>
+    <string name="hestia_budget_balance_stale">ဟောင်းနေပြီ</string>
+    <string name="hestia_budget_balances_incomplete">မပြည့်စုံ</string>
+    <string name="hestia_budget_blocked">%1$s ထိန်းထားသည်</string>
+    <string name="hestia_budget_balances_failed">အကောင့် လက်ကျန်များကို မတင်နိုင်ပါ။</string>
 </resources>

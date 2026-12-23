@@ -31,4 +31,17 @@
     <string name="hestia_budget_shared_read_only">Pregledavate dijeljeni proračun (samo za čitanje)</string>
     <string name="hestia_budget_pair_again">Da biste vidjeli dijeljeni proračun, rasparite ovaj uređaj i ponovno ga uparite u Postavkama.</string>
     <string name="hestia_budget_pair_device">Da biste vidjeli dijeljeni proračun, uparite ovaj uređaj u Postavkama.</string>
+    <string name="hestia_budget_balances">Gdje je novac</string>
+    <string name="hestia_budget_current_accounts">Tekući računi</string>
+    <string name="hestia_budget_card_debt">Dug na karticama</string>
+    <string name="hestia_budget_savings">Štednja</string>
+    <string name="hestia_budget_other_accounts">Ostali računi</string>
+    <string name="hestia_budget_joint">Zajednički</string>
+    <string name="hestia_budget_holder_unset">Nije postavljeno</string>
+    <string name="hestia_budget_no_balance">Banka nije dostavila stanje</string>
+    <string name="hestia_budget_no_card_limit">Limit kartice nije postavljen</string>
+    <string name="hestia_budget_balance_stale">Nije ažurno</string>
+    <string name="hestia_budget_balances_incomplete">Nepotpuno</string>
+    <string name="hestia_budget_blocked">%1$s rezervirano</string>
+    <string name="hestia_budget_balances_failed">Nije moguće učitati stanja računa.</string>
 </resources>

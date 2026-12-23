@@ -31,4 +31,17 @@
     <string name="hestia_budget_shared_read_only">Peržiūrite bendrą biudžetą (tik skaityti)</string>
     <string name="hestia_budget_pair_again">Norėdami matyti bendrą biudžetą, atsiekite šį įrenginį ir vėl susiekite jį skiltyje Nustatymai.</string>
     <string name="hestia_budget_pair_device">Norėdami matyti bendrą biudžetą, susiekite šį įrenginį skiltyje Nustatymai.</string>
+    <string name="hestia_budget_balances">Kur yra pinigai</string>
+    <string name="hestia_budget_current_accounts">Einamosios sąskaitos</string>
+    <string name="hestia_budget_card_debt">Kortelių skola</string>
+    <string name="hestia_budget_savings">Santaupos</string>
+    <string name="hestia_budget_other_accounts">Kitos sąskaitos</string>
+    <string name="hestia_budget_joint">Bendros</string>
+    <string name="hestia_budget_holder_unset">Nenustatyta</string>
+    <string name="hestia_budget_no_balance">Bankas nepateikė likučio</string>
+    <string name="hestia_budget_no_card_limit">Kortelės limitas nenustatytas</string>
+    <string name="hestia_budget_balance_stale">Neatnaujinta</string>
+    <string name="hestia_budget_balances_incomplete">Neišsamu</string>
+    <string name="hestia_budget_blocked">%1$s rezervuota</string>
+    <string name="hestia_budget_balances_failed">Nepavyko įkelti sąskaitų likučių.</string>
 </resources>
