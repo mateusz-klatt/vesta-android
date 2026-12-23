@@ -196,9 +196,14 @@ internal fun HestiaConnectionScreen(
         }
     }
     val devicePairing = viewModel.devicePairing
+    val presenceNeedsUnpair = viewModel.alarmPresence?.ui?.collectAsState()?.value?.repair == AlarmRepair.PairAgain
     if (pairingScreen && home != null && devicePairing != null && pairing != null) {
         HestiaDevicePairingScreen(
-            state = pairing,
+            state = if (presenceNeedsUnpair && pairing.ui?.canPairAgain == true) {
+                pairing.copy(ui = pairing.ui.copy(canPairAgain = false))
+            } else {
+                pairing
+            },
             onPair = devicePairing::pair,
             onUnpair = devicePairing::unpair,
             onSignInAgain = {

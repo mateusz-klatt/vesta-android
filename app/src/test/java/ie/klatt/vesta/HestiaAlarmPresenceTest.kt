@@ -474,10 +474,28 @@ class HestiaAlarmPresenceTest {
         assertTrue(harness.coordinator.refreshFromWorker())
         assertEquals(AlarmRepair.PairAgain, harness.coordinator.ui.value.repair)
 
+        val delivered = harness.scheduler.delivered
         harness.coordinator.onAccess(true, credential.copy(token = "hdt1.synthetic-replacement"), paired = true)
         assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
         assertTrue(harness.coordinator.ui.value.reporting)
         assertEquals(1, harness.requests.size)
+
+        // Hestia never took the place that the earlier token reported, so the replacement reports it.
+        assertEquals(delivered + 1, harness.scheduler.delivered)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(List(2) { """{"state":"away"}""" }, harness.bodies())
+        assertEquals("hdt1.synthetic-replacement", harness.requests.last().bearerToken)
+        assertFalse(harness.store.read().undelivered)
+    }
+
+    @Test
+    fun replacingAnInvalidTokenOwesNoPlaceThatWasNeverObserved() = runTest {
+        val gate = MemoryAlarmClearGate().apply { unrecognizedToken = alarmAccountKey(origin, "hdt1.synthetic-old") }
+        val harness = harness(enrolledStore(), gate = gate)
+        harness.coordinator.onAccess(true, credential, paired = true, account = account)
+        assertNull(gate.unrecognizedToken)
+        assertFalse(harness.store.read().undelivered)
+        assertEquals(0, harness.scheduler.delivered)
     }
 
     @Test
@@ -2117,6 +2135,29 @@ class HestiaAlarmPresenceTest {
             after.coordinator.setHomeHere()
             assertTrue(begun.last())
         }
+    }
+
+    @Test
+    fun aRemovedPhoneStaysOutWithTheTokenThatReplacedItsOwn() = runTest {
+        val store = enrolledStore()
+        val before = harness(store)
+        before.coordinator.onAccess(true, credential, paired = true, account = account)
+        assertFalse(before.coordinator.removed)
+        before.coordinator.onReportingWithdrawn(credential)
+        assertTrue(before.coordinator.removed)
+
+        // Pairing again brought a token that cannot report. Enrolling it would undo what the manager did.
+        val replacement = AlarmReporterCredential(origin, "hdt1.synthetic-replacement", account)
+        val begun = mutableListOf<Boolean>()
+        val after = harness(store)
+        after.coordinator.enrollPresence = { begin -> begun += begin.allows(replacement); AlarmEnrollOutcome.NotStarted }
+        after.coordinator.onAccess(true, null, paired = true, account = account)
+        assertTrue(begun.isNotEmpty() && begun.none { it })
+        assertTrue(after.coordinator.removed)
+        // Only the person can.
+        after.coordinator.setHomeHere()
+        assertTrue(begun.last())
+        assertFalse(after.coordinator.removed)
     }
 
     @Test

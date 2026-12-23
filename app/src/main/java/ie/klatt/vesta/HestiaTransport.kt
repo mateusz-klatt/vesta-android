@@ -118,7 +118,8 @@ internal class HttpsHestiaTransport(
         // An older hestia refuses the month's contract version by code, and is asked again without it.
         val captureMonthVersionError = request.method == "GET" && request.path == MonthlyBudgetPath &&
             request.bearerToken != null && request.contractVersion != null
-        // Only the device-limit conflict is read from a native exchange error; nothing else in it is used.
+        // A native exchange error's code proves that hestia itself refused, and why. Without one an intermediary may have
+        // answered for a request that hestia carried out.
         val captureExchangeError = request.method == "POST" && request.path == HestiaDeviceExchangePath &&
             request.query.isEmpty() && request.bearerToken != null && request.body != null
         // A presence-device refusal is told apart by its code: an older hestia names the contract or nothing at all,
@@ -284,7 +285,15 @@ internal class HttpsHestiaTransport(
         private const val MaxJsonErrorBytes = HestiaDeviceRevocationDenialMaxBytes
         private val PresenceErrors = setOf(HttpURLConnection.HTTP_UNAUTHORIZED, HttpURLConnection.HTTP_FORBIDDEN)
         private val DeviceRevocationErrors = setOf(HttpURLConnection.HTTP_UNAUTHORIZED)
-        private val DeviceExchangeErrors = setOf(HttpURLConnection.HTTP_CONFLICT)
+        private val DeviceExchangeErrors = setOf(
+            HttpURLConnection.HTTP_BAD_REQUEST,
+            HttpURLConnection.HTTP_UNAUTHORIZED,
+            HttpURLConnection.HTTP_FORBIDDEN,
+            HttpURLConnection.HTTP_NOT_FOUND,
+            HttpURLConnection.HTTP_CONFLICT,
+            HttpURLConnection.HTTP_ENTITY_TOO_LARGE,
+            HttpURLConnection.HTTP_UNSUPPORTED_TYPE,
+        )
         private val ReceiptReadErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_NOT_FOUND)
         private val ReceiptDeleteErrors = setOf(HttpURLConnection.HTTP_NOT_FOUND)
         private val ReceiptConfirmErrors = setOf(HttpURLConnection.HTTP_CONFLICT)

@@ -611,6 +611,212 @@ class HestiaDeviceCredentialStoreTest {
         assertEquals(2.toByte(), file.readBytes()[0])
     }
 
+    @Test
+    fun aRotationWithoutAnAnswerLeavesItsTokenToTheNextRotationOnly() = runTest {
+        val old = credential(2)
+        val fresh = credential(3)
+        val first = store()
+        assertTrue(first.save(old))
+        assertTrue(first.beginRotation(old))
+        // One at a time. While this process waits for the answer, nothing is known against the token.
+        assertFalse(first.beginRotation(old))
+        assertFalse(found(first.read(origin, actor)).expired)
+
+        // The process dies before the answer.
+        val next = restarted()
+        val unsettled = found(next.read(origin, actor))
+        assertEquals(old.token, unsettled.token)
+        assertTrue(unsettled.unsettled)
+        assertTrue(unsettled.expired)
+        assertFalse(next.cachedAdmission(unsettled))
+        assertEquals(HestiaDeviceCredentialAvailability.Present, next.availability(verifyWritable = true))
+        assertEquals(HestiaDeviceCredentialSave.Unavailable, next.saveIfEmpty(fresh))
+        assertTrue(next.readRevocations().complete)
+        assertEquals(1, rotationJournals().size)
+        assertTrue(next.readExpiredSlots().isEmpty())
+
+        // A caller that still takes it for usable has missed all that.
+        assertFalse(next.beginRotation(old))
+        assertTrue(next.beginRotation(unsettled))
+        // A refusal says nothing about the earlier request.
+        assertTrue(next.finishRotation(unsettled, HestiaRotationEnd.Unchanged))
+        assertTrue(found(next.read(origin, actor)).unsettled)
+
+        assertTrue(next.beginRotation(unsettled))
+        assertTrue(next.replaceIfCurrent(unsettled, fresh))
+        assertTrue(next.finishRotation(unsettled, HestiaRotationEnd.Ended))
+        val replaced = found(next.read(origin, actor))
+        assertEquals(fresh.token, replaced.token)
+        assertFalse(replaced.expired)
+        assertTrue(rotationJournals().isEmpty())
+        assertTrue(next.readExpiredSlots().isEmpty())
+    }
+
+    @Test
+    fun aRefusedRotationKeepsItsTokenAndOneThatEndedKeepsOnlyTheSlot() = runTest {
+        val store = store()
+        assertTrue(store.save(credential()))
+        val installed = found(store.read(origin, actor))
+        assertTrue(store.beginRotation(installed))
+        assertTrue(store.finishRotation(installed, HestiaRotationEnd.Unchanged))
+        assertTrue(store.cachedAdmission(installed))
+        assertTrue(rotationJournals().isEmpty())
+        assertFalse(found(restarted().read(origin, actor)).expired)
+
+        assertTrue(store.beginRotation(installed))
+        assertTrue(store.finishRotation(installed, HestiaRotationEnd.Ended))
+        assertFalse(store.cachedAdmission(installed))
+        assertTrue(rotationJournals().isEmpty())
+        val ended = found(restarted().read(origin, actor))
+        assertTrue(ended.expired)
+        assertFalse(ended.unsettled)
+        assertEquals(tokenId, store.readExpiredSlots().single().tokenId)
+        assertEquals(HestiaDeviceCredentialAvailability.Empty, store.availability(verifyWritable = true))
+    }
+
+    @Test
+    fun aRotationStartsOnlyForTheInstalledTokenAndWithItsJournal() = runTest {
+        val old = credential(2)
+        val store = store()
+        assertFalse(store.beginRotation(old))
+        assertTrue(store.save(credential(3)))
+        assertFalse(store.beginRotation(old))
+
+        assertTrue(store.save(old))
+        disk.refuse(DiskStep.Write) { it.extension == "rotate" }
+        assertFalse(store.beginRotation(old))
+        disk.heal()
+        // The refused try left nothing behind.
+        assertTrue(rotationJournals().isEmpty())
+        assertTrue(store.beginRotation(old))
+        assertTrue(store.finishRotation(old, HestiaRotationEnd.Unchanged))
+
+        assertTrue(store.queueRevocation(old))
+        assertFalse(store.beginRotation(old))
+        assertTrue(rotationJournals().isEmpty())
+    }
+
+    @Test
+    fun aProcessThatDiesDuringARotationNeverTakesAnEndedTokenForUsable() = runTest {
+        val old = credential(2)
+        val fresh = credential(3)
+        val replaced: suspend (HestiaDeviceCredentialStore) -> Unit = {
+            it.replaceIfCurrent(old, fresh)
+            it.finishRotation(old, HestiaRotationEnd.Ended)
+        }
+        val notKept: suspend (HestiaDeviceCredentialStore) -> Unit = { it.finishRotation(old, HestiaRotationEnd.Ended) }
+        for (answered in listOf(replaced, notKept)) {
+            diesAtEachChange(answered, prepare = { assertTrue(it.save(old) && it.beginRotation(old)) }) { name, left ->
+                assertTrue(name, left.token == fresh.token || left.expired)
+            }
+        }
+    }
+
+    @Test
+    fun aProcessThatDiesDuringARotationNeverGivesUpATokenThatHestiaKept() = runTest {
+        val old = credential(2)
+        val refused: suspend (HestiaDeviceCredentialStore) -> Unit = {
+            it.beginRotation(old)
+            it.finishRotation(old, HestiaRotationEnd.Unchanged)
+        }
+        diesAtEachChange(refused, prepare = { assertTrue(it.save(old)) }) { name, left ->
+            assertEquals(name, old.token, left.token)
+            assertTrue(name, left.unsettled || !left.expired)
+        }
+    }
+
+    /** Runs [flow] with the process dying before and after each change it makes to a file, and once to its end. */
+    private suspend fun diesAtEachChange(
+        flow: suspend (HestiaDeviceCredentialStore) -> Unit,
+        prepare: suspend (HestiaDeviceCredentialStore) -> Unit,
+        verify: (name: String, left: HestiaDeviceCredential) -> Unit,
+    ) {
+        for (fault in listOf(DiskFault.DiesBefore, DiskFault.DiesAfter)) {
+            var change = 0
+            do {
+                val directory = folder.newFolder()
+                fun process() = HestiaDeviceCredentialStore(directory, keys, disk, HestiaDeviceRevocationCoordinator())
+                val first = process().also { prepare(it) }
+                var seen = 0
+                disk.fault = { step, _ -> fault.takeIf { step in Changes && seen++ == change } }
+                val died = try {
+                    flow(first)
+                    false
+                } catch (_: ProcessDeath) {
+                    true
+                }
+                disk.heal()
+                val next = process()
+                val left = found(next.readInstalled())
+                verify("$fault at change $change", left)
+                // Only a token that is still in question keeps its journal.
+                assertTrue(next.readRevocations().complete)
+                assertEquals(left.unsettled, directory.walkTopDown().any { it.extension == "rotate" })
+                change++
+            } while (died)
+            assertTrue("$fault never happened", change > 1)
+        }
+    }
+
+    @Test
+    fun aRotationJournalIsSettledByWhatIsInstalledNow() = runTest {
+        val old = credential(2)
+        val first = store()
+        assertTrue(first.save(old))
+        assertTrue(first.beginRotation(old))
+        // Another slot took over, so hestia may still list the old one.
+        assertTrue(first.save(credential(3, slot = "fixture-other-slot")))
+        val next = restarted()
+        assertTrue(next.readRevocations().complete)
+        assertTrue(rotationJournals().isEmpty())
+        assertEquals(old.tokenId, next.readExpiredSlots().single().tokenId)
+        assertFalse(found(next.read(origin, actor)).expired)
+
+        // Hestia replaced this one with a token that the phone could not keep, and whose revoke is still owed.
+        val rotated = found(next.read(origin, actor))
+        assertTrue(next.beginRotation(rotated))
+        assertTrue(next.queueRevocation(credential(4, slot = "fixture-other-slot")))
+        val last = restarted()
+        assertEquals(HestiaDeviceCredentialRead.Missing, last.read(origin, actor))
+        assertTrue(rotationJournals().isEmpty())
+        assertEquals(old.tokenId, last.readExpiredSlots().single().tokenId)
+    }
+
+    @Test
+    fun aRotationJournalCountsByItsNameWhenItCannotBeRead() = runTest {
+        val first = store()
+        assertTrue(first.save(credential(2)))
+        assertTrue(first.beginRotation(credential(2)))
+        val next = restarted()
+        for (unreadable in listOf<(File) -> Boolean>({ it.extension == "rotate" }, { it.name == "active-ref" })) {
+            disk.refuse(DiskStep.Read, matches = unreadable)
+            assertFalse(next.readRevocations().complete)
+            disk.heal()
+        }
+        disk.refuse(DiskStep.Read) { it.extension == "rotate" }
+        assertTrue(found(next.read(origin, actor)).unsettled)
+        disk.heal()
+
+        val journal = rotationJournals().single()
+        journal.writeBytes(journal.readBytes().copyOf(10))
+        disk.refuse(DiskStep.Read) { it.name == "active-ref" }
+        assertFalse(next.readRevocations().complete)
+        disk.heal()
+        assertTrue(found(next.read(origin, actor)).unsettled)
+        assertTrue(next.readRevocations().complete)
+        assertEquals(listOf(journal), rotationJournals())
+
+        // For any other token it no longer matters.
+        assertTrue(next.save(credential(3)))
+        assertTrue(next.readRevocations().complete)
+        assertTrue(rotationJournals().isEmpty())
+        assertEquals(1, checkNotNull(journal.parentFile?.list()).count { it.endsWith(".rotate.corrupt") })
+        assertFalse(found(next.read(origin, actor)).expired)
+    }
+
+    private fun rotationJournals(): List<File> =
+        File(folder.root, "hestia-device-revocations.v1").listFiles().orEmpty().filter { it.extension == "rotate" }
+
     private fun found(read: HestiaDeviceCredentialRead) = (read as HestiaDeviceCredentialRead.Found).credential
 
     /** Version 1 differs from the current format in its first byte and in its key. */
@@ -632,17 +838,18 @@ class HestiaDeviceCredentialStoreTest {
     /** The next process. */
     private fun restarted() = HestiaDeviceCredentialStore(folder.root, keys, disk, HestiaDeviceRevocationCoordinator())
 
-    private fun credential(tokenByte: Byte = 2): HestiaDeviceCredential =
-        checkNotNull(HestiaDeviceCredential.fromExchange(session, reply(tokenByte = tokenByte)))
+    private fun credential(tokenByte: Byte = 2, slot: String = tokenId): HestiaDeviceCredential =
+        checkNotNull(HestiaDeviceCredential.fromExchange(session, reply(tokenByte = tokenByte, slot = slot)))
 
     private fun reply(
         owner: String = actor,
         scope: String = "device",
         permissions: List<String> = listOf("budget.view", "budget.future"),
         tokenByte: Byte = 2,
+        slot: String = tokenId,
     ): JsonObject = buildJsonObject {
         put("token", "future-token/" + fixtureKey(tokenByte) + ".v2=")
-        put("token_id", tokenId)
+        put("token_id", slot)
         put("actor", actor)
         put("owner", owner)
         put("owner_key", "_".repeat(43))
@@ -680,6 +887,9 @@ class HestiaDeviceCredentialStoreTest {
         }
     }
 }
+
+/** The steps that change what is on disk. */
+private val Changes = setOf(DiskStep.Write, DiskStep.Remove, DiskStep.MoveAside)
 
 /** Synthetic format 1 record: version, 12-byte IV, then AES-256-GCM under a key of 32 bytes of 9. */
 private const val OLDER_RECORD =
