@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">Votre serveur ne prend pas encore cela en charge.</string>
     <string name="hestia_alarm_devices_forbidden">Vous n’avez pas accès aux appareils de présence.</string>
     <string name="hestia_alarm_devices_rate_limited">Trop de requêtes. Réessayez plus tard.</string>
+    <string name="hestia_alarm_devices_pairing_end">Jumelage valable jusqu’au %1$s</string>
+    <string name="hestia_alarm_devices_pair_again">Déjumeler puis jumeler à nouveau</string>
 </resources>

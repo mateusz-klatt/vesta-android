@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">Ní thacaíonn do fhreastalaí leis seo fós.</string>
     <string name="hestia_alarm_devices_forbidden">Níl rochtain agat ar na gléasanna láithreachta.</string>
     <string name="hestia_alarm_devices_rate_limited">An iomarca iarratas. Bain triail eile as ar ball.</string>
+    <string name="hestia_alarm_devices_pairing_end">Péireáil bailí go dtí %1$s</string>
+    <string name="hestia_alarm_devices_pair_again">Díphéireáil agus péireáil arís</string>
 </resources>

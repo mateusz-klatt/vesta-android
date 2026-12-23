@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">Seu servidor ainda não oferece suporte a isso.</string>
     <string name="hestia_alarm_devices_forbidden">Você não tem acesso aos dispositivos de presença.</string>
     <string name="hestia_alarm_devices_rate_limited">Muitas solicitações. Tente de novo mais tarde.</string>
+    <string name="hestia_alarm_devices_pairing_end">Emparelhamento válido até %1$s</string>
+    <string name="hestia_alarm_devices_pair_again">Desemparelhe e emparelhe novamente</string>
 </resources>

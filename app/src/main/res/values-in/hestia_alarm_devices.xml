@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">Server Anda belum mendukung ini.</string>
     <string name="hestia_alarm_devices_forbidden">Anda tidak memiliki akses ke perangkat kehadiran.</string>
     <string name="hestia_alarm_devices_rate_limited">Terlalu banyak permintaan. Coba lagi nanti.</string>
+    <string name="hestia_alarm_devices_pairing_end">Pemasangan berlaku hingga %1$s</string>
+    <string name="hestia_alarm_devices_pair_again">Lepas pemasangan, lalu pasangkan lagi</string>
 </resources>

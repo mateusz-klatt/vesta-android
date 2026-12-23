@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">Ваш сервер пока это не поддерживает.</string>
     <string name="hestia_alarm_devices_forbidden">У вас нет доступа к устройствам присутствия.</string>
     <string name="hestia_alarm_devices_rate_limited">Слишком много запросов. Повторите попытку позже.</string>
+    <string name="hestia_alarm_devices_pairing_end">Сопряжение действует до %1$s</string>
+    <string name="hestia_alarm_devices_pair_again">Отмените сопряжение и выполните его снова</string>
 </resources>

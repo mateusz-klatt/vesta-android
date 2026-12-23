@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">Palvelimesi ei vielä tue tätä.</string>
     <string name="hestia_alarm_devices_forbidden">Sinulla ei ole pääsyä läsnäololaitteisiin.</string>
     <string name="hestia_alarm_devices_rate_limited">Liian monta pyyntöä. Yritä myöhemmin uudelleen.</string>
+    <string name="hestia_alarm_devices_pairing_end">Laitepari voimassa %1$s asti</string>
+    <string name="hestia_alarm_devices_pair_again">Poista laitepari ja muodosta se uudelleen</string>
 </resources>

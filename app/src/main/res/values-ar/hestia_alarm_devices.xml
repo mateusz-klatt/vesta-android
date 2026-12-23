@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">خادمك لا يدعم هذا بعد.</string>
     <string name="hestia_alarm_devices_forbidden">لا يمكنك الوصول إلى أجهزة الحضور.</string>
     <string name="hestia_alarm_devices_rate_limited">طلبات كثيرة جدًا. حاول مجددًا لاحقًا.</string>
+    <string name="hestia_alarm_devices_pairing_end">الاقتران صالح حتى %1$s</string>
+    <string name="hestia_alarm_devices_pair_again">ألغِ الاقتران ثم أعد الإقران</string>
 </resources>

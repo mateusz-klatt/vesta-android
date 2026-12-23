@@ -53,6 +53,7 @@ internal class HestiaAlarmDevicesActions(
 internal fun HestiaAlarmDevicesScreen(state: HestiaAlarmDevicesUi, actions: HestiaAlarmDevicesActions) {
     BackHandler(onBack = actions.onClose)
     val time = rememberAlarmTimeFormat()
+    val date = rememberAlarmDateFormat()
     Scaffold(
         topBar = {
             TopAppBar(
@@ -95,6 +96,7 @@ internal fun HestiaAlarmDevicesScreen(state: HestiaAlarmDevicesUi, actions: Hest
                         AlarmDeviceRow(
                             device = device,
                             lastSeen = device.lastSeenAt?.let(time),
+                            pairingEnd = device.pairingEndsAt?.let(date),
                             canRemove = state.removing == null,
                             onRemove = { actions.onRequestRemoval(device.id) },
                         )
@@ -130,13 +132,23 @@ internal fun HestiaAlarmDevicesScreen(state: HestiaAlarmDevicesUi, actions: Hest
 }
 
 @Composable
-private fun AlarmDeviceRow(device: AlarmDevice, lastSeen: String?, canRemove: Boolean, onRemove: () -> Unit) {
+private fun AlarmDeviceRow(
+    device: AlarmDevice,
+    lastSeen: String?,
+    pairingEnd: String?,
+    canRemove: Boolean,
+    onRemove: () -> Unit,
+) {
     ListItem(
         supportingContent = {
             Column {
                 if (device.owner.isNotEmpty()) Text(device.owner)
                 Text(stringResource(device.place.label()))
                 if (lastSeen != null) Text(stringResource(R.string.hestia_alarm_devices_last_seen, lastSeen))
+                if (pairingEnd != null) Text(stringResource(R.string.hestia_alarm_devices_pairing_end, pairingEnd))
+                if (device.needsNewPairing) {
+                    Text(stringResource(R.string.hestia_alarm_devices_pair_again), color = MaterialTheme.colorScheme.accentText)
+                }
             }
         },
         trailingContent = {

@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">Sunucunuz bunu henüz desteklemiyor.</string>
     <string name="hestia_alarm_devices_forbidden">Durum bildiren cihazlara erişim izniniz yok.</string>
     <string name="hestia_alarm_devices_rate_limited">Çok fazla istek. Daha sonra tekrar deneyin.</string>
+    <string name="hestia_alarm_devices_pairing_end">Eşleştirme geçerlilik sonu: %1$s</string>
+    <string name="hestia_alarm_devices_pair_again">Eşleştirmeyi kaldırıp yeniden eşleştirin</string>
 </resources>
