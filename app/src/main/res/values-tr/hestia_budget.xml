@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">Ortak</string>
     <string name="hestia_budget_holder_unset">Belirtilmedi</string>
     <string name="hestia_budget_no_balance">Banka bakiyeyi iletmedi</string>
+    <string name="hestia_budget_no_card_limit">Kart limiti ayarlanmamış</string>
     <string name="hestia_budget_balance_stale">Güncel değil</string>
     <string name="hestia_budget_balances_incomplete">Eksik</string>
     <string name="hestia_budget_blocked">%1$s blokeli</string>

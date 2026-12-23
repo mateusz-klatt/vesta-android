@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">संयुक्त</string>
     <string name="hestia_budget_holder_unset">निर्धारित नहीं</string>
     <string name="hestia_budget_no_balance">बैंक से शेष राशि नहीं मिली</string>
+    <string name="hestia_budget_no_card_limit">कार्ड की सीमा सेट नहीं है</string>
     <string name="hestia_budget_balance_stale">पुराना</string>
     <string name="hestia_budget_balances_incomplete">अधूरा</string>
     <string name="hestia_budget_blocked">%1$s होल्ड पर</string>

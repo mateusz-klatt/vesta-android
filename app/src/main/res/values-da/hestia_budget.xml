@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">Fælles</string>
     <string name="hestia_budget_holder_unset">Ikke angivet</string>
     <string name="hestia_budget_no_balance">Ingen saldo fra banken</string>
+    <string name="hestia_budget_no_card_limit">Kreditgrænse ikke angivet</string>
     <string name="hestia_budget_balance_stale">Forældet</string>
     <string name="hestia_budget_balances_incomplete">Ufuldstændig</string>
     <string name="hestia_budget_blocked">%1$s reserveret</string>

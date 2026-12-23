@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">In comune</string>
     <string name="hestia_budget_holder_unset">Non impostato</string>
     <string name="hestia_budget_no_balance">Saldo non fornito dalla banca</string>
+    <string name="hestia_budget_no_card_limit">Limite della carta non impostato</string>
     <string name="hestia_budget_balance_stale">Non aggiornato</string>
     <string name="hestia_budget_balances_incomplete">Incompleto</string>
     <string name="hestia_budget_blocked">%1$s bloccati</string>

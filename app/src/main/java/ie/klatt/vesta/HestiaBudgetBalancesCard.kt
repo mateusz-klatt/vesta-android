@@ -107,7 +107,9 @@ private fun BalanceAccount(account: HestiaBudgetAccount, formats: BalanceFormats
         },
         amount = {
             Text(
-                account.amount?.let(formats::amount) ?: stringResource(R.string.hestia_budget_no_balance),
+                account.amount?.let(formats::amount) ?: stringResource(
+                    if (account.lacksLimit) R.string.hestia_budget_no_card_limit else R.string.hestia_budget_no_balance,
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = secondary,
             )

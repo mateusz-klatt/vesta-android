@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">Gezamenlijk</string>
     <string name="hestia_budget_holder_unset">Niet ingesteld</string>
     <string name="hestia_budget_no_balance">Geen saldo van de bank</string>
+    <string name="hestia_budget_no_card_limit">Kaartlimiet niet ingesteld</string>
     <string name="hestia_budget_balance_stale">Verouderd</string>
     <string name="hestia_budget_balances_incomplete">Onvolledig</string>
     <string name="hestia_budget_blocked">%1$s gereserveerd</string>

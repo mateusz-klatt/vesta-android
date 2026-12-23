@@ -144,8 +144,10 @@ internal data class HestiaBudgetAccount(
     val bankName: String,
     val product: String? = null,
     val maskedSuffix: String? = null,
-    /** What is available, or what is owed on a credit card. Null when the bank gave no usable balance. */
+    /** What is available, or what is owed on a credit card. Null when hestia can't tell. */
     val amount: HestiaBudgetAmount? = null,
+    /** The bank gave this card's balance, but no limit is set in its currency, so hestia can't tell what is owed. */
+    val lacksLimit: Boolean = false,
     /** Blocked by the bank, but not booked yet. */
     val held: HestiaBudgetAmount? = null,
     val fetchedAt: Instant? = null,
@@ -169,7 +171,7 @@ internal data class HestiaBudgetMoneyGroup(
 internal data class HestiaBudgetMoneySection(
     val kind: HestiaBudgetAccountKind,
     val totals: List<HestiaBudgetAmount>,
-    /** A bank gave no balance for an account here, so the totals leave it out. */
+    /** An account here has no amount, so the totals leave it out. */
     val isIncomplete: Boolean,
     val groups: List<HestiaBudgetMoneyGroup>,
 ) {

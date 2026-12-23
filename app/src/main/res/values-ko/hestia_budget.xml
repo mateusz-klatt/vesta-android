@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">공동</string>
     <string name="hestia_budget_holder_unset">설정되지 않음</string>
     <string name="hestia_budget_no_balance">은행에서 잔액을 받지 못함</string>
+    <string name="hestia_budget_no_card_limit">카드 한도가 설정되지 않음</string>
     <string name="hestia_budget_balance_stale">최신 정보 아님</string>
     <string name="hestia_budget_balances_incomplete">불완전</string>
     <string name="hestia_budget_blocked">%1$s 보류 중</string>

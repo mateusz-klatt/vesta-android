@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">บัญชีร่วม</string>
     <string name="hestia_budget_holder_unset">ยังไม่ได้ระบุ</string>
     <string name="hestia_budget_no_balance">ธนาคารไม่ได้ส่งยอดคงเหลือ</string>
+    <string name="hestia_budget_no_card_limit">ยังไม่ได้ตั้งวงเงินบัตร</string>
     <string name="hestia_budget_balance_stale">ไม่เป็นปัจจุบัน</string>
     <string name="hestia_budget_balances_incomplete">ไม่ครบถ้วน</string>
     <string name="hestia_budget_blocked">กันวงเงินไว้ %1$s</string>

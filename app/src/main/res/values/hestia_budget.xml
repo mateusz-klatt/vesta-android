@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">Joint</string>
     <string name="hestia_budget_holder_unset">Not set</string>
     <string name="hestia_budget_no_balance">No balance from the bank</string>
+    <string name="hestia_budget_no_card_limit">Card limit not set</string>
     <string name="hestia_budget_balance_stale">Out of date</string>
     <string name="hestia_budget_balances_incomplete">Incomplete</string>
     <string name="hestia_budget_blocked">%1$s blocked</string>

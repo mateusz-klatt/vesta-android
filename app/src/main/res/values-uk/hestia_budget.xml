@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">Спільні</string>
     <string name="hestia_budget_holder_unset">Не вказано</string>
     <string name="hestia_budget_no_balance">Банк не повідомив залишок</string>
+    <string name="hestia_budget_no_card_limit">Ліміт картки не вказано</string>
     <string name="hestia_budget_balance_stale">Застаріло</string>
     <string name="hestia_budget_balances_incomplete">Неповні дані</string>
     <string name="hestia_budget_blocked">Заблоковано: %1$s</string>

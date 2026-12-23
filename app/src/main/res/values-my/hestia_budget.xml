@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">ပူးတွဲ</string>
     <string name="hestia_budget_holder_unset">မသတ်မှတ်ရသေး</string>
     <string name="hestia_budget_no_balance">ဘဏ်မှ လက်ကျန် မရရှိပါ</string>
+    <string name="hestia_budget_no_card_limit">ကတ်ကန့်သတ်ပမာဏ မသတ်မှတ်ရသေးပါ</string>
     <string name="hestia_budget_balance_stale">ဟောင်းနေပြီ</string>
     <string name="hestia_budget_balances_incomplete">မပြည့်စုံ</string>
     <string name="hestia_budget_blocked">%1$s ထိန်းထားသည်</string>

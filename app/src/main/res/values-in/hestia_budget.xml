@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">Bersama</string>
     <string name="hestia_budget_holder_unset">Belum diatur</string>
     <string name="hestia_budget_no_balance">Bank tidak memberikan saldo</string>
+    <string name="hestia_budget_no_card_limit">Limit kartu belum diatur</string>
     <string name="hestia_budget_balance_stale">Sudah usang</string>
     <string name="hestia_budget_balances_incomplete">Belum lengkap</string>
     <string name="hestia_budget_blocked">%1$s ditahan</string>

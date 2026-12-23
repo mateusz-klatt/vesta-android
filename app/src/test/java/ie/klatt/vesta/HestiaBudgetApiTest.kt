@@ -612,6 +612,25 @@ class HestiaBudgetApiTest {
         assertTrue(cards.showsHolders)
         assertFalse(cards.showsSubtotal(cards.groups.single()))
         assertFalse(cards.isIncomplete)
+        val accounts = sections.flatMap { it.groups }.flatMap { it.accounts }
+        assertTrue("Only a card has a limit, and this one's is set", accounts.none { it.lacksLimit })
+    }
+
+    @Test
+    fun aCardWithoutALimitIsToldApartFromOneWithoutABalance() = runTest {
+        val noDebt = MoneyReply.replace("\"debt\":\"321.09\"", "\"debt\":null")
+        val noBalance = noDebt.replace("\"available\":\"678.91\"", "\"available\":null")
+        for ((reply, lacksLimit) in listOf(noDebt to true, noBalance to false)) {
+            val api = HestiaBudgetApi(HestiaTransport { HestiaResponse(200, reply) })
+
+            val cards = requireNotNull(api.money(access()) { true }).sections[1]
+            assertEquals(HestiaBudgetAccountKind.CreditCard, cards.kind)
+            assertTrue(cards.isIncomplete)
+            assertEquals("A total of nothing would read as no debt", emptyList<HestiaBudgetAmount>(), cards.totals)
+            val card = cards.groups.single().accounts.single()
+            assertNull(card.amount)
+            assertEquals(lacksLimit, card.lacksLimit)
+        }
     }
 
     @Test

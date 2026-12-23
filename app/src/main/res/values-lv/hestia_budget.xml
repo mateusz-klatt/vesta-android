@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">Kopīgi</string>
     <string name="hestia_budget_holder_unset">Nav norādīts</string>
     <string name="hestia_budget_no_balance">Banka nav sniegusi atlikumu</string>
+    <string name="hestia_budget_no_card_limit">Kartes limits nav iestatīts</string>
     <string name="hestia_budget_balance_stale">Nav aktuāls</string>
     <string name="hestia_budget_balances_incomplete">Nepilnīgi</string>
     <string name="hestia_budget_blocked">%1$s rezervēts</string>

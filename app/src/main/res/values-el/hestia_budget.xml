@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">Κοινά</string>
     <string name="hestia_budget_holder_unset">Δεν έχει οριστεί</string>
     <string name="hestia_budget_no_balance">Η τράπεζα δεν έδωσε υπόλοιπο</string>
+    <string name="hestia_budget_no_card_limit">Δεν έχει οριστεί όριο κάρτας</string>
     <string name="hestia_budget_balance_stale">Μη ενημερωμένο</string>
     <string name="hestia_budget_balances_incomplete">Ελλιπές</string>
     <string name="hestia_budget_blocked">%1$s δεσμευμένα</string>

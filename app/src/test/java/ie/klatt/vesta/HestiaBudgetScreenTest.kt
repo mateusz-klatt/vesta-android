@@ -457,6 +457,7 @@ class HestiaBudgetScreenTest {
             id = "fixture-id-3", kind = HestiaBudgetAccountKind.CreditCard, product = "Card", maskedSuffix = "9999",
             amount = usd("321.09"), held = null, holder = null,
         )
+        val cardWithoutLimit = card.copy(id = "fixture-id-5", maskedSuffix = "8888", amount = null, lacksLimit = true)
         val money = HestiaBudgetMoney(listOf(
             HestiaBudgetMoneySection(
                 HestiaBudgetAccountKind.Current, listOf(usd("9000")), isIncomplete = true,
@@ -467,7 +468,7 @@ class HestiaBudgetScreenTest {
             ),
             HestiaBudgetMoneySection(
                 HestiaBudgetAccountKind.CreditCard, listOf(usd("321.09")), isIncomplete = false,
-                groups = listOf(HestiaBudgetMoneyGroup(null, emptyList(), listOf(card))),
+                groups = listOf(HestiaBudgetMoneyGroup(null, emptyList(), listOf(card, cardWithoutLimit))),
             ),
         ))
         val monthly = sampleBudget().copy(ledgerAsOf = Instant.parse("2030-04-04T07:15:00Z"))
@@ -483,6 +484,7 @@ class HestiaBudgetScreenTest {
         listOf(
             "Where the money is", "Current accounts", "Incomplete", "$9,000.00", "Joint", "Example Bank · Everyday …1234",
             "$4,900.00", "$100.00 blocked", "Example Person", "$4,100.00", "Card debt", "Example Bank · Card …9999",
+            "Card limit not set",
         ).forEach { compose.onNodeWithText(it, substring = true).assertIsDisplayed() }
         compose.onAllNodesWithText("Out of date", substring = true).assertCountEquals(2)
         compose.onAllNodesWithText("No balance from the bank", substring = true).assertCountEquals(2)

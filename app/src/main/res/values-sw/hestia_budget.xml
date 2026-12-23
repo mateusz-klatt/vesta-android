@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">Za pamoja</string>
     <string name="hestia_budget_holder_unset">Haijawekwa</string>
     <string name="hestia_budget_no_balance">Benki haikutoa salio</string>
+    <string name="hestia_budget_no_card_limit">Kikomo cha kadi hakijawekwa</string>
     <string name="hestia_budget_balance_stale">Imepitwa na wakati</string>
     <string name="hestia_budget_balances_incomplete">Haijakamilika</string>
     <string name="hestia_budget_blocked">%1$s imezuiwa</string>

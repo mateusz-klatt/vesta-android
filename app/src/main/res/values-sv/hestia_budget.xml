@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">Gemensamt</string>
     <string name="hestia_budget_holder_unset">Inte angivet</string>
     <string name="hestia_budget_no_balance">Inget saldo från banken</string>
+    <string name="hestia_budget_no_card_limit">Kreditgräns inte angiven</string>
     <string name="hestia_budget_balance_stale">Inaktuellt</string>
     <string name="hestia_budget_balances_incomplete">Ofullständigt</string>
     <string name="hestia_budget_blocked">%1$s reserverat</string>

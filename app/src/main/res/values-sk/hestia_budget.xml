@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">Spoločné</string>
     <string name="hestia_budget_holder_unset">Nenastavené</string>
     <string name="hestia_budget_no_balance">Banka neposkytla zostatok</string>
+    <string name="hestia_budget_no_card_limit">Limit karty nie je nastavený</string>
     <string name="hestia_budget_balance_stale">Neaktuálne</string>
     <string name="hestia_budget_balances_incomplete">Neúplné</string>
     <string name="hestia_budget_blocked">%1$s blokované</string>

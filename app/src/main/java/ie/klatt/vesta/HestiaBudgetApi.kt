@@ -324,6 +324,8 @@ private fun JsonObject.budgetAccount(): HestiaBudgetAccount {
         product = budgetText("product"),
         maskedSuffix = budgetText("masked_suffix"),
         amount = amount(if (kind == HestiaBudgetAccountKind.CreditCard) "debt" else "available"),
+        lacksLimit = kind == HestiaBudgetAccountKind.CreditCard &&
+            budgetText("debt") == null && budgetText("available") != null,
         held = amount("held")?.takeUnless { it.value.signum() == 0 },
         fetchedAt = budgetTimestamp("fetched_at"),
         isStale = budgetText("status") == "stale",

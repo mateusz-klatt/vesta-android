@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">مشترك</string>
     <string name="hestia_budget_holder_unset">غير محدد</string>
     <string name="hestia_budget_no_balance">لم يُرسل البنك الرصيد</string>
+    <string name="hestia_budget_no_card_limit">لم يُحدَّد حد البطاقة</string>
     <string name="hestia_budget_balance_stale">غير محدَّث</string>
     <string name="hestia_budget_balances_incomplete">غير مكتمل</string>
     <string name="hestia_budget_blocked">%1$s محجوز</string>
