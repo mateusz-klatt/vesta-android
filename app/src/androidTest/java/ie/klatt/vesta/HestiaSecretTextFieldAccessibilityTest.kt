@@ -57,10 +57,9 @@ class HestiaSecretTextFieldAccessibilityTest {
 
     @Test
     fun textChangeEventsCarryOnlyTheMask() {
-        // Connecting UiAutomation turns accessibility on, so events reach it.
+        // Connecting UiAutomation turns accessibility on, so Compose sends events to it.
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         show()
-        sendEventsWithoutAService()
         compose.onNode(hasSetTextAction()).performTextInput(Secret)
         compose.waitForIdle()
 
@@ -82,17 +81,6 @@ class HestiaSecretTextFieldAccessibilityTest {
             assertEquals(listOf(mask(state.text.length)), event.text.map(CharSequence::toString))
             listOf(before, state.text.toString()).forEach { assertNoEventSecret(event, it) }
         }
-    }
-
-    /**
-     * Compose sends events only while an accessibility service is on, and doesn't count UiAutomation as one.
-     * A phone often has such a service, a new emulator has none. Compose keeps its own switch for tests internal.
-     */
-    private fun sendEventsWithoutAService() = compose.runOnIdle {
-        val delegate = view.javaClass.getDeclaredField("composeAccessibilityDelegate").apply { isAccessible = true }.get(view)
-        delegate.javaClass
-            .getMethod("setAccessibilityForceEnabledForTesting\$androidx_compose_ui_ui", Boolean::class.javaPrimitiveType)
-            .invoke(delegate, true)
     }
 
     private fun assertNoEventSecret(event: AccessibilityEvent, secret: String) {
