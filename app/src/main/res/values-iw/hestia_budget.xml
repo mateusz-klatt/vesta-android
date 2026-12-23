@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">משותף</string>
     <string name="hestia_budget_holder_unset">לא הוגדר</string>
     <string name="hestia_budget_no_balance">הבנק לא מסר יתרה</string>
+    <string name="hestia_budget_no_card_limit">לא הוגדרה מסגרת אשראי</string>
     <string name="hestia_budget_balance_stale">לא מעודכן</string>
     <string name="hestia_budget_balances_incomplete">חלקי</string>
     <string name="hestia_budget_blocked">%1$s חסומים</string>

@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">Joint</string>
     <string name="hestia_budget_holder_unset">Hindi nakatakda</string>
     <string name="hestia_budget_no_balance">Walang balanse mula sa bangko</string>
+    <string name="hestia_budget_no_card_limit">Hindi nakatakda ang limit ng card</string>
     <string name="hestia_budget_balance_stale">Luma na</string>
     <string name="hestia_budget_balances_incomplete">Hindi kumpleto</string>
     <string name="hestia_budget_blocked">%1$s ang naka-hold</string>

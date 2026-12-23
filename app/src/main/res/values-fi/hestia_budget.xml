@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">Yhteiset</string>
     <string name="hestia_budget_holder_unset">Ei asetettu</string>
     <string name="hestia_budget_no_balance">Pankki ei antanut saldoa</string>
+    <string name="hestia_budget_no_card_limit">Luottorajaa ei ole asetettu</string>
     <string name="hestia_budget_balance_stale">Vanhentunut</string>
     <string name="hestia_budget_balances_incomplete">Puutteellinen</string>
     <string name="hestia_budget_blocked">%1$s varattu</string>

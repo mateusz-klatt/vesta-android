@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">联名</string>
     <string name="hestia_budget_holder_unset">未设置</string>
     <string name="hestia_budget_no_balance">银行未提供余额</string>
+    <string name="hestia_budget_no_card_limit">未设置信用卡额度</string>
     <string name="hestia_budget_balance_stale">已过时</string>
     <string name="hestia_budget_balances_incomplete">不完整</string>
     <string name="hestia_budget_blocked">已冻结 %1$s</string>

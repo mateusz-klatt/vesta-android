@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">Sameiginlegt</string>
     <string name="hestia_budget_holder_unset">Ekki skráð</string>
     <string name="hestia_budget_no_balance">Engin staða frá bankanum</string>
+    <string name="hestia_budget_no_card_limit">Kortaheimild ekki skráð</string>
     <string name="hestia_budget_balance_stale">Úrelt</string>
     <string name="hestia_budget_balances_incomplete">Ófullnægjandi</string>
     <string name="hestia_budget_blocked">%1$s frátekið</string>

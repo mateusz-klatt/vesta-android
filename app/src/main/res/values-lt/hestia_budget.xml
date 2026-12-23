@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">Bendros</string>
     <string name="hestia_budget_holder_unset">Nenustatyta</string>
     <string name="hestia_budget_no_balance">Bankas nepateikė likučio</string>
+    <string name="hestia_budget_no_card_limit">Kortelės limitas nenustatytas</string>
     <string name="hestia_budget_balance_stale">Neatnaujinta</string>
     <string name="hestia_budget_balances_incomplete">Neišsamu</string>
     <string name="hestia_budget_blocked">%1$s rezervuota</string>

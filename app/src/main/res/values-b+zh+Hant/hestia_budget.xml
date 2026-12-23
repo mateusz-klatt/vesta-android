@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">聯名</string>
     <string name="hestia_budget_holder_unset">未設定</string>
     <string name="hestia_budget_no_balance">銀行未提供餘額</string>
+    <string name="hestia_budget_no_card_limit">未設定信用卡額度</string>
     <string name="hestia_budget_balance_stale">資料過舊</string>
     <string name="hestia_budget_balances_incomplete">不完整</string>
     <string name="hestia_budget_blocked">已圈存 %1$s</string>

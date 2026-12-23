@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">Համատեղ</string>
     <string name="hestia_budget_holder_unset">Նշված չէ</string>
     <string name="hestia_budget_no_balance">Բանկը մնացորդ չի տրամադրել</string>
+    <string name="hestia_budget_no_card_limit">Քարտի սահմանաչափը նշված չէ</string>
     <string name="hestia_budget_balance_stale">Հնացած է</string>
     <string name="hestia_budget_balances_incomplete">Թերի</string>
     <string name="hestia_budget_blocked">%1$s արգելափակված</string>

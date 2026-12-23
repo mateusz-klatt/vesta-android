@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">共同名義</string>
     <string name="hestia_budget_holder_unset">未設定</string>
     <string name="hestia_budget_no_balance">銀行から残高が届いていません</string>
+    <string name="hestia_budget_no_card_limit">カードの限度額が未設定です</string>
     <string name="hestia_budget_balance_stale">最新ではありません</string>
     <string name="hestia_budget_balances_incomplete">不完全</string>
     <string name="hestia_budget_blocked">%1$s 保留中</string>

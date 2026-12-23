@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">Közös</string>
     <string name="hestia_budget_holder_unset">Nincs megadva</string>
     <string name="hestia_budget_no_balance">A bank nem adott egyenleget</string>
+    <string name="hestia_budget_no_card_limit">Nincs megadva kártyalimit</string>
     <string name="hestia_budget_balance_stale">Nem friss</string>
     <string name="hestia_budget_balances_incomplete">Hiányos</string>
     <string name="hestia_budget_blocked">%1$s zárolva</string>

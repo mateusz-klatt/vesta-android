@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">Comhpháirteach</string>
     <string name="hestia_budget_holder_unset">Gan socrú</string>
     <string name="hestia_budget_no_balance">Níor thug an banc iarmhéid</string>
+    <string name="hestia_budget_no_card_limit">Níl teorainn an chárta socraithe</string>
     <string name="hestia_budget_balance_stale">As dáta</string>
     <string name="hestia_budget_balances_incomplete">Neamhiomlán</string>
     <string name="hestia_budget_blocked">%1$s coinnithe siar</string>

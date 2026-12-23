@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">Общие</string>
     <string name="hestia_budget_holder_unset">Не указано</string>
     <string name="hestia_budget_no_balance">Банк не сообщил остаток</string>
+    <string name="hestia_budget_no_card_limit">Лимит карты не указан</string>
     <string name="hestia_budget_balance_stale">Устарело</string>
     <string name="hestia_budget_balances_incomplete">Неполные данные</string>
     <string name="hestia_budget_blocked">Заблокировано: %1$s</string>

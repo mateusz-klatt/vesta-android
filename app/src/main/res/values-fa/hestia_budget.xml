@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">مشترک</string>
     <string name="hestia_budget_holder_unset">تعیین نشده</string>
     <string name="hestia_budget_no_balance">بانک مانده‌ای اعلام نکرده است</string>
+    <string name="hestia_budget_no_card_limit">سقف کارت تعیین نشده است</string>
     <string name="hestia_budget_balance_stale">به‌روز نیست</string>
     <string name="hestia_budget_balances_incomplete">ناقص</string>
     <string name="hestia_budget_blocked">%1$s مسدودشده</string>

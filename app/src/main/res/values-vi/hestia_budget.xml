@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">Chung</string>
     <string name="hestia_budget_holder_unset">Chưa đặt</string>
     <string name="hestia_budget_no_balance">Ngân hàng không cung cấp số dư</string>
+    <string name="hestia_budget_no_card_limit">Chưa đặt hạn mức thẻ</string>
     <string name="hestia_budget_balance_stale">Đã cũ</string>
     <string name="hestia_budget_balances_incomplete">Chưa đầy đủ</string>
     <string name="hestia_budget_blocked">%1$s đang bị giữ</string>

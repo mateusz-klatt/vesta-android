@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">Të përbashkëta</string>
     <string name="hestia_budget_holder_unset">Nuk është caktuar</string>
     <string name="hestia_budget_no_balance">Banka nuk e dha gjendjen</string>
+    <string name="hestia_budget_no_card_limit">Kufiri i kartës nuk është caktuar</string>
     <string name="hestia_budget_balance_stale">E vjetruar</string>
     <string name="hestia_budget_balances_incomplete">E paplotë</string>
     <string name="hestia_budget_blocked">%1$s të bllokuara</string>

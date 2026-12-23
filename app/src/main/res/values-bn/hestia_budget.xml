@@ -39,6 +39,7 @@
     <string name="hestia_budget_joint">যৌথ</string>
     <string name="hestia_budget_holder_unset">নির্ধারিত নয়</string>
     <string name="hestia_budget_no_balance">ব্যাংক থেকে স্থিতি পাওয়া যায়নি</string>
+    <string name="hestia_budget_no_card_limit">কার্ডের সীমা নির্ধারণ করা হয়নি</string>
     <string name="hestia_budget_balance_stale">পুরোনো</string>
     <string name="hestia_budget_balances_incomplete">অসম্পূর্ণ</string>
     <string name="hestia_budget_blocked">%1$s আটকে রাখা আছে</string>
