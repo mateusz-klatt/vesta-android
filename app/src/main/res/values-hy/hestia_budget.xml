@@ -31,4 +31,16 @@
     <string name="hestia_budget_shared_read_only">Դուք դիտում եք ընդհանուր բյուջե (միայն կարդալու համար)</string>
     <string name="hestia_budget_pair_again">Ընդհանուր բյուջեն տեսնելու համար ապազուգակցեք այս սարքը և կրկին զուգակցեք այն Կարգավորումներում։</string>
     <string name="hestia_budget_pair_device">Ընդհանուր բյուջեն տեսնելու համար զուգակցեք այս սարքը Կարգավորումներում։</string>
+    <string name="hestia_budget_balances">Որտեղ է գումարը</string>
+    <string name="hestia_budget_current_accounts">Ընթացիկ հաշիվներ</string>
+    <string name="hestia_budget_card_debt">Քարտերի պարտք</string>
+    <string name="hestia_budget_savings">Խնայողություններ</string>
+    <string name="hestia_budget_other_accounts">Այլ հաշիվներ</string>
+    <string name="hestia_budget_joint">Համատեղ</string>
+    <string name="hestia_budget_holder_unset">Նշված չէ</string>
+    <string name="hestia_budget_no_balance">Բանկը մնացորդ չի տրամադրել</string>
+    <string name="hestia_budget_balance_stale">Հնացած է</string>
+    <string name="hestia_budget_balances_incomplete">Թերի</string>
+    <string name="hestia_budget_blocked">%1$s արգելափակված</string>
+    <string name="hestia_budget_balances_failed">Չհաջողվեց բեռնել հաշիվների մնացորդները։</string>
 </resources>

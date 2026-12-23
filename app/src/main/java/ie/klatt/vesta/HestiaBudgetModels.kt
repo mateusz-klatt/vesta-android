@@ -3,6 +3,7 @@ package ie.klatt.vesta
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.YearMonth
+import java.util.Locale
 
 internal data class HestiaBudgetMonthly(
     val period: YearMonth,
@@ -39,7 +40,10 @@ internal data class HestiaBudgetCategory(
     val colorHue: Int? = null,
     val isOneOff: Boolean = false,
     val oneOffKey: String? = null,
-)
+) {
+    /** The amount its row shows. */
+    val displayedSpending: BigDecimal get() = limit?.spendingBasis ?: netSpending
+}
 
 internal data class HestiaBudgetCategoryLimit(
     val monthlyLimit: BigDecimal,
@@ -106,3 +110,72 @@ internal data class HestiaBudgetAnalytics(
     val overview: HestiaBudgetOverview,
     val months: List<HestiaBudgetChartMonth>,
 )
+
+/** The money on the selected accounts now. Every amount comes from hestia: Vesta never adds accounts up. */
+internal data class HestiaBudgetMoney(val sections: List<HestiaBudgetMoneySection>)
+
+/** In the order in which Vesta shows them. */
+internal enum class HestiaBudgetAccountKind { Current, CreditCard, Savings, Other }
+
+internal data class HestiaBudgetAmount(val value: BigDecimal, val currency: String)
+
+/** Whose account it is. hestia may add kinds later, so an unknown one keeps its own words. */
+internal sealed interface HestiaBudgetAccountHolder {
+    /** hestia adds up people whose names differ only in case, so they share a group here too. */
+    val key: String
+
+    data object Joint : HestiaBudgetAccountHolder {
+        override val key = "joint"
+    }
+
+    data class Person(val name: String) : HestiaBudgetAccountHolder {
+        override val key get() = "person ${name.lowercase(Locale.ROOT)}"
+    }
+
+    data class Other(val name: String) : HestiaBudgetAccountHolder {
+        override val key get() = "other $name"
+    }
+}
+
+internal data class HestiaBudgetAccount(
+    /** hestia's own id. It never reaches the screen. */
+    val id: String,
+    val kind: HestiaBudgetAccountKind,
+    val bankName: String,
+    val product: String? = null,
+    val maskedSuffix: String? = null,
+    /** What is available, or what is owed on a credit card. Null when the bank gave no usable balance. */
+    val amount: HestiaBudgetAmount? = null,
+    /** Blocked by the bank, but not booked yet. */
+    val held: HestiaBudgetAmount? = null,
+    val fetchedAt: Instant? = null,
+    val isStale: Boolean = false,
+    val holder: HestiaBudgetAccountHolder? = null,
+) {
+    val title: String
+        get() = listOfNotNull(
+            listOfNotNull(bankName, product).filter { it.isNotEmpty() }.joinToString(" · "),
+            maskedSuffix?.let { "…$it" },
+        ).joinToString(" ")
+}
+
+/** The accounts of one holder within a section, with hestia's subtotal for each currency. */
+internal data class HestiaBudgetMoneyGroup(
+    val holder: HestiaBudgetAccountHolder?,
+    val totals: List<HestiaBudgetAmount>,
+    val accounts: List<HestiaBudgetAccount>,
+)
+
+internal data class HestiaBudgetMoneySection(
+    val kind: HestiaBudgetAccountKind,
+    val totals: List<HestiaBudgetAmount>,
+    /** A bank gave no balance for an account here, so the totals leave it out. */
+    val isIncomplete: Boolean,
+    val groups: List<HestiaBudgetMoneyGroup>,
+) {
+    /** Without any holder there is nothing to tell the accounts apart by. */
+    val showsHolders: Boolean get() = groups.any { it.holder != null }
+
+    /** A subtotal of the only group, or of one account, would repeat the amount next to it. */
+    fun showsSubtotal(group: HestiaBudgetMoneyGroup): Boolean = groups.size > 1 && group.accounts.size > 1
+}

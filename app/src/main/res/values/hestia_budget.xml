@@ -31,4 +31,16 @@
     <string name="hestia_budget_shared_read_only">Viewing a shared budget (read-only)</string>
     <string name="hestia_budget_pair_again">To see the shared budget, unpair this device and pair it again in Settings.</string>
     <string name="hestia_budget_pair_device">To see the shared budget, pair this device in Settings.</string>
+    <string name="hestia_budget_balances">Where the money is</string>
+    <string name="hestia_budget_current_accounts">Current accounts</string>
+    <string name="hestia_budget_card_debt">Card debt</string>
+    <string name="hestia_budget_savings">Savings</string>
+    <string name="hestia_budget_other_accounts">Other accounts</string>
+    <string name="hestia_budget_joint">Joint</string>
+    <string name="hestia_budget_holder_unset">Not set</string>
+    <string name="hestia_budget_no_balance">No balance from the bank</string>
+    <string name="hestia_budget_balance_stale">Out of date</string>
+    <string name="hestia_budget_balances_incomplete">Incomplete</string>
+    <string name="hestia_budget_blocked">%1$s blocked</string>
+    <string name="hestia_budget_balances_failed">Account balances could not be loaded.</string>
 </resources>

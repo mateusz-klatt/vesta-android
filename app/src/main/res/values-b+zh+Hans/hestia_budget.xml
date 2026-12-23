@@ -31,4 +31,16 @@
     <string name="hestia_budget_shared_read_only">正在查看共享的预算（只读）</string>
     <string name="hestia_budget_pair_again">要查看共享的预算，请在设置中取消此设备的配对，然后重新配对。</string>
     <string name="hestia_budget_pair_device">要查看共享的预算，请在设置中配对此设备。</string>
+    <string name="hestia_budget_balances">钱在哪里</string>
+    <string name="hestia_budget_current_accounts">活期账户</string>
+    <string name="hestia_budget_card_debt">信用卡欠款</string>
+    <string name="hestia_budget_savings">储蓄</string>
+    <string name="hestia_budget_other_accounts">其他账户</string>
+    <string name="hestia_budget_joint">联名</string>
+    <string name="hestia_budget_holder_unset">未设置</string>
+    <string name="hestia_budget_no_balance">银行未提供余额</string>
+    <string name="hestia_budget_balance_stale">已过时</string>
+    <string name="hestia_budget_balances_incomplete">不完整</string>
+    <string name="hestia_budget_blocked">已冻结 %1$s</string>
+    <string name="hestia_budget_balances_failed">无法加载账户余额。</string>
 </resources>

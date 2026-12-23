@@ -31,4 +31,16 @@
     <string name="hestia_budget_shared_read_only">Prezeráte zdieľaný rozpočet (len na čítanie)</string>
     <string name="hestia_budget_pair_again">Ak chcete zobraziť zdieľaný rozpočet, zrušte párovanie tohto zariadenia a znova ho spárujte v Nastaveniach.</string>
     <string name="hestia_budget_pair_device">Ak chcete zobraziť zdieľaný rozpočet, spárujte toto zariadenie v Nastaveniach.</string>
+    <string name="hestia_budget_balances">Kde sú peniaze</string>
+    <string name="hestia_budget_current_accounts">Bežné účty</string>
+    <string name="hestia_budget_card_debt">Dlh na kartách</string>
+    <string name="hestia_budget_savings">Úspory</string>
+    <string name="hestia_budget_other_accounts">Ostatné účty</string>
+    <string name="hestia_budget_joint">Spoločné</string>
+    <string name="hestia_budget_holder_unset">Nenastavené</string>
+    <string name="hestia_budget_no_balance">Banka neposkytla zostatok</string>
+    <string name="hestia_budget_balance_stale">Neaktuálne</string>
+    <string name="hestia_budget_balances_incomplete">Neúplné</string>
+    <string name="hestia_budget_blocked">%1$s blokované</string>
+    <string name="hestia_budget_balances_failed">Zostatky na účtoch sa nepodarilo načítať.</string>
 </resources>

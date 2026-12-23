@@ -31,4 +31,16 @@
     <string name="hestia_budget_shared_read_only">Vizualizați un buget partajat (doar citire)</string>
     <string name="hestia_budget_pair_again">Pentru a vedea bugetul partajat, anulează asocierea acestui dispozitiv și asociază-l din nou în Configurări.</string>
     <string name="hestia_budget_pair_device">Pentru a vedea bugetul partajat, asociază acest dispozitiv în Configurări.</string>
+    <string name="hestia_budget_balances">Unde sunt banii</string>
+    <string name="hestia_budget_current_accounts">Conturi curente</string>
+    <string name="hestia_budget_card_debt">Datoria pe carduri</string>
+    <string name="hestia_budget_savings">Economii</string>
+    <string name="hestia_budget_other_accounts">Alte conturi</string>
+    <string name="hestia_budget_joint">Comune</string>
+    <string name="hestia_budget_holder_unset">Nesetat</string>
+    <string name="hestia_budget_no_balance">Banca nu a furnizat soldul</string>
+    <string name="hestia_budget_balance_stale">Neactualizat</string>
+    <string name="hestia_budget_balances_incomplete">Incomplet</string>
+    <string name="hestia_budget_blocked">Blocat: %1$s</string>
+    <string name="hestia_budget_balances_failed">Soldurile conturilor nu au putut fi încărcate.</string>
 </resources>

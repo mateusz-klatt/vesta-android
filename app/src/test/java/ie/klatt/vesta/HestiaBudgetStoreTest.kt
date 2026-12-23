@@ -240,6 +240,7 @@ class HestiaBudgetStoreTest {
                          "available_currencies":["EUR","PLN"],"summary":null,"pace":null,
                          "category_spend":[{"category_id":"fixture-category","net_spending":"25.00"}]}
                     """.trimIndent())
+                    MoneyPath -> HestiaResponse(404)
                     else -> error("Unexpected route")
                 }
             }),
@@ -459,8 +460,90 @@ class HestiaBudgetStoreTest {
         assertEquals(0, denials)
     }
 
+    @Test
+    fun balancesBelongToTheCurrentMonthAndFailWithoutHidingTheBudget() = runTest {
+        var reply = HestiaResponse(200, MoneyReply)
+        var held: CompletableDeferred<Unit>? = null
+        var asked = 0
+        var denials = 0
+        val store = analyticsStore(onDenied = { denials++ }, money = {
+            asked++
+            held?.await()
+            reply
+        })
+        fun balances() = requireNotNull(store.ui.value).balances
+        fun shown() = (balances() as HestiaBudgetBalances.Loaded).money.sections.single().totals.single().value.toPlainString()
+
+        held = CompletableDeferred()
+        store.open()
+        runCurrent()
+        assertEquals(HestiaBudgetBalances.Loading, balances())
+        assertTrue(store.ui.value?.content is HestiaBudgetContent.Loaded)
+        held.complete(Unit)
+        runCurrent()
+        assertEquals("120.50", shown())
+
+        // A refresh keeps the last balances on screen until the new ones arrive.
+        held = CompletableDeferred()
+        reply = HestiaResponse(200, MoneyReply.replace("120.50", "99.00"))
+        store.refresh()
+        runCurrent()
+        assertEquals("120.50", shown())
+        held.complete(Unit)
+        runCurrent()
+        assertEquals("99.00", shown())
+        held = null
+
+        store.previousMonth()
+        runCurrent()
+        assertNull(balances())
+        assertEquals("An earlier month doesn't ask for them", 2, asked)
+        store.nextMonth()
+        runCurrent()
+        assertEquals("99.00", shown())
+
+        reply = HestiaResponse(503)
+        store.refresh()
+        runCurrent()
+        assertEquals(HestiaBudgetBalances.Failed, balances())
+        assertTrue(store.ui.value?.content is HestiaBudgetContent.Loaded)
+
+        // An older hestia, and one without accounts.
+        for (missing in listOf(HestiaResponse(403), HestiaResponse(404), HestiaResponse(200, """{"accounts":[],"totals":[]}"""))) {
+            reply = missing
+            store.refresh()
+            runCurrent()
+            assertNull(balances())
+            assertTrue(store.ui.value?.content is HestiaBudgetContent.Loaded)
+        }
+        assertEquals(0, denials)
+
+        reply = HestiaResponse(401)
+        store.refresh()
+        runCurrent()
+        assertNull(store.ui.value)
+        assertEquals(1, denials)
+    }
+
+    @Test
+    fun balancesThatArriveAfterTheMonthChangedAreDropped() = runTest {
+        val held = CompletableDeferred<Unit>()
+        val store = analyticsStore(money = {
+            held.await()
+            HestiaResponse(200, MoneyReply)
+        })
+        store.open()
+        runCurrent()
+        store.previousMonth()
+        held.complete(Unit)
+        runCurrent()
+        assertEquals(YearMonth.of(2030, 6), (store.ui.value?.content as HestiaBudgetContent.Loaded).monthly.period)
+        assertNull(store.ui.value?.balances)
+    }
+
     private fun TestScope.analyticsStore(
         onDenied: () -> Unit = {},
+        money: suspend () -> HestiaResponse = { HestiaResponse(404) },
         catalog: suspend () -> HestiaResponse = { HestiaResponse(200, CatalogReply) },
         analytics: suspend (HestiaRequest) -> HestiaResponse = { scopedAnalyticsReply(it) },
     ): HestiaBudgetStore {
@@ -471,8 +554,9 @@ class HestiaBudgetStoreTest {
                 when (request.path) {
                     "/api/budget/analytics/categories" -> catalog()
                     OverviewPath, ChartsPath -> analytics(request)
+                    MoneyPath -> money()
                     Monthly -> HestiaResponse(200, """
-                        {"period":"2030-07","current_month":"2030-07","currency":"EUR",
+                        {"period":"${request.query["period"] ?: "2030-07"}","current_month":"2030-07","currency":"EUR",
                          "available_currencies":["EUR"],"summary":null,"pace":null,
                          "category_spend":[{"category_id":"fixture-category","net_spending":"25.00"}]}
                     """.trimIndent())
@@ -494,6 +578,10 @@ class HestiaBudgetStoreTest {
         const val Monthly = "/api/budget/analytics/monthly-budget"
         const val OverviewPath = "/api/budget/analytics/overview"
         const val ChartsPath = "/api/budget/analytics/monthly-budget/charts"
+        const val MoneyPath = "/api/budget/analytics/money"
+        const val MoneyReply = """{"accounts":[{"account_id":"fixture-account","kind":"current","bank_name":"Fixture Bank",
+            "currency":"EUR","status":"available","available":"120.50"}],
+            "totals":[{"currency":"EUR","status":"available","current":"120.50","savings":"0","other":"0","card_debt":"0"}]}"""
         const val CatalogReply = """{"categories":[{"id":"fixture-category","name":"Fixture category","color_hue":30}]}"""
 
         fun scopedAnalyticsReply(request: HestiaRequest): HestiaResponse = if (request.path == OverviewPath) {

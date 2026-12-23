@@ -31,4 +31,16 @@
     <string name="hestia_budget_shared_read_only">Βλέπετε έναν κοινόχρηστο προϋπολογισμό (μόνο για ανάγνωση)</string>
     <string name="hestia_budget_pair_again">Για να δείτε τον κοινόχρηστο προϋπολογισμό, καταργήστε τη ζευγοποίηση αυτής της συσκευής και ζευγοποιήστε την ξανά στις Ρυθμίσεις.</string>
     <string name="hestia_budget_pair_device">Για να δείτε τον κοινόχρηστο προϋπολογισμό, ζευγοποιήστε αυτήν τη συσκευή στις Ρυθμίσεις.</string>
+    <string name="hestia_budget_balances">Πού βρίσκονται τα χρήματα</string>
+    <string name="hestia_budget_current_accounts">Τρεχούμενοι λογαριασμοί</string>
+    <string name="hestia_budget_card_debt">Οφειλή καρτών</string>
+    <string name="hestia_budget_savings">Αποταμιεύσεις</string>
+    <string name="hestia_budget_other_accounts">Άλλοι λογαριασμοί</string>
+    <string name="hestia_budget_joint">Κοινά</string>
+    <string name="hestia_budget_holder_unset">Δεν έχει οριστεί</string>
+    <string name="hestia_budget_no_balance">Η τράπεζα δεν έδωσε υπόλοιπο</string>
+    <string name="hestia_budget_balance_stale">Μη ενημερωμένο</string>
+    <string name="hestia_budget_balances_incomplete">Ελλιπές</string>
+    <string name="hestia_budget_blocked">%1$s δεσμευμένα</string>
+    <string name="hestia_budget_balances_failed">Δεν ήταν δυνατή η φόρτωση των υπολοίπων των λογαριασμών.</string>
 </resources>

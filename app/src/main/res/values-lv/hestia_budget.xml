@@ -31,4 +31,16 @@
     <string name="hestia_budget_shared_read_only">Jūs skatāt kopīgotu budžetu (tikai lasīšanai)</string>
     <string name="hestia_budget_pair_again">Lai skatītu kopīgoto budžetu, atvienojiet šo ierīci un vēlreiz savienojiet to pārī iestatījumos.</string>
     <string name="hestia_budget_pair_device">Lai skatītu kopīgoto budžetu, savienojiet šo ierīci pārī iestatījumos.</string>
+    <string name="hestia_budget_balances">Kur ir nauda</string>
+    <string name="hestia_budget_current_accounts">Norēķinu konti</string>
+    <string name="hestia_budget_card_debt">Karšu parāds</string>
+    <string name="hestia_budget_savings">Uzkrājumi</string>
+    <string name="hestia_budget_other_accounts">Citi konti</string>
+    <string name="hestia_budget_joint">Kopīgi</string>
+    <string name="hestia_budget_holder_unset">Nav norādīts</string>
+    <string name="hestia_budget_no_balance">Banka nav sniegusi atlikumu</string>
+    <string name="hestia_budget_balance_stale">Nav aktuāls</string>
+    <string name="hestia_budget_balances_incomplete">Nepilnīgi</string>
+    <string name="hestia_budget_blocked">%1$s rezervēts</string>
+    <string name="hestia_budget_balances_failed">Neizdevās ielādēt kontu atlikumus.</string>
 </resources>

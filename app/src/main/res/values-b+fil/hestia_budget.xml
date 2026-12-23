@@ -31,4 +31,16 @@
     <string name="hestia_budget_shared_read_only">Tinitingnan ang isang ibinahaging badyet (read-only)</string>
     <string name="hestia_budget_pair_again">Para makita ang ibinahaging badyet, i-unpair ang device na ito at i-pair itong muli sa Mga Setting.</string>
     <string name="hestia_budget_pair_device">Para makita ang ibinahaging badyet, i-pair ang device na ito sa Mga Setting.</string>
+    <string name="hestia_budget_balances">Nasaan ang pera</string>
+    <string name="hestia_budget_current_accounts">Mga checking account</string>
+    <string name="hestia_budget_card_debt">Utang sa mga card</string>
+    <string name="hestia_budget_savings">Savings</string>
+    <string name="hestia_budget_other_accounts">Iba pang account</string>
+    <string name="hestia_budget_joint">Joint</string>
+    <string name="hestia_budget_holder_unset">Hindi nakatakda</string>
+    <string name="hestia_budget_no_balance">Walang balanse mula sa bangko</string>
+    <string name="hestia_budget_balance_stale">Luma na</string>
+    <string name="hestia_budget_balances_incomplete">Hindi kumpleto</string>
+    <string name="hestia_budget_blocked">%1$s ang naka-hold</string>
+    <string name="hestia_budget_balances_failed">Hindi ma-load ang mga balanse ng account.</string>
 </resources>

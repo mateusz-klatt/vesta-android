@@ -31,4 +31,16 @@
     <string name="hestia_budget_shared_read_only">Paylaşılan bir bütçeyi görüntülüyorsunuz (salt okunur)</string>
     <string name="hestia_budget_pair_again">Paylaşılan bütçeyi görmek için Ayarlar bölümünde bu cihazın eşlemesini kaldırın ve yeniden eşleyin.</string>
     <string name="hestia_budget_pair_device">Paylaşılan bütçeyi görmek için bu cihazı Ayarlar bölümünde eşleyin.</string>
+    <string name="hestia_budget_balances">Para nerede</string>
+    <string name="hestia_budget_current_accounts">Vadesiz hesaplar</string>
+    <string name="hestia_budget_card_debt">Kart borcu</string>
+    <string name="hestia_budget_savings">Birikimler</string>
+    <string name="hestia_budget_other_accounts">Diğer hesaplar</string>
+    <string name="hestia_budget_joint">Ortak</string>
+    <string name="hestia_budget_holder_unset">Belirtilmedi</string>
+    <string name="hestia_budget_no_balance">Banka bakiyeyi iletmedi</string>
+    <string name="hestia_budget_balance_stale">Güncel değil</string>
+    <string name="hestia_budget_balances_incomplete">Eksik</string>
+    <string name="hestia_budget_blocked">%1$s blokeli</string>
+    <string name="hestia_budget_balances_failed">Hesap bakiyeleri yüklenemedi.</string>
 </resources>
