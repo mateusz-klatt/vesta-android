@@ -125,6 +125,9 @@ internal class HttpsHestiaTransport(
         // Bulk acknowledgement tells an expired boundary (404) or non-fired boundary (409) apart from an older server.
         val captureAlarmAckAllError = request.method == "POST" && request.path == HestiaAlarmAckAllPath &&
             request.query.isEmpty() && request.bearerToken != null && request.contractVersion != null
+        // A member who is gone (404 with its code) is told apart from an older server without the route.
+        val captureLeaveOutError = request.method == "POST" && request.path == HestiaAlarmLeaveOutPath &&
+            request.query.isEmpty() && request.bearerToken != null && request.contractVersion != null
         // A logout's outcome is its status alone: its body is never read, so a 2xx that cannot be decoded is still done.
         val discardBody = request.method == "POST" && request.path == HestiaLogoutPath
         val capturedErrors = when {
@@ -144,6 +147,7 @@ internal class HttpsHestiaTransport(
             captureQrRedeemError -> QrRedeemErrors
             captureAlarmDevicesError -> AlarmDevicesErrors
             captureAlarmAckAllError -> AlarmAckAllErrors
+            captureLeaveOutError -> setOf(HttpURLConnection.HTTP_NOT_FOUND)
             else -> emptySet()
         }
         val admission = HestiaDeviceTransportAdmission.verify(request)

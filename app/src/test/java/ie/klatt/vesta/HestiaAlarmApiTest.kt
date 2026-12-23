@@ -186,6 +186,38 @@ class HestiaAlarmApiTest {
         assertEquals(HestiaFailureKind.Forbidden, leaveOutFailure(api, choice))
     }
 
+    @Test
+    fun theTransportKeepsWhyAMemberCannotBeLeftOut() = runBlocking {
+        var status = 404
+        var body = """{"ok":false,"error":"alarm_member_missing"}"""
+        val transport = HttpsHestiaTransport(
+            HttpsHestiaTransport.defaultClient.newBuilder().addInterceptor { chain ->
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(status)
+                    .message("Synthetic response")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }.build(),
+        )
+        val api = HestiaAlarmApi(transport)
+        val choice = AlarmLeaveOut("gone", leftOut = true)
+        assertEquals(HestiaAlarmWrite.Stale, api.leaveOut(session, choice))
+        body = """{"ok":false,"error":"not_found"}"""
+        assertEquals(HestiaAlarmWrite.Failed, api.leaveOut(session, choice))
+        status = 409
+        assertEquals(HestiaAlarmWrite.Stale, api.leaveOut(session, choice))
+        // Nothing else reads a refusal's body.
+        fun send(path: String, contract: String?) = runBlocking {
+            transport.execute(HestiaRequest(origin, "POST", path, "fixture-session", "{}", contractVersion = contract)).body
+        }
+        assertEquals("", send(HestiaAlarmLeaveOutPath, HestiaAlarmMembersContract))
+        status = 404
+        assertEquals("", send(HestiaAlarmLeaveOutPath, null))
+        assertEquals("", send(HestiaAlarmModePath, HestiaAlarmMembersContract))
+    }
+
     private fun leaveOutFailure(api: HestiaAlarmApi, choice: AlarmLeaveOut) = assertThrows(HestiaFailure::class.java) {
         kotlinx.coroutines.runBlocking { api.leaveOut(session, choice) }
     }.kind

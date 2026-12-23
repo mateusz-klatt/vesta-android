@@ -250,8 +250,9 @@ class HestiaAlarmStoreTest {
         assertEquals("gone", fixture.ui.changingMember)
         assertNull(fixture.ui.pendingLeaveOut)
         fixture.store.confirmLeaveOut()
-        fixture.leaveOut(AlarmLeaveOut("kept", leftOut = true))
+        fixture.store.requestLeaveOut(AlarmLeaveOut("kept", leftOut = true))
         assertNull("Another member waits too", fixture.ui.pendingLeaveOut)
+        fixture.store.confirmLeaveOut()
         runCurrent()
         assertEquals(1, fixture.count(HestiaAlarmLeaveOutPath))
 
