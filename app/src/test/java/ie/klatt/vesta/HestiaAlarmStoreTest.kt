@@ -325,6 +325,30 @@ class HestiaAlarmStoreTest {
     }
 
     @Test
+    fun aLostAnswerLeavesANoticeOnlyWhileTheListStillOffersTheChoice() = runTest {
+        val back = AlarmLeaveOut("excused", leftOut = false)
+        fun list(status: String, mode: String = "auto") = """{"mode":"$mode","effective_armed":false,"household":"occupied",
+            "members":[{"username":"fixture-manager","presence":"home"}],"uncounted_members":[$status]}"""
+        val cases = listOf(
+            Triple(gone, list("""{"username":"gone","status":"left_out"}"""), null),
+            Triple(gone, list(""), null),
+            Triple(gone, list("""{"username":"gone","status":"missing"}""", mode = "armed"), null),
+            Triple(gone, list("""{"username":"gone","status":"held"},{"username":"kept","status":"left_out"}"""), HestiaAlarmFailure.Member),
+            Triple(back, list("""{"username":"excused","status":"missing"}"""), null),
+            Triple(back, list("""{"username":"excused","status":"left_out"}"""), HestiaAlarmFailure.Member),
+        )
+        for ((choice, list, notice) in cases) {
+            val fixture = managerFixture()
+            fixture.replies[HestiaAlarmLeaveOutPath] = { throw HestiaFailure(HestiaFailureKind.Network) }
+            fixture.replies[HestiaAlarmStatusPath] = { HestiaResponse(200, list) }
+            fixture.leaveOut(choice)
+            runCurrent()
+            assertEquals(list, notice, fixture.ui.failure)
+            assertNull(fixture.ui.changingMember)
+        }
+    }
+
+    @Test
     fun aNewChoiceClearsOnlyTheNoticeOfAnEarlierOne() = runTest {
         val fixture = managerFixture()
         fixture.replies[HestiaAlarmLeaveOutPath] = { HestiaResponse(503) }

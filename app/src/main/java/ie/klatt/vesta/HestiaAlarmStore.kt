@@ -431,7 +431,7 @@ internal class HestiaAlarmStore(
                 // The buttons wait for the new list.
                 load?.join()
             } finally {
-                if (ticket == generation && session === held) state.value = state.value?.let(settle)
+                if (ticket == generation && session === held) state.value = state.value?.let(settle)?.settling(choice)
             }
         }
     }
@@ -900,6 +900,15 @@ internal class HestiaAlarmStore(
             failure = HestiaAlarmFailure.Forbidden,
         )
         devices.bind()
+    }
+
+    /**
+     * Drops the notice that [choice] wasn't saved, unless the list still has a button for this very choice. Otherwise it
+     * was saved after all or isn't needed any more, and "Try again" would do nothing, or the opposite.
+     */
+    private fun HestiaAlarmUi.settling(choice: AlarmLeaveOut): HestiaAlarmUi {
+        val offered = status?.uncountedInAuto.orEmpty().any { leaveOutChoice(it) == choice }
+        return if (failure == HestiaAlarmFailure.Member && !offered) copy(failure = null) else this
     }
 
     /** Shows [failure], unless a write failed while a refused read already says more. */
