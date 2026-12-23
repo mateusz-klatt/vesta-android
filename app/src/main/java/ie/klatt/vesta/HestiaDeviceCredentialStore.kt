@@ -296,12 +296,16 @@ internal open class HestiaDeviceCredentialStore(
 
     /**
      * A token given up may be retired only in memory, and then its installed record is the one copy on disk: it stays
-     * until the queue entry has been written and read back.
+     * until the queue entry has been written and read back. What only this process knows about the token, like hestia's
+     * answer or the pairing it came from, goes into that entry as well.
      */
     private fun storeRevoke(credential: HestiaDeviceCredential): Boolean {
         val key = key(credential)
         // An entry whose request is on the wire is on disk already, and must not change.
-        val written = leased(key) || recover { merge(key, installedSource(credential)) }
+        val written = leased(key) || recover {
+            coordinator.handoffs.values.filter { key(it.credential) == key }.all(::adopt) &&
+                merge(key, installedSource(credential))
+        }
         return written && readQueue(key) is DurableRead.Ok
     }
 
