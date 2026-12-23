@@ -504,25 +504,40 @@ class HestiaBudgetScreenTest {
 
     @Test
     fun putsTheAmountBelowTheAccountWhenTheTextIsVeryLarge() {
-        val account = HestiaBudgetAccount(
-            id = "fixture-id", kind = HestiaBudgetAccountKind.Current, bankName = "Example Bank", amount = usd("120.50"),
-        )
-        val money = HestiaBudgetMoney(listOf(HestiaBudgetMoneySection(
-            HestiaBudgetAccountKind.Current, emptyList(), isIncomplete = false,
-            groups = listOf(HestiaBudgetMoneyGroup(null, emptyList(), listOf(account))),
-        )))
+        val money = oneAccount(amount = usd("120.50"))
         val scale = mutableFloatStateOf(1f)
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale.floatValue)) {
                 MaterialTheme { HestiaBudgetBalancesCard(HestiaBudgetBalances.Loaded(money), Locale.US) }
             }
         }
-        fun bounds(text: String) = compose.onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot()
 
         assertEquals(bounds("Example Bank").top, bounds("$120.50").top)
         scale.floatValue = 2f
         assertTrue(bounds("$120.50").top >= bounds("Example Bank").bottom)
     }
+
+    /** Beside the name, a long reason would leave no room for it. */
+    @Test
+    fun putsTheReasonForAMissingAmountBelowTheAccount() {
+        compose.setContent {
+            MaterialTheme { HestiaBudgetBalancesCard(HestiaBudgetBalances.Loaded(oneAccount(amount = null)), Locale.US) }
+        }
+
+        val name = bounds("Example Bank")
+        val reason = bounds("No balance from the bank")
+        assertEquals(name.left, reason.left)
+        assertTrue(reason.top >= name.bottom)
+    }
+
+    private fun bounds(text: String) = compose.onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot()
+
+    private fun oneAccount(amount: HestiaBudgetAmount?) = HestiaBudgetMoney(listOf(HestiaBudgetMoneySection(
+        HestiaBudgetAccountKind.Current, emptyList(), isIncomplete = amount == null,
+        groups = listOf(HestiaBudgetMoneyGroup(null, emptyList(), listOf(HestiaBudgetAccount(
+            id = "fixture-id", kind = HestiaBudgetAccountKind.Current, bankName = "Example Bank", amount = amount,
+        )))),
+    )))
 
     @Test
     fun ordersCategoriesByTheAmountTheirRowsShow() {
