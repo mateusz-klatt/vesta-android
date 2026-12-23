@@ -3264,6 +3264,44 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
+    fun aSignOutClearsEverythingWhetherAnOptOutCameBeforeOrAfterIt() = runTest {
+        for (signOutFirst in listOf(false, true)) {
+            val store = RefusingStore(enrolledStore(AlarmPlace.Away))
+            store.update { it.copy(refusedToken = "synthetic-refused") }
+            store.refuse = true
+            val files = GateFiles()
+            val before = harness(store, gate = files.gate())
+            // Hestia still has to forget a token that carries presence.
+            before.coordinator.onAccess(true, credential, paired = true)
+            val optOut = { before.coordinator.onToggle(false, fineGranted = true, backgroundGranted = true) }
+            if (signOutFirst) {
+                before.coordinator.clearEnrollment()
+                optOut()
+            } else {
+                optOut()
+                files.disk.refuse(DiskStep.Write) { it == files.markers[1] }
+                before.coordinator.clearEnrollment()
+                files.disk.heal()
+            }
+            assertEquals("synthetic-refused", store.read().refusedToken)
+
+            store.refuse = false
+            assertTrue(harness(store, gate = files.gate()).coordinator.refreshFromWorker())
+            assertEquals("sign-out first: $signOutFirst", AlarmEnrollment(), store.read())
+        }
+    }
+
+    @Test
+    fun aSignOutThatDiedAfterItsNoteStillForgetsWhatHestiaSaidAboutTheToken() = runTest {
+        val store = enrolledStore(AlarmPlace.Away)
+        val files = GateFiles()
+        files.gate().apply { unrecognizedToken = "synthetic-unrecognized" }.record(AlarmClearIntent.Clear)
+        assertTrue(harness(store, gate = files.gate()).coordinator.refreshFromWorker())
+        assertEquals(AlarmEnrollment(), store.read())
+        assertNull(files.gate().unrecognizedToken)
+    }
+
+    @Test
     fun noOrdinaryChangeFinishesAClearThatIsStillOwed() = runTest {
         val store = RefusingStore(enrolledStore(AlarmPlace.Away)).apply { refuse = true }
         val files = GateFiles()

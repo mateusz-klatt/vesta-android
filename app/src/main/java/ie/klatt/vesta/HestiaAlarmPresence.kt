@@ -507,6 +507,7 @@ internal class AlarmPresenceCoordinator(
             )
         }
         if (!cleared) return@synchronized false
+        if (intent == AlarmClearIntent.Clear && clearGate.unrecognizedToken != null) clearGate.unrecognizedToken = null
         localClear = null
         clearGate.record(false) && readRecord() is RecordState.Readable
     }
@@ -1084,14 +1085,13 @@ internal class AlarmPresenceCoordinator(
         fenceFailure = null
         refusedCredential = null
         val noted = synchronized(clearGate.lock) {
-            // A withdrawal that an earlier opt-out still owes stays owed.
+            // What an earlier opt-out or sign-out still owes stays owed.
             val earlier = (readRecord() as? RecordState.ClearOwed)?.intent
-            val owed = if (intent == AlarmClearIntent.Disable && earlier != null) maxOf(intent, earlier) else intent
+            val owed = maxOf(intent, earlier ?: intent)
             localClear = owed
             clearGate.record(owed)
         }
         val cleared = finishClear() || localClear == null
-        if (intent == AlarmClearIntent.Clear && clearGate.unrecognizedToken != null) clearGate.unrecognizedToken = null
         phase(AlarmPermissionPhase.Idle, homeFailed = false)
         reconcile()
         return noted || cleared
