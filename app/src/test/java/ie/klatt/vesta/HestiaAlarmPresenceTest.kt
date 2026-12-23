@@ -2766,7 +2766,8 @@ class HestiaAlarmPresenceTest {
         assertEquals(0, cold.geofence.clears + cold.scheduler.cancelled + cold.geofence.replacements)
         assertEquals(0, withdrawals + enrollments + cold.scheduler.delivered)
         assertTrue(cold.requests.isEmpty())
-        assertFalse(cold.coordinator.reportingIntent)
+        // So a token that is replaced now keeps its presence, while a new one gets none yet.
+        assertTrue(cold.coordinator.reportingIntent)
         assertFalse(cold.coordinator.enrollmentReady)
 
         store.readable = true
@@ -3301,7 +3302,8 @@ class HestiaAlarmPresenceTest {
                 assertTrue(next.requests.isEmpty())
                 assertNull(next.geofence.installed)
                 assertEquals(0, next.scheduler.delivered)
-                assertFalse(next.coordinator.reportingIntent)
+                // A note that cannot be read may be of an opt-out, or of nothing.
+                assertEquals(unavailable, next.coordinator.reportingIntent)
             }
             assertEquals(home, store.read().home)
 

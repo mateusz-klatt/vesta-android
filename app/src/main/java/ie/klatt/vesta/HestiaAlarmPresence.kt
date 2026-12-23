@@ -517,8 +517,11 @@ internal class AlarmPresenceCoordinator(
         clearGate.record(false) && readRecord() is RecordState.Readable
     }
 
-    /** An enrolled device keeps `presence_opt_in` while this is on, even without location access. */
-    val reportingIntent: Boolean get() = currentEnrollment().reporting
+    /**
+     * An enrolled device keeps `presence_opt_in` while this is on, even without location access. A record that cannot be
+     * read does not say that the person opted out. If it turns out so, [onAccess] has the token withdrawn.
+     */
+    val reportingIntent: Boolean get() = mayReport()
 
     /** Hestia takes no more reports from this phone, and the person has not asked to bring it back since. */
     val removed: Boolean get() = currentEnrollment().removed

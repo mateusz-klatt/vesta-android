@@ -1271,7 +1271,7 @@ class HestiaDevicePairingControllerTest {
             assertTrue(fixture.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
             fixture.bindReady()
             assertTrue(fixture.controller.presenceCredential() != null)
-            assertTrue(fixture.controller.rotatePresence())
+            assertEquals(!intent, fixture.controller.rotatePresence())
             val rotation = fixture.posts.single()
             val optIn = if (intent) ""","presence_opt_in":true""" else ""
             assertEquals(
@@ -1396,8 +1396,11 @@ class HestiaDevicePairingControllerTest {
         assertTrue(unpaired.posts.isEmpty() && ungranted.posts.isEmpty())
     }
 
-    private fun TestScope.wiredPresence(fixture: Fixture, place: (AlarmPlace) -> Unit = {}): Pair<AlarmPresenceCoordinator, MemoryAlarmEnrollmentStore> {
-        val store = MemoryAlarmEnrollmentStore()
+    private fun <S : AlarmEnrollmentStore> TestScope.wiredPresence(
+        fixture: Fixture,
+        store: S,
+        place: (AlarmPlace) -> Unit = {},
+    ): Pair<AlarmPresenceCoordinator, S> {
         val presence = AlarmPresenceCoordinator(
             store = store,
             geofence = object : AlarmGeofenceMonitor {
@@ -1422,6 +1425,9 @@ class HestiaDevicePairingControllerTest {
         presence.enrollPresence = { begin -> fixture.controller.enrollPresence(begin) }
         return presence to store
     }
+
+    private fun TestScope.wiredPresence(fixture: Fixture, place: (AlarmPlace) -> Unit = {}) =
+        wiredPresence(fixture, MemoryAlarmEnrollmentStore(), place)
 
     private fun AlarmPresenceCoordinator.sync(fixture: Fixture) = onAccess(
         fixture.current.canReportPresence,
@@ -2050,6 +2056,46 @@ class HestiaDevicePairingControllerTest {
         assertFalse(fixture.controller.credentialUnreadable())
         // Its slot is not free yet either.
         assertFalse(fixture.controller.credentialMissing())
+    }
+
+    @Test
+    fun pairingAgainKeepsPresenceWhileTheAlarmsRecordCannotBeRead() = runTest {
+        val permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission)
+        val fixture = Fixture(
+            backgroundScope,
+            capabilitiesReply = { presenceCapabilities(true) },
+            exchange = { exchangeReply(token = "device-synthetic-renewed", permissions = permissions) },
+        )
+        assertTrue(fixture.store.save(credential(Session, permissions = permissions)))
+        var readable = true
+        val record = MemoryAlarmEnrollmentStore()
+        val (presence, _) = wiredPresence(fixture, store = object : AlarmEnrollmentStore by record {
+            override fun readOrNull() = if (readable) record.read() else null
+        })
+        fixture.bindReady()
+        presence.sync(fixture)
+        presence.onToggle(true, fineGranted = true, backgroundGranted = true)
+        presence.setHomeHere()
+        runCurrent()
+
+        readable = false
+        assertTrue(fixture.controller.pair())
+        fixture.await { it.ui?.isBusy == false && fixture.posts.isNotEmpty() }
+        assertEquals("device-synthetic-renewed", fixture.saved().token)
+        assertEquals(
+            Json.parseToJsonElement("""{"device_name":"Vesta Android","prior_token":"$OneDevice","presence_opt_in":true}"""),
+            Json.parseToJsonElement(fixture.posts.single().body!!),
+        )
+
+        // Had the person opted out before, the app would find that out once it can read the record.
+        record.update { it.copy(reporting = false) }
+        var withdrawals = 0
+        presence.withdrawPresence = { withdrawals++; false }
+        presence.sync(fixture)
+        readable = true
+        presence.onForeground()
+        runCurrent()
+        assertEquals(1, withdrawals)
     }
 
     @Test

@@ -356,7 +356,7 @@ internal class HestiaDevicePairingController(
     /**
      * Rotates the bound token with `prior_token`. Rotation keeps presence.report only while the intent
      * is on and the token already carries it; otherwise hestia drops it and unenrolls this device.
-     * @return true once the rotated token is installed.
+     * @return true once a rotated token without it is installed.
      */
     suspend fun rotatePresence(): Boolean {
         val current = binding ?: return false
@@ -366,7 +366,7 @@ internal class HestiaDevicePairingController(
         publish(current)
         try {
             val keep = presenceIntent() && HestiaPresenceReportPermission in credential.issuedPermissions
-            return rotate(current, authorization, credential, keep)
+            return rotate(current, authorization, credential, keep) && !keep
         } finally {
             finishMutation(current)
         }
