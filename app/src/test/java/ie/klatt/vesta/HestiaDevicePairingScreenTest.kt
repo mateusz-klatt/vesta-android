@@ -27,6 +27,7 @@ class HestiaDevicePairingScreenTest {
 
     private val state = mutableStateOf(HestiaDevicePairingState())
     private val actions = mutableListOf<String>()
+    private var starts = true
     private val notPaired = HestiaDevicePairingState(
         ui = HestiaDevicePairingUi(HestiaDevicePairingStatus.NotPaired),
         canPair = true,
@@ -69,14 +70,47 @@ class HestiaDevicePairingScreenTest {
     }
 
     @Test
-    fun pairedDeviceIsTitledPairAgainAndConfirmsBeforeUnpairing() {
-        show(HestiaDevicePairingState(ui = HestiaDevicePairingUi(HestiaDevicePairingStatus.Paired)))
+    fun pairedDeviceWithoutRotationOffersUnpairWithConfirmation() {
+        show(HestiaDevicePairingState(ui = HestiaDevicePairingUi(HestiaDevicePairingStatus.Paired, canPairAgain = false)))
         compose.onNodeWithText("Pair again").assertIsDisplayed()
         compose.onNodeWithText("Paired").assertIsDisplayed()
         compose.onNodeWithText("Unpair phone").performClick()
         compose.runOnIdle { assertEquals(emptyList<String>(), actions) }
         compose.onNode(hasText("Unpair phone") and hasAnyAncestor(isDialog())).performClick()
         compose.runOnIdle { assertEquals(listOf("unpair"), actions) }
+    }
+
+    @Test
+    fun pairedDeviceWithRotationOffersPairAgainAndClosesOnlyAfterGenerationAdvances() {
+        val paired = HestiaDevicePairingUi(HestiaDevicePairingStatus.Paired, canPairAgain = true, accessGeneration = 1)
+        show(HestiaDevicePairingState(ui = paired))
+        compose.onNode(hasText("Pair again") and hasClickAction()).assertIsEnabled().performClick()
+        compose.runOnIdle { assertEquals(listOf("pair"), actions) }
+
+        // A failed rotation keeps the screen open with the error message.
+        compose.runOnIdle { state.value = HestiaDevicePairingState(ui = paired.copy(isBusy = true)) }
+        compose.runOnIdle {
+            state.value = HestiaDevicePairingState(ui = paired.copy(isBusy = false, message = R.string.hestia_network_unavailable))
+        }
+        compose.runOnIdle { assertEquals(listOf("pair"), actions) }
+
+        // A successful rotation advances accessGeneration and closes the screen.
+        compose.onNode(hasText("Pair again") and hasClickAction()).performClick()
+        compose.runOnIdle { state.value = HestiaDevicePairingState(ui = paired.copy(isBusy = true)) }
+        compose.runOnIdle { state.value = HestiaDevicePairingState(ui = paired.copy(isBusy = false, accessGeneration = 2)) }
+        compose.runOnIdle { assertEquals(listOf("pair", "pair", "close"), actions) }
+    }
+
+    @Test
+    fun aTapThatStartedNothingLeavesTheScreenOpenWhateverChangesLater() {
+        val paired = HestiaDevicePairingUi(HestiaDevicePairingStatus.Paired, canPairAgain = true, accessGeneration = 1)
+        starts = false
+        show(HestiaDevicePairingState(ui = paired))
+        compose.onNode(hasText("Pair again") and hasClickAction()).performClick()
+        // A later check has a generation of its own.
+        compose.runOnIdle { state.value = HestiaDevicePairingState(isChecking = true) }
+        compose.runOnIdle { state.value = HestiaDevicePairingState(ui = paired.copy(accessGeneration = 2)) }
+        compose.runOnIdle { assertEquals(listOf("pair"), actions) }
     }
 
     @Test
@@ -175,7 +209,10 @@ class HestiaDevicePairingScreenTest {
             MaterialTheme {
                 HestiaDevicePairingScreen(
                     state = state.value,
-                    onPair = { actions += "pair" },
+                    onPair = {
+                        actions += "pair"
+                        starts
+                    },
                     onUnpair = { actions += "unpair" },
                     onSignInAgain = { actions += "sign in" },
                     onResetAttempt = { actions += "reset" },

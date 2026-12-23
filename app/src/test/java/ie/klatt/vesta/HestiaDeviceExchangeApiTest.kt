@@ -422,11 +422,12 @@ class HestiaDeviceExchangeApiTest {
         }
         assertEquals(3, transport.requests.size)
         val prior = credential()
+        // Another ledger's key, then more than the admitted grants. Hestia has replaced the old token either way, so the
+        // caller gets what was issued, and revokes it.
         repeat(2) {
-            assertEquals(
-                HestiaFailureKind.InvalidResponse,
-                fails<HestiaFailure> { api.exchange(authorization, "Fixture Android", prior, isCurrent = current) }.kind,
-            )
+            val rejected = api.exchange(authorization, "Fixture Android", prior, isCurrent = current)
+            val issued = (rejected as HestiaDeviceExchangeResult.RejectedIssuance).credential
+            assertFalse(prior.token == issued.token)
         }
         val valid = api.exchange(authorization, "Fixture Android", prior, isCurrent = current) as HestiaDeviceExchangeResult.Issued
         assertEquals(prior.tokenId, valid.credential.tokenId)
@@ -536,10 +537,18 @@ class HestiaDeviceExchangeApiTest {
     }
 
     @Test
-    fun transportReadsTheConflictBodyOfANativeExchangeOnly() = runBlocking {
-        val body = """{"error":{"code":"device_token_limit_reached"}}"""
+    fun transportReadsTheRefusalOfANativeExchangeOnly() = runBlocking {
+        val body = """{"error":{"code":"synthetic_refusal"}}"""
         val exchange = HestiaRequest(origin, "POST", HestiaDeviceExchangePath, session.bearerToken, "{}")
-        assertEquals(body, revocationTransport(409, body.toResponseBody(JsonMediaType)).execute(exchange).body)
+        suspend fun bodyFor(status: Int, request: HestiaRequest): String {
+            val reply = revocationTransport(status, body.toResponseBody(JsonMediaType)).execute(request)
+            assertEquals(status, reply.status)
+            return reply.body
+        }
+        // The statuses with which hestia itself refuses, before it changes anything.
+        for (status in listOf(400, 401, 403, 404, 409, 413, 415)) assertEquals("$status", body, bodyFor(status, exchange))
+        // With these it may have issued a token, whatever the body says.
+        for (status in listOf(408, 429, 500, 502, 503)) assertEquals("$status", "", bodyFor(status, exchange))
 
         val ignored = listOf(
             HestiaRequest(origin, "POST", HestiaDeviceExchangePath, body = "{}"),
@@ -547,13 +556,26 @@ class HestiaDeviceExchangeApiTest {
             HestiaRequest(origin, "GET", HestiaDeviceExchangePath, session.bearerToken),
             HestiaRequest(origin, "POST", "/api/me/capabilities", session.bearerToken, "{}"),
         )
-        ignored.forEach {
-            val reply = revocationTransport(409, body.toResponseBody(JsonMediaType)).execute(it)
-            assertEquals(409, reply.status)
-            assertEquals("", reply.body)
+        for (request in ignored) assertEquals("", bodyFor(409, request))
+    }
+
+    @Test
+    fun theCallerLearnsWhetherAnExchangeWasSent() = runTest {
+        val transport = FixtureTransport(features(), features(), capabilities(), HestiaResponse(502))
+        val api = HestiaDeviceExchangeApi(transport)
+        val authorization = checkNotNull(api.probe(session, current))
+        var sending = 0
+        fails<CancellationException> {
+            api.exchange(authorization, "Fixture Android", onSending = { sending++ }, isCurrent = { false })
         }
-        val unauthorized = revocationTransport(401, body.toResponseBody(JsonMediaType)).execute(exchange)
-        assertEquals("", unauthorized.body)
+        assertEquals(0, sending)
+        assertEquals(3, transport.requests.size)
+        val refused = fails<HestiaDeviceRequestFailure> {
+            api.exchange(authorization, "Fixture Android", onSending = { sending++ }, isCurrent = current)
+        }
+        assertEquals(502, refused.status)
+        assertEquals(1, sending)
+        assertEquals(4, transport.requests.size)
     }
 
     @Test

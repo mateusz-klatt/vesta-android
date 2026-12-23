@@ -939,6 +939,28 @@ class HestiaDeviceRevocationTest {
     }
 
     @Test
+    fun aRevokeWaitsUntilTheRotationOfItsBearerHasEnded() = runTest {
+        val phone = Phone()
+        phone.reply = { Revoked }
+        val old = phone.install("first")
+        assertTrue(phone.store.beginRotation(old))
+        // The person leaves while hestia may still answer with the replacement.
+        assertTrue(phone.store.queueRevocation(old))
+        assertTrue(phone.drain().waiting)
+        assertTrue(phone.sent.isEmpty())
+
+        assertTrue(phone.store.finishRotation(old, HestiaRotationEnd.Unanswered))
+        phone.disk.refuse(DiskStep.Read) { it.extension == "rotate" }
+        assertTrue(phone.drain().retry)
+        assertTrue(phone.sent.isEmpty())
+        phone.disk.heal()
+        assertTrue(phone.drain().settled)
+        assertEquals(listOf("first"), phone.sent)
+        assertTrue(phone.queue().isEmpty())
+        assertEquals(HestiaDeviceCredentialRead.Missing, phone.store.readInstalled())
+    }
+
+    @Test
     fun anUnreadableInstallHoldsBackTheCleanupButNotTheRevoke() = runTest {
         val phone = Phone()
         phone.reply = { Revoked }

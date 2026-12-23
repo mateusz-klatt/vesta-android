@@ -265,6 +265,8 @@ internal class HestiaConnectionViewModel(
             }
             // The reporter marked the stored token expired; re-read it so Settings offers Pair again.
             presence.onCredentialExpired = { pairing.onCredentialExpired() }
+            pairing.presenceNeedsUnpair = { presence.ui.value.repair == AlarmRepair.PairAgain }
+            pairing.presenceRemoved = { presence.removed }
             presence.withdrawPresence = {
                 pairing.rotatePresence().also {
                     // The rotated token may lack presence.report while the published state is unchanged.

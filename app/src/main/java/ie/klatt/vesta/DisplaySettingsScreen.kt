@@ -101,10 +101,16 @@ internal fun DisplaySettingsScreen(
                     supportingContent = { Text(language?.autonym() ?: system) },
                     modifier = Modifier.clickable(role = Role.Button) { picker = DisplayPicker.Language },
                 ) { Text(stringResource(R.string.display_settings_language)) }
+                val presenceNeedsUnpair = alarm?.ui?.collectAsState()?.value?.repair == AlarmRepair.PairAgain
                 if (devicePairing != null) {
                     val pairing by devicePairing.state.collectAsState()
                     HestiaDevicePairingSection(
-                        state = pairing.ui?.copy(message = pairing.displayMessage()),
+                        state = pairing.ui?.let {
+                            it.copy(
+                                canPairAgain = it.canPairAgain && !presenceNeedsUnpair,
+                                message = pairing.displayMessage(),
+                            )
+                        },
                         onPair = onOpenPairing,
                         onUnpair = devicePairing::unpair,
                         onSignInAgain = onSignOut,
