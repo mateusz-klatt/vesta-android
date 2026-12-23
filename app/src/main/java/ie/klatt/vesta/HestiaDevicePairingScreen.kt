@@ -45,7 +45,8 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun HestiaDevicePairingScreen(
     state: HestiaDevicePairingState,
-    onPair: () -> Unit,
+    /** @return whether a pairing started. */
+    onPair: () -> Boolean,
     onUnpair: () -> Unit,
     onSignInAgain: () -> Unit,
     onResetAttempt: () -> Unit,
@@ -134,9 +135,8 @@ internal fun HestiaDevicePairingScreen(
                             onClick = {
                                 requestedFromPaired = status == HestiaDevicePairingStatus.Paired
                                 requestedFromGeneration = ui.accessGeneration
-                                requested = true
                                 sawBusy = false
-                                onPair()
+                                requested = onPair()
                             },
                             enabled = !busy && if (status == HestiaDevicePairingStatus.Paired) ui.canPairAgain else state.canPair,
                         ) {

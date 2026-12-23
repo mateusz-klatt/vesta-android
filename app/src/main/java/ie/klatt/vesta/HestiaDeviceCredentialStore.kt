@@ -52,20 +52,28 @@ internal class HestiaDeviceCredential private constructor(
     val expiresAt: Instant,
     val issuedPermissions: Set<String>,
     val token: String,
-    /** Set only after the server explicitly rejects this bearer as expired. */
+    /** No longer in use: the server explicitly rejected this bearer as expired, or it is [unsettled]. */
     val expired: Boolean,
     /** Set once this installed bearer is queued for revocation; it is no longer used. */
     val revoking: Boolean,
     /** The install this was read from, or null for one that only the server has issued so far. */
     val installGeneration: String? = null,
+    /**
+     * Its rotation got no clear answer, so hestia may accept only this bearer, or only one that never arrived. Nothing
+     * may use it except the next rotation and its own revoke. On disk the rotation journal says so, never the record.
+     */
+    val unsettled: Boolean = false,
 ) {
     /** An expired bearer has nothing left to revoke. */
     fun asExpired(): HestiaDeviceCredential = marked(expired = true, revoking = false)
 
-    fun asRevoking(): HestiaDeviceCredential = marked(expired, revoking = true)
+    fun asRevoking(): HestiaDeviceCredential = marked(expired && !unsettled, revoking = true)
 
-    private fun marked(expired: Boolean, revoking: Boolean) = HestiaDeviceCredential(
+    fun asUnsettled(): HestiaDeviceCredential = marked(expired = true, revoking = false, unsettled = true)
+
+    private fun marked(expired: Boolean, revoking: Boolean, unsettled: Boolean = false) = HestiaDeviceCredential(
         origin, actor, owner, ownerKey, scope, tokenId, expiresAt, issuedPermissions, token, expired, revoking, installGeneration,
+        unsettled,
     )
 
     fun installedAs(generation: String) = HestiaDeviceCredential(
@@ -152,6 +160,16 @@ internal enum class HestiaDeviceCredentialSave {
     Saved, AlreadyInstalled, DifferentCredential, Unavailable,
 }
 
+/** What became of the old bearer in a `prior_token` rotation. */
+internal enum class HestiaRotationEnd {
+    /** Nothing was sent, or hestia refused before it changed anything. */
+    Unchanged,
+    /** Hestia has replaced it, or no longer accepts it. */
+    Ended,
+    /** Hestia may have replaced it: the answer was lost or unclear. */
+    Unanswered,
+}
+
 /**
  * The installed device token and the tokens whose revoke is still owed, encrypted on disk.
  *
@@ -182,7 +200,7 @@ internal open class HestiaDeviceCredentialStore(
         val credential: HestiaDeviceCredential? get() = (read as? HestiaDeviceCredentialRead.Found)?.credential
     }
 
-    private enum class QueueGate { Open, Retired, Unknown }
+    private enum class QueueGate { Open, Retired, Unsettled, Unknown }
 
     /** @param snapshot taken before the check, so a later invalidation wins over it. */
     private class CheckedInstall(
@@ -252,7 +270,9 @@ internal open class HestiaDeviceCredentialStore(
         storageOperation(HestiaDeviceCredentialAvailability.Unavailable) {
             val current = checkedInstall()
             when {
-                !replaceable(current) -> if (current.gate == QueueGate.Open && current.credential != null) {
+                !replaceable(current) -> if (current.credential != null &&
+                    (current.gate == QueueGate.Open || current.gate == QueueGate.Unsettled)
+                ) {
                     HestiaDeviceCredentialAvailability.Present
                 } else {
                     HestiaDeviceCredentialAvailability.Unavailable
@@ -270,7 +290,7 @@ internal open class HestiaDeviceCredentialStore(
         return when (current.gate) {
             QueueGate.Open -> credential.expired
             QueueGate.Retired -> storeRevoke(credential)
-            QueueGate.Unknown -> false
+            QueueGate.Unsettled, QueueGate.Unknown -> false
         }
     }
 
@@ -306,7 +326,9 @@ internal open class HestiaDeviceCredentialStore(
     suspend fun replaceIfCurrent(expected: HestiaDeviceCredential, replacement: HestiaDeviceCredential): Boolean =
         storageOperation(false) {
             val current = checkedInstall()
-            if (current.credential?.matchesBearer(expected) != true || current.gate != QueueGate.Open ||
+            // Only a rotation replaces an unsettled bearer, with the one that hestia has just issued for its slot.
+            if (current.credential?.matchesBearer(expected) != true ||
+                current.gate != QueueGate.Open && current.gate != QueueGate.Unsettled ||
                 gate(replacement) != QueueGate.Open
             ) {
                 return@storageOperation false
@@ -369,6 +391,10 @@ internal open class HestiaDeviceCredentialStore(
             QueueGate.Retired -> {
                 maskGivenUp(current.snapshot, key(credential))
                 HestiaDeviceCredentialRead.Missing
+            }
+            QueueGate.Unsettled -> {
+                maskGivenUp(current.snapshot, key(credential))
+                HestiaDeviceCredentialRead.Found(credential.asUnsettled())
             }
             QueueGate.Unknown -> {
                 if (credential.revoking) {
@@ -457,7 +483,13 @@ internal open class HestiaDeviceCredentialStore(
             // A refusal count or an unleased journal is an interrupted recovery.
             key + RefusalSuffix in names -> QueueGate.Unknown
             key + RetirementSuffix in names && key !in coordinator.replacementLeases -> QueueGate.Unknown
-            key + RotationSuffix in names && key !in coordinator.replacementLeases -> QueueGate.Unknown
+            // Its rotation got no clear answer, unless its end or its revoke is on disk and only the journal is left over.
+            key + RotationSuffix in names && key !in coordinator.replacementLeases ->
+                if (credential.expired || recover(true) { slotQueuedForRevocation(credential) }) {
+                    QueueGate.Unknown
+                } else {
+                    QueueGate.Unsettled
+                }
             else -> QueueGate.Open
         }
     }
@@ -655,29 +687,61 @@ internal open class HestiaDeviceCredentialStore(
     }
 
     /**
-     * Journals an in-place `prior_token` rotation before the request leaves this phone. Unlike [leaseRetirement],
-     * Hestia overwrites the old bearer in the same slot as soon as it commits, so an unfinished rotation settles the
-     * old bearer as expired rather than leaving a dead token shown as paired.
+     * Journals an in-place `prior_token` rotation before the request leaves this phone. Hestia overwrites the old bearer
+     * in its slot as soon as it commits. So until [finishRotation] says how it went, also after a crash, the journal
+     * marks the old bearer as unsettled. One that already is keeps its journal, and stays out of use meanwhile.
      */
     suspend fun beginRotation(credential: HestiaDeviceCredential): Boolean = storageOperation(false) {
         val current = checkedInstall()
-        if (current.credential?.matchesBearer(credential) != true || current.gate != QueueGate.Open ||
+        if (current.credential?.matchesBearer(credential) != true ||
             !Files.isWritable(directory.toPath()) || encryptionCipher().iv.size != IvBytes
         ) {
             return@storageOperation false
         }
         val key = key(credential)
-        if (!coordinator.replacementLeases.add(key)) return@storageOperation false
-        val journalled = recover { writeRecord(credential, queueFile(key, RotationSuffix)); true }
-        if (!journalled) coordinator.replacementLeases.remove(key)
-        journalled
+        val journal = queueFile(key, RotationSuffix)
+        when (current.gate) {
+            // A caller that still takes it for usable has missed how the earlier request ended.
+            QueueGate.Unsettled -> credential.unsettled && recover { disk.verify(journal); true }
+            QueueGate.Open -> {
+                if (!coordinator.replacementLeases.add(key)) return@storageOperation false
+                val journalled = recover { writeRecord(credential, journal); true }
+                if (!journalled) {
+                    // Nothing is sent, so a journal whose write only could not be confirmed must not stay.
+                    recover { disk.remove(journal); true }
+                    coordinator.replacementLeases.remove(key)
+                }
+                journalled
+            }
+            QueueGate.Retired, QueueGate.Unknown -> false
+        }
     }
 
-    suspend fun finishRotation(credential: HestiaDeviceCredential): Boolean = storageOperation(false) {
-        val key = key(credential)
-        coordinator.replacementLeases.remove(key)
-        settleRotation(key, readInstall())
-    }
+    /** @return whether the outcome is on disk. If not, [credential] is unsettled, whatever hestia said. */
+    suspend fun finishRotation(credential: HestiaDeviceCredential, end: HestiaRotationEnd): Boolean =
+        storageOperation(false) {
+            val key = key(credential)
+            coordinator.replacementLeases.remove(key)
+            // A refusal says nothing about an earlier request that got no answer, so that one's journal stays.
+            if (end == HestiaRotationEnd.Unchanged &&
+                (credential.unsettled || recover { disk.remove(queueFile(key, RotationSuffix)); true })
+            ) {
+                return@storageOperation true
+            }
+            coordinator.invalidate(key)
+            when (end) {
+                HestiaRotationEnd.Unchanged -> false
+                HestiaRotationEnd.Unanswered -> true
+                HestiaRotationEnd.Ended -> {
+                    val active = readInstall().credential
+                    if (active?.matchesBearer(credential) == true && !active.expired && !slotQueuedForRevocation(active)) {
+                        writeExpiredSlot(active)
+                        publishInstall(active.asExpired())
+                    }
+                    settleRotation(key, readInstall())
+                }
+            }
+        }
 
     @VisibleForTesting
     suspend fun readRevocations(): HestiaDeviceRevocations {
@@ -888,51 +952,37 @@ internal open class HestiaDeviceCredentialStore(
         return true
     }
 
-    /** Settles an unfinished in-place rotation: unless a new bearer already took or is revoking the slot, the old bearer is retired. */
+    /**
+     * Removes the journal of a rotation once it no longer says anything about the installed bearer. The journal of an
+     * installed bearer that is still in question stays: only hestia's answer or its revoke settles that.
+     */
     private fun settleRotation(key: String, install: Install): Boolean {
         val journal = queueFile(key, RotationSuffix)
         val active = install.credential
         val old = when (val read = readJournal(key, RotationSuffix)) {
             is HestiaDeviceCredentialRead.Found -> read.credential
             HestiaDeviceCredentialRead.Missing -> return true
-            HestiaDeviceCredentialRead.Corrupt -> {
-                if (install.read == HestiaDeviceCredentialRead.Unavailable) return false
-                if (active != null && key(active) == key) {
-                    if (slotQueuedForRevocation(active)) {
-                        removeInstall(checkNotNull(install.generation))
-                    } else {
-                        writeExpiredSlot(active)
-                        if (!active.expired) publishInstall(active.asExpired())
-                    }
-                }
-                return quarantine(key, RotationSuffix)
+            HestiaDeviceCredentialRead.Corrupt -> when {
+                install.read == HestiaDeviceCredentialRead.Unavailable -> return false
+                // The file's name still tells which bearer it is about.
+                active != null && key(active) == key -> active
+                else -> return quarantine(key, RotationSuffix)
             }
             HestiaDeviceCredentialRead.Unavailable -> return false
         }
+        if (install.read == HestiaDeviceCredentialRead.Unavailable || install.read == HestiaDeviceCredentialRead.Corrupt) return false
         val slotRevoking = slotQueuedForRevocation(old)
-        return when {
-            install.read == HestiaDeviceCredentialRead.Unavailable ||
-                install.read == HestiaDeviceCredentialRead.Corrupt -> false
-            active != null && active.matchesBearer(old) -> {
-                if (slotRevoking) {
-                    removeInstall(checkNotNull(install.generation))
-                } else {
-                    writeExpiredSlot(old)
-                    if (!active.expired) publishInstall(old.asExpired())
-                }
-                disk.remove(journal)
-                true
+        if (active != null && active.matchesBearer(old)) {
+            when {
+                // Hestia had replaced it with a bearer that this phone could not keep.
+                slotRevoking -> removeInstall(checkNotNull(install.generation))
+                !active.expired -> return true
             }
-            (active != null && active.sameSlot(old) && !active.expired) || slotRevoking -> {
-                disk.remove(journal)
-                true
-            }
-            else -> {
-                writeExpiredSlot(old)
-                disk.remove(journal)
-                true
-            }
+        } else if (!slotRevoking && (active == null || !active.sameSlot(old) || active.expired)) {
+            writeExpiredSlot(old)
         }
+        disk.remove(journal)
+        return true
     }
 
     private fun slotQueuedForRevocation(target: HestiaDeviceCredential): Boolean =
@@ -1334,7 +1384,7 @@ private fun HestiaDeviceCredential.encodeRecord(): JsonObject = buildJsonObject 
     put("expires_at", expiresAt.toString())
     put("issued_permissions", JsonArray(issuedPermissions.sorted().map(::JsonPrimitive)))
     put("token", token)
-    if (expired) put("expired", true)
+    if (expired && !unsettled) put("expired", true)
     if (revoking) put("revoking", true)
 }
 

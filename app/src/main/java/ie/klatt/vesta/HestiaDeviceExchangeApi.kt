@@ -315,11 +315,13 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
         )
     }
 
+    /** @param onSending runs right before the request leaves this phone. After any failure without it, hestia got nothing. */
     suspend fun exchange(
         authorization: HestiaDeviceAuthorization,
         deviceName: String,
         prior: HestiaDeviceCredential? = null,
         presenceOptIn: Boolean = false,
+        onSending: () -> Unit = {},
         isCurrent: (HestiaSession) -> Boolean,
     ): HestiaDeviceExchangeResult {
         val session = authorization.session
@@ -340,28 +342,26 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
             prior?.let { put("prior_token", it.token) }
             if (optIn) put("presence_opt_in", true)
         }.toString()
-        val response = transport.execute(
-            HestiaRequest(
-                session.origin,
-                "POST",
-                HestiaDeviceExchangePath,
-                session.installationBearer(),
-                body,
-                contractVersion = if (optIn) HestiaAlarmPresenceContract else authorization.exchangeContract,
-            ),
+        val request = HestiaRequest(
+            session.origin,
+            "POST",
+            HestiaDeviceExchangePath,
+            session.installationBearer(),
+            body,
+            contractVersion = if (optIn) HestiaAlarmPresenceContract else authorization.exchangeContract,
         )
+        onSending()
+        val response = transport.execute(request)
         currentCoroutineContext().ensureActive()
         if (response.status != HttpURLConnection.HTTP_OK) {
             throw HestiaDeviceRequestFailure(response.status, response.authErrorCode())
         }
         val credential = HestiaDeviceCredential.fromExchange(session, response.readObject())
             ?: invalidReply()
-        if (prior != null && (credential.tokenId != prior.tokenId || credential.owner != prior.owner ||
-                credential.ownerKey != prior.ownerKey)) {
-            invalidReply()
-        }
-        if (!authorization.admits(credential)) {
-            if (prior != null) invalidReply()
+        // Hestia has issued it either way, and for a rotation it has replaced the old bearer, so the caller revokes it.
+        val otherSlot = prior != null && (credential.tokenId != prior.tokenId || credential.owner != prior.owner ||
+            credential.ownerKey != prior.ownerKey)
+        if (otherSlot || !authorization.admits(credential)) {
             return HestiaDeviceExchangeResult.RejectedIssuance(credential)
         }
 

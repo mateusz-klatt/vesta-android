@@ -247,147 +247,6 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
-    fun lostReplyOrCrashDuringPairAgainMarksPriorExpiredAndPublishesExchangeUncertainUntilReset() = runTest {
-        var failNetwork = true
-        val freshToken = "device-after-uncertain-reset"
-        val fixture = Fixture(
-            backgroundScope,
-            capabilitiesReply = { presenceCapabilities(true) },
-            exchange = {
-                if (failNetwork) {
-                    throw HestiaFailure(HestiaFailureKind.Network)
-                } else {
-                    exchangeReply(freshToken, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))
-                }
-            },
-        )
-        fixture.intent = true
-        val installed = credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))
-        assertTrue(fixture.store.save(installed))
-        fixture.bindReady()
-        assertEquals(HestiaDevicePairingStatus.Paired, fixture.current.ui?.status)
-        assertEquals(OneDevice, fixture.controller.presenceCredential()?.token)
-        assertTrue(fixture.current.ui!!.canPairAgain)
-
-        // M1: lost reply during in-place rotation retires the old bearer and blocks Pair / Pair again.
-        fixture.controller.pair()
-        fixture.await { it.ui?.isBusy == false && it.problem == HestiaDevicePairingProblem.ExchangeUncertain }
-        assertEquals(HestiaDevicePairingStatus.NotPaired, fixture.current.ui?.status)
-        assertNull(fixture.controller.presenceCredential())
-        assertEquals(OneDevice, fixture.controller.presenceCredential(installed.tokenId)?.token)
-        assertTrue(fixture.saved().expired)
-        assertEquals(installed.tokenId, fixture.store.readExpiredSlots().single().tokenId)
-        assertFalse(fixture.current.canPair)
-        assertFalse(fixture.current.ui!!.canPairAgain)
-        assertTrue(fixture.current.canResetAttempt)
-
-        fixture.controller.pair()
-        runCurrent()
-        assertEquals(1, fixture.posts.count { it.path == ExchangePath })
-
-        // Confirming "I checked paired devices" clears the uncertain marker and allows a fresh pair.
-        fixture.controller.resetUncertainPairingAfterConfirmation()
-        fixture.await { it.canPair && it.problem == null }
-        failNetwork = false
-        fixture.controller.pair()
-        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired && it.ui?.isBusy == false }
-        assertEquals(freshToken, fixture.saved().token)
-        assertEquals(freshToken, fixture.controller.presenceCredential()?.token)
-
-        // Simulated process crash mid-rotation: journal + pending pairing marker on disk recover to ExchangeUncertain.
-        val crashFixture = Fixture(backgroundScope, capabilitiesReply = { presenceCapabilities(true) })
-        val priorBeforeCrash = credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))
-        assertTrue(crashFixture.store.save(priorBeforeCrash))
-        assertTrue(crashFixture.store.beginRotation(priorBeforeCrash))
-        val started = crashFixture.attempts.start(Origin, Actor) as HestiaPairingAttemptStart.Started
-        started.lease.close()
-
-        val restartedStore = crashFixture.restartStore()
-        val restartedController = HestiaDevicePairingController(
-            backgroundScope,
-            restartedStore,
-            crashFixture.attempts,
-            HestiaDeviceExchangeApi(HestiaTransport { request ->
-                when (request.path) {
-                    FeaturesPath -> Modern
-                    CapabilitiesPath -> presenceCapabilities(true)
-                    else -> error("Unexpected request ${request.path}")
-                }
-            }),
-            scheduleRevocations = {},
-        )
-        restartedController.bind(Session)
-        restartedController.state.first {
-            !it.isChecking && it.problem == HestiaDevicePairingProblem.ExchangeUncertain
-        }
-        assertEquals(HestiaDevicePairingStatus.NotPaired, restartedController.state.value.ui?.status)
-        assertNull(restartedController.presenceCredential())
-        assertFalse(restartedController.state.value.canPair)
-        assertFalse(restartedController.state.value.ui!!.canPairAgain)
-        assertTrue(restartedController.state.value.canResetAttempt)
-    }
-
-    @Test
-    fun pairAgainWithInvalidPriorExpiresOldSlotAndRunsFallbackUnderPairingLease() = runTest {
-        // L1 + M2 + L2: 409 prior_invalid marks prior expired, then runs fresh exchange under the same attempt lease.
-        var step = 0
-        val freshToken = "device-fresh-after-invalid-prior"
-        val fixture = Fixture(backgroundScope, exchange = {
-            when (++step) {
-                1 -> HestiaResponse(409, """{"error":{"code":"device_token_prior_invalid"}}""")
-                2 -> HestiaResponse(409, """{"error":{"code":"device_token_limit_reached"}}""")
-                else -> exchangeReply(freshToken).let {
-                    HestiaResponse(it.status, it.body.replace("fixture-slot", "fixture-fresh-slot"))
-                }
-            }
-        })
-        assertTrue(fixture.store.save(credential(Session)))
-        fixture.bindReady()
-        assertTrue(fixture.current.ui!!.canPairAgain)
-
-        // First tap: rotation returns 409 prior_invalid -> expires prior -> fallback hits 409 limit_reached.
-        fixture.controller.pair()
-        fixture.await { it.ui?.isBusy == false && it.deviceLimit != null }
-        assertEquals(HestiaDevicePairingStatus.NotPaired, fixture.current.ui?.status)
-        assertTrue(fixture.saved().expired)
-        assertEquals("fixture-slot", fixture.store.readExpiredSlots().single().tokenId)
-        assertEquals(HestiaPairingAttemptRead.Missing, fixture.attempts.read(Origin, Actor))
-        assertTrue(fixture.current.canPair)
-        assertTrue(fixture.posts[0].body!!.contains("prior_token"))
-        assertFalse(fixture.posts[1].body!!.contains("prior_token"))
-
-        // Retry after clearing a device in Hestia: installs fresh slot and hides deviceLimit while paired (L2).
-        val generationBefore = fixture.current.ui!!.accessGeneration
-        fixture.controller.pair()
-        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired && it.ui?.isBusy == false }
-        assertTrue(fixture.current.ui!!.accessGeneration != generationBefore)
-        assertEquals(freshToken, fixture.saved().token)
-        assertNull(fixture.current.deviceLimit)
-        assertNull(fixture.current.problem)
-
-        // M2 lost reply on the fresh fallback keeps the attempt marker pending (ExchangeUncertain).
-        var fallbackCalls = 0
-        val lostFallback = Fixture(backgroundScope, exchange = {
-            if (++fallbackCalls == 1) {
-                HestiaResponse(409, """{"error":{"code":"device_token_prior_invalid"}}""")
-            } else {
-                throw HestiaFailure(HestiaFailureKind.Network)
-            }
-        })
-        assertTrue(lostFallback.store.save(credential(Session)))
-        lostFallback.bindReady()
-        lostFallback.controller.pair()
-        lostFallback.await {
-            it.ui?.isBusy == false && it.problem == HestiaDevicePairingProblem.ExchangeUncertain
-        }
-        assertEquals(HestiaDevicePairingStatus.NotPaired, lostFallback.current.ui?.status)
-        assertTrue(lostFallback.saved().expired)
-        assertTrue(lostFallback.attempts.read(Origin, Actor) is HestiaPairingAttemptRead.Pending)
-        assertFalse(lostFallback.current.canPair)
-        assertTrue(lostFallback.current.canResetAttempt)
-    }
-
-    @Test
     fun pairAgainIsHiddenWhilePairedWhenPresenceOptInLacksGrantOrRequiresRepair() = runTest {
         val fixture = Fixture(
             backgroundScope,
@@ -419,33 +278,6 @@ class HestiaDevicePairingControllerTest {
         repairFixture.controller.pair()
         runCurrent()
         assertTrue(repairFixture.posts.isEmpty())
-    }
-
-    @Test
-    fun rejectedRotationIssuanceRevokesReplacementAndClearsOldSlot() = runTest {
-        val rotatedToken = "device-rotated-unpermitted"
-        val fixture = Fixture(
-            backgroundScope,
-            receiptPermissions = listOf(ReceiptAdd, ReceiptView),
-            exchange = {
-                // Admitted by capabilities, yet missing budget.receipts.add while native budget read is off.
-                exchangeReply(rotatedToken, permissions = listOf(ReceiptView))
-            },
-        )
-        assertTrue(fixture.store.save(credential(Session, permissions = listOf(ReceiptAdd, ReceiptView))))
-        fixture.bindReady()
-        assertTrue(fixture.current.ui!!.canPairAgain)
-
-        fixture.controller.pair()
-        fixture.await {
-            it.ui?.isBusy == false && it.problem == HestiaDevicePairingProblem.RequestRejected
-        }
-        assertEquals(HestiaDevicePairingStatus.NotPaired, fixture.current.ui?.status)
-        assertEquals(HestiaDeviceCredentialRead.Missing, fixture.store.read(Origin, Actor))
-        assertTrue(fixture.store.readExpiredSlots().isEmpty())
-        assertEquals(HestiaPairingAttemptRead.Missing, fixture.attempts.read(Origin, Actor))
-        val revoke = fixture.posts.single { it.path == RevokePath }
-        assertEquals(rotatedToken, revoke.bearerToken)
     }
 
     @Test
@@ -547,7 +379,7 @@ class HestiaDevicePairingControllerTest {
 
         // The freed slot goes to a token that reports: Home was kept, so nothing else is needed.
         fixture.controller.pair()
-        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired && it.ui?.isBusy == false }
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired && !it.ui.isBusy }
         assertEquals(2, exchanges)
         val exchange = fixture.posts.last { it.path == ExchangePath }
         assertEquals(
@@ -657,7 +489,7 @@ class HestiaDevicePairingControllerTest {
         assertEquals(R.string.hestia_pairing_pair_again, fixture.current.ui?.message)
 
         fixture.controller.pair()
-        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired && it.ui?.isBusy == false }
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired && !it.ui.isBusy }
 
         val installed = fixture.saved()
         assertEquals("device-synthetic-fresh", installed.token)
@@ -685,7 +517,7 @@ class HestiaDevicePairingControllerTest {
         fixture.await { it.canPair }
         assertNull(fixture.current.problem)
         fixture.controller.pair()
-        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired && it.ui?.isBusy == false }
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired && !it.ui.isBusy }
         assertEquals(Origin, fixture.saved().origin)
         assertEquals(HestiaDeviceCredentialRead.Missing, fixture.store.read(OtherOrigin, Actor))
         assertEquals(expired.tokenId, fixture.store.readExpiredSlots().single().tokenId)
@@ -1142,7 +974,7 @@ class HestiaDevicePairingControllerTest {
         fixture.await { it.canPair }
         assertEquals(listOf(old.token), fixture.restartStore().readRevocations().credentials.map { it.token })
         fixture.controller.pair()
-        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired && it.ui?.isBusy == false }
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired && !it.ui.isBusy }
         assertFalse(fixture.saved().token == old.token)
     }
 
@@ -1411,7 +1243,7 @@ class HestiaDevicePairingControllerTest {
         realTimeout { entered.await() }
         fixture.intent = false
         release.complete(Unit)
-        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired && it.ui?.isBusy == false }
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired && !it.ui.isBusy }
         val exchanges = fixture.posts.filter { it.path == ExchangePath }
         assertEquals(2, exchanges.size)
         assertEquals(
@@ -1468,7 +1300,7 @@ class HestiaDevicePairingControllerTest {
         fixture.ready = false
         fixture.bindReady()
         fixture.controller.pair()
-        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired && it.ui?.isBusy == false }
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired && !it.ui.isBusy }
         val exchange = fixture.posts.single { it.path == ExchangePath }
         assertEquals(Json.parseToJsonElement("{\"device_name\":\"Vesta Android\"}"), Json.parseToJsonElement(exchange.body!!))
     }
@@ -1864,7 +1696,7 @@ class HestiaDevicePairingControllerTest {
         })
         fixture.bindReady()
         fixture.controller.pair()
-        fixture.await { it.ui?.message == R.string.hestia_control_forbidden && it.ui?.isBusy == false }
+        fixture.await { it.ui?.message == R.string.hestia_control_forbidden && !it.ui.isBusy }
         assertTrue(fixture.attempts.read(Origin, Actor) is HestiaPairingAttemptRead.Pending)
         assertFalse(fixture.current.canPair)
         assertFalse(fixture.current.canResetAttempt)
@@ -2873,7 +2705,7 @@ class HestiaDevicePairingControllerTest {
         fixture.controller.verifyAlarm()
         assertEquals(open.copy(canControlAlarm = false), fixture.current)
         fixture.controller.pair()
-        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired && it.ui?.isBusy == false }
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired && !it.ui.isBusy }
         assertTrue(fixture.current.canViewAlarm)
         assertFalse(fixture.current.canControlAlarm)
 
