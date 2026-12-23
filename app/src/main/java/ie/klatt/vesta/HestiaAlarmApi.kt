@@ -43,6 +43,9 @@ internal const val HestiaAlarmMembersContract = "0.104.0"
  * every other route keeps its own.
  */
 internal const val HestiaAlarmDevicesContract = "0.94.0"
+
+/** The list since hestia #541 also says until when a pairing is valid. An older hestia leaves that out. */
+internal const val HestiaAlarmDevicesListContract = "0.107.0"
 internal const val HestiaAlarmDevicesPath = "/api/alarm/devices"
 internal const val HestiaAlarmDevicesUnenrollPath = "/api/alarm/devices/unenroll"
 
@@ -169,6 +172,10 @@ internal data class AlarmDevice(
     val lastSeenAt: Double?,
     /** hestia has not heard from it for the household's silence threshold, so it no longer counts. */
     val silent: Boolean,
+    /** From then on it reports only with a new pairing: using this one doesn't extend it. Null from an older hestia. */
+    val pairingEndsAt: Double? = null,
+    /** That moment is near or past. */
+    val needsNewPairing: Boolean = false,
 ) {
     /** What the list and the confirmation call this device. */
     val title: String get() = name.ifBlank { username }.ifBlank { id }
@@ -431,11 +438,11 @@ internal fun JsonObject.alarm0103Support(): Boolean? {
  */
 internal class HestiaAlarmDevicesApi(private val transport: HestiaTransport = HttpsHestiaTransport()) {
     suspend fun list(session: HestiaSession): AlarmDevicesReply<List<AlarmDevice>> =
-        send(session, "GET", HestiaAlarmDevicesPath, null, ::decodeAlarmDevices)
+        send(session, "GET", HestiaAlarmDevicesPath, null, HestiaAlarmDevicesListContract, ::decodeAlarmDevices)
 
     suspend fun unenroll(session: HestiaSession, deviceId: String): AlarmDevicesReply<AlarmDeviceRemoval> {
         val body = buildJsonObject { put("device_id", deviceId) }.toString()
-        return send(session, "POST", HestiaAlarmDevicesUnenrollPath, body, ::decodeAlarmDeviceRemoval)
+        return send(session, "POST", HestiaAlarmDevicesUnenrollPath, body, HestiaAlarmDevicesContract, ::decodeAlarmDeviceRemoval)
     }
 
     private suspend fun <T : Any> send(
@@ -443,11 +450,10 @@ internal class HestiaAlarmDevicesApi(private val transport: HestiaTransport = Ht
         method: String,
         path: String,
         body: String?,
+        contract: String,
         decode: (JsonObject) -> T?,
     ): AlarmDevicesReply<T> {
-        val request = HestiaRequest(
-            session.origin, method, path, session.bearerToken, body, contractVersion = HestiaAlarmDevicesContract,
-        )
+        val request = HestiaRequest(session.origin, method, path, session.bearerToken, body, contractVersion = contract)
         val response = try {
             transport.execute(request)
         } catch (_: HestiaFailure) {
@@ -620,6 +626,8 @@ private fun decodeAlarmDevice(root: JsonObject): AlarmDevice? {
         place = devicePlace(root["state"]),
         lastSeenAt = root.number("last_seen_at"),
         silent = root.boolean("silent") ?: false,
+        pairingEndsAt = root.number("credential_ends_at"),
+        needsNewPairing = root.boolean("credential_ending") ?: false,
     )
 }
 

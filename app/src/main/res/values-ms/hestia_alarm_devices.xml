@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">Pelayan anda belum menyokong ciri ini.</string>
     <string name="hestia_alarm_devices_forbidden">Anda tidak mempunyai akses kepada peranti kehadiran.</string>
     <string name="hestia_alarm_devices_rate_limited">Terlalu banyak permintaan. Cuba lagi kemudian.</string>
+    <string name="hestia_alarm_devices_pairing_end">Gandingan sah hingga %1$s</string>
+    <string name="hestia_alarm_devices_pair_again">Nyahgandingkan dan gandingkan semula</string>
 </resources>

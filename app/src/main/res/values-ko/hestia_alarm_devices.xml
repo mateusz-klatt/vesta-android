@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">서버에서 아직 이 기능을 지원하지 않습니다.</string>
     <string name="hestia_alarm_devices_forbidden">재실 알림 기기에 접근할 권한이 없습니다.</string>
     <string name="hestia_alarm_devices_rate_limited">요청이 너무 많습니다. 나중에 다시 시도하세요.</string>
+    <string name="hestia_alarm_devices_pairing_end">페어링 유효 기한: %1$s</string>
+    <string name="hestia_alarm_devices_pair_again">페어링 해제 후 다시 페어링</string>
 </resources>

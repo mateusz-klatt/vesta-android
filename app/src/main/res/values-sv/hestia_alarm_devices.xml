@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">Din server stöder inte detta ännu.</string>
     <string name="hestia_alarm_devices_forbidden">Du har inte tillgång till närvaroenheter.</string>
     <string name="hestia_alarm_devices_rate_limited">För många förfrågningar. Försök igen senare.</string>
+    <string name="hestia_alarm_devices_pairing_end">Parkopplingen gäller till %1$s</string>
+    <string name="hestia_alarm_devices_pair_again">Ta bort parkopplingen och parkoppla igen</string>
 </resources>

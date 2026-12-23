@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">သင့်ဆာဗာက ဤအရာကို မပံ့ပိုးသေးပါ။</string>
     <string name="hestia_alarm_devices_forbidden">ရှိ/မရှိ အသိပေးသည့် စက်များကို ဝင်ရောက်ကြည့်ရှုခွင့်မရှိပါ။</string>
     <string name="hestia_alarm_devices_rate_limited">တောင်းဆိုမှု များလွန်းသည်။ နောက်မှ ထပ်ကြိုးစားပါ။</string>
+    <string name="hestia_alarm_devices_pairing_end">တွဲချိတ်မှု %1$s အထိ သက်တမ်းရှိသည်</string>
+    <string name="hestia_alarm_devices_pair_again">တွဲချိတ်မှုကို ဖြုတ်ပြီး ပြန်တွဲချိတ်ပါ</string>
 </resources>

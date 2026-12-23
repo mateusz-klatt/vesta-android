@@ -14,4 +14,6 @@
     <string name="hestia_alarm_devices_unsupported">Je server ondersteunt dit nog niet.</string>
     <string name="hestia_alarm_devices_forbidden">Je hebt geen toegang tot aanwezigheidsapparaten.</string>
     <string name="hestia_alarm_devices_rate_limited">Te veel verzoeken. Probeer het later opnieuw.</string>
+    <string name="hestia_alarm_devices_pairing_end">Koppeling geldig tot %1$s</string>
+    <string name="hestia_alarm_devices_pair_again">Ontkoppel en koppel opnieuw</string>
 </resources>
