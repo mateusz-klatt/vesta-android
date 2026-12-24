@@ -135,23 +135,27 @@ internal fun StackableRow(
     modifier: Modifier = Modifier,
     spacing: Dp = 12.dp,
     lineSpacing: Dp = 2.dp,
+    verticalAlignment: Alignment.Vertical = Alignment.Top,
     name: @Composable ColumnScope.() -> Unit,
     amount: @Composable ColumnScope.() -> Unit,
 ) {
     val row = modifier.fillMaxWidth()
     val lines = Arrangement.spacedBy(lineSpacing)
-    if (LocalDensity.current.fontScale >= StackedFontScale) {
+    if (isTextVeryLarge()) {
         Column(row, verticalArrangement = lines) {
             name()
             amount()
         }
     } else {
-        Row(row, horizontalArrangement = Arrangement.spacedBy(spacing)) {
+        Row(row, horizontalArrangement = Arrangement.spacedBy(spacing), verticalAlignment = verticalAlignment) {
             Column(Modifier.weight(1f), verticalArrangement = lines, content = name)
             Column(horizontalAlignment = Alignment.End, verticalArrangement = lines, content = amount)
         }
     }
 }
+
+@Composable
+internal fun isTextVeryLarge(): Boolean = LocalDensity.current.fontScale >= StackedFontScale
 
 /** About where the accessibility text sizes of iOS begin. */
 private const val StackedFontScale = 1.5f

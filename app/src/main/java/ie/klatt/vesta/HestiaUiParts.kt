@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.painterResource
@@ -41,6 +42,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import java.math.BigDecimal
 import java.util.Date
@@ -175,4 +177,25 @@ internal fun hestiaMoneyFormat(
         .precision(Precision.minMaxFraction(digits, if (exact) maxOf(digits, ReceiptMoneyDecimals) else digits))
         .sign(if (plus) NumberFormatter.SignDisplay.ALWAYS else NumberFormatter.SignDisplay.AUTO)
     return { format.format(it).toString() }
+}
+
+/** Two buttons of the same width side by side, or one below the other if a label doesn't fit into half of the width. */
+@Composable
+internal fun ButtonPair(buttons: @Composable () -> Unit) {
+    Layout(buttons, Modifier.fillMaxWidth()) { measurables, constraints ->
+        val gap = 8.dp.roundToPx()
+        val half = (constraints.maxWidth - gap) / 2
+        val sideBySide = measurables.all { it.maxIntrinsicWidth(Constraints.Infinity) <= half }
+        val width = if (sideBySide) half else constraints.maxWidth
+        val placeables = measurables.map { it.measure(Constraints.fixedWidth(width)) }
+        val height = if (sideBySide) placeables.maxOf { it.height } else placeables.sumOf { it.height } + gap * (placeables.size - 1)
+        layout(constraints.maxWidth, height) {
+            var x = 0
+            var y = 0
+            placeables.forEach {
+                it.placeRelative(x, y)
+                if (sideBySide) x += width + gap else y += it.height + gap
+            }
+        }
+    }
 }
