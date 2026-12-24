@@ -413,6 +413,9 @@ internal class AlarmPresenceCoordinator(
     /** [reconcile] was due while the record could not be read. */
     private var reconcileOwed = false
 
+    /** An unpair of this process failed, and the record may still say that it is under way. */
+    private var unpairAbandoned = false
+
     /** A fence that no longer counts may still be registered. */
     private var fenceLeft = false
 
@@ -447,6 +450,7 @@ internal class AlarmPresenceCoordinator(
             record = readRecord()
         }
         if (record !is RecordState.Readable) return record
+        if (forgetAbandonedUnpair()) reconcileOwed = true
         val held = heldAccess.toList()
         heldAccess.clear()
         for (access in held) {
@@ -901,9 +905,16 @@ internal class AlarmPresenceCoordinator(
     private fun owesDelivery(): Boolean = !redelivered && placeUndelivered()
 
     /** Whatever became of one report, hestia still lacks the stored place, and this phone may send it. */
-    private fun placeUndelivered(): Boolean {
-        val enrollment = currentEnrollment()
-        return enrollment.undelivered && enrollment.lastPlace != null && !interrupted(enrollment)
+    private fun placeUndelivered(): Boolean = placeUndelivered(currentEnrollment())
+
+    private fun placeUndelivered(enrollment: AlarmEnrollment): Boolean =
+        enrollment.undelivered && enrollment.lastPlace != null && !interrupted(enrollment)
+
+    /** No place needs another try. A record that can't be read may still hold one. */
+    private fun nothingOwed(): Boolean = when (val record = readRecord()) {
+        is RecordState.Readable -> !placeUndelivered(record.enrollment)
+        RecordState.Unreadable -> false
+        is RecordState.ClearOwed -> true
     }
 
     private fun redeliverOwed() {
@@ -1021,15 +1032,21 @@ internal class AlarmPresenceCoordinator(
     private suspend fun refreshNow(): Boolean {
         if (!accessKnown) adoptStoredCredential()
         reconcile()
-        val place = currentPlace() ?: return true
+        // One read for both, so that a failed one can't look like nothing to send.
+        val enrollment = when (val record = readRecord()) {
+            is RecordState.Readable -> record.enrollment
+            RecordState.Unreadable -> return false
+            is RecordState.ClearOwed -> return true
+        }
+        val place = enrollment.lastPlace.takeIf { fenceIsCurrent(enrollment) } ?: return true
         // Not yet able to send (access unresolved or no presence token) is worth a retry; an opt-out is not.
-        if (!canSend()) return !awaitingAccess()
+        if (!canSend(enrollment)) return !awaitingAccess()
         val report = enqueue(place)
         report.join()
         return when (report.getCompletionExceptionOrNull()) {
             null -> report.getCompleted()
             // Superseded: the report that took over may still fail, and a newer place may have no stored job.
-            is CancellationException -> !placeUndelivered()
+            is CancellationException -> nothingOwed()
             else -> false
         }
     }
@@ -1124,6 +1141,7 @@ internal class AlarmPresenceCoordinator(
      * intent stays, so the next fresh pair asks for presence and the Unpair, then Pair, notice cannot loop.
      */
     fun onUnpaired() {
+        unpairAbandoned = false
         val before = currentEnrollment()
         // Home stays for the same account, so pairing again needs one slot, not two. No place does: a new fence
         // observes one.
@@ -1173,14 +1191,26 @@ internal class AlarmPresenceCoordinator(
         // Until it settles, nothing is watched, recorded or sent. A crash leaves this set: the next process finishes
         // the unpair once it finds the token gone, or waits for another tap on Unpair.
         val committed = updateEnrollment(pairing = true) { it.copy(unpairing = true, lastPlace = null, undelivered = false) }
+        // Otherwise the mark in the record is still that of an earlier unpair, which failed.
+        if (committed) unpairAbandoned = false
         reconcile()
         return committed
     }
 
     /** The revoke failed, so the token is still in use: monitoring resumes, with a new fence that observes anew. */
     fun onUnpairAbandoned() {
-        if (currentEnrollment().unpairing) updateEnrollment(pairing = true) { it.copy(unpairing = false) }
+        unpairAbandoned = true
+        forgetAbandonedUnpair()
         reconcile()
+    }
+
+    /** Until the record can be read and written, every wake tries again. @return whether monitoring may resume. */
+    private fun forgetAbandonedUnpair(): Boolean {
+        if (!unpairAbandoned) return false
+        val enrollment = readEnrollment() ?: return false
+        if (enrollment.unpairing && !updateEnrollment(pairing = true) { it.copy(unpairing = false) }) return false
+        unpairAbandoned = false
+        return enrollment.unpairing
     }
 
     /** Toggle off: stop and forget everything, then make hestia unenroll a token that carries presence. */
@@ -1278,11 +1308,12 @@ internal class AlarmPresenceCoordinator(
         var waitMs = 1_000L
         var failures = 0
         var replaced = 0
+        var rejected = false
         while (true) {
             beforeSend(ticket)
             if (ticket != reportGeneration) return true
             // Not sent. The token may only be missing while the vault is read.
-            val current = credential.takeIf { canSend() } ?: return !placeUndelivered()
+            val current = credential.takeIf { canSend() } ?: return nothingOwed()
             val result = reporter.report(current, place) {
                 ticket == reportGeneration && canSend() && credential == current
             }
@@ -1293,9 +1324,15 @@ internal class AlarmPresenceCoordinator(
                 if (++replaced >= MAX_ATTEMPTS) return false
                 continue
             }
+            // hestia reads a body that was lost on the way as an empty report, and rejects that. A second rejection counts.
+            if (result == AlarmReportResult.Rejected && !rejected) {
+                rejected = true
+                delay(waitMs)
+                continue
+            }
             when (result) {
                 // Not sent, or the answer came too late to count.
-                AlarmReportResult.Skipped -> return !placeUndelivered()
+                AlarmReportResult.Skipped -> return nothingOwed()
                 AlarmReportResult.Recorded, AlarmReportResult.Degraded, AlarmReportResult.Replaced,
                 AlarmReportResult.Rejected, AlarmReportResult.Unrecognized -> {
                     val marker = clearGate.unrecognizedToken
@@ -1501,7 +1538,13 @@ internal class AlarmPresenceCoordinator(
     private fun interrupted(enrollment: AlarmEnrollment): Boolean =
         enrollment.reporting && enrollment.home != null &&
             (!locationGranted() || unpaired || deviceExpired || refusedCredential != null ||
-                enrollment.refusedToken != null || enrollment.unpairing)
+                refusalCounts(enrollment) || enrollment.unpairing)
+
+    /** The refusal of an earlier token stays in the record if it could not be cleared. It says nothing about this one. */
+    private fun refusalCounts(enrollment: AlarmEnrollment): Boolean {
+        val refused = enrollment.refusedToken ?: return false
+        return credential?.let { tokenKey(it) == refused } ?: true
+    }
 
     /** The person is partway through turning reporting on (rationale or system permission prompt). */
     private fun enabling(): Boolean = mutableUi.value.phase in setOf(
@@ -1521,10 +1564,8 @@ internal class AlarmPresenceCoordinator(
         enrollment.homeId == installedHomeId || enrollment.homeId == observedFence
 
     /** Asked before every report, also right before its request, so no other check has to know whose place it is. */
-    private fun canSend(): Boolean {
-        val enrollment = currentEnrollment()
-        return monitoring(enrollment) && credential != null && placeIsOurs(enrollment)
-    }
+    private fun canSend(enrollment: AlarmEnrollment = currentEnrollment()): Boolean =
+        monitoring(enrollment) && credential != null && placeIsOurs(enrollment)
 
     private fun phase(next: AlarmPermissionPhase, homeFailed: Boolean = mutableUi.value.homeFailed) {
         publish(phase = next, homeFailed = homeFailed)
