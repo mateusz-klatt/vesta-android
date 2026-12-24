@@ -20,6 +20,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import java.util.Locale
 
@@ -125,15 +126,27 @@ private fun BalanceAccount(account: HestiaBudgetAccount, formats: BalanceFormats
  */
 @Composable
 internal fun BudgetRow(name: @Composable ColumnScope.() -> Unit, amount: @Composable ColumnScope.() -> Unit) {
-    val row = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}
-    val lines = Arrangement.spacedBy(2.dp)
+    StackableRow(Modifier.semantics(mergeDescendants = true) {}, name = name, amount = amount)
+}
+
+/** Side by side, or one below the other when the text is so large that one of them would break inside a word. */
+@Composable
+internal fun StackableRow(
+    modifier: Modifier = Modifier,
+    spacing: Dp = 12.dp,
+    lineSpacing: Dp = 2.dp,
+    name: @Composable ColumnScope.() -> Unit,
+    amount: @Composable ColumnScope.() -> Unit,
+) {
+    val row = modifier.fillMaxWidth()
+    val lines = Arrangement.spacedBy(lineSpacing)
     if (LocalDensity.current.fontScale >= StackedFontScale) {
         Column(row, verticalArrangement = lines) {
             name()
             amount()
         }
     } else {
-        Row(row, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(row, horizontalArrangement = Arrangement.spacedBy(spacing)) {
             Column(Modifier.weight(1f), verticalArrangement = lines, content = name)
             Column(horizontalAlignment = Alignment.End, verticalArrangement = lines, content = amount)
         }

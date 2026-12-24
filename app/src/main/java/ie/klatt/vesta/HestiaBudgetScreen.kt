@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -401,8 +402,8 @@ private fun BudgetCategoryRow(category: HestiaBudgetCategory, formats: BudgetFor
         if (limit != null && limitSpending == null) {
             BudgetLabeledValue(R.string.hestia_budget_spent, formats.amount(category.netSpending))
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        StackableRow(spacing = 8.dp, name = {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 when {
                     limit == null -> Text(formats.amount(category.netSpending), style = MaterialTheme.typography.bodyMedium)
                     limitSpending == null -> {
@@ -415,6 +416,7 @@ private fun BudgetCategoryRow(category: HestiaBudgetCategory, formats: BudgetFor
                     }
                 }
             }
+        }, amount = {
             if (limit == null) {
                 Text(stringResource(R.string.hestia_budget_no_limit), style = MaterialTheme.typography.bodyMedium, color = secondary)
             } else {
@@ -424,7 +426,7 @@ private fun BudgetCategoryRow(category: HestiaBudgetCategory, formats: BudgetFor
                     color = if (limit.isOver) progressColor else secondary,
                 )
             }
-        }
+        })
         if (limit != null) {
             val progress = limit.percentUsedFloor.movePointLeft(2).toFloat().coerceIn(0f, 1f)
             val label = stringResource(R.string.hestia_budget_used)
@@ -556,25 +558,23 @@ private fun BudgetCatalogCard(
             Text(stringResource(R.string.hestia_budget_no_categories), color = secondary)
         }
         rows.forEach { row ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                row.colorHue?.let { hue ->
-                    Box(Modifier.size(8.dp).background(Color.hsv(hue.toFloat(), 0.65f, 0.85f), CircleShape))
+            StackableRow(spacing = 8.dp, name = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    row.colorHue?.let { hue ->
+                        Box(Modifier.size(8.dp).background(Color.hsv(hue.toFloat(), 0.65f, 0.85f), CircleShape))
+                    }
+                    Text(
+                        row.title ?: stringResource(R.string.hestia_budget_uncategorised),
+                        style = MaterialTheme.typography.bodyMedium,
+                        textDecoration = if (row.archived) TextDecoration.LineThrough else null,
+                    )
                 }
-                Text(
-                    row.title ?: stringResource(R.string.hestia_budget_uncategorised),
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyMedium,
-                    textDecoration = if (row.archived) TextDecoration.LineThrough else null,
-                )
+            }, amount = {
                 row.total?.let { total ->
                     val amount = remember(locale, total) { BudgetFormats(locale, total.currency).amount(total.netSpending) }
                     Text(amount, style = MaterialTheme.typography.bodyMedium, color = secondary)
                 }
-            }
+            })
         }
     }
 }
@@ -586,15 +586,15 @@ private fun BudgetCard(content: @Composable () -> Unit) {
 
 @Composable
 private fun BudgetLabeledValue(@StringRes label: Int, value: String) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    StackableRow(spacing = 8.dp, name = {
         Text(
             stringResource(label),
-            modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }, amount = {
         Text(value, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End)
-    }
+    })
 }
 
 @Composable

@@ -41,6 +41,7 @@ import java.time.Instant
 import java.time.YearMonth
 import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -321,6 +322,36 @@ class HestiaBudgetScreenTest {
         compose.onNodeWithText("Sample food label").assertDoesNotExist()
         compose.onNodeWithText("Sample duplicate").assertDoesNotExist()
         compose.onNodeWithText("No categories").assertIsDisplayed()
+    }
+
+    @Test
+    fun veryLargeTextPutsAmountsBelowTheirLabels() {
+        val scale = mutableFloatStateOf(1f)
+        val overview = HestiaBudgetOverview(
+            "2030-04", emptyList(), listOf(HestiaBudgetOverviewCategory("sample", "Sample catalog", "USD", BigDecimal("40.25"))),
+        )
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f, scale.floatValue)) {
+                MaterialTheme {
+                    HestiaBudgetScreen(
+                        HestiaBudgetUi(
+                            HestiaBudgetContent.Loaded(sampleBudget()),
+                            analytics = HestiaBudgetAnalyticsContent.Loaded(HestiaBudgetAnalytics(overview, emptyList())),
+                            catalogStatus = HestiaBudgetCatalogStatus.Loaded,
+                        ),
+                        {}, {}, {}, {}, {},
+                    )
+                }
+            }
+        }
+        fun isBelow(amount: String, label: String): Boolean {
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText(amount))
+            fun bounds(text: String) = compose.onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot()
+            return bounds(amount).top >= bounds(label).bottom
+        }
+        assertFalse(isBelow("$40.25", "Sample catalog"))
+        scale.floatValue = 2f
+        assertTrue(isBelow("$40.25", "Sample catalog"))
     }
 
     @Test
