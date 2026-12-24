@@ -451,10 +451,28 @@ class HestiaAlarmPresenceTest {
         store.readable = false
         harness.coordinator.onUnpairAbandoned()
         store.readable = true
+        // The first look at the record fails, so the mark of the earlier unpair is still there when the new one starts.
+        store.failRead = 1
         assertTrue(harness.coordinator.onUnpairing())
         harness.coordinator.onForeground()
         assertTrue(store.read().unpairing)
         assertNull(harness.geofence.installed)
+    }
+
+    @Test
+    fun anotherTapOnUnpairThatCannotBeStoredKeepsTheEarlierOneTakenBack() = runTest {
+        val store = RefusingStore(enrolledStore())
+        val harness = harness(store)
+        harness.coordinator.onAccess(true, credential, paired = true, account = account)
+        harness.coordinator.onUnpairing()
+        store.refuse = true
+        harness.coordinator.onUnpairAbandoned()
+        // The pairing controller stops here, so nobody calls onUnpairAbandoned for this one.
+        assertFalse(harness.coordinator.onUnpairing())
+        store.refuse = false
+        harness.coordinator.onForeground()
+        assertFalse(store.read().unpairing)
+        assertEquals(home, harness.geofence.installed)
     }
 
     @Test

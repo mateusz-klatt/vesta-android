@@ -1186,12 +1186,13 @@ internal class AlarmPresenceCoordinator(
      * @return false when that could not be stored, so the unpair waits.
      */
     fun onUnpairing(): Boolean {
-        unpairAbandoned = false
         settle()
         stopReports()
         // Until it settles, nothing is watched, recorded or sent. A crash leaves this set: the next process finishes
         // the unpair once it finds the token gone, or waits for another tap on Unpair.
         val committed = updateEnrollment(pairing = true) { it.copy(unpairing = true, lastPlace = null, undelivered = false) }
+        // Otherwise the mark in the record is still that of an earlier unpair, which failed.
+        if (committed) unpairAbandoned = false
         reconcile()
         return committed
     }
@@ -1537,8 +1538,13 @@ internal class AlarmPresenceCoordinator(
     private fun interrupted(enrollment: AlarmEnrollment): Boolean =
         enrollment.reporting && enrollment.home != null &&
             (!locationGranted() || unpaired || deviceExpired || refusedCredential != null ||
-                // With a token at hand, this is an earlier one's refusal, which could not be cleared from the record.
-                (credential == null && enrollment.refusedToken != null) || enrollment.unpairing)
+                refusalCounts(enrollment) || enrollment.unpairing)
+
+    /** The refusal of an earlier token stays in the record if it could not be cleared. It says nothing about this one. */
+    private fun refusalCounts(enrollment: AlarmEnrollment): Boolean {
+        val refused = enrollment.refusedToken ?: return false
+        return credential?.let { tokenKey(it) == refused } ?: true
+    }
 
     /** The person is partway through turning reporting on (rationale or system permission prompt). */
     private fun enabling(): Boolean = mutableUi.value.phase in setOf(
