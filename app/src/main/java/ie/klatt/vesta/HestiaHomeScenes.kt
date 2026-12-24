@@ -38,15 +38,11 @@ internal fun HestiaHomeScenes(
         )
         if (hasLights) {
             Text(stringResource(R.string.hestia_scene_all_lights), style = MaterialTheme.typography.bodyLarge)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(
-                    onClick = { onScene(HestiaScene.LightsOn) }, enabled = enabled, modifier = Modifier.weight(1f),
-                ) {
+            ButtonPair {
+                FilledTonalButton(onClick = { onScene(HestiaScene.LightsOn) }, enabled = enabled) {
                     Text(stringResource(R.string.hestia_scene_lights_on))
                 }
-                FilledTonalButton(
-                    onClick = { onScene(HestiaScene.LightsOff) }, enabled = enabled, modifier = Modifier.weight(1f),
-                ) {
+                FilledTonalButton(onClick = { onScene(HestiaScene.LightsOff) }, enabled = enabled) {
                     Text(stringResource(R.string.hestia_scene_lights_off))
                 }
             }
@@ -64,15 +60,11 @@ internal fun HestiaHomeScenes(
                 Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 Text(blindPercentLabel(preview.value ?: reported), style = MaterialTheme.typography.bodySmall)
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(
-                    onClick = { onScene(HestiaScene.BlindsUp) }, enabled = enabled, modifier = Modifier.weight(1f),
-                ) {
+            ButtonPair {
+                FilledTonalButton(onClick = { onScene(HestiaScene.BlindsUp) }, enabled = enabled) {
                     Text(stringResource(R.string.hestia_scene_blinds_up))
                 }
-                FilledTonalButton(
-                    onClick = { onScene(HestiaScene.BlindsDown) }, enabled = enabled, modifier = Modifier.weight(1f),
-                ) {
+                FilledTonalButton(onClick = { onScene(HestiaScene.BlindsDown) }, enabled = enabled) {
                     Text(stringResource(R.string.hestia_scene_blinds_down))
                 }
             }

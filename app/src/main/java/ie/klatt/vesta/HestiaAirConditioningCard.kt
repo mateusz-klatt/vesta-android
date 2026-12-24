@@ -1,6 +1,7 @@
 package ie.klatt.vesta
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -60,13 +61,12 @@ internal fun HestiaAirConditioningCard(
     val offCommand = airConditioning.turnOff()
 
     HestiaCard(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(painterResource(R.drawable.ic_air_conditioning), contentDescription = null)
-            Text(
-                title,
-                modifier = Modifier.weight(1f).semantics { heading() },
-                style = MaterialTheme.typography.titleMedium,
-            )
+        StackableRow(spacing = 8.dp, verticalAlignment = Alignment.CenterVertically, name = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(painterResource(R.drawable.ic_air_conditioning), contentDescription = null)
+                Text(title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+            }
+        }, amount = {
             val pictogram = airConditioningPictogram(reported, scale, locale)
             if (pictogram == null) {
                 // A vector icon: U+23FB has no glyph in some device fonts and renders as tofu.
@@ -85,7 +85,7 @@ internal fun HestiaAirConditioningCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        }
+        })
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
             modes.forEachIndexed { index, option ->
                 SegmentedButton(
@@ -143,9 +143,10 @@ internal fun HestiaAirConditioningCard(
                 },
             )
         }
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Button(onClick = { setCommand?.let(onCommand) }, enabled = enabled && setCommand != null) {
                 Text(stringResource(R.string.hestia_scene_blinds_set))

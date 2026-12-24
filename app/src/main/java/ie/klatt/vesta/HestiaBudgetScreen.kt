@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -461,15 +462,14 @@ private fun BudgetTotalCard(analytics: HestiaBudgetAnalytics, currency: String, 
         }
         analytics.overview.currencies.forEach { total ->
             val amount = remember(locale, total) { BudgetFormats(locale, total.currency).amount(total.netSpending) }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(total.currency, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                Text(stringResource(R.string.hestia_budget_spent), style = MaterialTheme.typography.bodyMedium, color = secondary)
-                Text(amount, style = MaterialTheme.typography.bodyMedium)
-            }
+            StackableRow(spacing = 8.dp, name = {
+                Text(total.currency, style = MaterialTheme.typography.bodyMedium)
+            }, amount = {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.hestia_budget_spent), style = MaterialTheme.typography.bodyMedium, color = secondary)
+                    Text(amount, style = MaterialTheme.typography.bodyMedium)
+                }
+            })
         }
         if (analytics.months.isNotEmpty()) {
             Text(stringResource(R.string.hestia_budget_spent), style = MaterialTheme.typography.labelSmall, color = secondary)
@@ -485,7 +485,7 @@ private fun BudgetMonthlyBars(months: List<HestiaBudgetChartMonth>, currency: St
     val maximum = maxOf(1.0, values.maxOrNull() ?: 1.0)
     val barColor = MaterialTheme.colorScheme.primary
     Row(
-        modifier = Modifier.fillMaxWidth().height(84.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 84.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
