@@ -57,7 +57,7 @@ internal fun HestiaAlarmDevicesScreen(state: HestiaAlarmDevicesUi, actions: Hest
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.hestia_alarm_devices_title)) },
+                title = { HestiaTitle(stringResource(R.string.hestia_alarm_devices_title), MaterialTheme.typography.titleLarge) },
                 navigationIcon = { HestiaBackButton(actions.onClose) },
             )
         },
@@ -139,6 +139,16 @@ private fun AlarmDeviceRow(
     canRemove: Boolean,
     onRemove: () -> Unit,
 ) {
+    val remove: @Composable () -> Unit = {
+        OutlinedButton(
+            onClick = onRemove,
+            enabled = canRemove,
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+        ) {
+            Text(stringResource(R.string.hestia_alarm_devices_remove))
+        }
+    }
+    val below = isTextVeryLarge()
     ListItem(
         supportingContent = {
             Column {
@@ -149,17 +159,10 @@ private fun AlarmDeviceRow(
                 if (device.needsNewPairing) {
                     Text(stringResource(R.string.hestia_alarm_devices_pair_again), color = MaterialTheme.colorScheme.accentText)
                 }
+                if (below) remove()
             }
         },
-        trailingContent = {
-            OutlinedButton(
-                onClick = onRemove,
-                enabled = canRemove,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            ) {
-                Text(stringResource(R.string.hestia_alarm_devices_remove))
-            }
-        },
+        trailingContent = remove.takeUnless { below },
     ) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             Text(device.title)

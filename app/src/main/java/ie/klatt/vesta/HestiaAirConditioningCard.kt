@@ -86,22 +86,11 @@ internal fun HestiaAirConditioningCard(
                 )
             }
         })
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            modes.forEachIndexed { index, option ->
-                SegmentedButton(
-                    selected = option == mode,
-                    onClick = {
-                        val advertised = programs.getValue(option)
-                        selectedMode = option
-                        selectedTemperature = temperature.takeIf { it in advertised } ?: advertised.first()
-                    },
-                    shape = SegmentedButtonDefaults.itemShape(index, modes.size),
-                    enabled = enabled,
-                    icon = {},
-                    label = { Text(airConditioningModeLabel(option), maxLines = 1) },
-                )
-            }
-        }
+        HestiaChoice(modes, mode, enabled, onSelect = { option ->
+            val advertised = programs.getValue(option)
+            selectedMode = option
+            selectedTemperature = temperature.takeIf { it in advertised } ?: advertised.first()
+        }) { airConditioningModeLabel(it) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 temperatureCaption,
