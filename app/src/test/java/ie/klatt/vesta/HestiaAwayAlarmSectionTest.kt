@@ -11,23 +11,25 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.core.app.ActivityOptionsCompat
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import androidx.test.core.app.ApplicationProvider
-import org.robolectric.Shadows.shadowOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.core.app.ActivityOptionsCompat
+import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -114,7 +116,10 @@ class HestiaAwayAlarmSectionTest {
             coordinator.onPlace(AlarmPlace.Away)
             coordinator.onForeground()
         }
-        compose.onNodeWithText("The server refused this phone’s presence report.").assertIsDisplayed()
+        // Only a second refusal counts, and that one comes a second later.
+        val refused = compose.onAllNodesWithText("The server refused this phone’s presence report.")
+        compose.waitUntil(10_000) { refused.fetchSemanticsNodes().isNotEmpty() }
+        refused.onFirst().assertIsDisplayed()
         compose.onNodeWithText("pair it again", substring = true).assertDoesNotExist()
     }
 
