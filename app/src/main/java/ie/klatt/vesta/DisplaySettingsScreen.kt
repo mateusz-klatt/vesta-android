@@ -71,10 +71,10 @@ internal fun DisplaySettingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = stringResource(R.string.display_settings_title),
-                        style = MaterialTheme.typography.headlineMedium,
-                        modifier = Modifier.weight(1f).semantics { heading() },
+                    HestiaTitle(
+                        stringResource(R.string.display_settings_title),
+                        MaterialTheme.typography.headlineMedium,
+                        Modifier.weight(1f).semantics { heading() },
                     )
                     HestiaTextButton(onClick = onDone) { Text(stringResource(R.string.display_settings_done)) }
                 }

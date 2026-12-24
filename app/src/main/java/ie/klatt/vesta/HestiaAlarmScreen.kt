@@ -31,9 +31,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -355,18 +352,9 @@ private fun AlarmUncountedSection(state: HestiaAlarmUi, status: AlarmStatus, onR
 private fun AlarmModeSection(state: HestiaAlarmUi, onRequestMode: (AlarmMode) -> Unit) {
     AlarmHeading(R.string.hestia_alarm_mode_heading)
     val enabled = state.canControl && state.changingMode == null
-    val modes = AlarmMode.selectable
     // As iOS: a segmented picker; arming and disarming ask for confirmation in the store.
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        modes.forEachIndexed { index, mode ->
-            SegmentedButton(
-                selected = state.status?.mode == mode,
-                onClick = { onRequestMode(mode) },
-                enabled = enabled,
-                shape = SegmentedButtonDefaults.itemShape(index, modes.size),
-                icon = {},
-            ) { Text(stringResource(mode.label()), maxLines = 1) }
-        }
+    HestiaChoice(AlarmMode.selectable, state.status?.mode, enabled, onRequestMode, Modifier.padding(horizontal = 16.dp)) {
+        stringResource(it.label())
     }
     state.modeFailure?.let { HestiaNotice(it.message, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
     if (state.status?.mode == AlarmMode.Unknown) {
@@ -390,6 +378,18 @@ private fun AlarmEventRow(
     failure: HestiaAlarmFailure?,
     onAcknowledge: () -> Unit,
 ) {
+    val action: (@Composable () -> Unit)? = when {
+        event.isAcknowledged -> {
+            { Text(stringResource(R.string.hestia_alarm_event_acknowledged), style = MaterialTheme.typography.bodySmall) }
+        }
+        canAcknowledge -> {
+            {
+                OutlinedButton(onClick = onAcknowledge, enabled = !acknowledging) { Text(stringResource(R.string.hestia_alarm_ack)) }
+            }
+        }
+        else -> null
+    }
+    val below = isTextVeryLarge()
     ListItem(
         headlineContent = { Text(stringResource(event.kind.label())) },
         supportingContent = {
@@ -402,21 +402,10 @@ private fun AlarmEventRow(
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
+                if (below) action?.invoke()
             }
         },
-        trailingContent = when {
-            event.isAcknowledged -> {
-                { Text(stringResource(R.string.hestia_alarm_event_acknowledged), style = MaterialTheme.typography.bodySmall) }
-            }
-            canAcknowledge -> {
-                {
-                    OutlinedButton(onClick = onAcknowledge, enabled = !acknowledging) {
-                        Text(stringResource(R.string.hestia_alarm_ack))
-                    }
-                }
-            }
-            else -> null
-        },
+        trailingContent = action.takeUnless { below },
     )
 }
 
