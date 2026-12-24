@@ -373,30 +373,108 @@ class HestiaAlarmPresenceTest {
     }
 
     @Test
-    fun aReportHestiaRejectsIsSentOnceAndShownUntilItTakesOne() = runTest {
+    fun aReportHestiaRejectsTwiceIsNotSentAgainAndShownUntilItTakesOne() = runTest {
         val harness = harness()
         harness.arm()
-        harness.statuses.add(400)
+        harness.statuses.addAll(listOf(400, 400))
         harness.errorCode = "alarm_invalid_request"
         harness.coordinator.onPlace(AlarmPlace.Away)
         assertTrue(harness.coordinator.refreshFromWorker())
         advanceUntilIdle()
-        assertEquals(1, harness.requests.size)
+        assertEquals(2, harness.requests.size)
         assertTrue(harness.coordinator.ui.value.reportRejected)
         // Another token would change nothing, so none is asked for.
         assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
 
         harness.coordinator.onForeground()
         advanceUntilIdle()
-        assertEquals(2, harness.requests.size)
+        assertEquals(3, harness.requests.size)
         assertFalse(harness.coordinator.ui.value.reportRejected)
+    }
+
+    @Test
+    fun aReportWhoseBodyWasLostOnTheWayGoesAgainAtOnce() = runTest {
+        val harness = harness()
+        harness.arm()
+        harness.statuses.add(400)
+        harness.errorCode = "alarm_invalid_request"
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(2, harness.requests.size)
+        assertEquals(harness.bodies()[0], harness.bodies()[1])
+        assertFalse(harness.coordinator.ui.value.reportRejected)
+        assertFalse(harness.store.read().undelivered)
+    }
+
+    @Test
+    fun anOldRefusalThatCannotBeClearedDoesNotStopANewToken() = runTest {
+        val store = RefusingStore(enrolledStore().apply { update { it.copy(refusedToken = "synthetic-refused") } })
+        val harness = harness(store)
+        store.refuse = true
+        harness.coordinator.onAccess(true, credential, paired = true, account = account)
+        assertEquals("synthetic-refused", store.read().refusedToken)
+        assertEquals(home, harness.geofence.installed)
+        store.refuse = false
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(1, harness.requests.size)
+    }
+
+    @Test
+    fun anUnpairThatFailedWhileTheRecordWasOutOfReachLetsMonitoringResume() = runTest {
+        val outages = listOf<Pair<String, RefusingStore.(Boolean) -> Unit>>(
+            "read" to { readable = !it },
+            "write" to { refuse = it },
+        )
+        for ((name, outage) in outages) {
+            val store = RefusingStore(enrolledStore())
+            val harness = harness(store)
+            harness.coordinator.onAccess(true, credential, paired = true, account = account)
+            assertTrue(name, harness.coordinator.onUnpairing())
+            assertNull(name, harness.geofence.installed)
+            store.outage(true)
+            harness.coordinator.onUnpairAbandoned()
+            assertTrue(name, store.read().unpairing)
+            store.outage(false)
+            harness.coordinator.onForeground()
+            assertFalse(name, store.read().unpairing)
+            assertEquals(name, home, harness.geofence.installed)
+        }
+    }
+
+    @Test
+    fun aNewUnpairIsNotTakenBackByAnEarlierOneThatFailed() = runTest {
+        val store = RefusingStore(enrolledStore())
+        val harness = harness(store)
+        harness.coordinator.onAccess(true, credential, paired = true, account = account)
+        harness.coordinator.onUnpairing()
+        store.readable = false
+        harness.coordinator.onUnpairAbandoned()
+        store.readable = true
+        assertTrue(harness.coordinator.onUnpairing())
+        harness.coordinator.onForeground()
+        assertTrue(store.read().unpairing)
+        assertNull(harness.geofence.installed)
+    }
+
+    @Test
+    fun oneFailedReadNeverMakesAnUnsentPlaceLookDone() = runTest {
+        for (read in 1..60) {
+            val store = RefusingStore(enrolledStore())
+            val harness = harness(store)
+            harness.coordinator.onAccess(true, credential, paired = true, account = account)
+            harness.coordinator.onPlace(AlarmPlace.Away)
+            store.failRead = read
+            val done = harness.coordinator.refreshFromWorker()
+            assertTrue("read $read", !done || harness.requests.isNotEmpty() || store.read().lastPlace == null)
+        }
     }
 
     @Test
     fun aRejectedReportSaysNothingAboutAnotherTokenOrAPhoneThatDoesNotReport() = runTest {
         val harness = harness()
         harness.arm()
-        harness.statuses.addAll(listOf(400, 400))
+        harness.statuses.addAll(listOf(400, 400, 400, 400))
         harness.errorCode = "alarm_invalid_request"
         harness.coordinator.onPlace(AlarmPlace.Away)
         harness.coordinator.refreshFromWorker()
