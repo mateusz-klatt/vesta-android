@@ -174,13 +174,12 @@ private fun BudgetTransactionRow(transaction: HestiaBudgetTransaction) {
         val formatted = formatHestiaTransactionMoney(signed, transaction.currency, locale)
         if (transaction.direction == HestiaBudgetTransactionDirection.Credit) "+$formatted" else formatted
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(transaction.payee ?: transaction.details ?: stringResource(R.string.hestia_budget_transactions_row))
-            if (transaction.payee != null) transaction.details?.let { BudgetTransactionCaption(it) }
-            transaction.bookingDate?.let { BudgetTransactionCaption(it.toString()) }
-            transaction.receipt?.let { BudgetTransactionReceiptChip(it, locale) }
-        }
+    StackableRow(lineSpacing = 4.dp, name = {
+        Text(transaction.payee ?: transaction.details ?: stringResource(R.string.hestia_budget_transactions_row))
+        if (transaction.payee != null) transaction.details?.let { BudgetTransactionCaption(it) }
+        transaction.bookingDate?.let { BudgetTransactionCaption(it.toString()) }
+        transaction.receipt?.let { BudgetTransactionReceiptChip(it, locale) }
+    }, amount = {
         Text(
             amount,
             textAlign = TextAlign.End,
@@ -188,7 +187,7 @@ private fun BudgetTransactionRow(transaction: HestiaBudgetTransaction) {
             color = if (transaction.direction == HestiaBudgetTransactionDirection.Credit) MaterialTheme.colorScheme.credit
             else MaterialTheme.colorScheme.onSurface,
         )
-    }
+    })
 }
 
 @Composable
