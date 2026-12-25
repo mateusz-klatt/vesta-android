@@ -26,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -69,7 +70,7 @@ class HestiaAlarmNavigationTest {
     private var alarmModeCode = 200
     private var discoveryReply: HestiaResponse = HestiaResponse(403)
     private var controlCode = 200
-    private var sessionToken = Session
+    private val homeFrames = Channel<Unit>(Channel.UNLIMITED)
     private var ackAllSupported = false
     private var deviceExchange = true
     private var ackAllDone = false
@@ -752,48 +753,82 @@ class HestiaAlarmNavigationTest {
     @Test
     fun refusedHomeCommandAndLostAlarmAccessKeepEachOthersMessage() {
         discoveryReply = SwitchDiscovery
-        controlCode = 403
+        controlCode = 200
         alarmModeCode = 403
         openAlarm()
 
-        // Lose alarm access so Home explains it.
-        permissions = """["ioc.view","system.manage_users","alarm.control"]"""
-        compose.onNodeWithText("Armed").performClick()
-        compose.onNode(hasText("Arm") and hasAnyAncestor(isDialog())).performClick()
-        awaitRequest { viewModel.alarm.ui.value == null }
+        fun loseAlarmAccess() {
+            permissions = """["ioc.view","system.manage_users","alarm.control"]"""
+            compose.onNodeWithText("Armed").performClick()
+            compose.onNode(hasText("Arm") and hasAnyAncestor(isDialog())).performClick()
+            awaitRequest { viewModel.alarm.ui.value == null }
+            compose.onNodeWithText(NoPermission).assertIsDisplayed()
+        }
+
+        fun restoreAlarmAccess() {
+            permissions = ManagerPermissions
+            compose.runOnIdle { viewModel.openDevicePairing() }
+            awaitAction("Alarm")
+        }
+
+        // A command on Home that succeeds dismisses the lost-alarm notice.
+        loseAlarmAccess()
+        compose.runOnIdle { viewModel.setSwitch("7", null, true) }
+        awaitRequest { requests.any { it.path == "/api/control" } && !viewModel.ui.value.isBusy }
+        compose.onNodeWithText(NoPermission).assertDoesNotExist()
+        compose.runOnIdle { assertNull(viewModel.ui.value.message) }
+
+        // Refreshing Home also dismisses the lost-alarm notice.
+        restoreAlarmAccess()
+        compose.onNodeWithContentDescription("Alarm").performClick()
+        awaitText("The alarm is not armed")
+        loseAlarmAccess()
+        compose.runOnIdle { viewModel.refreshHome() }
+        awaitRequest { !viewModel.ui.value.isBusy }
+        compose.onNodeWithText(NoPermission).assertDoesNotExist()
+        compose.runOnIdle { assertNull(viewModel.ui.value.message) }
+
+        // A background reload losing room access does not clear the lost-alarm notice.
+        restoreAlarmAccess()
+        compose.onNodeWithContentDescription("Alarm").performClick()
+        awaitText("The alarm is not armed")
+        loseAlarmAccess()
+        discoveryReply = HestiaResponse(403)
+        homeFrames.trySend(Unit)
+        awaitRequest { (viewModel.ui.value.page as? HestiaConnectionPage.Home)?.summary == null }
         compose.onNodeWithText(NoPermission).assertIsDisplayed()
+        discoveryReply = SwitchDiscovery
+        restoreAlarmAccess()
+        compose.onNodeWithText(NoPermission).assertDoesNotExist()
+        compose.runOnIdle { viewModel.refreshHome() }
+        awaitRequest {
+            (viewModel.ui.value.page as? HestiaConnectionPage.Home)?.summary != null && !viewModel.ui.value.isBusy
+        }
 
         // A refused device command on Home keeps its message even after alarm access comes back.
+        compose.onNodeWithContentDescription("Alarm").performClick()
+        awaitText("The alarm is not armed")
+        loseAlarmAccess()
+        controlCode = 403
         compose.runOnIdle { viewModel.setSwitch("7", null, true) }
         awaitRequest { viewModel.ui.value.switchControlDenied && !viewModel.ui.value.isBusy }
         compose.onNodeWithText(NoPermission).assertIsDisplayed()
-        permissions = ManagerPermissions
-        compose.runOnIdle { viewModel.openDevicePairing() }
-        awaitAction("Alarm")
+        restoreAlarmAccess()
         compose.onNodeWithText(NoPermission).assertIsDisplayed()
 
-        // The other way round: lose alarm access while the refused command's message is shown, then clear Home's message.
+        // Losing alarm access while the refused command's message is shown still keeps it when alarm access returns.
         compose.onNodeWithContentDescription("Alarm").performClick()
         awaitText("The alarm is not armed")
-        permissions = """["ioc.view","system.manage_users","alarm.control"]"""
-        compose.onNodeWithText("Armed").performClick()
-        compose.onNode(hasText("Arm") and hasAnyAncestor(isDialog())).performClick()
-        awaitRequest { viewModel.alarm.ui.value == null }
+        loseAlarmAccess()
+        restoreAlarmAccess()
         compose.onNodeWithText(NoPermission).assertIsDisplayed()
-
         compose.runOnIdle { viewModel.refreshHome() }
         awaitRequest { !viewModel.ui.value.isBusy }
-        compose.onNodeWithText(NoPermission).assertIsDisplayed()
-
-        // Once alarm access returns too, the notice disappears.
-        permissions = ManagerPermissions
-        compose.runOnIdle { viewModel.openDevicePairing() }
-        awaitAction("Alarm")
         compose.onNodeWithText(NoPermission).assertDoesNotExist()
     }
 
     @Test
-    fun aQuietAccessCheck401EndsTheSessionOnceAndNeverTouchesANewerLogin() {
+    fun aQuietAccessCheck401EndsTheSessionOnce() {
         val sessions = sessionStore()
         showHome(deviceToken = BudgetToken, sessions = sessions)
         enableAlarmNotifications()
@@ -812,34 +847,6 @@ class HestiaAlarmNavigationTest {
             assertTrue(requests.none { it.path == "/api/logout" || it.path == "/api/budget/receipts/device-token/revoke" })
             assertEquals(HestiaInstallationSessionRead.Missing, runBlocking { sessions.read() })
         }
-
-        // A late 401 from the quiet check of an earlier login never expires a newer login.
-        capabilitiesStatus = 200
-        sessionToken = "fixture-session-second"
-        compose.runOnIdle { viewModel.signIn(Actor, "synthetic-password") }
-        openAlarmScreen()
-        val held = CompletableDeferred<Unit>()
-        heldCapabilities = held
-        capabilitiesStatus = 401
-        val checks = capabilityChecks()
-        compose.mainClock.advanceTimeBy(31_000)
-        awaitRequest { capabilityChecks() > checks }
-
-        capabilitiesStatus = 200
-        heldCapabilities = null
-        compose.runOnIdle { viewModel.signOut() }
-        awaitRequest { viewModel.ui.value.page is HestiaConnectionPage.SignIn && !viewModel.ui.value.isBusy }
-        sessionToken = "fixture-session-third"
-        compose.runOnIdle { viewModel.signIn(Actor, "synthetic-password") }
-        openAlarmScreen()
-
-        held.complete(Unit)
-        repeat(5) { settle() }
-        compose.runOnIdle {
-            assertTrue(viewModel.ui.value.page is HestiaConnectionPage.Home)
-            assertTrue(viewModel.alarm.ui.value != null)
-        }
-        compose.onNodeWithText("The alarm is not armed").assertIsDisplayed()
     }
 
     @Test
@@ -1230,7 +1237,7 @@ class HestiaAlarmNavigationTest {
         val transport = HestiaTransport(::reply)
         val api = HestiaApi(
             transport,
-            HestiaEventSource { _, _ -> flow { awaitCancellation() } },
+            HestiaEventSource { _, _ -> flow { for (frame in homeFrames) emit(frame) } },
             HestiaAlarmEventSource { _, _ ->
                 flow {
                     alarmStreams++
@@ -1275,7 +1282,7 @@ class HestiaAlarmNavigationTest {
         return when (request.path) {
             "/api/whoami" -> if (request.bearerToken == null || request.bearerToken == RejectedSession) HestiaResponse(401)
             else HestiaResponse(200, """{"user":"$Actor","role":"$role"}""")
-            "/api/login" -> HestiaResponse(200, """{"ok":true,"user":"$Actor","token":"$sessionToken"}""")
+            "/api/login" -> HestiaResponse(200, """{"ok":true,"user":"$Actor","token":"$Session"}""")
             "/api/discovery" -> discoveryReply
             "/api/control" -> HestiaResponse(controlCode, """{"ok":true,"sent":"7e00"}""")
             "/api/auth/features" -> HestiaResponse(

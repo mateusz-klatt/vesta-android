@@ -2917,20 +2917,20 @@ class HestiaDevicePairingControllerTest {
     fun aQuietAlarmCheckReports401OnlyForTheBoundSession() = runTest {
         var featuresStatus = 200
         var capabilitiesStatus = 200
-        var user = Actor
+        var userField = "\"$Actor\""
         var holdCapabilities: CompletableDeferred<Unit>? = null
         val fixture = Fixture(
             backgroundScope,
             features = { if (featuresStatus == 200) Modern else HestiaResponse(featuresStatus) },
             capabilitiesReply = {
                 val status = capabilitiesStatus
-                val actor = user
+                val actor = userField
                 val held = holdCapabilities
                 holdCapabilities = null
                 held?.await()
                 HestiaResponse(
                     status,
-                    """{"user":"$actor","installation_permissions":["$HestiaAlarmViewPermission","$HestiaAlarmManagePermission"],
+                    """{"user":$actor,"installation_permissions":["$HestiaAlarmViewPermission","$HestiaAlarmManagePermission"],
                       "own_budget":{"permissions":["$ReceiptAdd"],"can_use_receipts":true,"can_view":false},"delegated_receipts":null}""",
                 )
             },
@@ -2956,12 +2956,14 @@ class HestiaDevicePairingControllerTest {
         assertEquals(HestiaAlarmVerification.Unauthorized, fixture.controller.verifyAlarm())
         assertEquals(open, fixture.current)
 
-        // A capability reply for a different user also reports unauthorized.
+        // A 200 capability reply with a different or null user is an unclear check, never an expired login.
         capabilitiesStatus = 200
-        user = "someone-else"
-        assertEquals(HestiaAlarmVerification.Unauthorized, fixture.controller.verifyAlarm())
-        assertEquals(open, fixture.current)
-        user = Actor
+        for (strangeUser in listOf("\"someone-else\"", "null")) {
+            userField = strangeUser
+            assertEquals(HestiaAlarmVerification.Checked, fixture.controller.verifyAlarm())
+            assertEquals(open, fixture.current)
+        }
+        userField = "\"$Actor\""
 
         // A 401 that finishes after a newer login bound never reports unauthorized.
         val late = CompletableDeferred<Unit>()

@@ -182,9 +182,6 @@ internal class HestiaConnectionViewModel(
     private var explainsLostAlarm = false
     @StringRes private var homeMessage: Int? = null
 
-    private fun effectiveHomeMessage(): Int? =
-        homeMessage ?: R.string.hestia_control_forbidden.takeIf { explainsLostAlarm }
-
     /** The alarm screen does not just disappear when hestia takes its access away: Home says why. */
     private fun explainLostAlarm() {
         val access = devicePairing?.state?.value ?: return
@@ -1043,8 +1040,9 @@ internal class HestiaConnectionViewModel(
         calendar.refreshAvailability()
         val candidate = session
         val revision = generation
+        explainsLostAlarm = false
         homeMessage = null
-        state.value = state.value.copy(isBusy = true, message = effectiveHomeMessage())
+        state.value = state.value.copy(isBusy = true, message = null)
         request = requests.launch {
             try {
                 reloadHome(page, candidate, revision, showError = true)
@@ -1178,8 +1176,9 @@ internal class HestiaConnectionViewModel(
         if (current.isBusy || current.switchControlDenied || !page.identity.allowsSwitchControl) return
         val candidate = session
         val revision = generation
+        explainsLostAlarm = false
         homeMessage = null
-        state.value = current.copy(isBusy = true, message = effectiveHomeMessage())
+        state.value = current.copy(isBusy = true, message = null)
         request = requests.launch {
             var firstStepAcknowledged = false
             try {
@@ -1273,7 +1272,10 @@ internal class HestiaConnectionViewModel(
                         clearHomeAccess(page.origin, failure)
                     } else {
                         homeMessage = null
-                        state.value = state.value.copy(page = page.copy(summary = null), message = effectiveHomeMessage())
+                        state.value = state.value.copy(
+                            page = page.copy(summary = null),
+                            message = R.string.hestia_control_forbidden.takeIf { explainsLostAlarm },
+                        )
                     }
                 }
                 else -> if (showError) {

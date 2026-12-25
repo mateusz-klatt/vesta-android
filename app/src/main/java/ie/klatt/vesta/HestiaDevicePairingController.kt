@@ -252,8 +252,7 @@ internal class HestiaDevicePairingController(
         } catch (cancelled: CancellationException) {
             currentCoroutineContext().ensureActive()
             null
-        } catch (failure: HestiaFailure) {
-            if (failure.kind == HestiaFailureKind.Unauthorized) unauthorized = true
+        } catch (_: HestiaFailure) {
             null
         } catch (failure: HestiaDeviceRequestFailure) {
             if (failure.status == 401 && failure.authenticated) unauthorized = true
