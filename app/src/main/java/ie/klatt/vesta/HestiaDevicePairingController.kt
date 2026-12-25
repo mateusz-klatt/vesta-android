@@ -1139,8 +1139,9 @@ internal class HestiaDevicePairingController(
         }
         val pendingAttempt = current.attempt as? HestiaPairingAttemptRead.Pending
         val unsettledReplacement = current.ownedCredential?.takeIf { it.unsettled }?.let { owned ->
-            pendingAttempt == null || (!pendingAttempt.inFlight &&
-                (pendingAttempt.attempt.verifiedSlot == null || pendingAttempt.attempt.matches(owned.tokenId)))
+            current.attempt == HestiaPairingAttemptRead.Missing ||
+                (pendingAttempt != null && !pendingAttempt.inFlight &&
+                    (pendingAttempt.attempt.verifiedSlot == null || pendingAttempt.attempt.matches(owned.tokenId)))
         } == true
         val status = when {
             paired -> HestiaDevicePairingStatus.Paired
