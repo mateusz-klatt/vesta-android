@@ -3728,30 +3728,163 @@ class HestiaAlarmPresenceTest {
             },
         )
         assertTrue(harness.coordinator.refreshFromWorker())
-        assertTrue(harness.coordinator.ui.value.reporting)
+        assertEquals(1, calls)
+        harness.coordinator.onPlace(AlarmPlace.Away, listOf("synthetic-home"))
 
-        val second = launch { harness.coordinator.refreshFromWorker() }
+        val second = launch { harness.coordinator.recoverGeofence(replace = false) }
         runCurrent()
+        assertEquals(2, calls)
         second.cancel()
         runCurrent()
         held.complete(Unit)
 
+        // If credential was restored, onForeground sends immediately without calling headlessCredential() again.
+        harness.coordinator.onForeground()
+        runCurrent()
+        assertEquals(2, calls)
+        assertEquals(1, harness.requests.size)
         assertTrue(harness.coordinator.ui.value.reporting)
-        harness.coordinator.onPlace(AlarmPlace.Away, listOfNotNull(harness.store.read().homeId))
-        advanceUntilIdle()
-        assertEquals(AlarmPlace.Away, harness.store.read().lastPlace)
-        assertEquals(1, harness.scheduler.delivered)
+    }
+
+    @Test
+    fun aCancelledVaultReadDoesNotRestoreAfterConcurrentStateChange() = runTest {
+        // Case 1: unpairing completes during the suspended read.
+        run {
+            val held = CompletableDeferred<Unit>()
+            var calls = 0
+            val harness = harness(
+                enrolledStore(),
+                headless = { if (++calls == 1) credential else { held.await(); credential } },
+            )
+            assertTrue(harness.coordinator.refreshFromWorker())
+            val second = launch { harness.coordinator.recoverGeofence(replace = false) }
+            runCurrent()
+            harness.coordinator.onUnpaired()
+            second.cancel()
+            runCurrent()
+            held.complete(Unit)
+            assertEquals(AlarmRepair.Pair, harness.coordinator.ui.value.repair)
+            harness.coordinator.onPlace(AlarmPlace.Away, listOf("synthetic-home"))
+            harness.coordinator.onForeground()
+            runCurrent()
+            assertEquals(0, harness.requests.size)
+        }
+
+        // Case 2: onReportingWithdrawn arrives for the held credential during the suspended read.
+        run {
+            val held = CompletableDeferred<Unit>()
+            var calls = 0
+            val harness = harness(
+                enrolledStore(),
+                headless = { if (++calls == 1) credential else { held.await(); credential } },
+            )
+            assertTrue(harness.coordinator.refreshFromWorker())
+            val second = launch { harness.coordinator.recoverGeofence(replace = false) }
+            runCurrent()
+            harness.coordinator.onReportingWithdrawn(credential)
+            second.cancel()
+            runCurrent()
+            held.complete(Unit)
+            assertEquals(AlarmRepair.PairAgain, harness.coordinator.ui.value.repair)
+            assertFalse(harness.coordinator.ui.value.reporting)
+            harness.coordinator.onPlace(AlarmPlace.Away, listOf("synthetic-home"))
+            harness.coordinator.onForeground()
+            runCurrent()
+            assertEquals(0, harness.requests.size)
+        }
+
+        // Case 3: account switches and session ends during the suspended read.
+        run {
+            val otherAccount = alarmAccountKey(origin, "synthetic-other")
+            val held = CompletableDeferred<Unit>()
+            var calls = 0
+            val harness = harness(
+                enrolledStore(),
+                headless = { if (++calls == 1) credential else { held.await(); credential } },
+            )
+            assertTrue(harness.coordinator.refreshFromWorker())
+            val second = launch { harness.coordinator.recoverGeofence(replace = false) }
+            runCurrent()
+            harness.coordinator.onAccess(true, null, paired = false, account = otherAccount)
+            harness.coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+            harness.coordinator.setHomeHere()
+            runCurrent()
+            harness.coordinator.onSessionEnded()
+            second.cancel()
+            runCurrent()
+            held.complete(Unit)
+            assertEquals(AlarmRepair.Pair, harness.coordinator.ui.value.repair)
+            harness.coordinator.onPlace(AlarmPlace.Away, listOfNotNull(harness.store.read().homeId))
+            harness.coordinator.onForeground()
+            runCurrent()
+            assertEquals(0, harness.requests.size)
+        }
+
+        // Case 4: a newer read finishes with a missing token before the older read is cancelled.
+        run {
+            val firstHeld = CompletableDeferred<Unit>()
+            var calls = 0
+            val harness = harness(
+                enrolledStore(),
+                headless = {
+                    when (++calls) {
+                        1 -> credential
+                        2 -> {
+                            firstHeld.await()
+                            credential
+                        }
+                        else -> null
+                    }
+                },
+            )
+            assertTrue(harness.coordinator.refreshFromWorker())
+            val first = launch { harness.coordinator.recoverGeofence(replace = false) }
+            runCurrent()
+            assertTrue(harness.coordinator.recoverGeofence(replace = false))
+            first.cancel()
+            runCurrent()
+            firstHeld.complete(Unit)
+            assertEquals(3, calls)
+            harness.coordinator.onPlace(AlarmPlace.Away, listOf("synthetic-home"))
+            harness.coordinator.onForeground()
+            runCurrent()
+            assertEquals(4, calls)
+            assertEquals(0, harness.requests.size)
+        }
     }
 
     @Test
     fun aSignOutWhoseRecordCannotBeWrittenStillClearsTheUnrecognizedTokenDigest() = runTest {
-        val gate = MemoryAlarmClearGate().apply { unrecognizedToken = alarmAccountKey(origin, credential.token) }
+        val digest = alarmAccountKey(origin, credential.token)
+        val gate = MemoryAlarmClearGate().apply { unrecognizedToken = digest }
         val store = RefusingStore(enrolledStore())
         val harness = harness(store, gate = gate)
         store.refuse = true
 
         harness.coordinator.clearEnrollment(AlarmClearIntent.Clear)
         assertNull(gate.unrecognizedToken)
+
+        // When neither clearGate.record nor store.update persists the clear, keep unrecognizedToken intact.
+        val failingGate = object : AlarmClearGate {
+            var pendingFlag = false
+            override val pending: Boolean get() = pendingFlag
+            override val lostFence: String? = null
+            override var unrecognizedToken: String? = digest
+            override fun recordLostFence(id: String?): Boolean = false
+            override fun record(pending: Boolean): Boolean {
+                if (!pending) pendingFlag = false
+                return false
+            }
+        }
+        val failingStore = RefusingStore(enrolledStore()).apply { refuse = true }
+        val failingHarness = harness(failingStore, gate = failingGate)
+        failingHarness.coordinator.clearEnrollment(AlarmClearIntent.Clear)
+        assertEquals(digest, failingGate.unrecognizedToken)
+
+        // Once the record write succeeds via finishClear(), unrecognizedToken is cleared.
+        failingStore.refuse = false
+        failingHarness.coordinator.clearEnrollment(AlarmClearIntent.Clear)
+        assertNull(failingGate.unrecognizedToken)
     }
 
     @Test
@@ -3766,7 +3899,13 @@ class HestiaAlarmPresenceTest {
         assertTrue(harness.coordinator.ui.value.reporting)
         assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
 
+        // When the stored refusal matches the held credential (e.g. written by another process), reporting is false.
+        backing.update { it.copy(refusedToken = alarmAccountKey(origin, credential.token)) }
+        harness.coordinator.onRationaleContinue()
+        assertFalse(harness.coordinator.ui.value.reporting)
+
         // With no token in memory and a stored refusal, reporting is false.
+        backing.update { it.copy(refusedToken = old) }
         harness.coordinator.onAccess(true, null, paired = false, account = account)
         assertFalse(harness.coordinator.ui.value.reporting)
     }

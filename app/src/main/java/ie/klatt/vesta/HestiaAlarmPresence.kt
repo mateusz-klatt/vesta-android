@@ -336,6 +336,7 @@ internal class AlarmPresenceCoordinator(
     private var deviceExpired = false
     private var reportGeneration = 0L
     private var homeGeneration = 0L
+    private var credentialReadGeneration = 0L
     private var reportJob: Deferred<Boolean>? = null
     private var homeJob: Job? = null
     private var withdrawJob: Job? = null
@@ -584,6 +585,7 @@ internal class AlarmPresenceCoordinator(
             }
         }
         val couldSend = accessKnown && canSend()
+        credentialReadGeneration++
         // A token that can't be read now may still be there: like in a process without the app, monitoring goes on, and
         // each wake tries to read it again.
         accessKnown = !credentialUnreadable
@@ -653,6 +655,7 @@ internal class AlarmPresenceCoordinator(
      * the session, so the geofence, home and reports carry on, through the stored token as after a cold start.
      */
     fun onSessionEnded() {
+        credentialReadGeneration++
         tokenAbsent = unpaired
         accessKnown = false
         heldAccess.lastOrNull()?.sessionEnded = true
@@ -1088,14 +1091,20 @@ internal class AlarmPresenceCoordinator(
             is RecordState.ClearOwed -> return true
         }
         if (!enrollment.reporting || enrollment.home == null || enrollment.unpairing) return true
+        val readGeneration = ++credentialReadGeneration
         val previous = credential
         credential = null
         val stored = try {
             headlessCredential()
         } catch (cancelled: CancellationException) {
-            // A cancelled read proves nothing about the held token; restore it unless access or opt-out changed.
-            if (!accessKnown && credential == null && previous != null && localClear == null &&
-                currentEnrollment().reporting
+            // A cancelled read proves nothing about the held token; restore it only if nothing changed meanwhile.
+            val current = (readRecord() as? RecordState.Readable)?.enrollment
+            if (credentialReadGeneration == readGeneration && !accessKnown && credential == null &&
+                previous != null && localClear == null && current != null && current.reporting &&
+                current.home != null && !current.unpairing && current.account != null &&
+                previous.account == current.account && previous != expiredCredential &&
+                previous != refusedCredential && !deviceExpired && !tokenAbsent &&
+                !credentialUnreadable && allowed && paired
             ) {
                 credential = previous
             }
@@ -1146,6 +1155,7 @@ internal class AlarmPresenceCoordinator(
      */
     fun clearEnrollment(intent: AlarmClearIntent = AlarmClearIntent.Clear): Boolean {
         // A running withdrawal is left to finish: its exchange must settle so a late token is revoked.
+        credentialReadGeneration++
         stopReports()
         homeJob?.cancel()
         forgetHeld()
@@ -1156,9 +1166,10 @@ internal class AlarmPresenceCoordinator(
             // What an earlier opt-out or sign-out still owes stays owed.
             val earlier = (readRecord() as? RecordState.ClearOwed)?.intent
             val owed = maxOf(intent, earlier ?: intent)
-            if (owed == AlarmClearIntent.Clear) clearGate.unrecognizedToken = null
             localClear = owed
-            clearGate.record(owed)
+            clearGate.record(owed).also { recorded ->
+                if (recorded && owed == AlarmClearIntent.Clear) clearGate.unrecognizedToken = null
+            }
         }
         val cleared = finishClear() || localClear == null
         phase(AlarmPermissionPhase.Idle, homeFailed = false)
@@ -1193,6 +1204,7 @@ internal class AlarmPresenceCoordinator(
         } else {
             AlarmEnrollment()
         }
+        credentialReadGeneration++
         stopReports()
         homeJob?.cancel()
         forgetHeld()
@@ -1224,6 +1236,7 @@ internal class AlarmPresenceCoordinator(
      */
     fun onUnpairing(): Boolean {
         settle()
+        credentialReadGeneration++
         stopReports()
         // Until it settles, nothing is watched, recorded or sent. A crash leaves this set: the next process finishes
         // the unpair once it finds the token gone, or waits for another tap on Unpair.
@@ -1273,7 +1286,10 @@ internal class AlarmPresenceCoordinator(
             }
             if (!dropped) return@launch
             updateEnrollment { it.copy(withdrawPending = false) }
-            if (!mayReport()) credential = null
+            if (!mayReport()) {
+                credentialReadGeneration++
+                credential = null
+            }
             publish()
         }
     }
@@ -1387,6 +1403,7 @@ internal class AlarmPresenceCoordinator(
                     return true
                 }
                 AlarmReportResult.DeviceExpired -> {
+                    credentialReadGeneration++
                     expiredCredential = current
                     deviceExpired = true
                     credential = null
@@ -1420,6 +1437,7 @@ internal class AlarmPresenceCoordinator(
 
     /** Without a usable token Settings asks to pair again, as for one issued without presence.report. */
     private fun refuse(bearer: AlarmReporterCredential, keep: Job? = null) {
+        credentialReadGeneration++
         refusedCredential = bearer
         credential = null
         stopReports(keep)
