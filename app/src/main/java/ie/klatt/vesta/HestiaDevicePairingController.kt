@@ -811,7 +811,7 @@ internal class HestiaDevicePairingController(
     fun unpair() {
         val current = binding ?: return
         val credential = current.ownedCredential ?: return
-        if (current.authorization == null || mutableState.value.isChecking) return
+        if (current.authorization?.offersExchange != true || mutableState.value.isChecking) return
         mutate(current) {
             val attempt = readAttempt(current)
             current.attempt = attempt
@@ -1097,7 +1097,7 @@ internal class HestiaDevicePairingController(
         val alarm = current.alarmAuthorization ?: authorization
         // An expired token no longer holds a usable slot: the user pairs again, which replaces it.
         val paired = current.ownedCredential?.expired == false
-        if (!paired && !authorization.canPairDevice) {
+        if (!authorization.offersExchange || (!paired && !authorization.canPairDevice)) {
             // Nothing to pair, but the alarm uses the session, and Settings shows the presence toggle by its grant.
             mutableState.value = HestiaDevicePairingState(
                 requiresUpdate = !authorization.offersExchange,

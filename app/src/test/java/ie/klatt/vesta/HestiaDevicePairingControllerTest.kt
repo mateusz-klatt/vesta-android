@@ -2,25 +2,31 @@ package ie.klatt.vesta
 
 import java.security.KeyStoreException
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.async
-import kotlinx.coroutines.withTimeout
+import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.plus
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
@@ -85,35 +91,78 @@ class HestiaDevicePairingControllerTest {
 
     @Test
     fun aRefreshReplacesTheRunningCheckAndTheOneQueuedBehindIt() = runTest {
-        var checks = 0
-        val gates = mutableMapOf<Int, CompletableDeferred<HestiaResponse>>()
-        // As Main.immediate: cancelling a check runs its completion before cancel returns.
-        val fixture = Fixture(backgroundScope + UnconfinedTestDispatcher(testScheduler), features = {
-            checks++
-            gates[checks]?.await() ?: Modern
-        })
-        fixture.bindReady()
-        assertEquals(1, checks)
-        for (check in 2..4) gates[check] = CompletableDeferred()
-        fixture.controller.refresh()
-        fixture.controller.onAlarmRefused()
-        fixture.controller.recheckAlarm()
-        assertEquals(2, checks)
+        val executor = Executors.newSingleThreadExecutor()
+        val mainThread = CompletableDeferred<Thread>()
+        executor.execute { mainThread.complete(Thread.currentThread()) }
+        val ownerThread = realTimeout { mainThread.await() }
+        // As Main.immediate: stays on one thread across Dispatchers.IO, yet runs cancel completion before cancel returns.
+        val mainImmediate = object : CoroutineDispatcher() {
+            override fun isDispatchNeeded(context: CoroutineContext): Boolean = Thread.currentThread() != ownerThread
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                executor.execute(block)
+            }
+        }
+        suspend fun <T> onMain(block: () -> T): T = realTimeout { withContext(mainImmediate) { block() } }
+        val scope = CoroutineScope(SupervisorJob() + mainImmediate)
+        try {
+            var checks = 0
+            val entered = (1..4).associateWith { CompletableDeferred<Unit>() }
+            val gates = (2..4).associateWith { CompletableDeferred<HestiaResponse>() }
+            val cancelled2 = CompletableDeferred<Unit>()
+            val fixture = Fixture(scope, features = {
+                val number = ++checks
+                entered[number]?.complete(Unit)
+                try {
+                    gates[number]?.await() ?: Modern
+                } catch (cancelled: CancellationException) {
+                    if (number == 2) cancelled2.complete(Unit)
+                    throw cancelled
+                }
+            })
 
-        fixture.controller.refresh()
-        runCurrent()
-        assertEquals(3, checks)
-        // Answers of the replaced check, and of one that must not have started, would say that an update is needed.
-        gates.getValue(2).complete(HestiaResponse(404))
-        gates.getValue(4).complete(HestiaResponse(404))
-        runCurrent()
-        assertTrue(fixture.current.isChecking)
-        gates.getValue(3).complete(Modern)
-        fixture.await { !it.isChecking }
-        runCurrent()
-        assertFalse(fixture.current.requiresUpdate)
-        assertEquals(HestiaDevicePairingStatus.NotPaired, fixture.current.ui?.status)
-        assertEquals(3, checks)
+            onMain { fixture.controller.bind(Session) }
+            realTimeout { entered.getValue(1).await() }
+            realTimeout { fixture.await { it.ui != null } }
+
+            onMain {
+                assertEquals(1, checks)
+                fixture.controller.refresh()
+            }
+            realTimeout { entered.getValue(2).await() }
+
+            val verified3 = CompletableDeferred<Unit>()
+            onMain {
+                fixture.controller.onAlarmRefused()
+                fixture.controller.recheckAlarm()
+                assertFalse(cancelled2.isCompleted)
+                assertEquals(2, checks)
+
+                fixture.controller.refresh(onVerified = { verified3.complete(Unit) })
+                assertTrue(cancelled2.isCompleted)
+                assertEquals(3, checks)
+            }
+            realTimeout { entered.getValue(3).await() }
+
+            // Answers of the replaced check, and of one that must not have started, would say that an update is needed.
+            gates.getValue(2).complete(HestiaResponse(404))
+            gates.getValue(4).complete(HestiaResponse(404))
+            onMain {
+                assertTrue(fixture.current.isChecking)
+                assertEquals(3, checks)
+            }
+
+            gates.getValue(3).complete(Modern)
+            realTimeout { verified3.await() }
+            onMain {
+                assertFalse(fixture.current.isChecking)
+                assertFalse(fixture.current.requiresUpdate)
+                assertEquals(HestiaDevicePairingStatus.NotPaired, fixture.current.ui?.status)
+                assertEquals(3, checks)
+            }
+        } finally {
+            scope.cancel()
+            executor.shutdownNow()
+        }
     }
 
     @Test
@@ -2705,13 +2754,66 @@ class HestiaDevicePairingControllerTest {
         fixture.await { !it.isChecking }
         assertFalse(fixture.current.canSubmitReceipt)
         assertFalse(fixture.current.canPair)
-        assertEquals(HestiaDevicePairingStatus.Paired, fixture.current.ui?.status)
+        assertTrue(fixture.current.requiresUpdate)
+        assertNull(fixture.current.ui)
         assertEquals(OneDevice, fixture.saved().token)
         assertTrue(fixture.pendingFiles().none())
 
         features = Modern
         fixture.controller.refresh()
         fixture.await { !it.isChecking }
+        assertTrue(fixture.current.canSubmitReceipt)
+        assertFalse(fixture.current.requiresUpdate)
+        assertEquals(HestiaDevicePairingStatus.Paired, fixture.current.ui?.status)
+        assertTrue(fixture.posts.isEmpty())
+    }
+
+    @Test
+    fun aPairedPhoneWithoutDeviceExchangeExplainsUpdateBlocksUnpairAndKeepsToken() = runTest {
+        val hestiaOrigin = requireNotNull(HestiaOrigin.parse("https://hestia.example"))
+        val session = HestiaSession(hestiaOrigin, Actor, "installer-synthetic")
+        var features = Modern
+        var unpairingCalled = 0
+        val fixture = Fixture(
+            backgroundScope,
+            features = { features },
+            capabilitiesReply = {
+                HestiaResponse(200, """{"user":"$Actor","installation_permissions":["$HestiaAlarmViewPermission","$HestiaAlarmManagePermission"],
+                  "own_budget":{"permissions":["$ReceiptAdd"],"can_use_receipts":true,"can_view":false},"delegated_receipts":null}""")
+            },
+            revoke = { HestiaResponse(404) },
+        )
+        fixture.controller.onUnpairing = { unpairingCalled++; true }
+        assertTrue(fixture.store.save(credential(session)))
+        fixture.controller.bind(session)
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired }
+        assertTrue(fixture.current.canSubmitReceipt)
+        assertTrue(fixture.current.canViewAlarm)
+
+        features = HestiaResponse(200, """{"auth_contract":2,"features":["capabilities"]}""")
+        fixture.controller.refresh()
+        fixture.await { !it.isChecking }
+        assertTrue(fixture.current.requiresUpdate)
+        assertNull(fixture.current.ui)
+        assertFalse(fixture.current.canPair)
+        assertFalse(fixture.current.canSubmitReceipt)
+        assertTrue(fixture.current.canViewAlarm)
+
+        fixture.controller.unpair()
+        runCurrent()
+        assertEquals(0, unpairingCalled)
+        assertTrue(fixture.posts.isEmpty())
+        assertTrue(fixture.current.requiresUpdate)
+        assertNull(fixture.current.ui)
+        assertNull(fixture.current.problem)
+        assertEquals(OneDevice, fixture.saved(hestiaOrigin).token)
+        assertTrue(fixture.pendingFiles().none())
+
+        features = Modern
+        fixture.controller.refresh()
+        fixture.await { !it.isChecking }
+        assertFalse(fixture.current.requiresUpdate)
+        assertEquals(HestiaDevicePairingStatus.Paired, fixture.current.ui?.status)
         assertTrue(fixture.current.canSubmitReceipt)
         assertTrue(fixture.posts.isEmpty())
     }

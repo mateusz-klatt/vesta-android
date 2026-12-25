@@ -210,6 +210,34 @@ class HestiaDevicePairingNavigationTest {
     }
 
     @Test
+    fun pairedPhoneWhenDeviceExchangeDisappearsShowsUpdateInsteadOfUnpair() {
+        showHome(withSubmission = true)
+        compose.onNodeWithContentDescription("Settings").performClick()
+        awaitText("Not paired")
+        compose.onNodeWithText("Pair device").performScrollTo().performClick()
+        pairOnScreen()
+        awaitText("Paired")
+        compose.onNodeWithText("Unpair phone").performScrollTo().assertIsDisplayed()
+
+        compose.runOnIdle { legacyServer = true }
+        compose.onNodeWithText("Done").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Settings").performClick()
+        awaitText("Not paired")
+        compose.onNodeWithText("Paired").assertDoesNotExist()
+        compose.onNodeWithText("Unpair phone").assertDoesNotExist()
+        compose.onNodeWithText("Pair device").performScrollTo().performClick()
+
+        awaitText("Update Hestia to pair this device.")
+        compose.onNode(hasText("Pair device") and hasClickAction()).assertDoesNotExist()
+        compose.onNodeWithText("Unpair phone").assertDoesNotExist()
+        compose.runOnIdle {
+            assertFalse(requests.any { it.path == Revoke })
+            val stored = runBlocking { storage.read(origin, Actor) } as HestiaDeviceCredentialRead.Found
+            assertEquals(DeviceBearer, stored.credential.token)
+        }
+    }
+
+    @Test
     fun rejectedDeviceCredentialOffersPairAgainFromAddReceipt() {
         val viewModel = showHome(withSubmission = true)
         awaitAction("Pair device")
