@@ -3620,6 +3620,62 @@ class HestiaAlarmPresenceTest {
         assertEquals(AlarmEnrollment(enrollUnsettled = true), vault.read())
     }
 
+    @Test
+    fun aFailedHomeSaveShowsHomeFailedAndRegistersNothing() = runTest {
+        val store = RefusingStore(MemoryAlarmEnrollmentStore())
+        val harness = harness(store)
+        var enrolled = 0
+        harness.coordinator.enrollPresence = { enrolled++; AlarmEnrollOutcome.Installed }
+        harness.coordinator.onAccess(true, null, paired = true, account = account)
+        harness.coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+        store.refuse = true
+
+        harness.coordinator.setHomeHere()
+        advanceUntilIdle()
+        assertTrue(harness.coordinator.ui.value.homeFailed)
+        assertFalse(harness.coordinator.ui.value.homeSaved)
+        assertFalse(harness.coordinator.ui.value.savingHome)
+        assertNull(store.read().home)
+        assertNull(harness.geofence.installed)
+        assertEquals(0, harness.geofence.replacements)
+        assertEquals(0, harness.scheduler.ensured)
+        assertEquals(0, enrolled)
+
+        // When a previous home is already stored, a failed save at a new place still reports failure
+        // without registering the unsaved location, and survives an unrelated access refresh.
+        val otherHome = checkNotNull(AlarmHome.of(12.0, 22.0))
+        val located = CompletableDeferred<AlarmHome?>()
+        val withOldHome = RefusingStore(enrolledStore())
+        val moved = harness(withOldHome, locator = AlarmLocator { located.await() })
+        moved.coordinator.onAccess(true, credential, paired = true, account = account)
+        assertEquals(1, moved.geofence.replacements)
+        assertEquals(home, moved.geofence.installed)
+
+        moved.coordinator.setHomeHere()
+        withOldHome.readable = false
+        located.complete(otherHome)
+        advanceUntilIdle()
+        assertTrue(moved.coordinator.ui.value.homeFailed)
+        assertEquals(1, moved.geofence.replacements)
+        assertEquals(home, withOldHome.read().home)
+
+        withOldHome.readable = true
+        withOldHome.refuse = true
+        val second = CompletableDeferred<AlarmHome?>()
+        val refusing = harness(withOldHome, locator = AlarmLocator { second.await() })
+        refusing.coordinator.onAccess(true, credential, paired = true, account = account)
+        assertEquals(1, refusing.geofence.replacements)
+        refusing.coordinator.setHomeHere()
+        second.complete(otherHome)
+        advanceUntilIdle()
+        assertTrue(refusing.coordinator.ui.value.homeFailed)
+        assertTrue(refusing.coordinator.ui.value.homeSaved)
+        assertEquals(1, refusing.geofence.replacements)
+        assertEquals(home, withOldHome.read().home)
+        refusing.coordinator.onAccess(true, credential, paired = true, account = account)
+        assertTrue(refusing.coordinator.ui.value.homeFailed)
+    }
+
     /** The files of a real clear gate, which one process after another opens. */
     private inner class GateFiles {
         private val directory = folder.newFolder()
@@ -3638,9 +3694,10 @@ class HestiaAlarmPresenceTest {
         bootCount: () -> Int? = { null },
         markExpired: suspend (AlarmReporterCredential) -> Unit = {},
         gate: AlarmClearGate = MemoryAlarmClearGate(),
+        locator: AlarmLocator = AlarmLocator { home },
     ): Harness {
         val scope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(testScheduler))
-        return Harness(scope, store, headless, granted, reporter, bootCount, markExpired, gate)
+        return Harness(scope, store, headless, granted, reporter, bootCount, markExpired, gate, locator)
     }
 
     /** A store whose next write can be refused, like a Keystore or disk failure in [AlarmHomeVault]. */
@@ -3695,6 +3752,7 @@ class HestiaAlarmPresenceTest {
         bootCount: () -> Int? = { null },
         markExpired: suspend (AlarmReporterCredential) -> Unit = {},
         gate: AlarmClearGate = MemoryAlarmClearGate(),
+        locator: AlarmLocator = AlarmLocator { home },
     ) {
         val requests = mutableListOf<HestiaRequest>()
         val statuses = ArrayDeque<Int>()
@@ -3705,7 +3763,7 @@ class HestiaAlarmPresenceTest {
             store = store,
             geofence = geofence,
             scheduler = scheduler,
-            locator = AlarmLocator { home },
+            locator = locator,
             reporter = reporter ?: HestiaAlarmPresenceApi(HestiaTransport { request ->
                 requests += request
                 val status = statuses.pollFirst() ?: 200
