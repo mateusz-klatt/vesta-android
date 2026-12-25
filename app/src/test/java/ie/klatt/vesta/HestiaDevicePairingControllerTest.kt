@@ -703,6 +703,8 @@ class HestiaDevicePairingControllerTest {
         fixture.controller.bind(freshLogin)
         fixture.await { !it.isChecking && it.problem == HestiaDevicePairingProblem.Storage }
         assertFalse(fixture.controller.hasPairedDevice())
+        assertEquals(0, fixture.scheduledRevocations)
+        assertTrue(record.exists())
 
         fixture.controller.beginSignOut()
         fixture.controller.bind(null)
@@ -734,7 +736,8 @@ class HestiaDevicePairingControllerTest {
         user = "fixture-other-user"
         val otherAccount = HestiaSession(Origin, user, "installer-synthetic-other")
         fixture.controller.bind(otherAccount)
-        fixture.await { !it.isChecking && fixture.scheduledRevocations == 1 }
+        fixture.await { !it.isChecking }
+        assertEquals(1, fixture.scheduledRevocations)
         assertFalse(fixture.controller.hasPairedDevice())
         assertEquals(listOf(OneDevice), fixture.store.readRevocations().credentials.map { it.token })
         assertFalse(record.exists())

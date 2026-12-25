@@ -980,15 +980,40 @@ class HestiaAlarmNavigationTest {
 
     @Test
     fun a401PlusAFailedCapabilityCheckHidesTheAlarmButton() {
-        alarmModeCode = 401
-        capabilitiesStatus = 200
-        openAlarm()
+        showHome()
+        compose.onNodeWithText("Rooms").assertIsDisplayed()
+        awaitAction("Alarm")
+        compose.onNodeWithContentDescription("Alarm").assertIsDisplayed()
+
+        // An unresolved 403/refusal followed by a 401 capability check clears alarm access.
+        capabilitiesStatus = 401
+        var checks = capabilityChecks()
+        compose.runOnIdle {
+            val pairing = checkNotNull(viewModel.devicePairing)
+            pairing.onAlarmRefused()
+            pairing.recheckAlarm()
+        }
+        awaitRequest { capabilityChecks() > checks && checkNotNull(viewModel.devicePairing).state.value.isChecking == false }
+        compose.runOnIdle {
+            val state = checkNotNull(viewModel.devicePairing).state.value
+            assertEquals(HestiaDevicePairingDenial.SignInRequired, state.denial)
+            assertFalse(state.canViewAlarm)
+            assertFalse(state.alarmKnown)
+        }
+
+        // A subsequent failed capability check (503) keeps the Alarm button hidden while still on Home.
         capabilitiesStatus = 503
-        compose.onNodeWithText("Armed").performClick()
-        compose.onNode(hasText("Arm") and hasAnyAncestor(isDialog())).performClick()
-        awaitRequest { viewModel.alarm.ui.value == null }
-        compose.onNodeWithText("Your session ended. Sign in again.").assertIsDisplayed()
+        checks = capabilityChecks()
+        compose.runOnIdle { checkNotNull(viewModel.devicePairing).refresh() }
+        awaitRequest { capabilityChecks() > checks && checkNotNull(viewModel.devicePairing).state.value.isChecking == false }
+        compose.onNodeWithText("Rooms").assertIsDisplayed()
         compose.onNodeWithContentDescription("Alarm").assertDoesNotExist()
+        compose.runOnIdle {
+            val state = checkNotNull(viewModel.devicePairing).state.value
+            assertFalse(state.canViewAlarm)
+            assertFalse(state.alarmKnown)
+            assertTrue(state.alarmRecheckRequired)
+        }
     }
 
     @Test
