@@ -1,9 +1,13 @@
 package ie.klatt.vesta
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -12,6 +16,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.Density
 import ie.klatt.vesta.ReceiptReviewFixtures.ConflictingFx
 import ie.klatt.vesta.ReceiptReviewFixtures.EntryA
 import ie.klatt.vesta.ReceiptReviewFixtures.EntryB
@@ -426,6 +433,35 @@ class HestiaReceiptCandidateLabelsTest {
         compose.onAllNodesWithText(bidiIsolateBankText(longTitle)).assertCountEquals(2)
         compose.onNode(hasText("Done") and hasAnyAncestor(isDialog())).performClick()
         compose.onAllNodes(hasText("Done") and hasAnyAncestor(isDialog())).assertCountEquals(0)
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h480dp-mdpi")
+    fun reviewDetailDialogScrollsLongTitleAtLargeFontOnSmallScreen() {
+        val tail = "END_MARKER_99"
+        val longTitle = "Fixture remittance line " + (1..120).joinToString(" ") { "word$it" } + " $tail"
+        val item = candidate(EntryA).withFields(
+            "counterparty" to JsonPrimitive("Fixture Shop"),
+            "title" to JsonPrimitive(longTitle),
+        )
+        compose.setContent {
+            val base = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(base.density, fontScale = 2f)) {
+                MaterialTheme { HestiaReceiptInboxScreen(ui(listOf(item)), {}, {}, {}, {}, {}, NoReview) }
+            }
+        }
+        compose.onNodeWithContentDescription("Transaction").performClick()
+        val scroller = compose.onNode(hasScrollAction() and hasAnyAncestor(isDialog()))
+        scroller.assertExists()
+        val titleNode = compose.onNode(hasText(bidiIsolateBankText(longTitle)) and hasAnyAncestor(isDialog()))
+        titleNode.assertExists()
+        val before = scroller.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange]
+        assertTrue("Expected dialog content to scroll at fontScale 2.0 (max=${before.maxValue()}, val=${before.value()})", before.maxValue() > 0f)
+        // Scroll to the bottom of the dialog text at 2.0 font scale on a 320x480 screen.
+        repeat(10) { scroller.performTouchInput { swipeUp() } }
+        val after = scroller.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange]
+        assertEquals(after.maxValue(), after.value(), 1f)
+        compose.onNode(hasText("Done") and hasAnyAncestor(isDialog())).assertIsDisplayed()
     }
 
     @Test

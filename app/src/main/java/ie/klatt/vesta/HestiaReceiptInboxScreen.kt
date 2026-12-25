@@ -17,8 +17,10 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -498,18 +500,20 @@ private fun ReceiptCandidateDetailDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.hestia_receipt_inbox_transaction)) },
         text = {
-            SelectionContainer {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(label, style = MaterialTheme.typography.bodyMedium)
-                    candidate.fx?.let { fx ->
-                        ReceiptInboxFx(fx.breakdown)
-                        if (fx.conflicting) ReceiptFxConflict()
-                    }
-                    bankTexts.lines.forEach { line ->
-                        Text(
-                            bidiIsolateBankText(line),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                SelectionContainer {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(label, style = MaterialTheme.typography.bodyMedium)
+                        candidate.fx?.let { fx ->
+                            ReceiptInboxFx(fx.breakdown)
+                            if (fx.conflicting) ReceiptFxConflict()
+                        }
+                        bankTexts.lines.forEach { line ->
+                            Text(
+                                bidiIsolateBankText(line),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
                     }
                 }
             }
