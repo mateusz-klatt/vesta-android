@@ -15,7 +15,7 @@ internal class HestiaReceiptInboxStore(
     private val api: HestiaReceiptInboxApi,
     private val currentAccess: () -> HestiaPairedDeviceAccess?,
     private val onDenied: () -> Unit,
-    /** The pairing's evidence-detail cooldowns for the 0.82.0 read and its 0.74.0 fallback, which outlive this screen; none gates nothing. */
+    /** The pairing's evidence-detail cooldowns for the 0.114.0 read and its older fallbacks, which outlive this screen; none gates nothing. */
     private val evidenceCooldown: () -> HestiaReceiptEvidenceDetailCooldown? = { null },
     /** Reads receipt groups. Null offers none. */
     groupsApi: HestiaReceiptGroupsApi? = null,
