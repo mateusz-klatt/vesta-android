@@ -131,9 +131,11 @@ class HestiaReceiptReadTransportTest {
             transport { reply(it.newBuilder().url("https://elsewhere.example.test/").build()) },
             transport { reply(it, contentType = "text/plain") },
             transport { reply(it, body = " ".repeat(HestiaDeviceRevocationDenialMaxBytes) + denial) },
-            transport { reply(it, status = 401) },
+            transport { reply(it, status = 403) },
         )
         clients.forEach { assertEquals("", it.execute(request).body) }
+        val expired = """{"ok":false,"error":"device_token_expired"}"""
+        assertEquals(expired, transport { reply(it, status = 401, body = expired) }.execute(request).body)
     }
 
     @Test
