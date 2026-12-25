@@ -37,6 +37,8 @@ internal data class HestiaDevicePairingUi(
     val accessGeneration: Long = 0,
     val budgetOnly: Boolean = false,
     val includesBudget: Boolean = false,
+    val attemptEnded: Long = 0,
+    val pairSucceeded: Long = 0,
 )
 
 /** The text shown for a pairing state: a local problem first, then Hestia's answer, then the device limit. */

@@ -96,6 +96,8 @@ internal class HestiaDevicePairingController(
 ) : HestiaAlarmChecks {
     /** The server revoked this device's token; the device-only home goes, the opt-in intent stays. */
     var onUnpaired: () -> Unit = {}
+    /** Stops alarm push once hestia has revoked this device's token, even if local credential removal failed. */
+    var onUnpairStopPush: () -> Unit = {}
     /** Runs before an unpair revokes the token. @return false to keep the token, when the away alarm could not store its part. */
     var onUnpairing: () -> Boolean = { true }
     /** The unpair's revoke failed or found the token expired, so the token stays installed. */
@@ -636,9 +638,17 @@ internal class HestiaDevicePairingController(
         } else if (!snapshot.canPair) {
             return false
         }
-        return mutate(current) {
+        return mutate(current, tracksPair = true) {
             // Acquire the lease without a cancellation gap that could leak the open lock.
             when (val start = withContext(NonCancellable) {
+                if (prior?.unsettled == true) {
+                    val pending = readAttempt(current) as? HestiaPairingAttemptRead.Pending
+                    if (pending != null && !pending.inFlight &&
+                        (pending.attempt.verifiedSlot == null || pending.attempt.matches(prior.tokenId))
+                    ) {
+                        attemptStore.clearIfIdle(current.session.origin, current.session.user, pending.attempt)
+                    }
+                }
                 attemptStore.start(current.session.origin, current.session.user)
             }) {
                 is HestiaPairingAttemptStart.Started -> {
@@ -684,7 +694,8 @@ internal class HestiaDevicePairingController(
         } else {
             // Only an opted-in person's device joins the quorum: a silent enrolled device makes its person
             // unknown and blocks auto-arm. The intent survives unpair, so this pair includes it.
-            val optIn = presenceReady() && authorization.canReportPresence && !(renews && presenceRemoved())
+            val keepRemoved = (renews || current.keepRemovedOnFreshPair) && presenceRemoved()
+            val optIn = presenceReady() && authorization.canReportPresence && !keepRemoved
             exchange(current, authorization, optIn, lease, cleanupQueued)
         }
     }
@@ -754,6 +765,7 @@ internal class HestiaDevicePairingController(
         }
         if (!priorInvalid) return
         if (settled && binding === current) {
+            if (presenceRemoved()) current.keepRemovedOnFreshPair = true
             pairFresh(current, authorization, lease, renews = true, cleanupQueued)
         } else {
             clearAttempt(lease)
@@ -792,6 +804,8 @@ internal class HestiaDevicePairingController(
         current.ownedCredential = installed
         current.generation = ++generation
         current.deviceLimit = null
+        current.keepRemovedOnFreshPair = false
+        current.pairSucceeded++
         lease.clear()
         if (!presenceIntent() && HestiaPresenceReportPermission in installed.issuedPermissions) {
             rotate(current, authorization, installed, keep = false)
@@ -869,9 +883,12 @@ internal class HestiaDevicePairingController(
                 }
                 if (binding === current) {
                     if (outcome == HestiaDeviceCredentialRemoval.Unavailable) {
+                        // The server already revoked the token, so stop alarm push even though local cleanup failed.
+                        onUnpairStopPush()
                         // The credential may still be installed, so its cooldown stays too.
                         current.problem = HestiaDevicePairingProblem.Storage
                     } else {
+                        current.keepRemovedOnFreshPair = false
                         evidenceDetailCooldown.clear()
                         onUnpaired()
                         restore(current)
@@ -963,6 +980,8 @@ internal class HestiaDevicePairingController(
                     current.ownedCredential = installedCredential(current, credential)
                     current.generation = ++generation
                     current.deviceLimit = null
+                    current.keepRemovedOnFreshPair = false
+                    current.pairSucceeded++
                     lease.clear()
                 } else {
                     settleUnused(credential, lease, cleanupQueued)
@@ -973,6 +992,8 @@ internal class HestiaDevicePairingController(
                     current.ownedCredential = installedCredential(current, credential)
                     current.generation = ++generation
                     current.deviceLimit = null
+                    current.keepRemovedOnFreshPair = false
+                    current.pairSucceeded++
                 }
                 lease.clear()
             }
@@ -1067,9 +1088,10 @@ internal class HestiaDevicePairingController(
     private fun beginMutation(key: CredentialScope): Boolean =
         mutations.putIfAbsent(key, CompletableDeferred()) == null
 
-    private fun finishMutation(current: Binding) {
+    private fun finishMutation(current: Binding, tracksPair: Boolean = false) {
         mutations.remove(current.key)?.complete(Unit)
         if (binding === current) {
+            if (tracksPair) current.pairAttemptEnded++
             publish(current)
             if (current.refreshAfterMutation) {
                 current.refreshAfterMutation = false
@@ -1082,7 +1104,7 @@ internal class HestiaDevicePairingController(
     }
 
     /** @return whether [operation] started: one runs at a time. */
-    private fun mutate(current: Binding, operation: suspend () -> Unit): Boolean {
+    private fun mutate(current: Binding, tracksPair: Boolean = false, operation: suspend () -> Unit): Boolean {
         if (!beginMutation(current.key)) return false
         current.message = null
         current.problem = null
@@ -1091,7 +1113,7 @@ internal class HestiaDevicePairingController(
             try {
                 if (binding === current) operation()
             } finally {
-                finishMutation(current)
+                finishMutation(current, tracksPair)
             }
         }
         return true
@@ -1115,12 +1137,23 @@ internal class HestiaDevicePairingController(
             ).withAlarm(alarm)
             return
         }
-        val status = if (paired) HestiaDevicePairingStatus.Paired else HestiaDevicePairingStatus.NotPaired
+        val pendingAttempt = current.attempt as? HestiaPairingAttemptRead.Pending
+        val unsettledReplacement = current.ownedCredential?.takeIf { it.unsettled }?.let { owned ->
+            current.attempt == HestiaPairingAttemptRead.Missing ||
+                (pendingAttempt != null && !pendingAttempt.inFlight &&
+                    (pendingAttempt.attempt.verifiedSlot == null || pendingAttempt.attempt.matches(owned.tokenId)))
+        } == true
+        val status = when {
+            paired -> HestiaDevicePairingStatus.Paired
+            unsettledReplacement -> HestiaDevicePairingStatus.PairAgain
+            else -> HestiaDevicePairingStatus.NotPaired
+        }
         val busy = current.key in mutations
         val problem = when (current.attempt) {
             HestiaPairingAttemptRead.Missing -> current.problem
             HestiaPairingAttemptRead.Unavailable -> HestiaDevicePairingProblem.Storage
-            is HestiaPairingAttemptRead.Pending -> HestiaDevicePairingProblem.ExchangeUncertain
+            is HestiaPairingAttemptRead.Pending ->
+                if (unsettledReplacement) current.problem else HestiaDevicePairingProblem.ExchangeUncertain
         }
         val canRecover = current.problem == null || current.problem == HestiaDevicePairingProblem.RequestRejected
         val deviceAccess = current.pairedAccess()
@@ -1146,16 +1179,19 @@ internal class HestiaDevicePairingController(
                 canPairAgain = canPairAgain,
                 message = current.message
                     ?: R.string.hestia_pairing_update_required.takeIf { !authorization.offersExchange }
-                    ?: R.string.hestia_pairing_pair_again.takeIf { hasExpiredDevice() },
+                    ?: R.string.hestia_pairing_pair_again.takeIf { unsettledReplacement || hasExpiredDevice() },
                 accessGeneration = current.generation,
                 budgetOnly = !authorization.canAddReceipt && authorization.canReadBudget,
                 includesBudget = readsBudget,
+                attemptEnded = current.pairAttemptEnded,
+                pairSucceeded = current.pairSucceeded,
             ),
             canPair = authorization.canPairDevice && !paired && !busy && !current.needsSignIn && problem == null &&
                 !current.grantsStale && (canRotate || current.ownedCredential?.unsettled != true),
             problem = problem,
-            canResetAttempt = authorization.canPairDevice && !paired && !busy && !current.needsSignIn &&
-                !current.grantsStale && canRecover && (current.attempt as? HestiaPairingAttemptRead.Pending)?.inFlight == false,
+            canResetAttempt = authorization.canPairDevice && !paired && !unsettledReplacement && !busy &&
+                !current.needsSignIn && !current.grantsStale && canRecover &&
+                (current.attempt as? HestiaPairingAttemptRead.Pending)?.inFlight == false,
             // Scan and review follow the receipt credential, as they do without a budget grant.
             // The bound-slot status above is only the Settings paired and unpair presentation.
             canReviewReceipts = deviceAccess?.grants?.containsAll(ReceiptReviewPermissions) == true,
@@ -1213,6 +1249,9 @@ internal class HestiaDevicePairingController(
         /** Hestia denied an exchange under these grants; they must be checked again before any retry. */
         var grantsStale = false
         var refreshAfterMutation = false
+        var keepRemovedOnFreshPair = false
+        var pairAttemptEnded = 0L
+        var pairSucceeded = 0L
         /** Refused alarm requests so far, and how many of them came before the last check sent and confirmed. */
         var alarmRefusals = 0
         var probedRefusals = 0

@@ -55,27 +55,18 @@ internal fun HestiaDevicePairingScreen(
     val ui = state.ui
     val busy = ui?.isBusy == true
     val status = ui?.status ?: HestiaDevicePairingStatus.NotPaired
-    // Like iOS, close once a pairing or rotation this screen started has completed.
+    // Like iOS, close once a pairing or rotation this screen started has succeeded.
     var requested by rememberSaveable { mutableStateOf(false) }
-    var sawBusy by rememberSaveable { mutableStateOf(false) }
-    var requestedFromPaired by rememberSaveable { mutableStateOf(false) }
-    var requestedFromGeneration by rememberSaveable { mutableStateOf(0L) }
+    var requestedFromSuccess by rememberSaveable { mutableStateOf(0L) }
+    var requestedFromAttempt by rememberSaveable { mutableStateOf(0L) }
     var confirmUnpair by rememberSaveable(ui?.accessGeneration, status, state.requiresUpdate) { mutableStateOf(false) }
     var confirmReset by rememberSaveable(ui?.accessGeneration, status, state.canResetAttempt) { mutableStateOf(false) }
-    val currentGeneration = ui?.accessGeneration ?: 0L
-    LaunchedEffect(requested, sawBusy, requestedFromPaired, requestedFromGeneration, status, currentGeneration, busy) {
-        if (!requested) return@LaunchedEffect
-        if (busy) {
-            sawBusy = true
-            return@LaunchedEffect
-        }
-        val completed = status == HestiaDevicePairingStatus.Paired &&
-            (!requestedFromPaired || currentGeneration != requestedFromGeneration)
-        if (completed) {
+    LaunchedEffect(requested, ui?.pairSucceeded, ui?.attemptEnded) {
+        if (!requested || ui == null) return@LaunchedEffect
+        if (ui.pairSucceeded != requestedFromSuccess) {
             onClose()
-        } else if (sawBusy) {
+        } else if (ui.attemptEnded != requestedFromAttempt) {
             requested = false
-            sawBusy = false
         }
     }
     // Pairing is unavailable without a reason to show (no grant, or the server could not be checked).
@@ -133,9 +124,8 @@ internal fun HestiaDevicePairingScreen(
                         }
                         else -> Button(
                             onClick = {
-                                requestedFromPaired = status == HestiaDevicePairingStatus.Paired
-                                requestedFromGeneration = ui.accessGeneration
-                                sawBusy = false
+                                requestedFromSuccess = ui.pairSucceeded
+                                requestedFromAttempt = ui.attemptEnded
                                 requested = onPair()
                             },
                             enabled = !busy && if (status == HestiaDevicePairingStatus.Paired) ui.canPairAgain else state.canPair,

@@ -70,30 +70,36 @@ class HestiaDevicePairAgainTest {
         )
         for ((name, answer) in answers) {
             val phone = Phone(backgroundScope) { answer() }.open()
-            assertEquals(name, HestiaDevicePairingProblem.ExchangeUncertain, phone.pair().problem)
+            val after = phone.pair()
+            val rejected = name == "a bare 403" || name == "a bare 404" || name == "a bare conflict"
+            assertEquals(name, HestiaDevicePairingProblem.RequestRejected.takeIf { rejected }, after.problem)
+            assertEquals(name, HestiaDevicePairingStatus.PairAgain, after.ui?.status)
+            assertFalse(name, after.canResetAttempt)
+            assertEquals(name, !rejected && name != "a bare 401", after.canPair)
             phone.assertUnsettled()
 
-            // Nothing is sent until the person has checked the paired devices, not even after a new check.
+            // A replacement keeps its slot, so Pair again is offered right away without a reset confirmation.
             val checked = phone.refresh()
             phone.assertUnsettled()
-            assertTrue(name, checked.canResetAttempt)
-            assertFalse(name, checked.canPair)
-            assertFalse(name, phone.controller.pair())
+            assertFalse(name, checked.canResetAttempt)
+            assertTrue(name, checked.canPair)
+            assertEquals(name, R.string.hestia_pairing_pair_again, checked.displayMessage())
             assertEquals(name, 1, phone.exchanges.size)
             assertTrue(name, phone.revoked.isEmpty())
         }
     }
 
     @Test
-    fun anUnsettledTokenIsReplacedOnceThePersonCheckedTheirDevices() = runTest {
+    fun anUnsettledTokenIsReplacedImmediatelyWithoutCheckingDevices() = runTest {
         val phone = Phone(backgroundScope) {
             if (it == 1) throw HestiaFailure(HestiaFailureKind.Network) else issued(New)
         }.open()
-        phone.pair()
-        val checked = phone.checkDevices()
+        val unsettled = phone.pair()
         phone.assertUnsettled()
-        assertTrue(checked.canPair)
-        assertEquals(R.string.hestia_pairing_pair_again, checked.displayMessage())
+        assertNull(unsettled.problem)
+        assertFalse(unsettled.canResetAttempt)
+        assertTrue(unsettled.canPair)
+        assertEquals(R.string.hestia_network_unavailable, unsettled.displayMessage())
 
         val paired = phone.pair()
         phone.assertInUse(New)
@@ -114,16 +120,19 @@ class HestiaDevicePairAgainTest {
             }
         }.open()
         phone.pair()
-        phone.checkDevices()
+        phone.assertUnsettled()
 
         assertEquals(HestiaDevicePairingProblem.RequestRejected, phone.pair().problem)
         phone.assertUnsettled()
         assertEquals(HestiaPairingAttemptRead.Missing, phone.marker())
         assertTrue(phone.refresh().canPair)
 
-        assertEquals(HestiaDevicePairingProblem.ExchangeUncertain, phone.pair().problem)
+        val again = phone.pair()
+        assertNull(again.problem)
+        assertEquals(HestiaDevicePairingStatus.PairAgain, again.ui?.status)
+        assertFalse(again.canResetAttempt)
+        assertTrue(again.canPair)
         phone.assertUnsettled()
-        phone.checkDevices()
         phone.pair()
         phone.assertInUse(New)
         assertEquals(List(4) { rotation(Old) }, phone.exchanges)
@@ -137,9 +146,11 @@ class HestiaDevicePairAgainTest {
         assertTrue(before.store.beginRotation(checkNotNull(before.installed())))
 
         val phone = Phone(backgroundScope, before.storage).open(token = null)
-        assertEquals(HestiaDevicePairingProblem.ExchangeUncertain, phone.state.problem)
+        assertNull(phone.state.problem)
+        assertEquals(HestiaDevicePairingStatus.PairAgain, phone.state.ui?.status)
+        assertFalse(phone.state.canResetAttempt)
+        assertTrue(phone.state.canPair)
         phone.assertUnsettled()
-        phone.checkDevices()
         phone.pair()
         phone.assertInUse(New)
         assertEquals(listOf(rotation(Old)), phone.exchanges)
@@ -243,7 +254,6 @@ class HestiaDevicePairAgainTest {
             }.open()
             phone.controller.presenceRemoved = { removed }
             phone.pair()
-            phone.checkDevices()
             phone.pair()
             assertEquals(listOf(rotation(Old), rotation(Old), newPairing(optIn = !removed)), phone.exchanges)
             assertEquals(New, phone.installed()?.token)
@@ -547,7 +557,6 @@ class HestiaDevicePairAgainTest {
     fun nothingElseUsesAnUnsettledToken() = runTest {
         val phone = Phone(backgroundScope) { throw HestiaFailure(HestiaFailureKind.Network) }.open()
         phone.pair()
-        phone.checkDevices()
         assertFalse(phone.controller.rotatePresence())
         assertEquals(AlarmEnrollOutcome.NotStarted, phone.controller.enrollPresence(AlarmEnrollmentGate { _, _ -> true }))
         assertNull(phone.controller.receiptSubmissionAccess())
@@ -560,6 +569,37 @@ class HestiaDevicePairAgainTest {
         assertEquals(HestiaFailureKind.Forbidden, refused)
         assertEquals(1, phone.exchanges.size)
         phone.assertUnsettled()
+    }
+
+    @Test
+    fun unsettledTokenStaysBlockedForUnavailableInFlightAndMismatchedMarkers() = runTest {
+        val phone = Phone(backgroundScope) { throw HestiaFailure(HestiaFailureKind.Network) }.open()
+        phone.pair()
+        val idle = (phone.marker() as HestiaPairingAttemptRead.Pending).attempt
+
+        phone.attemptOverride = HestiaPairingAttemptRead.Unavailable
+        val unavailable = phone.refresh()
+        assertEquals(HestiaDevicePairingProblem.Storage, unavailable.problem)
+        assertEquals(HestiaDevicePairingStatus.NotPaired, unavailable.ui?.status)
+        assertFalse(unavailable.canPair)
+        assertFalse(unavailable.canResetAttempt)
+
+        phone.attemptOverride = HestiaPairingAttemptRead.Pending(idle, inFlight = true)
+        val inFlight = phone.refresh()
+        assertEquals(HestiaDevicePairingProblem.ExchangeUncertain, inFlight.problem)
+        assertEquals(HestiaDevicePairingStatus.NotPaired, inFlight.ui?.status)
+        assertFalse(inFlight.canPair)
+        assertFalse(inFlight.canResetAttempt)
+
+        phone.attemptOverride = HestiaPairingAttemptRead.Pending(
+            idle.copy(verifiedSlot = "other-slot"),
+            inFlight = false,
+        )
+        val mismatched = phone.refresh()
+        assertEquals(HestiaDevicePairingProblem.ExchangeUncertain, mismatched.problem)
+        assertEquals(HestiaDevicePairingStatus.NotPaired, mismatched.ui?.status)
+        assertFalse(mismatched.canPair)
+        assertTrue(mismatched.canResetAttempt)
     }
 
     /** A phone whose account may report presence, and does if [permissions] say so. Its storage and hestia can fail. */
@@ -578,8 +618,10 @@ class HestiaDevicePairAgainTest {
 
         /** Runs once the marker of a pairing is on disk, before anything else. */
         var onStart: () -> Unit = {}
+        var attemptOverride: HestiaPairingAttemptRead? = null
         private val files = FileHestiaDevicePairingAttemptStore(storage)
         private val attempts = object : HestiaDevicePairingAttemptStore by files {
+            override suspend fun read(origin: HestiaOrigin, actor: String) = attemptOverride ?: files.read(origin, actor)
             override suspend fun start(origin: HestiaOrigin, actor: String) = files.start(origin, actor).also { onStart() }
         }
 
@@ -687,7 +729,7 @@ class HestiaDevicePairAgainTest {
             assertEquals(Old, installed.token)
             assertTrue(installed.unsettled)
             assertTrue(installed.expired)
-            assertEquals(HestiaDevicePairingStatus.NotPaired, state.ui?.status)
+            assertEquals(HestiaDevicePairingStatus.PairAgain, state.ui?.status)
             assertNull(controller.presenceCredential())
             assertTrue(controller.hasExpiredDevice())
             assertEquals(1, journals().size)
