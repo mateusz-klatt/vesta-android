@@ -637,6 +637,63 @@ class HestiaDeviceRenewalTest {
         live.controller.onTokenInvalid(makeCredential("hdt1.synthetic-stale", tokenId = "slot-s", presence = false))
         live.awaitChecked()
         assertEquals(0, live.exchangeBodies.size)
+
+        // 409 prior_invalid whose fresh exchange returns RejectedIssuance leaves prior expired
+        val fallbackRejected = createHarness(
+            initial = makeCredential("hdt1.synthetic-old", tokenId = "slot-old", presence = true).asExpired(),
+            exchangeResponses = mutableListOf(
+                { HestiaResponse(409, """{"error":{"code":"device_token_prior_invalid"}}""") },
+                { HestiaResponse(200, """{"token":"hdt1.bad","token_id":"slot-bad","actor":"other","owner":"other","owner_key":"$OwnerKey","scope":"device","expires_at":"2027-03-01T00:00:00Z","issued_permissions":["budget.view"]}""") },
+            ),
+        )
+        fallbackRejected.bindReady()
+        fallbackRejected.controller.onCredentialExpired(fromPresenceReport = true)
+        fallbackRejected.awaitIdleRenewal { fallbackRejected.exchangeBodies.size == 2 && !fallbackRejected.isBusy() }
+        assertTrue(fallbackRejected.controller.hasExpiredDevice())
+
+        // Renewal when reporting intent is off rotates away any unexpected presence.report
+        val optOutHarness = createHarness(
+            initial = makeCredential("hdt1.synthetic-old", tokenId = "slot-old", presence = true).asExpired(),
+            exchangeResponses = mutableListOf(
+                { HestiaResponse(200, exchangeReply("hdt1.synthetic-with-p", tokenId = "slot-p", presence = true)) },
+                { HestiaResponse(200, exchangeReply("hdt1.synthetic-no-p", tokenId = "slot-p", presence = false)) },
+            ),
+        )
+        optOutHarness.enrollmentStore.update { it.copy(reporting = false) }
+        optOutHarness.bindReady()
+        optOutHarness.controller.onCredentialExpired(fromPresenceReport = true)
+        optOutHarness.awaitIdleRenewal { optOutHarness.installed()?.token == "hdt1.synthetic-no-p" && !optOutHarness.isBusy() }
+        assertEquals(2, optOutHarness.exchangeBodies.size)
+        assertNull(optOutHarness.exchangeBodies[0]["presence_opt_in"])
+        assertNull(optOutHarness.exchangeBodies[1]["presence_opt_in"])
+
+        // onEnrolled handles a throwing locator cleanly
+        var throwsOnce = true
+        val throwingPresence = AlarmPresenceCoordinator(
+            store = optOutHarness.enrollmentStore.apply {
+                update { AlarmEnrollment(reporting = true, home = AlarmHome.of(52.2297, 21.0122), homeId = "h-throw", account = Account) }
+            },
+            geofence = object : AlarmGeofenceMonitor {
+                override fun replace(home: AlarmHome, requestId: String, onSettled: (AlarmFenceResult) -> Unit): Boolean {
+                    onSettled(AlarmFenceResult.Registered); return true
+                }
+                override fun clear() {}
+            },
+            scheduler = object : AlarmRefreshScheduler {
+                override fun ensure() {}
+                override fun cancel() {}
+                override fun deliverSoon() {}
+            },
+            locator = AlarmLocator { if (throwsOnce) { throwsOnce = false; error("gps off") } else null },
+            reporter = AlarmPresenceReporter { _, _, _ -> AlarmReportResult.Recorded },
+            scope = backgroundScope,
+            locationGranted = { true },
+        )
+        throwingPresence.onAccess(true, AlarmReporterCredential(Origin, "hdt1.tok", Account), paired = true, grantKnown = true, account = Account)
+        throwingPresence.onEnrolled()
+        runCurrent()
+        assertFalse(throwsOnce)
+        assertNull(optOutHarness.enrollmentStore.read().lastPlace)
     }
 
     private suspend fun TestScope.createHarness(
