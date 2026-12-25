@@ -14,8 +14,12 @@ import androidx.work.await
 import androidx.work.workDataOf
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 private const val RevocationWork = "hestia-device-revocations"
+
+private val revocationScheduleLock = Mutex()
 
 /** In the worker's result: entries that nothing can read are set aside, and keep their bearers out of use. */
 internal const val RevocationsSetAside = "set_aside"
@@ -29,17 +33,32 @@ internal fun hestiaDeviceRevocationRequest(): OneTimeWorkRequest =
         .setBackoffCriteria(BackoffPolicy.LINEAR, WorkRequest.DEFAULT_BACKOFF_DELAY_MILLIS, TimeUnit.MILLISECONDS)
         .build()
 
-/** @param policy for a worker already running. */
+/**
+ * @param policy for a worker already running; [ExistingWorkPolicy.KEEP] also keeps a waiting worker's backoff,
+ *   for a process start that committed no new record.
+ */
 internal suspend fun scheduleHestiaDeviceRevocations(
     context: Context,
     // It might be draining a snapshot that misses a record just written by sign-out.
     policy: ExistingWorkPolicy = ExistingWorkPolicy.APPEND_OR_REPLACE,
 ) {
-    val manager = WorkManager.getInstance(context)
-    // A worker that has yet to start reads every record committed so far, so reconciling again adds no other.
-    val waiting = setOf(WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED)
-    if (manager.getWorkInfosForUniqueWorkFlow(RevocationWork).first().any { it.state in waiting }) return
-    manager.enqueueUniqueWork(RevocationWork, policy, hestiaDeviceRevocationRequest()).await()
+    revocationScheduleLock.withLock {
+        val manager = WorkManager.getInstance(context)
+        val effectivePolicy = if (policy == ExistingWorkPolicy.KEEP) {
+            ExistingWorkPolicy.KEEP
+        } else {
+            val waiting = setOf(WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED)
+            val pending = manager.getWorkInfosForUniqueWorkFlow(RevocationWork).first().filter { it.state in waiting }
+            when {
+                // A waiting worker with prior attempts is sitting on linear backoff; replace it so a new revoke runs at once.
+                pending.any { it.runAttemptCount > 0 } -> ExistingWorkPolicy.REPLACE
+                // A worker that has yet to start reads every record committed so far, so reconciling again adds no other.
+                pending.isNotEmpty() -> return
+                else -> policy
+            }
+        }
+        manager.enqueueUniqueWork(RevocationWork, effectivePolicy, hestiaDeviceRevocationRequest()).await()
+    }
 }
 
 /**

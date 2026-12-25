@@ -4,16 +4,22 @@ import android.content.Context
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
 import androidx.work.ListenableWorker
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.await
 import androidx.work.impl.background.systemjob.SystemJobService
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.testing.WorkManagerTestInitHelper
 import androidx.work.workDataOf
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import com.google.android.gms.common.api.ApiException
@@ -37,7 +43,7 @@ class HeldWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
     }
 
     companion object {
-        val entered = CompletableDeferred<Unit>()
+        var entered = CompletableDeferred<Unit>()
     }
 }
 
@@ -48,6 +54,7 @@ class AlarmPlatformTest {
 
     @Before
     fun setUp() {
+        HeldWorker.entered = CompletableDeferred()
         WorkManagerTestInitHelper.initializeTestWorkManager(app)
     }
 
@@ -110,16 +117,181 @@ class AlarmPlatformTest {
     @Test
     fun reconcilingDeviceRevokesAddsNothingToAWorkerStillWaiting() = runBlocking {
         val manager = WorkManager.getInstance(app)
-        // Held by a constraint the test never meets, as a worker backing off would be held by its delay.
+        // Held by a constraint before its first attempt.
         val waiting = androidx.work.OneTimeWorkRequestBuilder<HestiaDeviceRevocationWorker>()
             .setConstraints(
                 androidx.work.Constraints.Builder().setRequiredNetworkType(androidx.work.NetworkType.CONNECTED).build(),
             )
             .build()
-        manager.enqueueUniqueWork("hestia-device-revocations", androidx.work.ExistingWorkPolicy.KEEP, waiting).result.get()
+        manager.enqueueUniqueWork("hestia-device-revocations", ExistingWorkPolicy.KEEP, waiting).result.get()
         scheduleHestiaDeviceRevocations(app)
         val work = manager.getWorkInfosForUniqueWork("hestia-device-revocations").get().single()
         assertEquals(waiting.id, work.id)
+    }
+
+    private suspend fun enqueueBackedOffRevoke(attempts: Int = 1): Pair<WorkInfo, java.io.File> {
+        val manager = WorkManager.getInstance(app)
+        val blocker = java.io.File(app.noBackupFilesDir, "hestia-device-revocations.v1/0.revoke")
+        assertTrue(blocker.mkdirs())
+        scheduleHestiaDeviceRevocations(app)
+        var waiting = withTimeout(10_000) {
+            manager.getWorkInfosForUniqueWorkFlow("hestia-device-revocations")
+                .first { infos -> infos.any { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount == 1 } }
+                .single { it.state == WorkInfo.State.ENQUEUED }
+        }
+        val driver = checkNotNull(WorkManagerTestInitHelper.getTestDriver(app))
+        for (attempt in 2..attempts) {
+            driver.setInitialDelayMet(waiting.id)
+            waiting = withTimeout(10_000) {
+                manager.getWorkInfosForUniqueWorkFlow("hestia-device-revocations")
+                    .first { infos ->
+                        infos.any { it.id == waiting.id && it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount == attempt }
+                    }
+                    .single { it.id == waiting.id }
+            }
+        }
+        return waiting to blocker
+    }
+
+    @Test
+    fun aNewRevokeAfterFailedAttemptsReplacesBackoffAndRunsAtOnce() = runBlocking {
+        val manager = WorkManager.getInstance(app)
+        val (backedOff, blocker) = enqueueBackedOffRevoke(attempts = 2)
+        assertTrue(backedOff.nextScheduleTimeMillis > System.currentTimeMillis())
+
+        assertTrue(blocker.delete())
+        scheduleHestiaDeviceRevocations(app)
+
+        val immediate = manager.getWorkInfosForUniqueWork("hestia-device-revocations").get()
+        assertTrue(immediate.none { it.id == backedOff.id && it.state == WorkInfo.State.ENQUEUED })
+        val completed = withTimeout(10_000) {
+            manager.getWorkInfosForUniqueWorkFlow("hestia-device-revocations")
+                .first { infos -> infos.any { it.id != backedOff.id && it.state == WorkInfo.State.SUCCEEDED } }
+                .single { it.id != backedOff.id && it.state == WorkInfo.State.SUCCEEDED }
+        }
+        assertEquals(WorkInfo.State.SUCCEEDED, completed.state)
+    }
+
+    @Test
+    fun aNewRevokeReplacesABackingOffWorkerWithABlockedFollowUp() = runBlocking {
+        val manager = WorkManager.getInstance(app)
+        val (backedOff, blocker) = enqueueBackedOffRevoke(attempts = 1)
+        val followUp = hestiaDeviceRevocationRequest()
+        manager.enqueueUniqueWork("hestia-device-revocations", ExistingWorkPolicy.APPEND_OR_REPLACE, followUp).await()
+        val before = manager.getWorkInfosForUniqueWork("hestia-device-revocations").get()
+        assertEquals(WorkInfo.State.ENQUEUED, before.single { it.id == backedOff.id }.state)
+        assertEquals(WorkInfo.State.BLOCKED, before.single { it.id == followUp.id }.state)
+
+        assertTrue(blocker.delete())
+        scheduleHestiaDeviceRevocations(app)
+
+        val immediate = manager.getWorkInfosForUniqueWork("hestia-device-revocations").get()
+        assertTrue(immediate.none { it.id == backedOff.id && it.state == WorkInfo.State.ENQUEUED })
+        val completed = withTimeout(10_000) {
+            manager.getWorkInfosForUniqueWorkFlow("hestia-device-revocations")
+                .first { infos ->
+                    infos.any { it.id != backedOff.id && it.id != followUp.id && it.state == WorkInfo.State.SUCCEEDED }
+                }
+                .single { it.id != backedOff.id && it.id != followUp.id && it.state == WorkInfo.State.SUCCEEDED }
+        }
+        assertEquals(WorkInfo.State.SUCCEEDED, completed.state)
+    }
+
+    @Test
+    fun aProcessStartKeepsABackingOffRevokeWorkerOnItsDelay() = runBlocking {
+        val manager = WorkManager.getInstance(app)
+        val (backedOff, _) = enqueueBackedOffRevoke(attempts = 2)
+        val nextSchedule = backedOff.nextScheduleTimeMillis
+
+        resumeHestiaDeviceRevocations(HestiaDeviceCredentialStore(app)) {
+            scheduleHestiaDeviceRevocations(app, ExistingWorkPolicy.KEEP)
+        }
+
+        val work = manager.getWorkInfosForUniqueWork("hestia-device-revocations").get().single()
+        assertEquals(backedOff.id, work.id)
+        assertEquals(WorkInfo.State.ENQUEUED, work.state)
+        assertEquals(2, work.runAttemptCount)
+        assertEquals(nextSchedule, work.nextScheduleTimeMillis)
+    }
+
+    @Test
+    fun aRevokeJobBeforeItsFirstAttemptIsNotReplaced() = runBlocking {
+        val manager = WorkManager.getInstance(app)
+        val first = androidx.work.OneTimeWorkRequestBuilder<HestiaDeviceRevocationWorker>()
+            .setInitialDelay(1, java.util.concurrent.TimeUnit.HOURS)
+            .build()
+        manager.enqueueUniqueWork("hestia-device-revocations", ExistingWorkPolicy.KEEP, first).await()
+        val before = manager.getWorkInfosForUniqueWork("hestia-device-revocations").get().single()
+        assertEquals(WorkInfo.State.ENQUEUED, before.state)
+        assertEquals(0, before.runAttemptCount)
+
+        scheduleHestiaDeviceRevocations(app)
+        val work = manager.getWorkInfosForUniqueWork("hestia-device-revocations").get().single()
+        assertEquals(first.id, work.id)
+        assertEquals(WorkInfo.State.ENQUEUED, work.state)
+        assertEquals(0, work.runAttemptCount)
+    }
+
+    @Test
+    fun aNewRevokeAppendsOnceToARunningWorkerWithoutReplacingIt() = runBlocking {
+        val manager = WorkManager.getInstance(app)
+        val running = androidx.work.OneTimeWorkRequestBuilder<HeldWorker>().build()
+        manager.enqueueUniqueWork("hestia-device-revocations", ExistingWorkPolicy.KEEP, running).await()
+        try {
+            withTimeout(10_000) { HeldWorker.entered.await() }
+            val before = manager.getWorkInfosForUniqueWork("hestia-device-revocations").get().single()
+            assertEquals(running.id, before.id)
+            assertEquals(WorkInfo.State.RUNNING, before.state)
+
+            scheduleHestiaDeviceRevocations(app)
+            val afterFirst = manager.getWorkInfosForUniqueWork("hestia-device-revocations").get()
+            assertEquals(WorkInfo.State.RUNNING, afterFirst.single { it.id == running.id }.state)
+            val blocked = afterFirst.single { it.state == WorkInfo.State.BLOCKED }
+            assertEquals(0, blocked.runAttemptCount)
+
+            scheduleHestiaDeviceRevocations(app)
+            val afterSecond = manager.getWorkInfosForUniqueWork("hestia-device-revocations").get()
+            assertEquals(2, afterSecond.size)
+            assertEquals(WorkInfo.State.RUNNING, afterSecond.single { it.id == running.id }.state)
+            assertEquals(blocked.id, afterSecond.single { it.state == WorkInfo.State.BLOCKED }.id)
+        } finally {
+            manager.cancelUniqueWork("hestia-device-revocations").await()
+        }
+    }
+
+    @Test
+    fun concurrentSchedulesAndReplacingARunningWorkerKeepAnActiveJob() = runBlocking {
+        val manager = WorkManager.getInstance(app)
+        val (backedOff, blocker) = enqueueBackedOffRevoke(attempts = 1)
+        assertTrue(blocker.delete())
+
+        listOf(
+            async(Dispatchers.Default) { scheduleHestiaDeviceRevocations(app) },
+            async(Dispatchers.Default) { scheduleHestiaDeviceRevocations(app) },
+        ).awaitAll()
+        val immediate = manager.getWorkInfosForUniqueWork("hestia-device-revocations").get()
+        assertTrue(immediate.none { it.id == backedOff.id && it.state == WorkInfo.State.ENQUEUED })
+        withTimeout(10_000) {
+            manager.getWorkInfosForUniqueWorkFlow("hestia-device-revocations")
+                .first { infos -> infos.any { it.id != backedOff.id && it.state == WorkInfo.State.SUCCEEDED } }
+        }
+
+        // If a backed-off worker starts between the check and REPLACE, the replacement still runs for owed records.
+        HeldWorker.entered = CompletableDeferred()
+        val running = androidx.work.OneTimeWorkRequestBuilder<HeldWorker>().build()
+        manager.enqueueUniqueWork("hestia-device-revocations", ExistingWorkPolicy.REPLACE, running).await()
+        withTimeout(10_000) { HeldWorker.entered.await() }
+        assertTrue(blocker.mkdirs())
+
+        scheduleHestiaDeviceRevocations(app, ExistingWorkPolicy.REPLACE)
+        val replacement = withTimeout(10_000) {
+            manager.getWorkInfosForUniqueWorkFlow("hestia-device-revocations")
+                .first { infos ->
+                    infos.any { it.id != running.id && it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount == 1 }
+                }
+                .single { it.id != running.id && it.state == WorkInfo.State.ENQUEUED }
+        }
+        assertEquals(1, replacement.runAttemptCount)
     }
 
     @Test
