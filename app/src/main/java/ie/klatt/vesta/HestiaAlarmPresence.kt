@@ -340,6 +340,7 @@ internal class AlarmPresenceCoordinator(
     private var reportJob: Deferred<Boolean>? = null
     private var homeJob: Job? = null
     private var withdrawJob: Job? = null
+    private var locatingPlaceJob: Job? = null
     private var savingHome = false
     /** The home id the geofence was last registered for in this process; null when none is registered. */
     private var installedHomeId: String? = null
@@ -368,6 +369,9 @@ internal class AlarmPresenceCoordinator(
 
     /** A report found the token expired; the pairing controller re-reads it so Pair again is offered. */
     var onCredentialExpired: () -> Unit = {}
+
+    /** A report confirmed hestia accepted this bearer. */
+    var onTokenAccepted: (AlarmReporterCredential) -> Unit = {}
 
     /** Rotates the device token without presence_opt_in. @return true once hestia has dropped presence. */
     var withdrawPresence: (suspend () -> Boolean)? = null
@@ -1392,6 +1396,9 @@ internal class AlarmPresenceCoordinator(
                         else -> marker
                     }
                     if (nextMarker != marker) clearGate.unrecognizedToken = nextMarker
+                    if (result != AlarmReportResult.Rejected && result != AlarmReportResult.Unrecognized) {
+                        onTokenAccepted(current)
+                    }
                     rejectedCredential = current.takeIf { result == AlarmReportResult.Rejected }
                     publish()
                     if (currentEnrollment().let { it.undelivered && it.lastPlace == place }) {
@@ -1422,6 +1429,41 @@ internal class AlarmPresenceCoordinator(
                 }
             }
         }
+    }
+
+    /** The last place stored for this home, if its fence is still current. */
+    fun lastKnownPlace(): AlarmPlace? = currentPlace()
+
+    /** After installing a token that enrolls this phone, asks for the current place if none is waiting to be sent. */
+    fun onEnrolled() {
+        val enrollment = readEnrollment() ?: return
+        val home = enrollment.home ?: return
+        val homeId = enrollment.homeId ?: return
+        if (!monitoring(enrollment) || credential == null || placeUndelivered(enrollment) ||
+            locatingPlaceJob?.isActive == true
+        ) return
+        locatingPlaceJob = scope.launch {
+            val found = try {
+                locator.current()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            } ?: return@launch
+            val current = readEnrollment() ?: return@launch
+            if (!monitoring(current) || credential == null || placeUndelivered(current) ||
+                current.homeId != homeId || current.home != home
+            ) return@launch
+            val place = if (distanceMeters(home, found) <= AlarmHomeRadiusMeters) AlarmPlace.Home else AlarmPlace.Away
+            onPlace(place, listOf(homeId))
+        }
+    }
+
+    /** Keeps a removal marker on [bearer] so an automatic replacement never clears it. */
+    fun keepRemoved(bearer: AlarmReporterCredential) {
+        if (account != null && account != bearer.account) return
+        supersedeReport()
+        refuse(bearer)
     }
 
     /** A manager removed this device from alarm presence, so hestia takes no more reports from its token, expired or not. */
@@ -1671,4 +1713,15 @@ internal class AlarmPresenceCoordinator(
         /** Longer than [AlarmRefreshScheduler.deliverSoonStored] may take. */
         const val ENQUEUE_SETTLES_MS = 10_000L
     }
+}
+
+private fun distanceMeters(a: AlarmHome, b: AlarmHome): Double {
+    val earthRadiusMeters = 6_371_000.0
+    val dLat = Math.toRadians(b.latitude - a.latitude)
+    val dLon = Math.toRadians(b.longitude - a.longitude)
+    val sinLat = kotlin.math.sin(dLat / 2)
+    val sinLon = kotlin.math.sin(dLon / 2)
+    val h = sinLat * sinLat +
+        kotlin.math.cos(Math.toRadians(a.latitude)) * kotlin.math.cos(Math.toRadians(b.latitude)) * sinLon * sinLon
+    return 2 * earthRadiusMeters * kotlin.math.asin(kotlin.math.sqrt(h.coerceIn(0.0, 1.0)))
 }

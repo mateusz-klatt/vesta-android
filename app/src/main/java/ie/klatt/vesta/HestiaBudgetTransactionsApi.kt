@@ -104,7 +104,7 @@ internal class HestiaBudgetTransactionsApi(private val transport: HestiaTranspor
             if (continuation != null && response.isRejectedBudgetCursor()) {
                 throw HestiaBudgetTransactionsStaleCursor()
             }
-            if (response.status != 200) throw response.status.transactionFailure()
+            if (response.status != 200) throw response.transactionFailure()
             val page = response.json().transactionPage(
                 access, filters, period, limit, continuation,
                 includeReceipt = access.canViewReceiptLinks,
@@ -247,14 +247,23 @@ private fun HestiaResponse.isRejectedBudgetCursor(): Boolean {
         envelope.transactionText("error") == expectedError
 }
 
-private fun Int.transactionFailure(): HestiaBudgetFailure = HestiaBudgetFailure(when (this) {
+private fun HestiaResponse.transactionFailure(): HestiaBudgetFailure {
+    val tokenDenial = when (deviceDenialCode()) {
+        HestiaDeviceTokenExpired -> HestiaDeviceTokenDenial.Expired
+        "device_token_invalid" -> HestiaDeviceTokenDenial.Invalid
+        else -> null
+    }
+    return status.transactionFailure(tokenDenial)
+}
+
+private fun Int.transactionFailure(tokenDenial: HestiaDeviceTokenDenial? = null): HestiaBudgetFailure = HestiaBudgetFailure(when (this) {
     400 -> HestiaBudgetFailureKind.InvalidRequest
     401 -> HestiaBudgetFailureKind.Unauthorized
     403 -> HestiaBudgetFailureKind.Forbidden
     404, 409, 413, 503 -> HestiaBudgetFailureKind.Unavailable
     in 300..399 -> HestiaBudgetFailureKind.Redirect
     else -> HestiaBudgetFailureKind.InvalidResponse
-})
+}, tokenDenial)
 
 private fun HestiaFailure.transactionFailure(): HestiaBudgetFailure = HestiaBudgetFailure(when (kind) {
     HestiaFailureKind.Unauthorized -> HestiaBudgetFailureKind.Unauthorized

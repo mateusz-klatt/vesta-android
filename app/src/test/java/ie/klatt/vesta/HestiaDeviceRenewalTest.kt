@@ -1,0 +1,699 @@
+package ie.klatt.vesta
+
+import java.time.Instant
+import java.time.YearMonth
+import javax.crypto.SecretKey
+import javax.crypto.spec.SecretKeySpec
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class HestiaDeviceRenewalTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    @Test
+    fun supportsRenewalRetryRequires0126BooleanTrue() = runTest {
+        suspend fun check(response: () -> HestiaResponse): Boolean {
+            var seenContract: String? = null
+            val api = HestiaDeviceExchangeApi { request ->
+                seenContract = request.contractVersion
+                response()
+            }
+            val result = api.supportsDeviceTokenRenewalRetry(Session) { true }
+            assertEquals(HestiaDeviceRenewalContract, seenContract)
+            return result
+        }
+
+        assertTrue(check { HestiaResponse(200, featuresJson(retry = "true")) })
+        assertFalse(check { HestiaResponse(200, featuresJson(retry = "false")) })
+        assertFalse(check { HestiaResponse(200, featuresJson(retry = null)) })
+        assertFalse(check { HestiaResponse(200, featuresJson(retry = "\"true\"")) })
+        assertFalse(check { HestiaResponse(200, featuresJson(retry = "null")) })
+        assertFalse(check { HestiaResponse(200, """{"auth_contract":1,"features":["capabilities","device_exchange"],"qr_origin":null,"device_token_renewal_retry":true}""") })
+        assertFalse(check { HestiaResponse(503) })
+        assertFalse(check { throw HestiaFailure(HestiaFailureKind.Network) })
+        assertFalse(check { HestiaResponse(200, "not-json") })
+    }
+
+    @Test
+    fun exchangeAllowsNewTokenIdOnlyForEndedNotUnsettledPrior() = runTest {
+        val ended = makeCredential("hdt1.synthetic-ended", tokenId = "slot-old", presence = true).asExpired()
+        val unsettled = makeCredential("hdt1.synthetic-unsettled", tokenId = "slot-old", presence = true).asUnsettled()
+        val requests = mutableListOf<HestiaRequest>()
+        val api = HestiaDeviceExchangeApi { request ->
+            requests += request
+            HestiaResponse(200, exchangeReply("hdt1.synthetic-new", tokenId = "slot-new", presence = true))
+        }
+        val auth = authorization(api)
+
+        val endedResult = api.exchange(auth, "Vesta Android", ended, presenceOptIn = true) { true }
+        assertTrue(endedResult is HestiaDeviceExchangeResult.Issued)
+        assertEquals(HestiaDeviceRenewalContract, requests.last().contractVersion)
+        assertEquals(ended.token, requests.last().body?.jsonBody()?.get("prior_token")?.jsonPrimitive?.content)
+
+        val unsettledResult = api.exchange(auth, "Vesta Android", unsettled, presenceOptIn = true) { true }
+        assertTrue(unsettledResult is HestiaDeviceExchangeResult.RejectedIssuance)
+        assertEquals(HestiaAlarmPresenceContract, requests.last().contractVersion)
+    }
+
+    @Test
+    fun credentialStoreKeepsRenewalPriorUntilConfirmedOrCleared() = runTest {
+        val store = testStore()
+        val prior = makeCredential("hdt1.synthetic-ended", tokenId = "slot-1", presence = true).asExpired()
+        val successor = makeCredential("hdt1.synthetic-successor", tokenId = "slot-2", presence = true)
+        val other = makeCredential("hdt1.synthetic-other", tokenId = "slot-3", presence = true)
+
+        assertTrue(store.saveRenewalPrior(prior, successor))
+        assertEquals(prior.token, store.readRenewalPrior(successor)?.token)
+        assertTrue(store.readRenewalPrior(successor)?.expired == true)
+        assertNull(store.readRenewalPrior(other))
+
+        store.confirmAccepted(Origin, other.token)
+        assertNotNull(store.readRenewalPrior(successor))
+
+        store.confirmAccepted(Origin, successor.token)
+        assertNull(store.readRenewalPrior(successor))
+
+        assertTrue(store.saveRenewalPrior(prior, successor))
+        assertTrue(store.save(successor))
+        assertEquals(HestiaDeviceCredentialRemoval.Cleared, store.clearIfCurrent(successor))
+        assertNull(store.readRenewalPrior(successor))
+    }
+
+    @Test
+    fun transportCapturesUnauthorizedBodyOnReceiptAndBudgetReads() = runBlocking {
+        val expired = """{"ok":false,"error":"device_token_expired"}"""
+        val client = HttpsHestiaTransport.defaultClient.newBuilder().addInterceptor { chain ->
+            Response.Builder()
+                .request(chain.request())
+                .protocol(Protocol.HTTP_1_1)
+                .code(401)
+                .message("Unauthorized")
+                .body(expired.toResponseBody("application/json".toMediaType()))
+                .build()
+        }.build()
+        val transport = HttpsHestiaTransport(client)
+        val checks = listOf(
+            HestiaRequest(Origin, "POST", "/api/budget/receipts/list", "hdt1.synthetic", "{}", contractVersion = "0.74.0"),
+            HestiaRequest(Origin, "GET", MonthlyBudgetPath, "hdt1.synthetic"),
+            HestiaRequest(Origin, "GET", "/api/budget/analytics/money", "hdt1.synthetic", contractVersion = "0.110.0"),
+            HestiaRequest(Origin, "GET", "/api/budget/analytics/transactions", "hdt1.synthetic", query = mapOf("cursor" to "c"), contractVersion = "0.60.0"),
+        )
+        checks.forEach { request ->
+            val response = transport.execute(request)
+            assertEquals(401, response.status)
+            assertEquals(expired, response.body)
+        }
+    }
+
+    @Test
+    fun presenceProbeSendsEmptyBodyWhenNoPlaceAndMapsDenials() = runTest {
+        val bodies = mutableListOf<String?>()
+        val responses = ArrayDeque(
+            listOf(
+                HestiaResponse(403, """{"ok":false,"error":"alarm_device_forbidden"}"""),
+                HestiaResponse(401, """{"ok":false,"error":"device_token_expired"}"""),
+            ),
+        )
+        val api = HestiaAlarmPresenceApi { request ->
+            bodies += request.body
+            responses.removeFirst()
+        }
+        val bearer = AlarmReporterCredential(Origin, "hdt1.synthetic-ended", Account)
+        assertEquals(AlarmReportResult.Refused, api.probeExpiredToken(bearer, place = null))
+        assertEquals(AlarmReportResult.DeviceExpired, api.probeExpiredToken(bearer, place = AlarmPlace.Away))
+        assertEquals(listOf("{}", """{"state":"away"}"""), bodies)
+    }
+
+    @Test
+    fun foregroundRenewalReplacesEndedTokenOnceAndRequestsCurrentPlace() = runTest {
+        val harness = createHarness(
+            initial = makeCredential("hdt1.synthetic-old", tokenId = "slot-old", presence = true).asExpired(),
+            exchangeResponses = mutableListOf(
+                { HestiaResponse(200, exchangeReply("hdt1.synthetic-new", tokenId = "slot-new", presence = true)) },
+            ),
+            currentPlace = AlarmHome.of(52.2300, 21.0120),
+        )
+        harness.bindReady()
+        harness.controller.onCredentialExpired(fromPresenceReport = true)
+        harness.awaitIdleRenewal {
+            !harness.isBusy() && harness.installed()?.expired == false &&
+                !harness.controller.hasExpiredDevice() && harness.locatorCalls == 1
+        }
+
+        assertEquals(1, harness.exchangeBodies.size)
+        val body = harness.exchangeBodies.single()
+        assertEquals("hdt1.synthetic-old", body["prior_token"]?.jsonPrimitive?.content)
+        assertEquals("true", body["presence_opt_in"]?.jsonPrimitive?.content)
+        assertEquals("hdt1.synthetic-new", harness.installed()?.token)
+        assertEquals("slot-new", harness.installed()?.tokenId)
+        assertFalse(harness.installed()?.expired == true)
+        assertEquals("hdt1.synthetic-old", harness.store.readRenewalPrior(checkNotNull(harness.installed()))?.token)
+        assertEquals(1, harness.locatorCalls)
+        assertEquals(AlarmPlace.Home, harness.enrollmentStore.read().lastPlace)
+    }
+
+    @Test
+    fun onEnrolledDoesNotOverwriteUndeliveredPlace() = runTest {
+        val harness = createHarness(
+            initial = makeCredential("hdt1.synthetic-live", tokenId = "slot-live", presence = true),
+            exchangeResponses = mutableListOf(),
+            currentPlace = AlarmHome.of(52.5000, 21.5000),
+        )
+        harness.bindReady()
+        harness.presence.onPlace(AlarmPlace.Home, listOf("synthetic-home"))
+        harness.presence.onEnrolled()
+        runCurrent()
+
+        assertEquals(0, harness.locatorCalls)
+        assertEquals(AlarmPlace.Home, harness.enrollmentStore.read().lastPlace)
+    }
+
+    @Test
+    fun backgroundDoesNotRenewAndFailedRenewalWaitsForNextForeground() = runTest {
+        val harness = createHarness(
+            initial = makeCredential("hdt1.synthetic-old", tokenId = "slot-old", presence = true).asExpired(),
+            exchangeResponses = mutableListOf(
+                { HestiaResponse(503) },
+                { HestiaResponse(200, exchangeReply("hdt1.synthetic-recovered", tokenId = "slot-new", presence = true)) },
+            ),
+        )
+        harness.inForeground = false
+        harness.bindReady()
+        harness.controller.onCredentialExpired(fromPresenceReport = true)
+        harness.awaitChecked()
+        assertEquals(0, harness.exchangeBodies.size)
+
+        harness.inForeground = true
+        harness.controller.onAppForeground()
+        harness.awaitIdleRenewal { harness.renewalProbes == 1 && !harness.isBusy() }
+        assertEquals(1, harness.exchangeBodies.size)
+        assertTrue(harness.controller.hasExpiredDevice())
+
+        // Same foreground does not loop.
+        harness.controller.onCredentialExpired(fromPresenceReport = true)
+        harness.awaitChecked()
+        assertEquals(1, harness.exchangeBodies.size)
+
+        // Next foreground retries once and succeeds.
+        harness.controller.onAppForeground()
+        harness.awaitIdleRenewal { harness.installed()?.expired == false }
+        assertEquals(2, harness.exchangeBodies.size)
+        assertEquals("hdt1.synthetic-recovered", harness.installed()?.token)
+    }
+
+    @Test
+    fun coldStartForegroundOwedRenewsOnceAfterRefreshFindsEndedToken() = runTest {
+        val harness = createHarness(
+            initial = makeCredential("hdt1.synthetic-old", tokenId = "slot-old", presence = true).asExpired(),
+            exchangeResponses = mutableListOf(
+                { HestiaResponse(200, exchangeReply("hdt1.synthetic-new", tokenId = "slot-new", presence = true)) },
+            ),
+        )
+        harness.controller.onAppForeground()
+        harness.bindReady()
+        harness.awaitIdleRenewal { harness.installed()?.expired == false }
+        assertEquals(1, harness.exchangeBodies.size)
+        assertEquals("hdt1.synthetic-new", harness.installed()?.token)
+    }
+
+    @Test
+    fun pre0126ServerDoesNotSendEndedPriorToken() = runTest {
+        val harness = createHarness(
+            initial = makeCredential("hdt1.synthetic-old", tokenId = "slot-old", presence = true).asExpired(),
+            retryFlag = null,
+            exchangeResponses = mutableListOf(),
+        )
+        harness.bindReady()
+        harness.controller.onCredentialExpired(fromPresenceReport = true)
+        harness.awaitIdleRenewal { harness.renewalProbes == 1 && !harness.isBusy() }
+        assertEquals(0, harness.exchangeBodies.size)
+        assertTrue(harness.controller.hasExpiredDevice())
+    }
+
+    @Test
+    fun locallyRemovedPhoneRenewsWithoutOptInAndKeepsRemovedMarker() = runTest {
+        val harness = createHarness(
+            initial = makeCredential("hdt1.synthetic-old", tokenId = "slot-old", presence = true).asExpired(),
+            exchangeResponses = mutableListOf(
+                // Even if the server defensively echoed presence.report, the removal stays remembered.
+                { HestiaResponse(200, exchangeReply("hdt1.synthetic-new", tokenId = "slot-new", presence = true)) },
+            ),
+        )
+        harness.enrollmentStore.update {
+            it.copy(refusedToken = alarmAccountKey(Origin, "hdt1.synthetic-old"), enrollAsked = false)
+        }
+        harness.bindReady()
+        harness.controller.onCredentialExpired(fromPresenceReport = true)
+        harness.awaitIdleRenewal { harness.installed()?.expired == false }
+
+        assertEquals(1, harness.exchangeBodies.size)
+        assertNull(harness.exchangeBodies.single()["presence_opt_in"])
+        assertTrue(harness.presence.removed)
+        assertEquals(alarmAccountKey(Origin, "hdt1.synthetic-new"), harness.enrollmentStore.read().refusedToken)
+        assertFalse(harness.presence.ui.value.reporting)
+    }
+
+    @Test
+    fun droppedPresenceInRenewalReplyMarksPhoneRemoved() = runTest {
+        val harness = createHarness(
+            initial = makeCredential("hdt1.synthetic-old", tokenId = "slot-old", presence = true).asExpired(),
+            exchangeResponses = mutableListOf(
+                { HestiaResponse(200, exchangeReply("hdt1.synthetic-new", tokenId = "slot-new", presence = false)) },
+            ),
+        )
+        harness.bindReady()
+        harness.controller.onCredentialExpired(fromPresenceReport = true)
+        harness.awaitIdleRenewal {
+            !harness.isBusy() && harness.installed()?.expired == false && !harness.controller.hasExpiredDevice()
+        }
+
+        assertEquals("true", harness.exchangeBodies.single()["presence_opt_in"]?.jsonPrimitive?.content)
+        assertTrue(harness.presence.removed)
+        assertEquals(AlarmRepair.PairAgain, harness.presence.ui.value.repair)
+        assertEquals(1, harness.exchangeBodies.size)
+    }
+
+    @Test
+    fun budgetOrReceiptExpiryProbesPresenceFirst() = runTest {
+        val refused = createHarness(
+            initial = makeCredential("hdt1.synthetic-old", tokenId = "slot-old", presence = true),
+            probeResult = AlarmReportResult.Refused,
+            exchangeResponses = mutableListOf(
+                { HestiaResponse(200, exchangeReply("hdt1.synthetic-new", tokenId = "slot-new", presence = false)) },
+            ),
+        )
+        refused.bindReady()
+        refused.controller.onTokenExpired(checkNotNull(refused.installed()))
+        refused.awaitIdleRenewal { refused.installed()?.token == "hdt1.synthetic-new" }
+        assertEquals(1, refused.probeCalls)
+        assertEquals(1, refused.exchangeBodies.size)
+        assertNull(refused.exchangeBodies.single()["presence_opt_in"])
+        assertTrue(refused.presence.removed)
+
+        val stillEnrolled = createHarness(
+            initial = makeCredential("hdt1.synthetic-old", tokenId = "slot-old", presence = true),
+            probeResult = AlarmReportResult.DeviceExpired,
+            exchangeResponses = mutableListOf(
+                { HestiaResponse(200, exchangeReply("hdt1.synthetic-new", tokenId = "slot-new", presence = true)) },
+            ),
+        )
+        stillEnrolled.bindReady()
+        stillEnrolled.controller.onTokenExpired(checkNotNull(stillEnrolled.installed()))
+        stillEnrolled.awaitIdleRenewal { stillEnrolled.installed()?.token == "hdt1.synthetic-new" }
+        assertEquals(1, stillEnrolled.probeCalls)
+        assertEquals("true", stillEnrolled.exchangeBodies.single()["presence_opt_in"]?.jsonPrimitive?.content)
+        assertFalse(stillEnrolled.presence.removed)
+
+        val probeTransient = createHarness(
+            initial = makeCredential("hdt1.synthetic-old", tokenId = "slot-old", presence = true),
+            probeResult = AlarmReportResult.Retry,
+            exchangeResponses = mutableListOf(),
+        )
+        probeTransient.bindReady()
+        probeTransient.controller.onTokenExpired(checkNotNull(probeTransient.installed()))
+        probeTransient.awaitIdleRenewal { probeTransient.probeCalls == 1 && !probeTransient.isBusy() }
+        assertEquals(1, probeTransient.probeCalls)
+        assertEquals(0, probeTransient.exchangeBodies.size)
+    }
+
+    @Test
+    fun priorInvalidFallsBackWithoutPriorOrPresenceOptIn() = runTest {
+        val harness = createHarness(
+            initial = makeCredential("hdt1.synthetic-old", tokenId = "slot-old", presence = true).asExpired(),
+            exchangeResponses = mutableListOf(
+                { HestiaResponse(409, """{"error":{"code":"device_token_prior_invalid"}}""") },
+                { HestiaResponse(200, exchangeReply("hdt1.synthetic-fresh", tokenId = "slot-fresh", presence = false)) },
+            ),
+        )
+        harness.bindReady()
+        harness.controller.onCredentialExpired(fromPresenceReport = true)
+        harness.awaitIdleRenewal { harness.installed()?.token == "hdt1.synthetic-fresh" }
+
+        assertEquals(2, harness.exchangeBodies.size)
+        assertEquals("hdt1.synthetic-old", harness.exchangeBodies[0]["prior_token"]?.jsonPrimitive?.content)
+        assertEquals("true", harness.exchangeBodies[0]["presence_opt_in"]?.jsonPrimitive?.content)
+        assertNull(harness.exchangeBodies[1]["prior_token"])
+        assertNull(harness.exchangeBodies[1]["presence_opt_in"])
+        assertEquals("hdt1.synthetic-fresh", harness.installed()?.token)
+        assertTrue(harness.presence.removed)
+    }
+
+    @Test
+    fun forbiddenStopsAutoRenewalWithoutLoop() = runTest {
+        val harness = createHarness(
+            initial = makeCredential("hdt1.synthetic-old", tokenId = "slot-old", presence = true).asExpired(),
+            exchangeResponses = mutableListOf(
+                { HestiaResponse(403, """{"error":{"code":"budget_forbidden"}}""") },
+            ),
+        )
+        harness.bindReady()
+        harness.controller.onCredentialExpired(fromPresenceReport = true)
+        harness.awaitIdleRenewal { harness.renewalProbes == 1 && !harness.isBusy() }
+        assertEquals(1, harness.exchangeBodies.size)
+        assertTrue(harness.controller.hasExpiredDevice())
+
+        harness.controller.onAppForeground()
+        harness.awaitChecked()
+        assertEquals(1, harness.exchangeBodies.size)
+    }
+
+    @Test
+    fun invalidUnusedSuccessorRetriesSavedEndedPriorOnceUntilAccepted() = runTest {
+        val harness = createHarness(
+            initial = makeCredential("hdt1.synthetic-old", tokenId = "slot-old", presence = true).asExpired(),
+            exchangeResponses = mutableListOf(
+                { HestiaResponse(200, exchangeReply("hdt1.synthetic-first", tokenId = "slot-first", presence = true)) },
+                { HestiaResponse(200, exchangeReply("hdt1.synthetic-retried", tokenId = "slot-first", presence = true)) },
+            ),
+        )
+        harness.bindReady()
+        harness.controller.onCredentialExpired(fromPresenceReport = true)
+        harness.awaitIdleRenewal { harness.installed()?.token == "hdt1.synthetic-first" }
+        val first = checkNotNull(harness.installed())
+        assertEquals("hdt1.synthetic-first", first.token)
+
+        harness.controller.onTokenInvalid(first)
+        harness.awaitIdleRenewal { harness.installed()?.token == "hdt1.synthetic-retried" }
+        assertEquals(2, harness.exchangeBodies.size)
+        assertEquals("hdt1.synthetic-old", harness.exchangeBodies[1]["prior_token"]?.jsonPrimitive?.content)
+        val retried = checkNotNull(harness.installed())
+        assertEquals("hdt1.synthetic-retried", retried.token)
+
+        // Once accepted, the saved ended prior is cleared so a later invalid does not replay it.
+        harness.controller.confirmTokenAccepted(Origin, retried.token)
+        harness.awaitIdleRenewal { harness.store.readRenewalPrior(retried) == null }
+        assertNull(harness.store.readRenewalPrior(retried))
+    }
+
+    @Test
+    fun budgetAndReceiptStoresForwardTokenDenialAndAcceptance() = runTest {
+        val credential = makeCredential("hdt1.synthetic-active", tokenId = "slot-1", presence = false)
+        val auth = authorization(HestiaDeviceExchangeApi { HestiaResponse(200) })
+        val access = HestiaPairedDeviceAccess(credential, auth, generation = 1)
+        val denials = mutableListOf<HestiaDeviceTokenDenial>()
+        val accepted = mutableListOf<String>()
+
+        val expiredBody = """{"ok":false,"error":"device_token_expired"}"""
+        val invalidBody = """{"ok":false,"error":"device_token_invalid"}"""
+        val budgetStore = HestiaBudgetStore(
+            backgroundScope,
+            HestiaBudgetApi { request ->
+                if (request.path == MonthlyBudgetPath) HestiaResponse(401, expiredBody)
+                else HestiaResponse(200, """{"ok":true,"categories":[]}""")
+            },
+            HestiaBudgetTransactionsApi { HestiaResponse(401, invalidBody) },
+            currentAccess = { access },
+            onDenied = {},
+            onTokenDenied = { _, d -> denials += d },
+            onTokenAccepted = { accepted += it.token },
+        )
+        budgetStore.open()
+        runCurrent()
+        assertEquals(listOf(HestiaDeviceTokenDenial.Expired), denials)
+
+        val txStore = HestiaBudgetTransactionsStore(
+            backgroundScope,
+            loader = HestiaBudgetTransactionLoader { _, _, _ ->
+                throw HestiaBudgetFailure(HestiaBudgetFailureKind.Unauthorized, HestiaDeviceTokenDenial.Invalid)
+            },
+            isScopeCurrent = { true },
+            onDenied = {},
+            onTokenDenied = { denials += it },
+        )
+        txStore.open(HestiaBudgetTransactionQuery(YearMonth.of(2026, 12), "PLN"))
+        runCurrent()
+        assertEquals(listOf(HestiaDeviceTokenDenial.Expired, HestiaDeviceTokenDenial.Invalid), denials)
+
+        val inboxStore = HestiaReceiptInboxStore(
+            backgroundScope,
+            HestiaReceiptInboxApi { request ->
+                if (request.path == "/api/auth/features") HestiaResponse(200, featuresJson("true"))
+                else HestiaResponse(401, expiredBody)
+            },
+            currentAccess = { access },
+            onDenied = {},
+            onTokenDenied = { _, d -> denials += d },
+            onTokenAccepted = { accepted += it.token },
+        )
+        inboxStore.open()
+        runCurrent()
+        assertEquals(
+            listOf(
+                HestiaDeviceTokenDenial.Expired,
+                HestiaDeviceTokenDenial.Invalid,
+                HestiaDeviceTokenDenial.Expired,
+            ),
+            denials,
+        )
+
+        val writeDenials = mutableListOf<HestiaDeviceTokenDenial>()
+        var writeAccepted = 0
+        val submissionStore = HestiaReceiptSubmissionStore(
+            HestiaReceiptSubmissionApi(
+                auth,
+                credential,
+                isCurrent = { true },
+                transport = { HestiaResponse(401, expiredBody) },
+            ),
+            backgroundScope,
+            initialText = "Synthetic Shop\nTOTAL 10.00 PLN",
+            onTokenDenied = { writeDenials += it },
+            onTokenAccepted = { writeAccepted++ },
+        )
+        submissionStore.readText()
+        runCurrent()
+        assertEquals(listOf(HestiaDeviceTokenDenial.Expired), writeDenials)
+        assertEquals(0, writeAccepted)
+        assertEquals(0, accepted.size)
+    }
+
+    private suspend fun TestScope.createHarness(
+        initial: HestiaDeviceCredential,
+        retryFlag: String? = "true",
+        probeResult: AlarmReportResult = AlarmReportResult.DeviceExpired,
+        currentPlace: AlarmHome? = null,
+        exchangeResponses: MutableList<() -> HestiaResponse>,
+    ): Harness {
+        val store = testStore()
+        val attemptStore = FileHestiaDevicePairingAttemptStore(folder.newFolder())
+        val enrollmentStore = MemoryAlarmEnrollmentStore().apply {
+            update {
+                AlarmEnrollment(
+                    reporting = true,
+                    home = AlarmHome.of(52.2297, 21.0122),
+                    homeId = "synthetic-home",
+                    account = Account,
+                )
+            }
+        }
+        val harness = Harness(store, attemptStore, enrollmentStore, probeResult, currentPlace, retryFlag, exchangeResponses, this)
+        runTestSave(store, initial)
+        return harness
+    }
+
+    private suspend fun runTestSave(store: HestiaDeviceCredentialStore, credential: HestiaDeviceCredential) {
+        assertTrue(store.save(credential))
+    }
+
+    private fun testStore() = HestiaDeviceCredentialStore(folder.newFolder(), TestKeys)
+
+    private fun authorization(api: HestiaDeviceExchangeApi): HestiaDeviceAuthorization =
+        HestiaDeviceAuthorization.decode(
+            Session,
+            Json.parseToJsonElement(CapabilitiesJson).jsonObject,
+            budgetReadAdvertised = true,
+            budgetDelegatedRead = false,
+            exchangeContract = HestiaDelegatedBudgetContract,
+            supportsAlarm0103 = true,
+            offersExchange = true,
+        )
+
+    private fun makeCredential(token: String, tokenId: String, presence: Boolean): HestiaDeviceCredential {
+        val permissions = buildList {
+            add("budget.view")
+            add("budget.receipts.add")
+            add("budget.receipts.view")
+            add("budget.receipts.edit")
+            if (presence) add(HestiaPresenceReportPermission)
+        }
+        val json = Json.parseToJsonElement(
+            """{"token":"$token","token_id":"$tokenId","actor":"$Actor","owner":"$Actor","owner_key":"$OwnerKey","scope":"device","expires_at":"2027-03-01T00:00:00Z","issued_permissions":[${permissions.joinToString(",") { "\"$it\"" }}]}""",
+        ).jsonObject
+        return checkNotNull(HestiaDeviceCredential.fromExchange(Session, json))
+    }
+
+    private inner class Harness(
+        val store: HestiaDeviceCredentialStore,
+        attemptStore: FileHestiaDevicePairingAttemptStore,
+        val enrollmentStore: MemoryAlarmEnrollmentStore,
+        probeResult: AlarmReportResult,
+        currentPlace: AlarmHome?,
+        retryFlag: String?,
+        exchangeResponses: MutableList<() -> HestiaResponse>,
+        private val testScope: TestScope,
+    ) {
+        private val scope: kotlinx.coroutines.CoroutineScope = testScope.backgroundScope
+        val exchangeBodies = mutableListOf<JsonObject>()
+        var inForeground = true
+        var probeCalls = 0
+        var renewalProbes = 0
+        var locatorCalls = 0
+
+        val api = HestiaDeviceExchangeApi { request ->
+            when (request.path) {
+                "/api/auth/features" -> {
+                    val isRenewal = request.contractVersion == HestiaDeviceRenewalContract
+                    if (isRenewal) renewalProbes++
+                    HestiaResponse(200, if (isRenewal) featuresJson(retryFlag) else featuresJson("true"))
+                }
+                "/api/me/capabilities" -> HestiaResponse(200, CapabilitiesJson)
+                HestiaDeviceExchangePath -> {
+                    exchangeBodies += checkNotNull(request.body?.jsonBody())
+                    exchangeResponses.removeFirst().invoke()
+                }
+                else -> HestiaResponse(200, """{"ok":true}""")
+            }
+        }
+
+        val presence = AlarmPresenceCoordinator(
+            store = enrollmentStore,
+            geofence = object : AlarmGeofenceMonitor {
+                override fun replace(home: AlarmHome, requestId: String, onSettled: (AlarmFenceResult) -> Unit): Boolean {
+                    onSettled(AlarmFenceResult.Registered)
+                    return true
+                }
+                override fun clear() {}
+            },
+            scheduler = object : AlarmRefreshScheduler {
+                override fun ensure() {}
+                override fun cancel() {}
+                override fun deliverSoon() {}
+            },
+            locator = AlarmLocator {
+                locatorCalls++
+                currentPlace
+            },
+            reporter = AlarmPresenceReporter { _, _, _ -> AlarmReportResult.Recorded },
+            scope = scope,
+            locationGranted = { true },
+            markCredentialExpired = { store.markExpired(it.origin, it.token) },
+        )
+
+        val controller = HestiaDevicePairingController(
+            scope = scope,
+            store = store,
+            attemptStore = attemptStore,
+            api = api,
+            presenceIntent = { presence.reportingIntent },
+            presenceReady = { presence.enrollmentReady },
+            scheduleRevocations = {},
+        ).also { pairing ->
+            pairing.isInForeground = { inForeground }
+            pairing.presenceRemoved = { presence.removed }
+            pairing.onPresenceRemoved = { presence.keepRemoved(it) }
+            pairing.onPresenceTokenInstalled = {
+                presence.follow(pairing, pairing.state.value)
+                presence.onEnrolled()
+            }
+            pairing.probeExpiredPresence = {
+                probeCalls++
+                probeResult
+            }
+        }
+
+        fun isBusy(): Boolean = controller.state.value.let { it.isChecking || it.ui?.isBusy == true }
+
+        suspend fun bindReady() {
+            controller.bind(Session)
+            awaitIdleRenewal { !controller.state.value.isChecking && controller.state.value.ui != null }
+        }
+
+        suspend fun awaitChecked() {
+            awaitIdleRenewal { !controller.state.value.isChecking && controller.state.value.ui?.isBusy == false }
+        }
+
+        suspend fun awaitIdleRenewal(predicate: suspend () -> Boolean) {
+            val deadline = System.nanoTime() + 5_000_000_000L
+            while (!predicate()) {
+                check(System.nanoTime() < deadline) { "Timed out waiting for renewal state" }
+                testScope.runCurrent()
+                withContext(Dispatchers.Default) { kotlinx.coroutines.delay(5) }
+            }
+            testScope.runCurrent()
+            presence.follow(controller, controller.state.value)
+            testScope.runCurrent()
+        }
+
+        suspend fun installed(): HestiaDeviceCredential? =
+            (store.readInstalled() as? HestiaDeviceCredentialRead.Found)?.credential
+    }
+
+    private companion object {
+        val Origin = requireNotNull(HestiaOrigin.parse("https://hestia.example"))
+        const val Actor = "synthetic-user"
+        const val OwnerKey = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        val Session = HestiaSession(Origin, Actor, "session-bearer-synthetic")
+        val Account = alarmAccountKey(Origin, Actor)
+        val CapabilitiesJson = """
+            {
+              "user": "$Actor",
+              "own_budget": {
+                "can_view": true,
+                "can_use_receipts": true,
+                "permissions": ["budget.view","budget.edit","budget.receipts.add","budget.receipts.view","budget.receipts.edit"]
+              },
+              "delegated_receipts": null,
+              "installation_permissions": ["presence.report"]
+            }
+        """.trimIndent()
+        val TestKeys = object : HestiaDeviceCredentialKeys {
+            private val key: SecretKey = SecretKeySpec(ByteArray(32) { 7 }, "AES")
+            override fun current(): SecretKey = key
+            override fun getOrCreate(): SecretKey = key
+        }
+
+        fun featuresJson(retry: String?): String = buildString {
+            append("""{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null""")
+            if (retry != null) append(""","device_token_renewal_retry":$retry""")
+            append("}")
+        }
+
+        fun exchangeReply(token: String, tokenId: String, presence: Boolean): String {
+            val permissions = buildList {
+                add("budget.view")
+                add("budget.receipts.add")
+                add("budget.receipts.view")
+                add("budget.receipts.edit")
+                if (presence) add(HestiaPresenceReportPermission)
+            }
+            return """{"token":"$token","token_id":"$tokenId","actor":"$Actor","owner":"$Actor","owner_key":"$OwnerKey","scope":"device","expires_at":"2027-03-01T00:00:00Z","issued_permissions":[${permissions.joinToString(",") { "\"$it\"" }}]}"""
+        }
+
+        fun String.jsonBody(): JsonObject = Json.parseToJsonElement(this).jsonObject
+    }
+}

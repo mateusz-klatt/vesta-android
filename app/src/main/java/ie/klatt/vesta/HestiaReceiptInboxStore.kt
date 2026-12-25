@@ -19,6 +19,8 @@ internal class HestiaReceiptInboxStore(
     private val evidenceCooldown: () -> HestiaReceiptEvidenceDetailCooldown? = { null },
     /** Reads receipt groups. Null offers none. */
     groupsApi: HestiaReceiptGroupsApi? = null,
+    private val onTokenDenied: (HestiaDeviceCredential, HestiaDeviceTokenDenial) -> Unit = { _, _ -> },
+    private val onTokenAccepted: (HestiaDeviceCredential) -> Unit = {},
 ) {
     private val mutableUi = MutableStateFlow<HestiaReceiptInboxUi?>(null)
     val ui = mutableUi.asStateFlow()
@@ -98,6 +100,7 @@ internal class HestiaReceiptInboxStore(
         listJob = requests.launch {
             try {
                 val receipts = loadAll(opened)
+                if (isCurrent(opened)) onTokenAccepted(opened.access.credential)
                 update(opened) { it.copy(content = HestiaReceiptInboxContent.Loaded(receipts)) }
             } catch (failure: HestiaReceiptInboxFailure) {
                 if (!handleDenial(opened, failure)) update(opened) { it.copy(content = failure.kind.toUi()) }
@@ -794,8 +797,13 @@ internal class HestiaReceiptInboxStore(
 
     private fun handleDenial(opened: Active, failure: HestiaReceiptInboxFailure): Boolean {
         if (failure.kind !in AccessDenials || !isCurrent(opened)) return false
+        val tokenDenial = when (failure.kind) {
+            HestiaReceiptInboxFailureKind.DeviceExpired -> HestiaDeviceTokenDenial.Expired
+            HestiaReceiptInboxFailureKind.DeviceInvalid -> HestiaDeviceTokenDenial.Invalid
+            else -> null
+        }
         close()
-        onDenied()
+        if (tokenDenial != null) onTokenDenied(opened.access.credential, tokenDenial) else onDenied()
         return true
     }
 

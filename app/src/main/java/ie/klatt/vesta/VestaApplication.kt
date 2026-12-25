@@ -81,13 +81,14 @@ internal open class VestaApplication : Application(), AlarmPresenceHost, AlarmPu
     override val alarm: AlarmPresenceCoordinator by lazy {
         val credentials = HestiaDeviceCredentialStore(this)
         val vault = AlarmHomeVault.open(this)
+        val alarmScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         AlarmPresenceCoordinator(
             store = vault,
             geofence = PlayAlarmGeofence(this),
             scheduler = WorkAlarmRefreshScheduler(this),
             locator = FusedAlarmLocator(this),
             reporter = HestiaAlarmPresenceApi(),
-            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+            scope = alarmScope,
             headlessCredential = { storedPresenceCredential(credentials.readInstalled()) },
             markCredentialExpired = { credentials.markExpired(it.origin, it.token) },
             bootCount = { currentBootCount(this) },
@@ -96,7 +97,11 @@ internal open class VestaApplication : Application(), AlarmPresenceHost, AlarmPu
                 granted(Manifest.permission.ACCESS_FINE_LOCATION) &&
                     granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
             },
-        )
+        ).also { coordinator ->
+            coordinator.onTokenAccepted = { bearer ->
+                alarmScope.launch { credentials.confirmAccepted(bearer.origin, bearer.token) }
+            }
+        }
     }
 
     private fun granted(permission: String): Boolean =

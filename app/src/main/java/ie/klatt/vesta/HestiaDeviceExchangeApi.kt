@@ -19,6 +19,9 @@ import kotlinx.serialization.json.put
 /** Contract that negotiates delegated budget reads. Older servers omit the new fields. */
 internal const val HestiaDelegatedBudgetContract = "0.87.0"
 
+/** Contract that retries a lost ended-token renewal answer in place instead of issuing an unenrolled device. */
+internal const val HestiaDeviceRenewalContract = "0.126.0"
+
 /** The ledger BudgetAccess compares. A permission-only change, such as losing `budget.edit`, is a new value. */
 internal enum class HestiaBudgetRole { Owner, Delegate }
 
@@ -317,6 +320,49 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
         )
     }
 
+    /**
+     * Checks `device_token_renewal_retry` at 0.126.0 before sending an ended `prior_token`. Fails closed to false
+     * on older servers or malformed replies so an older server never receives `0.126.0` or an ended `prior_token`.
+     */
+    suspend fun supportsDeviceTokenRenewalRetry(
+        session: HestiaSession,
+        isCurrent: (HestiaSession) -> Boolean,
+    ): Boolean {
+        val response = try {
+            executeProbe(
+                HestiaRequest(
+                    session.origin,
+                    "GET",
+                    "/api/auth/features",
+                    contractVersion = HestiaDeviceRenewalContract,
+                ),
+                session,
+                isCurrent,
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: HestiaFailure) {
+            return false
+        } catch (_: HestiaDeviceRequestFailure) {
+            return false
+        }
+        if (response.status != HttpURLConnection.HTTP_OK) return false
+        val advertised = try {
+            response.readObject()
+        } catch (_: HestiaFailure) {
+            return false
+        } catch (_: HestiaDeviceRequestFailure) {
+            return false
+        }
+        val authContract = advertised["auth_contract"].unquoted()?.intOrNull ?: return false
+        val names = advertised["features"].stringSet() ?: return false
+        if (advertised.malformedFeatureDocument() || authContract < 2 || !names.containsAll(ModernFeatures)) {
+            return false
+        }
+        val flag = advertised["device_token_renewal_retry"]
+        return flag.isJsonBoolean() && (flag as JsonPrimitive).booleanOrNull == true
+    }
+
     /** @param onSending runs right before the request leaves this phone. After any failure without it, hestia got nothing. */
     suspend fun exchange(
         authorization: HestiaDeviceAuthorization,
@@ -338,6 +384,9 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
             deviceName.none(Char::isISOControl)) { "Invalid device name" }
         // presence_opt_in is rejected below 0.90.0, and omitting it on a later rotation withdraws the grant.
         // A legacy exchange (no negotiated contract) must not send the field. Rotation cannot add it later.
+        // An ended (not unsettled) prior_token renews under 0.126.0, where hestia issues a new token_id unless
+        // retrying a lost renewal answer whose unused successor is still live and enrolled.
+        val endedRenewal = prior != null && prior.expired && !prior.unsettled
         val optIn = presenceOptIn && authorization.exchangeContract != null
         val body = buildJsonObject {
             put("device_name", deviceName)
@@ -350,7 +399,11 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
             HestiaDeviceExchangePath,
             session.installationBearer(),
             body,
-            contractVersion = if (optIn) HestiaAlarmPresenceContract else authorization.exchangeContract,
+            contractVersion = when {
+                endedRenewal -> HestiaDeviceRenewalContract
+                optIn -> HestiaAlarmPresenceContract
+                else -> authorization.exchangeContract
+            },
         )
         onSending()
         val response = transport.execute(request)
@@ -361,8 +414,11 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
         val credential = HestiaDeviceCredential.fromExchange(session, response.readObject())
             ?: invalidReply()
         // Hestia has issued it either way, and for a rotation it has replaced the old bearer, so the caller revokes it.
-        val otherSlot = prior != null && (credential.tokenId != prior.tokenId || credential.owner != prior.owner ||
-            credential.ownerKey != prior.ownerKey)
+        val otherSlot = prior != null && (
+            (!endedRenewal && credential.tokenId != prior.tokenId) ||
+                credential.owner != prior.owner ||
+                credential.ownerKey != prior.ownerKey
+            )
         if (otherSlot || !authorization.admits(credential)) {
             return HestiaDeviceExchangeResult.RejectedIssuance(credential)
         }

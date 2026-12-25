@@ -119,6 +119,9 @@ internal class HttpsHestiaTransport(
         // An older hestia refuses the month's contract version by code, and is asked again without it.
         val captureMonthVersionError = request.method == "GET" && request.path == MonthlyBudgetPath &&
             request.bearerToken != null && request.contractVersion != null
+        // A budget 401 names device_token_expired or device_token_invalid so an ended token can renew in place.
+        val captureBudgetAuthError = request.method == "GET" && request.path in BudgetAuthPaths &&
+            request.bearerToken != null
         // A native exchange error's code proves that hestia itself refused, and why. Without one an intermediary may have
         // answered for a request that hestia carried out.
         val captureExchangeError = request.method == "POST" && request.path == HestiaDeviceExchangePath &&
@@ -148,7 +151,8 @@ internal class HttpsHestiaTransport(
             captureReceiptConfirmError && request.contractVersion != null -> VersionedReceiptConfirmErrors
             captureReceiptConfirmError -> ReceiptConfirmErrors + HttpURLConnection.HTTP_UNAUTHORIZED
             captureBudgetCursorError -> BudgetCursorErrors
-            captureMonthVersionError -> setOf(HttpURLConnection.HTTP_BAD_REQUEST)
+            captureMonthVersionError -> MonthVersionErrors
+            captureBudgetAuthError -> BudgetAuthErrors
             captureReceiptParseError -> ReceiptParseErrors
             captureReceiptWriteDenial -> setOf(HttpURLConnection.HTTP_UNAUTHORIZED)
             captureQrRedeemError -> QrRedeemErrors
@@ -288,6 +292,9 @@ internal class HttpsHestiaTransport(
             "/api/budget/analytics/categories",
             BudgetTransactionsPath,
         )
+        private val BudgetAuthPaths = BoundedBudgetPaths + "/api/budget/analytics/money"
+        private val BudgetAuthErrors = setOf(HttpURLConnection.HTTP_UNAUTHORIZED)
+        private val MonthVersionErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_UNAUTHORIZED)
         private const val MaxJsonErrorBytes = HestiaDeviceRevocationDenialMaxBytes
         private val PresenceErrors = setOf(
             HttpURLConnection.HTTP_BAD_REQUEST,
@@ -304,7 +311,11 @@ internal class HttpsHestiaTransport(
             HttpURLConnection.HTTP_ENTITY_TOO_LARGE,
             HttpURLConnection.HTTP_UNSUPPORTED_TYPE,
         )
-        private val ReceiptReadErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_NOT_FOUND)
+        private val ReceiptReadErrors = setOf(
+            HttpURLConnection.HTTP_BAD_REQUEST,
+            HttpURLConnection.HTTP_UNAUTHORIZED,
+            HttpURLConnection.HTTP_NOT_FOUND,
+        )
         private val ReceiptParseErrors = setOf(HttpURLConnection.HTTP_UNAUTHORIZED, HttpURLConnection.HTTP_ENTITY_TOO_LARGE)
         private val ReceiptDeleteErrors = setOf(HttpURLConnection.HTTP_NOT_FOUND)
         private val ReceiptConfirmErrors = setOf(HttpURLConnection.HTTP_CONFLICT)
@@ -315,7 +326,11 @@ internal class HttpsHestiaTransport(
         private val ManualLinkConfirmErrors = VersionedReceiptConfirmErrors + HttpURLConnection.HTTP_NOT_FOUND
         private val AttachEvidenceErrors = ManualLinkConfirmErrors + HttpURLConnection.HTTP_UNAUTHORIZED
         private val ManualLinkContract = HestiaReceiptTransactionSearchContract.Search.version
-        private val BudgetCursorErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_CONFLICT)
+        private val BudgetCursorErrors = setOf(
+            HttpURLConnection.HTTP_BAD_REQUEST,
+            HttpURLConnection.HTTP_UNAUTHORIZED,
+            HttpURLConnection.HTTP_CONFLICT,
+        )
         private val QrRedeemErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_UNAUTHORIZED)
         private val AlarmDevicesPaths = setOf(HestiaAlarmDevicesPath, HestiaAlarmDevicesUnenrollPath)
         private val AlarmDevicesErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_NOT_FOUND)

@@ -148,6 +148,8 @@ internal class HestiaReceiptSubmissionStore(
     private val requests: CoroutineScope,
     initialText: String = "",
     private val source: HestiaReceiptTextSource = HestiaReceiptTextSource.Paste,
+    private val onTokenDenied: (HestiaDeviceTokenDenial) -> Unit = {},
+    private val onTokenAccepted: () -> Unit = {},
 ) {
     private val mutableUi = MutableStateFlow(HestiaReceiptSubmissionUi(HestiaReceiptSubmissionPage.Text(initialText)))
     val ui = mutableUi.asStateFlow()
@@ -179,6 +181,7 @@ internal class HestiaReceiptSubmissionStore(
         val text = (page as? HestiaReceiptSubmissionPage.Text)?.text ?: return@performWrite
         attempt(page) {
             val draft = api.parseText(text, source)
+            onTokenAccepted()
             previousText = text
             val storedLines = draft.detail["lines"] as? JsonArray ?: throw HestiaFailure(HestiaFailureKind.InvalidResponse)
             val lines = storedLines.map { item ->
@@ -210,6 +213,7 @@ internal class HestiaReceiptSubmissionStore(
                 show(review.withoutChosenCandidate(), R.string.hestia_submission_link_rejected)
                 return@attempt
             }
+            onTokenAccepted()
             previousText = ""
             val linked = receipt["linked"].jsonBoolean()
             show(HestiaReceiptSubmissionPage.Saved(linked))
@@ -266,8 +270,14 @@ internal class HestiaReceiptSubmissionStore(
             throw error
         } catch (error: HestiaReceiptWriteFailure) {
             when {
-                error.status == 401 || error.status == 403 ->
+                error.status == 401 || error.status == 403 -> {
                     stop(R.string.hestia_submission_access, requiresPairing = error.requiresPairing)
+                    when (error.code) {
+                        HestiaReceiptWriteCode.DeviceTokenExpired -> onTokenDenied(HestiaDeviceTokenDenial.Expired)
+                        HestiaReceiptWriteCode.DeviceTokenInvalid -> onTokenDenied(HestiaDeviceTokenDenial.Invalid)
+                        else -> Unit
+                    }
+                }
                 error.status == 429 -> show(current, R.string.hestia_submission_rate_limited)
                 error.code == HestiaReceiptWriteCode.DraftQuota -> show(current, R.string.hestia_submission_draft_quota)
                 error.status == 413 -> show(current, R.string.hestia_submission_too_large)

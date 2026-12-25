@@ -55,9 +55,31 @@ internal class HestiaAlarmPresenceApi(
         credential: AlarmReporterCredential,
         place: AlarmPlace,
         isCurrent: () -> Boolean,
+    ): AlarmReportResult = executeReport(
+        credential,
+        buildJsonObject { put("state", place.wire) }.toString(),
+        isCurrent,
+    )
+
+    /**
+     * Checks whether an ended token was removed from the alarm before auto-renewal asks for `presence_opt_in`.
+     * Uses [place] when known, or `{}` otherwise (hestia checks removal/expiry before parsing the body).
+     */
+    suspend fun probeExpiredToken(
+        credential: AlarmReporterCredential,
+        place: AlarmPlace?,
+    ): AlarmReportResult = executeReport(
+        credential,
+        if (place != null) buildJsonObject { put("state", place.wire) }.toString() else "{}",
+        isCurrent = { true },
+    )
+
+    private suspend fun executeReport(
+        credential: AlarmReporterCredential,
+        body: String,
+        isCurrent: () -> Boolean,
     ): AlarmReportResult {
         if (!isCurrent()) return AlarmReportResult.Skipped
-        val body = buildJsonObject { put("state", place.wire) }.toString()
         val request = HestiaRequest(
             credential.origin,
             "POST",
