@@ -514,6 +514,62 @@ class HestiaAlarmDevicesTest {
     }
 
     @Test
+    fun aLiveReadClearsLoadFailuresAndKeepsRemovalFailures() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.open()
+        runCurrent()
+
+        // A failed reload after removal leaves "Couldn't load"; a later live read clears it.
+        fixture.replies[HestiaAlarmDevicesPath] = { HestiaResponse(503) }
+        fixture.confirm("d1")
+        runCurrent()
+        assertEquals(listOf("d2"), fixture.ids())
+        assertEquals(HestiaAlarmDevicesFailure.Load, fixture.ui.failure)
+
+        fixture.replies[HestiaAlarmDevicesPath] = { HestiaResponse(200, devices(Tablet)) }
+        fixture.alarm.refreshLive()
+        runCurrent()
+        assertEquals(listOf("d2"), fixture.ids())
+        assertNull(fixture.ui.failure)
+
+        // A rate-limited load is also a load failure, so a succeeding live read clears it.
+        fixture.replies[HestiaAlarmDevicesPath] = { HestiaResponse(429) }
+        fixture.store.refresh()
+        runCurrent()
+        assertEquals(HestiaAlarmDevicesFailure.RateLimited, fixture.ui.failure)
+
+        fixture.replies[HestiaAlarmDevicesPath] = { HestiaResponse(200, devices(Phone, Tablet)) }
+        fixture.alarm.refreshLive()
+        runCurrent()
+        assertEquals(listOf("d1", "d2"), fixture.ids())
+        assertNull(fixture.ui.failure)
+
+        // Failures of removing a device stay after a later live read succeeds.
+        val removalFailures = listOf(
+            HestiaResponse(503) to HestiaAlarmDevicesFailure.Remove,
+            HestiaResponse(429) to HestiaAlarmDevicesFailure.RateLimited,
+            HestiaResponse(404) to HestiaAlarmDevicesFailure.Unsupported,
+        )
+        for ((reply, expected) in removalFailures) {
+            fixture.replies[HestiaAlarmDevicesUnenrollPath] = { reply }
+            fixture.confirm("d1")
+            runCurrent()
+            assertEquals(expected, fixture.ui.failure)
+
+            fixture.replies[HestiaAlarmDevicesPath] = { HestiaResponse(200, devices(Tablet)) }
+            fixture.alarm.refreshLive()
+            runCurrent()
+            assertEquals(listOf("d2"), fixture.ids())
+            assertEquals(expected, fixture.ui.failure)
+
+            fixture.replies[HestiaAlarmDevicesPath] = { HestiaResponse(200, devices(Phone, Tablet)) }
+            fixture.store.refresh()
+            runCurrent()
+            assertNull(fixture.ui.failure)
+        }
+    }
+
+    @Test
     fun anOlderReadsRefusalClearsTheRowsUntilAReadThatStartsAfterIt() = runTest {
         val fixture = Fixture(backgroundScope)
         fixture.open()

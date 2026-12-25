@@ -234,38 +234,48 @@ internal class HestiaDevicePairingController(
 
     /**
      * Reads the alarm permissions again while the alarm is open. Only a resolved answer is applied, and only to the
-     * alarm: a failed or unclear check leaves the screen and push as they are. A full check that runs, or starts
-     * meanwhile, decides instead, and so does the one that follows a refusal.
+     * alarm: a failed or unclear check leaves the screen and push as they are, while a 401 for the bound session
+     * reports [HestiaAlarmVerification.Unauthorized]. A full check that runs, or starts meanwhile, decides instead,
+     * and so does the one that follows a refusal.
      */
-    override suspend fun verifyAlarm() {
-        val current = binding ?: return
-        if (verifying || current.authorization == null || current.alarmRefused || probe?.isActive == true) return
+    override suspend fun verifyAlarm(): HestiaAlarmVerification {
+        val current = binding ?: return HestiaAlarmVerification.Checked
+        if (verifying || current.authorization == null || current.alarmRefused || probe?.isActive == true) {
+            return HestiaAlarmVerification.Checked
+        }
         val revision = current.generation
         val refusals = current.alarmRefusals
         verifying = true
+        var unauthorized = false
         val answer = try {
             api.probeAlarm(current.session) { binding === current }
-        } catch (_: HestiaFailure) {
+        } catch (cancelled: CancellationException) {
+            currentCoroutineContext().ensureActive()
             null
-        } catch (_: HestiaDeviceRequestFailure) {
+        } catch (failure: HestiaFailure) {
+            if (failure.kind == HestiaFailureKind.Unauthorized) unauthorized = true
+            null
+        } catch (failure: HestiaDeviceRequestFailure) {
+            if (failure.status == 401 && failure.authenticated) unauthorized = true
             null
         } finally {
             verifying = false
         }
-        if (answer?.alarmResolved != true || binding !== current || current.generation != revision ||
-            current.alarmRefusals != refusals
-        ) {
-            return
+        if (binding !== current) return HestiaAlarmVerification.Checked
+        if (unauthorized) return HestiaAlarmVerification.Unauthorized
+        if (answer?.alarmResolved != true || current.generation != revision || current.alarmRefusals != refusals) {
+            return HestiaAlarmVerification.Checked
         }
         // Version flags that cannot be read don't make a server older. Changed permissions still count.
         val shown = mutableState.value
         if (!answer.alarmVersionKnown && shown.supportsAlarm0103 &&
             answer.canViewAlarm == shown.canViewAlarm && answer.canControlAlarm == shown.canControlAlarm
         ) {
-            return
+            return HestiaAlarmVerification.Checked
         }
         current.alarmAuthorization = answer
         mutableState.value = mutableState.value.withAlarm(answer)
+        return HestiaAlarmVerification.Checked
     }
 
     private fun runQueuedAlarmRecheck(current: Binding) {
