@@ -223,7 +223,7 @@ class HestiaDevicePairingNavigationTest {
         compose.onNodeWithText("Done").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Settings").performClick()
         awaitText("Update Hestia to pair this device.")
-        compose.onNodeWithText("Paired").assertIsDisplayed()
+        compose.onNodeWithText("Paired").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Not paired").assertDoesNotExist()
         compose.onNodeWithText("Unpair phone").assertDoesNotExist()
         compose.onNodeWithText("Pair again").assertDoesNotExist()
@@ -238,7 +238,7 @@ class HestiaDevicePairingNavigationTest {
         compose.onNodeWithText("Done").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Settings").performClick()
         awaitText("Unpair phone")
-        compose.onNodeWithText("Paired").assertIsDisplayed()
+        compose.onNodeWithText("Paired").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Pair again").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Update Hestia to pair this device.").assertDoesNotExist()
     }
