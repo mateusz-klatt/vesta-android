@@ -2913,13 +2913,84 @@ class HestiaDevicePairingControllerTest {
         assertTrue(fixture.current.canViewAlarm)
     }
 
+    @Test
+    fun aQuietAlarmCheckReports401OnlyForTheBoundSession() = runTest {
+        var featuresStatus = 200
+        var capabilitiesStatus = 200
+        var userField = "\"$Actor\""
+        var holdCapabilities: CompletableDeferred<Unit>? = null
+        val fixture = Fixture(
+            backgroundScope,
+            features = { if (featuresStatus == 200) Modern else HestiaResponse(featuresStatus) },
+            capabilitiesReply = {
+                val status = capabilitiesStatus
+                val actor = userField
+                val held = holdCapabilities
+                holdCapabilities = null
+                held?.await()
+                HestiaResponse(
+                    status,
+                    """{"user":$actor,"installation_permissions":["$HestiaAlarmViewPermission","$HestiaAlarmManagePermission"],
+                      "own_budget":{"permissions":["$ReceiptAdd"],"can_use_receipts":true,"can_view":false},"delegated_receipts":null}""",
+                )
+            },
+        )
+        fixture.bindReady()
+        val open = fixture.current
+
+        // An unauthenticated 401 on /api/auth/features is not a refused session.
+        featuresStatus = 401
+        assertEquals(HestiaAlarmVerification.Checked, fixture.controller.verifyAlarm())
+        assertEquals(open, fixture.current)
+        featuresStatus = 200
+
+        // 403 and 503 leave the session and state alone.
+        for (status in listOf(403, 503)) {
+            capabilitiesStatus = status
+            assertEquals(HestiaAlarmVerification.Checked, fixture.controller.verifyAlarm())
+            assertEquals(open, fixture.current)
+        }
+
+        // 401 on /api/me/capabilities reports unauthorized without turning off alarm state.
+        capabilitiesStatus = 401
+        assertEquals(HestiaAlarmVerification.Unauthorized, fixture.controller.verifyAlarm())
+        assertEquals(open, fixture.current)
+
+        // A 200 capability reply with a different or null user is an unclear check, never an expired login.
+        capabilitiesStatus = 200
+        for (strangeUser in listOf("\"someone-else\"", "null")) {
+            userField = strangeUser
+            assertEquals(HestiaAlarmVerification.Checked, fixture.controller.verifyAlarm())
+            assertEquals(open, fixture.current)
+        }
+        userField = "\"$Actor\""
+
+        // A 401 that finishes after a newer login bound never reports unauthorized.
+        val late = CompletableDeferred<Unit>()
+        holdCapabilities = late
+        capabilitiesStatus = 401
+        var outcome: HestiaAlarmVerification? = null
+        val quiet = launch { outcome = fixture.controller.verifyAlarm() }
+        runCurrent()
+
+        capabilitiesStatus = 200
+        val newer = HestiaSession(Origin, Actor, "installer-synthetic-newer")
+        fixture.controller.bind(newer)
+        fixture.await { !it.isChecking && it.canViewAlarm }
+        late.complete(Unit)
+        quiet.join()
+        assertEquals(HestiaAlarmVerification.Checked, outcome)
+        assertEquals(newer, fixture.controller.boundSession())
+        assertTrue(fixture.current.canViewAlarm)
+    }
+
     private inner class Fixture(
         scope: CoroutineScope,
         var permitsReceipts: Boolean = true,
         var receiptPermissions: List<String> = listOf(ReceiptAdd),
         var permitsBudget: Boolean = false,
         var delegatedReceipts: List<String> = emptyList(),
-        var capabilitiesReply: (() -> HestiaResponse)? = null,
+        var capabilitiesReply: (suspend () -> HestiaResponse)? = null,
         features: suspend (HestiaRequest) -> HestiaResponse = { Modern },
         exchange: suspend (HestiaRequest) -> HestiaResponse = { exchangeReply() },
         revoke: suspend (HestiaRequest) -> HestiaResponse = { Revoked },

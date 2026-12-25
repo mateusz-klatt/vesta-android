@@ -23,6 +23,9 @@ internal data class HestiaAlarmAccess(
     val canManageDevices: Boolean get() = canControl && canManageUsers
 }
 
+/** Result of a quiet alarm access check ([HestiaAlarmChecks.verifyAlarm]). */
+internal enum class HestiaAlarmVerification { Checked, Unauthorized }
+
 /** The capability checks that follow a 403, and those that run while the alarm is open. */
 internal interface HestiaAlarmChecks {
     /** hestia refused an alarm request: only a check sent after this confirms the access again. */
@@ -33,8 +36,8 @@ internal interface HestiaAlarmChecks {
 
     fun canRetryAlarm(session: HestiaSession): Boolean = false
 
-    /** Checks the alarm access again. An answer that settles it is published; any other changes nothing. */
-    suspend fun verifyAlarm() = Unit
+    /** Checks the alarm access again. An answer that settles it is published; a 401 reports [HestiaAlarmVerification.Unauthorized]. */
+    suspend fun verifyAlarm(): HestiaAlarmVerification = HestiaAlarmVerification.Checked
 }
 
 /** As iOS AlarmStore.Failure. */
@@ -705,7 +708,14 @@ internal class HestiaAlarmStore(
     suspend fun watchAccess() {
         while (true) {
             delay(MaxRetryMillis)
-            if (state.value != null && !hidden) checks?.verifyAlarm()
+            if (state.value == null || hidden) continue
+            val held = session ?: continue
+            if (boundSession() !== held) continue
+            if (checks?.verifyAlarm() == HestiaAlarmVerification.Unauthorized && boundSession() === held) {
+                if (session === held) close()
+                onSessionExpired(held)
+                return
+            }
         }
     }
 
