@@ -956,6 +956,92 @@ class HestiaAlarmNavigationTest {
     }
 
     @Test
+    fun losingOnlyAlarmControlKeepsAlarmNotificationsAndDeletesNoFcmToken() {
+        ackAllSupported = true
+        role = "viewer"
+        permissions = """["ioc.view","alarm.view","alarm.control"]"""
+        showHome()
+        enableAlarmNotifications()
+        openAlarmScreen()
+        awaitRequest { alarmStreams == 1 }
+
+        permissions = """["ioc.view","alarm.view"]"""
+        val checks = capabilityChecks()
+        compose.mainClock.advanceTimeBy(31_000)
+        awaitRequest { capabilityChecks() > checks }
+        awaitText("You can view the alarm but not change it.")
+        compose.onNodeWithText("Acknowledge").assertDoesNotExist()
+        compose.onNodeWithText("Armed").assertIsNotEnabled()
+        compose.runOnIdle {
+            assertTrue(pushStore.enabled)
+            assertEquals(0, fcmDeletes)
+        }
+    }
+
+    @Test
+    fun a401PlusAFailedCapabilityCheckHidesTheAlarmButton() {
+        showHome()
+        compose.onNodeWithText("Rooms").assertIsDisplayed()
+        awaitAction("Alarm")
+        compose.onNodeWithContentDescription("Alarm").assertIsDisplayed()
+
+        // An unresolved 403/refusal followed by a 401 capability check clears alarm access.
+        capabilitiesStatus = 401
+        var checks = capabilityChecks()
+        compose.runOnIdle {
+            val pairing = checkNotNull(viewModel.devicePairing)
+            pairing.onAlarmRefused()
+            pairing.recheckAlarm()
+        }
+        awaitRequest { capabilityChecks() > checks && checkNotNull(viewModel.devicePairing).state.value.isChecking == false }
+        compose.runOnIdle {
+            val state = checkNotNull(viewModel.devicePairing).state.value
+            assertEquals(HestiaDevicePairingDenial.SignInRequired, state.denial)
+            assertFalse(state.canViewAlarm)
+            assertFalse(state.alarmKnown)
+        }
+
+        // A subsequent failed capability check (503) keeps the Alarm button hidden while still on Home.
+        capabilitiesStatus = 503
+        checks = capabilityChecks()
+        compose.runOnIdle { checkNotNull(viewModel.devicePairing).refresh() }
+        awaitRequest { capabilityChecks() > checks && checkNotNull(viewModel.devicePairing).state.value.isChecking == false }
+        compose.onNodeWithText("Rooms").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Alarm").assertDoesNotExist()
+        compose.runOnIdle {
+            val state = checkNotNull(viewModel.devicePairing).state.value
+            assertFalse(state.canViewAlarm)
+            assertFalse(state.alarmKnown)
+            assertTrue(state.alarmRecheckRequired)
+        }
+    }
+
+    @Test
+    fun anOpenConfirmationDialogFollowsQuietAccessChecks() {
+        ackAllSupported = true
+        role = "viewer"
+        permissions = """["ioc.view","alarm.view","alarm.control"]"""
+        openAlarm()
+        compose.onNodeWithText("Armed").performClick()
+        compose.onNode(hasText("Arm") and hasAnyAncestor(isDialog())).assertIsDisplayed()
+
+        // While alarm.control stays granted, the quiet check leaves the confirmation open.
+        var checks = capabilityChecks()
+        compose.mainClock.advanceTimeBy(31_000)
+        awaitRequest { capabilityChecks() > checks }
+        compose.onNode(hasText("Arm") and hasAnyAncestor(isDialog())).assertIsDisplayed()
+
+        // Losing alarm.control closes the confirmation dialog immediately.
+        permissions = """["ioc.view","alarm.view"]"""
+        checks = capabilityChecks()
+        compose.mainClock.advanceTimeBy(31_000)
+        awaitRequest { capabilityChecks() > checks }
+        awaitText("You can view the alarm but not change it.")
+        compose.onNode(hasText("Arm") and hasAnyAncestor(isDialog())).assertDoesNotExist()
+        compose.runOnIdle { assertNull(viewModel.alarm.ui.value?.pendingConfirmation) }
+    }
+
+    @Test
     fun aCheckFromBeforeARefusalCannotBringTheAlarmBack() {
         openAlarm()
         val held = CompletableDeferred<Unit>()
