@@ -175,7 +175,7 @@ private fun normalizeReceiptShopCharacters(raw: String): String {
 
 /** A typed shop name that Hestia accepts: NFKC-filtered like `_clean_text`, redacted, and shortened to 128 code points. */
 internal fun receiptShopNameFromInput(typed: String): String {
-    var name = normalizeReceiptShopCharacters(receiptShopNameForConfirm(typed.replace(ShopControls, "")))
+    var name = typed.replace(ShopControls, "")
     // A cut, expansion, or character drop can reveal text that looks like a card number, and redacting that can make the
     // name longer again. What is returned stays the same when confirm redacts it once more.
     while (true) {
@@ -375,7 +375,7 @@ internal enum class HestiaReceiptWriteCode(val status: Int, val wireValue: Strin
     DeviceTokenRevoked(HttpURLConnection.HTTP_UNAUTHORIZED, "device_token_revoked"),
     DeviceTokenInvalid(HttpURLConnection.HTTP_UNAUTHORIZED, "device_token_invalid"),
 
-    /** The owner already has the maximum number of open receipt drafts (20). */
+    /** The account has reached its open receipt draft limit (e.g. 20 for a non-owner actor). */
     DraftQuota(HttpURLConnection.HTTP_ENTITY_TOO_LARGE, "budget_receipt_quota_exceeded"),
 }
 
@@ -411,7 +411,7 @@ internal class HestiaReceiptSubmissionApi(
             put("text", prepared)
             put("source_kind", source.wireValue)
         }
-        val response = write("parse-text", body, MaxParseBodyBytes)
+        val response = write("parse-text", body, MaxParseBodyBytes, QuotaCodes)
         val id = response.receiptId()
         val version = response.receiptVersion()
         val detail = response["draft"] as? JsonObject ?: invalidReceiptReply()
@@ -478,7 +478,7 @@ internal class HestiaReceiptSubmissionApi(
         // Confirm uses the server's receipt ID and expected version. A 409 may
         // mean an earlier attempt succeeded or the draft changed elsewhere.
         if (response.status != HttpURLConnection.HTTP_OK) {
-            throw HestiaReceiptWriteFailure(response.status, response.readErrorCode(codes + DeviceDenialCodes + QuotaCodes))
+            throw HestiaReceiptWriteFailure(response.status, response.readErrorCode(codes + DeviceDenialCodes))
         }
         return response.json()
     }

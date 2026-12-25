@@ -844,6 +844,14 @@ class HestiaReceiptSubmissionStoreTest {
         val review = store.ui.value.page as HestiaReceiptSubmissionPage.Review
         assertFalse(review.matchFieldsEdited)
         assertTrue(review.link != null)
+        // Stripped characters leave the match intact; expanding compatibility characters change it.
+        store.editFields { copy(shop = "Fixture\u00A0shop\uE000\u0301") }
+        assertFalse((store.ui.value.page as HestiaReceiptSubmissionPage.Review).matchFieldsEdited)
+        store.editFields { copy(shop = "Fixture\u00A0shop\u2116") }
+        val edited = store.ui.value.page as HestiaReceiptSubmissionPage.Review
+        assertTrue(edited.matchFieldsEdited)
+        store.editFields { copy(shop = "Fixture shop") }
+        assertFalse((store.ui.value.page as HestiaReceiptSubmissionPage.Review).matchFieldsEdited)
         store.save().join()
         assertEquals(HestiaReceiptSubmissionPage.Saved(linked = null), store.ui.value.page)
     }
