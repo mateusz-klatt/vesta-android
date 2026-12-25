@@ -668,6 +668,81 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
+    fun aLockedKeyThen401ThenCorruptRecordStillRevokesTheHeldTokenAtSignOut() = runTest {
+        val fixture = Fixture(backgroundScope)
+        assertTrue(fixture.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
+        fixture.controller.bind(Session)
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired }
+
+        fixture.keys.locked = true
+        fixture.controller.refresh()
+        fixture.await { !it.isChecking && it.problem == HestiaDevicePairingProblem.Storage }
+        fixture.controller.bind(null)
+        fixture.keys.locked = false
+        val record = fixture.credentialFile().apply { writeBytes(ByteArray(10)) }
+
+        fixture.controller.beginSignOut()
+        assertTrue(fixture.controller.queueSignOutRevocation())
+        assertFalse(record.exists())
+        assertEquals(listOf(OneDevice), fixture.store.readRevocations().credentials.map { it.token })
+        assertEquals(1, fixture.scheduledRevocations)
+        assertTrue(fixture.drainRevocations())
+        assertEquals(OneDevice, fixture.posts.single().bearerToken)
+    }
+
+    @Test
+    fun aNewLoginAfterA401WithACorruptRecordStillRevokesTheEarlierTokenAtSignOut() = runTest {
+        val fixture = Fixture(backgroundScope)
+        assertTrue(fixture.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
+        fixture.controller.bind(Session)
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired }
+        fixture.controller.bind(null)
+        val record = fixture.credentialFile().apply { writeBytes(ByteArray(10)) }
+
+        val freshLogin = HestiaSession(Origin, Actor, "installer-synthetic-fresh")
+        fixture.controller.bind(freshLogin)
+        fixture.await { !it.isChecking && it.problem == HestiaDevicePairingProblem.Storage }
+        assertFalse(fixture.controller.hasPairedDevice())
+
+        fixture.controller.beginSignOut()
+        fixture.controller.bind(null)
+        assertTrue(fixture.controller.queueSignOutRevocation())
+        assertFalse(record.exists())
+        assertEquals(listOf(OneDevice), fixture.store.readRevocations().credentials.map { it.token })
+        assertEquals(1, fixture.scheduledRevocations)
+    }
+
+    @Test
+    fun anotherAccountWithACorruptRecordRevokesTheEarlierTokenAtOnce() = runTest {
+        var user = Actor
+        val fixture = Fixture(
+            backgroundScope,
+            capabilitiesReply = {
+                HestiaResponse(
+                    200,
+                    """{"user":"$user","installation_permissions":[],"own_budget":{"permissions":["$ReceiptAdd"],
+                      "can_use_receipts":true,"can_view":false},"delegated_receipts":null}""",
+                )
+            },
+        )
+        assertTrue(fixture.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
+        fixture.controller.bind(Session)
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired }
+        fixture.controller.bind(null)
+        val record = fixture.credentialFile().apply { writeBytes(ByteArray(10)) }
+
+        user = "fixture-other-user"
+        val otherAccount = HestiaSession(Origin, user, "installer-synthetic-other")
+        fixture.controller.bind(otherAccount)
+        fixture.await { !it.isChecking && fixture.scheduledRevocations == 1 }
+        assertFalse(fixture.controller.hasPairedDevice())
+        assertEquals(listOf(OneDevice), fixture.store.readRevocations().credentials.map { it.token })
+        assertFalse(record.exists())
+        assertTrue(fixture.drainRevocations())
+        assertEquals(OneDevice, fixture.posts.single().bearerToken)
+    }
+
+    @Test
     fun aRefusedRevokeStopsAtEightRequestsButAnUnavailableServerIsRetried() = runTest {
         for (refusal in listOf(404, 302, 403)) {
             val fixture = Fixture(backgroundScope, revoke = { HestiaResponse(refusal) })

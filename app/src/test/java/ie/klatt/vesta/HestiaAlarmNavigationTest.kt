@@ -956,6 +956,67 @@ class HestiaAlarmNavigationTest {
     }
 
     @Test
+    fun losingOnlyAlarmControlKeepsAlarmNotificationsAndDeletesNoFcmToken() {
+        ackAllSupported = true
+        role = "viewer"
+        permissions = """["ioc.view","alarm.view","alarm.control"]"""
+        showHome()
+        enableAlarmNotifications()
+        openAlarmScreen()
+        awaitRequest { alarmStreams == 1 }
+
+        permissions = """["ioc.view","alarm.view"]"""
+        val checks = capabilityChecks()
+        compose.mainClock.advanceTimeBy(31_000)
+        awaitRequest { capabilityChecks() > checks }
+        awaitText("You can view the alarm but not change it.")
+        compose.onNodeWithText("Acknowledge").assertDoesNotExist()
+        compose.onNodeWithText("Armed").assertIsNotEnabled()
+        compose.runOnIdle {
+            assertTrue(pushStore.enabled)
+            assertEquals(0, fcmDeletes)
+        }
+    }
+
+    @Test
+    fun a401PlusAFailedCapabilityCheckHidesTheAlarmButton() {
+        alarmModeCode = 401
+        capabilitiesStatus = 200
+        openAlarm()
+        capabilitiesStatus = 503
+        compose.onNodeWithText("Armed").performClick()
+        compose.onNode(hasText("Arm") and hasAnyAncestor(isDialog())).performClick()
+        awaitRequest { viewModel.alarm.ui.value == null }
+        compose.onNodeWithText("Your session ended. Sign in again.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Alarm").assertDoesNotExist()
+    }
+
+    @Test
+    fun anOpenConfirmationDialogFollowsQuietAccessChecks() {
+        ackAllSupported = true
+        role = "viewer"
+        permissions = """["ioc.view","alarm.view","alarm.control"]"""
+        openAlarm()
+        compose.onNodeWithText("Armed").performClick()
+        compose.onNode(hasText("Arm") and hasAnyAncestor(isDialog())).assertIsDisplayed()
+
+        // While alarm.control stays granted, the quiet check leaves the confirmation open.
+        var checks = capabilityChecks()
+        compose.mainClock.advanceTimeBy(31_000)
+        awaitRequest { capabilityChecks() > checks }
+        compose.onNode(hasText("Arm") and hasAnyAncestor(isDialog())).assertIsDisplayed()
+
+        // Losing alarm.control closes the confirmation dialog immediately.
+        permissions = """["ioc.view","alarm.view"]"""
+        checks = capabilityChecks()
+        compose.mainClock.advanceTimeBy(31_000)
+        awaitRequest { capabilityChecks() > checks }
+        awaitText("You can view the alarm but not change it.")
+        compose.onNode(hasText("Arm") and hasAnyAncestor(isDialog())).assertDoesNotExist()
+        compose.runOnIdle { assertNull(viewModel.alarm.ui.value?.pendingConfirmation) }
+    }
+
+    @Test
     fun aCheckFromBeforeARefusalCannotBringTheAlarmBack() {
         openAlarm()
         val held = CompletableDeferred<Unit>()
