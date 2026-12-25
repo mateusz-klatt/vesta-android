@@ -3712,6 +3712,79 @@ class HestiaAlarmPresenceTest {
         assertEquals(2, harness.geofence.replacements)
     }
 
+    @Test
+    fun aCancelledVaultReadKeepsTheHeldCredential() = runTest {
+        val held = CompletableDeferred<Unit>()
+        var calls = 0
+        val harness = harness(
+            enrolledStore(),
+            headless = {
+                if (++calls == 1) {
+                    credential
+                } else {
+                    held.await()
+                    credential
+                }
+            },
+        )
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertTrue(harness.coordinator.ui.value.reporting)
+
+        val second = launch { harness.coordinator.refreshFromWorker() }
+        runCurrent()
+        second.cancel()
+        runCurrent()
+        held.complete(Unit)
+
+        assertTrue(harness.coordinator.ui.value.reporting)
+        harness.coordinator.onPlace(AlarmPlace.Away, listOfNotNull(harness.store.read().homeId))
+        advanceUntilIdle()
+        assertEquals(AlarmPlace.Away, harness.store.read().lastPlace)
+        assertEquals(1, harness.scheduler.delivered)
+    }
+
+    @Test
+    fun aSignOutWhoseRecordCannotBeWrittenStillClearsTheUnrecognizedTokenDigest() = runTest {
+        val gate = MemoryAlarmClearGate().apply { unrecognizedToken = alarmAccountKey(origin, credential.token) }
+        val store = RefusingStore(enrolledStore())
+        val harness = harness(store, gate = gate)
+        store.refuse = true
+
+        harness.coordinator.clearEnrollment(AlarmClearIntent.Clear)
+        assertNull(gate.unrecognizedToken)
+    }
+
+    @Test
+    fun publishJudgesRefusalByRefusalCountsRatherThanAnyStoredDigest() = runTest {
+        val old = alarmAccountKey(origin, "hdt1.synthetic-old")
+        val backing = enrolledStore().apply { update { it.copy(refusedToken = old) } }
+        val store = RefusingStore(backing).apply { refuse = true }
+        val harness = harness(store)
+
+        // With a different valid token in memory, the stale refusedToken on disk must not mark reporting false.
+        harness.coordinator.onAccess(true, credential, paired = true, account = account)
+        assertTrue(harness.coordinator.ui.value.reporting)
+        assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
+
+        // With no token in memory and a stored refusal, reporting is false.
+        harness.coordinator.onAccess(true, null, paired = false, account = account)
+        assertFalse(harness.coordinator.ui.value.reporting)
+    }
+
+    @Test
+    fun aColdCrossingWakeWithAStaleRefusalAdoptsTheNewTokenAndDelivers() = runTest {
+        val old = alarmAccountKey(origin, "hdt1.synthetic-old")
+        val store = enrolledStore().apply { update { it.copy(refusedToken = old, homeId = "synthetic-home") } }
+        val harness = harness(store, headless = { credential })
+
+        harness.coordinator.onTransition(AlarmPlace.Away, listOf("synthetic-home"))
+
+        assertEquals(AlarmPlace.Away, store.read().lastPlace)
+        assertTrue(store.read().undelivered)
+        assertNull(store.read().refusedToken)
+        assertEquals(1, harness.scheduler.delivered)
+    }
+
     /** The files of a real clear gate, which one process after another opens. */
     private inner class GateFiles {
         private val directory = folder.newFolder()

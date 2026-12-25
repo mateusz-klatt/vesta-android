@@ -783,6 +783,10 @@ internal class AlarmPresenceCoordinator(
      * [onPlace] for a broadcast, which Android may end as soon as it finishes: returns once the delivery is stored.
      */
     suspend fun onTransition(place: AlarmPlace, geofenceIds: Collection<String>) {
+        // A cold wake may see a stale refusal from an earlier token; read the vault before dropping the crossing.
+        if (!accessKnown && credential == null && currentEnrollment().refusedToken != null) {
+            adoptStoredCredential()
+        }
         // Read first: settling may already replace the fence.
         val fence = currentEnrollment().homeId
         // Not stored in time: the record says so, and the next wake queues it.
@@ -1084,19 +1088,28 @@ internal class AlarmPresenceCoordinator(
             is RecordState.ClearOwed -> return true
         }
         if (!enrollment.reporting || enrollment.home == null || enrollment.unpairing) return true
+        val previous = credential
         credential = null
         val stored = try {
             headlessCredential()
         } catch (cancelled: CancellationException) {
+            // A cancelled read proves nothing about the held token; restore it unless access or opt-out changed.
+            if (!accessKnown && credential == null && previous != null && localClear == null &&
+                currentEnrollment().reporting
+            ) {
+                credential = previous
+            }
             throw cancelled
         } catch (_: Exception) {
             // The app's own answer, if it came meanwhile, is newer.
             if (!accessKnown) credentialUnreadable = true
             return false
         }
-        if (!accessKnown) credentialUnreadable = false
+        if (accessKnown) return true
+        credentialUnreadable = false
         if (stored == null) {
-            if (!accessKnown) tokenAbsent = true
+            credential = null
+            tokenAbsent = true
             return true
         }
         // The app may have resolved access, or the person may have opted out, while the token was read.
@@ -1106,10 +1119,18 @@ internal class AlarmPresenceCoordinator(
             RecordState.Unreadable -> return false
             is RecordState.ClearOwed -> return true
         }
-        if (accessKnown || !current.reporting || current.account == null || stored.account != current.account) return true
-        if (stored == expiredCredential) return true
+        if (accessKnown) return true
+        if (!current.reporting || current.account == null || stored.account != current.account ||
+            stored == expiredCredential
+        ) {
+            credential = null
+            return true
+        }
         noteToken(stored)
-        if (stored == refusedCredential) return true
+        if (stored == refusedCredential) {
+            credential = null
+            return true
+        }
         allowed = true
         paired = true
         tokenAbsent = false
@@ -1135,6 +1156,7 @@ internal class AlarmPresenceCoordinator(
             // What an earlier opt-out or sign-out still owes stays owed.
             val earlier = (readRecord() as? RecordState.ClearOwed)?.intent
             val owed = maxOf(intent, earlier ?: intent)
+            if (owed == AlarmClearIntent.Clear) clearGate.unrecognizedToken = null
             localClear = owed
             clearGate.record(owed)
         }
@@ -1600,7 +1622,7 @@ internal class AlarmPresenceCoordinator(
             // [AlarmPresenceUi.pairingUnreadable] says so. Only a token that hestia refused is known to need another,
             // and as below, location access and home come first.
             credentialUnreadable -> {
-                val refused = refusedCredential != null || enrollment.refusedToken != null
+                val refused = refusedCredential != null || refusalCounts(enrollment)
                 if (refused && locationReady && enrollment.home != null) AlarmRepair.PairAgain else AlarmRepair.None
             }
             // Location access and home come first; with both, the phone first tries to enroll by itself.
@@ -1611,7 +1633,7 @@ internal class AlarmPresenceCoordinator(
             visible = allowed,
             optedIn = enrollment.reporting,
             reporting = enrollment.reporting && !unrecognized && refusedCredential == null &&
-                (credential != null || enrollment.refusedToken == null),
+                !refusalCounts(enrollment),
             homeSaved = enrollment.home != null,
             phase = phase,
             repair = repair,
