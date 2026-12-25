@@ -132,19 +132,58 @@ private val ReceiptTime: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm"
 private const val MaxShopNameCodePoints = 128
 private val ShopControls = Regex("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F\\p{Cf}\\p{Cs}]")
 private val ShopWhitespace = Regex("[\\p{javaWhitespace}\\p{Z}\\u0085]+")
+private val ShopKeptCategories = setOf(
+    Character.UPPERCASE_LETTER.toInt(),
+    Character.LOWERCASE_LETTER.toInt(),
+    Character.TITLECASE_LETTER.toInt(),
+    Character.MODIFIER_LETTER.toInt(),
+    Character.OTHER_LETTER.toInt(),
+    Character.CONNECTOR_PUNCTUATION.toInt(),
+    Character.DASH_PUNCTUATION.toInt(),
+    Character.START_PUNCTUATION.toInt(),
+    Character.END_PUNCTUATION.toInt(),
+    Character.INITIAL_QUOTE_PUNCTUATION.toInt(),
+    Character.FINAL_QUOTE_PUNCTUATION.toInt(),
+    Character.OTHER_PUNCTUATION.toInt(),
+    Character.MATH_SYMBOL.toInt(),
+    Character.CURRENCY_SYMBOL.toInt(),
+    Character.MODIFIER_SYMBOL.toInt(),
+    Character.OTHER_SYMBOL.toInt(),
+)
 
 /** The shop name as confirm sends it and as Hestia binds candidate tokens to it: NFC, collapsed whitespace, redacted. */
 internal fun receiptShopNameForConfirm(raw: String): String =
     PANRedactor.redact(Normalizer.normalize(raw, Normalizer.Form.NFC).replace(ShopWhitespace, " ").trim())
 
-/** A typed shop name that Hestia accepts: without hidden characters, and shortened to its limit, as on iOS. */
+/** Matches Hestia's `_normalize_receipt_text` for a single-line shop name: NFKC, then [L, P, S, Nd -> ASCII, ' ']. */
+private fun normalizeReceiptShopCharacters(raw: String): String {
+    val nfkc = Normalizer.normalize(raw, Normalizer.Form.NFKC)
+    val kept = buildString(nfkc.length) {
+        nfkc.codePoints().forEach { point ->
+            when {
+                point == ' '.code || point in '0'.code..'9'.code -> appendCodePoint(point)
+                Character.getType(point) in ShopKeptCategories -> appendCodePoint(point)
+                point >= 128 && Character.getType(point) == Character.DECIMAL_DIGIT_NUMBER.toInt() -> {
+                    val digit = Character.getNumericValue(point)
+                    if (digit in 0..9) append('0' + digit)
+                }
+            }
+        }
+    }
+    return kept.replace(ShopWhitespace, " ").trim()
+}
+
+/** A typed shop name that Hestia accepts: NFKC-filtered like `_clean_text`, redacted, and shortened to 128 code points. */
 internal fun receiptShopNameFromInput(typed: String): String {
-    var name = receiptShopNameForConfirm(typed.replace(ShopControls, ""))
-    // A cut or a redaction can leave text that looks like a card number only then, and redacting that can make the name
-    // longer again. What is returned stays the same when the confirm redacts it once more.
+    var name = normalizeReceiptShopCharacters(receiptShopNameForConfirm(typed.replace(ShopControls, "")))
+    // A cut, expansion, or character drop can reveal text that looks like a card number, and redacting that can make the
+    // name longer again. What is returned stays the same when confirm redacts it once more.
     while (true) {
-        val length = minOf(MaxShopNameCodePoints, name.codePointCount(0, name.length))
-        val next = receiptShopNameForConfirm(name.substring(0, name.offsetByCodePoints(0, length)))
+        val redacted = normalizeReceiptShopCharacters(receiptShopNameForConfirm(name))
+        val length = minOf(MaxShopNameCodePoints, redacted.codePointCount(0, redacted.length))
+        val next = normalizeReceiptShopCharacters(
+            receiptShopNameForConfirm(redacted.substring(0, redacted.offsetByCodePoints(0, length))),
+        )
         if (next == name) return name
         name = next
     }

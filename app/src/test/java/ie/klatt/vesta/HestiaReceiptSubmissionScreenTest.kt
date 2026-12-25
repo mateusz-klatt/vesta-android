@@ -445,6 +445,13 @@ class HestiaReceiptSubmissionStoreTest {
             "a".repeat(120) + " 1**23456" to "a".repeat(120) + " [REDACT",
             // The second number is found only once the first one is gone.
             "a".repeat(109) + " 4111111111111111****1234" to "a".repeat(109) + " [REDACTED][REDACTE",
+            // NFKC expansions must be applied before the 128-code-point limit so Hestia does not reject them.
+            "№".repeat(128) to "No".repeat(64),
+            "a".repeat(127) + "™" to "a".repeat(127) + "T",
+            "ﬁ½" to "fi1\u20442",
+            // Private-use glyphs and standalone combining marks are stripped by Hestia; Arabic-Indic digits map to ASCII.
+            "\uE000\u0301" to "",
+            "Shop \uE000 \u0661\u0662" to "Shop 12",
             " " to "",
         )
         for ((typed, sent) in names) {

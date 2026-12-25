@@ -113,7 +113,7 @@ internal sealed interface HestiaReceiptSubmissionPage {
 
         /** Candidate tokens are bound to the parsed shop and NIP, so editing either makes every match stale. */
         val matchFieldsEdited: Boolean get() =
-            receiptShopNameFromInput(fields.shop) != receiptShopNameForConfirm(parsed.shop) ||
+            receiptShopNameFromInput(fields.shop) != receiptShopNameFromInput(parsed.shop) ||
                 fields.taxNumber.trim() != parsed.taxNumber
 
         /** Hestia refuses a match unless the receipt still has the total, currency and type it was found with. */
