@@ -42,4 +42,7 @@
     <string name="hestia_submission_awaiting_link">Czeka na transakcję z banku</string>
     <string name="hestia_submission_link_suspected">Serwer mógł odrzucić transakcję bankową, na przykład dlatego, że zmieniono datę. Sprawdź datę albo wybierz „Nie łącz” i zapisz ponownie.</string>
     <string name="hestia_submission_link_rejected">Wybierz inną transakcję albo zapisz paragon bez niej.</string>
+    <string name="hestia_submission_rate_limited">Za dużo paragonów. Spróbuj ponownie za minutę.</string>
+    <string name="hestia_submission_draft_quota">Zatwierdź lub odrzuć część szkiców na serwerze i spróbuj ponownie.</string>
+    <string name="hestia_submission_too_large">Paragon jest za duży dla serwera. Skróć tekst i odczytaj go ponownie.</string>
 </resources>

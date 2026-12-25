@@ -42,4 +42,7 @@
     <string name="hestia_submission_awaiting_link">Naghihintay sa transaksyon mula sa bangko</string>
     <string name="hestia_submission_link_suspected">Maaaring tinanggihan ng server ang transaksyon sa bangko, halimbawa dahil binago ang petsa. Suriin ang petsa, o piliin ang “Huwag ikonekta” at i-save muli.</string>
     <string name="hestia_submission_link_rejected">Pumili ng ibang transaksyon o i-save ang resibo nang wala ito.</string>
+    <string name="hestia_submission_rate_limited">Masyadong maraming resibo, subukan ulit pagkalipas ng isang minuto</string>
+    <string name="hestia_submission_draft_quota">Kumpirmahin o tanggalin ang ilang draft sa server, pagkatapos ay subukang muli.</string>
+    <string name="hestia_submission_too_large">Masyadong malaki ang resibo para sa server. Paikliin ang text at basahin ito ulit.</string>
 </resources>

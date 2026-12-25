@@ -42,4 +42,7 @@
     <string name="hestia_submission_awaiting_link">Väntar på banktransaktionen</string>
     <string name="hestia_submission_link_suspected">Servern kan ha nekat banktransaktionen, till exempel för att datumet har ändrats. Kontrollera datumet, eller välj ”Länka inte” och spara igen.</string>
     <string name="hestia_submission_link_rejected">Välj en annan transaktion eller spara kvittot utan en.</string>
+    <string name="hestia_submission_rate_limited">För många kvitton, försök igen om en minut</string>
+    <string name="hestia_submission_draft_quota">Bekräfta eller kassera några utkast på servern och försök igen.</string>
+    <string name="hestia_submission_too_large">Kvittot är för stort för servern. Korta texten och läs den igen.</string>
 </resources>

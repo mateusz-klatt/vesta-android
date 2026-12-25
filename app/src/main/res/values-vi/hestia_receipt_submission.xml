@@ -42,4 +42,7 @@
     <string name="hestia_submission_awaiting_link">Đang chờ giao dịch từ ngân hàng</string>
     <string name="hestia_submission_link_suspected">Máy chủ có thể đã từ chối giao dịch ngân hàng, chẳng hạn vì ngày đã được chỉnh sửa. Hãy kiểm tra ngày, hoặc chọn “Không liên kết” rồi lưu lại.</string>
     <string name="hestia_submission_link_rejected">Chọn giao dịch khác hoặc lưu hóa đơn mà không cần giao dịch.</string>
+    <string name="hestia_submission_rate_limited">Quá nhiều hóa đơn, hãy thử lại sau một phút</string>
+    <string name="hestia_submission_draft_quota">Xác nhận hoặc bỏ một số bản nháp trên máy chủ, rồi thử lại.</string>
+    <string name="hestia_submission_too_large">Hóa đơn quá lớn đối với máy chủ. Rút ngắn văn bản rồi đọc lại.</string>
 </resources>

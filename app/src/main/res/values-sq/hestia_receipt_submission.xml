@@ -42,4 +42,7 @@
     <string name="hestia_submission_awaiting_link">Në pritje të transaksionit bankar</string>
     <string name="hestia_submission_link_suspected">Serveri mund ta ketë refuzuar transaksionin bankar, për shembull sepse data u ndryshua. Kontrollo datën, ose zgjidh “Mos e lidh” dhe ruaje përsëri.</string>
     <string name="hestia_submission_link_rejected">Zgjidh një transaksion tjetër ose ruaje faturën pa të.</string>
+    <string name="hestia_submission_rate_limited">Shumë fatura, provo përsëri pas një minute</string>
+    <string name="hestia_submission_draft_quota">Konfirmo ose refuzo disa skica në server, pastaj provo sërish.</string>
+    <string name="hestia_submission_too_large">Fatura është shumë e madhe për serverin. Shkurto tekstin dhe lexoje përsëri.</string>
 </resources>

@@ -42,4 +42,7 @@
     <string name="hestia_submission_awaiting_link">Очікується операція з банку</string>
     <string name="hestia_submission_link_suspected">Можливо, сервер відхилив банківську операцію, наприклад тому, що дату було змінено. Перевірте дату або виберіть «Не пов’язувати» і збережіть знову.</string>
     <string name="hestia_submission_link_rejected">Виберіть іншу операцію або збережіть чек без неї.</string>
+    <string name="hestia_submission_rate_limited">Забагато чеків, повторіть спробу за хвилину</string>
+    <string name="hestia_submission_draft_quota">Підтвердьте або відхиліть кілька чернеток на сервері, потім повторіть спробу.</string>
+    <string name="hestia_submission_too_large">Чек завеликий для сервера. Скоротіть текст і зчитайте його ще раз.</string>
 </resources>

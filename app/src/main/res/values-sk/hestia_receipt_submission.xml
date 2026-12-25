@@ -42,4 +42,7 @@
     <string name="hestia_submission_awaiting_link">Čaká na transakciu z banky</string>
     <string name="hestia_submission_link_suspected">Server možno odmietol bankovú transakciu, napríklad preto, že bol upravený dátum. Skontrolujte dátum alebo vyberte „Neprepájať“ a uložte znova.</string>
     <string name="hestia_submission_link_rejected">Vyberte inú transakciu alebo uložte účtenku bez nej.</string>
+    <string name="hestia_submission_rate_limited">Priveľa účteniek, skúste to znova o minútu</string>
+    <string name="hestia_submission_draft_quota">Potvrďte alebo zahoďte niektoré koncepty na serveri a skúste to znova.</string>
+    <string name="hestia_submission_too_large">Účtenka je pre server príliš veľká. Skráťte text a znovu ho načítajte.</string>
 </resources>

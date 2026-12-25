@@ -42,4 +42,7 @@
     <string name="hestia_submission_awaiting_link">Beðið eftir bankafærslu</string>
     <string name="hestia_submission_link_suspected">Þjónninn hafnaði hugsanlega bankafærslunni, til dæmis vegna þess að dagsetningunni var breytt. Athugaðu dagsetninguna eða veldu „Ekki tengja“ og vistaðu aftur.</string>
     <string name="hestia_submission_link_rejected">Veldu aðra færslu eða vistaðu kvittunina án hennar.</string>
+    <string name="hestia_submission_rate_limited">Of margar kvittanir, reyndu aftur eftir mínútu</string>
+    <string name="hestia_submission_draft_quota">Staðfestu eða fleygðu nokkrum drögum á þjóninum og reyndu síðan aftur.</string>
+    <string name="hestia_submission_too_large">Kvittunin er of stór fyrir þjóninn. Styttu textann og lestu hann aftur.</string>
 </resources>

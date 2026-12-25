@@ -42,4 +42,7 @@
     <string name="hestia_submission_awaiting_link">正在等待銀行交易</string>
     <string name="hestia_submission_link_suspected">伺服器可能拒絕了這筆銀行交易，例如因為日期經過修改。請檢查日期，或選擇「不要連結」後重新儲存。</string>
     <string name="hestia_submission_link_rejected">選擇其他交易，或不關聯交易而儲存收據。</string>
+    <string name="hestia_submission_rate_limited">收據過多，請在一分鐘後再試一次</string>
+    <string name="hestia_submission_draft_quota">請確認或捨棄伺服器上的一些草稿，然後再試一次。</string>
+    <string name="hestia_submission_too_large">收據過大，伺服器無法處理。請縮短文字後重新辨識。</string>
 </resources>

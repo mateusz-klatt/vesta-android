@@ -42,4 +42,7 @@
     <string name="hestia_submission_awaiting_link">ממתינה לעסקה מהבנק</string>
     <string name="hestia_submission_link_suspected">ייתכן שהשרת דחה את העסקה הבנקאית, למשל כי התאריך נערך. בדוק את התאריך, או בחר „אל תקשר” ושמור שוב.</string>
     <string name="hestia_submission_link_rejected">בחר עסקה אחרת או שמור את הקבלה בלעדיה.</string>
+    <string name="hestia_submission_rate_limited">יותר מדי קבלות, נסה שוב בעוד דקה</string>
+    <string name="hestia_submission_draft_quota">אשר או מחק חלק מהטיוטות בשרת, ולאחר מכן נסה שוב.</string>
+    <string name="hestia_submission_too_large">הקבלה גדולה מדי עבור השרת. קצר את הטקסט וקרא אותו שוב.</string>
 </resources>

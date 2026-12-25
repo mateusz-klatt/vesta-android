@@ -42,4 +42,7 @@
     <string name="hestia_submission_awaiting_link">Banki tranzakcióra vár</string>
     <string name="hestia_submission_link_suspected">Lehet, hogy a szerver elutasította a banki tranzakciót, például mert módosult a dátum. Ellenőrizd a dátumot, vagy válaszd a „Ne kapcsold össze” lehetőséget, és mentsd újra.</string>
     <string name="hestia_submission_link_rejected">Válassz másik tranzakciót, vagy mentsd a nyugtát anélkül.</string>
+    <string name="hestia_submission_rate_limited">Túl sok nyugta, próbáld újra egy perc múlva</string>
+    <string name="hestia_submission_draft_quota">Hagyj jóvá vagy vess el néhány piszkozatot a szerveren, majd próbáld újra.</string>
+    <string name="hestia_submission_too_large">A nyugta túl nagy a szerver számára. Rövidítsd a szöveget, és olvasd be újra.</string>
 </resources>

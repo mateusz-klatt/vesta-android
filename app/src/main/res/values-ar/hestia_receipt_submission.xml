@@ -42,4 +42,7 @@
     <string name="hestia_submission_awaiting_link">بانتظار المعاملة المصرفية</string>
     <string name="hestia_submission_link_suspected">ربما رفض الخادم المعاملة البنكية، مثلًا بسبب تعديل التاريخ. تحقق من التاريخ، أو اختر «عدم الربط» واحفظ مرة أخرى.</string>
     <string name="hestia_submission_link_rejected">اختر معاملة مختلفة أو احفظ الإيصال بدونها.</string>
+    <string name="hestia_submission_rate_limited">إيصالات كثيرة جدًا، حاول مرة أخرى بعد دقيقة</string>
+    <string name="hestia_submission_draft_quota">أكّد بعض المسودات على الخادم أو احذفها، ثم حاول مجددًا.</string>
+    <string name="hestia_submission_too_large">الإيصال كبير جدًا بالنسبة إلى الخادم. اختصر النص واقرأه مجددًا.</string>
 </resources>

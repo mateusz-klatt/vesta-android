@@ -42,4 +42,7 @@
     <string name="hestia_submission_awaiting_link">În așteptarea tranzacției bancare</string>
     <string name="hestia_submission_link_suspected">Este posibil ca serverul să fi refuzat tranzacția bancară, de exemplu pentru că data a fost modificată. Verifică data sau alege „Nu asocia” și salvează din nou.</string>
     <string name="hestia_submission_link_rejected">Alege altă tranzacție sau salvează bonul fără una.</string>
+    <string name="hestia_submission_rate_limited">Prea multe bonuri, încearcă din nou peste un minut</string>
+    <string name="hestia_submission_draft_quota">Confirmă sau renunță la câteva ciorne de pe server, apoi încearcă din nou.</string>
+    <string name="hestia_submission_too_large">Bonul este prea mare pentru server. Scurtează textul și citește-l din nou.</string>
 </resources>

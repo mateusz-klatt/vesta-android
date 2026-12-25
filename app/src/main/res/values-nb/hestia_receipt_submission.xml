@@ -42,4 +42,7 @@
     <string name="hestia_submission_awaiting_link">Venter på transaksjonen fra banken</string>
     <string name="hestia_submission_link_suspected">Serveren kan ha avvist banktransaksjonen, for eksempel fordi datoen ble endret. Kontroller datoen, eller velg «Ikke koble» og lagre på nytt.</string>
     <string name="hestia_submission_link_rejected">Velg en annen transaksjon, eller lagre kvitteringen uten en.</string>
+    <string name="hestia_submission_rate_limited">For mange kvitteringer, prøv igjen om et minutt</string>
+    <string name="hestia_submission_draft_quota">Bekreft eller forkast noen utkast på serveren, og prøv igjen.</string>
+    <string name="hestia_submission_too_large">Kvitteringen er for stor for serveren. Forkort teksten og les den på nytt.</string>
 </resources>

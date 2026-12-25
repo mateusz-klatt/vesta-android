@@ -42,4 +42,7 @@
     <string name="hestia_submission_awaiting_link">ব্যাংক লেনদেনের অপেক্ষায়</string>
     <string name="hestia_submission_link_suspected">সার্ভার সম্ভবত ব্যাংক লেনদেনটি প্রত্যাখ্যান করেছে, যেমন তারিখ সম্পাদনা করার কারণে। তারিখটি যাচাই করুন, অথবা “লিংক করবেন না” বেছে নিয়ে আবার সংরক্ষণ করুন।</string>
     <string name="hestia_submission_link_rejected">অন্য একটি লেনদেন বেছে নিন অথবা লেনদেন ছাড়াই রসিদটি সংরক্ষণ করুন।</string>
+    <string name="hestia_submission_rate_limited">অনেক বেশি রসিদ, এক মিনিট পরে আবার চেষ্টা করুন</string>
+    <string name="hestia_submission_draft_quota">সার্ভারের কিছু খসড়া নিশ্চিত বা বাতিল করুন, তারপর আবার চেষ্টা করুন।</string>
+    <string name="hestia_submission_too_large">রসিদটি সার্ভারের জন্য খুব বড়। টেক্সট ছোট করে আবার পড়ুন।</string>
 </resources>

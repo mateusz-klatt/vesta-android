@@ -335,6 +335,9 @@ internal enum class HestiaReceiptWriteCode(val status: Int, val wireValue: Strin
     DeviceTokenExpired(HttpURLConnection.HTTP_UNAUTHORIZED, "device_token_expired"),
     DeviceTokenRevoked(HttpURLConnection.HTTP_UNAUTHORIZED, "device_token_revoked"),
     DeviceTokenInvalid(HttpURLConnection.HTTP_UNAUTHORIZED, "device_token_invalid"),
+
+    /** The owner already has the maximum number of open receipt drafts (20). */
+    DraftQuota(HttpURLConnection.HTTP_ENTITY_TOO_LARGE, "budget_receipt_quota_exceeded"),
 }
 
 internal class HestiaReceiptWriteFailure(
@@ -436,7 +439,7 @@ internal class HestiaReceiptSubmissionApi(
         // Confirm uses the server's receipt ID and expected version. A 409 may
         // mean an earlier attempt succeeded or the draft changed elsewhere.
         if (response.status != HttpURLConnection.HTTP_OK) {
-            throw HestiaReceiptWriteFailure(response.status, response.readErrorCode(codes + DeviceDenialCodes))
+            throw HestiaReceiptWriteFailure(response.status, response.readErrorCode(codes + DeviceDenialCodes + QuotaCodes))
         }
         return response.json()
     }
@@ -472,6 +475,7 @@ internal class HestiaReceiptSubmissionApi(
             HestiaReceiptWriteCode.DeviceTokenRevoked,
             HestiaReceiptWriteCode.DeviceTokenInvalid,
         )
+        private val QuotaCodes = setOf(HestiaReceiptWriteCode.DraftQuota)
         private val LinkCodes = setOf(
             HestiaReceiptWriteCode.LinkTaken,
             HestiaReceiptWriteCode.LinkStale,

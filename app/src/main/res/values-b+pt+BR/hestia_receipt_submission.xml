@@ -42,4 +42,7 @@
     <string name="hestia_submission_awaiting_link">Aguardando a transação bancária</string>
     <string name="hestia_submission_link_suspected">O servidor pode ter recusado a transação bancária, por exemplo porque a data foi editada. Confira a data ou escolha “Não vincular” e salve novamente.</string>
     <string name="hestia_submission_link_rejected">Escolha outra transação ou salve o recibo sem ela.</string>
+    <string name="hestia_submission_rate_limited">Recibos demais, tente novamente em um minuto</string>
+    <string name="hestia_submission_draft_quota">Confirme ou descarte alguns rascunhos no servidor e tente novamente.</string>
+    <string name="hestia_submission_too_large">O recibo é grande demais para o servidor. Reduza o texto e leia-o novamente.</string>
 </resources>

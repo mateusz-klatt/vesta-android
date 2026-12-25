@@ -30,6 +30,8 @@ internal data class HestiaReceiptReviewFields(
 
     val currencyValid: Boolean get() = Currency.matches(currency.trim().uppercase(Locale.ROOT))
 
+    val totalValid: Boolean get() = HestiaReceiptConfirmLines.normalizeTotal(total) != null
+
     /** The confirm fields, or null while one of them is missing or invalid. [lines] replace the stored ones. */
     fun confirmation(lines: List<HestiaReceiptLineEdit>? = null): HestiaReceiptConfirmation? {
         val receiptDate = date ?: return null
@@ -118,6 +120,8 @@ internal sealed interface HestiaReceiptSubmissionPage {
         val amountEdited: Boolean get() =
             HestiaReceiptConfirmLines.normalizeTotal(fields.total) != HestiaReceiptConfirmLines.normalizeTotal(parsed.total) ||
                 fields.currency.trim().uppercase(Locale.ROOT) != parsed.currency || fields.kind != parsed.kind
+
+        val dateEdited: Boolean get() = fields.date != parsed.date
 
         /** The matches that can still be chosen. The chosen one comes back when an edit is undone. */
         val offered: List<HestiaReceiptCandidate> get() = if (amountEdited) emptyList() else candidates
@@ -264,6 +268,9 @@ internal class HestiaReceiptSubmissionStore(
             when {
                 error.status == 401 || error.status == 403 ->
                     stop(R.string.hestia_submission_access, requiresPairing = error.requiresPairing)
+                error.status == 429 -> show(current, R.string.hestia_submission_rate_limited)
+                error.code == HestiaReceiptWriteCode.DraftQuota -> show(current, R.string.hestia_submission_draft_quota)
+                error.status == 413 -> show(current, R.string.hestia_submission_too_large)
                 kind == WriteKind.Read && error.status !in DefiniteRejections ->
                     stop(R.string.hestia_submission_draft_uncertain)
                 kind == WriteKind.Save && error.status !in DefiniteRejections ->
@@ -281,7 +288,12 @@ internal class HestiaReceiptSubmissionStore(
                 }
             }
         } catch (_: IllegalArgumentException) {
-            show(current, R.string.hestia_submission_rejected)
+            val issue = if (kind == WriteKind.Read && current is HestiaReceiptSubmissionPage.Text && current.text.isNotBlank()) {
+                R.string.hestia_submission_too_large
+            } else {
+                R.string.hestia_submission_rejected
+            }
+            show(current, issue)
         }
     }
 

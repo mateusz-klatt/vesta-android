@@ -42,4 +42,7 @@
     <string name="hestia_submission_awaiting_link">बैंक लेन-देन की प्रतीक्षा है</string>
     <string name="hestia_submission_link_suspected">हो सकता है कि सर्वर ने बैंक लेन-देन को अस्वीकार कर दिया हो, जैसे तारीख बदले जाने के कारण। तारीख जाँचें, या “लिंक न करें” चुनें और फिर से सहेजें।</string>
     <string name="hestia_submission_link_rejected">कोई दूसरा लेन-देन चुनें या उसके बिना रसीद सहेजें।</string>
+    <string name="hestia_submission_rate_limited">बहुत ज़्यादा रसीदें, एक मिनट बाद फिर कोशिश करें</string>
+    <string name="hestia_submission_draft_quota">सर्वर पर कुछ ड्राफ़्ट की पुष्टि करें या उन्हें छोड़ दें, फिर दोबारा कोशिश करें।</string>
+    <string name="hestia_submission_too_large">रसीद सर्वर के लिए बहुत बड़ी है। टेक्स्ट छोटा करें और उसे फिर से पढ़ें।</string>
 </resources>
