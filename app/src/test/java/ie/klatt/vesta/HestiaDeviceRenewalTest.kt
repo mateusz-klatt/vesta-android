@@ -57,6 +57,18 @@ class HestiaDeviceRenewalTest {
         assertFalse(check { HestiaResponse(503) })
         assertFalse(check { throw HestiaFailure(HestiaFailureKind.Network) })
         assertFalse(check { HestiaResponse(200, "not-json") })
+        assertFalse(check { throw HestiaDeviceRequestFailure(403) })
+        assertFalse(check { HestiaResponse(200, " ".repeat(33 * 1024)) })
+        assertFalse(check { HestiaResponse(200, """{"features":["capabilities","device_exchange"],"qr_origin":null,"device_token_renewal_retry":true}""") })
+        assertFalse(check { HestiaResponse(200, """{"auth_contract":2,"qr_origin":null,"device_token_renewal_retry":true}""") })
+        assertFalse(check { HestiaResponse(200, """{"auth_contract":2,"features":["capabilities"],"qr_origin":null,"device_token_renewal_retry":true}""") })
+        var cancelled = false
+        try {
+            check { throw kotlinx.coroutines.CancellationException("stop") }
+        } catch (_: kotlinx.coroutines.CancellationException) {
+            cancelled = true
+        }
+        assertTrue(cancelled)
     }
 
     @Test
@@ -78,6 +90,16 @@ class HestiaDeviceRenewalTest {
         val unsettledResult = api.exchange(auth, "Vesta Android", unsettled, presenceOptIn = true) { true }
         assertTrue(unsettledResult is HestiaDeviceExchangeResult.RejectedIssuance)
         assertEquals(HestiaAlarmPresenceContract, requests.last().contractVersion)
+
+        val wrongOwnerApi = HestiaDeviceExchangeApi {
+            HestiaResponse(
+                200,
+                exchangeReply("hdt1.synthetic-wrong", tokenId = "slot-new", presence = true)
+                    .replace(OwnerKey, "B".repeat(43)),
+            )
+        }
+        val wrongOwner = wrongOwnerApi.exchange(auth, "Vesta Android", ended, presenceOptIn = true) { true }
+        assertTrue(wrongOwner is HestiaDeviceExchangeResult.RejectedIssuance)
     }
 
     @Test
