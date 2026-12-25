@@ -492,6 +492,153 @@ class HestiaDeviceRenewalTest {
         assertEquals(0, accepted.size)
     }
 
+    @Test
+    fun renewalPriorClearAndBudgetTransactionsAcceptanceAndPresenceEdgeCases() = runTest {
+        val store = testStore()
+        val prior = makeCredential("hdt1.synthetic-ended", tokenId = "slot-1", presence = true).asExpired()
+        val successor = makeCredential("hdt1.synthetic-successor", tokenId = "slot-2", presence = true)
+        val other = makeCredential("hdt1.synthetic-other", tokenId = "slot-3", presence = true)
+
+        // Missing file paths
+        store.confirmAccepted(Origin, successor.token)
+        store.clearRenewalPrior(successor)
+        assertNull(store.readRenewalPrior(successor))
+
+        // Selective and unconditional clears
+        assertTrue(store.saveRenewalPrior(prior, successor))
+        store.clearRenewalPrior(other)
+        assertNotNull(store.readRenewalPrior(successor))
+        store.clearRenewalPrior(successor)
+        assertNull(store.readRenewalPrior(successor))
+
+        assertTrue(store.saveRenewalPrior(prior, successor))
+        store.clearRenewalPrior(null)
+        assertNull(store.readRenewalPrior(successor))
+
+        // BudgetStore forwards nested transactions 401 expiry and confirms acceptance on 200 monthly budget
+        val auth = authorization(HestiaDeviceExchangeApi { HestiaResponse(200) })
+        val access = HestiaPairedDeviceAccess(successor, auth, generation = 1)
+        val denials = mutableListOf<HestiaDeviceTokenDenial>()
+        val accepted = mutableListOf<String>()
+        val budgetStore = HestiaBudgetStore(
+            backgroundScope,
+            HestiaBudgetApi { request ->
+                when (request.path) {
+                    MonthlyBudgetPath -> HestiaResponse(
+                        200,
+                        """{"period":"2026-12","current_month":"2026-12","currency":"PLN","available_currencies":["PLN"],"summary":null,"pace":null,"category_spend":[]}""",
+                    )
+                    else -> HestiaResponse(200, """{"ok":true,"categories":[]}""")
+                }
+            },
+            HestiaBudgetTransactionsApi { HestiaResponse(401, """{"ok":false,"error":"device_token_expired"}""") },
+            currentAccess = { access },
+            onDenied = {},
+            onTokenDenied = { _, d -> denials += d },
+            onTokenAccepted = { accepted += it.token },
+        )
+        budgetStore.open()
+        runCurrent()
+        assertEquals(listOf(successor.token), accepted)
+        assertEquals(listOf(HestiaDeviceTokenDenial.Expired), denials)
+
+        // onEnrolled away classification, null/throwing locator, keepRemoved foreign account, lastKnownPlace
+        val awayHarness = createHarness(
+            initial = makeCredential("hdt1.synthetic-live", tokenId = "slot-live", presence = true),
+            currentPlace = AlarmHome.of(52.3000, 21.1000),
+            exchangeResponses = mutableListOf(),
+        )
+        awayHarness.bindReady()
+        awayHarness.presence.keepRemoved(AlarmReporterCredential(Origin, "hdt1.other", "other-account"))
+        assertFalse(awayHarness.presence.removed)
+        awayHarness.presence.onEnrolled()
+        awayHarness.awaitIdleRenewal { awayHarness.enrollmentStore.read().lastPlace == AlarmPlace.Away }
+        assertEquals(AlarmPlace.Away, awayHarness.presence.lastKnownPlace())
+
+        val nullLocator = createHarness(
+            initial = makeCredential("hdt1.synthetic-live-2", tokenId = "slot-live-2", presence = true),
+            currentPlace = null,
+            exchangeResponses = mutableListOf(),
+        )
+        nullLocator.bindReady()
+        nullLocator.presence.onEnrolled()
+        nullLocator.awaitIdleRenewal { nullLocator.locatorCalls == 1 }
+        assertNull(nullLocator.enrollmentStore.read().lastPlace)
+    }
+
+    @Test
+    fun renewalEdgeOutcomesAndInvalidFallbacks() = runTest {
+        // RejectedIssuance / Network failure in renewExpired leave prior untouched
+        val rejected = createHarness(
+            initial = makeCredential("hdt1.synthetic-old", tokenId = "slot-old", presence = true).asExpired(),
+            exchangeResponses = mutableListOf(
+                { HestiaResponse(200, """{"token":"hdt1.bad","token_id":"slot-bad","actor":"other","owner":"other","owner_key":"$OwnerKey","scope":"device","expires_at":"2027-03-01T00:00:00Z","issued_permissions":["budget.view"]}""") },
+            ),
+        )
+        rejected.bindReady()
+        rejected.controller.onCredentialExpired(fromPresenceReport = true)
+        rejected.awaitIdleRenewal { rejected.renewalProbes == 1 && !rejected.isBusy() }
+        assertTrue(rejected.controller.hasExpiredDevice())
+
+        val networkFail = createHarness(
+            initial = makeCredential("hdt1.synthetic-old", tokenId = "slot-old", presence = true).asExpired(),
+            exchangeResponses = mutableListOf(
+                { throw HestiaFailure(HestiaFailureKind.Network) },
+            ),
+        )
+        networkFail.bindReady()
+        networkFail.controller.onCredentialExpired(fromPresenceReport = true)
+        networkFail.awaitIdleRenewal { networkFail.renewalProbes == 1 && !networkFail.isBusy() }
+        assertTrue(networkFail.controller.hasExpiredDevice())
+
+        // 409 prior_invalid whose fresh exchange fails with 503 leaves prior expired
+        val fallbackFail = createHarness(
+            initial = makeCredential("hdt1.synthetic-old", tokenId = "slot-old", presence = true).asExpired(),
+            exchangeResponses = mutableListOf(
+                { HestiaResponse(409, """{"error":{"code":"device_token_prior_invalid"}}""") },
+                { HestiaResponse(503) },
+            ),
+        )
+        fallbackFail.bindReady()
+        fallbackFail.controller.onCredentialExpired(fromPresenceReport = true)
+        fallbackFail.awaitIdleRenewal { fallbackFail.exchangeBodies.size == 2 && !fallbackFail.isBusy() }
+        assertTrue(fallbackFail.controller.hasExpiredDevice())
+
+        // 409 prior_invalid whose fresh exchange throws HestiaFailure leaves prior expired
+        val fallbackNet = createHarness(
+            initial = makeCredential("hdt1.synthetic-old", tokenId = "slot-old", presence = true).asExpired(),
+            exchangeResponses = mutableListOf(
+                { HestiaResponse(409, """{"error":{"code":"device_token_prior_invalid"}}""") },
+                { throw HestiaFailure(HestiaFailureKind.Network) },
+            ),
+        )
+        fallbackNet.bindReady()
+        fallbackNet.controller.onCredentialExpired(fromPresenceReport = true)
+        fallbackNet.awaitIdleRenewal { fallbackNet.exchangeBodies.size == 2 && !fallbackNet.isBusy() }
+        assertTrue(fallbackNet.controller.hasExpiredDevice())
+
+        // onTokenInvalid without saved renewalPrior or in background just refreshes
+        val live = createHarness(
+            initial = makeCredential("hdt1.synthetic-live", tokenId = "slot-live", presence = true),
+            exchangeResponses = mutableListOf(),
+        )
+        live.bindReady()
+        val cred = checkNotNull(live.installed())
+        live.inForeground = false
+        live.controller.onTokenInvalid(cred)
+        live.awaitChecked()
+        assertEquals(0, live.exchangeBodies.size)
+        live.inForeground = true
+        live.controller.onTokenInvalid(cred)
+        live.awaitChecked()
+        assertEquals(0, live.exchangeBodies.size)
+        // Stale credential ignored
+        live.controller.onTokenExpired(makeCredential("hdt1.synthetic-stale", tokenId = "slot-s", presence = false))
+        live.controller.onTokenInvalid(makeCredential("hdt1.synthetic-stale", tokenId = "slot-s", presence = false))
+        live.awaitChecked()
+        assertEquals(0, live.exchangeBodies.size)
+    }
+
     private suspend fun TestScope.createHarness(
         initial: HestiaDeviceCredential,
         retryFlag: String? = "true",
