@@ -3,10 +3,15 @@ package ie.klatt.vesta
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import ie.klatt.vesta.ReceiptReviewFixtures.ConflictingFx
 import ie.klatt.vesta.ReceiptReviewFixtures.EntryA
 import ie.klatt.vesta.ReceiptReviewFixtures.EntryB
@@ -110,32 +115,58 @@ class HestiaReceiptCandidateLabelsTest {
     }
 
     @Test
-    fun reviewEvidenceDetailAsksForAccountLabelsAndKeepsItsFallbacks() = runTest {
-        val labelled = HestiaReceiptEvidenceTest.evidenceReply(candidates = listOf(withLabel(candidate(EntryA, fx = Fx), LabelA)))
-        val current = Routes(detail = labelled)
+    fun reviewEvidenceDetailAsksForCandidateTextsAndKeepsItsFallbacks() = runTest {
+        val withTexts = HestiaReceiptEvidenceTest.evidenceReply(
+            candidates = listOf(
+                withLabel(candidate(EntryA, fx = Fx), LabelA).withFields(
+                    "counterparty" to JsonPrimitive("Fixture Bakery"),
+                    "title" to JsonPrimitive("Card payment"),
+                ),
+            ),
+        )
+        val current = Routes(detail = withTexts)
         val detail = HestiaReceiptInboxApi(current).evidenceDetail(scope(), FirstId) { true }
-        assertEquals(listOf("0.82.0"), current.requests.map { it.contractVersion })
+        assertEquals(listOf("0.114.0"), current.requests.map { it.contractVersion })
         assertEquals(HestiaReceiptInboxContract.Fx, detail.contract)
         assertEquals(LabelA, detail.candidates.single().accountLabel)
+        assertEquals("Fixture Bakery", detail.candidates.single().counterparty)
+        assertEquals("Card payment", detail.candidates.single().title)
         assertEquals(HestiaReceiptEvidenceTest.Target, detail.evidenceTarget)
 
-        // A Hestia from 0.74.0 to 0.81.0 refuses 0.82.0; evidence is still read, without labels.
-        val older = Routes(detail = HestiaReceiptEvidenceTest.evidenceReply(candidates = listOf(candidate(EntryA, fx = Fx))),
-            detailFirst = Unsupported)
-        val fallback = HestiaReceiptInboxApi(older).evidenceDetail(scope(), FirstId) { true }
-        assertEquals(listOf("0.82.0", "0.74.0"), older.requests.map { it.contractVersion })
+        // A Hestia from 0.82.0 to 0.113.0 refuses 0.114.0; labels and evidence are still read without bank texts.
+        val labelled = HestiaReceiptEvidenceTest.evidenceReply(candidates = listOf(withLabel(candidate(EntryA, fx = Fx), LabelA)))
+        val labelFallback = Routes(detail = labelled, detailFirst = Unsupported)
+        val labelDetail = HestiaReceiptInboxApi(labelFallback).evidenceDetail(scope(), FirstId) { true }
+        assertEquals(listOf("0.114.0", "0.82.0"), labelFallback.requests.map { it.contractVersion })
+        assertEquals(LabelA, labelDetail.candidates.single().accountLabel)
+        assertNull(labelDetail.candidates.single().counterparty)
+        assertNull(labelDetail.candidates.single().title)
+
+        // A Hestia from 0.74.0 to 0.81.0 refuses 0.114.0 and 0.82.0; evidence is still read, without labels or texts.
+        val olderVersions = mutableListOf<String?>()
+        val olderResponses = ArrayDeque(listOf(
+            Unsupported,
+            Unsupported,
+            HestiaReceiptEvidenceTest.evidenceReply(candidates = listOf(candidate(EntryA, fx = Fx))),
+        ))
+        val fallback = HestiaReceiptInboxApi { request ->
+            olderVersions.add(request.contractVersion)
+            olderResponses.removeFirst()
+        }.evidenceDetail(scope(), FirstId) { true }
+        assertEquals(listOf("0.114.0", "0.82.0", "0.74.0"), olderVersions)
         assertNotNull(fallback.candidates.single().fx)
         assertNull(fallback.candidates.single().accountLabel)
+        assertNull(fallback.candidates.single().counterparty)
         assertEquals(HestiaReceiptEvidenceTest.Target, fallback.evidenceTarget)
 
-        // A 429 on 0.82.0 is never read as an older Hestia, and it arms the evidence-detail cooldown.
+        // A 429 on 0.114.0 is never read as an older Hestia, and it arms the evidence-detail cooldown.
         val review = scope()
         val cooldown = HestiaReceiptEvidenceDetailCooldown(
             monotonicNanos = { 1_000_000_000L },
             wallClock = { Instant.parse("2032-01-01T00:00:00Z") },
         )
         val limited = Routes(
-            detail = labelled,
+            detail = withTexts,
             detailFirst = HestiaResponse(429, """{"error":"device_token_rate_limited"}""", retryAfter = "30"),
         )
         val failure = assertThrows(HestiaReceiptInboxFailure::class.java) {
@@ -144,11 +175,11 @@ class HestiaReceiptCandidateLabelsTest {
             }
         }
         assertEquals(HestiaReceiptInboxFailureKind.RateLimited, failure.kind)
-        assertEquals(listOf("0.82.0"), limited.requests.map { it.contractVersion })
+        assertEquals(listOf("0.114.0"), limited.requests.map { it.contractVersion })
         assertEquals(30.0, requireNotNull(cooldown.remainingSeconds(review.cooldownKey)), 0.001)
 
         // The ordinary read is unchanged.
-        val ordinary = Routes(detail = labelled)
+        val ordinary = Routes(detail = withTexts)
         HestiaReceiptInboxApi(ordinary).detail(scope(), FirstId) { true }
         HestiaReceiptInboxApi(ordinary).detail(scope(canMatch = false), FirstId) { true }
         assertEquals(listOf("0.70.0", "0.60.0"), ordinary.requests.map { it.contractVersion })
@@ -177,7 +208,7 @@ class HestiaReceiptCandidateLabelsTest {
     fun anEvidenceTargetWithoutCandidatesIsSuggestedAt082() = runTest {
         val routes = Routes(detail = HestiaReceiptEvidenceTest.evidenceReply(candidates = emptyList()))
         val read = HestiaReceiptInboxApi(routes).evidenceDetail(scope(), FirstId) { true }
-        assertEquals(listOf("0.82.0"), routes.requests.map { it.contractVersion })
+        assertEquals(listOf("0.114.0"), routes.requests.map { it.contractVersion })
         assertEquals(emptyList<HestiaReceiptCandidate>(), read.candidates)
         assertEquals(HestiaReceiptEvidenceTest.Target, read.evidenceTarget)
     }
@@ -285,7 +316,7 @@ class HestiaReceiptCandidateLabelsTest {
             assertEquals("Receipt review scope changed", failure.message)
         }
         assertEquals(4, checks)
-        assertEquals(listOf("0.82.0"), stale.requests.map { it.contractVersion })
+        assertEquals(listOf("0.114.0"), stale.requests.map { it.contractVersion })
 
         val cancelled = Routes(detail = ready, detailFirst = Unsupported)
         lateinit var job: Job
@@ -297,11 +328,11 @@ class HestiaReceiptCandidateLabelsTest {
         job = launch { api.evidenceDetail(scope(), FirstId) { true } }
         job.join()
         assertTrue(job.isCancelled)
-        assertEquals(listOf("0.82.0"), cancelled.requests.map { it.contractVersion })
+        assertEquals(listOf("0.114.0"), cancelled.requests.map { it.contractVersion })
     }
 
     @Test
-    fun aFailed082ReadNeverRetries074() = runTest {
+    fun aFailed114ReadNeverRetriesOlderContracts() = runTest {
         val ready = detailReply()
         val refusals = listOf(
             HestiaResponse(503) to HestiaReceiptInboxFailureKind.Unavailable,
@@ -316,7 +347,7 @@ class HestiaReceiptCandidateLabelsTest {
                 }
             }
             assertEquals(kind, failure.kind)
-            assertEquals(listOf("0.82.0"), routes.requests.map { it.contractVersion })
+            assertEquals(listOf("0.114.0"), routes.requests.map { it.contractVersion })
         }
         val versions = mutableListOf<String?>()
         val offline = HestiaReceiptInboxApi { request ->
@@ -327,8 +358,88 @@ class HestiaReceiptCandidateLabelsTest {
             kotlinx.coroutines.runBlocking { offline.evidenceDetail(scope(), FirstId) { true } }
         }
         assertEquals(HestiaReceiptInboxFailureKind.Network, failure.kind)
-        assertEquals(listOf("0.82.0"), versions)
+        assertEquals(listOf("0.114.0"), versions)
     }
+
+    @Test
+    fun bankTextsOrderRedactionDeduplicationBidiAndDetailDialog() {
+        val item = candidate(EntryA).withFields(
+            "counterparty" to JsonPrimitive("  Corner Bakery  "),
+            "title" to JsonPrimitive("  Long remittance line for fixture testing  "),
+        )
+        val decoded = HestiaReceiptCandidate.decodeAll(buildJsonObject { put("candidates", JsonArray(listOf(item))) }).single()
+        assertEquals(listOf("Corner Bakery", "Long remittance line for fixture testing"), receiptCandidateBankTexts(decoded).lines)
+
+        // [usunięto], blanks, duplicates, and malformed values are dropped without dropping the candidate.
+        val redacted = candidate(EntryA).withFields(
+            "counterparty" to JsonPrimitive("[usunięto]"),
+            "title" to JsonPrimitive("Invoice 42"),
+        )
+        assertEquals(listOf("Invoice 42"), receiptCandidateBankTexts(decodeJson(redacted)).lines)
+        val bothRedacted = candidate(EntryA).withFields(
+            "counterparty" to JsonPrimitive("  [usunięto]  "),
+            "title" to JsonPrimitive("   "),
+        )
+        assertTrue(receiptCandidateBankTexts(decodeJson(bothRedacted)).isEmpty)
+        val duplicate = candidate(EntryA).withFields(
+            "counterparty" to JsonPrimitive("Coffee Shop"),
+            "title" to JsonPrimitive("Coffee Shop"),
+        )
+        assertEquals(listOf("Coffee Shop"), receiptCandidateBankTexts(decodeJson(duplicate)).lines)
+        val malformed = candidate(EntryA).withFields(
+            "counterparty" to JsonPrimitive(123),
+            "title" to JsonArray(listOf(JsonPrimitive("bad"))),
+        )
+        val malformedCandidate = decodeJson(malformed)
+        assertNull(malformedCandidate.counterparty)
+        assertNull(malformedCandidate.title)
+
+        // RTL bank text is isolated with Unicode FSI/PDI (equivalent to <bdi>).
+        val rtl = "مخبز"
+        assertEquals("\u2068$rtl\u2069", bidiIsolateBankText(rtl))
+
+        // Distinct bank texts avoid unnecessary account labels; identical ones still disambiguate.
+        showReview(listOf(
+            withLabel(candidate(EntryA).withFields("counterparty" to JsonPrimitive("Bakery"), "title" to JsonPrimitive("Card purchase")), LabelA),
+            withLabel(candidate(EntryB).withFields("counterparty" to JsonPrimitive("Cafe"), "title" to JsonPrimitive("Card purchase")), LabelB),
+        ))
+        compose.onAllNodesWithText("••", substring = true).assertCountEquals(0)
+        compose.onNodeWithText(bidiIsolateBankText("Bakery")).assertExists()
+        compose.onNodeWithText(bidiIsolateBankText("Cafe")).assertExists()
+
+        // Two info buttons exist (one per row with bank texts), and no detail dialog is open initially.
+        compose.onAllNodes(hasText("Done") and hasAnyAncestor(isDialog())).assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("Transaction").assertCountEquals(2)
+        compose.onAllNodesWithText(bidiIsolateBankText("Card purchase")).assertCountEquals(2)
+    }
+
+    @Test
+    fun reviewDetailDialogShowsFullBankTextAndClosesOnDone() {
+        val longTitle = "Fixture remittance text " + "segment ".repeat(12) + "end"
+        showReview(listOf(
+            candidate(EntryA).withFields(
+                "counterparty" to JsonPrimitive("Fixture Shop"),
+                "title" to JsonPrimitive(longTitle),
+            ),
+        ))
+        compose.onNodeWithContentDescription("Transaction").performClick()
+        compose.onAllNodesWithText(bidiIsolateBankText(longTitle)).assertCountEquals(2)
+        compose.onNode(hasText("Done") and hasAnyAncestor(isDialog())).performClick()
+        compose.onAllNodes(hasText("Done") and hasAnyAncestor(isDialog())).assertCountEquals(0)
+    }
+
+    @Test
+    fun identicalBankTextsStillShowAccountLabels() {
+        showReview(listOf(
+            withLabel(candidate(EntryA).withFields("counterparty" to JsonPrimitive("Bakery")), LabelA),
+            withLabel(candidate(EntryB).withFields("counterparty" to JsonPrimitive("Bakery")), LabelB),
+        ))
+        compose.onAllNodesWithText(" · $LabelA", substring = true).assertCountEquals(1)
+        compose.onAllNodesWithText(" · $LabelB", substring = true).assertCountEquals(1)
+    }
+
+    private fun decodeJson(item: JsonObject): HestiaReceiptCandidate =
+        HestiaReceiptCandidate.decodeAll(buildJsonObject { put("candidates", JsonArray(listOf(item))) }).single()
 
     private fun decodeOne(label: JsonElement?, rule: String? = null): HestiaReceiptCandidate? {
         val item = candidate(EntryA, rule = rule).let { if (label == null) it else JsonObject(it + ("account_label" to label)) }

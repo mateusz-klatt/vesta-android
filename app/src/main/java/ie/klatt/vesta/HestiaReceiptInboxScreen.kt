@@ -18,13 +18,18 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -38,6 +43,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -330,6 +336,7 @@ internal fun ReceiptInboxDetail(
     val issueIndex = total - 1 - afterIssue
     // A reveal that completed for this issue is not repeated when the index changes later.
     var revealed by remember(blocking) { mutableStateOf(false) }
+    var inspectedCandidate by remember(listed.id) { mutableStateOf<Pair<HestiaReceiptCandidate, String>?>(null) }
     LaunchedEffect(blocking, issueIndex) {
         if (blocking != null && !revealed && issueIndex >= 0) {
             list.revealIssue(issueIndex)
@@ -366,7 +373,9 @@ internal fun ReceiptInboxDetail(
         }
         if (selection.canEdit) {
             val canSearch = showsMatching && state.transactionSearch != null
-            receiptTransaction(selection, showsMatching, review.onSelectCandidate)
+            receiptTransaction(selection, showsMatching, review.onSelectCandidate) { candidate, label ->
+                inspectedCandidate = candidate to label
+            }
             if (canSearch) receiptFindTransaction(selection, review.picker.onOpen)
             receiptEvidenceSuggestion(selection, review.evidence)
             receiptSave(selection, detail.confirmPlan, detail.summary.currency, review.onSave)
@@ -379,6 +388,9 @@ internal fun ReceiptInboxDetail(
         val queued = (state.content as? HestiaReceiptInboxContent.Loaded)?.receipts.orEmpty().any { it.id == listed.id }
         receiptEvidenceStatus(state.evidence, selection, queued, review.evidence)
     }
+    inspectedCandidate?.takeIf { (candidate, _) -> selection.candidates.contains(candidate) }?.let { (candidate, label) ->
+        ReceiptCandidateDetailDialog(candidate, label) { inspectedCandidate = null }
+    }
     HestiaReceiptEvidenceConfirmation(selection, review.evidence)
 }
 
@@ -386,6 +398,7 @@ private fun LazyListScope.receiptTransaction(
     selection: HestiaReceiptInboxSelection,
     showsMatching: Boolean,
     onSelect: (HestiaReceiptCandidate?) -> Unit,
+    onInspect: (HestiaReceiptCandidate, String) -> Unit,
 ) {
     item {
         Text(
@@ -401,7 +414,9 @@ private fun LazyListScope.receiptTransaction(
                     candidate.fx?.breakdown to candidate.fx?.conflicting
                 }
                 selection.candidates.forEachIndexed { index, candidate ->
-                    ReceiptInboxCandidate(candidate, labels[index], selection, onSelect)
+                    ReceiptInboxCandidate(candidate, labels[index], selection, onSelect) {
+                        onInspect(candidate, labels[index])
+                    }
                 }
             } else {
                 ReceiptInboxCaption(stringResource(R.string.hestia_submission_no_matches))
@@ -432,18 +447,79 @@ private fun ReceiptInboxCandidate(
     label: String,
     selection: HestiaReceiptInboxSelection,
     onSelect: (HestiaReceiptCandidate?) -> Unit,
+    onInspect: () -> Unit,
 ) {
-    ReceiptCandidateOption(
-        label,
-        selection.chosen === candidate,
-        selection.canSelect(candidate, canMatch = true),
-    ) { onSelect(candidate) }
-    candidate.fx?.let { fx ->
-        Column(Modifier.padding(start = 48.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            ReceiptInboxFx(fx.breakdown)
-            if (fx.conflicting) ReceiptFxConflict()
+    val bankTexts = receiptCandidateBankTexts(candidate)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+            ReceiptCandidateOption(
+                label,
+                selection.chosen === candidate,
+                selection.canSelect(candidate, canMatch = true),
+            ) { onSelect(candidate) }
+        }
+        if (!bankTexts.isEmpty) {
+            IconButton(onClick = onInspect) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_info),
+                    contentDescription = stringResource(R.string.hestia_receipt_inbox_transaction),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
         }
     }
+    if (candidate.fx != null || !bankTexts.isEmpty) {
+        Column(Modifier.padding(start = 48.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            candidate.fx?.let { fx ->
+                ReceiptInboxFx(fx.breakdown)
+                if (fx.conflicting) ReceiptFxConflict()
+            }
+            bankTexts.lines.forEach { line ->
+                Text(
+                    bidiIsolateBankText(line),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReceiptCandidateDetailDialog(
+    candidate: HestiaReceiptCandidate,
+    label: String,
+    onDismiss: () -> Unit,
+) {
+    val bankTexts = receiptCandidateBankTexts(candidate)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.hestia_receipt_inbox_transaction)) },
+        text = {
+            SelectionContainer {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(label, style = MaterialTheme.typography.bodyMedium)
+                    candidate.fx?.let { fx ->
+                        ReceiptInboxFx(fx.breakdown)
+                        if (fx.conflicting) ReceiptFxConflict()
+                    }
+                    bankTexts.lines.forEach { line ->
+                        Text(
+                            bidiIsolateBankText(line),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.display_settings_done))
+            }
+        },
+    )
 }
 
 private fun LazyListScope.receiptSave(
