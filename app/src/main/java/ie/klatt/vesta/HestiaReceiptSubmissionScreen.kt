@@ -144,7 +144,10 @@ internal fun HestiaReceiptSubmissionScreen(
                         ) {
                             item {
                                 Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                                    ReceiptInboxPlanNote(page.confirmPlan, page.fields.currency.trim().uppercase(Locale.ROOT))
+                                    ReceiptInboxPlanNote(
+                                        page.confirmPlan,
+                                        page.fields.currency.trim().uppercase(Locale.ROOT).takeIf { page.fields.currencyValid },
+                                    )
                                 }
                             }
                         }
@@ -232,7 +235,7 @@ private fun LazyListScope.receiptBankTransaction(
             }
         }
     }
-    if (page.offered.isEmpty() && !page.matchFieldsEdited) {
+    if (page.offered.isEmpty() && !page.matchFieldsEdited && (page.amountEdited || !page.dateEdited)) {
         item {
             Text(
                 // After an edit hestia hasn't been asked yet whether something matches.
@@ -317,7 +320,7 @@ private fun ReceiptReviewHeader(
                 }
             },
         ) { value -> edit { copy(payment = value) } }
-        ReceiptField(fields.total, R.string.hestia_submission_total, enabled, KeyboardType.Decimal) { value ->
+        ReceiptField(fields.total, R.string.hestia_submission_total, enabled, KeyboardType.Decimal, fields.totalValid) { value ->
             edit { copy(total = value) }
         }
         ReceiptField(fields.currency, R.string.hestia_submission_currency, enabled, KeyboardType.Ascii, fields.currencyValid) { value ->

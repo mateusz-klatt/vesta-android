@@ -116,6 +116,27 @@ class HestiaReceiptSubmissionApiTest {
     }
 
     @Test
+    fun parseTextCapturesDraftQuotaOn413ThroughTheRealTransport() = runBlocking {
+        val cases = listOf(
+            """{"ok":false,"error":"budget_receipt_quota_exceeded"}""" to HestiaReceiptWriteCode.DraftQuota,
+            """{"ok":false,"error":"request_too_large"}""" to null,
+            "" to null,
+        )
+        for ((payload, expected) in cases) {
+            val client = HttpsHestiaTransport.defaultClient.newBuilder().addInterceptor { chain ->
+                Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(413)
+                    .message("Payload Too Large")
+                    .body(payload.toResponseBody("application/json".toMediaType())).build()
+            }.build()
+            val failure = runCatching {
+                api(HttpsHestiaTransport(client)).parseText("Fixture receipt", HestiaReceiptTextSource.Paste)
+            }.exceptionOrNull() as HestiaReceiptWriteFailure
+            assertEquals(413, failure.status)
+            assertEquals(payload, expected, failure.code)
+        }
+    }
+
+    @Test
     fun duplicateConfirmationKeepsSameDraftVersionAndConflictStaysUncertain() = runTest {
         val requests = mutableListOf<HestiaRequest>()
         val api = api { request ->

@@ -105,6 +105,7 @@ internal class HttpsHestiaTransport(
             request.body != null
         val captureReceiptDeleteError = receiptWrite && request.path == "/api/budget/receipts/delete"
         val captureReceiptConfirmError = receiptWrite && request.path == "/api/budget/receipts/confirm"
+        val captureReceiptParseError = receiptWrite && request.path == "/api/budget/receipts/parse-text"
         // Attach-evidence refusals name a stale target, a stale receipt or a device-token cause.
         val captureEvidenceError = receiptWrite && request.path == HestiaReceiptAttachEvidencePath &&
             request.contractVersion != null
@@ -148,6 +149,7 @@ internal class HttpsHestiaTransport(
             captureReceiptConfirmError -> ReceiptConfirmErrors + HttpURLConnection.HTTP_UNAUTHORIZED
             captureBudgetCursorError -> BudgetCursorErrors
             captureMonthVersionError -> setOf(HttpURLConnection.HTTP_BAD_REQUEST)
+            captureReceiptParseError -> ReceiptParseErrors
             captureReceiptWriteDenial -> setOf(HttpURLConnection.HTTP_UNAUTHORIZED)
             captureQrRedeemError -> QrRedeemErrors
             captureAlarmDevicesError -> AlarmDevicesErrors
@@ -303,6 +305,7 @@ internal class HttpsHestiaTransport(
             HttpURLConnection.HTTP_UNSUPPORTED_TYPE,
         )
         private val ReceiptReadErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_NOT_FOUND)
+        private val ReceiptParseErrors = setOf(HttpURLConnection.HTTP_UNAUTHORIZED, HttpURLConnection.HTTP_ENTITY_TOO_LARGE)
         private val ReceiptDeleteErrors = setOf(HttpURLConnection.HTTP_NOT_FOUND)
         private val ReceiptConfirmErrors = setOf(HttpURLConnection.HTTP_CONFLICT)
         private val ReceiptWritePaths = setOf(

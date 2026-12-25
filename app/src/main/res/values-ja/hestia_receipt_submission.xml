@@ -42,4 +42,7 @@
     <string name="hestia_submission_awaiting_link">銀行取引を待っています</string>
     <string name="hestia_submission_link_suspected">日付が編集されたなどの理由で、サーバーが銀行取引を拒否した可能性があります。日付を確認するか、「リンクしない」を選択してもう一度保存してください。</string>
     <string name="hestia_submission_link_rejected">別の取引を選択するか、取引なしでレシートを保存してください。</string>
+    <string name="hestia_submission_rate_limited">レシートが多すぎるため、1分後にもう一度お試しください</string>
+    <string name="hestia_submission_draft_quota">サーバー上の下書きをいくつか確定または破棄してから、もう一度お試しください。</string>
+    <string name="hestia_submission_too_large">レシートが大きすぎてサーバーに送信できません。テキストを短くして、もう一度読み取ってください。</string>
 </resources>

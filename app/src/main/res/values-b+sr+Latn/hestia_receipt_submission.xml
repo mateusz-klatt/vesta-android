@@ -42,4 +42,7 @@
     <string name="hestia_submission_awaiting_link">Čeka se transakcija iz banke</string>
     <string name="hestia_submission_link_suspected">Server je možda odbio bankovnu transakciju, na primer zato što je datum izmenjen. Proveri datum ili izaberi „Ne povezuj“ i sačuvaj ponovo.</string>
     <string name="hestia_submission_link_rejected">Izaberi drugu transakciju ili sačuvaj račun bez nje.</string>
+    <string name="hestia_submission_rate_limited">Previše računa, pokušaj ponovo za minut</string>
+    <string name="hestia_submission_draft_quota">Potvrdi ili odbaci neke nacrte na serveru, pa pokušaj ponovo.</string>
+    <string name="hestia_submission_too_large">Račun je prevelik za server. Skrati tekst i ponovo ga pročitaj.</string>
 </resources>

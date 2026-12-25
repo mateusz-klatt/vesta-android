@@ -42,4 +42,7 @@
     <string name="hestia_submission_awaiting_link">Inasubiri muamala kutoka benki</string>
     <string name="hestia_submission_link_suspected">Huenda seva imekataa muamala wa benki, kwa mfano kwa sababu tarehe ilibadilishwa. Angalia tarehe, au chagua “Usiunganishe” na uhifadhi tena.</string>
     <string name="hestia_submission_link_rejected">Chagua muamala tofauti au hifadhi risiti bila huo.</string>
+    <string name="hestia_submission_rate_limited">Risiti ni nyingi mno, jaribu tena baada ya dakika moja</string>
+    <string name="hestia_submission_draft_quota">Thibitisha au futa baadhi ya rasimu kwenye seva, kisha jaribu tena.</string>
+    <string name="hestia_submission_too_large">Risiti ni kubwa mno kwa seva. Fupisha maandishi kisha uyasome tena.</string>
 </resources>

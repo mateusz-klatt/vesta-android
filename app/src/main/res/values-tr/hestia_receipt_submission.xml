@@ -42,4 +42,7 @@
     <string name="hestia_submission_awaiting_link">Banka işlemi bekleniyor</string>
     <string name="hestia_submission_link_suspected">Sunucu banka işlemini reddetmiş olabilir; örneğin tarih düzenlendiği için. Tarihi kontrol edin veya “Bağlantı kurma” seçeneğini belirleyip yeniden kaydedin.</string>
     <string name="hestia_submission_link_rejected">Farklı bir işlem seçin veya fişi işlem olmadan kaydedin.</string>
+    <string name="hestia_submission_rate_limited">Çok fazla fiş var, bir dakika sonra tekrar deneyin</string>
+    <string name="hestia_submission_draft_quota">Sunucudaki bazı taslakları onaylayın veya atın, ardından yeniden deneyin.</string>
+    <string name="hestia_submission_too_large">Fiş sunucu için çok büyük. Metni kısaltın ve yeniden okuyun.</string>
 </resources>

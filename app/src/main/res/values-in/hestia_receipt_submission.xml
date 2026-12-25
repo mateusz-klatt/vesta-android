@@ -42,4 +42,7 @@
     <string name="hestia_submission_awaiting_link">Menunggu transaksi dari bank</string>
     <string name="hestia_submission_link_suspected">Server mungkin menolak transaksi bank, misalnya karena tanggalnya diedit. Periksa tanggalnya, atau pilih “Jangan tautkan” lalu simpan lagi.</string>
     <string name="hestia_submission_link_rejected">Pilih transaksi lain atau simpan struk tanpanya.</string>
+    <string name="hestia_submission_rate_limited">Terlalu banyak struk, coba lagi dalam satu menit</string>
+    <string name="hestia_submission_draft_quota">Konfirmasi atau buang beberapa draf di server, lalu coba lagi.</string>
+    <string name="hestia_submission_too_large">Struk terlalu besar untuk server. Persingkat teks lalu baca lagi.</string>
 </resources>

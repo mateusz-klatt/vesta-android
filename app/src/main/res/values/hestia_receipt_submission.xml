@@ -42,4 +42,7 @@
     <string name="hestia_submission_awaiting_link">Waiting for the bank transaction</string>
     <string name="hestia_submission_link_suspected">The server may have refused the bank transaction, for example because the date was edited. Check the date, or choose “Don’t link” and save again.</string>
     <string name="hestia_submission_link_rejected">Pick a different transaction or save the receipt without one.</string>
+    <string name="hestia_submission_rate_limited">Too many receipts, try again in a minute</string>
+    <string name="hestia_submission_draft_quota">Confirm or discard some drafts on the server, then try again.</string>
+    <string name="hestia_submission_too_large">The receipt is too large for the server. Shorten the text and read it again.</string>
 </resources>

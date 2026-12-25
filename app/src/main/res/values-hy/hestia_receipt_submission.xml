@@ -42,4 +42,7 @@
     <string name="hestia_submission_awaiting_link">Սպասում է բանկային գործարքին</string>
     <string name="hestia_submission_link_suspected">Հնարավոր է՝ սերվերը մերժել է բանկային գործարքը, օրինակ՝ ամսաթիվը փոփոխված լինելու պատճառով։ Ստուգեք ամսաթիվը կամ ընտրեք «Չկապակցել» և նորից պահպանեք։</string>
     <string name="hestia_submission_link_rejected">Ընտրեք այլ գործարք կամ պահպանեք անդորրագիրը առանց դրա:</string>
+    <string name="hestia_submission_rate_limited">Չափազանց շատ անդորրագրեր, կրկին փորձեք մեկ րոպեից</string>
+    <string name="hestia_submission_draft_quota">Հաստատեք կամ մերժեք որոշ սևագրեր սերվերում, ապա կրկին փորձեք:</string>
+    <string name="hestia_submission_too_large">Անդորրագիրը չափազանց մեծ է սերվերի համար։ Կարճացրեք տեքստը և կրկին կարդացեք այն։</string>
 </resources>

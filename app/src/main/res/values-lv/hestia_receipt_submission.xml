@@ -42,4 +42,7 @@
     <string name="hestia_submission_awaiting_link">Gaida bankas darījumu</string>
     <string name="hestia_submission_link_suspected">Iespējams, serveris noraidīja bankas darījumu, piemēram, tāpēc, ka datums tika labots. Pārbaudiet datumu vai izvēlieties “Nesaistīt” un saglabājiet vēlreiz.</string>
     <string name="hestia_submission_link_rejected">Izvēlieties citu darījumu vai saglabājiet čeku bez tā.</string>
+    <string name="hestia_submission_rate_limited">Pārāk daudz čeku, mēģiniet vēlreiz pēc minūtes</string>
+    <string name="hestia_submission_draft_quota">Apstipriniet vai izmetiet dažus melnrakstus serverī un mēģiniet vēlreiz.</string>
+    <string name="hestia_submission_too_large">Čeks ir pārāk liels serverim. Saīsiniet tekstu un nolasiet to vēlreiz.</string>
 </resources>

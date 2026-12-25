@@ -42,4 +42,7 @@
     <string name="hestia_submission_awaiting_link">Ag fanacht leis an idirbheart bainc</string>
     <string name="hestia_submission_link_suspected">B’fhéidir gur dhiúltaigh an freastalaí don idirbheart bainc, mar shampla toisc gur athraíodh an dáta. Seiceáil an dáta, nó roghnaigh “Ná nasc” agus sábháil arís.</string>
     <string name="hestia_submission_link_rejected">Roghnaigh idirbheart eile nó sábháil an admháil gan é.</string>
+    <string name="hestia_submission_rate_limited">An iomarca admhálacha, bain triail eile as i gceann nóiméid</string>
+    <string name="hestia_submission_draft_quota">Deimhnigh nó scrios roinnt dréachtaí ar an bhfreastalaí, agus déan iarracht arís.</string>
+    <string name="hestia_submission_too_large">Tá an admháil ró-mhór don fhreastalaí. Giorraigh an téacs agus léigh arís é.</string>
 </resources>

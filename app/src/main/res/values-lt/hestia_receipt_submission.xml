@@ -42,4 +42,7 @@
     <string name="hestia_submission_awaiting_link">Laukiama banko operacijos</string>
     <string name="hestia_submission_link_suspected">Serveris galėjo atmesti banko operaciją, pavyzdžiui, dėl to, kad data buvo pakeista. Patikrinkite datą arba pasirinkite „Nesusieti“ ir išsaugokite dar kartą.</string>
     <string name="hestia_submission_link_rejected">Pasirinkite kitą operaciją arba išsaugokite kvitą be jos.</string>
+    <string name="hestia_submission_rate_limited">Per daug kvitų, bandykite dar kartą po minutės</string>
+    <string name="hestia_submission_draft_quota">Patvirtinkite arba atmeskite kai kuriuos juodraščius serveryje, tada bandykite dar kartą.</string>
+    <string name="hestia_submission_too_large">Kvitas per didelis serveriui. Sutrumpinkite tekstą ir dar kartą jį perskaitykite.</string>
 </resources>

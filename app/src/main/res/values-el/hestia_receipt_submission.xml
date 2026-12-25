@@ -42,4 +42,7 @@
     <string name="hestia_submission_awaiting_link">Αναμονή για τη συναλλαγή από την τράπεζα</string>
     <string name="hestia_submission_link_suspected">Ο διακομιστής ίσως απέρριψε την τραπεζική συναλλαγή, για παράδειγμα επειδή άλλαξε η ημερομηνία. Ελέγξτε την ημερομηνία ή επιλέξτε «Χωρίς σύνδεση» και αποθηκεύστε ξανά.</string>
     <string name="hestia_submission_link_rejected">Επιλέξτε διαφορετική συναλλαγή ή αποθηκεύστε την απόδειξη χωρίς αυτήν.</string>
+    <string name="hestia_submission_rate_limited">Πάρα πολλές αποδείξεις, δοκιμάστε ξανά σε ένα λεπτό</string>
+    <string name="hestia_submission_draft_quota">Επιβεβαιώστε ή απορρίψτε ορισμένα πρόχειρα στον διακομιστή και δοκιμάστε ξανά.</string>
+    <string name="hestia_submission_too_large">Η απόδειξη είναι πολύ μεγάλη για τον διακομιστή. Συντομεύστε το κείμενο και διαβάστε το ξανά.</string>
 </resources>

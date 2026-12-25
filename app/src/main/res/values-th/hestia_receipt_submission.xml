@@ -42,4 +42,7 @@
     <string name="hestia_submission_awaiting_link">กำลังรอธุรกรรมจากธนาคาร</string>
     <string name="hestia_submission_link_suspected">เซิร์ฟเวอร์อาจปฏิเสธธุรกรรมธนาคาร เช่น เพราะมีการแก้ไขวันที่ โปรดตรวจสอบวันที่ หรือเลือก “ไม่เชื่อมโยง” แล้วบันทึกอีกครั้ง</string>
     <string name="hestia_submission_link_rejected">เลือกธุรกรรมอื่นหรือบันทึกใบเสร็จโดยไม่มีธุรกรรม</string>
+    <string name="hestia_submission_rate_limited">ใบเสร็จมากเกินไป ลองอีกครั้งในอีกหนึ่งนาที</string>
+    <string name="hestia_submission_draft_quota">ยืนยันหรือละทิ้งฉบับร่างบางรายการบนเซิร์ฟเวอร์ แล้วลองอีกครั้ง</string>
+    <string name="hestia_submission_too_large">ใบเสร็จมีขนาดใหญ่เกินไปสำหรับเซิร์ฟเวอร์ โปรดย่อข้อความแล้วอ่านอีกครั้ง</string>
 </resources>

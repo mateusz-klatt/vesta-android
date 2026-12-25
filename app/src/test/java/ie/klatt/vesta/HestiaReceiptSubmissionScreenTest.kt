@@ -370,6 +370,48 @@ class HestiaReceiptSubmissionScreenTest {
         compose.runOnIdle { fixture.store.editFields { copy(taxNumber = "", currency = "PL") } }
         list.performScrollToNode(marked)
         compose.onNode(marked).assert(hasText("PL"))
+        compose.runOnIdle { fixture.store.editFields { copy(currency = "PLN", total = "-4.50") } }
+        list.performScrollToNode(marked)
+        compose.onNode(marked).assert(hasText("-4.50"))
+        compose.runOnIdle { fixture.store.editFields { copy(total = "4.50") } }
+        compose.onNode(marked).assertDoesNotExist()
+    }
+
+    @Test
+    fun halfTypedCurrencyIsOmittedFromTheAdjustmentNote() {
+        val fixture = ReceiptSubmissionFixture(requestScope)
+        compose.setContent {
+            MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = {}) }
+        }
+        compose.onNodeWithText("Read receipt").performClick()
+        compose.runOnIdle { fixture.store.editFields { copy(total = "10.00", currency = "PL") } }
+        val list = compose.onNode(hasScrollToIndexAction())
+        list.performScrollToNode(hasText("5.5", substring = true))
+        compose.onNode(hasText("5.5", substring = true)).assertIsDisplayed()
+        compose.onNode(hasText("5.5", substring = true) and hasText("PL", substring = true)).assertDoesNotExist()
+        compose.runOnIdle { fixture.store.editFields { copy(currency = "PLN") } }
+        list.performScrollToNode(hasText("5.50", substring = true) and hasText("PLN", substring = true))
+        compose.onNode(hasText("5.50", substring = true) and hasText("PLN", substring = true)).assertIsDisplayed()
+    }
+
+    @Test
+    fun noMatchingTransactionNoticeHidesAfterDateIsEdited() {
+        val fixture = ReceiptSubmissionFixture(requestScope, MatchGrants, payment = "card", candidates = "[]")
+        compose.setContent {
+            MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = {}) }
+        }
+        compose.onNodeWithText("Read receipt").performClick()
+        val list = compose.onNode(hasScrollToIndexAction())
+        val noMatch = hasText("No matching transaction yet. You can save the receipt without one.")
+        list.performScrollToNode(noMatch)
+        compose.onNode(noMatch).assertIsDisplayed()
+
+        compose.runOnIdle { fixture.store.editFields { copy(date = LocalDate.of(2026, 12, 5)) } }
+        compose.onNode(noMatch).assertDoesNotExist()
+
+        compose.runOnIdle { fixture.store.editFields { copy(date = LocalDate.of(2026, 12, 3)) } }
+        list.performScrollToNode(noMatch)
+        compose.onNode(noMatch).assertIsDisplayed()
     }
 
     @Test
@@ -403,6 +445,13 @@ class HestiaReceiptSubmissionStoreTest {
             "a".repeat(120) + " 1**23456" to "a".repeat(120) + " [REDACT",
             // The second number is found only once the first one is gone.
             "a".repeat(109) + " 4111111111111111****1234" to "a".repeat(109) + " [REDACTED][REDACTE",
+            // NFKC expansions must be applied before the 128-code-point limit so Hestia does not reject them.
+            "№".repeat(128) to "No".repeat(64),
+            "a".repeat(127) + "™" to "a".repeat(127) + "T",
+            "ﬁ½" to "fi1\u20442",
+            // Private-use glyphs and standalone combining marks are stripped by Hestia; Arabic-Indic digits map to ASCII.
+            "\uE000\u0301" to "",
+            "Shop \uE000 \u0661\u0662" to "Shop 12",
             " " to "",
         )
         for ((typed, sent) in names) {
@@ -425,6 +474,32 @@ class HestiaReceiptSubmissionStoreTest {
             val body = fixture.requests.last().takeIf { it.path.endsWith("confirm") }?.body
             assertEquals(sent?.let(::JsonPrimitive), body?.let { Json.parseToJsonElement(it).jsonObject["total_amount"] })
         }
+    }
+
+    @Test
+    fun rateLimitQuotaAndOversizedErrorsShowSpecificMessages() = runTest {
+        val cases = listOf(
+            HestiaResponse(429) to R.string.hestia_submission_rate_limited,
+            HestiaResponse(413, """{"ok":false,"error":"budget_receipt_quota_exceeded"}""") to R.string.hestia_submission_draft_quota,
+            HestiaResponse(413) to R.string.hestia_submission_too_large,
+            HestiaResponse(400) to R.string.hestia_submission_rejected,
+        )
+        for ((reply, expected) in cases) {
+            val fixture = ReceiptSubmissionFixture(this) { action -> if (action == "parse-text") reply else null }
+            fixture.store.readText().join()
+            assertEquals(reply.toString(), expected, fixture.store.ui.value.issue)
+            assertTrue(fixture.store.ui.value.page is HestiaReceiptSubmissionPage.Text)
+        }
+
+        val tooLong = ReceiptSubmissionFixture(this)
+        tooLong.store.editText("x".repeat(33_000))
+        tooLong.store.readText().join()
+        assertEquals(R.string.hestia_submission_too_large, tooLong.store.ui.value.issue)
+
+        val blank = ReceiptSubmissionFixture(this)
+        blank.store.editText("   ")
+        blank.store.readText().join()
+        assertEquals(R.string.hestia_submission_rejected, blank.store.ui.value.issue)
     }
 
     @Test
@@ -769,6 +844,14 @@ class HestiaReceiptSubmissionStoreTest {
         val review = store.ui.value.page as HestiaReceiptSubmissionPage.Review
         assertFalse(review.matchFieldsEdited)
         assertTrue(review.link != null)
+        // Stripped characters leave the match intact; expanding compatibility characters change it.
+        store.editFields { copy(shop = "Fixture\u00A0shop\uE000\u0301") }
+        assertFalse((store.ui.value.page as HestiaReceiptSubmissionPage.Review).matchFieldsEdited)
+        store.editFields { copy(shop = "Fixture\u00A0shop\u2116") }
+        val edited = store.ui.value.page as HestiaReceiptSubmissionPage.Review
+        assertTrue(edited.matchFieldsEdited)
+        store.editFields { copy(shop = "Fixture shop") }
+        assertFalse((store.ui.value.page as HestiaReceiptSubmissionPage.Review).matchFieldsEdited)
         store.save().join()
         assertEquals(HestiaReceiptSubmissionPage.Saved(linked = null), store.ui.value.page)
     }

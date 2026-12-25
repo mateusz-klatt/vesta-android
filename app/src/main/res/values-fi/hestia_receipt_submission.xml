@@ -42,4 +42,7 @@
     <string name="hestia_submission_awaiting_link">Odottaa pankkitapahtumaa</string>
     <string name="hestia_submission_link_suspected">Palvelin on ehkä hylännyt pankkitapahtuman, esimerkiksi koska päivämäärää muokattiin. Tarkista päivämäärä tai valitse ”Älä linkitä” ja tallenna uudelleen.</string>
     <string name="hestia_submission_link_rejected">Valitse toinen tapahtuma tai tallenna kuitti ilman sitä.</string>
+    <string name="hestia_submission_rate_limited">Liikaa kuitteja, yritä uudelleen minuutin kuluttua</string>
+    <string name="hestia_submission_draft_quota">Vahvista tai hylkää joitakin luonnoksia palvelimella ja yritä uudelleen.</string>
+    <string name="hestia_submission_too_large">Kuitti on liian suuri palvelimelle. Lyhennä tekstiä ja lue se uudelleen.</string>
 </resources>

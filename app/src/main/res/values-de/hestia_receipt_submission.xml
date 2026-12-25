@@ -42,4 +42,7 @@
     <string name="hestia_submission_awaiting_link">Wartet auf die Banktransaktion</string>
     <string name="hestia_submission_link_suspected">Der Server hat möglicherweise die Banktransaktion abgelehnt, zum Beispiel weil das Datum bearbeitet wurde. Prüfe das Datum oder wähle „Nicht verknüpfen“ und speichere erneut.</string>
     <string name="hestia_submission_link_rejected">Wähle eine andere Transaktion oder speichere den Beleg ohne.</string>
+    <string name="hestia_submission_rate_limited">Zu viele Belege, versuche es in einer Minute erneut</string>
+    <string name="hestia_submission_draft_quota">Bestätige oder verwirf einige Entwürfe auf dem Server und versuche es erneut.</string>
+    <string name="hestia_submission_too_large">Der Beleg ist zu groß für den Server. Kürze den Text und lies ihn erneut.</string>
 </resources>
