@@ -1099,12 +1099,9 @@ internal class AlarmPresenceCoordinator(
         } catch (cancelled: CancellationException) {
             // A cancelled read proves nothing about the held token; restore it only if nothing changed meanwhile.
             val current = (readRecord() as? RecordState.Readable)?.enrollment
-            if (credentialReadGeneration == readGeneration && !accessKnown && credential == null &&
-                previous != null && localClear == null && current != null && current.reporting &&
-                current.home != null && !current.unpairing && current.account != null &&
-                previous.account == current.account && previous != expiredCredential &&
-                previous != refusedCredential && !deviceExpired && !tokenAbsent &&
-                !credentialUnreadable && allowed && paired
+            if (credentialReadGeneration == readGeneration && previous != null &&
+                current != null && current.reporting && current.home != null && !current.unpairing &&
+                previous.account == current.account
             ) {
                 credential = previous
             }

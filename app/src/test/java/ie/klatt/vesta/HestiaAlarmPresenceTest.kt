@@ -3851,6 +3851,69 @@ class HestiaAlarmPresenceTest {
             assertEquals(4, calls)
             assertEquals(0, harness.requests.size)
         }
+
+        // Case 5: a cold read with no held credential is cancelled (previous == null).
+        run {
+            val held = CompletableDeferred<Unit>()
+            var calls = 0
+            val harness = harness(enrolledStore(), headless = { calls++; held.await(); credential })
+            val first = launch { harness.coordinator.recoverGeofence(replace = false) }
+            runCurrent()
+            first.cancel()
+            runCurrent()
+            harness.coordinator.onPlace(AlarmPlace.Away, listOf("synthetic-home"))
+            harness.coordinator.onForeground()
+            runCurrent()
+            assertEquals(2, calls)
+            assertEquals(0, harness.requests.size)
+            held.complete(Unit)
+        }
+
+        // Case 6: another writer changes or breaks the enrollment record while the read is suspended.
+        val mutations: List<(AlarmEnrollment) -> AlarmEnrollment> = listOf(
+            { it.copy(reporting = false) },
+            { it.copy(home = null) },
+            { it.copy(unpairing = true) },
+            { it.copy(account = alarmAccountKey(origin, "synthetic-other")) },
+        )
+        for (mutate in mutations) {
+            val held = CompletableDeferred<Unit>()
+            var calls = 0
+            val store = enrolledStore()
+            val harness = harness(store, headless = { if (++calls == 1) credential else { held.await(); credential } })
+            assertTrue(harness.coordinator.refreshFromWorker())
+            val second = launch { harness.coordinator.recoverGeofence(replace = false) }
+            runCurrent()
+            store.update(mutate)
+            second.cancel()
+            runCurrent()
+            harness.coordinator.onPlace(AlarmPlace.Away, listOf("synthetic-home"))
+            harness.coordinator.onForeground()
+            runCurrent()
+            assertEquals(0, harness.requests.size)
+            held.complete(Unit)
+        }
+
+        // Case 7: the record becomes unreadable while the read is suspended.
+        run {
+            val held = CompletableDeferred<Unit>()
+            var calls = 0
+            val store = RefusingStore(enrolledStore())
+            val harness = harness(store, headless = { if (++calls == 1) credential else { held.await(); credential } })
+            assertTrue(harness.coordinator.refreshFromWorker())
+            val second = launch { harness.coordinator.recoverGeofence(replace = false) }
+            runCurrent()
+            store.readable = false
+            second.cancel()
+            runCurrent()
+            store.readable = true
+            harness.coordinator.onPlace(AlarmPlace.Away, listOf("synthetic-home"))
+            harness.coordinator.onForeground()
+            runCurrent()
+            assertEquals(3, calls)
+            assertEquals(0, harness.requests.size)
+            held.complete(Unit)
+        }
     }
 
     @Test
