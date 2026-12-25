@@ -3095,6 +3095,95 @@ class HestiaDevicePairingControllerTest {
         assertTrue(fixture.current.canViewAlarm)
     }
 
+    @Test
+    fun anUnansweredReplacementOffersPairAgainWithoutResetAndReplacesInPlace() = runTest {
+        var failNext = true
+        val fixture = Fixture(
+            backgroundScope,
+            capabilitiesReply = { presenceCapabilities(true) },
+            exchange = {
+                if (failNext) {
+                    failNext = false
+                    throw HestiaFailure(HestiaFailureKind.Network)
+                }
+                exchangeReply(
+                    token = "device-synthetic-replaced",
+                    permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission),
+                )
+            },
+        )
+        fixture.intent = true
+        assertTrue(fixture.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
+        fixture.bindReady()
+        assertEquals(HestiaDevicePairingStatus.Paired, fixture.current.ui?.status)
+
+        assertTrue(fixture.controller.pair())
+        fixture.await { it.ui?.isBusy == false && it.ui.attemptEnded == 1L }
+        assertEquals(HestiaDevicePairingStatus.PairAgain, fixture.current.ui?.status)
+        assertNull(fixture.current.problem)
+        assertEquals(R.string.hestia_network_unavailable, fixture.current.ui?.message)
+        assertTrue(fixture.current.canPair)
+        assertFalse(fixture.current.canResetAttempt)
+
+        assertTrue(fixture.controller.pair())
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired && it.ui.pairSucceeded == 1L }
+        val expected = Json.parseToJsonElement(
+            """{"device_name":"Vesta Android","prior_token":"$OneDevice","presence_opt_in":true}""",
+        )
+        assertEquals(listOf(expected, expected), fixture.posts.filter { it.path == ExchangePath }.map { Json.parseToJsonElement(it.body!!) })
+        assertEquals("device-synthetic-replaced", fixture.saved().token)
+    }
+
+    @Test
+    fun aRemovedPhoneStaysOutOfPresenceIfFreshPairAfterPriorInvalidFails() = runTest {
+        var step = 0
+        val fixture = Fixture(
+            backgroundScope,
+            capabilitiesReply = { presenceCapabilities(true) },
+            exchange = {
+                step++
+                when (step) {
+                    1 -> HestiaResponse(409, """{"error":{"code":"device_token_prior_invalid"}}""")
+                    2 -> HestiaResponse(409, """{"error":{"code":"device_token_limit_reached"}}""")
+                    else -> exchangeReply(token = "device-synthetic-after-retry", permissions = listOf(ReceiptAdd))
+                }
+            },
+        )
+        fixture.intent = true
+        fixture.controller.presenceRemoved = { true }
+        assertTrue(fixture.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
+        fixture.bindReady()
+
+        assertTrue(fixture.controller.pair())
+        fixture.await { it.ui?.isBusy == false && it.ui.attemptEnded == 1L }
+        assertTrue(fixture.current.canPair)
+
+        assertTrue(fixture.controller.pair())
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired && it.ui.pairSucceeded == 1L }
+        val lastExchange = fixture.posts.last { it.path == ExchangePath }
+        assertEquals(
+            Json.parseToJsonElement("""{"device_name":"Vesta Android"}"""),
+            Json.parseToJsonElement(lastExchange.body!!),
+        )
+    }
+
+    @Test
+    fun anUnpairWhoseLocalRemovalFailsStillStopsAlarmPush() = runTest {
+        var stopPushCalls = 0
+        var unpairedCalls = 0
+        val fixture = Fixture(backgroundScope, capabilitiesReply = { presenceCapabilities(true) })
+        fixture.controller.onUnpairStopPush = { stopPushCalls++ }
+        fixture.controller.onUnpaired = { unpairedCalls++ }
+        assertTrue(fixture.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
+        fixture.bindReady()
+
+        fixture.disk.refuse(DiskStep.Remove) { it.name == "active-ref" }
+        fixture.controller.unpair()
+        fixture.await { it.ui?.isBusy == false && it.problem == HestiaDevicePairingProblem.Storage }
+        assertEquals(1, stopPushCalls)
+        assertEquals(0, unpairedCalls)
+    }
+
     private inner class Fixture(
         scope: CoroutineScope,
         var permitsReceipts: Boolean = true,
