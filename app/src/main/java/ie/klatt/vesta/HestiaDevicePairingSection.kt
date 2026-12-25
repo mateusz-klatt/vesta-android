@@ -79,7 +79,7 @@ internal fun HestiaDevicePairingSection(
         R.string.hestia_pairing_pair_again
     }
     // Discard confirmation from any previous account, permission set, or status.
-    var confirmUnpair by remember(ui.accessGeneration, ui.status, ui.needsSignIn) { mutableStateOf(false) }
+    var confirmUnpair by remember(ui.accessGeneration, ui.status, ui.needsSignIn, requiresUpdate) { mutableStateOf(false) }
     var confirmReset by remember(ui.accessGeneration, ui.status, onResetAttempt != null) { mutableStateOf(false) }
 
     Column(modifier.fillMaxWidth()) {
@@ -112,7 +112,7 @@ internal fun HestiaDevicePairingSection(
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
-        if (requiresUpdate || denied || (!ui.needsSignIn && ((canPair && !paired) || (paired && ui.canPairAgain)))) {
+        if ((requiresUpdate && !paired) || denied || (!ui.needsSignIn && ((canPair && !paired) || (paired && ui.canPairAgain)))) {
             HestiaTextButton(
                 onClick = onPair,
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -130,7 +130,7 @@ internal fun HestiaDevicePairingSection(
                 Text(stringResource(R.string.hestia_pairing_checked_devices))
             }
         }
-        if (paired) {
+        if (paired && !requiresUpdate) {
             HestiaUnpairButton(enabled = !ui.isBusy, onClick = { confirmUnpair = true })
         }
         if (ui.needsSignIn) {
@@ -154,7 +154,7 @@ internal fun HestiaDevicePairingSection(
             },
         )
     }
-    if (confirmUnpair) {
+    if (confirmUnpair && !requiresUpdate) {
         HestiaUnpairConfirmation(
             title = title,
             state = ui,

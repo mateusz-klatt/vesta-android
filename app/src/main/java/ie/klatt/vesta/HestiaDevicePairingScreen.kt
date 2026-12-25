@@ -60,7 +60,7 @@ internal fun HestiaDevicePairingScreen(
     var sawBusy by rememberSaveable { mutableStateOf(false) }
     var requestedFromPaired by rememberSaveable { mutableStateOf(false) }
     var requestedFromGeneration by rememberSaveable { mutableStateOf(0L) }
-    var confirmUnpair by rememberSaveable(ui?.accessGeneration, status) { mutableStateOf(false) }
+    var confirmUnpair by rememberSaveable(ui?.accessGeneration, status, state.requiresUpdate) { mutableStateOf(false) }
     var confirmReset by rememberSaveable(ui?.accessGeneration, status, state.canResetAttempt) { mutableStateOf(false) }
     val currentGeneration = ui?.accessGeneration ?: 0L
     LaunchedEffect(requested, sawBusy, requestedFromPaired, requestedFromGeneration, status, currentGeneration, busy) {
@@ -164,7 +164,7 @@ internal fun HestiaDevicePairingScreen(
             },
         )
     }
-    if (confirmUnpair && ui != null) {
+    if (confirmUnpair && ui != null && !state.requiresUpdate) {
         HestiaUnpairConfirmation(
             title = if (ui.budgetOnly) R.string.hestia_budget_title else R.string.hestia_pairing_receipts,
             state = ui,

@@ -820,7 +820,7 @@ internal class HestiaDevicePairingController(
     fun unpair() {
         val current = binding ?: return
         val credential = current.ownedCredential ?: return
-        if (current.authorization == null || mutableState.value.isChecking) return
+        if (current.authorization?.offersExchange != true || mutableState.value.isChecking) return
         mutate(current) {
             val attempt = readAttempt(current)
             current.attempt = attempt
@@ -1144,7 +1144,9 @@ internal class HestiaDevicePairingController(
                 isBusy = busy,
                 needsSignIn = current.needsSignIn,
                 canPairAgain = canPairAgain,
-                message = current.message ?: R.string.hestia_pairing_pair_again.takeIf { hasExpiredDevice() },
+                message = current.message
+                    ?: R.string.hestia_pairing_update_required.takeIf { !authorization.offersExchange }
+                    ?: R.string.hestia_pairing_pair_again.takeIf { hasExpiredDevice() },
                 accessGeneration = current.generation,
                 budgetOnly = !authorization.canAddReceipt && authorization.canReadBudget,
                 includesBudget = readsBudget,
@@ -1159,6 +1161,7 @@ internal class HestiaDevicePairingController(
             canReviewReceipts = deviceAccess?.grants?.containsAll(ReceiptReviewPermissions) == true,
             canSubmitReceipt = deviceAccess?.grants?.contains(ReceiptAdd) == true,
             canReadNativeBudget = readsBudget,
+            requiresUpdate = !authorization.offersExchange,
             deviceLimit = current.deviceLimit.takeUnless { paired },
             budgetNeedsPairing = needsPairing,
             budgetNeedsUnpair = needsPairing && paired,

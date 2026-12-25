@@ -47,6 +47,25 @@ class HestiaDevicePairingSectionTest {
     }
 
     @Test
+    fun pairedPhoneWithoutDeviceExchangeShowsPairedAndUpdateReasonWithoutActions() {
+        show(
+            HestiaDevicePairingUi(
+                HestiaDevicePairingStatus.Paired,
+                canPairAgain = false,
+                message = R.string.hestia_pairing_update_required,
+            ),
+            requiresUpdate = true,
+            canPair = false,
+        )
+        compose.onNodeWithText("Paired").assertIsDisplayed()
+        compose.onNodeWithText("Update Hestia to pair this device.").assertIsDisplayed()
+        compose.onNodeWithText("Not paired").assertDoesNotExist()
+        compose.onNodeWithText("Pair device").assertDoesNotExist()
+        compose.onNodeWithText("Pair again").assertDoesNotExist()
+        compose.onNodeWithText("Unpair phone").assertDoesNotExist()
+    }
+
+    @Test
     fun pairedSettingsOfferRePairingDirectlyAndConfirmBeforeUnpairing() {
         // Real controller state sets canPair = false while paired; Pair again is governed by ui.canPairAgain.
         show(HestiaDevicePairingUi(HestiaDevicePairingStatus.Paired, canPairAgain = true), canPair = false)

@@ -210,6 +210,40 @@ class HestiaDevicePairingNavigationTest {
     }
 
     @Test
+    fun pairedPhoneWhenDeviceExchangeDisappearsShowsUpdateInsteadOfUnpair() {
+        showHome(withSubmission = true)
+        compose.onNodeWithContentDescription("Settings").performClick()
+        awaitText("Not paired")
+        compose.onNodeWithText("Pair device").performScrollTo().performClick()
+        pairOnScreen()
+        awaitText("Paired")
+        compose.onNodeWithText("Unpair phone").performScrollTo().assertIsDisplayed()
+
+        compose.runOnIdle { legacyServer = true }
+        compose.onNodeWithText("Done").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Settings").performClick()
+        awaitText("Update Hestia to pair this device.")
+        compose.onNodeWithText("Paired").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Not paired").assertDoesNotExist()
+        compose.onNodeWithText("Unpair phone").assertDoesNotExist()
+        compose.onNodeWithText("Pair again").assertDoesNotExist()
+        compose.onNodeWithText("Pair device").assertDoesNotExist()
+        compose.runOnIdle {
+            assertFalse(requests.any { it.path == Revoke })
+            val stored = runBlocking { storage.read(origin, Actor) } as HestiaDeviceCredentialRead.Found
+            assertEquals(DeviceBearer, stored.credential.token)
+            legacyServer = false
+        }
+
+        compose.onNodeWithText("Done").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Settings").performClick()
+        awaitText("Unpair phone")
+        compose.onNodeWithText("Paired").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Pair again").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Update Hestia to pair this device.").assertDoesNotExist()
+    }
+
+    @Test
     fun rejectedDeviceCredentialOffersPairAgainFromAddReceipt() {
         val viewModel = showHome(withSubmission = true)
         awaitAction("Pair device")

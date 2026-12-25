@@ -624,7 +624,7 @@ internal class AlarmPresenceCoordinator(
     }
 
     /** Whether the person is, or for all that storage can tell may be, opted in. */
-    private fun mayReport(): Boolean = when (val record = readRecord()) {
+    private fun mayReport(record: RecordState = readRecord()): Boolean = when (record) {
         is RecordState.Readable -> record.enrollment.reporting
         RecordState.Unreadable -> true
         is RecordState.ClearOwed -> false
@@ -729,7 +729,16 @@ internal class AlarmPresenceCoordinator(
     }
 
     fun setHomeHere() {
-        if (!currentEnrollment().reporting || !locationReady || !allowed) return
+        val before = settle()
+        if (!locationReady || !allowed) return
+        when (before) {
+            is RecordState.Readable -> if (!before.enrollment.reporting) return
+            RecordState.Unreadable -> {
+                if (mutableUi.value.optedIn) publish(homeFailed = true)
+                return
+            }
+            is RecordState.ClearOwed -> return
+        }
         if (homeJob?.isActive == true) return
         askToEnroll()
         val ticket = ++homeGeneration
@@ -745,7 +754,8 @@ internal class AlarmPresenceCoordinator(
                 null
             }
             savingHome = false
-            if (ticket != homeGeneration || !currentEnrollment().reporting || !locationReady || !allowed) {
+            val after = settle()
+            if (ticket != homeGeneration || !mayReport(after) || !locationReady || !allowed) {
                 publish()
                 return@launch
             }
@@ -753,11 +763,16 @@ internal class AlarmPresenceCoordinator(
                 publish(homeFailed = true)
                 return@launch
             }
+            val homeId = UUID.randomUUID().toString()
             val saved = updateEnrollment {
-                it.copy(home = home, homeId = UUID.randomUUID().toString(), lastPlace = null, fenceBoot = bootCount())
+                it.copy(home = home, homeId = homeId, lastPlace = null, fenceBoot = bootCount())
+            } || readEnrollment()?.homeId == homeId
+            if (!saved) {
+                publish(homeFailed = true)
+                return@launch
             }
             supersedeReport()
-            if (saved) fenceFailure = null
+            fenceFailure = null
             reconcile(homeFailed = false)
             enrollIfReady()
         }
@@ -1429,7 +1444,7 @@ internal class AlarmPresenceCoordinator(
         reconcileOwed = record == RecordState.Unreadable
         if (reconcileOwed) {
             // What is registered and scheduled stays as it is: the next wake settles it.
-            publish()
+            publish(homeFailed = homeFailed)
             return
         }
         watch((record as? RecordState.Readable)?.enrollment ?: AlarmEnrollment())
