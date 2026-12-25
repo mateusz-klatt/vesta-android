@@ -215,6 +215,18 @@ private fun LazyListScope.receiptBankTransaction(
                     ReceiptCandidateOption(
                         labels[index], page.candidate === candidate, enabled && candidate.isLinkable,
                     ) { onSelect(candidate) }
+                    val bankTexts = receiptCandidateBankTexts(candidate)
+                    if (!bankTexts.isEmpty) {
+                        Column(Modifier.padding(start = 48.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            bankTexts.lines.forEach { line ->
+                                Text(
+                                    bidiIsolateBankText(line),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
                     if (!candidate.isLinkable) ReceiptFxConflict(Modifier.padding(start = 48.dp))
                 }
             }

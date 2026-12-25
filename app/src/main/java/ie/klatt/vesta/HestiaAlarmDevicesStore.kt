@@ -63,6 +63,7 @@ internal class HestiaAlarmDevicesStore(
     private var loadRevision = 0L
     private var session: HestiaSession? = null
     private var reloadAfterAccessReturns = false
+    private var removalFailed = false
     /** The removal in flight. It belongs to its login rather than to the screen, so reopening does not allow a second. */
     private var removal: Removal? = null
 
@@ -70,6 +71,7 @@ internal class HestiaAlarmDevicesStore(
         val access = currentAccess()?.takeIf { it.canManageDevices } ?: return
         if (state.value != null && session === access.session) return
         session = access.session
+        removalFailed = false
         state.value = HestiaAlarmDevicesUi(removing = removing())
         reload()
     }
@@ -78,6 +80,7 @@ internal class HestiaAlarmDevicesStore(
     fun close() {
         session = null
         reloadAfterAccessReturns = false
+        removalFailed = false
         state.value = null
     }
 
@@ -89,6 +92,7 @@ internal class HestiaAlarmDevicesStore(
     /** A pull, or Try again. */
     fun refresh() {
         if (!stillAllowed()) return
+        removalFailed = false
         state.value = state.value?.copy(nowArmed = false, failure = null)
         reload()
     }
@@ -122,6 +126,7 @@ internal class HestiaAlarmDevicesStore(
         val mine = Removal(held, device.id)
         removal = mine
         val confirmed = onRemoving(device.id)
+        removalFailed = false
         state.value = current.copy(pendingRemoval = null, removing = device.id, nowArmed = false, failure = null)
         scope.launch {
             val reply = api.unenroll(held, device.id)
@@ -167,7 +172,7 @@ internal class HestiaAlarmDevicesStore(
             when (reply) {
                 is AlarmDevicesReply.Done -> state.value = settled.copy(
                     devices = reply.value,
-                    failure = settled.failure.takeUnless { it == HestiaAlarmDevicesFailure.Forbidden },
+                    failure = settled.failure.takeIf { removalFailed },
                 )
                 is AlarmDevicesReply.Refused -> {
                     if (quiet) return@launch
@@ -202,6 +207,7 @@ internal class HestiaAlarmDevicesStore(
             AlarmDevicesRefusal.RateLimited -> HestiaAlarmDevicesFailure.RateLimited
             else -> retryable
         }
+        removalFailed = retryable == HestiaAlarmDevicesFailure.Remove
         state.value = state.value?.copy(failure = failure)
     }
 
@@ -225,6 +231,7 @@ internal class HestiaAlarmDevicesStore(
     /** Says that there is no access, with nothing left to see or act on. Only a read that starts after this brings rows back. */
     private fun forbid() {
         loadRevision++
+        removalFailed = false
         state.value = HestiaAlarmDevicesUi(removing = removing(), failure = HestiaAlarmDevicesFailure.Forbidden)
     }
 

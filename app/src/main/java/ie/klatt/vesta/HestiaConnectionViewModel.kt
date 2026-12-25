@@ -180,6 +180,7 @@ internal class HestiaConnectionViewModel(
         boundSession = { devicePairing?.boundSession() },
     )
     private var explainsLostAlarm = false
+    @StringRes private var homeMessage: Int? = null
 
     /** The alarm screen does not just disappear when hestia takes its access away: Home says why. */
     private fun explainLostAlarm() {
@@ -195,7 +196,9 @@ internal class HestiaConnectionViewModel(
     private fun clearLostAlarm() {
         if (!explainsLostAlarm) return
         explainsLostAlarm = false
-        if (state.value.message == R.string.hestia_control_forbidden) state.value = state.value.copy(message = null)
+        if (state.value.page is HestiaConnectionPage.Home) {
+            state.value = state.value.copy(message = homeMessage)
+        }
     }
 
     /** A notification tap asked for the alarm screen; it opens once the session's access allows it. */
@@ -1037,6 +1040,8 @@ internal class HestiaConnectionViewModel(
         calendar.refreshAvailability()
         val candidate = session
         val revision = generation
+        explainsLostAlarm = false
+        homeMessage = null
         state.value = state.value.copy(isBusy = true, message = null)
         request = requests.launch {
             try {
@@ -1171,6 +1176,8 @@ internal class HestiaConnectionViewModel(
         if (current.isBusy || current.switchControlDenied || !page.identity.allowsSwitchControl) return
         val candidate = session
         val revision = generation
+        explainsLostAlarm = false
+        homeMessage = null
         state.value = current.copy(isBusy = true, message = null)
         request = requests.launch {
             var firstStepAcknowledged = false
@@ -1188,6 +1195,7 @@ internal class HestiaConnectionViewModel(
                 when (failure.kind) {
                     HestiaFailureKind.Unauthorized -> clearHomeAccess(page.origin, failure)
                     HestiaFailureKind.Forbidden -> {
+                        homeMessage = R.string.hestia_control_forbidden
                         state.value = state.value.copy(
                             switchControlDenied = true, message = R.string.hestia_control_forbidden,
                         )
@@ -1195,7 +1203,8 @@ internal class HestiaConnectionViewModel(
                         reloadHome(page, candidate, revision, showError = false)
                     }
                     else -> {
-                        state.value = state.value.copy(message = failure.messageResource())
+                        homeMessage = failure.messageResource()
+                        state.value = state.value.copy(message = homeMessage)
                         // A refused device may be gone from a newer list.
                         val mayBeGone = failure.kind == HestiaFailureKind.CommandRefused
                         val mayHaveSent = failure.kind in refreshOnFailure ||
@@ -1262,11 +1271,16 @@ internal class HestiaConnectionViewModel(
                     if (candidate == null) {
                         clearHomeAccess(page.origin, failure)
                     } else {
-                        state.value = state.value.copy(page = page.copy(summary = null), message = null)
+                        homeMessage = null
+                        state.value = state.value.copy(
+                            page = page.copy(summary = null),
+                            message = R.string.hestia_control_forbidden.takeIf { explainsLostAlarm },
+                        )
                     }
                 }
                 else -> if (showError) {
-                    state.value = state.value.copy(message = failure.messageResource())
+                    homeMessage = failure.messageResource()
+                    state.value = state.value.copy(message = homeMessage)
                 }
             }
             failure
@@ -1324,6 +1338,8 @@ internal class HestiaConnectionViewModel(
     private fun startRequest(isRestoring: Boolean = false, operation: suspend (Long) -> Outcome): Job? {
         if (cleanupRetry != null || cleanupWaiter?.isActive == true) return null
         val revision = advanceGeneration()
+        explainsLostAlarm = false
+        homeMessage = null
         state.value = state.value.copy(
             isBusy = true,
             isRestoring = isRestoring,
@@ -1343,6 +1359,7 @@ internal class HestiaConnectionViewModel(
                 }
                 // The sign-in is now the installation; leaving it later is a sign-out, not a rollback.
                 savingWrite = null
+                homeMessage = outcome.message.takeIf { outcome.page is HestiaConnectionPage.Home }
                 state.value = state.value.copy(
                     page = outcome.page,
                     isBusy = false,
@@ -1380,6 +1397,8 @@ internal class HestiaConnectionViewModel(
 
     private fun stopRequest() {
         advanceGeneration()
+        explainsLostAlarm = false
+        homeMessage = null
         request?.cancel()
         request = null
         qrProbe?.cancel()

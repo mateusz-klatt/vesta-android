@@ -174,6 +174,10 @@ internal class HestiaReceiptCandidate internal constructor(
     val isSimilarAmount: Boolean = false,
     /** Hestia's masked account suffix such as "•• 1234", from contract 0.82.0; null when absent or malformed. */
     val accountLabel: String? = null,
+    /** Masked counterparty name from the bank, from contract 0.114.0; null when absent or malformed. */
+    val counterparty: String? = null,
+    /** Masked payment title from the bank, from contract 0.114.0; null when absent or malformed. */
+    val title: String? = null,
 ) {
     /** Hestia refuses to link a transaction whose FX evidence conflicts, as its web review does. */
     val isLinkable: Boolean get() = fx?.conflicting != true
@@ -239,6 +243,8 @@ internal class HestiaReceiptCandidate internal constructor(
                 hasMatchRule = item["match_rule"].let { it != null && it != JsonNull },
                 isSimilarAmount = item.stringField("match_rule") == SimilarAmountRule,
                 accountLabel = item.stringField("account_label")?.takeIf(AccountLabel::matches),
+                counterparty = item.stringField("counterparty"),
+                title = item.stringField("title"),
             )
         }
 

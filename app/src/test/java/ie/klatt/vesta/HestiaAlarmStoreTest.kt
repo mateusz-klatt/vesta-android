@@ -32,6 +32,7 @@ class HestiaAlarmStoreTest {
         var access: HestiaAlarmAccess? = HestiaAlarmAccess(session, canControl, canManageUsers)
         var denied = 0
         var verified = 0
+        var verifyResult: suspend () -> HestiaAlarmVerification = { HestiaAlarmVerification.Checked }
         var retryAlarm = false
         val expired = mutableListOf<HestiaSession>()
         val held = mutableMapOf<String, CompletableDeferred<HestiaResponse>>()
@@ -77,8 +78,9 @@ class HestiaAlarmStoreTest {
 
                 override fun canRetryAlarm(session: HestiaSession) = retryAlarm
 
-                override suspend fun verifyAlarm() {
+                override suspend fun verifyAlarm(): HestiaAlarmVerification {
                     verified++
+                    return verifyResult()
                 }
             },
         )
@@ -1560,6 +1562,45 @@ class HestiaAlarmStoreTest {
         runCurrent()
         assertEquals(2, fixture.verified)
         watcher.cancel()
+    }
+
+    @Test
+    fun aQuietAccessCheck401ExpiresTheSessionOnceAndNeverTouchesANewerLogin() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.store.open()
+        runCurrent()
+        fixture.verifyResult = { HestiaAlarmVerification.Unauthorized }
+        val watcher = launch { fixture.store.watchAccess() }
+        advanceTimeBy(30_000)
+        runCurrent()
+        assertNull(fixture.store.ui.value)
+        assertEquals(listOf(session), fixture.expired)
+        assertTrue(watcher.isCompleted)
+        advanceTimeBy(60_000)
+        runCurrent()
+        assertEquals(listOf(session), fixture.expired)
+
+        // A late 401 from an earlier login never closes or expires a newer login.
+        fixture.expired.clear()
+        val held = CompletableDeferred<HestiaAlarmVerification>()
+        fixture.verifyResult = { held.await() }
+        fixture.store.open()
+        runCurrent()
+        val secondWatcher = launch { fixture.store.watchAccess() }
+        advanceTimeBy(30_000)
+        runCurrent()
+
+        val newer = HestiaSession(origin, "fixture-other", "fixture-other-session")
+        fixture.access = HestiaAlarmAccess(newer, true, canManageUsers = true)
+        fixture.store.bind()
+        fixture.store.open()
+        runCurrent()
+        held.complete(HestiaAlarmVerification.Unauthorized)
+        runCurrent()
+        assertEquals(AlarmMode.Auto, fixture.ui.status?.mode)
+        assertTrue(fixture.expired.isEmpty())
+        assertFalse(secondWatcher.isCompleted)
+        secondWatcher.cancel()
     }
 
     @Test

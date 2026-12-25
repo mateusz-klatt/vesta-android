@@ -249,6 +249,8 @@ internal class HestiaDeviceRequestFailure(
     val status: Int,
     /** Hestia's error code, read only where the transport captures that error body. */
     val code: String? = null,
+    /** Whether the failed request carried the session bearer. */
+    val authenticated: Boolean = false,
 ) : Exception("Hestia device request failed (HTTP $status)")
 
 internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = HttpsHestiaTransport()) {
@@ -303,7 +305,7 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
             ),
             session,
             isCurrent,
-        ).readObject()
+        ).readObject(authenticated = true)
         return HestiaDeviceAuthorization.decode(
             session,
             permissions,
@@ -515,8 +517,10 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
             return bearerToken
         }
 
-        private fun HestiaResponse.readObject(): JsonObject {
-            if (status != HttpURLConnection.HTTP_OK) throw HestiaDeviceRequestFailure(status)
+        private fun HestiaResponse.readObject(authenticated: Boolean = false): JsonObject {
+            if (status != HttpURLConnection.HTTP_OK) {
+                throw HestiaDeviceRequestFailure(status, authenticated = authenticated)
+            }
             if (body.length > MaxResponseBytes || body.encodeToByteArray().size > MaxResponseBytes) invalidReply()
             return try {
                 Json.parseToJsonElement(body) as? JsonObject ?: invalidReply()

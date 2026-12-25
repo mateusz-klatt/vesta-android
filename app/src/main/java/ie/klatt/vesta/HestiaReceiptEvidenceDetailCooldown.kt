@@ -4,7 +4,7 @@ import java.time.Instant
 
 /**
  * Cooldowns for the evidence detail after a 429, one per device session, like iOS's
- * `ReceiptEvidenceDetailCooldown`. The read asks 0.82.0 and, only when that contract is rejected, 0.74.0; a 429 on
+ * `ReceiptEvidenceDetailCooldown`. The read asks 0.114.0, then 0.82.0, then 0.74.0 only when rejected; a 429 on
  * either attempt is recorded here and never downgrades further. The pairing controller owns them, so closing and
  * reopening Receipts cannot retry before Hestia's deadline. A 429 is recorded where the response is first mapped,
  * before any stale-screen filtering. Entries are keyed by origin, the device credential and the login's session id

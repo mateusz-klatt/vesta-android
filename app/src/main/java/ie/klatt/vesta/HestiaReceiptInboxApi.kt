@@ -228,11 +228,11 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
 
     /**
      * Reads the receipt for payment evidence, like iOS, so Hestia can name the one confirmed receipt this one
-     * may be evidence for. Account labels are asked at 0.82.0 first; a Hestia that rejects that contract is
-     * read again at 0.74.0, and only then does the caller's older chain continue. A 429 never downgrades: it
-     * records Hestia's `Retry-After` in [cooldown] under the scope's own key as soon as it arrives, on either
-     * attempt, even when the read is no longer current or was cancelled. With a [cooldown], leaving the receipt
-     * lets the request finish (within the transport's timeout) before it ends.
+     * may be evidence for. Candidate bank texts are asked at 0.114.0 first; a Hestia that rejects that contract
+     * falls back to account labels at 0.82.0, then 0.74.0, and only then does the caller's older chain continue.
+     * A 429 never downgrades: it records Hestia's `Retry-After` in [cooldown] under the scope's own key as soon
+     * as it arrives, on any attempt, even when the read is no longer current or was cancelled. With a [cooldown],
+     * leaving the receipt lets the request finish (within the transport's timeout) before it ends.
      */
     suspend fun evidenceDetail(
         scope: HestiaReceiptInboxScope,
@@ -248,17 +248,23 @@ internal class HestiaReceiptInboxApi(private val transport: HestiaTransport = Ht
                 if (response.status == HttpTooManyRequests) gate.record(response.retryAfter, scope.cooldownKey)
             }
         }
-        // Account labels first. A 429 is recorded above and is not an older contract. Only a rejected 0.82.0
-        // continues at 0.74.0; that retry records a 429 the same way and never goes further from here.
-        try {
-            return detail(
-                scope, receiptId, HestiaReceiptInboxContract.Fx, isCurrent, evidence = true,
-                evidenceVersion = AccountLabelContract, received = received,
-            )
-        } catch (failure: HestiaReceiptInboxFailure) {
-            if (failure.kind != HestiaReceiptInboxFailureKind.UnsupportedContract) throw failure
+        // Candidate texts first, then account labels, then plain 0.74.0 evidence. A 429 is recorded above and
+        // is not an older contract; only UnsupportedContract walks to the next tier.
+        val tiers = listOf(CandidateTextContract, AccountLabelContract, EvidenceContract)
+        for ((index, version) in tiers.withIndex()) {
+            try {
+                return detail(
+                    scope, receiptId, HestiaReceiptInboxContract.Fx, isCurrent, evidence = true,
+                    evidenceVersion = version, received = received,
+                )
+            } catch (failure: HestiaReceiptInboxFailure) {
+                if (failure.kind != HestiaReceiptInboxFailureKind.UnsupportedContract || index + 1 == tiers.size) {
+                    throw failure
+                }
+                requireCurrent(isCurrent)
+            }
         }
-        return detail(scope, receiptId, HestiaReceiptInboxContract.Fx, isCurrent, evidence = true, received = received)
+        error("Evidence contract fallback tiers must not be empty")
     }
 
     /** The suggested receipt's own summary, read on the legacy contract like iOS, for its total. */
@@ -516,8 +522,10 @@ private const val FeaturesPath = "/api/auth/features"
 internal const val HestiaReceiptAttachEvidencePath = "/api/budget/receipts/attach-evidence"
 private const val EvidenceContract = "0.74.0"
 private const val HttpTooManyRequests = 429
-// The evidence read also carries each candidate's masked account_label from 0.82.0.
+// The evidence read also carries each candidate's masked account_label from 0.82.0,
+// and masked counterparty/title texts from 0.114.0.
 private const val AccountLabelContract = "0.82.0"
+private const val CandidateTextContract = "0.114.0"
 private const val ReceiptEdit = "budget.receipts.edit"
 
 private class FeatureProbe(
