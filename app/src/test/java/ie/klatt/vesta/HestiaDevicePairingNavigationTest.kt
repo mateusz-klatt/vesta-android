@@ -222,19 +222,25 @@ class HestiaDevicePairingNavigationTest {
         compose.runOnIdle { legacyServer = true }
         compose.onNodeWithText("Done").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Settings").performClick()
-        awaitText("Not paired")
-        compose.onNodeWithText("Paired").assertDoesNotExist()
-        compose.onNodeWithText("Unpair phone").assertDoesNotExist()
-        compose.onNodeWithText("Pair device").performScrollTo().performClick()
-
         awaitText("Update Hestia to pair this device.")
-        compose.onNode(hasText("Pair device") and hasClickAction()).assertDoesNotExist()
+        compose.onNodeWithText("Paired").assertIsDisplayed()
+        compose.onNodeWithText("Not paired").assertDoesNotExist()
         compose.onNodeWithText("Unpair phone").assertDoesNotExist()
+        compose.onNodeWithText("Pair again").assertDoesNotExist()
+        compose.onNodeWithText("Pair device").assertDoesNotExist()
         compose.runOnIdle {
             assertFalse(requests.any { it.path == Revoke })
             val stored = runBlocking { storage.read(origin, Actor) } as HestiaDeviceCredentialRead.Found
             assertEquals(DeviceBearer, stored.credential.token)
+            legacyServer = false
         }
+
+        compose.onNodeWithText("Done").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Settings").performClick()
+        awaitText("Unpair phone")
+        compose.onNodeWithText("Paired").assertIsDisplayed()
+        compose.onNodeWithText("Pair again").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Update Hestia to pair this device.").assertDoesNotExist()
     }
 
     @Test

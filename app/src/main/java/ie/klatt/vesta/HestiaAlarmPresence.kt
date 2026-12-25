@@ -1448,7 +1448,7 @@ internal class AlarmPresenceCoordinator(
             return
         }
         watch((record as? RecordState.Readable)?.enrollment ?: AlarmEnrollment())
-        publish(homeFailed = homeFailed)
+        publish(homeFailed = homeFailed && currentEnrollment().home == null)
     }
 
     /** @return the record as this leaves it. One that could not be read at any step leaves the rest undone. */

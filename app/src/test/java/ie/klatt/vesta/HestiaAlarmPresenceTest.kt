@@ -3640,9 +3640,12 @@ class HestiaAlarmPresenceTest {
         assertEquals(0, harness.geofence.replacements)
         assertEquals(0, harness.scheduler.ensured)
         assertEquals(0, enrolled)
+        // While no home is stored, a later reconcile keeps the failure visible.
+        harness.coordinator.onAccess(true, null, paired = true, account = account)
+        assertTrue(harness.coordinator.ui.value.homeFailed)
 
-        // When a previous home is already stored, a failed save at a new place still reports failure
-        // without registering the unsaved location, and survives an unrelated access refresh.
+        // When a previous home is already stored, a failed save at a new place reports failure once
+        // without registering the unsaved location, and the next reconcile clears it.
         val otherHome = checkNotNull(AlarmHome.of(12.0, 22.0))
         val located = CompletableDeferred<AlarmHome?>()
         val withOldHome = RefusingStore(enrolledStore())
@@ -3673,7 +3676,40 @@ class HestiaAlarmPresenceTest {
         assertEquals(1, refusing.geofence.replacements)
         assertEquals(home, withOldHome.read().home)
         refusing.coordinator.onAccess(true, credential, paired = true, account = account)
-        assertTrue(refusing.coordinator.ui.value.homeFailed)
+        assertFalse(refusing.coordinator.ui.value.homeFailed)
+    }
+
+    @Test
+    fun anUnconfirmedHomeSaveThatLandedRegistersTheNewFenceWithoutFailure() = runTest {
+        val file = File(folder.root, "unconfirmed-home")
+        val staging = File(folder.root, "unconfirmed-home.tmp")
+        val cipher = object : AlarmHomeCipher {
+            override fun encrypt(plain: ByteArray) = plain.map { (it.toInt() xor 0x5a).toByte() }.toByteArray()
+            override fun decrypt(sealed: ByteArray) = encrypt(sealed)
+        }
+        val disk = FaultyDisk()
+        val vault = AlarmHomeVault(file, staging, cipher, disk)
+        val newHome = checkNotNull(AlarmHome.of(12.0, 22.0))
+        var nextHome = home
+        val harness = harness(vault, locator = AlarmLocator { nextHome })
+        harness.coordinator.onAccess(true, credential, paired = true, account = account)
+        harness.coordinator.onToggle(true, fineGranted = true, backgroundGranted = true)
+        harness.coordinator.setHomeHere()
+        advanceUntilIdle()
+        assertEquals(home, harness.geofence.installed)
+        assertEquals(1, harness.geofence.replacements)
+        assertTrue(vault.read().enrollAsked)
+
+        nextHome = newHome
+        disk.once(DiskFault.Unconfirmed, DiskStep.Write) { it == file }
+        harness.coordinator.setHomeHere()
+        advanceUntilIdle()
+        assertFalse(harness.coordinator.ui.value.homeFailed)
+        assertTrue(harness.coordinator.ui.value.homeSaved)
+        assertEquals(newHome, vault.read().home)
+        assertEquals(newHome, harness.geofence.installed)
+        assertEquals(vault.read().homeId, harness.geofence.requestId)
+        assertEquals(2, harness.geofence.replacements)
     }
 
     /** The files of a real clear gate, which one process after another opens. */

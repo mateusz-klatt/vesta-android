@@ -1097,7 +1097,7 @@ internal class HestiaDevicePairingController(
         val alarm = current.alarmAuthorization ?: authorization
         // An expired token no longer holds a usable slot: the user pairs again, which replaces it.
         val paired = current.ownedCredential?.expired == false
-        if (!authorization.offersExchange || (!paired && !authorization.canPairDevice)) {
+        if (!paired && !authorization.canPairDevice) {
             // Nothing to pair, but the alarm uses the session, and Settings shows the presence toggle by its grant.
             mutableState.value = HestiaDevicePairingState(
                 requiresUpdate = !authorization.offersExchange,
@@ -1135,7 +1135,9 @@ internal class HestiaDevicePairingController(
                 isBusy = busy,
                 needsSignIn = current.needsSignIn,
                 canPairAgain = canPairAgain,
-                message = current.message ?: R.string.hestia_pairing_pair_again.takeIf { hasExpiredDevice() },
+                message = current.message
+                    ?: R.string.hestia_pairing_update_required.takeIf { !authorization.offersExchange }
+                    ?: R.string.hestia_pairing_pair_again.takeIf { hasExpiredDevice() },
                 accessGeneration = current.generation,
                 budgetOnly = !authorization.canAddReceipt && authorization.canReadBudget,
                 includesBudget = readsBudget,
@@ -1150,6 +1152,7 @@ internal class HestiaDevicePairingController(
             canReviewReceipts = deviceAccess?.grants?.containsAll(ReceiptReviewPermissions) == true,
             canSubmitReceipt = deviceAccess?.grants?.contains(ReceiptAdd) == true,
             canReadNativeBudget = readsBudget,
+            requiresUpdate = !authorization.offersExchange,
             deviceLimit = current.deviceLimit.takeUnless { paired },
             budgetNeedsPairing = needsPairing,
             budgetNeedsUnpair = needsPairing && paired,

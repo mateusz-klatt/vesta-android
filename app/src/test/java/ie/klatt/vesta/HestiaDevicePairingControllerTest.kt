@@ -2755,7 +2755,9 @@ class HestiaDevicePairingControllerTest {
         assertFalse(fixture.current.canSubmitReceipt)
         assertFalse(fixture.current.canPair)
         assertTrue(fixture.current.requiresUpdate)
-        assertNull(fixture.current.ui)
+        assertEquals(HestiaDevicePairingStatus.Paired, fixture.current.ui?.status)
+        assertFalse(fixture.current.ui!!.canPairAgain)
+        assertEquals(R.string.hestia_pairing_update_required, fixture.current.displayMessage())
         assertEquals(OneDevice, fixture.saved().token)
         assertTrue(fixture.pendingFiles().none())
 
@@ -2765,6 +2767,8 @@ class HestiaDevicePairingControllerTest {
         assertTrue(fixture.current.canSubmitReceipt)
         assertFalse(fixture.current.requiresUpdate)
         assertEquals(HestiaDevicePairingStatus.Paired, fixture.current.ui?.status)
+        assertTrue(fixture.current.ui!!.canPairAgain)
+        assertNull(fixture.current.displayMessage())
         assertTrue(fixture.posts.isEmpty())
     }
 
@@ -2794,7 +2798,9 @@ class HestiaDevicePairingControllerTest {
         fixture.controller.refresh()
         fixture.await { !it.isChecking }
         assertTrue(fixture.current.requiresUpdate)
-        assertNull(fixture.current.ui)
+        assertEquals(HestiaDevicePairingStatus.Paired, fixture.current.ui?.status)
+        assertFalse(fixture.current.ui!!.canPairAgain)
+        assertEquals(R.string.hestia_pairing_update_required, fixture.current.displayMessage())
         assertFalse(fixture.current.canPair)
         assertFalse(fixture.current.canSubmitReceipt)
         assertTrue(fixture.current.canViewAlarm)
@@ -2804,7 +2810,8 @@ class HestiaDevicePairingControllerTest {
         assertEquals(0, unpairingCalled)
         assertTrue(fixture.posts.isEmpty())
         assertTrue(fixture.current.requiresUpdate)
-        assertNull(fixture.current.ui)
+        assertEquals(HestiaDevicePairingStatus.Paired, fixture.current.ui?.status)
+        assertEquals(R.string.hestia_pairing_update_required, fixture.current.displayMessage())
         assertNull(fixture.current.problem)
         assertEquals(OneDevice, fixture.saved(hestiaOrigin).token)
         assertTrue(fixture.pendingFiles().none())
@@ -2814,6 +2821,8 @@ class HestiaDevicePairingControllerTest {
         fixture.await { !it.isChecking }
         assertFalse(fixture.current.requiresUpdate)
         assertEquals(HestiaDevicePairingStatus.Paired, fixture.current.ui?.status)
+        assertTrue(fixture.current.ui!!.canPairAgain)
+        assertNull(fixture.current.displayMessage())
         assertTrue(fixture.current.canSubmitReceipt)
         assertTrue(fixture.posts.isEmpty())
     }
