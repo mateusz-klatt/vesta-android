@@ -277,8 +277,8 @@ internal class HestiaConnectionViewModel(
                 presence.onEnrolled()
             }
             pairing.onPresenceRemoved = { bearer -> presence.keepRemoved(bearer) }
-            pairing.probeExpiredPresence = { bearer ->
-                api.alarmPresence.probeExpiredToken(bearer, presence.lastKnownPlace())
+            pairing.probeExpiredPresence = { bearer, isCurrent ->
+                api.alarmPresence.probeExpiredToken(bearer, presence.lastKnownPlace(), isCurrent = isCurrent)
             }
             pairing.presenceNeedsUnpair = { presence.ui.value.repair == AlarmRepair.PairAgain }
             pairing.presenceRemoved = { presence.removed }

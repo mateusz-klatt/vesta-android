@@ -114,6 +114,8 @@ internal class HestiaDeviceRevocationCoordinator {
         val held: String? get() = key ?: masked
 
         fun admits(other: Admission): Boolean = key != null && key == other.key && generation == other.generation
+
+        fun admitsExpiredProbe(other: Admission): Boolean = !other.unreadable && revision == other.revision
     }
 
     internal val admission = AtomicReference(Admission())

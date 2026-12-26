@@ -68,16 +68,19 @@ internal class HestiaAlarmPresenceApi(
     suspend fun probeExpiredToken(
         credential: AlarmReporterCredential,
         place: AlarmPlace?,
+        isCurrent: () -> Boolean = { true },
     ): AlarmReportResult = executeReport(
         credential,
         if (place != null) buildJsonObject { put("state", place.wire) }.toString() else "{}",
-        isCurrent = { true },
+        isCurrent = isCurrent,
+        allowExpiredPresenceProbe = true,
     )
 
     private suspend fun executeReport(
         credential: AlarmReporterCredential,
         body: String,
         isCurrent: () -> Boolean,
+        allowExpiredPresenceProbe: Boolean = false,
     ): AlarmReportResult {
         if (!isCurrent()) return AlarmReportResult.Skipped
         val request = HestiaRequest(
@@ -86,6 +89,7 @@ internal class HestiaAlarmPresenceApi(
             HestiaAlarmPresencePath,
             credential.token,
             body,
+            allowExpiredPresenceProbe = allowExpiredPresenceProbe,
         )
         val response = try {
             if (!isCurrent()) return AlarmReportResult.Skipped

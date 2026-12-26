@@ -52,6 +52,8 @@ class HestiaDeviceRenewalTest {
         assertFalse(check { HestiaResponse(200, featuresJson(retry = "false")) })
         assertFalse(check { HestiaResponse(200, featuresJson(retry = null)) })
         assertFalse(check { HestiaResponse(200, featuresJson(retry = "\"true\"")) })
+        assertFalse(check { HestiaResponse(200, featuresJson(retry = "TRUE")) })
+        assertFalse(check { HestiaResponse(200, featuresJson(retry = "True")) })
         assertFalse(check { HestiaResponse(200, featuresJson(retry = "null")) })
         assertFalse(check { HestiaResponse(200, """{"auth_contract":1,"features":["capabilities","device_exchange"],"qr_origin":null,"device_token_renewal_retry":true}""") })
         assertFalse(check { HestiaResponse(503) })
@@ -180,7 +182,7 @@ class HestiaDeviceRenewalTest {
             exchangeResponses = mutableListOf(
                 { HestiaResponse(200, exchangeReply("hdt1.synthetic-new", tokenId = "slot-new", presence = true)) },
             ),
-            currentPlace = AlarmHome.of(52.2300, 21.0120),
+            currentPlace = AlarmHome.of(10.0003, 20.0003),
         )
         harness.bindReady()
         harness.controller.onCredentialExpired(fromPresenceReport = true)
@@ -206,7 +208,7 @@ class HestiaDeviceRenewalTest {
         val harness = createHarness(
             initial = makeCredential("hdt1.synthetic-live", tokenId = "slot-live", presence = true),
             exchangeResponses = mutableListOf(),
-            currentPlace = AlarmHome.of(52.5000, 21.5000),
+            currentPlace = AlarmHome.of(10.5000, 20.5000),
         )
         harness.bindReady()
         harness.presence.onPlace(AlarmPlace.Home, listOf("synthetic-home"))
@@ -417,7 +419,7 @@ class HestiaDeviceRenewalTest {
         )
         harness.bindReady()
         harness.controller.onCredentialExpired(fromPresenceReport = true)
-        harness.awaitIdleRenewal { harness.installed()?.token == "hdt1.synthetic-first" }
+        harness.awaitIdleRenewal { harness.installed()?.token == "hdt1.synthetic-first" && !harness.isBusy() }
         val first = checkNotNull(harness.installed())
         assertEquals("hdt1.synthetic-first", first.token)
 
@@ -569,7 +571,7 @@ class HestiaDeviceRenewalTest {
         // onEnrolled away classification, null/throwing locator, keepRemoved foreign account, lastKnownPlace
         val awayHarness = createHarness(
             initial = makeCredential("hdt1.synthetic-live", tokenId = "slot-live", presence = true),
-            currentPlace = AlarmHome.of(52.3000, 21.1000),
+            currentPlace = AlarmHome.of(10.1000, 20.1000),
             exchangeResponses = mutableListOf(),
         )
         awayHarness.bindReady()
@@ -695,7 +697,7 @@ class HestiaDeviceRenewalTest {
         var throwsOnce = true
         val throwingPresence = AlarmPresenceCoordinator(
             store = optOutHarness.enrollmentStore.apply {
-                update { AlarmEnrollment(reporting = true, home = AlarmHome.of(52.2297, 21.0122), homeId = "h-throw", account = Account) }
+                update { AlarmEnrollment(reporting = true, home = AlarmHome.of(10.0000, 20.0000), homeId = "h-throw", account = Account) }
             },
             geofence = object : AlarmGeofenceMonitor {
                 override fun replace(home: AlarmHome, requestId: String, onSettled: (AlarmFenceResult) -> Unit): Boolean {
@@ -732,7 +734,7 @@ class HestiaDeviceRenewalTest {
         )
         harness.bindReady()
         harness.controller.onCredentialExpired(fromPresenceReport = true)
-        harness.awaitIdleRenewal { harness.installed()?.token == "hdt1.synthetic-first" }
+        harness.awaitIdleRenewal { harness.installed()?.token == "hdt1.synthetic-first" && !harness.isBusy() }
         val first = checkNotNull(harness.installed())
 
         harness.controller.onTokenInvalid(first)
@@ -892,6 +894,73 @@ class HestiaDeviceRenewalTest {
     }
 
     @Test
+    fun expiredProbeAdmissionAndPriorMapAndLate409AndRemovalFailure() = runTest {
+        // 1. authorizeExpiredProbe admits only the exact installed expired bearer and invalidates on revision bump
+        val store = HestiaDeviceCredentialStore(folder.newFolder(), TestKeys, guardsTransport = true)
+        val live = makeCredential("hdt1.synthetic-probe-live", tokenId = "slot-p", presence = true)
+        val second = makeCredential("hdt1.synthetic-probe-second", tokenId = "slot-p", presence = true)
+        assertTrue(store.save(live))
+        assertTrue(store.markExpired(Origin, live.token))
+        val expiredRequest = HestiaRequest(
+            Origin, "POST", HestiaAlarmPresencePath, live.token, "{}",
+            allowExpiredPresenceProbe = true,
+        )
+        val proof = checkNotNull(HestiaDeviceTransportAdmission.verify(expiredRequest))
+        assertTrue(proof.current())
+        val normalRequest = HestiaRequest(Origin, "POST", HestiaAlarmPresencePath, live.token, "{}")
+        var deniedNormal = false
+        try {
+            HestiaDeviceTransportAdmission.verify(normalRequest)
+        } catch (failure: HestiaFailure) {
+            deniedNormal = failure.kind == HestiaFailureKind.Forbidden
+        }
+        assertTrue(deniedNormal)
+        store.coordinator.invalidate()
+        assertFalse(proof.current())
+
+        // 2. Map-backed renewalPrior preserves replaceTarget's prior when staging a second successor fails
+        val prior = makeCredential("hdt1.synthetic-map-prior", tokenId = "slot-0", presence = true).asExpired()
+        assertTrue(store.saveRenewalPrior(prior, live))
+        assertTrue(store.saveRenewalPrior(prior, second))
+        store.clearRenewalPrior(second)
+        assertEquals(prior.token, store.readRenewalPrior(live)?.token)
+        assertNull(store.readRenewalPrior(second))
+
+        // 3. Late 409 prior_invalid after rebind does not mark removed or send fallback exchange
+        val otherSession = HestiaSession(Origin, "other-user", "session-bearer-other")
+        lateinit var late409Harness: Harness
+        late409Harness = createHarness(
+            initial = makeCredential("hdt1.synthetic-old", tokenId = "slot-old", presence = true).asExpired(),
+            exchangeResponses = mutableListOf(
+                {
+                    late409Harness.controller.bind(otherSession)
+                    HestiaResponse(409, """{"error":{"code":"device_token_prior_invalid"}}""")
+                },
+            ),
+        )
+        late409Harness.bindReady()
+        late409Harness.controller.onCredentialExpired(fromPresenceReport = true)
+        late409Harness.awaitIdleRenewal { late409Harness.exchangeBodies.size == 1 && !late409Harness.isBusy() }
+        assertEquals(1, late409Harness.exchangeBodies.size)
+        assertNull(late409Harness.enrollmentStore.read().refusedToken)
+
+        // 4. Failed durable removal marker write aborts installing a dropped-presence successor
+        val unremovableHarness = createHarness(
+            initial = makeCredential("hdt1.synthetic-old", tokenId = "slot-old", presence = true).asExpired(),
+            exchangeResponses = mutableListOf(
+                { HestiaResponse(200, exchangeReply("hdt1.synthetic-dropped", tokenId = "slot-new", presence = false)) },
+            ),
+        )
+        unremovableHarness.controller.onPresenceRemoved = { false }
+        unremovableHarness.bindReady()
+        unremovableHarness.controller.onCredentialExpired(fromPresenceReport = true)
+        unremovableHarness.awaitIdleRenewal { unremovableHarness.exchangeBodies.size == 1 && !unremovableHarness.isBusy() }
+        assertEquals("hdt1.synthetic-old", unremovableHarness.installed()?.token)
+        assertTrue(unremovableHarness.controller.hasExpiredDevice())
+        assertNull(unremovableHarness.store.readRenewalPrior(makeCredential("hdt1.synthetic-dropped", tokenId = "slot-new", presence = false)))
+    }
+
+    @Test
     fun onAppForegroundWhileProbeIsActiveOwesRenewal() = runTest {
         val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
         val harness = createHarness(
@@ -926,7 +995,7 @@ class HestiaDeviceRenewalTest {
             update {
                 AlarmEnrollment(
                     reporting = true,
-                    home = AlarmHome.of(52.2297, 21.0122),
+                    home = AlarmHome.of(10.0000, 20.0000),
                     homeId = "synthetic-home",
                     account = Account,
                 )
@@ -1063,7 +1132,7 @@ class HestiaDeviceRenewalTest {
                 presence.follow(pairing, pairing.state.value)
                 presence.onEnrolled()
             }
-            pairing.probeExpiredPresence = {
+            pairing.probeExpiredPresence = { _, _ ->
                 probeCalls++
                 onProbe?.invoke()
                 probeResult

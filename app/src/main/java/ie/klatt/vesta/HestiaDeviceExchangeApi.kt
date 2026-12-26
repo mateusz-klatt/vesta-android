@@ -359,8 +359,7 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
         if (advertised.malformedFeatureDocument() || authContract < 2 || !names.containsAll(ModernFeatures)) {
             return false
         }
-        val flag = advertised["device_token_renewal_retry"]
-        return flag.isJsonBoolean() && (flag as JsonPrimitive).booleanOrNull == true
+        return advertised["device_token_renewal_retry"] == JsonPrimitive(true)
     }
 
     /** @param onSending runs right before the request leaves this phone. After any failure without it, hestia got nothing. */

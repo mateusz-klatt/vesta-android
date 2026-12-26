@@ -1464,11 +1464,11 @@ internal class AlarmPresenceCoordinator(
         }
     }
 
-    /** Keeps a removal marker on [bearer] so an automatic replacement never clears it. */
-    fun keepRemoved(bearer: AlarmReporterCredential) {
-        if (account != null && account != bearer.account) return
+    /** Keeps a removal marker on [bearer] so an automatic replacement never clears it. @return true once durably stored. */
+    fun keepRemoved(bearer: AlarmReporterCredential): Boolean {
+        if (account != null && account != bearer.account) return false
         supersedeReport()
-        refuse(bearer)
+        return refuse(bearer)
     }
 
     /** A manager removed this device from alarm presence, so hestia takes no more reports from its token, expired or not. */
@@ -1480,15 +1480,16 @@ internal class AlarmPresenceCoordinator(
     }
 
     /** Without a usable token Settings asks to pair again, as for one issued without presence.report. */
-    private fun refuse(bearer: AlarmReporterCredential, keep: Job? = null) {
+    private fun refuse(bearer: AlarmReporterCredential, keep: Job? = null): Boolean {
         credentialReadGeneration++
         refusedCredential = bearer
         credential = null
         stopReports(keep)
         // Turning reporting on before the removal is not asking to come back.
-        updateEnrollment { it.copy(refusedToken = tokenKey(bearer), enrollAsked = false) }
+        val committed = updateEnrollment { it.copy(refusedToken = tokenKey(bearer), enrollAsked = false) }
         // The fence goes too, with the place it observed.
         reconcile()
+        return committed
     }
 
     /** Recognizes a token that an earlier process saw refused, and forgets a refusal once another token replaces it. */
