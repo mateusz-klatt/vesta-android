@@ -5,7 +5,7 @@
     <string name="hestia_pairing_not_paired">Gan péireáil</string>
     <string name="hestia_pairing_pair_again">Péireáil arís</string>
     <string name="hestia_pairing_cancel">Cealaigh</string>
-    <string name="hestia_pairing_pair_device">Péireáil an gléas</string>
+    <string name="hestia_pairing_pair_device">Péireáil an fón</string>
     <string name="hestia_pairing_unpair_device">Díphéireáil an fón</string>
     <string name="hestia_pairing_unpair_consequence">Ní bheidh rochtain ag an bhfón seo ar admhálacha a thuilleadh.</string>
 </resources>

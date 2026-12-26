@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hestia_pairing_storage_problem">Níorbh fhéidir an phéireáil a nuashonrú ar an ngléas seo.</string>
-    <string name="hestia_pairing_occupied_problem">Tá an gléas seo péireáilte le cuntas nó freastalaí eile. Díphéireáil ansin ar dtús é.</string>
+    <string name="hestia_pairing_storage_problem">Níorbh fhéidir an phéireáil a nuashonrú ar an bhfón seo.</string>
+    <string name="hestia_pairing_occupied_problem">Tá an fón seo péireáilte le cuntas nó freastalaí eile. Díphéireáil ansin ar dtús é.</string>
     <string name="hestia_pairing_uncertain_problem">Seans go bhfuil an phéireáil críochnaithe. Seiceáil na gléasanna péireáilte in Hestia sula ndéanfaidh tú iarracht eile.</string>
-    <string name="hestia_pairing_rejected_problem">Dhiúltaigh Hestia do phéireáil an ghléis seo.</string>
+    <string name="hestia_pairing_rejected_problem">Dhiúltaigh Hestia do phéireáil an fhóin seo.</string>
     <string name="hestia_pairing_checked_devices">Sheiceáil mé na gléasanna péireáilte</string>
-    <string name="hestia_pairing_update_required">Nuashonraigh Hestia chun an gléas seo a phéireáil.</string>
+    <string name="hestia_pairing_update_required">Nuashonraigh Hestia chun an fón seo a phéireáil.</string>
     <string name="hestia_pairing_device_limit_owner">Tá 5 ghléas péireáilte le Hestia cheana féin. Bain ceann díobh de liosta gléasanna Hestia.</string>
     <string name="hestia_pairing_device_limit_delegate">Tá 5 ghléas péireáilte le Hestia cheana féin. Iarr ar úinéir an mhórleabhair ceann díobh a bhaint.</string>
     <string name="hestia_pairing_sign_in_required">Tá síniú isteach de dhíth</string>
-    <string name="hestia_pairing_reset_confirmation">Seans gur chuir an phéireáil an gléas seo le Hestia cheana féin. Bain é de liosta gléasanna Hestia, nó coinnigh ann é, sula bpéireálann tú arís.</string>
+    <string name="hestia_pairing_reset_confirmation">Seans gur chuir an phéireáil an fón seo le Hestia cheana féin. Bain é de liosta gléasanna Hestia, nó coinnigh ann é, sula bpéireálann tú arís.</string>
 </resources>

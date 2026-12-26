@@ -2,7 +2,7 @@
 <resources>
     <string name="hestia_alarm_section_title">Alarm kapag wala</string>
     <string name="hestia_alarm_report_away">Iulat kapag wala ako</string>
-    <string name="hestia_alarm_report_summary">Inuulat lang ng teleponong ito kung nasa bahay ka o wala. Ang lokasyon ng bahay ay nananatili sa device na ito.</string>
+    <string name="hestia_alarm_report_summary">Inuulat lang ng teleponong ito kung nasa bahay ka o wala. Ang lokasyon ng bahay ay nananatili sa teleponong ito.</string>
     <string name="hestia_alarm_set_home">Itakda ang bahay dito</string>
     <string name="hestia_alarm_home_saved">Nakatakda na ang bahay</string>
     <string name="hestia_alarm_fine_rationale">Ginagamit ng Vesta ang lokasyon mo para malaman kung kailan ka umaalis at bumabalik. Ang mga coordinate ay nananatili sa teleponong ito.</string>

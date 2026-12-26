@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">Baca resit pada telefon ini.</string>
+    <string name="scan_on_device">Teks dibaca pada telefon ini. Hanya teks dihantar ke pelayan anda, dengan nombor kad dikeluarkan. Foto tidak disimpan atau dimuat naik.</string>
     <string name="take_receipt_photo">Ambil foto</string>
     <string name="pick_receipt_photo">Pilih foto</string>
     <string name="reading_receipt">Sedang membaca resit…</string>

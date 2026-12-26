@@ -2,7 +2,7 @@
 <resources>
     <string name="hestia_alarm_section_title">Nebuvimo signalas</string>
     <string name="hestia_alarm_report_away">Pranešti, kai manęs nėra</string>
-    <string name="hestia_alarm_report_summary">Šis telefonas praneša tik tai, ar esate namie, ar išvykę. Namų vieta lieka šiame įrenginyje.</string>
+    <string name="hestia_alarm_report_summary">Šis telefonas praneša tik tai, ar esate namie, ar išvykę. Namų vieta lieka šiame telefone.</string>
     <string name="hestia_alarm_set_home">Nustatyti namus čia</string>
     <string name="hestia_alarm_home_saved">Namai nustatyti</string>
     <string name="hestia_alarm_fine_rationale">Vesta naudoja jūsų vietą, kad pastebėtų, kada išeinate iš namų ir kada grįžtate. Koordinatės lieka šiame telefone.</string>

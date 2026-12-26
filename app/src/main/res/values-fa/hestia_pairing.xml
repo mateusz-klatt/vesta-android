@@ -5,7 +5,7 @@
     <string name="hestia_pairing_not_paired">جفت نشده</string>
     <string name="hestia_pairing_pair_again">جفت‌سازی دوباره</string>
     <string name="hestia_pairing_cancel">لغو</string>
-    <string name="hestia_pairing_pair_device">جفت‌سازی دستگاه</string>
+    <string name="hestia_pairing_pair_device">جفت‌سازی تلفن</string>
     <string name="hestia_pairing_unpair_device">لغو جفت‌سازی تلفن</string>
     <string name="hestia_pairing_unpair_consequence">این تلفن دیگر به رسیدها دسترسی نخواهد داشت.</string>
 </resources>

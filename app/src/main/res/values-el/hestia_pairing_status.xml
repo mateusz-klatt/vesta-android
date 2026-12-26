@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hestia_pairing_storage_problem">Δεν ήταν δυνατή η ενημέρωση της σύζευξης σε αυτή τη συσκευή.</string>
-    <string name="hestia_pairing_occupied_problem">Αυτή η συσκευή έχει συζευχθεί με άλλον λογαριασμό ή διακομιστή. Καταργήστε πρώτα τη σύζευξη εκεί.</string>
+    <string name="hestia_pairing_storage_problem">Δεν ήταν δυνατή η ενημέρωση της σύζευξης σε αυτό το τηλέφωνο.</string>
+    <string name="hestia_pairing_occupied_problem">Αυτό το τηλέφωνο έχει συζευχθεί με άλλον λογαριασμό ή διακομιστή. Καταργήστε πρώτα τη σύζευξη εκεί.</string>
     <string name="hestia_pairing_uncertain_problem">Η σύζευξη ενδέχεται να έχει ολοκληρωθεί. Ελέγξτε τις συζευγμένες συσκευές στο Hestia πριν δοκιμάσετε ξανά.</string>
-    <string name="hestia_pairing_rejected_problem">Το Hestia απέρριψε τη σύζευξη αυτής της συσκευής.</string>
+    <string name="hestia_pairing_rejected_problem">Το Hestia απέρριψε τη σύζευξη αυτού του τηλεφώνου.</string>
     <string name="hestia_pairing_checked_devices">Έλεγξα τις συζευγμένες συσκευές</string>
-    <string name="hestia_pairing_update_required">Ενημερώστε το Hestia για να κάνετε σύζευξη αυτής της συσκευής.</string>
+    <string name="hestia_pairing_update_required">Ενημερώστε το Hestia για να ζευγοποιήσετε αυτό το τηλέφωνο.</string>
     <string name="hestia_pairing_device_limit_owner">Το Hestia έχει ήδη 5 συζευγμένες συσκευές. Αφαιρέστε μία από τη λίστα συσκευών του Hestia.</string>
     <string name="hestia_pairing_device_limit_delegate">Το Hestia έχει ήδη 5 συζευγμένες συσκευές. Ζητήστε από τον κάτοχο του λογιστικού βιβλίου να αφαιρέσει μία.</string>
     <string name="hestia_pairing_sign_in_required">Απαιτείται σύνδεση</string>
-    <string name="hestia_pairing_reset_confirmation">Η σύζευξη μπορεί να έχει ήδη προσθέσει αυτή τη συσκευή στο Hestia. Αφαιρέστε την από τη λίστα συσκευών του Hestia ή κρατήστε την εκεί πριν κάνετε ξανά σύζευξη.</string>
+    <string name="hestia_pairing_reset_confirmation">Η σύζευξη μπορεί να έχει ήδη προσθέσει αυτό το τηλέφωνο στο Hestia. Αφαιρέστε το από τη λίστα συσκευών του Hestia ή κρατήστε το εκεί πριν κάνετε ξανά σύζευξη.</string>
 </resources>

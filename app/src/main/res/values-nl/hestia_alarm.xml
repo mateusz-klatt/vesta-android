@@ -2,7 +2,7 @@
 <resources>
     <string name="hestia_alarm_section_title">Afwezigheidsalarm</string>
     <string name="hestia_alarm_report_away">Melden wanneer ik weg ben</string>
-    <string name="hestia_alarm_report_summary">Deze telefoon meldt alleen of je thuis of weg bent. De locatie van je huis blijft op dit apparaat.</string>
+    <string name="hestia_alarm_report_summary">Deze telefoon meldt alleen of je thuis of weg bent. De locatie van je huis blijft op deze telefoon.</string>
     <string name="hestia_alarm_set_home">Thuis hier instellen</string>
     <string name="hestia_alarm_home_saved">Thuis is ingesteld</string>
     <string name="hestia_alarm_fine_rationale">Vesta gebruikt je locatie om te zien wanneer je het huis verlaat en wanneer je terugkomt. De coördinaten blijven op deze telefoon.</string>

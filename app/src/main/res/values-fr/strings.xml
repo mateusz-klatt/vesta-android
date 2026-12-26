@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">Lisez un ticket sur ce téléphone.</string>
+    <string name="scan_on_device">Le texte est lu sur ce téléphone. Seul le texte est envoyé à votre serveur, sans les numéros de carte. La photo n’est ni enregistrée ni téléversée.</string>
     <string name="take_receipt_photo">Prendre une photo</string>
     <string name="pick_receipt_photo">Choisir une photo</string>
     <string name="reading_receipt">Lecture du ticket…</string>

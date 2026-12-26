@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">在这部手机上读取收据。</string>
+    <string name="scan_on_device">文本在此手机上读取。仅文本会发送到你的服务器，卡号会被移除。照片不会存储或上传。</string>
     <string name="take_receipt_photo">拍照</string>
     <string name="pick_receipt_photo">选择照片</string>
     <string name="reading_receipt">正在读取收据…</string>

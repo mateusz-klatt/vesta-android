@@ -66,8 +66,8 @@ class HestiaHomeBudgetNavigationTest {
         compose.onNodeWithContentDescription("Budget").assertDoesNotExist()
         compose.onNodeWithContentDescription("Settings").performClick()
         awaitText("Not paired")
-        compose.onNodeWithText("Pair device").performScrollTo().performClick()
-        val pairButton = hasText("Pair device") and hasClickAction()
+        compose.onNodeWithText("Pair phone").performScrollTo().performClick()
+        val pairButton = hasText("Pair phone") and hasClickAction()
         compose.waitUntil(5_000) { compose.onAllNodes(pairButton).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(pairButton).performClick()
         awaitText("Paired")
@@ -149,7 +149,7 @@ class HestiaHomeBudgetNavigationTest {
         compose.onNodeWithContentDescription("Budget").assertDoesNotExist()
         compose.onNodeWithContentDescription("Settings").performClick()
         awaitText("Not paired")
-        compose.onNodeWithText("Pair device").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Pair phone").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Unpair phone").assertDoesNotExist()
     }
 
@@ -166,8 +166,8 @@ class HestiaHomeBudgetNavigationTest {
         compose.onNodeWithText("Unpair phone").performScrollTo().performClick()
         compose.onNode(hasText("Unpair phone") and hasAnyAncestor(isDialog())).performClick()
         awaitText("Not paired")
-        compose.onNodeWithText("Pair device").performScrollTo().performClick()
-        val pairButton = hasText("Pair device") and hasClickAction()
+        compose.onNodeWithText("Pair phone").performScrollTo().performClick()
+        val pairButton = hasText("Pair phone") and hasClickAction()
         compose.waitUntil(5_000) { compose.onAllNodes(pairButton).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(pairButton).performClick()
         awaitText("Paired")
@@ -190,7 +190,7 @@ class HestiaHomeBudgetNavigationTest {
         awaitAction("Budget")
         compose.onNodeWithContentDescription("Add receipt").assertDoesNotExist()
         compose.onNodeWithContentDescription("Review receipts").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Pair device").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Pair phone").assertDoesNotExist()
         compose.onNodeWithContentDescription("Settings").performClick()
         awaitText("Paired")
         compose.onNodeWithText("Paired").performScrollTo().assertIsDisplayed()
@@ -296,8 +296,8 @@ class HestiaHomeBudgetNavigationTest {
         val DeviceBearer = "hdt1.${"A".repeat(43)}"
         const val Exchange = "/api/auth/device-token"
         const val Revoke = "/api/budget/receipts/device-token/revoke"
-        const val Notice = "To see the shared budget, unpair this device and pair it again in Settings."
-        const val PairNotice = "To see the shared budget, pair this device in Settings."
+        const val Notice = "To see the shared budget, unpair this phone and pair it again in Settings."
+        const val PairNotice = "To see the shared budget, pair this phone in Settings."
 
         fun narrowToken() = """
             {"token":"hdt1.${"n".repeat(40)}","token_id":"narrow-slot","scope":"receipts","actor":"$Delegate",

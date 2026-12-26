@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">このスマートフォンでレシートを読み取ります。</string>
+    <string name="scan_on_device">テキストの読み取りはこのスマートフォン上で行われます。サーバーに送信されるのは、カード番号を除いたテキストのみです。写真が保存・アップロードされることはありません。</string>
     <string name="take_receipt_photo">写真を撮る</string>
     <string name="pick_receipt_photo">写真を選択</string>
     <string name="reading_receipt">レシートを読み取り中…</string>

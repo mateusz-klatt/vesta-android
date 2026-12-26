@@ -29,8 +29,8 @@
     <string name="hestia_budget_forbidden">Nepermis</string>
     <string name="hestia_budget_forbidden_message">Doar un administrator poate vedea bugetul gospodăriei.</string>
     <string name="hestia_budget_shared_read_only">Vizualizați un buget partajat (doar citire)</string>
-    <string name="hestia_budget_pair_again">Pentru a vedea bugetul partajat, anulează asocierea acestui dispozitiv și asociază-l din nou în Configurări.</string>
-    <string name="hestia_budget_pair_device">Pentru a vedea bugetul partajat, asociază acest dispozitiv în Configurări.</string>
+    <string name="hestia_budget_pair_again">Pentru a vedea bugetul partajat, anulează asocierea acestui telefon și asociază-l din nou în Configurări.</string>
+    <string name="hestia_budget_pair_device">Pentru a vedea bugetul partajat, asociază acest telefon în Configurări.</string>
     <string name="hestia_budget_balances">Unde sunt banii</string>
     <string name="hestia_budget_current_accounts">Conturi curente</string>
     <string name="hestia_budget_card_debt">Datoria pe carduri</string>

@@ -83,8 +83,8 @@ class HestiaHomeTopBarTest {
     fun pairDeviceRendersInTheThirdSlotAndInvokesItsHandler() {
         show(width = 360, items = actions(true, true, false, true, canPairDevice = true, canViewAlarm = true))
 
-        assertInlineActions(listOf("Review receipts", "Budget", "Pair device", "Alarm", "Calendar", "Settings"))
-        compose.onNodeWithContentDescription("Pair device").assertIsEnabled().performClick()
+        assertInlineActions(listOf("Review receipts", "Budget", "Pair phone", "Alarm", "Calendar", "Settings"))
+        compose.onNodeWithContentDescription("Pair phone").assertIsEnabled().performClick()
         assertEquals(listOf(HomeAction.PairDevice), clicked)
     }
 

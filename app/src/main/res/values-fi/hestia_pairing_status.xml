@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hestia_pairing_storage_problem">Laiteparia ei voitu päivittää tällä laitteella.</string>
-    <string name="hestia_pairing_occupied_problem">Tämä laite on yhdistetty toiseen tiliin tai palvelimeen. Poista laitepari ensin sieltä.</string>
+    <string name="hestia_pairing_storage_problem">Laiteparia ei voitu päivittää tällä puhelimella.</string>
+    <string name="hestia_pairing_occupied_problem">Tämä puhelin on yhdistetty toiseen tiliin tai palvelimeen. Poista laitepari ensin sieltä.</string>
     <string name="hestia_pairing_uncertain_problem">Laitepari on ehkä jo muodostettu. Tarkista Hestian laiteparit ennen kuin yrität uudelleen.</string>
-    <string name="hestia_pairing_rejected_problem">Hestia hylkäsi pyynnön muodostaa laitepari tämän laitteen kanssa.</string>
+    <string name="hestia_pairing_rejected_problem">Hestia hylkäsi pyynnön muodostaa laitepari tämän puhelimen kanssa.</string>
     <string name="hestia_pairing_checked_devices">Tarkistin laiteparit</string>
-    <string name="hestia_pairing_update_required">Päivitä Hestia muodostaaksesi laiteparin tämän laitteen kanssa.</string>
+    <string name="hestia_pairing_update_required">Päivitä Hestia, jotta voit muodostaa laiteparin tämän puhelimen kanssa.</string>
     <string name="hestia_pairing_device_limit_owner">Hestiassa on jo 5 liitettyä laitetta. Poista yksi Hestian laiteluettelosta.</string>
     <string name="hestia_pairing_device_limit_delegate">Hestiassa on jo 5 liitettyä laitetta. Pyydä tilikirjan omistajaa poistamaan yksi.</string>
     <string name="hestia_pairing_sign_in_required">Sisäänkirjautuminen vaaditaan</string>
-    <string name="hestia_pairing_reset_confirmation">Laiteparin muodostus on ehkä jo lisännyt tämän laitteen Hestiaan. Poista se Hestian laiteluettelosta tai pidä se siellä, ennen kuin muodostat laiteparin uudelleen.</string>
+    <string name="hestia_pairing_reset_confirmation">Laiteparin muodostus on ehkä jo lisännyt tämän puhelimen Hestiaan. Poista se Hestian laiteluettelosta tai pidä se siellä, ennen kuin muodostat laiteparin uudelleen.</string>
 </resources>

@@ -29,8 +29,8 @@
     <string name="hestia_budget_forbidden">Není povoleno</string>
     <string name="hestia_budget_forbidden_message">Rozpočet domácnosti může zobrazit pouze správce.</string>
     <string name="hestia_budget_shared_read_only">Prohlížíte sdílený rozpočet (jen pro čtení)</string>
-    <string name="hestia_budget_pair_again">Chcete-li zobrazit sdílený rozpočet, zrušte párování tohoto zařízení a znovu je spárujte v Nastavení.</string>
-    <string name="hestia_budget_pair_device">Chcete-li zobrazit sdílený rozpočet, spárujte toto zařízení v Nastavení.</string>
+    <string name="hestia_budget_pair_again">Chcete-li zobrazit sdílený rozpočet, zrušte párování tohoto telefonu a znovu ho spárujte v Nastavení.</string>
+    <string name="hestia_budget_pair_device">Chcete-li zobrazit sdílený rozpočet, spárujte tento telefon v Nastavení.</string>
     <string name="hestia_budget_balances">Kde jsou peníze</string>
     <string name="hestia_budget_current_accounts">Běžné účty</string>
     <string name="hestia_budget_card_debt">Dluh na kartách</string>

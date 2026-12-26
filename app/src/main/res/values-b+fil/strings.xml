@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">Basahin ang resibo sa teleponong ito.</string>
+    <string name="scan_on_device">Binabasa ang text sa teleponong ito. Ang text lang ang ipinapadala sa server mo, na tinanggal ang mga card number. Hindi sine-save o ina-upload ang larawan.</string>
     <string name="take_receipt_photo">Kumuha ng litrato</string>
     <string name="pick_receipt_photo">Pumili ng litrato</string>
     <string name="reading_receipt">Binabasa ang resibo…</string>

@@ -5,7 +5,7 @@
     <string name="hestia_pairing_not_paired">غير مقترن</string>
     <string name="hestia_pairing_pair_again">إقران مرة أخرى</string>
     <string name="hestia_pairing_cancel">إلغاء</string>
-    <string name="hestia_pairing_pair_device">إقران الجهاز</string>
+    <string name="hestia_pairing_pair_device">إقران الهاتف</string>
     <string name="hestia_pairing_unpair_device">إلغاء إقران الهاتف</string>
     <string name="hestia_pairing_unpair_consequence">سيفقد هذا الهاتف إمكانية الوصول إلى الإيصالات.</string>
 </resources>

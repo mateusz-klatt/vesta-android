@@ -29,8 +29,8 @@
     <string name="hestia_budget_forbidden">مجاز نیست</string>
     <string name="hestia_budget_forbidden_message">فقط مدیر می‌تواند بودجه خانوار را ببیند.</string>
     <string name="hestia_budget_shared_read_only">در حال مشاهدهٔ یک بودجهٔ مشترک (فقط خواندنی)</string>
-    <string name="hestia_budget_pair_again">برای دیدن بودجهٔ مشترک، جفت‌سازی این دستگاه را لغو کنید و دوباره آن را در تنظیمات جفت کنید.</string>
-    <string name="hestia_budget_pair_device">برای دیدن بودجهٔ مشترک، این دستگاه را در تنظیمات جفت کنید.</string>
+    <string name="hestia_budget_pair_again">برای دیدن بودجهٔ مشترک، جفت‌سازی این تلفن را لغو کنید و دوباره آن را در تنظیمات جفت کنید.</string>
+    <string name="hestia_budget_pair_device">برای دیدن بودجهٔ مشترک، این تلفن را در تنظیمات جفت کنید.</string>
     <string name="hestia_budget_balances">پول کجاست</string>
     <string name="hestia_budget_current_accounts">حساب‌های جاری</string>
     <string name="hestia_budget_card_debt">بدهی کارت‌ها</string>

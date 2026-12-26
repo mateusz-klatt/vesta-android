@@ -2,7 +2,7 @@
 <resources>
     <string name="hestia_alarm_section_title">अनुपस्थिति अलार्म</string>
     <string name="hestia_alarm_report_away">जब मैं दूर हूँ तब बताएँ</string>
-    <string name="hestia_alarm_report_summary">यह फ़ोन केवल यह बताता है कि आप घर पर हैं या दूर। घर का स्थान इसी डिवाइस पर रहता है।</string>
+    <string name="hestia_alarm_report_summary">यह फ़ोन केवल यह बताता है कि आप घर पर हैं या दूर। घर का स्थान इसी फ़ोन पर रहता है।</string>
     <string name="hestia_alarm_set_home">घर यहाँ सेट करें</string>
     <string name="hestia_alarm_home_saved">घर सेट है</string>
     <string name="hestia_alarm_fine_rationale">Vesta आपके स्थान का उपयोग यह जानने के लिए करता है कि आप घर से कब निकलते हैं और कब लौटते हैं। निर्देशांक इसी फ़ोन पर रहते हैं।</string>

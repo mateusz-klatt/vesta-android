@@ -5,7 +5,7 @@
     <string name="hestia_pairing_not_paired">Զուգակցված չէ</string>
     <string name="hestia_pairing_pair_again">Կրկին զուգակցել</string>
     <string name="hestia_pairing_cancel">Չեղարկել</string>
-    <string name="hestia_pairing_pair_device">Զուգակցել սարքը</string>
+    <string name="hestia_pairing_pair_device">Զուգակցել հեռախոսը</string>
     <string name="hestia_pairing_unpair_device">Չեղարկել հեռախոսի զուգակցումը</string>
     <string name="hestia_pairing_unpair_consequence">Այս հեռախոսից այլևս հնարավոր չի լինի դիտել անդորրագրերը։</string>
 </resources>

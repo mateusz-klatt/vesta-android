@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">Odczytaj paragon na tym telefonie.</string>
+    <string name="scan_on_device">Tekst jest odczytywany na tym telefonie. Na Twój serwer trafia tylko tekst, bez numerów kart. Zdjęcie nie jest zapisywane ani wysyłane.</string>
     <string name="take_receipt_photo">Zrób zdjęcie</string>
     <string name="pick_receipt_photo">Wybierz zdjęcie</string>
     <string name="reading_receipt">Odczytuję paragon…</string>

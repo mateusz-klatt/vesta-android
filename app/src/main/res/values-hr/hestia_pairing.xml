@@ -5,7 +5,7 @@
     <string name="hestia_pairing_not_paired">Nije uparen</string>
     <string name="hestia_pairing_pair_again">Upari ponovno</string>
     <string name="hestia_pairing_cancel">Odustani</string>
-    <string name="hestia_pairing_pair_device">Upari uređaj</string>
+    <string name="hestia_pairing_pair_device">Upari telefon</string>
     <string name="hestia_pairing_unpair_device">Raspari telefon</string>
     <string name="hestia_pairing_unpair_consequence">Ovaj telefon više neće imati pristup računima.</string>
 </resources>

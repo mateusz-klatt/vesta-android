@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">Læs en kvittering på denne telefon.</string>
+    <string name="scan_on_device">Teksten læses på denne telefon. Kun teksten sendes til din server, og kortnumre fjernes. Fotoet hverken gemmes eller uploades.</string>
     <string name="take_receipt_photo">Tag et foto</string>
     <string name="pick_receipt_photo">Vælg et foto</string>
     <string name="reading_receipt">Læser kvitteringen…</string>

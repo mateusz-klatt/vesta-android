@@ -2,7 +2,7 @@
 <resources>
     <string name="hestia_alarm_section_title">התראת היעדרות</string>
     <string name="hestia_alarm_report_away">לדווח כשאני בחוץ</string>
-    <string name="hestia_alarm_report_summary">הטלפון הזה מדווח רק אם אתם בבית או בחוץ. מיקום הבית נשאר במכשיר הזה.</string>
+    <string name="hestia_alarm_report_summary">הטלפון הזה מדווח רק אם אתם בבית או בחוץ. מיקום הבית נשאר בטלפון הזה.</string>
     <string name="hestia_alarm_set_home">הגדרת הבית לכאן</string>
     <string name="hestia_alarm_home_saved">הבית הוגדר</string>
     <string name="hestia_alarm_fine_rationale">Vesta משתמשת במיקום כדי לזהות מתי יוצאים מהבית ומתי חוזרים. הקואורדינטות נשארות בטלפון הזה.</string>

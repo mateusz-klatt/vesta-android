@@ -2,7 +2,7 @@
 <resources>
     <string name="hestia_alarm_section_title">離家警報</string>
     <string name="hestia_alarm_report_away">我不在時回報</string>
-    <string name="hestia_alarm_report_summary">這支手機只回報你在家或不在家。家的位置留在這台裝置上。</string>
+    <string name="hestia_alarm_report_summary">這支手機只回報你在家或不在家。家的位置留在這支手機上。</string>
     <string name="hestia_alarm_set_home">把這裡設為家</string>
     <string name="hestia_alarm_home_saved">已設定家</string>
     <string name="hestia_alarm_fine_rationale">Vesta 使用你的位置來判斷你何時離開家、何時回來。座標留在這支手機上。</string>

@@ -60,7 +60,7 @@ class HestiaDevicePairingNavigationTest {
         compose.onNodeWithContentDescription("Settings").performClick()
 
         awaitText("Not paired")
-        compose.onNodeWithText("Pair device").performScrollTo().performClick()
+        compose.onNodeWithText("Pair phone").performScrollTo().performClick()
         compose.runOnIdle { assertFalse(requests.any { it.path == Exchange }) }
         pairOnScreen()
         awaitText("Paired")
@@ -123,7 +123,7 @@ class HestiaDevicePairingNavigationTest {
         compose.onNodeWithContentDescription("Review receipts").assertDoesNotExist()
         compose.onNodeWithContentDescription("Settings").performClick()
         awaitText("Not paired")
-        compose.onNodeWithText("Pair device").performScrollTo().performClick()
+        compose.onNodeWithText("Pair phone").performScrollTo().performClick()
         pairOnScreen()
         awaitText("Paired")
         compose.runOnIdle { assertTrue(viewModel.devicePairing?.state?.value?.canReviewReceipts == true) }
@@ -161,20 +161,20 @@ class HestiaDevicePairingNavigationTest {
     @Test
     fun homeOffersPairDeviceInTheAddReceiptSlotUntilPairedAndCancelSendsNothing() {
         val viewModel = showHome(withSubmission = true)
-        awaitAction("Pair device")
+        awaitAction("Pair phone")
         compose.onNodeWithContentDescription("Add receipt").assertDoesNotExist()
 
-        compose.onNodeWithContentDescription("Pair device").performClick()
+        compose.onNodeWithContentDescription("Pair phone").performClick()
         awaitPairButton()
-        compose.onNode(hasText("Pair device") and hasClickAction()).assertIsDisplayed()
+        compose.onNode(hasText("Pair phone") and hasClickAction()).assertIsDisplayed()
         compose.onNodeWithText("Cancel").performClick()
-        awaitAction("Pair device")
+        awaitAction("Pair phone")
         compose.runOnIdle { assertFalse(requests.any { it.path == Exchange }) }
 
-        compose.onNodeWithContentDescription("Pair device").performClick()
+        compose.onNodeWithContentDescription("Pair phone").performClick()
         pairOnScreen()
         awaitAction("Add receipt")
-        compose.onNodeWithContentDescription("Pair device").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Pair phone").assertDoesNotExist()
         compose.onNodeWithText("Cancel").assertDoesNotExist()
         compose.runOnIdle {
             assertEquals(1, requests.count { it.path == Exchange })
@@ -195,13 +195,13 @@ class HestiaDevicePairingNavigationTest {
         compose.waitUntil(5_000) {
             compose.runOnIdle { viewModel.devicePairing?.state?.value?.requiresUpdate == true }
         }
-        compose.onNodeWithContentDescription("Pair device").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Pair phone").assertDoesNotExist()
         compose.onNodeWithContentDescription("Settings").performClick()
         awaitText("Not paired")
-        compose.onNodeWithText("Pair device").performScrollTo().performClick()
+        compose.onNodeWithText("Pair phone").performScrollTo().performClick()
 
-        awaitText("Update Hestia to pair this device.")
-        compose.onNode(hasText("Pair device") and hasClickAction()).assertDoesNotExist()
+        awaitText("Update Hestia to pair this phone.")
+        compose.onNode(hasText("Pair phone") and hasClickAction()).assertDoesNotExist()
         compose.onNodeWithText("Cancel").performClick()
         awaitText("Not paired")
         compose.runOnIdle {
@@ -214,7 +214,7 @@ class HestiaDevicePairingNavigationTest {
         showHome(withSubmission = true)
         compose.onNodeWithContentDescription("Settings").performClick()
         awaitText("Not paired")
-        compose.onNodeWithText("Pair device").performScrollTo().performClick()
+        compose.onNodeWithText("Pair phone").performScrollTo().performClick()
         pairOnScreen()
         awaitText("Paired")
         compose.onNodeWithText("Unpair phone").performScrollTo().assertIsDisplayed()
@@ -222,12 +222,12 @@ class HestiaDevicePairingNavigationTest {
         compose.runOnIdle { legacyServer = true }
         compose.onNodeWithText("Done").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Settings").performClick()
-        awaitText("Update Hestia to pair this device.")
+        awaitText("Update Hestia to pair this phone.")
         compose.onNodeWithText("Paired").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Not paired").assertDoesNotExist()
         compose.onNodeWithText("Unpair phone").assertDoesNotExist()
         compose.onNodeWithText("Pair again").assertDoesNotExist()
-        compose.onNodeWithText("Pair device").assertDoesNotExist()
+        compose.onNodeWithText("Pair phone").assertDoesNotExist()
         compose.runOnIdle {
             assertFalse(requests.any { it.path == Revoke })
             val stored = runBlocking { storage.read(origin, Actor) } as HestiaDeviceCredentialRead.Found
@@ -240,14 +240,14 @@ class HestiaDevicePairingNavigationTest {
         awaitText("Unpair phone")
         compose.onNodeWithText("Paired").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Pair again").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Update Hestia to pair this device.").assertDoesNotExist()
+        compose.onNodeWithText("Update Hestia to pair this phone.").assertDoesNotExist()
     }
 
     @Test
     fun rejectedDeviceCredentialOffersPairAgainFromAddReceipt() {
         val viewModel = showHome(withSubmission = true)
-        awaitAction("Pair device")
-        compose.onNodeWithContentDescription("Pair device").performClick()
+        awaitAction("Pair phone")
+        compose.onNodeWithContentDescription("Pair phone").performClick()
         pairOnScreen()
         awaitAction("Add receipt")
         compose.runOnIdle { rejectDevice = true }
@@ -282,28 +282,28 @@ class HestiaDevicePairingNavigationTest {
     @Test
     fun capabilityDenialOnScreenEntryKeepsThePairingScreenWithRecovery() {
         val viewModel = showHome()
-        awaitAction("Pair device")
+        awaitAction("Pair phone")
         compose.runOnIdle { capabilitiesDenial = 403 }
-        compose.onNodeWithContentDescription("Pair device").performClick()
+        compose.onNodeWithContentDescription("Pair phone").performClick()
         awaitText("You don’t have permission to use this feature.")
-        compose.onNode(hasText("Pair device") and hasClickAction()).assertDoesNotExist()
+        compose.onNode(hasText("Pair phone") and hasClickAction()).assertDoesNotExist()
         compose.runOnIdle { assertTrue(viewModel.devicePairingScreen.value) }
         compose.onNodeWithText("Cancel").performClick()
 
         // After Cancel, the denial keeps the Home entry point, which reopens the explanation.
-        awaitAction("Pair device")
+        awaitAction("Pair phone")
         compose.runOnIdle { capabilitiesDenial = 401 }
-        compose.onNodeWithContentDescription("Pair device").performClick()
+        compose.onNodeWithContentDescription("Pair phone").performClick()
         awaitText("Sign-in required")
         compose.onNodeWithText("Sign in").assertIsDisplayed()
         compose.onNodeWithText("Cancel").performClick()
 
         // Settings keeps its entry point for the same denial.
-        awaitAction("Pair device")
+        awaitAction("Pair phone")
         compose.onNodeWithContentDescription("Settings").performClick()
         awaitText("Not paired")
         compose.runOnIdle { assertEquals(HestiaDevicePairingDenial.SignInRequired, viewModel.devicePairing?.state?.value?.denial) }
-        compose.onNodeWithText("Pair device").performScrollTo().performClick()
+        compose.onNodeWithText("Pair phone").performScrollTo().performClick()
         awaitText("Sign-in required")
         compose.runOnIdle { assertTrue(viewModel.devicePairingScreen.value) }
         compose.onNodeWithText("Sign in").performClick()
@@ -324,7 +324,7 @@ class HestiaDevicePairingNavigationTest {
         val viewModel = showHome()
         compose.onNodeWithContentDescription("Settings").performClick()
         awaitText("Not paired")
-        compose.onNodeWithText("Pair device").performScrollTo().performClick()
+        compose.onNodeWithText("Pair phone").performScrollTo().performClick()
         pairOnScreen()
         awaitText("Paired")
         compose.onNodeWithText("Done").performScrollTo().performClick()
@@ -356,7 +356,7 @@ class HestiaDevicePairingNavigationTest {
         compose.onNodeWithContentDescription("Add receipt").assertDoesNotExist()
         compose.onNodeWithContentDescription("Settings").performClick()
         awaitText("Not paired")
-        compose.onNodeWithText("Pair device").performScrollTo().performClick()
+        compose.onNodeWithText("Pair phone").performScrollTo().performClick()
         pairOnScreen()
         awaitText("Paired")
         compose.onNodeWithText("Done").performScrollTo().performClick()
@@ -485,12 +485,12 @@ class HestiaDevicePairingNavigationTest {
     /** Taps the Pair button of the full-screen flow, which only appears once Hestia has been checked. */
     private fun pairOnScreen() {
         awaitPairButton()
-        compose.onNode(hasText("Pair device") and hasClickAction()).performClick()
+        compose.onNode(hasText("Pair phone") and hasClickAction()).performClick()
     }
 
     private fun awaitPairButton() {
         compose.waitUntil(5_000) {
-            compose.onAllNodes(hasText("Pair device") and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasText("Pair phone") and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
         }
     }
 

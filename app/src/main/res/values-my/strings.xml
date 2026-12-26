@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">ဤဖုန်းဖြင့် ပြေစာကို ဖတ်ပါ။</string>
+    <string name="scan_on_device">ဤဖုန်းပေါ်တွင် စာသားကို ဖတ်ရှုသည်။ ကတ်နံပါတ်များဖယ်ရှားပြီးသော စာသားကိုသာ သင့်ဆာဗာသို့ ပို့သည်။ ဓာတ်ပုံကို သိမ်းဆည်းခြင်း သို့မဟုတ် အပ်လုဒ်လုပ်ခြင်း မပြုပါ။</string>
     <string name="take_receipt_photo">ဓာတ်ပုံရိုက်ရန်</string>
     <string name="pick_receipt_photo">ဓာတ်ပုံရွေးရန်</string>
     <string name="reading_receipt">ပြေစာကို ဖတ်နေသည်…</string>

@@ -2,7 +2,7 @@
 <resources>
     <string name="hestia_alarm_section_title">تنبيه الغياب</string>
     <string name="hestia_alarm_report_away">أبلغ عندما أكون بعيدًا</string>
-    <string name="hestia_alarm_report_summary">يبلغ هذا الهاتف فقط ما إذا كنت في المنزل أو بعيدًا. يبقى موقع المنزل على هذا الجهاز.</string>
+    <string name="hestia_alarm_report_summary">يبلغ هذا الهاتف فقط ما إذا كنت في المنزل أو بعيدًا. يبقى موقع المنزل على هذا الهاتف.</string>
     <string name="hestia_alarm_set_home">تعيين المنزل هنا</string>
     <string name="hestia_alarm_home_saved">تم تعيين المنزل</string>
     <string name="hestia_alarm_fine_rationale">يستخدم Vesta موقعك ليعرف متى تغادر المنزل ومتى تعود. تبقى الإحداثيات على هذا الهاتف.</string>

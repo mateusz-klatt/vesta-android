@@ -29,8 +29,8 @@
     <string name="hestia_budget_forbidden">ခွင့်မပြုပါ</string>
     <string name="hestia_budget_forbidden_message">အိမ်ထောင်စုဘတ်ဂျက်ကို အက်ဒမင်သာ ကြည့်နိုင်ပါသည်။</string>
     <string name="hestia_budget_shared_read_only">မျှဝေထားသော ဘတ်ဂျက်ကို ကြည့်နေသည် (ဖတ်ရန်သာ)</string>
-    <string name="hestia_budget_pair_again">မျှဝေထားသော ဘတ်ဂျက်ကို ကြည့်ရန် ဆက်တင်များတွင် ဤစက်ကို တွဲချိတ်မှုဖြုတ်ပြီး ပြန်တွဲချိတ်ပါ။</string>
-    <string name="hestia_budget_pair_device">မျှဝေထားသော ဘတ်ဂျက်ကို ကြည့်ရန် ဆက်တင်များတွင် ဤစက်ကို တွဲချိတ်ပါ။</string>
+    <string name="hestia_budget_pair_again">မျှဝေထားသော ဘတ်ဂျက်ကို ကြည့်ရန် ဆက်တင်များတွင် ဤဖုန်းကို တွဲချိတ်မှုဖြုတ်ပြီး ပြန်တွဲချိတ်ပါ။</string>
+    <string name="hestia_budget_pair_device">မျှဝေထားသော ဘတ်ဂျက်ကို ကြည့်ရန် ဆက်တင်များတွင် ဤဖုန်းကို တွဲချိတ်ပါ။</string>
     <string name="hestia_budget_balances">ငွေ ဘယ်မှာရှိသလဲ</string>
     <string name="hestia_budget_current_accounts">စာရင်းရှင် အကောင့်များ</string>
     <string name="hestia_budget_card_debt">ကတ်ကြွေးမြီ</string>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">Lees een bon op deze telefoon.</string>
+    <string name="scan_on_device">De tekst wordt op deze telefoon gelezen. Alleen de tekst wordt naar je server gestuurd, zonder kaartnummers. De foto wordt niet bewaard of geüpload.</string>
     <string name="take_receipt_photo">Maak een foto</string>
     <string name="pick_receipt_photo">Kies een foto</string>
     <string name="reading_receipt">Bon wordt gelezen…</string>

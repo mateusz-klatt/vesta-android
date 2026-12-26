@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">رسید را روی همین گوشی بخوانید.</string>
+    <string name="scan_on_device">متن روی همین تلفن خوانده می‌شود. فقط متن، بدون شماره کارت‌ها، به سرور شما ارسال می‌شود. عکس ذخیره یا بارگذاری نمی‌شود.</string>
     <string name="take_receipt_photo">عکس بگیرید</string>
     <string name="pick_receipt_photo">انتخاب عکس</string>
     <string name="reading_receipt">در حال خواندن رسید…</string>

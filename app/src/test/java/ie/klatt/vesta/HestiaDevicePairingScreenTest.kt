@@ -36,7 +36,7 @@ class HestiaDevicePairingScreenTest {
     @Test
     fun exchangeServerShowsCancelAndAPairButtonButNoCodeField() {
         show(notPaired)
-        compose.onNode(hasText("Pair device") and hasClickAction().not()).assertIsDisplayed()
+        compose.onNode(hasText("Pair phone") and hasClickAction().not()).assertIsDisplayed()
         compose.onNodeWithText("Cancel").assertIsEnabled()
         compose.onNode(hasSetTextAction()).assertDoesNotExist()
         compose.onNodeWithText("Scan QR").assertDoesNotExist()
@@ -149,7 +149,7 @@ class HestiaDevicePairingScreenTest {
     @Test
     fun expiredSessionOffersSignInInsteadOfPair() {
         show(HestiaDevicePairingState(ui = HestiaDevicePairingUi(HestiaDevicePairingStatus.NotPaired, needsSignIn = true)))
-        compose.onNode(hasText("Pair device") and hasClickAction()).assertDoesNotExist()
+        compose.onNode(hasText("Pair phone") and hasClickAction()).assertDoesNotExist()
         compose.onNodeWithText("Sign in").performClick()
         compose.runOnIdle { assertEquals(listOf("sign in"), actions) }
     }
@@ -183,7 +183,7 @@ class HestiaDevicePairingScreenTest {
             .assertIsDisplayed()
         compose.onNodeWithText("I checked paired devices").performClick()
         compose.onNodeWithText(
-            "Pairing may already have added this device to Hestia. Remove it from Hestia’s device list, " +
+            "Pairing may already have added this phone to Hestia. Remove it from Hestia’s device list, " +
                 "or keep it there, before you pair again.",
         ).assertIsDisplayed()
         compose.runOnIdle { assertEquals(emptyList<String>(), actions) }
@@ -199,7 +199,7 @@ class HestiaDevicePairingScreenTest {
     fun expiredInstallationSessionStaysOpenWithSignIn() {
         show(HestiaDevicePairingState(denial = HestiaDevicePairingDenial.SignInRequired))
         compose.onNodeWithText("Sign-in required").assertIsDisplayed()
-        compose.onNode(hasText("Pair device") and hasClickAction()).assertDoesNotExist()
+        compose.onNode(hasText("Pair phone") and hasClickAction()).assertDoesNotExist()
         compose.runOnIdle { assertEquals(emptyList<String>(), actions) }
         compose.onNodeWithText("Sign in").performClick()
         compose.runOnIdle { assertEquals(listOf("sign in"), actions) }
@@ -209,7 +209,7 @@ class HestiaDevicePairingScreenTest {
     fun forbiddenCapabilitiesExplainTheDenialAndKeepPairingDisabled() {
         show(HestiaDevicePairingState(denial = HestiaDevicePairingDenial.Forbidden))
         compose.onNodeWithText("You don’t have permission to use this feature.").assertIsDisplayed()
-        compose.onNode(hasText("Pair device") and hasClickAction()).assertDoesNotExist()
+        compose.onNode(hasText("Pair phone") and hasClickAction()).assertDoesNotExist()
         compose.onNodeWithText("Sign in").assertDoesNotExist()
         compose.runOnIdle { assertEquals(emptyList<String>(), actions) }
         compose.onNodeWithText("Cancel").performClick()
@@ -219,8 +219,8 @@ class HestiaDevicePairingScreenTest {
     @Test
     fun serverWithoutDeviceExchangeAsksForAnUpdateAndOffersNoPairing() {
         show(HestiaDevicePairingState(requiresUpdate = true))
-        compose.onNodeWithText("Update Hestia to pair this device.").assertIsDisplayed()
-        compose.onNode(hasText("Pair device") and hasClickAction()).assertDoesNotExist()
+        compose.onNodeWithText("Update Hestia to pair this phone.").assertIsDisplayed()
+        compose.onNode(hasText("Pair phone") and hasClickAction()).assertDoesNotExist()
         compose.onNodeWithText("Cancel").performClick()
         compose.runOnIdle { assertEquals(listOf("close"), actions) }
     }
@@ -228,13 +228,13 @@ class HestiaDevicePairingScreenTest {
     @Test
     fun waitsWhileCheckingAndClosesWhenPairingIsNoLongerAvailable() {
         show(HestiaDevicePairingState(isChecking = true))
-        compose.onNode(hasText("Pair device") and hasClickAction()).assertDoesNotExist()
+        compose.onNode(hasText("Pair phone") and hasClickAction()).assertDoesNotExist()
         compose.runOnIdle { assertEquals(emptyList<String>(), actions) }
         compose.runOnIdle { state.value = HestiaDevicePairingState() }
         compose.runOnIdle { assertEquals(listOf("close"), actions) }
     }
 
-    private fun pairButton() = compose.onNode(hasText("Pair device") and hasClickAction())
+    private fun pairButton() = compose.onNode(hasText("Pair phone") and hasClickAction())
 
     private fun show(initial: HestiaDevicePairingState) {
         state.value = initial

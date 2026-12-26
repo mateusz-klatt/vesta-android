@@ -2,7 +2,7 @@
 <resources>
     <string name="hestia_alarm_section_title">Távolléti riasztás</string>
     <string name="hestia_alarm_report_away">Jelzés, amikor távol vagyok</string>
-    <string name="hestia_alarm_report_summary">Ez a telefon csak azt jelzi, hogy otthon vagy, vagy távol. Az otthon helye ezen az eszközön marad.</string>
+    <string name="hestia_alarm_report_summary">Ez a telefon csak azt jelzi, hogy otthon vagy, vagy távol. Az otthon helye ezen a telefonon marad.</string>
     <string name="hestia_alarm_set_home">Otthon beállítása itt</string>
     <string name="hestia_alarm_home_saved">Otthon beállítva</string>
     <string name="hestia_alarm_fine_rationale">A Vesta a helyzeted alapján veszi észre, amikor elmész otthonról, és amikor visszatérsz. A koordináták ezen a telefonon maradnak.</string>

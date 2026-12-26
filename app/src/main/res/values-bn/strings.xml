@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">এই ফোনেই রসিদ পড়ুন।</string>
+    <string name="scan_on_device">এই ফোনেই টেক্সট পড়া হয়। কার্ড নম্বর মুছে ফেলার পর শুধুমাত্র টেক্সট আপনার সার্ভারে পাঠানো হয়। ছবিটি সংরক্ষণ বা আপলোড করা হয় না।</string>
     <string name="take_receipt_photo">ছবি তুলুন</string>
     <string name="pick_receipt_photo">ছবি বেছে নিন</string>
     <string name="reading_receipt">রসিদ পড়া হচ্ছে…</string>

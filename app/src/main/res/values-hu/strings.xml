@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">Olvasson be egy nyugtát ezen a telefonon.</string>
+    <string name="scan_on_device">A szöveget ez a telefon olvassa be. Csak a szöveg kerül elküldésre a szerveredre, a kártyaszámok eltávolításával. A fotó nem kerül mentésre vagy feltöltésre.</string>
     <string name="take_receipt_photo">Fotó készítése</string>
     <string name="pick_receipt_photo">Fotó kiválasztása</string>
     <string name="reading_receipt">Nyugta beolvasása…</string>

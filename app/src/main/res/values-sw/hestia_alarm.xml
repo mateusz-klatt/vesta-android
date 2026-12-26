@@ -2,7 +2,7 @@
 <resources>
     <string name="hestia_alarm_section_title">Kengele ya kutokuwepo</string>
     <string name="hestia_alarm_report_away">Ripoti ninapotokuwepo</string>
-    <string name="hestia_alarm_report_summary">Simu hii inaripoti tu kama uko nyumbani au hutokuwepo. Mahali pa nyumba panabaki kwenye kifaa hiki.</string>
+    <string name="hestia_alarm_report_summary">Simu hii inaripoti tu kama uko nyumbani au hutokuwepo. Mahali pa nyumba panabaki kwenye simu hii.</string>
     <string name="hestia_alarm_set_home">Weka nyumba hapa</string>
     <string name="hestia_alarm_home_saved">Nyumbani kumewekwa</string>
     <string name="hestia_alarm_fine_rationale">Vesta hutumia mahali ulipo kutambua unapoondoka nyumbani na unaporudi. Kuratibu zinabaki kwenye simu hii.</string>

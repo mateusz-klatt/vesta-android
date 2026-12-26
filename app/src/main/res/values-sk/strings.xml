@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">Prečítajte účtenku v tomto telefóne.</string>
+    <string name="scan_on_device">Text sa číta v tomto telefóne. Na váš server sa odošle len text bez čísel kariet. Fotka sa neukladá ani nenahráva.</string>
     <string name="take_receipt_photo">Odfotiť</string>
     <string name="pick_receipt_photo">Vyberte fotku</string>
     <string name="reading_receipt">Čítam účtenku…</string>

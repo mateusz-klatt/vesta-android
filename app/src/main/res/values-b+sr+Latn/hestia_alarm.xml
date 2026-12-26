@@ -2,7 +2,7 @@
 <resources>
     <string name="hestia_alarm_section_title">Alarm za odsustvo</string>
     <string name="hestia_alarm_report_away">Prijavi kada nisam kod kuće</string>
-    <string name="hestia_alarm_report_summary">Ovaj telefon javlja samo da li si kod kuće ili odsutan. Lokacija kuće ostaje na ovom uređaju.</string>
+    <string name="hestia_alarm_report_summary">Ovaj telefon javlja samo da li si kod kuće ili odsutan. Lokacija kuće ostaje na ovom telefonu.</string>
     <string name="hestia_alarm_set_home">Postavi dom ovde</string>
     <string name="hestia_alarm_home_saved">Dom je postavljen</string>
     <string name="hestia_alarm_fine_rationale">Vesta koristi lokaciju da primeti kada odeš od kuće i kada se vratiš. Koordinate ostaju na ovom telefonu.</string>

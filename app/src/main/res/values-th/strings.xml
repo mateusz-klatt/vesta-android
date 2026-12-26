@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">อ่านข้อความบนใบเสร็จด้วยโทรศัพท์เครื่องนี้</string>
+    <string name="scan_on_device">ข้อความจะถูกอ่านบนโทรศัพท์เครื่องนี้ เฉพาะข้อความที่ลบหมายเลขบัตรแล้วเท่านั้นที่ส่งไปยังเซิร์ฟเวอร์ของคุณ รูปภาพจะไม่ถูกบันทึกหรืออัปโหลด</string>
     <string name="take_receipt_photo">ถ่ายรูป</string>
     <string name="pick_receipt_photo">เลือกรูปภาพ</string>
     <string name="reading_receipt">กำลังอ่านใบเสร็จ…</string>

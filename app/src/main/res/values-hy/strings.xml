@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">Կարդացեք անդորրագիրը այս հեռախոսով։</string>
+    <string name="scan_on_device">Տեքստը կարդացվում է այս հեռախոսում։ Ձեր սերվեր է ուղարկվում միայն տեքստը՝ առանց քարտերի համարների։ Լուսանկարը չի պահպանվում և չի վերբեռնվում։</string>
     <string name="take_receipt_photo">Լուսանկարել</string>
     <string name="pick_receipt_photo">Ընտրել լուսանկար</string>
     <string name="reading_receipt">Անդորրագրի ընթերցում…</string>

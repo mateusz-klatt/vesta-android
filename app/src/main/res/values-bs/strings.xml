@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">Pročitaj račun na ovom telefonu.</string>
+    <string name="scan_on_device">Tekst se čita na ovom telefonu. Na tvoj server šalje se samo tekst, bez brojeva kartica. Fotografija se ne sprema niti učitava.</string>
     <string name="take_receipt_photo">Snimi fotografiju</string>
     <string name="pick_receipt_photo">Odaberi fotografiju</string>
     <string name="reading_receipt">Čitanje računa…</string>

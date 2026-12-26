@@ -31,7 +31,7 @@ class HestiaDevicePairingSectionTest {
         compose.onNodeWithText("Receipts").assertDoesNotExist()
         compose.runOnIdle { state.value = HestiaDevicePairingUi(HestiaDevicePairingStatus.NotPaired) }
         compose.onNodeWithText("Not paired").assertIsDisplayed()
-        compose.onNodeWithText("Pair device").performClick()
+        compose.onNodeWithText("Pair phone").performClick()
         compose.onNode(isDialog()).assertDoesNotExist()
         compose.runOnIdle { assertEquals(listOf("pair"), actions) }
     }
@@ -42,7 +42,7 @@ class HestiaDevicePairingSectionTest {
         compose.onNodeWithText("Receipts").assertIsDisplayed()
         compose.onNodeWithText("Not paired").assertIsDisplayed()
         compose.onNodeWithText("Unpair phone").assertDoesNotExist()
-        compose.onNodeWithText("Pair device").performClick()
+        compose.onNodeWithText("Pair phone").performClick()
         compose.runOnIdle { assertEquals(listOf("pair"), actions) }
     }
 
@@ -58,9 +58,9 @@ class HestiaDevicePairingSectionTest {
             canPair = false,
         )
         compose.onNodeWithText("Paired").assertIsDisplayed()
-        compose.onNodeWithText("Update Hestia to pair this device.").assertIsDisplayed()
+        compose.onNodeWithText("Update Hestia to pair this phone.").assertIsDisplayed()
         compose.onNodeWithText("Not paired").assertDoesNotExist()
-        compose.onNodeWithText("Pair device").assertDoesNotExist()
+        compose.onNodeWithText("Pair phone").assertDoesNotExist()
         compose.onNodeWithText("Pair again").assertDoesNotExist()
         compose.onNodeWithText("Unpair phone").assertDoesNotExist()
     }

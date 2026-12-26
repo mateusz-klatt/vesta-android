@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hestia_pairing_storage_problem">Ekki tókst að uppfæra pörun á þessu tæki.</string>
-    <string name="hestia_pairing_occupied_problem">Þetta tæki er parað við annan reikning eða netþjón. Afparaðu það þar fyrst.</string>
+    <string name="hestia_pairing_storage_problem">Ekki tókst að uppfæra pörun á þessum síma.</string>
+    <string name="hestia_pairing_occupied_problem">Þessi sími er paraður við annan reikning eða netþjón. Afparaðu hann þar fyrst.</string>
     <string name="hestia_pairing_uncertain_problem">Pöruninni gæti verið lokið. Athugaðu pöruð tæki í Hestia áður en þú reynir aftur.</string>
-    <string name="hestia_pairing_rejected_problem">Hestia hafnaði pörun þessa tækis.</string>
+    <string name="hestia_pairing_rejected_problem">Hestia hafnaði pörun þessa síma.</string>
     <string name="hestia_pairing_checked_devices">Ég skoðaði pöruð tæki</string>
-    <string name="hestia_pairing_update_required">Uppfærðu Hestia til að para þetta tæki.</string>
+    <string name="hestia_pairing_update_required">Uppfærðu Hestia til að para þennan síma.</string>
     <string name="hestia_pairing_device_limit_owner">Fimm tæki eru þegar pöruð við Hestia. Fjarlægðu eitt af tækjalistanum í Hestia.</string>
     <string name="hestia_pairing_device_limit_delegate">Fimm tæki eru þegar pöruð við Hestia. Biddu eiganda bókhaldsins að fjarlægja eitt þeirra.</string>
     <string name="hestia_pairing_sign_in_required">Innskráning nauðsynleg</string>
-    <string name="hestia_pairing_reset_confirmation">Pörunin gæti þegar hafa bætt þessu tæki við Hestia. Fjarlægðu það af tækjalistanum í Hestia, eða haltu því þar, áður en þú parar aftur.</string>
+    <string name="hestia_pairing_reset_confirmation">Pörunin gæti þegar hafa bætt þessum síma við Hestia. Fjarlægðu hann af tækjalistanum í Hestia, eða haltu honum þar, áður en þú parar aftur.</string>
 </resources>

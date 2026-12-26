@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">اقرأ إيصالًا على هذا الهاتف.</string>
+    <string name="scan_on_device">يُقرأ النص على هذا الهاتف. يُرسل النص فقط إلى الخادم الخاص بك بعد حذف أرقام البطاقات. لا يتم حفظ الصورة أو رفعها.</string>
     <string name="take_receipt_photo">التقط صورة</string>
     <string name="pick_receipt_photo">اختيار صورة</string>
     <string name="reading_receipt">جارٍ قراءة الإيصال…</string>

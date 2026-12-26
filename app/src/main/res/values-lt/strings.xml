@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">Nuskaitykite kvitą šiame telefone.</string>
+    <string name="scan_on_device">Tekstas nuskaitomas šiame telefone. Į jūsų serverį siunčiamas tik tekstas, iš kurio pašalinti kortelių numeriai. Nuotrauka neišsaugoma ir neįkeliama.</string>
     <string name="take_receipt_photo">Nufotografuokite</string>
     <string name="pick_receipt_photo">Pasirinkite nuotrauką</string>
     <string name="reading_receipt">Nuskaitomas kvitas…</string>

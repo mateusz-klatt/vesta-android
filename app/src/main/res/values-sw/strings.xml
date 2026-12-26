@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">Soma risiti kwenye simu hii.</string>
+    <string name="scan_on_device">Maandishi husomwa kwenye simu hii. Maandishi pekee hutumwa kwa seva yako, baada ya namba za kadi kuondolewa. Picha haihifadhiwi wala kupakiwa.</string>
     <string name="take_receipt_photo">Piga picha</string>
     <string name="pick_receipt_photo">Chagua picha</string>
     <string name="reading_receipt">Inasoma risiti…</string>
