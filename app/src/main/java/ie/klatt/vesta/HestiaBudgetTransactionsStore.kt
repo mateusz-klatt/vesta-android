@@ -48,6 +48,7 @@ internal class HestiaBudgetTransactionsStore(
     private val isScopeCurrent: () -> Boolean,
     private val onDenied: () -> Unit,
     private val onLedgerChanged: (HestiaBudgetTransactionQuery) -> Unit = {},
+    private val onTokenDenied: (HestiaDeviceTokenDenial) -> Unit = {},
 ) {
     private val mutableUi = MutableStateFlow<HestiaBudgetTransactionsUi?>(null)
     val ui = mutableUi.asStateFlow()
@@ -133,7 +134,7 @@ internal class HestiaBudgetTransactionsStore(
                 if (active === opened && !isScopeCurrent()) close()
                 throw cancelled
             } catch (failure: HestiaBudgetFailure) {
-                fail(opened, failure.kind)
+                fail(opened, failure.kind, failure.tokenDenial)
             } catch (_: HestiaBudgetTransactionsStaleCursor) {
                 fail(opened, HestiaBudgetFailureKind.InvalidResponse)
             }
@@ -142,12 +143,16 @@ internal class HestiaBudgetTransactionsStore(
         job.start()
     }
 
-    private fun fail(opened: Active, failure: HestiaBudgetFailureKind) {
+    private fun fail(
+        opened: Active,
+        failure: HestiaBudgetFailureKind,
+        tokenDenial: HestiaDeviceTokenDenial? = null,
+    ) {
         if (!isCurrent(opened)) return
         when (failure) {
             HestiaBudgetFailureKind.Unauthorized, HestiaBudgetFailureKind.Forbidden -> {
                 close()
-                onDenied()
+                if (tokenDenial != null) onTokenDenied(tokenDenial) else onDenied()
             }
             else -> {
                 val previous = checkNotNull(mutableUi.value)

@@ -111,6 +111,15 @@ internal class HestiaDevicePairingController(
     var presenceNeedsUnpair: () -> Boolean = { false }
     /** True once a manager removed this phone from the alarm. Only the person asking for it brings it back. */
     var presenceRemoved: () -> Boolean = { false }
+    /** Background wakes never replace an ended token automatically. */
+    var isInForeground: () -> Boolean = { true }
+    /** Runs after an installation that enrolls this phone, so it asks for the current place if none is pending. */
+    var onPresenceTokenInstalled: () -> Unit = {}
+    /** Persists a removal learned during automatic renewal so the phone stays out of the alarm. @return true once durably stored. */
+    var onPresenceRemoved: (AlarmReporterCredential) -> Boolean = { true }
+    /** Sends one presence check for an ended token before auto-renewing from a budget or receipts 401. */
+    var probeExpiredPresence: suspend (AlarmReporterCredential, Long, () -> Boolean) -> AlarmReportResult =
+        { _, _, _ -> AlarmReportResult.DeviceExpired }
 
     /** One for each bearer given up, so that a repeated attempt never queues a revoke that has already finished. */
     private val handoffs = mutableMapOf<HestiaDeviceCredential, HestiaRevocationHandoff>()
@@ -122,6 +131,7 @@ internal class HestiaDevicePairingController(
     private var probe: Job? = null
     private var verifying = false
     private var generation = 0L
+    private var foregroundRenewalOwed = false
     private val mutations = mutableMapOf<CredentialScope, CompletableDeferred<Unit>>()
 
     fun bind(session: HestiaSession?): Boolean {
@@ -214,9 +224,267 @@ internal class HestiaDevicePairingController(
     }
 
     /** A report found the token expired. A change in progress reads the store first, so this waits for it. */
-    fun onCredentialExpired() {
+    fun onCredentialExpired(fromPresenceReport: Boolean = true) {
         val current = binding ?: return
-        if (current.key in mutations) current.refreshAfterMutation = true else refresh()
+        val checkPresence = !fromPresenceReport
+        if (current.key in mutations) {
+            current.refreshAfterMutation = true
+            current.autoRenewAfterRefresh = true
+            current.checkPresenceBeforeRenew = current.checkPresenceBeforeRenew || checkPresence
+        } else {
+            refresh(onVerified = { maybeAutoRenew(checkPresence) })
+        }
+    }
+
+    /** A budget or receipts request found [credential] expired. Marks it expired, then renews once in foreground. */
+    fun onTokenExpired(credential: HestiaDeviceCredential) {
+        val current = binding ?: return
+        if (current.ownedCredential?.token != credential.token) return
+        scope.launch {
+            store.markExpired(credential.origin, credential.token)
+            if (binding === current && current.ownedCredential?.token == credential.token) {
+                onCredentialExpired(fromPresenceReport = false)
+            }
+        }
+    }
+
+    fun onTokenInvalid(bearer: AlarmReporterCredential) {
+        val credential = binding?.ownedCredential ?: return
+        if (credential.origin == bearer.origin && credential.token == bearer.token) {
+            onTokenInvalid(credential)
+        }
+    }
+
+    /**
+     * A request met `device_token_invalid`. If [credential] is an unused renewal successor whose ended
+     * `prior_token` is still saved, retries the 0.126.0 renewal once with that ended token in foreground.
+     */
+    fun onTokenInvalid(credential: HestiaDeviceCredential) {
+        val current = binding ?: return
+        if (current.ownedCredential?.token != credential.token) return
+        if (!isInForeground()) {
+            refresh()
+            return
+        }
+        scope.launch {
+            val prior = store.readRenewalPrior(credential)
+            val authorization = current.authorization
+            if (binding !== current || current.ownedCredential?.token != credential.token) return@launch
+            if (prior != null && !credential.unsettled && authorization != null && authorization.canPairDevice &&
+                authorization.exchangeContract != null &&
+                !current.needsSignIn && !current.grantsStale &&
+                current.attempt == HestiaPairingAttemptRead.Missing &&
+                current.key !in mutations && isInForeground() &&
+                prior.token !in current.invalidRetryAttemptedTokens
+            ) {
+                current.invalidRetryAttemptedTokens += prior.token
+                renewExpired(current, authorization, prior, replaceTarget = credential, checkPresenceFirst = false)
+            } else {
+                refresh()
+            }
+        }
+    }
+
+    /** Drops the saved ended token once [token] has been accepted by hestia. */
+    fun confirmTokenAccepted(origin: HestiaOrigin, token: String) {
+        scope.launch { store.confirmAccepted(origin, token) }
+    }
+
+    /** Entering foreground resets the per-foreground renewal gate and retries an ended token once. */
+    fun onAppForeground() {
+        val current = binding
+        if (current == null) {
+            foregroundRenewalOwed = true
+            return
+        }
+        current.autoRenewalAttemptedTokens.clear()
+        current.invalidRetryAttemptedTokens.clear()
+        val credential = current.ownedCredential
+        if (credential == null && current.authorization == null) {
+            foregroundRenewalOwed = true
+            return
+        }
+        foregroundRenewalOwed = false
+        if (credential?.let { it.expired && !it.unsettled } == true) {
+            if (current.authorization != null) {
+                maybeAutoRenew(checkPresenceFirst = false)
+            } else if (probe?.isActive != true) {
+                refresh(onVerified = { maybeAutoRenew(checkPresenceFirst = false) })
+            } else {
+                foregroundRenewalOwed = true
+            }
+        } else if (probe?.isActive == true && (current.authorization == null || credential == null)) {
+            foregroundRenewalOwed = true
+        }
+    }
+
+    private fun maybeAutoRenew(checkPresenceFirst: Boolean) {
+        val current = binding ?: return
+        if (!isInForeground()) return
+        val authorization = current.authorization?.takeIf { it.canPairDevice && it.exchangeContract != null } ?: return
+        val prior = current.ownedCredential?.takeIf { it.expired && !it.unsettled } ?: return
+        if (current.key in mutations || current.needsSignIn || current.grantsStale ||
+            current.attempt != HestiaPairingAttemptRead.Missing ||
+            prior.token in current.autoRenewalAttemptedTokens
+        ) {
+            return
+        }
+        current.autoRenewalAttemptedTokens += prior.token
+        scope.launch { renewExpired(current, authorization, prior, replaceTarget = prior, checkPresenceFirst) }
+    }
+
+    private suspend fun renewExpired(
+        current: Binding,
+        authorization: HestiaDeviceAuthorization,
+        prior: HestiaDeviceCredential,
+        replaceTarget: HestiaDeviceCredential,
+        checkPresenceFirst: Boolean,
+    ) {
+        if (binding !== current || !isInForeground() || authorization.exchangeContract == null || !beginMutation(current.key)) return
+        publish(current)
+        try {
+            if (!api.supportsDeviceTokenRenewalRetry(current.session) { binding === current }) return
+            var removed = presenceRemoved()
+            var optIn = !removed && presenceIntent() && HestiaPresenceReportPermission in prior.issuedPermissions
+            if (checkPresenceFirst && optIn) {
+                val probeRevision = admission().revision
+                val probeOutcome = probeExpiredPresence(prior.asReporter(), probeRevision) { binding === current }
+                if (binding !== current) return
+                when (probeOutcome) {
+                    AlarmReportResult.Refused, AlarmReportResult.Replaced -> {
+                        if (!onPresenceRemoved(prior.asReporter())) return
+                        removed = true
+                        optIn = false
+                    }
+                    AlarmReportResult.DeviceExpired -> Unit
+                    else -> return
+                }
+            }
+            if (binding !== current || !isInForeground()) return
+            withContext(NonCancellable) {
+                val result = try {
+                    api.exchange(authorization, deviceName, prior, presenceOptIn = optIn) { binding === current }
+                } catch (failure: HestiaDeviceRequestFailure) {
+                    if (failure.status == 409 && failure.code == HestiaDeviceExchangeApi.PriorTokenInvalid) {
+                        if (binding !== current || !isInForeground()) return@withContext
+                        renewFreshWithoutPrior(current, authorization, prior, replaceTarget, removed)
+                    } else {
+                        recordExchangeFailure(current, failure)
+                    }
+                    return@withContext
+                } catch (failure: HestiaFailure) {
+                    current.message = failure.messageResource()
+                    return@withContext
+                }
+                installAutoRenewed(current, authorization, prior, replaceTarget, result, optIn, removed)
+            }
+        } finally {
+            finishMutation(current)
+        }
+    }
+
+    private suspend fun installAutoRenewed(
+        current: Binding,
+        authorization: HestiaDeviceAuthorization,
+        prior: HestiaDeviceCredential,
+        replaceTarget: HestiaDeviceCredential,
+        result: HestiaDeviceExchangeResult,
+        requestedPresence: Boolean,
+        wasRemoved: Boolean,
+    ) {
+        val fresh = when (result) {
+            is HestiaDeviceExchangeResult.Issued -> result.credential
+            is HestiaDeviceExchangeResult.Superseded -> result.credential
+            is HestiaDeviceExchangeResult.RejectedIssuance -> result.credential
+        }
+        if (result !is HestiaDeviceExchangeResult.Issued || binding !== current || !current.permits(fresh)) {
+            revokeStranded(fresh)
+            return
+        }
+        if (!store.saveRenewalPrior(prior, fresh)) {
+            revokeStranded(fresh)
+            return
+        }
+        if (binding !== current) {
+            store.clearRenewalPrior(fresh)
+            revokeStranded(fresh)
+            return
+        }
+        val hasPresence = HestiaPresenceReportPermission in fresh.issuedPermissions
+        val lostPresence = requestedPresence && !hasPresence
+        val mustStayRemoved = lostPresence || wasRemoved
+        if (mustStayRemoved && !onPresenceRemoved(fresh.asReporter())) {
+            // Do not install or publish a successor that could re-enroll automatically if removal wasn't persisted.
+            store.clearRenewalPrior(fresh)
+            revokeStranded(fresh)
+            return
+        }
+        if (!replaceInstalled(replaceTarget, fresh)) {
+            store.clearRenewalPrior(fresh)
+            if (mustStayRemoved && wasRemoved && binding === current) onPresenceRemoved(replaceTarget.asReporter())
+            revokeStranded(fresh)
+            return
+        }
+        if (replaceTarget.token != fresh.token) store.clearRenewalPrior(replaceTarget)
+        if (binding !== current) return
+        if (!mustStayRemoved && hasPresence) {
+            current.presenceInstalledPending = true
+        }
+        val installed = installedCredential(current, fresh)
+        current.ownedCredential = installed
+        current.generation = ++generation
+        current.deviceLimit = null
+        current.keepRemovedOnFreshPair = false
+        current.pairSucceeded++
+        if (!presenceIntent() && hasPresence) {
+            rotate(current, authorization, installed, keep = false)
+        }
+    }
+
+    private suspend fun renewFreshWithoutPrior(
+        current: Binding,
+        authorization: HestiaDeviceAuthorization,
+        prior: HestiaDeviceCredential,
+        replaceTarget: HestiaDeviceCredential,
+        wasRemoved: Boolean,
+    ) {
+        if (binding !== current || !isInForeground()) return
+        val keepRemoved = wasRemoved || HestiaPresenceReportPermission in prior.issuedPermissions
+        if (keepRemoved && !onPresenceRemoved(replaceTarget.asReporter())) return
+        val result = try {
+            api.exchange(authorization, deviceName, prior = null, presenceOptIn = false) { binding === current }
+        } catch (failure: HestiaDeviceRequestFailure) {
+            recordExchangeFailure(current, failure)
+            return
+        } catch (failure: HestiaFailure) {
+            current.message = failure.messageResource()
+            return
+        }
+        val fresh = when (result) {
+            is HestiaDeviceExchangeResult.Issued -> result.credential
+            is HestiaDeviceExchangeResult.Superseded -> result.credential
+            is HestiaDeviceExchangeResult.RejectedIssuance -> result.credential
+        }
+        if (result !is HestiaDeviceExchangeResult.Issued || binding !== current || !current.permits(fresh)) {
+            revokeStranded(fresh)
+            return
+        }
+        if (keepRemoved && !onPresenceRemoved(fresh.asReporter())) {
+            revokeStranded(fresh)
+            return
+        }
+        if (!replaceInstalled(replaceTarget, fresh)) {
+            if (keepRemoved && binding === current) onPresenceRemoved(replaceTarget.asReporter())
+            revokeStranded(fresh)
+            return
+        }
+        store.clearRenewalPrior(replaceTarget)
+        if (binding !== current) return
+        current.ownedCredential = installedCredential(current, fresh)
+        current.generation = ++generation
+        current.deviceLimit = null
+        current.keepRemovedOnFreshPair = false
+        current.pairSucceeded++
     }
 
     override fun onAlarmRefused() {
@@ -605,7 +873,15 @@ internal class HestiaDevicePairingController(
             current.message = null
             applyInstalled(current, stored)
             publish(current)
-            if (binding === current && currentCoroutineContext().isActive) onVerified?.invoke()
+            val renewAfterForeground = foregroundRenewalOwed
+            foregroundRenewalOwed = false
+            if (binding === current && currentCoroutineContext().isActive) {
+                if (onVerified != null) {
+                    onVerified()
+                } else if (renewAfterForeground) {
+                    maybeAutoRenew(checkPresenceFirst = false)
+                }
+            }
         }.also { check -> check.invokeOnCompletion { runQueuedAlarmRecheck(current) } }
     }
 
@@ -977,11 +1253,15 @@ internal class HestiaDevicePairingController(
         when (store.saveIfEmpty(credential)) {
             HestiaDeviceCredentialSave.Saved -> {
                 if (binding === current) {
-                    current.ownedCredential = installedCredential(current, credential)
+                    val installed = installedCredential(current, credential)
+                    current.ownedCredential = installed
                     current.generation = ++generation
                     current.deviceLimit = null
                     current.keepRemovedOnFreshPair = false
                     current.pairSucceeded++
+                    if (HestiaPresenceReportPermission in installed.issuedPermissions) {
+                        current.presenceInstalledPending = true
+                    }
                     lease.clear()
                 } else {
                     settleUnused(credential, lease, cleanupQueued)
@@ -1093,9 +1373,17 @@ internal class HestiaDevicePairingController(
         if (binding === current) {
             if (tracksPair) current.pairAttemptEnded++
             publish(current)
+            if (current.presenceInstalledPending) {
+                current.presenceInstalledPending = false
+                onPresenceTokenInstalled()
+            }
             if (current.refreshAfterMutation) {
+                val renewAfter = current.autoRenewAfterRefresh
+                val checkPresence = current.checkPresenceBeforeRenew
                 current.refreshAfterMutation = false
-                refresh()
+                current.autoRenewAfterRefresh = false
+                current.checkPresenceBeforeRenew = false
+                if (renewAfter) refresh(onVerified = { maybeAutoRenew(checkPresence) }) else refresh()
             }
             runQueuedAlarmRecheck(current)
         } else if (binding?.key == current.key) {
@@ -1249,6 +1537,11 @@ internal class HestiaDevicePairingController(
         /** Hestia denied an exchange under these grants; they must be checked again before any retry. */
         var grantsStale = false
         var refreshAfterMutation = false
+        var autoRenewAfterRefresh = false
+        var checkPresenceBeforeRenew = false
+        var presenceInstalledPending = false
+        val autoRenewalAttemptedTokens = mutableSetOf<String>()
+        val invalidRetryAttemptedTokens = mutableSetOf<String>()
         var keepRemovedOnFreshPair = false
         var pairAttemptEnded = 0L
         var pairSucceeded = 0L

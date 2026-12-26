@@ -18,6 +18,8 @@ internal class HestiaBudgetStore(
     transactionApi: HestiaBudgetTransactionsApi,
     private val currentAccess: () -> HestiaPairedDeviceAccess?,
     private val onDenied: () -> Unit,
+    private val onTokenDenied: (HestiaDeviceCredential, HestiaDeviceTokenDenial) -> Unit = { _, _ -> },
+    private val onTokenAccepted: (HestiaDeviceCredential) -> Unit = {},
 ) {
     private val mutableUi = MutableStateFlow<HestiaBudgetUi?>(null)
     val ui = mutableUi.asStateFlow()
@@ -122,6 +124,7 @@ internal class HestiaBudgetStore(
             try {
                 val result = api.monthlyBudget(opened.apiAccess, period, currency) { isCurrent(opened) }
                 if (!isCurrent(opened)) return@launch
+                onTokenAccepted(opened.access.credential)
                 opened.period = result.period
                 opened.currency = result.currency
                 opened.latestMonth = result
@@ -255,8 +258,10 @@ internal class HestiaBudgetStore(
         if (failure.kind != HestiaBudgetFailureKind.Unauthorized && failure.kind != HestiaBudgetFailureKind.Forbidden) {
             return false
         }
+        val credential = active?.access?.credential
+        val tokenDenial = failure.tokenDenial
         close()
-        onDenied()
+        if (credential != null && tokenDenial != null) onTokenDenied(credential, tokenDenial) else onDenied()
         return true
     }
 
@@ -277,6 +282,11 @@ internal class HestiaBudgetStore(
             onDenied()
         },
         onLedgerChanged = ::reloadLedger,
+        onTokenDenied = { denial ->
+            val credential = active?.access?.credential
+            close()
+            if (credential != null) onTokenDenied(credential, denial) else onDenied()
+        },
     )
 
     private fun reloadLedger(query: HestiaBudgetTransactionQuery) {

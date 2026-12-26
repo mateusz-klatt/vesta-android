@@ -269,6 +269,22 @@ internal class HestiaConnectionViewModel(
             }
             // The reporter marked the stored token expired; re-read it so Settings offers Pair again.
             presence.onCredentialExpired = { pairing.onCredentialExpired() }
+            presence.onTokenAccepted = { bearer -> pairing.confirmTokenAccepted(bearer.origin, bearer.token) }
+            presence.onTokenInvalid = { bearer -> pairing.onTokenInvalid(bearer) }
+            pairing.isInForeground = { inForeground }
+            pairing.onPresenceTokenInstalled = {
+                presence.follow(pairing, pairing.state.value)
+                presence.onEnrolled()
+            }
+            pairing.onPresenceRemoved = { bearer -> presence.keepRemoved(bearer) }
+            pairing.probeExpiredPresence = { bearer, expectedRevision, isCurrent ->
+                api.alarmPresence.probeExpiredToken(
+                    bearer,
+                    presence.lastKnownPlace(),
+                    expectedAdmissionRevision = expectedRevision,
+                    isCurrent = isCurrent,
+                )
+            }
             pairing.presenceNeedsUnpair = { presence.ui.value.repair == AlarmRepair.PairAgain }
             pairing.presenceRemoved = { presence.removed }
             presence.withdrawPresence = {
@@ -279,7 +295,10 @@ internal class HestiaConnectionViewModel(
             }
             presence.enrollPresence = { begin ->
                 pairing.enrollPresence(begin).also {
-                    if (it == AlarmEnrollOutcome.Installed) presence.follow(pairing, pairing.state.value)
+                    if (it == AlarmEnrollOutcome.Installed) {
+                        presence.follow(pairing, pairing.state.value)
+                        presence.onEnrolled()
+                    }
                 }
             }
             requests.launch {
@@ -294,6 +313,8 @@ internal class HestiaConnectionViewModel(
         onDenied = { devicePairing?.refresh() },
         evidenceCooldown = { devicePairing?.evidenceDetailCooldown },
         groupsApi = api.receiptGroups,
+        onTokenDenied = ::onDeviceTokenDenied,
+        onTokenAccepted = { credential -> devicePairing?.confirmTokenAccepted(credential.origin, credential.token) },
     )
     val budget = HestiaBudgetStore(
         requests,
@@ -301,7 +322,17 @@ internal class HestiaConnectionViewModel(
         api.budgetTransactions,
         currentAccess = { devicePairing?.nativeBudgetAccess() },
         onDenied = { devicePairing?.refresh() },
+        onTokenDenied = ::onDeviceTokenDenied,
+        onTokenAccepted = { credential -> devicePairing?.confirmTokenAccepted(credential.origin, credential.token) },
     )
+
+    private fun onDeviceTokenDenied(credential: HestiaDeviceCredential, denial: HestiaDeviceTokenDenial) {
+        val pairing = devicePairing ?: return
+        when (denial) {
+            HestiaDeviceTokenDenial.Expired -> pairing.onTokenExpired(credential)
+            HestiaDeviceTokenDenial.Invalid -> pairing.onTokenInvalid(credential)
+        }
+    }
 
     fun openBudget() {
         if (state.value.page !is HestiaConnectionPage.Home) return
@@ -391,7 +422,19 @@ internal class HestiaConnectionViewModel(
             val writer = api.receiptSubmission(access) {
                 requestId == receiptSubmissionRequest && isCurrentReceiptAccess(access)
             }
-            submission.value = HestiaReceiptSubmissionSession(access, HestiaReceiptSubmissionStore(writer, requests, text, source))
+            submission.value = HestiaReceiptSubmissionSession(
+                access,
+                HestiaReceiptSubmissionStore(
+                    writer,
+                    requests,
+                    text,
+                    source,
+                    onTokenDenied = { denial -> onDeviceTokenDenied(access.credential, denial) },
+                    onTokenAccepted = {
+                        devicePairing?.confirmTokenAccepted(access.credential.origin, access.credential.token)
+                    },
+                ),
+            )
             submissionOpening.value = HestiaReceiptSubmissionOpening.Idle
         }
     }
@@ -812,14 +855,20 @@ internal class HestiaConnectionViewModel(
 
     /** The visible screen stopped only to be rebuilt, as in a rotation. One already in the background stopped for real. */
     private var rebuildingScreen = false
+    private var inForeground = true
 
     fun onAppStopped(changingConfigurations: Boolean) {
         rebuildingScreen = changingConfigurations
+        if (!changingConfigurations) inForeground = false
     }
 
     fun onAppForeground() {
-        // Only the person coming back gives exhausted revokes a new budget.
-        if (!rebuildingScreen) devicePairing?.retryPendingRevokes()
+        inForeground = true
+        // Only the person coming back gives exhausted revokes and ended tokens a new attempt.
+        if (!rebuildingScreen) {
+            devicePairing?.retryPendingRevokes()
+            devicePairing?.onAppForeground()
+        }
         rebuildingScreen = false
         alarmPresence?.onForeground()
         alarmPush?.refresh()

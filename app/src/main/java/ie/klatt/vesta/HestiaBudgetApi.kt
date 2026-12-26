@@ -32,11 +32,16 @@ internal class HestiaBudgetAccess private constructor(
     }
 }
 
+internal enum class HestiaDeviceTokenDenial { Expired, Invalid }
+
 internal enum class HestiaBudgetFailureKind {
     Unauthorized, Forbidden, Unavailable, InvalidRequest, Redirect, Network, InvalidResponse,
 }
 
-internal class HestiaBudgetFailure(val kind: HestiaBudgetFailureKind) : Exception(kind.name)
+internal class HestiaBudgetFailure(
+    val kind: HestiaBudgetFailureKind,
+    val tokenDenial: HestiaDeviceTokenDenial? = null,
+) : Exception(kind.name)
 
 internal class HestiaBudgetApi(private val transport: HestiaTransport = HttpsHestiaTransport()) {
     suspend fun monthlyBudget(
@@ -71,7 +76,7 @@ internal class HestiaBudgetApi(private val transport: HestiaTransport = HttpsHes
         when {
             response.status == 200 -> response.json().budgetMonthly()
             response.status == 400 && response.errorCode() == "budget_analytics_contract_version_invalid" -> null
-            else -> throw response.status.budgetFailure()
+            else -> throw response.budgetFailure()
         }
     }
 
@@ -113,7 +118,7 @@ internal class HestiaBudgetApi(private val transport: HestiaTransport = HttpsHes
                 // Before 0.109.0 hestia refuses the route it doesn't know with the same 403 as a withdrawn permission,
                 // so here that status says nothing about access. The other budget reads still do.
                 403, 404 -> null
-                else -> throw response.status.budgetFailure()
+                else -> throw response.budgetFailure()
             }
         }
 
@@ -131,7 +136,7 @@ internal class HestiaBudgetApi(private val transport: HestiaTransport = HttpsHes
         query: Map<String, String> = emptyMap(),
         decode: (JsonObject) -> T,
     ): T = requestBudget(access, path, isCurrent, query) { response ->
-        if (response.status != 200) throw response.status.budgetFailure()
+        if (response.status != 200) throw response.budgetFailure()
         decode(response.json())
     }
 
@@ -513,14 +518,23 @@ private fun JsonObject.budgetNumber(field: String): JsonPrimitive? = when (val v
     else -> invalidBudget()
 }
 
-private fun Int.budgetFailure(): HestiaBudgetFailure = HestiaBudgetFailure(when (this) {
+private fun HestiaResponse.budgetFailure(): HestiaBudgetFailure {
+    val tokenDenial = when (deviceDenialCode()) {
+        HestiaDeviceTokenExpired -> HestiaDeviceTokenDenial.Expired
+        "device_token_invalid" -> HestiaDeviceTokenDenial.Invalid
+        else -> null
+    }
+    return status.budgetFailure(tokenDenial)
+}
+
+private fun Int.budgetFailure(tokenDenial: HestiaDeviceTokenDenial? = null): HestiaBudgetFailure = HestiaBudgetFailure(when (this) {
     400 -> HestiaBudgetFailureKind.InvalidRequest
     401 -> HestiaBudgetFailureKind.Unauthorized
     403 -> HestiaBudgetFailureKind.Forbidden
     404, 409, 413, 503 -> HestiaBudgetFailureKind.Unavailable
     in 300..399 -> HestiaBudgetFailureKind.Redirect
     else -> HestiaBudgetFailureKind.InvalidResponse
-})
+}, tokenDenial)
 
 private fun HestiaFailure.budgetFailure(): HestiaBudgetFailure = HestiaBudgetFailure(when (kind) {
     HestiaFailureKind.Unauthorized -> HestiaBudgetFailureKind.Unauthorized

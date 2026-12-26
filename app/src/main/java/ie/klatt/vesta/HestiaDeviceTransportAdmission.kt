@@ -11,8 +11,13 @@ internal object HestiaDeviceTransportAdmission {
     class Proof(
         private val coordinator: HestiaDeviceRevocationCoordinator,
         private val admission: HestiaDeviceRevocationCoordinator.Admission,
+        private val expiredProbe: Boolean = false,
     ) {
-        fun current(): Boolean = admission.admits(coordinator.admission.get())
+        fun current(): Boolean = if (expiredProbe) {
+            admission.admitsExpiredProbe(coordinator.admission.get())
+        } else {
+            admission.admits(coordinator.admission.get())
+        }
     }
 
     fun remember(store: HestiaDeviceCredentialStore, credential: HestiaDeviceCredential) {
@@ -24,6 +29,12 @@ internal object HestiaDeviceTransportAdmission {
         val token = request.bearerToken ?: return null
         if (request.path == HestiaDeviceSelfRevokePath) return null
         val store = known[Bearer(request.origin, token)] ?: return null
-        return Proof(store.coordinator, store.authorize(request.origin, token))
+        val isExpiredProbe = request.allowExpiredPresenceProbe && request.path == HestiaAlarmPresencePath
+        val admission = if (isExpiredProbe) {
+            store.authorizeExpiredProbe(request.origin, token, request.expiredProbeRevision)
+        } else {
+            store.authorize(request.origin, token)
+        }
+        return Proof(store.coordinator, admission, expiredProbe = isExpiredProbe)
     }
 }

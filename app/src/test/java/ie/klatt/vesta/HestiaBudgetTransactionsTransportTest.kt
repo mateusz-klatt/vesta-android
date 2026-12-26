@@ -23,7 +23,9 @@ class HestiaBudgetTransactionsTransportTest {
         val body = """{"ok":false,"error":"budget_analytics_contract_version_invalid"}"""
         val month = HestiaRequest(origin, "GET", MonthlyBudgetPath, "fixture-device", contractVersion = "0.111.0")
         assertEquals(body, transport(400, body).execute(month).body)
-        listOf(401, 403, 404).forEach { assertEquals("", transport(it, body).execute(month).body) }
+        listOf(403, 404).forEach { assertEquals("", transport(it, body).execute(month).body) }
+        val expired = """{"ok":false,"error":"device_token_expired"}"""
+        assertEquals(expired, transport(401, expired).execute(month).body)
         listOf(
             HestiaRequest(origin, "GET", MonthlyBudgetPath, "fixture-device"),
             HestiaRequest(origin, "GET", MonthlyBudgetPath, contractVersion = "0.111.0"),
