@@ -203,9 +203,13 @@ internal class HestiaDevicePairingController(
             return false
         }
         if (admission.unreadable || admission == unreadableAdmission) return false
+        val reloadGeneration = current.generation
         vaultReload = scope.launch {
             val stored = readInstalled(current)
-            if (binding !== current || current.key in mutations || probe?.isActive == true) return@launch
+            if (binding !== current || current.generation != reloadGeneration ||
+                current.ownedCredential != null || !current.credentialUnreadable ||
+                current.key in mutations || probe?.isActive == true
+            ) return@launch
             applyInstalled(current, stored)
             publish(current)
         }
@@ -807,6 +811,7 @@ internal class HestiaDevicePairingController(
         current.probedRefusals = refusals
         // Cancelling can run the old check's completion at once, which must find nothing queued to start.
         current.alarmRecheckQueued = false
+        vaultReload?.cancel()
         val superseded = probe
         probe = null
         superseded?.cancel()
@@ -1391,8 +1396,11 @@ internal class HestiaDevicePairingController(
         return InstalledCredential(credential, problem, attempt, missing, unreadable, unreadableAdmission)
     }
 
-    private fun beginMutation(key: CredentialScope): Boolean =
-        mutations.putIfAbsent(key, CompletableDeferred()) == null
+    private fun beginMutation(key: CredentialScope): Boolean {
+        if (mutations.putIfAbsent(key, CompletableDeferred()) != null) return false
+        vaultReload?.cancel()
+        return true
+    }
 
     private fun finishMutation(current: Binding, tracksPair: Boolean = false) {
         mutations.remove(current.key)?.complete(Unit)
