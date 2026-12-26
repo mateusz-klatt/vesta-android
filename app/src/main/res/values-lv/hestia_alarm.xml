@@ -2,7 +2,7 @@
 <resources>
     <string name="hestia_alarm_section_title">Prombūtnes signāls</string>
     <string name="hestia_alarm_report_away">Ziņot, kad manis nav</string>
-    <string name="hestia_alarm_report_summary">Šis tālrunis ziņo tikai to, vai esat mājās vai prom. Mājas atrašanās vieta paliek šajā ierīcē.</string>
+    <string name="hestia_alarm_report_summary">Šis tālrunis ziņo tikai to, vai esat mājās vai prom. Mājas atrašanās vieta paliek šajā tālrunī.</string>
     <string name="hestia_alarm_set_home">Iestatīt mājas šeit</string>
     <string name="hestia_alarm_home_saved">Mājas ir iestatītas</string>
     <string name="hestia_alarm_fine_rationale">Vesta izmanto jūsu atrašanās vietu, lai pamanītu, kad aizejat no mājām un kad atgriežaties. Koordinātas paliek šajā tālrunī.</string>

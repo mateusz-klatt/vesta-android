@@ -5,7 +5,7 @@
     <string name="hestia_pairing_not_paired">Nicht gekoppelt</string>
     <string name="hestia_pairing_pair_again">Erneut koppeln</string>
     <string name="hestia_pairing_cancel">Abbrechen</string>
-    <string name="hestia_pairing_pair_device">Gerät koppeln</string>
+    <string name="hestia_pairing_pair_device">Telefon koppeln</string>
     <string name="hestia_pairing_unpair_device">Telefon entkoppeln</string>
     <string name="hestia_pairing_unpair_consequence">Dieses Telefon verliert den Zugriff auf Belege.</string>
 </resources>

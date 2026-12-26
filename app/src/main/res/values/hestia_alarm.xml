@@ -2,7 +2,7 @@
 <resources>
     <string name="hestia_alarm_section_title">Away alarm</string>
     <string name="hestia_alarm_report_away">Report when I’m away</string>
-    <string name="hestia_alarm_report_summary">This phone reports only whether you are home or away. Your home location stays on this device.</string>
+    <string name="hestia_alarm_report_summary">This phone reports only whether you are home or away. Your home location stays on this phone.</string>
     <string name="hestia_alarm_set_home">Set home here</string>
     <string name="hestia_alarm_home_saved">Home is set</string>
     <string name="hestia_alarm_fine_rationale">Vesta uses your location to notice when you leave home and when you return. The coordinates stay on this phone.</string>

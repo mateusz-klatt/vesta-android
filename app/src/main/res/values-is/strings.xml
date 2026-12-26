@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">Lestu kvittun með þessum síma.</string>
+    <string name="scan_on_device">Textinn er lesinn á þessum síma. Aðeins textinn er sendur á þjóninn þinn, með kortanúmerum fjarlægðum. Myndin er ekki vistuð og henni er ekki hlaðið upp.</string>
     <string name="take_receipt_photo">Taktu mynd</string>
     <string name="pick_receipt_photo">Veldu mynd</string>
     <string name="reading_receipt">Les kvittun…</string>

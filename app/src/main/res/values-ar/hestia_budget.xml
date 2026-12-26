@@ -29,8 +29,8 @@
     <string name="hestia_budget_forbidden">غير مسموح</string>
     <string name="hestia_budget_forbidden_message">يمكن للمسؤول فقط عرض ميزانية المنزل.</string>
     <string name="hestia_budget_shared_read_only">تعرض ميزانية مشتركة (للقراءة فقط)</string>
-    <string name="hestia_budget_pair_again">لرؤية الميزانية المشتركة، ألغِ إقران هذا الجهاز ثم أعد إقرانه في الإعدادات.</string>
-    <string name="hestia_budget_pair_device">لرؤية الميزانية المشتركة، أقرن هذا الجهاز في الإعدادات.</string>
+    <string name="hestia_budget_pair_again">لرؤية الميزانية المشتركة، ألغِ إقران هذا الهاتف ثم أعد إقرانه في الإعدادات.</string>
+    <string name="hestia_budget_pair_device">لرؤية الميزانية المشتركة، أقرن هذا الهاتف في الإعدادات.</string>
     <string name="hestia_budget_balances">أين توجد الأموال</string>
     <string name="hestia_budget_current_accounts">الحسابات الجارية</string>
     <string name="hestia_budget_card_debt">ديون البطاقات</string>

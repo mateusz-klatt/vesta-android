@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">Зчитайте чек на цьому телефоні.</string>
+    <string name="scan_on_device">Текст зчитується на цьому телефоні. На ваш сервер надсилається лише текст без номерів карток. Фото не зберігається й не завантажується.</string>
     <string name="take_receipt_photo">Зробити фото</string>
     <string name="pick_receipt_photo">Виберіть фото</string>
     <string name="reading_receipt">Зчитування чека…</string>

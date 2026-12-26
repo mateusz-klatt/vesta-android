@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hestia_pairing_storage_problem">このデバイスのペアリングを更新できませんでした。</string>
-    <string name="hestia_pairing_occupied_problem">このデバイスは別のアカウントまたはサーバーとペアリングされています。先にそちらでペアリングを解除してください。</string>
+    <string name="hestia_pairing_storage_problem">このスマートフォンのペアリングを更新できませんでした。</string>
+    <string name="hestia_pairing_occupied_problem">このスマートフォンは別のアカウントまたはサーバーとペアリングされています。先にそちらでペアリングを解除してください。</string>
     <string name="hestia_pairing_uncertain_problem">ペアリングが完了している可能性があります。再試行する前に、Hestiaでペアリング済みのデバイスを確認してください。</string>
-    <string name="hestia_pairing_rejected_problem">Hestiaがこのデバイスのペアリングを拒否しました。</string>
+    <string name="hestia_pairing_rejected_problem">Hestiaがこのスマートフォンのペアリングを拒否しました。</string>
     <string name="hestia_pairing_checked_devices">ペアリング済みのデバイスを確認しました</string>
-    <string name="hestia_pairing_update_required">このデバイスをペアリングするには、Hestiaをアップデートしてください。</string>
+    <string name="hestia_pairing_update_required">このスマートフォンをペアリングするには、Hestiaをアップデートしてください。</string>
     <string name="hestia_pairing_device_limit_owner">Hestia にはすでに5台のデバイスがペアリングされています。Hestia のデバイス一覧から1台を削除してください。</string>
     <string name="hestia_pairing_device_limit_delegate">Hestia にはすでに5台のデバイスがペアリングされています。家計簿の所有者に1台削除してもらってください。</string>
     <string name="hestia_pairing_sign_in_required">サインインが必要です</string>
-    <string name="hestia_pairing_reset_confirmation">ペアリングによって、このデバイスがすでにHestiaに追加されている可能性があります。もう一度ペアリングする前に、Hestiaのデバイス一覧から削除するか、そのまま残してください。</string>
+    <string name="hestia_pairing_reset_confirmation">ペアリングによって、このスマートフォンがすでにHestiaに追加されている可能性があります。もう一度ペアリングする前に、Hestiaのデバイス一覧から削除するか、そのまま残してください。</string>
 </resources>

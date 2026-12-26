@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">Citește un bon pe acest telefon.</string>
+    <string name="scan_on_device">Textul este citit pe acest telefon. Doar textul este trimis către serverul tău, fără numerele cardurilor. Fotografia nu este nici salvată, nici încărcată.</string>
     <string name="take_receipt_photo">Fă o poză</string>
     <string name="pick_receipt_photo">Alege o poză</string>
     <string name="reading_receipt">Se citește bonul…</string>

@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hestia_pairing_storage_problem">Spárování na tomto zařízení se nepodařilo aktualizovat.</string>
-    <string name="hestia_pairing_occupied_problem">Toto zařízení je spárované s jiným účtem nebo serverem. Nejprve tam jeho spárování zrušte.</string>
+    <string name="hestia_pairing_storage_problem">Spárování na tomto telefonu se nepodařilo aktualizovat.</string>
+    <string name="hestia_pairing_occupied_problem">Tento telefon je spárovaný s jiným účtem nebo serverem. Nejprve tam jeho spárování zrušte.</string>
     <string name="hestia_pairing_uncertain_problem">Spárování už možná proběhlo. Než to zkusíte znovu, zkontrolujte spárovaná zařízení v Hestii.</string>
-    <string name="hestia_pairing_rejected_problem">Hestia odmítla spárování tohoto zařízení.</string>
+    <string name="hestia_pairing_rejected_problem">Hestia odmítla spárování tohoto telefonu.</string>
     <string name="hestia_pairing_checked_devices">Spárovaná zařízení zkontrolována</string>
-    <string name="hestia_pairing_update_required">Pro spárování tohoto zařízení aktualizujte Hestii.</string>
+    <string name="hestia_pairing_update_required">Aktualizujte Hestii, abyste mohli spárovat tento telefon.</string>
     <string name="hestia_pairing_device_limit_owner">Hestia už má 5 spárovaných zařízení. Jedno odeberte ze seznamu zařízení v Hestii.</string>
     <string name="hestia_pairing_device_limit_delegate">Hestia už má 5 spárovaných zařízení. Požádejte vlastníka účetní knihy, aby jedno odebral.</string>
     <string name="hestia_pairing_sign_in_required">Je vyžadováno přihlášení</string>
-    <string name="hestia_pairing_reset_confirmation">Párování už možná přidalo toto zařízení do Hestie. Před dalším párováním ho odeberte ze seznamu zařízení v Hestii, nebo ho tam ponechte.</string>
+    <string name="hestia_pairing_reset_confirmation">Párování už možná přidalo tento telefon do Hestie. Před dalším párováním ho odeberte ze seznamu zařízení v Hestii, nebo ho tam ponechte.</string>
 </resources>

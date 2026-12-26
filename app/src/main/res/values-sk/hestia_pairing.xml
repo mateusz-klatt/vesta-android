@@ -5,7 +5,7 @@
     <string name="hestia_pairing_not_paired">Nespárované</string>
     <string name="hestia_pairing_pair_again">Spárovať znova</string>
     <string name="hestia_pairing_cancel">Zrušiť</string>
-    <string name="hestia_pairing_pair_device">Spárovať zariadenie</string>
+    <string name="hestia_pairing_pair_device">Spárovať telefón</string>
     <string name="hestia_pairing_unpair_device">Zrušiť párovanie telefónu</string>
     <string name="hestia_pairing_unpair_consequence">Tento telefón už nebude mať prístup k účtenkám.</string>
 </resources>

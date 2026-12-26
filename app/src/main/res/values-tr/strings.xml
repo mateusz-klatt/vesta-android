@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">Fişi bu telefonda okutun.</string>
+    <string name="scan_on_device">Metin bu telefonda okunur. Sunucunuza yalnızca kart numaraları kaldırılmış metin gönderilir. Fotoğraf ne kaydedilir ne de yüklenir.</string>
     <string name="take_receipt_photo">Fotoğraf çek</string>
     <string name="pick_receipt_photo">Fotoğraf seç</string>
     <string name="reading_receipt">Fiş okunuyor…</string>

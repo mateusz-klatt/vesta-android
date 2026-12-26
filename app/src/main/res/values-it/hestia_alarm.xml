@@ -2,7 +2,7 @@
 <resources>
     <string name="hestia_alarm_section_title">Allarme assenza</string>
     <string name="hestia_alarm_report_away">Segnala quando sono via</string>
-    <string name="hestia_alarm_report_summary">Questo telefono indica solo se sei a casa o via. La posizione di casa resta su questo dispositivo.</string>
+    <string name="hestia_alarm_report_summary">Questo telefono indica solo se sei a casa o via. La posizione di casa resta su questo telefono.</string>
     <string name="hestia_alarm_set_home">Imposta casa qui</string>
     <string name="hestia_alarm_home_saved">Casa impostata</string>
     <string name="hestia_alarm_fine_rationale">Vesta usa la posizione per capire quando esci di casa e quando torni. Le coordinate restano su questo telefono.</string>

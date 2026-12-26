@@ -2,7 +2,7 @@
 <resources>
     <string name="hestia_alarm_section_title">Báo vắng nhà</string>
     <string name="hestia_alarm_report_away">Báo khi tôi vắng nhà</string>
-    <string name="hestia_alarm_report_summary">Điện thoại này chỉ báo bạn đang ở nhà hay vắng nhà. Vị trí nhà ở trên thiết bị này.</string>
+    <string name="hestia_alarm_report_summary">Điện thoại này chỉ báo bạn đang ở nhà hay vắng nhà. Vị trí nhà ở trên điện thoại này.</string>
     <string name="hestia_alarm_set_home">Đặt nhà tại đây</string>
     <string name="hestia_alarm_home_saved">Đã đặt nhà</string>
     <string name="hestia_alarm_fine_rationale">Vesta dùng vị trí của bạn để biết khi bạn rời nhà và khi bạn về. Tọa độ ở trên điện thoại này.</string>

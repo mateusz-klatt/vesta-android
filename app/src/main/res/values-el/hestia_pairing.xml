@@ -5,7 +5,7 @@
     <string name="hestia_pairing_not_paired">Δεν έχει ζευγοποιηθεί</string>
     <string name="hestia_pairing_pair_again">Ζευγοποίηση ξανά</string>
     <string name="hestia_pairing_cancel">Ακύρωση</string>
-    <string name="hestia_pairing_pair_device">Σύζευξη συσκευής</string>
+    <string name="hestia_pairing_pair_device">Σύζευξη τηλεφώνου</string>
     <string name="hestia_pairing_unpair_device">Αποζευγοποίηση τηλεφώνου</string>
     <string name="hestia_pairing_unpair_consequence">Αυτό το τηλέφωνο δεν θα έχει πλέον πρόσβαση στις αποδείξεις.</string>
 </resources>

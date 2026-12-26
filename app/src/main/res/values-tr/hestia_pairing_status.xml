@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hestia_pairing_storage_problem">Bu cihazdaki eşleme güncellenemedi.</string>
-    <string name="hestia_pairing_occupied_problem">Bu cihaz başka bir hesapla veya sunucuyla eşlenmiş. Önce oradan eşlemesini kaldırın.</string>
+    <string name="hestia_pairing_storage_problem">Bu telefondaki eşleme güncellenemedi.</string>
+    <string name="hestia_pairing_occupied_problem">Bu telefon başka bir hesapla veya sunucuyla eşlenmiş. Önce oradan eşlemesini kaldırın.</string>
     <string name="hestia_pairing_uncertain_problem">Eşleme tamamlanmış olabilir. Tekrar denemeden önce Hestia’daki eşlenmiş cihazları kontrol edin.</string>
-    <string name="hestia_pairing_rejected_problem">Hestia bu cihazın eşlenmesini reddetti.</string>
+    <string name="hestia_pairing_rejected_problem">Hestia bu telefonun eşlenmesini reddetti.</string>
     <string name="hestia_pairing_checked_devices">Eşlenmiş cihazları kontrol ettim</string>
-    <string name="hestia_pairing_update_required">Bu cihazı eşleştirmek için Hestia’yı güncelleyin.</string>
+    <string name="hestia_pairing_update_required">Bu telefonu eşlemek için Hestia’yı güncelleyin.</string>
     <string name="hestia_pairing_device_limit_owner">Hestia’da zaten 5 eşlenmiş aygıt var. Hestia’nın aygıt listesinden birini kaldırın.</string>
     <string name="hestia_pairing_device_limit_delegate">Hestia’da zaten 5 eşlenmiş aygıt var. Hesap defterinin sahibinden bir aygıtı kaldırmasını isteyin.</string>
     <string name="hestia_pairing_sign_in_required">Giriş yapılması gerekiyor</string>
-    <string name="hestia_pairing_reset_confirmation">Eşleştirme bu cihazı Hestia’ya zaten eklemiş olabilir. Yeniden eşleştirmeden önce cihazı Hestia’nın cihaz listesinden kaldırın veya orada tutun.</string>
+    <string name="hestia_pairing_reset_confirmation">Eşleştirme bu telefonu Hestia’ya zaten eklemiş olabilir. Yeniden eşleştirmeden önce telefonu Hestia’nın cihaz listesinden kaldırın veya orada tutun.</string>
 </resources>

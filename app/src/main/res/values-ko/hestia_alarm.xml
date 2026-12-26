@@ -2,7 +2,7 @@
 <resources>
     <string name="hestia_alarm_section_title">부재 알림</string>
     <string name="hestia_alarm_report_away">자리를 비울 때 알리기</string>
-    <string name="hestia_alarm_report_summary">이 휴대전화는 집에 있는지 밖인지만 알립니다. 집 위치는 이 기기에 남습니다.</string>
+    <string name="hestia_alarm_report_summary">이 휴대전화는 집에 있는지 밖인지만 알립니다. 집 위치는 이 휴대전화에 남습니다.</string>
     <string name="hestia_alarm_set_home">여기로 집 설정</string>
     <string name="hestia_alarm_home_saved">집이 설정됨</string>
     <string name="hestia_alarm_fine_rationale">Vesta는 집을 나설 때와 돌아올 때를 알아차리려고 위치를 사용합니다. 좌표는 이 휴대전화에 남습니다.</string>

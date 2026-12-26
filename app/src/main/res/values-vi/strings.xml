@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">Đọc hóa đơn ngay trên điện thoại này.</string>
+    <string name="scan_on_device">Văn bản được đọc trên điện thoại này. Chỉ văn bản đã xóa số thẻ được gửi đến máy chủ của bạn. Ảnh không được lưu hoặc tải lên.</string>
     <string name="take_receipt_photo">Chụp ảnh</string>
     <string name="pick_receipt_photo">Chọn ảnh</string>
     <string name="reading_receipt">Đang đọc hóa đơn…</string>

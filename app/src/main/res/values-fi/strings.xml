@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">Lue kuitti tällä puhelimella.</string>
+    <string name="scan_on_device">Teksti luetaan tällä puhelimella. Palvelimellesi lähetetään vain teksti, josta korttinumerot on poistettu. Kuvaa ei tallenneta eikä lähetetä.</string>
     <string name="take_receipt_photo">Ota kuva</string>
     <string name="pick_receipt_photo">Valitse kuva</string>
     <string name="reading_receipt">Kuittia luetaan…</string>

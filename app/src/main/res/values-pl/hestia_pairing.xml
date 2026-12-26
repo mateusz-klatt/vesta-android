@@ -5,7 +5,7 @@
     <string name="hestia_pairing_not_paired">Niesparowany</string>
     <string name="hestia_pairing_pair_again">Sparuj ponownie</string>
     <string name="hestia_pairing_cancel">Anuluj</string>
-    <string name="hestia_pairing_pair_device">Sparuj urządzenie</string>
+    <string name="hestia_pairing_pair_device">Sparuj telefon</string>
     <string name="hestia_pairing_unpair_device">Rozparuj telefon</string>
     <string name="hestia_pairing_unpair_consequence">Ten telefon straci dostęp do paragonów.</string>
 </resources>

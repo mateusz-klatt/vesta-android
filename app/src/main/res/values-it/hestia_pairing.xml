@@ -5,7 +5,7 @@
     <string name="hestia_pairing_not_paired">Non abbinato</string>
     <string name="hestia_pairing_pair_again">Abbina di nuovo</string>
     <string name="hestia_pairing_cancel">Annulla</string>
-    <string name="hestia_pairing_pair_device">Abbina dispositivo</string>
+    <string name="hestia_pairing_pair_device">Abbina telefono</string>
     <string name="hestia_pairing_unpair_device">Annulla abbinamento telefono</string>
     <string name="hestia_pairing_unpair_consequence">Questo telefono perderà l’accesso agli scontrini.</string>
 </resources>

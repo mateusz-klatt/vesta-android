@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">Распознайте чек на этом телефоне.</string>
+    <string name="scan_on_device">Текст распознаётся на этом телефоне. На ваш сервер отправляется только текст без номеров карт. Фото не сохраняется и не загружается.</string>
     <string name="take_receipt_photo">Сделать фото</string>
     <string name="pick_receipt_photo">Выберите фото</string>
     <string name="reading_receipt">Распознаём чек…</string>

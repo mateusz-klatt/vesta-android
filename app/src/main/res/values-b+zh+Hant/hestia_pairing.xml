@@ -5,7 +5,7 @@
     <string name="hestia_pairing_not_paired">尚未配對</string>
     <string name="hestia_pairing_pair_again">重新配對</string>
     <string name="hestia_pairing_cancel">取消</string>
-    <string name="hestia_pairing_pair_device">配對裝置</string>
+    <string name="hestia_pairing_pair_device">配對手機</string>
     <string name="hestia_pairing_unpair_device">取消手機配對</string>
     <string name="hestia_pairing_unpair_consequence">這部手機將無法再存取收據。</string>
 </resources>

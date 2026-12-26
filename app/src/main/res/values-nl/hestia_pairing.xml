@@ -5,7 +5,7 @@
     <string name="hestia_pairing_not_paired">Niet gekoppeld</string>
     <string name="hestia_pairing_pair_again">Opnieuw koppelen</string>
     <string name="hestia_pairing_cancel">Annuleer</string>
-    <string name="hestia_pairing_pair_device">Apparaat koppelen</string>
+    <string name="hestia_pairing_pair_device">Telefoon koppelen</string>
     <string name="hestia_pairing_unpair_device">Telefoon ontkoppelen</string>
     <string name="hestia_pairing_unpair_consequence">Deze telefoon heeft hierna geen toegang meer tot bonnen.</string>
 </resources>

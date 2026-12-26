@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">Leggi uno scontrino su questo telefono.</string>
+    <string name="scan_on_device">Il testo viene letto su questo telefono. Al tuo server viene inviato solo il testo, senza i numeri delle carte. La foto non viene salvata né caricata.</string>
     <string name="take_receipt_photo">Scatta una foto</string>
     <string name="pick_receipt_photo">Scegli una foto</string>
     <string name="reading_receipt">Lettura dello scontrino…</string>

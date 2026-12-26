@@ -5,7 +5,7 @@
     <string name="hestia_pairing_not_paired">पेयर नहीं किया गया</string>
     <string name="hestia_pairing_pair_again">फिर पेयर करें</string>
     <string name="hestia_pairing_cancel">रद्द करें</string>
-    <string name="hestia_pairing_pair_device">डिवाइस पेयर करें</string>
+    <string name="hestia_pairing_pair_device">फ़ोन पेयर करें</string>
     <string name="hestia_pairing_unpair_device">फ़ोन को अनपेयर करें</string>
     <string name="hestia_pairing_unpair_consequence">इस फ़ोन से अब रसीदें नहीं देखी जा सकेंगी।</string>
 </resources>

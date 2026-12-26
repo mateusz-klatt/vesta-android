@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">Läs av ett kvitto på den här telefonen.</string>
+    <string name="scan_on_device">Texten läses på den här telefonen. Endast texten skickas till din server, med kortnummer borttagna. Fotot varken sparas eller laddas upp.</string>
     <string name="take_receipt_photo">Ta ett foto</string>
     <string name="pick_receipt_photo">Välj ett foto</string>
     <string name="reading_receipt">Läser av kvittot…</string>

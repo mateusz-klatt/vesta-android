@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">이 휴대전화에서 영수증을 읽어 보세요.</string>
+    <string name="scan_on_device">텍스트는 이 휴대폰에서 읽힙니다. 카드 번호를 제거한 텍스트만 서버로 전송됩니다. 사진은 저장되거나 업로드되지 않습니다.</string>
     <string name="take_receipt_photo">사진 촬영</string>
     <string name="pick_receipt_photo">사진 선택</string>
     <string name="reading_receipt">영수증 읽는 중…</string>

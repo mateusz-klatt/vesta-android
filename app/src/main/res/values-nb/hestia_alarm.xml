@@ -2,7 +2,7 @@
 <resources>
     <string name="hestia_alarm_section_title">Fraværsalarm</string>
     <string name="hestia_alarm_report_away">Rapporter når jeg er borte</string>
-    <string name="hestia_alarm_report_summary">Denne telefonen rapporterer bare om du er hjemme eller borte. Hjemmets posisjon blir på denne enheten.</string>
+    <string name="hestia_alarm_report_summary">Denne telefonen rapporterer bare om du er hjemme eller borte. Hjemmets posisjon blir på denne telefonen.</string>
     <string name="hestia_alarm_set_home">Angi hjem her</string>
     <string name="hestia_alarm_home_saved">Hjem er angitt</string>
     <string name="hestia_alarm_fine_rationale">Vesta bruker posisjonen din for å merke når du forlater hjemmet og når du kommer tilbake. Koordinatene blir på denne telefonen.</string>

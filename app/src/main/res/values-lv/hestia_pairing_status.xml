@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hestia_pairing_storage_problem">Neizdevās atjaunināt šīs ierīces savienojumu pārī.</string>
-    <string name="hestia_pairing_occupied_problem">Šī ierīce ir savienota pārī ar citu kontu vai serveri. Vispirms atvienojiet to tur.</string>
+    <string name="hestia_pairing_storage_problem">Neizdevās atjaunināt šī tālruņa savienojumu pārī.</string>
+    <string name="hestia_pairing_occupied_problem">Šis tālrunis ir savienots pārī ar citu kontu vai serveri. Vispirms atvienojiet to tur.</string>
     <string name="hestia_pairing_uncertain_problem">Ierīce, iespējams, jau ir savienota pārī. Pirms mēģināt vēlreiz, pārbaudiet pārī savienotās ierīces lietotnē Hestia.</string>
-    <string name="hestia_pairing_rejected_problem">Hestia noraidīja šīs ierīces savienošanu pārī.</string>
+    <string name="hestia_pairing_rejected_problem">Hestia noraidīja šī tālruņa savienošanu pārī.</string>
     <string name="hestia_pairing_checked_devices">Pārbaudīju pārī savienotās ierīces</string>
-    <string name="hestia_pairing_update_required">Atjauniniet Hestia, lai savienotu šo ierīci pārī.</string>
+    <string name="hestia_pairing_update_required">Atjauniniet Hestia, lai savienotu šo tālruni pārī.</string>
     <string name="hestia_pairing_device_limit_owner">Ar Hestia jau ir savienotas pārī 5 ierīces. Noņemiet vienu no Hestia ierīču saraksta.</string>
     <string name="hestia_pairing_device_limit_delegate">Ar Hestia jau ir savienotas pārī 5 ierīces. Lūdziet uzskaites žurnāla īpašniekam noņemt vienu no tām.</string>
     <string name="hestia_pairing_sign_in_required">Nepieciešama pierakstīšanās</string>
-    <string name="hestia_pairing_reset_confirmation">Savienošana pārī, iespējams, jau ir pievienojusi šo ierīci Hestia. Pirms atkārtotas savienošanas noņemiet to no Hestia ierīču saraksta vai paturiet to tur.</string>
+    <string name="hestia_pairing_reset_confirmation">Savienošana pārī, iespējams, jau ir pievienojusi šo tālruni Hestia. Pirms atkārtotas savienošanas noņemiet to no Hestia ierīču saraksta vai paturiet to tur.</string>
 </resources>

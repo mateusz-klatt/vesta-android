@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hestia_pairing_storage_problem">Pemasangan di perangkat ini tidak dapat diperbarui.</string>
-    <string name="hestia_pairing_occupied_problem">Perangkat ini dipasangkan dengan akun atau server lain. Lepas pemasangannya di sana terlebih dahulu.</string>
+    <string name="hestia_pairing_storage_problem">Pemasangan di ponsel ini tidak dapat diperbarui.</string>
+    <string name="hestia_pairing_occupied_problem">Ponsel ini dipasangkan dengan akun atau server lain. Lepas pemasangannya di sana terlebih dahulu.</string>
     <string name="hestia_pairing_uncertain_problem">Pemasangan mungkin sudah selesai. Periksa perangkat yang dipasangkan di Hestia sebelum mencoba lagi.</string>
-    <string name="hestia_pairing_rejected_problem">Hestia menolak pemasangan perangkat ini.</string>
+    <string name="hestia_pairing_rejected_problem">Hestia menolak pemasangan ponsel ini.</string>
     <string name="hestia_pairing_checked_devices">Saya sudah memeriksa perangkat yang dipasangkan</string>
-    <string name="hestia_pairing_update_required">Perbarui Hestia untuk memasangkan perangkat ini.</string>
+    <string name="hestia_pairing_update_required">Perbarui Hestia untuk memasangkan ponsel ini.</string>
     <string name="hestia_pairing_device_limit_owner">Sudah ada 5 perangkat yang dipasangkan di Hestia. Hapus salah satunya dari daftar perangkat Hestia.</string>
     <string name="hestia_pairing_device_limit_delegate">Sudah ada 5 perangkat yang dipasangkan di Hestia. Minta pemilik buku besar untuk menghapus salah satunya.</string>
     <string name="hestia_pairing_sign_in_required">Perlu masuk</string>
-    <string name="hestia_pairing_reset_confirmation">Pemasangan mungkin sudah menambahkan perangkat ini ke Hestia. Hapus dari daftar perangkat Hestia, atau biarkan di sana, sebelum memasangkan lagi.</string>
+    <string name="hestia_pairing_reset_confirmation">Pemasangan mungkin sudah menambahkan ponsel ini ke Hestia. Hapus dari daftar perangkat Hestia, atau biarkan di sana, sebelum memasangkan lagi.</string>
 </resources>

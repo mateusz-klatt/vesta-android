@@ -29,8 +29,8 @@
     <string name="hestia_budget_forbidden">Nije dopušteno</string>
     <string name="hestia_budget_forbidden_message">Samo administrator može vidjeti kućni proračun.</string>
     <string name="hestia_budget_shared_read_only">Pregledavate dijeljeni proračun (samo za čitanje)</string>
-    <string name="hestia_budget_pair_again">Da biste vidjeli dijeljeni proračun, rasparite ovaj uređaj i ponovno ga uparite u Postavkama.</string>
-    <string name="hestia_budget_pair_device">Da biste vidjeli dijeljeni proračun, uparite ovaj uređaj u Postavkama.</string>
+    <string name="hestia_budget_pair_again">Da biste vidjeli dijeljeni proračun, rasparite ovaj telefon i ponovno ga uparite u Postavkama.</string>
+    <string name="hestia_budget_pair_device">Da biste vidjeli dijeljeni proračun, uparite ovaj telefon u Postavkama.</string>
     <string name="hestia_budget_balances">Gdje je novac</string>
     <string name="hestia_budget_current_accounts">Tekući računi</string>
     <string name="hestia_budget_card_debt">Dug na karticama</string>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">Léigh admháil ar an bhfón seo.</string>
+    <string name="scan_on_device">Léitear an téacs ar an bhfón seo. Ní sheoltar ach an téacs chuig do fhreastalaí, agus uimhreacha na gcártaí bainte de. Ní shábháiltear agus ní uaslódáiltear an grianghraf.</string>
     <string name="take_receipt_photo">Glac grianghraf</string>
     <string name="pick_receipt_photo">Roghnaigh grianghraf</string>
     <string name="reading_receipt">An admháil á léamh…</string>

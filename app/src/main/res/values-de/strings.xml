@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">Beleg auf diesem Smartphone einlesen.</string>
+    <string name="scan_on_device">Der Text wird auf diesem Telefon gelesen. Nur der Text wird an deinen Server gesendet, ohne Kartennummern. Das Foto wird weder gespeichert noch hochgeladen.</string>
     <string name="take_receipt_photo">Foto aufnehmen</string>
     <string name="pick_receipt_photo">Foto auswählen</string>
     <string name="reading_receipt">Beleg wird eingelesen…</string>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">Nolasiet čeku šajā tālrunī.</string>
+    <string name="scan_on_device">Teksts tiek nolasīts šajā tālrunī. Uz jūsu serveri tiek nosūtīts tikai teksts, no kura izņemti karšu numuri. Fotoattēls netiek ne saglabāts, ne augšupielādēts.</string>
     <string name="take_receipt_photo">Uzņemiet fotoattēlu</string>
     <string name="pick_receipt_photo">Izvēlieties fotoattēlu</string>
     <string name="reading_receipt">Notiek čeka nolasīšana…</string>

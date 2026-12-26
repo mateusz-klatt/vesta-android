@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">इस फ़ोन पर रसीद पढ़ें।</string>
+    <string name="scan_on_device">टेक्स्ट इसी फ़ोन पर पढ़ा जाता है। आपके सर्वर पर केवल टेक्स्ट भेजा जाता है, कार्ड नंबर हटा दिए जाते हैं। फ़ोटो न तो सहेजी जाती है और न ही अपलोड की जाती है।</string>
     <string name="take_receipt_photo">फ़ोटो लें</string>
     <string name="pick_receipt_photo">एक फ़ोटो चुनें</string>
     <string name="reading_receipt">रसीद पढ़ी जा रही है…</string>

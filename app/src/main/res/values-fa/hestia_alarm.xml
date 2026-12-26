@@ -2,7 +2,7 @@
 <resources>
     <string name="hestia_alarm_section_title">هشدار نبودن در خانه</string>
     <string name="hestia_alarm_report_away">وقتی نیستم گزارش بده</string>
-    <string name="hestia_alarm_report_summary">این تلفن فقط می‌گوید در خانه هستید یا بیرون. مکان خانه روی همین دستگاه می‌ماند.</string>
+    <string name="hestia_alarm_report_summary">این تلفن فقط می‌گوید در خانه هستید یا بیرون. مکان خانه روی همین تلفن می‌ماند.</string>
     <string name="hestia_alarm_set_home">خانه را اینجا تنظیم کن</string>
     <string name="hestia_alarm_home_saved">خانه تنظیم شده است</string>
     <string name="hestia_alarm_fine_rationale">Vesta از مکان شما استفاده می‌کند تا بفهمد کی از خانه می‌روید و کی برمی‌گردید. مختصات روی همین تلفن می‌ماند.</string>

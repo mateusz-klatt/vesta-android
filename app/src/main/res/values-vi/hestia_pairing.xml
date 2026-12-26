@@ -5,7 +5,7 @@
     <string name="hestia_pairing_not_paired">Chưa ghép đôi</string>
     <string name="hestia_pairing_pair_again">Ghép đôi lại</string>
     <string name="hestia_pairing_cancel">Hủy</string>
-    <string name="hestia_pairing_pair_device">Ghép đôi thiết bị</string>
+    <string name="hestia_pairing_pair_device">Ghép đôi điện thoại</string>
     <string name="hestia_pairing_unpair_device">Hủy ghép đôi điện thoại</string>
     <string name="hestia_pairing_unpair_consequence">Điện thoại này sẽ không còn truy cập được vào hóa đơn.</string>
 </resources>

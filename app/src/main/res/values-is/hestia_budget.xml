@@ -29,8 +29,8 @@
     <string name="hestia_budget_forbidden">Ekki heimilað</string>
     <string name="hestia_budget_forbidden_message">Aðeins stjórnandi getur skoðað fjárhagsáætlun heimilisins.</string>
     <string name="hestia_budget_shared_read_only">Þú skoðar sameiginlega fjárhagsáætlun (aðeins lesaðgangur)</string>
-    <string name="hestia_budget_pair_again">Til að sjá sameiginlegu fjárhagsáætlunina skaltu aftengja þetta tæki og para það aftur í Stillingum.</string>
-    <string name="hestia_budget_pair_device">Til að sjá sameiginlegu fjárhagsáætlunina skaltu para þetta tæki í Stillingum.</string>
+    <string name="hestia_budget_pair_again">Til að sjá sameiginlegu fjárhagsáætlunina skaltu aftengja þennan síma og para hann aftur í Stillingum.</string>
+    <string name="hestia_budget_pair_device">Til að sjá sameiginlegu fjárhagsáætlunina skaltu para þennan síma í Stillingum.</string>
     <string name="hestia_budget_balances">Hvar peningarnir eru</string>
     <string name="hestia_budget_current_accounts">Veltureikningar</string>
     <string name="hestia_budget_card_debt">Kortaskuld</string>

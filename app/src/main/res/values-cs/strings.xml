@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">Přečtěte účtenku přímo na tomto telefonu.</string>
+    <string name="scan_on_device">Text se čte přímo v tomto telefonu. Na váš server se odesílá pouze text bez čísel karet. Fotka se neukládá ani nenahrává.</string>
     <string name="take_receipt_photo">Pořiďte fotografii</string>
     <string name="pick_receipt_photo">Vyberte fotografii</string>
     <string name="reading_receipt">Čtení účtenky…</string>

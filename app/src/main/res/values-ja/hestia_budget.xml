@@ -29,8 +29,8 @@
     <string name="hestia_budget_forbidden">許可されていません</string>
     <string name="hestia_budget_forbidden_message">家計予算を表示できるのは管理者のみです。</string>
     <string name="hestia_budget_shared_read_only">共有された予算を表示中（読み取り専用）</string>
-    <string name="hestia_budget_pair_again">共有された予算を見るには、設定でこのデバイスのペアリングを解除してから、もう一度ペアリングしてください。</string>
-    <string name="hestia_budget_pair_device">共有された予算を見るには、設定でこのデバイスをペアリングしてください。</string>
+    <string name="hestia_budget_pair_again">共有された予算を見るには、設定でこのスマートフォンのペアリングを解除してから、もう一度ペアリングしてください。</string>
+    <string name="hestia_budget_pair_device">共有された予算を見るには、設定でこのスマートフォンをペアリングしてください。</string>
     <string name="hestia_budget_balances">お金のある場所</string>
     <string name="hestia_budget_current_accounts">普通預金口座</string>
     <string name="hestia_budget_card_debt">カード残債</string>

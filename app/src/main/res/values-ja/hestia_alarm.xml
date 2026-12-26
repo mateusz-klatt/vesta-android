@@ -2,7 +2,7 @@
 <resources>
     <string name="hestia_alarm_section_title">不在アラーム</string>
     <string name="hestia_alarm_report_away">留守のときに知らせる</string>
-    <string name="hestia_alarm_report_summary">この電話が知らせるのは、在宅か不在かだけです。家の位置はこの端末に残ります。</string>
+    <string name="hestia_alarm_report_summary">この電話が知らせるのは、在宅か不在かだけです。家の位置はこのスマートフォンに残ります。</string>
     <string name="hestia_alarm_set_home">ここを家に設定</string>
     <string name="hestia_alarm_home_saved">自宅は設定済みです</string>
     <string name="hestia_alarm_fine_rationale">Vesta は、家を出たときと戻ったときに気づくため位置情報を使います。座標はこの電話に残ります。</string>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">Διαβάστε μια απόδειξη σε αυτό το τηλέφωνο.</string>
+    <string name="scan_on_device">Το κείμενο διαβάζεται σε αυτό το τηλέφωνο. Στον διακομιστή σας αποστέλλεται μόνο το κείμενο, χωρίς τους αριθμούς καρτών. Η φωτογραφία δεν αποθηκεύεται ούτε μεταφορτώνεται.</string>
     <string name="take_receipt_photo">Λήψη φωτογραφίας</string>
     <string name="pick_receipt_photo">Επιλογή φωτογραφίας</string>
     <string name="reading_receipt">Ανάγνωση της απόδειξης…</string>

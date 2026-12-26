@@ -5,7 +5,7 @@
     <string name="hestia_pairing_not_paired">Ei laiteparia</string>
     <string name="hestia_pairing_pair_again">Muodosta laitepari uudelleen</string>
     <string name="hestia_pairing_cancel">Peruuta</string>
-    <string name="hestia_pairing_pair_device">Muodosta laitepari</string>
+    <string name="hestia_pairing_pair_device">Liitä puhelin laitepariksi</string>
     <string name="hestia_pairing_unpair_device">Poista puhelimen laitepari</string>
     <string name="hestia_pairing_unpair_consequence">Tällä puhelimella ei enää pääse katsomaan kuitteja.</string>
 </resources>

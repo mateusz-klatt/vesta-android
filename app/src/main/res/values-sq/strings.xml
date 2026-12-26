@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_on_device">Lexo një faturë në këtë telefon.</string>
+    <string name="scan_on_device">Teksti lexohet në këtë telefon. Vetëm teksti i dërgohet serverit tënd, me numrat e kartave të hequr. Fotoja nuk ruhet dhe nuk ngarkohet.</string>
     <string name="take_receipt_photo">Bëj një foto</string>
     <string name="pick_receipt_photo">Zgjidh një foto</string>
     <string name="reading_receipt">Po lexohet fatura…</string>
