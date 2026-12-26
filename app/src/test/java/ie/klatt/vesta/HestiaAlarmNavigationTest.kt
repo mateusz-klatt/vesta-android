@@ -607,7 +607,18 @@ class HestiaAlarmNavigationTest {
         deviceExchange = false
         ownBudget = "null"
         permissions = """["presence.report"]"""
-        val presence = presenceCoordinator()
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        val presence = presenceCoordinator(
+            location = {
+                androidx.core.content.ContextCompat.checkSelfPermission(
+                    app, android.Manifest.permission.ACCESS_FINE_LOCATION,
+                ) == android.content.pm.PackageManager.PERMISSION_GRANTED &&
+                    androidx.core.content.ContextCompat.checkSelfPermission(
+                        app, android.Manifest.permission.ACCESS_BACKGROUND_LOCATION,
+                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            },
+            locator = AlarmLocator { AlarmHome.of(10.0, 20.0) },
+        )
         showHome(presence = presence)
         awaitAction("Settings")
         // No receipts, no budget, no scan button, no budget notice, no Pair button before turning reporting on.
@@ -628,14 +639,18 @@ class HestiaAlarmNavigationTest {
         compose.onNodeWithText("Not now").performClick()
         compose.onNodeWithText("Pair phone").assertDoesNotExist()
 
-        // Once fine and background location are granted, turning reporting on reveals pairing under one Away alarm heading.
-        org.robolectric.Shadows.shadowOf(
-            androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>(),
-        ).grantPermissions(
+        // Granting fine and background location and turning reporting on still keeps pairing hidden until home is set.
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(
             android.Manifest.permission.ACCESS_FINE_LOCATION,
             android.Manifest.permission.ACCESS_BACKGROUND_LOCATION,
         )
         compose.onNodeWithText("Report when I’m away").performClick()
+        awaitText("Set home here")
+        compose.onNodeWithText("Pair phone").assertDoesNotExist()
+
+        // Setting home makes the phone ready and automatically reveals pairing under one Away alarm heading.
+        compose.onNodeWithText("Set home here").performClick()
+        awaitText("Home is set")
         awaitText("Pair phone")
         compose.onNodeWithText("Receipts").assertDoesNotExist()
         compose.onNodeWithText("Budget").assertDoesNotExist()
@@ -1342,7 +1357,11 @@ class HestiaAlarmNavigationTest {
         awaitRequest { viewModel.devicePairing?.hasPairedDevice() == true }
     }
 
-    private fun presenceCoordinator(store: AlarmEnrollmentStore = MemoryAlarmEnrollmentStore()) = AlarmPresenceCoordinator(
+    private fun presenceCoordinator(
+        store: AlarmEnrollmentStore = MemoryAlarmEnrollmentStore(),
+        location: () -> Boolean = { true },
+        locator: AlarmLocator = AlarmLocator { null },
+    ) = AlarmPresenceCoordinator(
         store = store,
         geofence = object : AlarmGeofenceMonitor {
             override fun replace(home: AlarmHome, requestId: String, onSettled: (AlarmFenceResult) -> Unit) = true.also { fences++ }
@@ -1355,10 +1374,10 @@ class HestiaAlarmNavigationTest {
             override fun cancel() = Unit
             override fun deliverSoon() = Unit
         },
-        locator = AlarmLocator { null },
+        locator = locator,
         reporter = AlarmPresenceReporter { _, _, _ -> AlarmReportResult.Skipped },
         scope = requestScope,
-        locationGranted = { true },
+        locationGranted = location,
     )
 
     private fun sessionStore(): HestiaInstallationSessionStore {

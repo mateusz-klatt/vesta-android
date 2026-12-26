@@ -376,6 +376,12 @@ internal class AlarmPresenceCoordinator(
     /** A report met `device_token_invalid`, so the pairing controller can retry a saved ended prior once. */
     var onTokenInvalid: (AlarmReporterCredential) -> Unit = {}
 
+    /** Runs whenever [reportingIntent] or [enrollmentReady] changes so pairing UI can re-publish. */
+    var onPresenceReadinessChanged: () -> Unit = {}
+
+    private var lastPublishedIntent: Boolean? = null
+    private var lastPublishedReady: Boolean? = null
+
     /**
      * Drops presence on hestia: rotates a receipts/budget token without `presence_opt_in`, or revokes/clears a
      * presence-only token. @return true once presence withdrawal is settled or durably queued.
@@ -638,6 +644,10 @@ internal class AlarmPresenceCoordinator(
                 updateEnrollment { it.copy(withdrawPending = true) }
             }
             withdraw()
+        } else if (currentEnrollment().withdrawPending && !mayReport() &&
+            this.credential == null && !this.deviceExpired && !credentialUnreadable && credentialMissing
+        ) {
+            updateEnrollment { it.copy(withdrawPending = false) }
         }
         enrollIfReady()
         redeliverOwed()
@@ -738,6 +748,8 @@ internal class AlarmPresenceCoordinator(
             if (mutableUi.value.homeUnwatched) {
                 retryFence = installedHomeId != null
                 reconcile()
+            } else {
+                notifyReadinessIfChanged()
             }
             return
         }
@@ -1725,6 +1737,16 @@ internal class AlarmPresenceCoordinator(
             locationSettings = monitoring(enrollment) &&
                 (fenceFailure == AlarmFenceResult.AccuracyOff || fenceFailure == AlarmFenceResult.LocationOff),
         )
+        notifyReadinessIfChanged()
+    }
+
+    private fun notifyReadinessIfChanged() {
+        val intentNow = reportingIntent
+        val readyNow = enrollmentReady
+        if (intentNow == lastPublishedIntent && readyNow == lastPublishedReady) return
+        lastPublishedIntent = intentNow
+        lastPublishedReady = readyNow
+        onPresenceReadinessChanged()
     }
 
     private companion object {

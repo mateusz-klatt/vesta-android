@@ -63,25 +63,38 @@ internal class HestiaDeviceCredential private constructor(
      * may use it except the next rotation and its own revoke. On disk the rotation journal says so, never the record.
      */
     val unsettled: Boolean = false,
+    /**
+     * The person opted out of presence while this ended token was stored offline. It must never be renewed with
+     * `presence_opt_in`; only an opt-out drop or a fresh pairing may replace it.
+     */
+    val presenceOptedOut: Boolean = false,
 ) {
     /** True for a presence.report-only credential (no receipt or budget permissions). */
     val isPresenceOnly: Boolean
         get() = issuedPermissions == setOf(HestiaPresenceReportPermission)
 
     /** An expired bearer has nothing left to revoke. */
-    fun asExpired(): HestiaDeviceCredential = marked(expired = true, revoking = false)
+    fun asExpired(): HestiaDeviceCredential = marked(expired = true, revoking = false, presenceOptedOut = presenceOptedOut)
 
-    fun asRevoking(): HestiaDeviceCredential = marked(expired && !unsettled, revoking = true)
+    fun asPresenceOptedOut(): HestiaDeviceCredential = marked(expired = true, revoking = false, presenceOptedOut = true)
 
-    fun asUnsettled(): HestiaDeviceCredential = marked(expired = true, revoking = false, unsettled = true)
+    fun asRevoking(): HestiaDeviceCredential = marked(expired && !unsettled, revoking = true, presenceOptedOut = presenceOptedOut)
 
-    private fun marked(expired: Boolean, revoking: Boolean, unsettled: Boolean = false) = HestiaDeviceCredential(
+    fun asUnsettled(): HestiaDeviceCredential = marked(expired = true, revoking = false, unsettled = true, presenceOptedOut = false)
+
+    private fun marked(
+        expired: Boolean,
+        revoking: Boolean,
+        unsettled: Boolean = false,
+        presenceOptedOut: Boolean = false,
+    ) = HestiaDeviceCredential(
         origin, actor, owner, ownerKey, scope, tokenId, expiresAt, issuedPermissions, token, expired, revoking, installGeneration,
-        unsettled,
+        unsettled, presenceOptedOut,
     )
 
     fun installedAs(generation: String) = HestiaDeviceCredential(
         origin, actor, owner, ownerKey, scope, tokenId, expiresAt, issuedPermissions, token, expired, revoking, generation,
+        unsettled, presenceOptedOut,
     )
 
     companion object {
@@ -93,11 +106,13 @@ internal class HestiaDeviceCredential private constructor(
 
         internal fun restore(record: JsonObject): HestiaDeviceCredential? {
             val origin = record["origin"].stringValue()?.let(HestiaOrigin::parse) ?: return null
+            val expired = record["expired"] == JsonPrimitive(true)
             return decode(
                 origin,
                 record,
-                expired = record["expired"] == JsonPrimitive(true),
+                expired = expired,
                 revoking = record["revoking"] == JsonPrimitive(true),
+                presenceOptedOut = expired && record["presence_opted_out"] == JsonPrimitive(true),
             )
         }
 
@@ -106,6 +121,7 @@ internal class HestiaDeviceCredential private constructor(
             body: JsonObject,
             expired: Boolean,
             revoking: Boolean = false,
+            presenceOptedOut: Boolean = false,
         ): HestiaDeviceCredential? {
             val token = body["token"].stringValue()?.takeIf(String::isHestiaBearerValue) ?: return null
             val actor = body["actor"].stringValue()?.takeUnless(String::isBlank) ?: return null
@@ -137,7 +153,10 @@ internal class HestiaDeviceCredential private constructor(
             ) {
                 return null
             }
-            return HestiaDeviceCredential(origin, actor, owner, ownerKey, scope, tokenId, expiresAt, issuedPermissions, token, expired, revoking)
+            return HestiaDeviceCredential(
+                origin, actor, owner, ownerKey, scope, tokenId, expiresAt, issuedPermissions, token,
+                expired, revoking, presenceOptedOut = presenceOptedOut,
+            )
         }
     }
 }
@@ -376,6 +395,18 @@ internal open class HestiaDeviceCredentialStore(
         true
     }
 
+    /** Durably marks an installed ended credential as opted out so it is never renewed with `presence_opt_in`. */
+    suspend fun markPresenceOptedOut(credential: HestiaDeviceCredential): Boolean = storageOperation(false) {
+        val current = checkedInstall()
+        val found = current.credential ?: return@storageOperation current.install.read == HestiaDeviceCredentialRead.Missing
+        if (found.matchesBearer(credential) && found.expired && current.gate == QueueGate.Open &&
+            !found.presenceOptedOut
+        ) {
+            publishInstall(found.asPresenceOptedOut())
+        }
+        true
+    }
+
     /**
      * Keeps the ended token used to obtain [successor] until [successor] is accepted once, so a 401
      * `device_token_invalid` before first use can retry the 0.126.0 renewal with the ended token.
@@ -590,8 +621,8 @@ internal open class HestiaDeviceCredentialStore(
         val read = storageOperation(HestiaDeviceCredentialRead.Unavailable) {
             val current = checkedInstall()
             val found = current.credential
-            if (found != null && found.expired && !found.revoking && current.gate == QueueGate.Open &&
-                found.origin == origin && found.token == token
+            if (found != null && found.expired && !found.revoking && !found.presenceOptedOut &&
+                current.gate == QueueGate.Open && found.origin == origin && found.token == token
             ) {
                 val snapshot = coordinator.admission.get()
                 if (!snapshot.unreadable && (expectedRevision == null || snapshot.revision == expectedRevision)) {
@@ -1534,6 +1565,7 @@ private fun HestiaDeviceCredential.encodeRecord(): JsonObject = buildJsonObject 
     put("issued_permissions", JsonArray(issuedPermissions.sorted().map(::JsonPrimitive)))
     put("token", token)
     if (expired && !unsettled) put("expired", true)
+    if (expired && !unsettled && presenceOptedOut) put("presence_opted_out", true)
     if (revoking) put("revoking", true)
 }
 

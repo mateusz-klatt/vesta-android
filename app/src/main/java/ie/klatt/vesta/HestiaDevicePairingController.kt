@@ -315,7 +315,8 @@ internal class HestiaDevicePairingController(
             val prior = store.readRenewalPrior(credential)
             val authorization = current.authorization
             if (binding !== current || current.ownedCredential?.token != credential.token) return@launch
-            if (prior != null && !credential.unsettled && authorization != null && authorization.canPairDevice &&
+            if (prior != null && !prior.presenceOptedOut && !credential.unsettled &&
+                authorization != null && authorization.canPairDevice &&
                 authorization.exchangeContract != null &&
                 !current.needsSignIn && !current.grantsStale &&
                 current.attempt == HestiaPairingAttemptRead.Missing &&
@@ -344,14 +345,17 @@ internal class HestiaDevicePairingController(
         }
         current.autoRenewalAttemptedTokens.clear()
         current.invalidRetryAttemptedTokens.clear()
+        current.optedOutDropAttemptedTokens.clear()
         val credential = current.ownedCredential
         if (credential == null && current.authorization == null) {
             foregroundRenewalOwed = true
             return
         }
         foregroundRenewalOwed = false
+        val needsProbe = current.authorization == null ||
+            current.authorization?.let { it.isPresenceOnlyCandidate && !it.isPresenceOnly && !it.presenceUnsupported } == true
         if (credential?.let { it.expired && !it.unsettled } == true) {
-            if (current.authorization != null) {
+            if (!needsProbe) {
                 maybeAutoRenew(checkPresenceFirst = false)
             } else if (probe?.isActive != true) {
                 refresh(onVerified = { maybeAutoRenew(checkPresenceFirst = false) })
@@ -368,11 +372,17 @@ internal class HestiaDevicePairingController(
         if (!isInForeground()) return
         val prior = current.ownedCredential?.takeIf { it.expired && !it.unsettled } ?: return
         val presenceOnly = prior.isPresenceOnly || current.authorization?.isPresenceOnly == true
-        if (presenceOnly && !presenceIntent()) {
-            if (current.key !in mutations) {
+        if (prior.presenceOptedOut || (presenceOnly && !presenceIntent())) {
+            val authorization = current.authorization ?: return
+            val probeFailed = authorization.isPresenceOnlyCandidate &&
+                !authorization.isPresenceOnly && !authorization.presenceUnsupported
+            if (probeFailed) return
+            if (current.key !in mutations && prior.token !in current.optedOutDropAttemptedTokens) {
                 val expectedGeneration = current.generation
                 scope.launch {
-                    if (binding !== current || current.generation != expectedGeneration || !beginMutation(current.key)) {
+                    if (binding !== current || current.generation != expectedGeneration ||
+                        prior.token in current.optedOutDropAttemptedTokens || !beginMutation(current.key)
+                    ) {
                         return@launch
                     }
                     publish(current)
@@ -408,9 +418,11 @@ internal class HestiaDevicePairingController(
         publish(current)
         try {
             val presenceOnly = prior.isPresenceOnly || replaceTarget.isPresenceOnly || authorization.isPresenceOnly
-            if (presenceOnly && !presenceIntent()) {
+            if (prior.presenceOptedOut || replaceTarget.presenceOptedOut || (presenceOnly && !presenceIntent())) {
                 if (replaceTarget.expired) {
-                    clearEndedPresenceOnly(current, authorization, replaceTarget)
+                    if (replaceTarget.token !in current.optedOutDropAttemptedTokens) {
+                        clearEndedPresenceOnly(current, authorization, replaceTarget)
+                    }
                 } else {
                     revokePresenceOnly(current, replaceTarget)
                     store.clearRenewalPrior(prior)
@@ -729,8 +741,9 @@ internal class HestiaDevicePairingController(
         val authorization = current.authorization
         val presenceOnly = credential.isPresenceOnly || authorization?.isPresenceOnly == true
         if (credential.expired) {
-            if (!presenceOnly) return !credential.unsettled && !presenceIntent()
-            if (presenceIntent()) return false
+            if (!presenceOnly && !credential.presenceOptedOut) return !credential.unsettled && !presenceIntent()
+            if (!credential.presenceOptedOut && presenceIntent()) return false
+            if (!credential.unsettled && credential.token in current.optedOutDropAttemptedTokens) return false
             if (mutableState.value.isChecking || !beginMutation(current.key)) return false
             publish(current)
             return try {
@@ -792,16 +805,28 @@ internal class HestiaDevicePairingController(
     }
 
     /**
-     * Opt-out with an ended presence-only token: asks hestia to drop any unused renewal successor (swallowing the
-     * expected 403 `budget_forbidden` or offline failure without retrying), then clears the stored ended token.
+     * Opt-out with an ended presence-only token: durably marks the ended token as opted out so it is never renewed
+     * with `presence_opt_in`, asks hestia once per foreground to drop any unused renewal successor, clears on
+     * `403 budget_forbidden`, `409 device_token_prior_invalid`, or when the probe confirmed unsupported / no renewal
+     * retry, and keeps the marked token on disk across restarts if the request failed on the network or probe.
      */
     private suspend fun clearEndedPresenceOnly(
         current: Binding,
         authorization: HestiaDeviceAuthorization?,
         credential: HestiaDeviceCredential,
     ): Boolean = withContext(NonCancellable) {
-        if (authorization != null && authorization.isPresenceOnly && authorization.supportsPresenceOnlyRenewalRetry) {
-            try {
+        val marked = store.markPresenceOptedOut(credential)
+        if (marked && binding === current && current.ownedCredential?.token == credential.token) {
+            current.ownedCredential = current.ownedCredential?.asPresenceOptedOut()
+        }
+        val probeFailed = authorization == null ||
+            (authorization.isPresenceOnlyCandidate && !authorization.isPresenceOnly && !authorization.presenceUnsupported)
+        if (probeFailed) return@withContext false
+        val canDropOnServer = authorization.isPresenceOnly && authorization.supportsPresenceOnlyRenewalRetry
+        if (canDropOnServer) {
+            if (binding !== current) return@withContext false
+            current.optedOutDropAttemptedTokens += credential.token
+            val settled = try {
                 when (
                     val result = api.exchange(
                         authorization, deviceName, credential, presenceOptIn = false,
@@ -811,11 +836,14 @@ internal class HestiaDevicePairingController(
                     is HestiaDeviceExchangeResult.Superseded -> revokeStranded(result.credential)
                     is HestiaDeviceExchangeResult.RejectedIssuance -> revokeStranded(result.credential)
                 }
-            } catch (_: HestiaDeviceRequestFailure) {
-                // 403 budget_forbidden is hestia's expected answer after dropping an unused renewal successor.
+                true
+            } catch (failure: HestiaDeviceRequestFailure) {
+                (failure.status == 403 && failure.code == HestiaDeviceExchangeApi.BudgetForbidden) ||
+                    (failure.status == 409 && failure.code == HestiaDeviceExchangeApi.PriorTokenInvalid)
             } catch (_: HestiaFailure) {
-                // Best-effort while offline; clearing the ended token ensures no later renewal enrolls it.
+                false
             }
+            if (!settled) return@withContext false
         }
         val removal = store.clearIfCurrent(credential)
         if (removal == HestiaDeviceCredentialRemoval.Unavailable) return@withContext false
@@ -1062,7 +1090,9 @@ internal class HestiaDevicePairingController(
             if (binding === current && currentCoroutineContext().isActive) {
                 if (onVerified != null) {
                     onVerified()
-                } else if (renewAfterForeground) {
+                } else if (renewAfterForeground ||
+                    current.ownedCredential?.let { it.expired && !it.unsettled && it.presenceOptedOut } == true
+                ) {
                     maybeAutoRenew(checkPresenceFirst = false)
                 }
             }
@@ -1161,12 +1191,10 @@ internal class HestiaDevicePairingController(
             current.problem = readiness.problem()
             clearAttempt(lease)
         } else {
-            // Only an opted-in person's device joins the quorum: a silent enrolled device makes its person
-            // unknown and blocks auto-arm. The intent survives unpair, so this pair includes it.
-            // A presence-only account requires presence_opt_in: true and can only pair once reporting is on.
+            // Only a ready device (opted in, home saved, location granted) joins the quorum: a silent enrolled
+            // device makes its person unknown and blocks auto-arm. A presence-only account needs presence_opt_in.
             val keepRemoved = (renews || current.keepRemovedOnFreshPair) && presenceRemoved()
-            val optIn = (presenceReady() || (authorization.isPresenceOnly && presenceIntent())) &&
-                authorization.canReportPresence && !keepRemoved
+            val optIn = presenceReady() && authorization.canReportPresence && !keepRemoved
             if (authorization.isPresenceOnly && !optIn) {
                 clearAttempt(lease)
                 return
@@ -1627,8 +1655,12 @@ internal class HestiaDevicePairingController(
         val alarm = current.alarmAuthorization ?: authorization
         // An expired token no longer holds a usable slot: the user pairs again, which replaces it.
         val paired = current.ownedCredential?.expired == false
-        val allowsPresencePair = !authorization.isPresenceOnly || presenceIntent()
-        val offersPairing = authorization.canPairDevice && allowsPresencePair
+        val unsettledPresenceToken = current.ownedCredential?.let {
+            it.unsettled && HestiaPresenceReportPermission in it.issuedPermissions
+        } == true
+        val allowsPresenceFreshPair = !authorization.isPresenceOnly || presenceReady()
+        val offersPairing = authorization.canPairDevice &&
+            (allowsPresenceFreshPair || (unsettledPresenceToken && presenceIntent()))
         if (!paired && !offersPairing) {
             // Nothing to pair, but the alarm uses the session, and Settings shows the presence toggle by its grant.
             mutableState.value = HestiaDevicePairingState(
@@ -1674,8 +1706,10 @@ internal class HestiaDevicePairingController(
         // add budget.view, receipts, or presence.report to a bound slot that lacks them. Without a contract it
         // would even take them away.
         val canRotate = authorization.exchangeContract != null
+        val allowsPresenceRotation = !authorization.isPresenceOnly ||
+            (presenceIntent() && admittedCredential?.let { HestiaPresenceReportPermission in it.issuedPermissions } == true)
         val canPairAgain = paired && admittedCredential != null && authorization.canPairDevice &&
-            allowsPresencePair && !current.needsSignIn && problem == null && !current.grantsStale &&
+            allowsPresenceRotation && !current.needsSignIn && problem == null && !current.grantsStale &&
             !tokenNeedsBudget && !lacksPresence && canRotate && !presenceNeedsUnpair()
         val presenceOnlyUi = !authorization.canAddReceipt && !authorization.canReadBudget &&
             (authorization.isPresenceOnly || current.ownedCredential?.isPresenceOnly == true)
@@ -1767,6 +1801,7 @@ internal class HestiaDevicePairingController(
         var presenceInstalledPending = false
         val autoRenewalAttemptedTokens = mutableSetOf<String>()
         val invalidRetryAttemptedTokens = mutableSetOf<String>()
+        val optedOutDropAttemptedTokens = mutableSetOf<String>()
         var keepRemovedOnFreshPair = false
         var pairAttemptEnded = 0L
         var pairSucceeded = 0L

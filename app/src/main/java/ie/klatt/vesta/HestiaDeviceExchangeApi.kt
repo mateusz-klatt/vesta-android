@@ -154,9 +154,7 @@ internal class HestiaDeviceAuthorization private constructor(
                 credential.owner == session.user
         }
         val issued = credential.issuedPermissions.intersect(DevicePermissionNames)
-        if (issued.isEmpty()) return false
-        if (HestiaPresenceReportPermission in credential.issuedPermissions && !canReportPresence) return false
-        return liveDeviceGrants(credential).containsAll(issued)
+        return issued.isNotEmpty() && liveDeviceGrants(credential).containsAll(issued)
     }
 
     private fun matches(credential: HestiaDeviceCredential): Boolean =
@@ -171,12 +169,7 @@ internal class HestiaDeviceAuthorization private constructor(
             credential.owner != session.user && delegateCanReadBudget -> setOf(BudgetView)
             else -> emptySet()
         }
-        val presence = if (canReportPresence && (credential.owner == session.user || !isPresenceOnly)) {
-            setOf(HestiaPresenceReportPermission)
-        } else {
-            emptySet()
-        }
-        return receiptGrantsFor(credential) + budget + presence
+        return receiptGrantsFor(credential) + budget
     }
 
     companion object {
@@ -240,12 +233,6 @@ internal class HestiaDeviceAuthorization private constructor(
             val delegatedBudgetView = delegatedBudget?.requireBoolean("can_view") == true &&
                 BudgetView in delegatedBudgetPermissions
             val effectiveBudgetRead = offersBudgetExchange && budgetReadAdvertised
-            val ownerCanReadBudget = effectiveBudgetRead && ownBudgetView && !delegatedBudgetView
-            val delegateCanReadBudget = effectiveBudgetRead && budgetDelegatedRead &&
-                !ownBudgetPresent && delegatedBudgetView
-            val canPairBudgetOrReceipts = ReceiptAdd in effectiveOwnReceiptGrants ||
-                ReceiptAdd in effectiveDelegatedReceiptGrants ||
-                ownerCanReadBudget || delegateCanReadBudget
             val hasReceiptOrBudget = offersBudgetExchange && (
                 effectiveOwnReceiptGrants.isNotEmpty() || effectiveDelegatedReceiptGrants.isNotEmpty() ||
                     ownBudgetView || delegatedBudgetView
@@ -257,15 +244,13 @@ internal class HestiaDeviceAuthorization private constructor(
             val isPresenceOnly = isPresenceOnlyCandidate &&
                 presenceOnlySupport == HestiaPresenceOnlySupport.Supported
             val effectiveOffersExchange = offersBudgetExchange || isPresenceOnly
-            // Presence reporting requires a server that can issue a token for this account.
-            val canReportPresence = hasPresenceGrant && (canPairBudgetOrReceipts || isPresenceOnly)
-            val presenceResolved = when {
-                // Hestia explicitly listed installation permissions without presence.report.
-                installationPermissions != null && !hasPresenceGrant -> true
-                // Absent on an older server, which has no presence; present but malformed says nothing either way.
-                installationField == null -> effectiveOffersExchange
-                installationPermissions == null -> false
-                else -> canReportPresence
+            // Presence-only candidates require 0.133.0 support; all other accounts keep master's behaviour.
+            val canReportPresence = if (isPresenceOnlyCandidate) isPresenceOnly else offersBudgetExchange && hasPresenceGrant
+            val presenceResolved = if (isPresenceOnlyCandidate) {
+                isPresenceOnly
+            } else {
+                (offersBudgetExchange && (installationField == null || installationPermissions != null)) ||
+                    (installationPermissions != null && !hasPresenceGrant)
             }
             val presenceUnsupported = isPresenceOnlyCandidate &&
                 presenceOnlySupport == HestiaPresenceOnlySupport.Unsupported
@@ -707,6 +692,7 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
 
     companion object {
         private const val MaxResponseBytes = 32 * 1024
+        internal const val BudgetForbidden = "budget_forbidden"
         internal const val DeviceLimitReached = "device_token_limit_reached"
         internal const val PriorTokenInvalid = "device_token_prior_invalid"
         private const val CapabilitiesFeature = "capabilities"

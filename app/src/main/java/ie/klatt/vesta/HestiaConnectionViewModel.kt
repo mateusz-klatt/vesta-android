@@ -271,6 +271,7 @@ internal class HestiaConnectionViewModel(
             presence.onCredentialExpired = { pairing.onCredentialExpired() }
             presence.onTokenAccepted = { bearer -> pairing.confirmTokenAccepted(bearer.origin, bearer.token) }
             presence.onTokenInvalid = { bearer -> pairing.onTokenInvalid(bearer) }
+            presence.onPresenceReadinessChanged = { pairing.onPresenceStateChanged() }
             pairing.isInForeground = { inForeground }
             pairing.onPresenceTokenInstalled = {
                 presence.follow(pairing, pairing.state.value)
