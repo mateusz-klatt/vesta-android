@@ -361,13 +361,7 @@ internal fun HestiaConnectionScreen(
                     }
 
                     is HestiaConnectionPage.Home -> {
-                        (page.identity as? HestiaIdentity.User)?.let { user ->
-                            Text(
-                                stringResource(R.string.hestia_signed_in_as, user.name),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
+                        val signedInUser = (page.identity as? HestiaIdentity.User)?.name
                         if (pairing?.budgetNeedsPairing == true) {
                             Text(
                                 stringResource(
@@ -380,6 +374,13 @@ internal fun HestiaConnectionScreen(
                         }
                         val summary = page.summary
                         if (summary == null) {
+                            signedInUser?.let { name ->
+                                Text(
+                                    stringResource(R.string.hestia_signed_in_as, name),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
                             Text(
                                 stringResource(R.string.hestia_no_room_access),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -392,7 +393,7 @@ internal fun HestiaConnectionScreen(
                                 !state.switchControlDenied && !state.isBusy
                             key(page.origin) {
                                 summary.climate?.let { HestiaClimateHeader(it, temperatureScale) }
-                                HomeOverviewCard(summary) {
+                                HomeOverviewCard(summary, signedInUser) {
                                     HomeRefreshButton(enabled = !state.isBusy, onClick = viewModel::refreshHome)
                                 }
                                 summary.airConditioning?.let { airConditioning ->
@@ -512,13 +513,20 @@ private fun QrLoginConfirmation(origin: HestiaOrigin, onConfirm: () -> Unit, onC
 
 /** Discovery counters, Hestia's mode and Refresh, as the Home overview card on iOS. */
 @Composable
-private fun HomeOverviewCard(summary: HestiaHomeSummary, refresh: @Composable () -> Unit) {
+private fun HomeOverviewCard(summary: HestiaHomeSummary, signedInUser: String?, refresh: @Composable () -> Unit) {
     HestiaCard {
         Text(
             stringResource(R.string.hestia_summary),
             modifier = Modifier.semantics { heading() },
             style = MaterialTheme.typography.titleMedium,
         )
+        signedInUser?.let { name ->
+            Text(
+                stringResource(R.string.hestia_signed_in_as, name),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
         Text(stringResource(R.string.hestia_device_total, summary.total))
         Text(stringResource(R.string.hestia_confirmed, summary.confirmed))
         Text(stringResource(R.string.hestia_unknown, summary.unknown))

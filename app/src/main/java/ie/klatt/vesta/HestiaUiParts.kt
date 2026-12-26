@@ -253,7 +253,15 @@ internal fun <T> HestiaChoice(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(selected = option == selected, onClick = null, enabled = enabled)
-                        Text(labels[index], Modifier.weight(1f))
+                        Text(
+                            labels[index],
+                            Modifier.weight(1f),
+                            color = if (enabled) {
+                                Color.Unspecified
+                            } else {
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                            },
+                        )
                     }
                 }
             }

@@ -87,6 +87,12 @@ internal fun HestiaAwayAlarmSection(
             onValueChange = { enabled -> alarm.onToggle(enabled, fine(), background()) },
         ),
     ) { Text(stringResource(R.string.hestia_alarm_report_away)) }
+    if (ui.homeSaved) {
+        Text(
+            text = stringResource(R.string.hestia_alarm_home_saved),
+            modifier = Modifier.padding(horizontal = 24.dp),
+        )
+    }
     // A phone that a manager removed too: setting home is one way to report again.
     if (ui.optedIn && fine() && background()) {
         HestiaTextButton(
@@ -94,12 +100,6 @@ internal fun HestiaAwayAlarmSection(
             enabled = !ui.savingHome,
             modifier = Modifier.padding(horizontal = 16.dp),
         ) { Text(stringResource(R.string.hestia_alarm_set_home)) }
-    }
-    if (ui.homeSaved) {
-        Text(
-            text = stringResource(R.string.hestia_alarm_home_saved),
-            modifier = Modifier.padding(horizontal = 24.dp),
-        )
     }
     if (ui.homeFailed) {
         Text(

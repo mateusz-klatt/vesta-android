@@ -538,7 +538,7 @@ class HestiaReceiptSubmissionStoreTest {
         assertEquals(LocalDate.of(2026, 12, 3), reviewed.fields.date)
         assertEquals(HestiaReceiptKind.Purchase, reviewed.fields.kind)
         assertEquals(HestiaReceiptPayment.Cash, reviewed.fields.payment)
-        assertEquals(listOf(HestiaReceiptReviewLine("Fixture item", "4.50")), reviewed.lines)
+        assertEquals(listOf(HestiaReceiptReviewLine("Fixture item", "4.50", "1", null)), reviewed.lines)
         store.editFields { copy(shop = "Reviewed fixture shop", total = "4,50", currency = "pln") }
         val firstSave = store.save()
         started.await()

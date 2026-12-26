@@ -73,7 +73,12 @@ internal data class HestiaReceiptReviewFields(
     }
 }
 
-internal data class HestiaReceiptReviewLine(val name: String, val net: String)
+internal data class HestiaReceiptReviewLine(
+    val name: String,
+    val net: String,
+    val quantity: String? = null,
+    val unitPrice: String? = null,
+)
 
 internal sealed interface HestiaReceiptSubmissionPage {
     data class Text(val text: String) : HestiaReceiptSubmissionPage
@@ -189,7 +194,7 @@ internal class HestiaReceiptSubmissionStore(
                 val name = line.text("raw_name") ?: throw HestiaFailure(HestiaFailureKind.InvalidResponse)
                 val net = line.text("net_line_total")?.takeIf(String::isReceiptDecimal)
                     ?: throw HestiaFailure(HestiaFailureKind.InvalidResponse)
-                HestiaReceiptReviewLine(name, net)
+                HestiaReceiptReviewLine(name, net, line.text("quantity"), line.text("unit_price_raw"))
             }
             val fields = HestiaReceiptReviewFields.fromDraft(draft)
             show(HestiaReceiptSubmissionPage.Review(draft, fields, lines, draft.candidates, preselected(draft, fields)))

@@ -181,7 +181,7 @@ internal fun HestiaAlarmScreen(
         val armed = mode == AlarmMode.Armed
         AlertDialog(
             onDismissRequest = actions.onCancelMode,
-            text = {
+            title = {
                 Text(stringResource(if (armed) R.string.hestia_alarm_confirm_arm else R.string.hestia_alarm_confirm_disarm))
             },
             confirmButton = {
@@ -217,6 +217,7 @@ internal fun HestiaAlarmScreen(
     if (state.pendingAckAll != null) {
         AlertDialog(
             onDismissRequest = actions.onCancelAcknowledgeAll,
+            title = { Text(stringResource(R.string.hestia_alarm_ack_all)) },
             text = { Text(stringResource(R.string.hestia_alarm_confirm_ack_all)) },
             confirmButton = {
                 HestiaTextButton(onClick = actions.onConfirmAcknowledgeAll) {

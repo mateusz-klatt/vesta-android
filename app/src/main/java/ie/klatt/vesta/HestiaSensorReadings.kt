@@ -134,6 +134,6 @@ internal fun HestiaSensorRow(label: String, sensor: HestiaSensor, scale: Tempera
             Text(label)
             Text(stringResource(type), style = MaterialTheme.typography.bodySmall)
         }
-        state?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        Text(state ?: "—", style = MaterialTheme.typography.bodySmall)
     }
 }
