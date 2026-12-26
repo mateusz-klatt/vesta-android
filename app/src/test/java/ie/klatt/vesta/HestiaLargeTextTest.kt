@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -70,11 +71,17 @@ class HestiaLargeTextTest {
     @Test
     fun aChoiceBecomesAListWhenALabelDoesNotFitItsSegment() {
         val scale = mutableFloatStateOf(1f)
+        val enabled = mutableStateOf(true)
         val picked = mutableListOf<String>()
+        var disabledTextColor = androidx.compose.ui.graphics.Color.Unspecified
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(1f, scale.floatValue)) {
                 MaterialTheme {
-                    HestiaChoice(listOf("Automatic", "Armed", "Disarmed"), "Armed", enabled = true, onSelect = { picked += it }) { it }
+                    disabledTextColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                    HestiaChoice(
+                        listOf("Automatic", "Armed", "Disarmed"), "Armed", enabled = enabled.value,
+                        onSelect = { picked += it },
+                    ) { it }
                 }
             }
         }
@@ -86,6 +93,11 @@ class HestiaLargeTextTest {
         option("Armed").assertIsSelected()
         option("Disarmed").assertIsNotSelected().performClick()
         assertEquals(listOf("Disarmed"), picked)
+
+        enabled.value = false
+        val layout = mutableListOf<TextLayoutResult>()
+        option("Disarmed").assertIsNotEnabled().performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layout) }
+        assertEquals(disabledTextColor, layout.single().layoutInput.style.color)
     }
 
     @Test

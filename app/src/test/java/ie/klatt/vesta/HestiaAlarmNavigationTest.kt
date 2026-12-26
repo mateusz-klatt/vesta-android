@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -136,7 +137,7 @@ class HestiaAlarmNavigationTest {
         }
         compose.onNodeWithText("Acknowledge all").performClick()
         awaitText("Acknowledge all fired events up to now, including older events that aren’t shown?")
-        compose.onNode(hasText("Acknowledge all") and hasAnyAncestor(isDialog())).performClick()
+        compose.onNode(hasText("Acknowledge all") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
         awaitText("Acknowledged", substring = true)
         compose.onNodeWithText("Acknowledge all").assertDoesNotExist()
         compose.runOnIdle {
