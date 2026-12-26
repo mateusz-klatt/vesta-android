@@ -50,6 +50,8 @@ internal data class HestiaDevicePairingState(
     val canReportPresence: Boolean = false,
     /** [canReportPresence] comes from a resolved capability check rather than the empty default. */
     val presenceKnown: Boolean = false,
+    /** Server cleanly reported that presence-only pairing is unsupported (not a temporary probe failure). */
+    val presenceUnsupported: Boolean = false,
     /** The alarm screen and alarm notifications, with the session bearer: `alarm.view` (plus `system.manage_users` below 0.103.0). */
     val canViewAlarm: Boolean = false,
     /** Mode changes and acknowledgements: `alarm.control` on top of [canViewAlarm]. */
@@ -156,10 +158,22 @@ internal class HestiaDevicePairingController(
     /** Device token that was issued with presence.report, if one is installed for this session. */
     fun presenceCredential(admission: HestiaDeviceRevocationCoordinator.Admission = admission()): AlarmReporterCredential? {
         val credential = binding?.ownedCredential ?: return null
-        if (credential.expired || !store.cachedAdmission(credential, admission) ||
+        if (credential.expired || credential.scope == HestiaDeviceScope.Unknown ||
+            !store.cachedAdmission(credential, admission) ||
             HestiaPresenceReportPermission !in credential.issuedPermissions
         ) return null
+        if (credential.isPresenceOnly &&
+            (credential.scope != HestiaDeviceScope.Receipts || credential.owner != credential.actor)
+        ) return null
         return credential.asReporter()
+    }
+
+    /** Re-evaluates published pairing UI when away-alarm opt-in or readiness changes. */
+    fun onPresenceStateChanged() {
+        val current = binding ?: return
+        if (current.authorization != null && !mutableState.value.isChecking) {
+            publish(current)
+        }
     }
 
     /**
@@ -350,8 +364,23 @@ internal class HestiaDevicePairingController(
     private fun maybeAutoRenew(checkPresenceFirst: Boolean) {
         val current = binding ?: return
         if (!isInForeground()) return
-        val authorization = current.authorization?.takeIf { it.canPairDevice && it.exchangeContract != null } ?: return
         val prior = current.ownedCredential?.takeIf { it.expired && !it.unsettled } ?: return
+        val presenceOnly = prior.isPresenceOnly || current.authorization?.isPresenceOnly == true
+        if (presenceOnly && !presenceIntent()) {
+            if (current.key !in mutations) {
+                scope.launch {
+                    if (binding !== current || !beginMutation(current.key)) return@launch
+                    publish(current)
+                    try {
+                        clearEndedPresenceOnly(current, current.authorization, prior)
+                    } finally {
+                        finishMutation(current)
+                    }
+                }
+            }
+            return
+        }
+        val authorization = current.authorization?.takeIf { it.canPairDevice && it.exchangeContract != null } ?: return
         if (current.key in mutations || current.needsSignIn || current.grantsStale ||
             current.attempt != HestiaPairingAttemptRead.Missing ||
             prior.token in current.autoRenewalAttemptedTokens
@@ -370,15 +399,28 @@ internal class HestiaDevicePairingController(
         checkPresenceFirst: Boolean,
     ) {
         if (binding !== current || !isInForeground() || authorization.exchangeContract == null || !beginMutation(current.key)) return
+        val renewalGeneration = current.generation
         publish(current)
         try {
-            if (!api.supportsDeviceTokenRenewalRetry(current.session) { binding === current }) return
+            val presenceOnly = prior.isPresenceOnly || replaceTarget.isPresenceOnly || authorization.isPresenceOnly
+            if (presenceOnly && !presenceIntent()) {
+                if (replaceTarget.expired) {
+                    clearEndedPresenceOnly(current, authorization, replaceTarget)
+                } else {
+                    revokePresenceOnly(current, replaceTarget)
+                    store.clearRenewalPrior(prior)
+                }
+                return
+            }
+            if (authorization.isPresenceOnly && presenceRemoved()) return
+            if (!api.supportsDeviceTokenRenewalRetry(authorization) { binding === current }) return
+            if (binding !== current || current.generation != renewalGeneration) return
             var removed = presenceRemoved()
             var optIn = !removed && presenceIntent() && HestiaPresenceReportPermission in prior.issuedPermissions
             if (checkPresenceFirst && optIn) {
                 val probeRevision = admission().revision
                 val probeOutcome = probeExpiredPresence(prior.asReporter(), probeRevision) { binding === current }
-                if (binding !== current) return
+                if (binding !== current || current.generation != renewalGeneration) return
                 when (probeOutcome) {
                     AlarmReportResult.Refused, AlarmReportResult.Replaced -> {
                         if (!onPresenceRemoved(prior.asReporter())) return
@@ -389,14 +431,21 @@ internal class HestiaDevicePairingController(
                     else -> return
                 }
             }
-            if (binding !== current || !isInForeground()) return
+            if (authorization.isPresenceOnly && !optIn) return
+            if (binding !== current || current.generation != renewalGeneration || !isInForeground()) return
             withContext(NonCancellable) {
                 val result = try {
                     api.exchange(authorization, deviceName, prior, presenceOptIn = optIn) { binding === current }
                 } catch (failure: HestiaDeviceRequestFailure) {
                     if (failure.status == 409 && failure.code == HestiaDeviceExchangeApi.PriorTokenInvalid) {
-                        if (binding !== current || !isInForeground()) return@withContext
-                        renewFreshWithoutPrior(current, authorization, prior, replaceTarget, removed)
+                        if (binding !== current || current.generation != renewalGeneration || !isInForeground()) {
+                            return@withContext
+                        }
+                        if (authorization.isPresenceOnly) {
+                            onPresenceRemoved(replaceTarget.asReporter())
+                        } else {
+                            renewFreshWithoutPrior(current, authorization, prior, replaceTarget, removed)
+                        }
                     } else {
                         recordExchangeFailure(current, failure)
                     }
@@ -405,7 +454,7 @@ internal class HestiaDevicePairingController(
                     current.message = failure.messageResource()
                     return@withContext
                 }
-                installAutoRenewed(current, authorization, prior, replaceTarget, result, optIn, removed)
+                installAutoRenewed(current, authorization, prior, replaceTarget, result, optIn, removed, renewalGeneration)
             }
         } finally {
             finishMutation(current)
@@ -420,13 +469,16 @@ internal class HestiaDevicePairingController(
         result: HestiaDeviceExchangeResult,
         requestedPresence: Boolean,
         wasRemoved: Boolean,
+        renewalGeneration: Long,
     ) {
         val fresh = when (result) {
             is HestiaDeviceExchangeResult.Issued -> result.credential
             is HestiaDeviceExchangeResult.Superseded -> result.credential
             is HestiaDeviceExchangeResult.RejectedIssuance -> result.credential
         }
-        if (result !is HestiaDeviceExchangeResult.Issued || binding !== current || !current.permits(fresh)) {
+        if (result !is HestiaDeviceExchangeResult.Issued || binding !== current ||
+            current.generation != renewalGeneration || !current.permits(fresh)
+        ) {
             revokeStranded(fresh)
             return
         }
@@ -434,7 +486,7 @@ internal class HestiaDevicePairingController(
             revokeStranded(fresh)
             return
         }
-        if (binding !== current) {
+        if (binding !== current || current.generation != renewalGeneration) {
             store.clearRenewalPrior(fresh)
             revokeStranded(fresh)
             return
@@ -455,8 +507,8 @@ internal class HestiaDevicePairingController(
             return
         }
         if (replaceTarget.token != fresh.token) store.clearRenewalPrior(replaceTarget)
-        if (binding !== current) return
-        if (!mustStayRemoved && hasPresence) {
+        if (binding !== current || current.generation != renewalGeneration) return
+        if (!mustStayRemoved && hasPresence && presenceIntent()) {
             current.presenceInstalledPending = true
         }
         val installed = installedCredential(current, fresh)
@@ -466,7 +518,7 @@ internal class HestiaDevicePairingController(
         current.keepRemovedOnFreshPair = false
         current.pairSucceeded++
         if (!presenceIntent() && hasPresence) {
-            rotate(current, authorization, installed, keep = false)
+            withdrawPresenceToken(current, authorization, installed)
         }
     }
 
@@ -662,22 +714,116 @@ internal class HestiaDevicePairingController(
     fun accountKey(): String? = binding?.session?.let { alarmAccountKey(it.origin, it.user) }
 
     /**
-     * Rotates the bound token with `prior_token`. Rotation keeps presence.report only while the intent
-     * is on and the token already carries it; otherwise hestia drops it and unenrolls this device.
-     * @return true once a rotated token without it is installed.
+     * Drops presence on hestia: rotates a receipts/budget token without `presence_opt_in`, or revokes/clears a
+     * presence-only token (which cannot rotate without `presence_opt_in` without answering 403 `budget_forbidden`).
+     * @return true once presence has been withdrawn or durably queued for revocation.
      */
     suspend fun rotatePresence(): Boolean {
         val current = binding ?: return false
-        val credential = current.ownedCredential?.takeUnless { it.expired } ?: return false
-        val authorization = current.authorization ?: return false
+        val credential = current.ownedCredential ?: return false
+        val authorization = current.authorization
+        val presenceOnly = credential.isPresenceOnly || authorization?.isPresenceOnly == true
+        if (credential.expired) {
+            if (!presenceOnly) return !credential.unsettled && !presenceIntent()
+            if (presenceIntent()) return false
+            if (mutableState.value.isChecking || !beginMutation(current.key)) return false
+            publish(current)
+            return try {
+                if (credential.unsettled) {
+                    revokePresenceOnly(current, credential)
+                } else {
+                    clearEndedPresenceOnly(current, authorization, credential)
+                }
+            } finally {
+                finishMutation(current)
+            }
+        }
+        if (!presenceOnly && authorization == null) return false
         if (mutableState.value.isChecking || !beginMutation(current.key)) return false
         publish(current)
         try {
             val keep = presenceIntent() && HestiaPresenceReportPermission in credential.issuedPermissions
-            return rotate(current, authorization, credential, keep) && !keep
+            if (!keep && presenceOnly) {
+                return revokePresenceOnly(current, credential)
+            }
+            val verifiedAuthorization = authorization ?: return false
+            return rotate(current, verifiedAuthorization, credential, keep) && !keep
         } finally {
             finishMutation(current)
         }
+    }
+
+    /** Withdraws presence from [credential] after an in-flight opt-out: revokes if presence-only, else rotates. */
+    private suspend fun withdrawPresenceToken(
+        current: Binding,
+        authorization: HestiaDeviceAuthorization,
+        credential: HestiaDeviceCredential,
+    ): Boolean = if (credential.isPresenceOnly || authorization.isPresenceOnly) {
+        revokePresenceOnly(current, credential)
+    } else {
+        rotate(current, authorization, credential, keep = false)
+    }
+
+    /** Durably queues self-revoke for a presence-only token and drains now; WorkManager/foreground retries if offline. */
+    private suspend fun revokePresenceOnly(
+        current: Binding,
+        credential: HestiaDeviceCredential,
+    ): Boolean = withContext(NonCancellable) {
+        val queued = queueDurableRevoke(credential)
+        if (!queued) return@withContext false
+        if (binding === current) {
+            current.presenceInstalledPending = false
+            if (current.ownedCredential?.token == credential.token) {
+                current.ownedCredential = null
+                current.credentialMissing = true
+                current.generation = ++generation
+            }
+        }
+        store.coordinator.drain(store, api)
+        requestRevocations()
+        if (binding === current) restore(current)
+        true
+    }
+
+    /**
+     * Opt-out with an ended presence-only token: asks hestia to drop any unused renewal successor (swallowing the
+     * expected 403 `budget_forbidden` or offline failure without retrying), then clears the stored ended token.
+     */
+    private suspend fun clearEndedPresenceOnly(
+        current: Binding,
+        authorization: HestiaDeviceAuthorization?,
+        credential: HestiaDeviceCredential,
+    ): Boolean = withContext(NonCancellable) {
+        if (authorization != null && authorization.isPresenceOnly && authorization.supportsPresenceOnlyRenewalRetry) {
+            try {
+                when (
+                    val result = api.exchange(
+                        authorization, deviceName, credential, presenceOptIn = false,
+                    ) { binding === current }
+                ) {
+                    is HestiaDeviceExchangeResult.Issued -> revokeStranded(result.credential)
+                    is HestiaDeviceExchangeResult.Superseded -> revokeStranded(result.credential)
+                    is HestiaDeviceExchangeResult.RejectedIssuance -> revokeStranded(result.credential)
+                }
+            } catch (_: HestiaDeviceRequestFailure) {
+                // 403 budget_forbidden is hestia's expected answer after dropping an unused renewal successor.
+            } catch (_: HestiaFailure) {
+                // Best-effort while offline; clearing the ended token ensures no later renewal enrolls it.
+            }
+        }
+        val removal = store.clearIfCurrent(credential)
+        if (removal == HestiaDeviceCredentialRemoval.Unavailable) return@withContext false
+        store.clearRenewalPrior(credential)
+        if (binding === current) {
+            current.presenceInstalledPending = false
+            if (current.ownedCredential?.token == credential.token) {
+                current.ownedCredential = null
+                current.credentialMissing = true
+                current.generation = ++generation
+            }
+            restore(current)
+        }
+        true
     }
 
     /**
@@ -1011,8 +1157,14 @@ internal class HestiaDevicePairingController(
         } else {
             // Only an opted-in person's device joins the quorum: a silent enrolled device makes its person
             // unknown and blocks auto-arm. The intent survives unpair, so this pair includes it.
+            // A presence-only account requires presence_opt_in: true and can only pair once reporting is on.
             val keepRemoved = (renews || current.keepRemovedOnFreshPair) && presenceRemoved()
-            val optIn = presenceReady() && authorization.canReportPresence && !keepRemoved
+            val optIn = (presenceReady() || (authorization.isPresenceOnly && presenceIntent())) &&
+                authorization.canReportPresence && !keepRemoved
+            if (authorization.isPresenceOnly && !optIn) {
+                clearAttempt(lease)
+                return
+            }
             exchange(current, authorization, optIn, lease, cleanupQueued)
         }
     }
@@ -1034,6 +1186,11 @@ internal class HestiaDevicePairingController(
             return
         }
         val keep = presenceIntent() && HestiaPresenceReportPermission in prior.issuedPermissions
+        if ((prior.isPresenceOnly || authorization.isPresenceOnly) && !keep) {
+            clearAttempt(lease)
+            revokePresenceOnly(current, prior)
+            return
+        }
         var end = HestiaRotationEnd.Unchanged
         var priorInvalid = false
         var settled = false
@@ -1125,7 +1282,7 @@ internal class HestiaDevicePairingController(
         current.pairSucceeded++
         lease.clear()
         if (!presenceIntent() && HestiaPresenceReportPermission in installed.issuedPermissions) {
-            rotate(current, authorization, installed, keep = false)
+            withdrawPresenceToken(current, authorization, installed)
         }
     }
 
@@ -1246,7 +1403,7 @@ internal class HestiaDevicePairingController(
                     if (binding === current && installed != null && !presenceIntent() &&
                         HestiaPresenceReportPermission in installed.issuedPermissions
                     ) {
-                        rotate(current, authorization, installed, keep = false)
+                        withdrawPresenceToken(current, authorization, installed)
                     }
                 }
                 is HestiaDeviceExchangeResult.RejectedIssuance -> {
@@ -1464,12 +1621,15 @@ internal class HestiaDevicePairingController(
         val alarm = current.alarmAuthorization ?: authorization
         // An expired token no longer holds a usable slot: the user pairs again, which replaces it.
         val paired = current.ownedCredential?.expired == false
-        if (!paired && !authorization.canPairDevice) {
+        val allowsPresencePair = !authorization.isPresenceOnly || presenceIntent()
+        val offersPairing = authorization.canPairDevice && allowsPresencePair
+        if (!paired && !offersPairing) {
             // Nothing to pair, but the alarm uses the session, and Settings shows the presence toggle by its grant.
             mutableState.value = HestiaDevicePairingState(
                 requiresUpdate = !authorization.offersExchange,
                 canReportPresence = authorization.canReportPresence,
                 presenceKnown = authorization.presenceResolved,
+                presenceUnsupported = authorization.presenceUnsupported,
             ).withAlarm(alarm)
             return
         }
@@ -1494,19 +1654,24 @@ internal class HestiaDevicePairingController(
         val canRecover = current.problem == null || current.problem == HestiaDevicePairingProblem.RequestRejected
         val deviceAccess = current.pairedAccess()
         val readsBudget = deviceAccess?.let { authorization.allowsBudget(it.credential) } == true
-        val needsPairing = authorization.hasDelegatedBudgetGrant && !readsBudget
         val admittedCredential = current.ownedCredential?.takeIf { !it.expired && store.cachedAdmission(it) }
-        val tokenNeedsBudget = authorization.hasDelegatedBudgetGrant &&
-            admittedCredential?.let(authorization::allowsBudget) != true
+        val presenceTokenNeedsUpgrade = admittedCredential?.isPresenceOnly == true &&
+            (authorization.canReadBudget || authorization.canAddReceipt)
+        val needsPairing = (authorization.hasDelegatedBudgetGrant ||
+            (authorization.canReadBudget && admittedCredential?.isPresenceOnly == true)) && !readsBudget
+        val tokenNeedsBudget = (authorization.hasDelegatedBudgetGrant &&
+            admittedCredential?.let(authorization::allowsBudget) != true) || presenceTokenNeedsUpgrade
         val lacksPresence = presenceReady() && authorization.canReportPresence &&
             admittedCredential?.let { HestiaPresenceReportPermission !in it.issuedPermissions } == true
         // Mirrors iOS offersRotatingDevicePair: rotation keeps the token's permission ceiling, so it cannot
-        // add budget.view or presence.report to a bound slot that lacks either grant. Without a contract it would even
-        // take them away.
+        // add budget.view, receipts, or presence.report to a bound slot that lacks them. Without a contract it
+        // would even take them away.
         val canRotate = authorization.exchangeContract != null
         val canPairAgain = paired && admittedCredential != null && authorization.canPairDevice &&
-            !current.needsSignIn && problem == null && !current.grantsStale && !tokenNeedsBudget &&
-            !lacksPresence && canRotate && !presenceNeedsUnpair()
+            allowsPresencePair && !current.needsSignIn && problem == null && !current.grantsStale &&
+            !tokenNeedsBudget && !lacksPresence && canRotate && !presenceNeedsUnpair()
+        val presenceOnlyUi = !authorization.canAddReceipt && !authorization.canReadBudget &&
+            (authorization.isPresenceOnly || current.ownedCredential?.isPresenceOnly == true)
         mutableState.value = HestiaDevicePairingState(
             ui = HestiaDevicePairingUi(
                 status = status,
@@ -1518,14 +1683,15 @@ internal class HestiaDevicePairingController(
                     ?: R.string.hestia_pairing_pair_again.takeIf { unsettledReplacement || hasExpiredDevice() },
                 accessGeneration = current.generation,
                 budgetOnly = !authorization.canAddReceipt && authorization.canReadBudget,
+                presenceOnly = presenceOnlyUi,
                 includesBudget = readsBudget,
                 attemptEnded = current.pairAttemptEnded,
                 pairSucceeded = current.pairSucceeded,
             ),
-            canPair = authorization.canPairDevice && !paired && !busy && !current.needsSignIn && problem == null &&
+            canPair = offersPairing && !paired && !busy && !current.needsSignIn && problem == null &&
                 !current.grantsStale && (canRotate || current.ownedCredential?.unsettled != true),
             problem = problem,
-            canResetAttempt = authorization.canPairDevice && !paired && !unsettledReplacement && !busy &&
+            canResetAttempt = offersPairing && !paired && !unsettledReplacement && !busy &&
                 !current.needsSignIn && !current.grantsStale && canRecover &&
                 (current.attempt as? HestiaPairingAttemptRead.Pending)?.inFlight == false,
             // Scan and review follow the receipt credential, as they do without a budget grant.
@@ -1539,6 +1705,7 @@ internal class HestiaDevicePairingController(
             budgetNeedsUnpair = needsPairing && paired,
             canReportPresence = authorization.canReportPresence,
             presenceKnown = authorization.presenceResolved,
+            presenceUnsupported = authorization.presenceUnsupported,
         ).withAlarm(alarm)
     }
 
@@ -1608,7 +1775,11 @@ internal class HestiaDevicePairingController(
 
         fun permits(candidate: HestiaDeviceCredential): Boolean =
             owns(candidate) && authorization?.let {
-                it.admits(candidate) && (ReceiptAdd in it.receiptGrants(candidate) || it.allowsBudget(candidate))
+                it.admits(candidate) && (
+                    ReceiptAdd in it.receiptGrants(candidate) ||
+                        it.allowsBudget(candidate) ||
+                        (it.isPresenceOnly && candidate.isPresenceOnly)
+                    )
             } == true
     }
 

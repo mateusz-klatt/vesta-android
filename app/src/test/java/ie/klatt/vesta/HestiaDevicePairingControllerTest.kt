@@ -1594,6 +1594,7 @@ class HestiaDevicePairingControllerTest {
             val kept = if (intent) listOf(ReceiptAdd, HestiaPresenceReportPermission) else listOf(ReceiptAdd)
             val fixture = Fixture(
                 backgroundScope,
+                capabilitiesReply = { presenceCapabilities(true) },
                 exchange = { exchangeReply(token = "device-synthetic-rotated", permissions = kept) },
             )
             fixture.intent = intent

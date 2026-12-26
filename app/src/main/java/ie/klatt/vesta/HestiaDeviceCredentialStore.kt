@@ -64,6 +64,10 @@ internal class HestiaDeviceCredential private constructor(
      */
     val unsettled: Boolean = false,
 ) {
+    /** True for a presence.report-only credential (no receipt or budget permissions). */
+    val isPresenceOnly: Boolean
+        get() = issuedPermissions == setOf(HestiaPresenceReportPermission)
+
     /** An expired bearer has nothing left to revoke. */
     fun asExpired(): HestiaDeviceCredential = marked(expired = true, revoking = false)
 

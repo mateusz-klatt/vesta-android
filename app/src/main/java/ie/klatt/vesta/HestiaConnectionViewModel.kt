@@ -304,6 +304,9 @@ internal class HestiaConnectionViewModel(
             requests.launch {
                 pairing.state.collect { snapshot -> presence.follow(pairing, snapshot) }
             }
+            requests.launch {
+                presence.ui.collect { pairing.onPresenceStateChanged() }
+            }
         }
     }
     val receiptInbox = HestiaReceiptInboxStore(
@@ -1595,6 +1598,21 @@ internal fun AlarmPresenceCoordinator.follow(pairing: HestiaDevicePairingControl
             pairing.presenceCredential(admission),
             pairing.hasPairedDevice(admission),
             grantKnown = snapshot.presenceKnown,
+            account = account,
+            deviceExpired = pairing.hasExpiredDevice(),
+            credentialMissing = pairing.credentialMissing(),
+            credentialUnreadable = pairing.credentialUnreadable(admission),
+        )
+        return
+    }
+    if (account != null && snapshot.presenceUnsupported) {
+        val admission = pairing.admission()
+        pairing.reloadIfVaultRecovered(admission)
+        onAccess(
+            allowed = false,
+            credential = pairing.presenceCredential(admission),
+            paired = pairing.hasPairedDevice(admission),
+            grantKnown = false,
             account = account,
             deviceExpired = pairing.hasExpiredDevice(),
             credentialMissing = pairing.credentialMissing(),

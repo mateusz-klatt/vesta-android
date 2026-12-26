@@ -74,6 +74,7 @@ class HestiaAlarmNavigationTest {
     private val homeFrames = Channel<Unit>(Channel.UNLIMITED)
     private var ackAllSupported = false
     private var deviceExchange = true
+    private var presenceOnlySupported = false
     private var ackAllDone = false
     private var pushTokenCode = 200
     private var alarmStreams = 0
@@ -582,6 +583,7 @@ class HestiaAlarmNavigationTest {
 
     @Test
     fun aPresenceOnlyAccountStillHasThePresenceToggle() {
+        presenceOnlySupported = true
         ownBudget = """{"can_view":false,"can_use_receipts":false,"permissions":[]}"""
         permissions = """["presence.report"]"""
         showHome(presence = presenceCoordinator())
@@ -589,6 +591,9 @@ class HestiaAlarmNavigationTest {
         compose.onNodeWithContentDescription("Settings").performClick()
         awaitText("Report when I’m away")
         compose.onNodeWithText("Alarm notifications").assertDoesNotExist()
+        // Pairing stays hidden until reporting is turned on.
+        compose.onNodeWithText("Pair phone").assertDoesNotExist()
+        compose.onNodeWithText("Receipts").assertDoesNotExist()
     }
 
     @Test
@@ -1374,7 +1379,9 @@ class HestiaAlarmNavigationTest {
             "/api/control" -> HestiaResponse(controlCode, """{"ok":true,"sent":"7e00"}""")
             "/api/auth/features" -> HestiaResponse(
                 featuresStatus,
-                if (!deviceExchange) {
+                if (presenceOnlySupported && request.contractVersion == HestiaPresenceOnlyExchangeContract) {
+                    """{"auth_contract":2,"features":["capabilities","device_exchange"],"qr_origin":null,"device_token_presence_only":true,"device_token_renewal_retry":true}"""
+                } else if (!deviceExchange) {
                     """{"auth_contract":2,"features":["capabilities"],"qr_origin":null,"budget_native_edit":false,"budget_delegated_read":false,"receipt_device_group_detail":false,"receipt_device_evidence":false,"receipt_device_transaction_search":false}"""
                 } else if (ackAllSupported && request.contractVersion == HestiaAlarmAckAllContract) {
                     """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null,"budget_native_edit":false,"budget_delegated_read":false,"receipt_device_group_detail":false,"receipt_device_evidence":$receiptDeviceEvidence,"receipt_device_transaction_search":false}"""

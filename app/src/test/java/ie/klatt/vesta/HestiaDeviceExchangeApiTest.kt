@@ -273,7 +273,14 @@ class HestiaDeviceExchangeApiTest {
 
         for (features in listOf("""["capabilities"]""", """["capabilities","budget_native_read"]""")) {
             val (alarmOnly, requests) = probe(features)
-            assertEquals(listOf("/api/auth/features", "/api/me/capabilities"), requests.map { it.path })
+            assertEquals(
+                listOf(
+                    "/api/auth/features" to HestiaAlarmAckAllContract,
+                    "/api/me/capabilities" to HestiaDelegatedBudgetContract,
+                    "/api/auth/features" to HestiaPresenceOnlyExchangeContract,
+                ),
+                requests.map { it.path to it.contractVersion },
+            )
             assertFalse(alarmOnly.offersExchange)
             assertTrue(alarmOnly.canViewAlarm)
             assertTrue(alarmOnly.canControlAlarm)
