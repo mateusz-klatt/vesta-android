@@ -4,4 +4,7 @@
     <string name="hestia_no_room">無房間</string>
     <string name="hestia_node">節點 %1$s</string>
     <string name="hestia_refresh_home">重新整理</string>
+    <string name="hestia_device_light">燈</string>
+    <string name="hestia_device_blinds">捲簾</string>
+    <string name="hestia_device_socket">電源插座</string>
 </resources>

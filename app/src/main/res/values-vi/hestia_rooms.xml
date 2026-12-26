@@ -4,4 +4,7 @@
     <string name="hestia_no_room">Không có phòng</string>
     <string name="hestia_node">Nút %1$s</string>
     <string name="hestia_refresh_home">Làm mới</string>
+    <string name="hestia_device_light">Đèn</string>
+    <string name="hestia_device_blinds">Rèm cuốn</string>
+    <string name="hestia_device_socket">Ổ cắm điện</string>
 </resources>

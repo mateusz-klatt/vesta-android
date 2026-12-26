@@ -4,4 +4,7 @@
     <string name="hestia_no_room">Bez sobe</string>
     <string name="hestia_node">Čvor %1$s</string>
     <string name="hestia_refresh_home">Osveži</string>
+    <string name="hestia_device_light">Svetlo</string>
+    <string name="hestia_device_blinds">Roletne</string>
+    <string name="hestia_device_socket">Utičnica</string>
 </resources>

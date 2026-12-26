@@ -4,4 +4,7 @@
     <string name="hestia_no_room">Սենյակ չկա</string>
     <string name="hestia_node">Հանգույց %1$s</string>
     <string name="hestia_refresh_home">Թարմացնել</string>
+    <string name="hestia_device_light">Լույս</string>
+    <string name="hestia_device_blinds">Շերտավարագույրներ</string>
+    <string name="hestia_device_socket">Էլեկտրական վարդակ</string>
 </resources>

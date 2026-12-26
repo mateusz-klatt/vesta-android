@@ -4,11 +4,14 @@ import android.icu.text.DisplayContext
 import android.icu.text.RelativeDateTimeFormatter
 import android.icu.text.RelativeDateTimeFormatter.RelativeDateTimeUnit
 import android.icu.util.ULocale
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -58,14 +62,26 @@ internal fun HestiaClimateHeader(climate: HestiaClimate, scale: TemperatureScale
             horizontalArrangement = Arrangement.spacedBy(24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            climate.crib?.let { ClimateReading(stringResource(R.string.hestia_climate_crib), it, scale, now) }
-            climate.outdoor?.let { ClimateReading(stringResource(R.string.hestia_climate_outdoor), it, scale, now) }
+            climate.crib?.let {
+                ClimateReading(stringResource(R.string.hestia_climate_crib), R.drawable.ic_thermometer, it, scale, now)
+            }
+            climate.outdoor?.let {
+                ClimateReading(
+                    stringResource(R.string.hestia_climate_outdoor), R.drawable.ic_outdoor_climate, it, scale, now,
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun ClimateReading(label: String, reading: HestiaClimateReading, scale: TemperatureScale, now: Instant) {
+private fun ClimateReading(
+    label: String,
+    @DrawableRes icon: Int,
+    reading: HestiaClimateReading,
+    scale: TemperatureScale,
+    now: Instant,
+) {
     val locale = LocalConfiguration.current.locales[0]
     val caption = MaterialTheme.typography.bodySmall
     val warning = if (reading.isStale(now) || reading.batteryLow) {
@@ -74,7 +90,18 @@ private fun ClimateReading(label: String, reading: HestiaClimateReading, scale: 
         MaterialTheme.colorScheme.onSurfaceVariant
     }
     Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
-        Text(label, style = MaterialTheme.typography.labelMedium)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(label, style = MaterialTheme.typography.labelMedium)
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             reading.temperature?.let { Text(formatTemperature(it, scale, locale, measured = true)) }
             reading.humidityPercent?.let { percent ->

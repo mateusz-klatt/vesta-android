@@ -4,4 +4,7 @@
     <string name="hestia_no_room">بدون اتاق</string>
     <string name="hestia_node">گره %1$s</string>
     <string name="hestia_refresh_home">بازخوانی</string>
+    <string name="hestia_device_light">چراغ</string>
+    <string name="hestia_device_blinds">پرده‌ها</string>
+    <string name="hestia_device_socket">پریز برق</string>
 </resources>

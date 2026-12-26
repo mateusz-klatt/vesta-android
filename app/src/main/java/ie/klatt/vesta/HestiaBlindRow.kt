@@ -29,7 +29,13 @@ import java.text.NumberFormat
 import kotlin.math.roundToInt
 
 @Composable
-internal fun HestiaBlindRow(label: String, level: Int, enabled: Boolean, onSetPosition: (Int) -> Unit) {
+internal fun HestiaBlindRow(
+    label: String,
+    level: Int,
+    enabled: Boolean,
+    subtitle: String? = null,
+    onSetPosition: (Int) -> Unit,
+) {
     val reported = HestiaBlindPosition.percent(level)
     Column {
         Row(
@@ -37,7 +43,16 @@ internal fun HestiaBlindRow(label: String, level: Int, enabled: Boolean, onSetPo
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(label, modifier = Modifier.weight(1f))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(label)
+                subtitle?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             Text(blindPositionLabel(reported), style = MaterialTheme.typography.bodySmall)
         }
         HestiaBlindSlider(label, reported, enabled) { if (it != reported) onSetPosition(it) }

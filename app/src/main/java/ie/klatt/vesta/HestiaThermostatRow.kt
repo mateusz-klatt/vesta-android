@@ -58,7 +58,13 @@ internal fun HestiaThermostatRow(
     sliderState.value = target.toFloat()
 
     Column {
-        DeviceSwitch(label, checked = thermostat.on == true, enabled = enabled, onCheckedChange = onSetPower)
+        DeviceSwitch(
+            label,
+            checked = thermostat.on == true,
+            enabled = enabled,
+            subtitle = thermostatTitle,
+            onCheckedChange = onSetPower,
+        )
         status?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         Text(targetLabel, style = MaterialTheme.typography.bodySmall)
         Slider(

@@ -4,4 +4,7 @@
     <string name="hestia_no_room">Gan seomra</string>
     <string name="hestia_node">Nód %1$s</string>
     <string name="hestia_refresh_home">Athnuaigh</string>
+    <string name="hestia_device_light">Solas</string>
+    <string name="hestia_device_blinds">Dallóga</string>
+    <string name="hestia_device_socket">Soicéad cumhachta</string>
 </resources>

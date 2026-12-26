@@ -4,4 +4,7 @@
     <string name="hestia_no_room">방 없음</string>
     <string name="hestia_node">노드 %1$s</string>
     <string name="hestia_refresh_home">새로고침</string>
+    <string name="hestia_device_light">조명</string>
+    <string name="hestia_device_blinds">블라인드</string>
+    <string name="hestia_device_socket">전원 콘센트</string>
 </resources>

@@ -4,4 +4,7 @@
     <string name="hestia_no_room">Ingen rom</string>
     <string name="hestia_node">Node %1$s</string>
     <string name="hestia_refresh_home">Oppdater</string>
+    <string name="hestia_device_light">Lys</string>
+    <string name="hestia_device_blinds">Persienner</string>
+    <string name="hestia_device_socket">Stikkontakt</string>
 </resources>

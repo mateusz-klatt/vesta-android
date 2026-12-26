@@ -4,4 +4,7 @@
     <string name="hestia_no_room">कोई कमरा नहीं</string>
     <string name="hestia_node">नोड %1$s</string>
     <string name="hestia_refresh_home">रीफ़्रेश करें</string>
+    <string name="hestia_device_light">लाइट</string>
+    <string name="hestia_device_blinds">ब्लाइंड्स</string>
+    <string name="hestia_device_socket">पावर सॉकेट</string>
 </resources>

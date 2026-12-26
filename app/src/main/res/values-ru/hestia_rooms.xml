@@ -4,4 +4,7 @@
     <string name="hestia_no_room">Нет комнаты</string>
     <string name="hestia_node">Узел %1$s</string>
     <string name="hestia_refresh_home">Обновить</string>
+    <string name="hestia_device_light">Свет</string>
+    <string name="hestia_device_blinds">Жалюзи</string>
+    <string name="hestia_device_socket">Розетка</string>
 </resources>

@@ -4,4 +4,7 @@
     <string name="hestia_no_room">Pa dhomë</string>
     <string name="hestia_node">Nyja %1$s</string>
     <string name="hestia_refresh_home">Rifresko</string>
+    <string name="hestia_device_light">Dritë</string>
+    <string name="hestia_device_blinds">Grila</string>
+    <string name="hestia_device_socket">Prizë</string>
 </resources>
