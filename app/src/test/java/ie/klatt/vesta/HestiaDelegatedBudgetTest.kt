@@ -830,13 +830,13 @@ class HestiaDelegatedBudgetTest {
             this.release = release
         }
 
-        override suspend fun read(origin: HestiaOrigin, actor: String): HestiaDeviceCredentialRead {
+        override suspend fun readWithAdmission(origin: HestiaOrigin, actor: String): AdmittedRead {
             release?.let { waiting ->
                 release = null
                 entered.complete(Unit)
                 waiting.await()
             }
-            return super.read(origin, actor)
+            return super.readWithAdmission(origin, actor)
         }
     }
 

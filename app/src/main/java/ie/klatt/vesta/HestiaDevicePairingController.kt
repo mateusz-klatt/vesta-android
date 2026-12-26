@@ -195,6 +195,7 @@ internal class HestiaDevicePairingController(
      * snapshot. Keeps [credentialUnreadable] true until that read finishes so no recovered token is dropped.
      */
     fun reloadIfVaultRecovered(admission: HestiaDeviceRevocationCoordinator.Admission = admission()): Boolean {
+        if (!scope.isActive) return false
         val current = binding ?: return false
         val unreadableAdmission = current.unreadableAdmission ?: return false
         if (current.ownedCredential != null || !current.credentialUnreadable ||
@@ -844,6 +845,7 @@ internal class HestiaDevicePairingController(
             alarmKnown = keepAlarmKnown,
             alarmRecheckRequired = keepAlarmRecheck,
         )
+        var credentialApplied = false
         probe = scope.launch {
             var legacy = false
             var denial: HestiaDevicePairingDenial? = null
@@ -901,6 +903,7 @@ internal class HestiaDevicePairingController(
             current.grantsStale = false
             current.message = null
             applyInstalled(current, stored)
+            credentialApplied = true
             publish(current)
             val renewAfterForeground = foregroundRenewalOwed
             foregroundRenewalOwed = false
@@ -911,7 +914,16 @@ internal class HestiaDevicePairingController(
                     maybeAutoRenew(checkPresenceFirst = false)
                 }
             }
-        }.also { check -> check.invokeOnCompletion { runQueuedAlarmRecheck(current) } }
+        }.also { check ->
+            check.invokeOnCompletion { cause ->
+                runQueuedAlarmRecheck(current)
+                // A reload asked for during this check was refused, so look once more. Not after a check that was
+                // cancelled or refused: a reload also settles foreign tokens, which needs an answer from hestia first.
+                // A reload never asks for another one, or the two could chain. The queued check above may have ended already.
+                val isLatest = binding === current && current.generation == revision
+                if (cause == null && credentialApplied && isLatest) reloadIfVaultRecovered()
+            }
+        }
     }
 
     fun receiptInboxAccess(): HestiaPairedDeviceAccess? =
@@ -1368,7 +1380,8 @@ internal class HestiaDevicePairingController(
         var missing = false
         var unreadable = false
         revokeForeignPresence(current)
-        val problem = when (val record = store.read(current.session.origin, current.session.user)) {
+        val stored = store.readWithAdmission(current.session.origin, current.session.user)
+        val problem = when (val record = stored.read) {
             is HestiaDeviceCredentialRead.Found -> if (current.owns(record.credential)) {
                 // Receipt grants govern use and issuance. This record remains revocable by its owner.
                 credential = record.credential
@@ -1392,7 +1405,8 @@ internal class HestiaDevicePairingController(
             attemptStore.clearIfIdle(current.session.origin, current.session.user, marker)
             attempt = readAttempt(current)
         }
-        val unreadableAdmission = if (unreadable) store.coordinator.admission.get() else null
+        // A worker may have read the vault since. Only the admission of this read shows that it moved on.
+        val unreadableAdmission = stored.admission.takeIf { unreadable }
         return InstalledCredential(credential, problem, attempt, missing, unreadable, unreadableAdmission)
     }
 

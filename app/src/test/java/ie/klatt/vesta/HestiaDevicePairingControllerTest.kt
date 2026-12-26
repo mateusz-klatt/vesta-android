@@ -969,6 +969,73 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
+    fun aVaultThatRecoversWhileTheControllerStillReadsIsReloaded() = runTest {
+        val fixture = Fixture(backgroundScope)
+        assertTrue(fixture.store.save(credential(Session)))
+        val queue = fixture.revocationDirectory()
+        queue.writeText("synthetic queue obstruction")
+        fixture.afterRead = {
+            assertTrue(queue.delete())
+            val worker = fixture.reopenStore().readInstalled()
+            assertTrue(worker is HestiaDeviceCredentialRead.Found)
+        }
+
+        // Nothing else asks for the reload: the check itself has to notice once it is done.
+        fixture.controller.bind(Session)
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired && !it.isChecking }
+        assertFalse(fixture.controller.credentialUnreadable())
+        assertTrue(fixture.controller.hasPairedDevice())
+    }
+
+    @Test
+    fun aRefusedCheckDoesNotReloadARecoveredVault() = runTest {
+        val fixture = Fixture(backgroundScope)
+        assertTrue(fixture.store.save(credential(Session)))
+        val queue = fixture.revocationDirectory()
+        queue.writeText("synthetic queue obstruction")
+        fixture.controller.bind(Session)
+        fixture.await { !it.isChecking }
+        assertTrue(fixture.controller.credentialUnreadable())
+
+        fixture.capabilitiesReply = {
+            assertTrue(queue.delete())
+            assertTrue(fixture.reopenStore().readInstalled() is HestiaDeviceCredentialRead.Found)
+            HestiaResponse(401)
+        }
+        fixture.controller.refresh()
+        fixture.await { it.denial == HestiaDevicePairingDenial.SignInRequired }
+        runCurrent()
+        // This starts one only if the refused check has not started it already.
+        assertTrue(fixture.controller.reloadIfVaultRecovered())
+    }
+
+    @Test
+    fun aClosedScopeEndsTheVaultRechecks() = runTest {
+        val scope = CoroutineScope(backgroundScope.coroutineContext + Job())
+        val fixture = Fixture(scope)
+        assertTrue(fixture.store.save(credential(Session)))
+        val queue = fixture.revocationDirectory()
+        queue.writeText("synthetic queue obstruction")
+        fixture.controller.bind(Session)
+        fixture.await { !it.isChecking }
+        assertTrue(fixture.controller.credentialUnreadable())
+
+        val closed = CompletableDeferred<Unit>()
+        fixture.afterRead = {
+            assertTrue(queue.delete())
+            assertTrue(fixture.reopenStore().readInstalled() is HestiaDeviceCredentialRead.Found)
+            scope.cancel()
+            closed.complete(Unit)
+        }
+        fixture.controller.refresh()
+        closed.await()
+        // Every job has to end, and none may start another one.
+        requireNotNull(scope.coroutineContext[Job]).join()
+        assertFalse(fixture.controller.reloadIfVaultRecovered())
+        assertTrue(fixture.controller.credentialUnreadable())
+    }
+
+    @Test
     fun reloadIfVaultRecoveredGuardsAgainstDoubleStartAndConcurrentRefresh() = runTest {
         val fixture = Fixture(backgroundScope)
         assertFalse(fixture.controller.reloadIfVaultRecovered())
@@ -3411,7 +3478,19 @@ class HestiaDevicePairingControllerTest {
         val keys = Keys()
         private val storage = folder.newFolder()
         val disk = FaultyDisk()
-        val store = HestiaDeviceCredentialStore(storage, keys, disk)
+
+        /** Runs once, after the next read by account has let go of the vault and before its caller sees the result. */
+        var afterRead: (suspend () -> Unit)? = null
+        val store: HestiaDeviceCredentialStore = object : HestiaDeviceCredentialStore(storage, keys, disk) {
+            override suspend fun readWithAdmission(origin: HestiaOrigin, actor: String): AdmittedRead {
+                val result = super.readWithAdmission(origin, actor)
+                afterRead?.let {
+                    afterRead = null
+                    it()
+                }
+                return result
+            }
+        }
         val attempts = FileHestiaDevicePairingAttemptStore(storage)
         val requests = mutableListOf<HestiaRequest>()
         val revoked = CompletableDeferred<Unit>()
