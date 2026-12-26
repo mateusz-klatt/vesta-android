@@ -185,7 +185,8 @@ internal class HestiaDevicePairingController(
     ): Boolean = binding?.let {
         val credential = it.ownedCredential
         // A request can find the vault unreadable while the token is held here: it loses its admission, not its place.
-        if (credential == null) it.credentialUnreadable else !credential.expired && admission.unreadable
+        // Once a worker reads the vault again, admission.unreadable clears so stale UI doesn't stay stuck.
+        if (credential == null) it.credentialUnreadable && admission.unreadable else !credential.expired && admission.unreadable
     } == true
 
     /** The bound login, for the session-authorized alarm routes. */

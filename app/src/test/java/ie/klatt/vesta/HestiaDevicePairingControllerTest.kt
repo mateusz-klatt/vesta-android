@@ -866,6 +866,32 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
+    fun credentialUnreadableClearsOnceWorkerReadsVaultAndRevokingStaysUnavailable() = runTest {
+        val fixture = Fixture(backgroundScope)
+        assertTrue(fixture.store.save(credential(Session)))
+        val queue = fixture.revocationDirectory()
+        queue.writeText("synthetic queue obstruction")
+
+        fixture.controller.bind(Session)
+        fixture.await { !it.isChecking }
+        assertTrue(fixture.controller.credentialUnreadable())
+
+        // Once a worker reads the vault cleanly, admission.unreadable clears and the controller no longer reports unreadable.
+        fixture.store.coordinator.admission.set(
+            HestiaDeviceRevocationCoordinator.Admission(fixture.store.coordinator.admission.get().revision + 1),
+        )
+        assertFalse(fixture.controller.credentialUnreadable())
+
+        // A revoking credential under an unreadable revocation queue returns Unavailable (never Missing).
+        assertTrue(queue.delete())
+        val revoking = credential(Session).asRevoking()
+        assertTrue(fixture.store.save(revoking))
+        queue.writeText("synthetic queue obstruction")
+        val read = fixture.store.read(Session.origin, Session.user)
+        assertEquals(HestiaDeviceCredentialRead.Unavailable, read)
+    }
+
+    @Test
     fun aQuarantinedKeyImportsAHealthyJournalAtEightUntilForegroundReset() = runTest {
         val fixture = Fixture(backgroundScope)
         val bearer = credential(Session)
