@@ -129,6 +129,7 @@ internal class HestiaDevicePairingController(
     private var binding: Binding? = null
     private var syncOpenBudget: () -> Unit = {}
     private var probe: Job? = null
+    private var vaultReload: Job? = null
     private var verifying = false
     private var generation = 0L
     private var foregroundRenewalOwed = false
@@ -139,6 +140,7 @@ internal class HestiaDevicePairingController(
         store.coordinator.invalidate()
         binding?.alarmRecheckQueued = false
         probe?.cancel()
+        vaultReload?.cancel()
         // Sign-out and a new login start without the old session's cooldowns.
         evidenceDetailCooldown.clear()
         // A lost session keeps its bearer in hand: a server change may have to revoke it after its record corrupts.
@@ -187,6 +189,32 @@ internal class HestiaDevicePairingController(
         // A request can find the vault unreadable while the token is held here: it loses its admission, not its place.
         if (credential == null) it.credentialUnreadable else !credential.expired && admission.unreadable
     } == true
+
+    /**
+     * Reloads the installed credential from disk once a background worker moves past the unreadable admission
+     * snapshot. Keeps [credentialUnreadable] true until that read finishes so no recovered token is dropped.
+     */
+    fun reloadIfVaultRecovered(admission: HestiaDeviceRevocationCoordinator.Admission = admission()): Boolean {
+        val current = binding ?: return false
+        val unreadableAdmission = current.unreadableAdmission ?: return false
+        if (current.ownedCredential != null || !current.credentialUnreadable ||
+            current.key in mutations || probe?.isActive == true || vaultReload?.isActive == true
+        ) {
+            return false
+        }
+        if (admission.unreadable || admission == unreadableAdmission) return false
+        val reloadGeneration = current.generation
+        vaultReload = scope.launch {
+            val stored = readInstalled(current)
+            if (binding !== current || current.generation != reloadGeneration ||
+                current.ownedCredential != null || !current.credentialUnreadable ||
+                current.key in mutations || probe?.isActive == true
+            ) return@launch
+            applyInstalled(current, stored)
+            publish(current)
+        }
+        return true
+    }
 
     /** The bound login, for the session-authorized alarm routes. */
     fun boundSession(): HestiaSession? = binding?.session
@@ -783,6 +811,7 @@ internal class HestiaDevicePairingController(
         current.probedRefusals = refusals
         // Cancelling can run the old check's completion at once, which must find nothing queued to start.
         current.alarmRecheckQueued = false
+        vaultReload?.cancel()
         val superseded = probe
         probe = null
         superseded?.cancel()
@@ -1325,6 +1354,7 @@ internal class HestiaDevicePairingController(
         current.ownedCredential = stored.credential
         current.credentialMissing = stored.missing
         current.credentialUnreadable = stored.unreadable
+        current.unreadableAdmission = stored.unreadableAdmission
         current.problem = stored.problem
         current.attempt = stored.attempt
     }
@@ -1362,11 +1392,15 @@ internal class HestiaDevicePairingController(
             attemptStore.clearIfIdle(current.session.origin, current.session.user, marker)
             attempt = readAttempt(current)
         }
-        return InstalledCredential(credential, problem, attempt, missing, unreadable)
+        val unreadableAdmission = if (unreadable) store.coordinator.admission.get() else null
+        return InstalledCredential(credential, problem, attempt, missing, unreadable, unreadableAdmission)
     }
 
-    private fun beginMutation(key: CredentialScope): Boolean =
-        mutations.putIfAbsent(key, CompletableDeferred()) == null
+    private fun beginMutation(key: CredentialScope): Boolean {
+        if (mutations.putIfAbsent(key, CompletableDeferred()) != null) return false
+        vaultReload?.cancel()
+        return true
+    }
 
     private fun finishMutation(current: Binding, tracksPair: Boolean = false) {
         mutations.remove(current.key)?.complete(Unit)
@@ -1517,6 +1551,7 @@ internal class HestiaDevicePairingController(
         val attempt: HestiaPairingAttemptRead,
         val missing: Boolean,
         val unreadable: Boolean,
+        val unreadableAdmission: HestiaDeviceRevocationCoordinator.Admission? = null,
     )
 
     private class Binding(val session: HestiaSession, var generation: Long) {
@@ -1530,6 +1565,7 @@ internal class HestiaDevicePairingController(
         /** The last read found no credential, rather than a vault it could not read. */
         var credentialMissing = false
         var credentialUnreadable = false
+        var unreadableAdmission: HestiaDeviceRevocationCoordinator.Admission? = null
         var attempt: HestiaPairingAttemptRead = HestiaPairingAttemptRead.Unavailable
         var problem: HestiaDevicePairingProblem? = null
         var needsSignIn = false

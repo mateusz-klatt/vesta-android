@@ -1589,6 +1589,7 @@ internal fun AlarmPresenceCoordinator.follow(pairing: HestiaDevicePairingControl
     val resolved = snapshot.presenceKnown || snapshot.canReportPresence
     if (account != null && resolved) {
         val admission = pairing.admission()
+        pairing.reloadIfVaultRecovered(admission)
         onAccess(
             snapshot.canReportPresence,
             pairing.presenceCredential(admission),

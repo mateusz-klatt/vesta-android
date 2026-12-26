@@ -3987,6 +3987,64 @@ class HestiaAlarmPresenceTest {
         assertEquals(1, harness.scheduler.delivered)
     }
 
+    @Test
+    fun rememberedExpiryIsClearedWhenNewValidTokenIsInstalled() = runTest {
+        val store = enrolledStore()
+        val harness = harness(store, reporter = { _, _, _ -> AlarmReportResult.DeviceExpired })
+        val fresh = AlarmReporterCredential(origin, "hdt1.synthetic-fresh-after-expiry", account)
+
+        harness.coordinator.onAccess(true, credential, paired = true, account = account)
+        harness.coordinator.onPlace(AlarmPlace.Away)
+        assertTrue(harness.coordinator.refreshFromWorker())
+        assertEquals(AlarmRepair.Expired, harness.coordinator.ui.value.repair)
+
+        // An answer without a credential or confirmed missing state does not clear remembered expiry.
+        harness.coordinator.onAccess(
+            true, null, paired = false, account = account, deviceExpired = false, credentialMissing = false,
+        )
+        harness.coordinator.onAccess(true, credential, paired = true, account = account, deviceExpired = false)
+        assertEquals(AlarmRepair.Expired, harness.coordinator.ui.value.repair)
+
+        // Pairing a new live token clears remembered expiry, even if the vault then becomes unreadable.
+        harness.coordinator.onAccess(true, fresh, paired = true, account = account, deviceExpired = false)
+        assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
+        harness.coordinator.onAccess(
+            true, null, paired = false, account = account, deviceExpired = false, credentialUnreadable = true,
+        )
+        assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
+        harness.coordinator.onAccess(true, credential, paired = true, account = account, deviceExpired = false)
+        assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
+    }
+
+    @Test
+    fun accessHeldWhileRecordUnreadableIsClearedAndNotReplayedAfterSignOut() = runTest {
+        val backing = enrolledStore()
+        val store = RefusingStore(backing).apply { readable = false }
+        val harness = harness(store)
+
+        harness.coordinator.onAccess(true, credential, paired = true, grantKnown = true, account = account)
+        assertTrue(harness.coordinator.clearEnrollment(AlarmClearIntent.Clear))
+
+        store.readable = true
+        harness.coordinator.onTransition(AlarmPlace.Home, listOf("synthetic-home"))
+        assertFalse(backing.read().reporting)
+        assertNull(backing.read().home)
+        assertEquals(0, harness.requests.size)
+    }
+
+    @Test
+    fun pairAgainShownOnRemovedPhoneWithUnreadableRecord() = runTest {
+        val backing = enrolledStore().apply {
+            update { it.copy(refusedToken = alarmAccountKey(origin, credential.token)) }
+        }
+        val harness = harness(backing)
+        harness.coordinator.onAccess(
+            true, credential, paired = true, grantKnown = true, account = account, credentialUnreadable = true,
+        )
+        assertEquals(AlarmRepair.PairAgain, harness.coordinator.ui.value.repair)
+        assertFalse(harness.coordinator.ui.value.reporting)
+    }
+
     /** The files of a real clear gate, which one process after another opens. */
     private inner class GateFiles {
         private val directory = folder.newFolder()

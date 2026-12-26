@@ -600,9 +600,13 @@ internal class AlarmPresenceCoordinator(
         this.credentialUnreadable = credentialUnreadable
         credential?.let(::noteToken)
         this.allowed = allowed
+        val matchedExpired = credential != null && credential == expiredCredential
         // An unreadable vault says nothing new about a token already known to have expired.
-        this.deviceExpired = deviceExpired || (credential != null && credential == expiredCredential) ||
+        this.deviceExpired = deviceExpired || matchedExpired ||
             (credentialUnreadable && this.deviceExpired && stored.account == account)
+        if (!deviceExpired && !credentialUnreadable && !matchedExpired && (credential != null || (!paired && credentialMissing))) {
+            expiredCredential = null
+        }
         this.credential = credential.takeUnless { this.deviceExpired || it == refusedCredential }
         // A working token needs no replacement, so an earlier request is used up.
         if (this.credential != null && currentEnrollment().enrollAsked) updateEnrollment { it.copy(enrollAsked = false) }
