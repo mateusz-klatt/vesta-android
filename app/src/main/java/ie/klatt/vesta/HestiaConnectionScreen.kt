@@ -573,6 +573,7 @@ private fun HomeRooms(
                 val aggregateState = device.aggregateSwitchState
                 val thermostat = device.thermostat
                 val sensor = device.sensor
+                val kindLabel = deviceKindLabel(device.kind)
                 if (thermostat != null) {
                     key(device.node) {
                         HestiaThermostatRow(
@@ -586,18 +587,27 @@ private fun HomeRooms(
                     }
                 } else if (device.controlNode != null && blindLevel != null) {
                     key(device.node) {
-                        HestiaBlindRow(label, blindLevel, enabled = controlEnabled) {
+                        HestiaBlindRow(label, blindLevel, enabled = controlEnabled, subtitle = kindLabel) {
                             onBlindPosition(device.node, it)
                         }
                     }
                 } else if (device.switchNode != null && aggregateState != null) {
-                    DeviceSwitch(label, checked = aggregateState, enabled = controlEnabled) {
+                    DeviceSwitch(label, checked = aggregateState, enabled = controlEnabled, subtitle = kindLabel) {
                         onSwitch(device.node, null, it)
                     }
                 } else if (sensor != null) {
                     HestiaSensorRow(label, sensor, temperatureScale)
                 } else {
-                    Text(label)
+                    Column {
+                        Text(label)
+                        kindLabel?.let {
+                            Text(
+                                it,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                     if (device.switchNode != null) {
                         channels.orEmpty().forEach { channel ->
                             val name = channel.name ?: stringResource(R.string.hestia_control_channel, channel.number)
@@ -613,7 +623,22 @@ private fun HomeRooms(
 }
 
 @Composable
-internal fun DeviceSwitch(label: String, checked: Boolean, enabled: Boolean, onCheckedChange: (Boolean) -> Unit) {
+private fun deviceKindLabel(kind: HestiaDeviceKind?): String? = when (kind) {
+    HestiaDeviceKind.Light -> stringResource(R.string.hestia_device_light)
+    HestiaDeviceKind.Socket -> stringResource(R.string.hestia_device_socket)
+    HestiaDeviceKind.Blinds -> stringResource(R.string.hestia_device_blinds)
+    HestiaDeviceKind.Thermostat -> stringResource(R.string.hestia_thermostat_title)
+    null -> null
+}
+
+@Composable
+internal fun DeviceSwitch(
+    label: String,
+    checked: Boolean,
+    enabled: Boolean,
+    subtitle: String? = null,
+    onCheckedChange: (Boolean) -> Unit,
+) {
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
             value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange,
@@ -621,7 +646,16 @@ internal fun DeviceSwitch(label: String, checked: Boolean, enabled: Boolean, onC
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(label, modifier = Modifier.weight(1f))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(label)
+            subtitle?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }

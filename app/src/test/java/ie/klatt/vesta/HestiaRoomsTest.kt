@@ -39,4 +39,30 @@ class HestiaRoomsTest {
             assertEquals(emptyList<HestiaRoom>(), Json.parseToJsonElement(body).jsonObject.hestiaRooms())
         }
     }
+
+    @Test
+    fun mapsKnownDeviceTypesToKinds() {
+        val snapshot = Json.parseToJsonElement(
+            """
+            {
+                "devices": {
+                    "1": {"room": "Hall", "name": "Ceiling", "type": "light", "switch": true},
+                    "2": {"room": "Hall", "name": "Outlet", "type": "plug", "switch": false},
+                    "3": {"room": "Hall", "name": "Roller", "type": "blind", "level": 50},
+                    "4": {"room": "Hall", "name": "Heater", "type": "thermostat", "thermostat_on": true}
+                }
+            }
+            """.trimIndent(),
+        ).jsonObject
+        val kinds = snapshot.hestiaRooms().single().devices.associate { it.node to it.kind }
+        assertEquals(
+            mapOf(
+                "1" to HestiaDeviceKind.Light,
+                "2" to HestiaDeviceKind.Socket,
+                "3" to HestiaDeviceKind.Blinds,
+                "4" to HestiaDeviceKind.Thermostat,
+            ),
+            kinds,
+        )
+    }
 }

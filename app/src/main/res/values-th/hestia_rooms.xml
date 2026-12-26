@@ -4,4 +4,7 @@
     <string name="hestia_no_room">ไม่มีห้อง</string>
     <string name="hestia_node">โหนด %1$s</string>
     <string name="hestia_refresh_home">รีเฟรช</string>
+    <string name="hestia_device_light">ไฟ</string>
+    <string name="hestia_device_blinds">มู่ลี่</string>
+    <string name="hestia_device_socket">เต้ารับไฟฟ้า</string>
 </resources>

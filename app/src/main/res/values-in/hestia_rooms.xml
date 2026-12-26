@@ -4,4 +4,7 @@
     <string name="hestia_no_room">Tanpa ruangan</string>
     <string name="hestia_node">Node %1$s</string>
     <string name="hestia_refresh_home">Segarkan</string>
+    <string name="hestia_device_light">Lampu</string>
+    <string name="hestia_device_blinds">Tirai</string>
+    <string name="hestia_device_socket">Stopkontak</string>
 </resources>

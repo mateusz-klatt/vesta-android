@@ -4,4 +4,7 @@
     <string name="hestia_no_room">Walang kuwarto</string>
     <string name="hestia_node">Node %1$s</string>
     <string name="hestia_refresh_home">I-refresh</string>
+    <string name="hestia_device_light">Ilaw</string>
+    <string name="hestia_device_blinds">Blinds</string>
+    <string name="hestia_device_socket">Saksakan</string>
 </resources>

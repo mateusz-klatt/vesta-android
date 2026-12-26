@@ -4,4 +4,7 @@
     <string name="hestia_no_room">Sem cômodo</string>
     <string name="hestia_node">Nó %1$s</string>
     <string name="hestia_refresh_home">Atualizar</string>
+    <string name="hestia_device_light">Luz</string>
+    <string name="hestia_device_blinds">Persianas</string>
+    <string name="hestia_device_socket">Tomada</string>
 </resources>

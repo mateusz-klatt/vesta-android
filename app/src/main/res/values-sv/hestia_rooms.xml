@@ -4,4 +4,7 @@
     <string name="hestia_no_room">Inget rum</string>
     <string name="hestia_node">Nod %1$s</string>
     <string name="hestia_refresh_home">Uppdatera</string>
+    <string name="hestia_device_light">Lampa</string>
+    <string name="hestia_device_blinds">Persienner</string>
+    <string name="hestia_device_socket">Eluttag</string>
 </resources>

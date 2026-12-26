@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -64,7 +65,7 @@ class HestiaCalendarScreenTest {
             "Meeting room", "09:15 – 09:45", "Tentative", "Saturday, Apr 6", "Reminder", "16:00",
             "Some events are not shown because the result was truncated.",
         ).forEach { compose.onNodeWithText(it).assertIsDisplayed() }
-        compose.onNodeWithText("Group").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Group").assertDoesNotExist()
     }
 
     @Test
@@ -90,10 +91,10 @@ class HestiaCalendarScreenTest {
             }
         }
 
-        compose.onNodeWithText("Group").performClick()
+        compose.onNodeWithContentDescription("Group").performClick()
         compose.onNodeWithText("Personal").assertIsSelected()
         compose.onNodeWithText("School").performClick()
-        compose.onNodeWithText("Group").performClick()
+        compose.onNodeWithContentDescription("Group").performClick()
         compose.onNodeWithText("School").assertIsSelected()
         compose.onNodeWithText("Personal").performClick()
         compose.onNode(hasScrollAction()).performTouchInput { swipeDown() }

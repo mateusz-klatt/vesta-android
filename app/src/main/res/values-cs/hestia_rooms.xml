@@ -4,4 +4,7 @@
     <string name="hestia_no_room">Bez místnosti</string>
     <string name="hestia_node">Uzel %1$s</string>
     <string name="hestia_refresh_home">Obnovit</string>
+    <string name="hestia_device_light">Světlo</string>
+    <string name="hestia_device_blinds">Rolety</string>
+    <string name="hestia_device_socket">Zásuvka</string>
 </resources>

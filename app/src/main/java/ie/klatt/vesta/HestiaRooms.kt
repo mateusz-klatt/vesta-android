@@ -21,6 +21,7 @@ internal data class HestiaDevice(
     val sceneCategory: HestiaSceneCategory? = null,
     val thermostat: HestiaThermostat? = null,
     val sensor: HestiaSensor? = null,
+    val kind: HestiaDeviceKind? = null,
 ) {
     val controlNode: Int?
         get() = node.toIntOrNull()?.takeIf { it in 0..255 && it.toString() == node }
@@ -34,6 +35,8 @@ internal data class HestiaDevice(
 internal data class HestiaSwitchChannel(val number: Int, val name: String?, val on: Boolean)
 
 internal data class HestiaSensor(val kind: HestiaSensorKind?, val state: HestiaSensorState?)
+
+internal enum class HestiaDeviceKind { Light, Socket, Blinds, Thermostat }
 
 internal enum class HestiaSensorKind { Door, Motion, Leak, Smoke }
 
@@ -72,6 +75,13 @@ internal fun JsonObject.hestiaRooms(): List<HestiaRoom> {
                 },
                 thermostat = if (type == "thermostat") device.reportedThermostat() else null,
                 sensor = if (isSwitch || type == "blind" || type == "thermostat") null else device.reportedSensor(type),
+                kind = when (type) {
+                    "light" -> HestiaDeviceKind.Light
+                    "plug" -> HestiaDeviceKind.Socket
+                    "blind" -> HestiaDeviceKind.Blinds
+                    "thermostat" -> HestiaDeviceKind.Thermostat
+                    else -> null
+                },
             )
         }
         .groupBy({ it.first }, { it.second })

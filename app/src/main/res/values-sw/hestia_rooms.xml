@@ -4,4 +4,7 @@
     <string name="hestia_no_room">Hakuna chumba</string>
     <string name="hestia_node">Nodi %1$s</string>
     <string name="hestia_refresh_home">Onyesha upya</string>
+    <string name="hestia_device_light">Taa</string>
+    <string name="hestia_device_blinds">Pazia</string>
+    <string name="hestia_device_socket">Soketi ya umeme</string>
 </resources>

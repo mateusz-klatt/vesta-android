@@ -4,4 +4,7 @@
     <string name="hestia_no_room">Nėra kambario</string>
     <string name="hestia_node">Mazgas %1$s</string>
     <string name="hestia_refresh_home">Atnaujinti</string>
+    <string name="hestia_device_light">Šviesa</string>
+    <string name="hestia_device_blinds">Žaliuzės</string>
+    <string name="hestia_device_socket">Elektros lizdas</string>
 </resources>

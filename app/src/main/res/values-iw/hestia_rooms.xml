@@ -4,4 +4,7 @@
     <string name="hestia_no_room">ללא חדר</string>
     <string name="hestia_node">צומת %1$s</string>
     <string name="hestia_refresh_home">רענן</string>
+    <string name="hestia_device_light">אור</string>
+    <string name="hestia_device_blinds">תריסים</string>
+    <string name="hestia_device_socket">שקע חשמל</string>
 </resources>

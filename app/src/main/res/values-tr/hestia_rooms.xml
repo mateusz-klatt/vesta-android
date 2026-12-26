@@ -4,4 +4,7 @@
     <string name="hestia_no_room">Oda yok</string>
     <string name="hestia_node">Düğüm %1$s</string>
     <string name="hestia_refresh_home">Yenile</string>
+    <string name="hestia_device_light">Işık</string>
+    <string name="hestia_device_blinds">Panjurlar</string>
+    <string name="hestia_device_socket">Priz</string>
 </resources>

@@ -4,4 +4,7 @@
     <string name="hestia_no_room">Ekkert herbergi</string>
     <string name="hestia_node">Hnútur %1$s</string>
     <string name="hestia_refresh_home">Endurhlaða</string>
+    <string name="hestia_device_light">Ljós</string>
+    <string name="hestia_device_blinds">Rúllugardínur</string>
+    <string name="hestia_device_socket">Innstunga</string>
 </resources>

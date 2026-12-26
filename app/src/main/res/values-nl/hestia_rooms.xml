@@ -4,4 +4,7 @@
     <string name="hestia_no_room">Geen kamer</string>
     <string name="hestia_node">Node %1$s</string>
     <string name="hestia_refresh_home">Vernieuwen</string>
+    <string name="hestia_device_light">Lamp</string>
+    <string name="hestia_device_blinds">Jaloezieën</string>
+    <string name="hestia_device_socket">Stopcontact</string>
 </resources>

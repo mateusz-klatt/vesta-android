@@ -4,4 +4,7 @@
     <string name="hestia_no_room">بلا غرفة</string>
     <string name="hestia_node">العقدة %1$s</string>
     <string name="hestia_refresh_home">تحديث</string>
+    <string name="hestia_device_light">مصباح</string>
+    <string name="hestia_device_blinds">ستائر</string>
+    <string name="hestia_device_socket">مقبس كهرباء</string>
 </resources>
