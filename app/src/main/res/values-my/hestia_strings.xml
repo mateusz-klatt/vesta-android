@@ -3,14 +3,14 @@
     <string name="hestia_open">Hestia သို့ ချိတ်ဆက်ရန်</string>
     <string name="hestia_back_to_receipts">ပြေစာများသို့ ပြန်သွားရန်</string>
     <string name="hestia_server_address">ဆာဗာလိပ်စာ</string>
-    <string name="hestia_connect">ချိတ်ဆက်ရန်</string>
+    <string name="hestia_connect">သိမ်းပြီး ချိတ်ဆက်ပါ</string>
     <string name="hestia_change_server">ဆာဗာပြောင်းရန်</string>
     <string name="hestia_username">အသုံးပြုသူအမည်</string>
     <string name="hestia_password">စကားဝှက်</string>
     <string name="hestia_sign_in">ဝင်ရောက်ပါ</string>
     <string name="hestia_sign_out">ထွက်ရန်</string>
     <string name="hestia_disconnect">ချိတ်ဆက်မှု ဖြတ်ရန်</string>
-    <string name="hestia_connecting">Hestia သို့ ချိတ်ဆက်နေသည်…</string>
+    <string name="hestia_connecting">ချိတ်ဆက်နေသည်…</string>
     <string name="hestia_local_network">ဒေသတွင်း ကွန်ရက် အသုံးပြုခွင့်ပေးရန်</string>
     <string name="hestia_local_network_denied">ဒေသတွင်း ဆာဗာကို အသုံးပြုနိုင်ရန် ဆက်တင်များတွင် ဒေသတွင်း ကွန်ရက် အသုံးပြုခွင့်ပေးပါ။</string>
     <string name="hestia_summary">အိမ် အခြေအနေ အကျဉ်းချုပ်</string>

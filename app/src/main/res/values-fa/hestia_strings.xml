@@ -3,14 +3,14 @@
     <string name="hestia_open">اتصال به Hestia</string>
     <string name="hestia_back_to_receipts">بازگشت به رسیدها</string>
     <string name="hestia_server_address">نشانی سرور</string>
-    <string name="hestia_connect">اتصال</string>
+    <string name="hestia_connect">ذخیره و اتصال</string>
     <string name="hestia_change_server">تغییر سرور</string>
     <string name="hestia_username">نام کاربری</string>
     <string name="hestia_password">رمز عبور</string>
     <string name="hestia_sign_in">ورود</string>
     <string name="hestia_sign_out">خروج</string>
     <string name="hestia_disconnect">قطع اتصال</string>
-    <string name="hestia_connecting">در حال برقراری ارتباط با Hestia…</string>
+    <string name="hestia_connecting">در حال اتصال…</string>
     <string name="hestia_local_network">دسترسی به شبکهٔ محلی را مجاز کنید</string>
     <string name="hestia_local_network_denied">برای دسترسی به سرور محلی، در تنظیمات اجازهٔ دسترسی به شبکهٔ محلی را بدهید.</string>
     <string name="hestia_summary">نمای کلی خانه</string>

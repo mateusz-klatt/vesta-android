@@ -3,14 +3,14 @@
     <string name="hestia_open">Hestia에 연결</string>
     <string name="hestia_back_to_receipts">영수증으로 돌아가기</string>
     <string name="hestia_server_address">서버 주소</string>
-    <string name="hestia_connect">연결</string>
+    <string name="hestia_connect">저장하고 연결</string>
     <string name="hestia_change_server">서버 변경</string>
     <string name="hestia_username">사용자 이름</string>
     <string name="hestia_password">비밀번호</string>
     <string name="hestia_sign_in">로그인</string>
     <string name="hestia_sign_out">로그아웃</string>
     <string name="hestia_disconnect">연결 해제</string>
-    <string name="hestia_connecting">Hestia에 연결 중…</string>
+    <string name="hestia_connecting">연결 중…</string>
     <string name="hestia_local_network">로컬 네트워크 액세스 허용</string>
     <string name="hestia_local_network_denied">로컬 서버에 연결하려면 설정에서 로컬 네트워크 액세스를 허용하세요.</string>
     <string name="hestia_summary">홈 개요</string>

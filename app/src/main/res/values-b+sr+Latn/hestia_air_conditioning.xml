@@ -7,6 +7,6 @@
     <string name="hestia_air_conditioning_auto">Automatski</string>
     <string name="hestia_air_conditioning_dry">Sušenje</string>
     <string name="hestia_air_conditioning_fan">Ventilator</string>
-    <string name="hestia_air_conditioning_on">Укључено</string>
-    <string name="hestia_air_conditioning_off">Искључено</string>
+    <string name="hestia_air_conditioning_on">Uključeno</string>
+    <string name="hestia_air_conditioning_off">Isključeno</string>
 </resources>

@@ -7,5 +7,5 @@
     <string name="hestia_pairing_cancel">ပယ်ဖျက်ရန်</string>
     <string name="hestia_pairing_pair_device">စက်ကို တွဲချိတ်ရန်</string>
     <string name="hestia_pairing_unpair_device">ဖုန်းတွဲချိတ်မှု ဖြုတ်ရန်</string>
-    <string name="hestia_pairing_unpair_consequence">ဤစက်တွင် ပြေစာများကို ကြည့်ရှုနိုင်တော့မည် မဟုတ်ပါ။</string>
+    <string name="hestia_pairing_unpair_consequence">ဤဖုန်းတွင် ပြေစာများကို ကြည့်ရှုနိုင်တော့မည် မဟုတ်ပါ။</string>
 </resources>

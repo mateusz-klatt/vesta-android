@@ -3,14 +3,14 @@
     <string name="hestia_open">Hestia’ya bağlan</string>
     <string name="hestia_back_to_receipts">Fişlere dön</string>
     <string name="hestia_server_address">Sunucu adresi</string>
-    <string name="hestia_connect">Bağlan</string>
+    <string name="hestia_connect">Kaydet ve bağlan</string>
     <string name="hestia_change_server">Sunucuyu değiştir</string>
     <string name="hestia_username">Kullanıcı adı</string>
     <string name="hestia_password">Parola</string>
     <string name="hestia_sign_in">Giriş yap</string>
     <string name="hestia_sign_out">Çıkış yap</string>
     <string name="hestia_disconnect">Bağlantıyı kes</string>
-    <string name="hestia_connecting">Hestia ile bağlantı kuruluyor…</string>
+    <string name="hestia_connecting">Bağlanıyor…</string>
     <string name="hestia_local_network">Yerel ağ erişimine izin ver</string>
     <string name="hestia_local_network_denied">Yerel sunucuya erişmek için Ayarlar’da yerel ağ erişimine izin verin.</string>
     <string name="hestia_summary">Ev özeti</string>

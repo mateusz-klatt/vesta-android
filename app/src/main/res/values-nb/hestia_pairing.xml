@@ -7,5 +7,5 @@
     <string name="hestia_pairing_cancel">Avbryt</string>
     <string name="hestia_pairing_pair_device">Koble til enheten</string>
     <string name="hestia_pairing_unpair_device">Fjern sammenkobling av telefonen</string>
-    <string name="hestia_pairing_unpair_consequence">Denne enheten mister tilgang til kvitteringene.</string>
+    <string name="hestia_pairing_unpair_consequence">Denne telefonen mister tilgangen til kvitteringene.</string>
 </resources>

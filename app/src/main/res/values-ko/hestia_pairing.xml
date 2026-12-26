@@ -7,5 +7,5 @@
     <string name="hestia_pairing_cancel">취소</string>
     <string name="hestia_pairing_pair_device">기기 페어링</string>
     <string name="hestia_pairing_unpair_device">휴대전화 페어링 해제</string>
-    <string name="hestia_pairing_unpair_consequence">이 기기에서 더 이상 영수증에 접근할 수 없습니다.</string>
+    <string name="hestia_pairing_unpair_consequence">이 휴대폰에서 더 이상 영수증에 접근할 수 없습니다.</string>
 </resources>

@@ -7,5 +7,5 @@
     <string name="hestia_pairing_cancel">Atšaukti</string>
     <string name="hestia_pairing_pair_device">Susieti įrenginį</string>
     <string name="hestia_pairing_unpair_device">Atsieti telefoną</string>
-    <string name="hestia_pairing_unpair_consequence">Šis įrenginys nebegalės pasiekti kvitų.</string>
+    <string name="hestia_pairing_unpair_consequence">Šis telefonas nebegalės pasiekti kvitų.</string>
 </resources>

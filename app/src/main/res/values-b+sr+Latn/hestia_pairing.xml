@@ -7,5 +7,5 @@
     <string name="hestia_pairing_cancel">Otkaži</string>
     <string name="hestia_pairing_pair_device">Upari uređaj</string>
     <string name="hestia_pairing_unpair_device">Raspari telefon</string>
-    <string name="hestia_pairing_unpair_consequence">Ovaj uređaj više neće imati pristup računima.</string>
+    <string name="hestia_pairing_unpair_consequence">Ovaj telefon više neće imati pristup računima.</string>
 </resources>

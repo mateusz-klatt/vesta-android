@@ -3,14 +3,14 @@
     <string name="hestia_open">Σύνδεση με το Hestia</string>
     <string name="hestia_back_to_receipts">Επιστροφή στις αποδείξεις</string>
     <string name="hestia_server_address">Διεύθυνση διακομιστή</string>
-    <string name="hestia_connect">Σύνδεση με τον διακομιστή</string>
+    <string name="hestia_connect">Αποθήκευση και σύνδεση</string>
     <string name="hestia_change_server">Αλλαγή διακομιστή</string>
     <string name="hestia_username">Όνομα χρήστη</string>
     <string name="hestia_password">Κωδικός πρόσβασης</string>
     <string name="hestia_sign_in">Σύνδεση</string>
     <string name="hestia_sign_out">Αποσύνδεση</string>
     <string name="hestia_disconnect">Τερματισμός σύνδεσης</string>
-    <string name="hestia_connecting">Γίνεται επικοινωνία με το Hestia…</string>
+    <string name="hestia_connecting">Γίνεται σύνδεση…</string>
     <string name="hestia_local_network">Να επιτρέπεται η πρόσβαση στο τοπικό δίκτυο</string>
     <string name="hestia_local_network_denied">Για πρόσβαση σε τοπικό διακομιστή, επιτρέψτε την πρόσβαση στο τοπικό δίκτυο στις Ρυθμίσεις.</string>
     <string name="hestia_summary">Επισκόπηση σπιτιού</string>

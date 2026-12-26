@@ -3,14 +3,14 @@
     <string name="hestia_open">Подключиться к Hestia</string>
     <string name="hestia_back_to_receipts">К списку чеков</string>
     <string name="hestia_server_address">Адрес сервера</string>
-    <string name="hestia_connect">Подключиться</string>
+    <string name="hestia_connect">Сохранить и подключиться</string>
     <string name="hestia_change_server">Сменить сервер</string>
     <string name="hestia_username">Имя пользователя</string>
     <string name="hestia_password">Пароль</string>
     <string name="hestia_sign_in">Войти</string>
     <string name="hestia_sign_out">Выйти</string>
     <string name="hestia_disconnect">Отключиться от сервера</string>
-    <string name="hestia_connecting">Подключение к Hestia…</string>
+    <string name="hestia_connecting">Подключение…</string>
     <string name="hestia_local_network">Разрешить доступ к локальной сети</string>
     <string name="hestia_local_network_denied">Для подключения к локальному серверу разрешите доступ к локальной сети в настройках.</string>
     <string name="hestia_summary">Обзор дома</string>

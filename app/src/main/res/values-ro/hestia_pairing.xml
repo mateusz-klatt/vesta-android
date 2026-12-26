@@ -7,5 +7,5 @@
     <string name="hestia_pairing_cancel">Anulează</string>
     <string name="hestia_pairing_pair_device">Asociază dispozitivul</string>
     <string name="hestia_pairing_unpair_device">Anulează asocierea telefonului</string>
-    <string name="hestia_pairing_unpair_consequence">Acest dispozitiv va pierde accesul la bonuri.</string>
+    <string name="hestia_pairing_unpair_consequence">Acest telefon va pierde accesul la bonuri.</string>
 </resources>

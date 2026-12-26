@@ -7,5 +7,5 @@
     <string name="hestia_pairing_cancel">Cancelar</string>
     <string name="hestia_pairing_pair_device">Emparelhar dispositivo</string>
     <string name="hestia_pairing_unpair_device">Desemparelhar telefone</string>
-    <string name="hestia_pairing_unpair_consequence">Este dispositivo perderá o acesso aos recibos.</string>
+    <string name="hestia_pairing_unpair_consequence">Este telefone perderá o acesso aos recibos.</string>
 </resources>

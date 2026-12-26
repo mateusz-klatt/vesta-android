@@ -7,5 +7,5 @@
     <string name="hestia_pairing_cancel">ביטול</string>
     <string name="hestia_pairing_pair_device">קישור מכשיר</string>
     <string name="hestia_pairing_unpair_device">ביטול קישור לטלפון</string>
-    <string name="hestia_pairing_unpair_consequence">למכשיר הזה לא תהיה יותר גישה לקבלות.</string>
+    <string name="hestia_pairing_unpair_consequence">לטלפון הזה לא תהיה יותר גישה לקבלות.</string>
 </resources>
