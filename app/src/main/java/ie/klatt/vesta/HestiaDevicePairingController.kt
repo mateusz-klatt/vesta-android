@@ -919,8 +919,9 @@ internal class HestiaDevicePairingController(
                 runQueuedAlarmRecheck(current)
                 // A reload asked for during this check was refused, so look once more. Not after a check that was
                 // cancelled or refused: a reload also settles foreign tokens, which needs an answer from hestia first.
-                // A reload never asks for another one, or the two could chain.
-                if (cause == null && credentialApplied && binding === current) reloadIfVaultRecovered()
+                // A reload never asks for another one, or the two could chain. The queued check above may have ended already.
+                val isLatest = binding === current && current.generation == revision
+                if (cause == null && credentialApplied && isLatest) reloadIfVaultRecovered()
             }
         }
     }
