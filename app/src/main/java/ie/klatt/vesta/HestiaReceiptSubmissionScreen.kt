@@ -135,7 +135,16 @@ internal fun HestiaReceiptSubmissionScreen(
                         }
                         items(page.lines) { line ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                Text(line.name, modifier = Modifier.weight(1f))
+                                Column(Modifier.weight(1f)) {
+                                    Text(line.name)
+                                    line.quantity?.let { quantity ->
+                                        Text(
+                                            "$quantity × ${line.unitPrice ?: "—"}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
                                 Text(line.net)
                             }
                         }

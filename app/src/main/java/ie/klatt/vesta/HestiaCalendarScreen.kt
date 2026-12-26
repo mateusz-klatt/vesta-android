@@ -121,7 +121,12 @@ internal fun HestiaCalendarScreen(
                     AgendaStatus(R.string.hestia_calendar_unavailable, modifier = Modifier.align(Alignment.Center))
                 }
                 is HestiaCalendarContent.Failed -> {
-                    AgendaStatus(R.string.hestia_calendar_failed, Modifier.align(Alignment.Center), content.detail)
+                    AgendaStatus(
+                        R.string.hestia_calendar_failed,
+                        Modifier.align(Alignment.Center),
+                        content.detail,
+                        onRetry = onRefresh,
+                    )
                 }
             }
         }
@@ -247,6 +252,7 @@ private fun AgendaStatus(
     @StringRes title: Int,
     modifier: Modifier = Modifier,
     @StringRes detail: Int? = null,
+    onRetry: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier.padding(24.dp).semantics { liveRegion = LiveRegionMode.Polite },
@@ -261,6 +267,9 @@ private fun AgendaStatus(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
+        }
+        onRetry?.let {
+            HestiaTextButton(onClick = it) { Text(stringResource(R.string.hestia_alarm_retry)) }
         }
     }
 }

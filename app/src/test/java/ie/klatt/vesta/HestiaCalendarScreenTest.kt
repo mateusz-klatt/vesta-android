@@ -109,8 +109,9 @@ class HestiaCalendarScreenTest {
     @Test
     fun distinguishesDisabledUnavailableAndFailedCalendarStates() {
         val state = mutableStateOf(HestiaCalendarUi(today, zone))
+        var refreshed = 0
         compose.setContent {
-            MaterialTheme { HestiaCalendarScreen(state.value, {}, {}, {}) }
+            MaterialTheme { HestiaCalendarScreen(state.value, {}, { refreshed++ }, {}) }
         }
 
         compose.runOnIdle { state.value = state.value.copy(content = HestiaCalendarContent.Disabled) }
@@ -122,6 +123,8 @@ class HestiaCalendarScreenTest {
         }
         compose.onNodeWithText("Couldn’t load agenda").assertIsDisplayed()
         compose.onNodeWithText("Hestia returned an unexpected response.").assertIsDisplayed()
+        compose.onNodeWithText("Try again").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(1, refreshed) }
     }
 
     private fun event(

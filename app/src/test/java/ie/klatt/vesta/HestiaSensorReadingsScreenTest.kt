@@ -143,7 +143,8 @@ class HestiaSensorReadingsScreenTest {
         }
         compose.onNodeWithText("Fixture smoke").performScrollTo().assertIsDisplayed().assert(
             SemanticsMatcher.expectValue(
-                SemanticsProperties.Text, listOf(AnnotatedString("Fixture smoke"), AnnotatedString("Smoke sensor")),
+                SemanticsProperties.Text,
+                listOf(AnnotatedString("Fixture smoke"), AnnotatedString("Smoke sensor"), AnnotatedString("—")),
             ),
         )
         compose.runOnIdle {

@@ -16,6 +16,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -440,7 +441,8 @@ class HestiaAlarmScreensTest {
         compose.runOnIdle { assertEquals(listOf("ack-all"), actions) }
 
         ui = ui.copy(pendingAckAll = HestiaAlarmAckAllConfirmation("e2"))
-        compose.onNode(hasText("Acknowledge all") and hasAnyAncestor(isDialog())).performClick()
+        compose.onNode(hasText("Acknowledge all") and !hasClickAction() and hasAnyAncestor(isDialog())).assertIsDisplayed()
+        compose.onNode(hasText("Acknowledge all") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
         compose.onNodeWithText("Cancel").performClick()
         compose.runOnIdle { assertEquals(listOf("ack-all", "confirm-ack-all", "cancel-ack-all"), actions) }
 

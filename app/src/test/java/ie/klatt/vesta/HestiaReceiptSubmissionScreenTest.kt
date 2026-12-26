@@ -55,6 +55,31 @@ class HestiaReceiptSubmissionScreenTest {
     fun cancelRequests() = requestScope.cancel()
 
     @Test
+    fun rendersUnitPriceBelowItemName() {
+        val fixture = ReceiptSubmissionFixture(requestScope) { action ->
+            if (action == "parse-text") {
+                val id = "11111111-2222-4333-8444-555555555555"
+                HestiaResponse(200, """
+                    {"receipt_id":"$id","version":7,"draft":{"receipt_id":"$id","version":7,
+                     "status":"draft","raw_shop_name":"Fixture shop","receipt_date":"2026-12-03","receipt_time":"12:34",
+                     "receipt_kind":"purchase","payment_method":"cash","total_amount":"4.50","currency":"PLN",
+                     "lines":[{"line_no":1,"line_kind":"item","raw_name":"Fixture item","quantity":"2","raw_unit":null,
+                      "unit_price_raw":"2.25","gross_line_total":"4.50","discount_amount":"0","net_line_total":"4.50",
+                      "ptu_code":null}]},"candidates":[]}
+                """)
+            } else {
+                null
+            }
+        }
+        compose.setContent {
+            MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = {}) }
+        }
+        compose.onNodeWithText("Read receipt").performClick()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("2 × 2.25"))
+        compose.onNodeWithText("2 × 2.25").assertIsDisplayed()
+    }
+
+    @Test
     fun rendersTextAndReceiptFormThenSavesAndCloses() {
         val fixture = ReceiptSubmissionFixture(requestScope)
         var closed = false
@@ -69,6 +94,8 @@ class HestiaReceiptSubmissionScreenTest {
         compose.onNodeWithText("Card").performClick()
         compose.onNode(hasSetTextAction() and hasText("12:34")).performTextReplacement("08:07")
         compose.onNode(hasSetTextAction() and hasText("4.50")).performTextReplacement("4,50")
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("1 × —"))
+        compose.onNodeWithText("1 × —").assertIsDisplayed()
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Save receipt"))
         compose.onNodeWithText("Save receipt").performClick()
         compose.onNodeWithText("Receipt saved").assertIsDisplayed()
@@ -538,7 +565,7 @@ class HestiaReceiptSubmissionStoreTest {
         assertEquals(LocalDate.of(2026, 12, 3), reviewed.fields.date)
         assertEquals(HestiaReceiptKind.Purchase, reviewed.fields.kind)
         assertEquals(HestiaReceiptPayment.Cash, reviewed.fields.payment)
-        assertEquals(listOf(HestiaReceiptReviewLine("Fixture item", "4.50")), reviewed.lines)
+        assertEquals(listOf(HestiaReceiptReviewLine("Fixture item", "4.50", "1", null)), reviewed.lines)
         store.editFields { copy(shop = "Reviewed fixture shop", total = "4,50", currency = "pln") }
         val firstSave = store.save()
         started.await()
