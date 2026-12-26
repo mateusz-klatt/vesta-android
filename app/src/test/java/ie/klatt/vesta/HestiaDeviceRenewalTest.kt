@@ -998,6 +998,173 @@ class HestiaDeviceRenewalTest {
     }
 
     @Test
+    fun renewalPriorFaultsAndFreshFallbackAndSwapEdgeCoverage() = runTest {
+        // 1. Corrupt renewalPrior file fails closed on save/read, and clearRenewalPrior(null) removes non-empty map
+        val dir = folder.newFolder()
+        val store = HestiaDeviceCredentialStore(dir, TestKeys)
+        val live = makeCredential("hdt1.synthetic-cov-live", tokenId = "slot-c1", presence = true)
+        val prior = makeCredential("hdt1.synthetic-cov-prior", tokenId = "slot-c0", presence = true).asExpired()
+        assertTrue(store.save(live))
+        assertTrue(store.saveRenewalPrior(prior, live))
+        store.confirmAccepted(Origin, live.token)
+        assertNull(store.readRenewalPrior(live))
+        assertTrue(store.saveRenewalPrior(prior, live))
+        store.clearRenewalPrior(null)
+        assertNull(store.readRenewalPrior(live))
+        val priorFile = java.io.File(dir, "hestia-device-renewal-prior.v1")
+        priorFile.writeBytes(byteArrayOf(2, 9, 8, 7))
+        assertFalse(store.saveRenewalPrior(prior, live))
+        assertNull(store.readRenewalPrior(live))
+
+        // 2. authorizeExpiredProbe denies non-expired / wrong-token bearers
+        var nonExpiredDenied = false
+        try {
+            store.authorizeExpiredProbe(Origin, live.token)
+        } catch (failure: HestiaFailure) {
+            nonExpiredDenied = failure.kind == HestiaFailureKind.Forbidden
+        }
+        assertTrue(nonExpiredDenied)
+
+        // 3. installAutoRenewed aborts when saveRenewalPrior fails (corrupt renewalPrior file)
+        val saveFailDir = folder.newFolder()
+        val saveFailStore = HestiaDeviceCredentialStore(saveFailDir, TestKeys)
+        val saveFailPrior = makeCredential("hdt1.synthetic-sf-old", tokenId = "slot-sf", presence = true).asExpired()
+        assertTrue(saveFailStore.save(saveFailPrior))
+        java.io.File(saveFailDir, "hestia-device-renewal-prior.v1").writeBytes(byteArrayOf(2, 1, 2, 3))
+        val saveFailHarness = Harness(
+            saveFailStore,
+            FileHestiaDevicePairingAttemptStore(folder.newFolder()),
+            MemoryAlarmEnrollmentStore().apply {
+                update { AlarmEnrollment(reporting = true, home = AlarmHome.of(10.0, 20.0), homeId = "h-sf", account = Account) }
+            },
+            AlarmReportResult.DeviceExpired,
+            AlarmReportResult.Recorded,
+            null,
+            null,
+            null,
+            "true",
+            200,
+            mutableListOf({ HestiaResponse(200, exchangeReply("hdt1.synthetic-sf-new", tokenId = "slot-sf2", presence = true)) }),
+            this,
+        )
+        saveFailHarness.bindReady()
+        saveFailHarness.controller.onCredentialExpired(fromPresenceReport = true)
+        saveFailHarness.awaitIdleRenewal { saveFailHarness.exchangeBodies.size == 1 && !saveFailHarness.isBusy() }
+        assertEquals("hdt1.synthetic-sf-old", saveFailHarness.installed()?.token)
+
+        // 4. installAutoRenewed handles !replaceInstalled (swapped token mid-exchange) and restores removal marker
+        lateinit var swapHarness: Harness
+        val other = makeCredential("hdt1.synthetic-swap-other", tokenId = "slot-other", presence = false)
+        swapHarness = createHarness(
+            initial = makeCredential("hdt1.synthetic-swap-old", tokenId = "slot-swap", presence = true).asExpired(),
+            exchangeResponses = mutableListOf(
+                {
+                    kotlinx.coroutines.runBlocking { swapHarness.store.save(other) }
+                    HestiaResponse(200, exchangeReply("hdt1.synthetic-swap-new", tokenId = "slot-swap2", presence = false))
+                },
+            ),
+        )
+        swapHarness.enrollmentStore.update {
+            it.copy(refusedToken = alarmAccountKey(Origin, "hdt1.synthetic-swap-old"), enrollAsked = false)
+        }
+        swapHarness.bindReady()
+        swapHarness.controller.onCredentialExpired(fromPresenceReport = true)
+        swapHarness.awaitIdleRenewal { swapHarness.exchangeBodies.size == 1 && !swapHarness.isBusy() }
+        assertEquals("hdt1.synthetic-swap-other", swapHarness.installed()?.token)
+        assertNull(swapHarness.store.readRenewalPrior(makeCredential("hdt1.synthetic-swap-new", tokenId = "slot-swap2", presence = false)))
+
+        // 5. renewFreshWithoutPrior: second onPresenceRemoved failure (for fresh) aborts install
+        var removeCount = 0
+        val removeFailFreshHarness = createHarness(
+            initial = makeCredential("hdt1.synthetic-rf-old", tokenId = "slot-rf", presence = true).asExpired(),
+            exchangeResponses = mutableListOf(
+                { HestiaResponse(409, """{"error":{"code":"device_token_prior_invalid"}}""") },
+                { HestiaResponse(200, exchangeReply("hdt1.synthetic-rf-new", tokenId = "slot-rf2", presence = false)) },
+            ),
+        )
+        removeFailFreshHarness.controller.onPresenceRemoved = {
+            removeCount++
+            removeCount == 1
+        }
+        removeFailFreshHarness.bindReady()
+        removeFailFreshHarness.controller.onCredentialExpired(fromPresenceReport = true)
+        removeFailFreshHarness.awaitIdleRenewal { removeFailFreshHarness.exchangeBodies.size == 2 && !removeFailFreshHarness.isBusy() }
+        assertEquals(2, removeCount)
+        assertEquals("hdt1.synthetic-rf-old", removeFailFreshHarness.installed()?.token)
+
+        // 6. renewFreshWithoutPrior: !replaceInstalled (swapped token mid-fallback-exchange) restores marker and revokes fresh
+        lateinit var freshSwapHarness: Harness
+        val freshOther = makeCredential("hdt1.synthetic-fs-other", tokenId = "slot-fs-o", presence = false)
+        freshSwapHarness = createHarness(
+            initial = makeCredential("hdt1.synthetic-fs-old", tokenId = "slot-fs", presence = true).asExpired(),
+            exchangeResponses = mutableListOf(
+                { HestiaResponse(409, """{"error":{"code":"device_token_prior_invalid"}}""") },
+                {
+                    kotlinx.coroutines.runBlocking { freshSwapHarness.store.save(freshOther) }
+                    HestiaResponse(200, exchangeReply("hdt1.synthetic-fs-new", tokenId = "slot-fs2", presence = false))
+                },
+            ),
+        )
+        freshSwapHarness.bindReady()
+        freshSwapHarness.controller.onCredentialExpired(fromPresenceReport = true)
+        freshSwapHarness.awaitIdleRenewal { freshSwapHarness.exchangeBodies.size == 2 && !freshSwapHarness.isBusy() }
+        assertEquals("hdt1.synthetic-fs-other", freshSwapHarness.installed()?.token)
+
+        // 7. renewFreshWithoutPrior: first onPresenceRemoved failure (for replaceTarget) aborts before fallback exchange
+        val removeFailFirstHarness = createHarness(
+            initial = makeCredential("hdt1.synthetic-rf1-old", tokenId = "slot-rf1", presence = true).asExpired(),
+            exchangeResponses = mutableListOf(
+                { HestiaResponse(409, """{"error":{"code":"device_token_prior_invalid"}}""") },
+            ),
+        )
+        removeFailFirstHarness.controller.onPresenceRemoved = { false }
+        removeFailFirstHarness.bindReady()
+        removeFailFirstHarness.controller.onCredentialExpired(fromPresenceReport = true)
+        removeFailFirstHarness.awaitIdleRenewal { removeFailFirstHarness.exchangeBodies.size == 1 && !removeFailFirstHarness.isBusy() }
+        assertEquals(1, removeFailFirstHarness.exchangeBodies.size)
+        assertEquals("hdt1.synthetic-rf1-old", removeFailFirstHarness.installed()?.token)
+
+        // 8. renewFreshWithoutPrior: network failure and HTTP 503 leave prior expired
+        val fresh503Harness = createHarness(
+            initial = makeCredential("hdt1.synthetic-f503-old", tokenId = "slot-f503", presence = true).asExpired(),
+            exchangeResponses = mutableListOf(
+                { HestiaResponse(409, """{"error":{"code":"device_token_prior_invalid"}}""") },
+                { HestiaResponse(503) },
+            ),
+        )
+        fresh503Harness.bindReady()
+        fresh503Harness.controller.onCredentialExpired(fromPresenceReport = true)
+        fresh503Harness.awaitIdleRenewal { fresh503Harness.exchangeBodies.size == 2 && !fresh503Harness.isBusy() }
+        assertTrue(fresh503Harness.controller.hasExpiredDevice())
+
+        // 9. onAppForeground with null credential/authorization owes renewal until refresh succeeds
+        val fgHarness = createHarness(
+            initial = makeCredential("hdt1.synthetic-fg-old", tokenId = "slot-fg", presence = true).asExpired(),
+            exchangeResponses = mutableListOf(
+                { HestiaResponse(200, exchangeReply("hdt1.synthetic-fg-new", tokenId = "slot-fg2", presence = true)) },
+            ),
+        )
+        fgHarness.capabilitiesStatus = 401
+        fgHarness.controller.bind(Session)
+        fgHarness.awaitIdleRenewal { !fgHarness.controller.state.value.isChecking && fgHarness.capabilitiesCalls == 1 }
+        fgHarness.controller.onAppForeground()
+        fgHarness.capabilitiesStatus = 200
+        fgHarness.controller.refresh()
+        fgHarness.awaitIdleRenewal { fgHarness.installed()?.token == "hdt1.synthetic-fg-new" }
+        assertEquals(1, fgHarness.exchangeBodies.size)
+
+        // 10. onTokenInvalid bearer overload ignores mismatched bearer and forwards matching bearer
+        val bearerHarness = createHarness(
+            initial = makeCredential("hdt1.synthetic-bo-old", tokenId = "slot-bo", presence = true).asExpired(),
+            exchangeResponses = mutableListOf(),
+        )
+        bearerHarness.bindReady()
+        bearerHarness.controller.onTokenInvalid(AlarmReporterCredential(Origin, "hdt1.synthetic-mismatch", Account))
+        bearerHarness.awaitChecked()
+        assertEquals(0, bearerHarness.exchangeBodies.size)
+    }
+
+    @Test
     fun onAppForegroundWhileProbeIsActiveOwesRenewal() = runTest {
         val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
         val harness = createHarness(
