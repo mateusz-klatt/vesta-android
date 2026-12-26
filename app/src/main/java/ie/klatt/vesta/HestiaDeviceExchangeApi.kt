@@ -28,6 +28,11 @@ internal const val HestiaPresenceOnlyExchangeContract = "0.133.0"
 /** Outcome of the 0.133.0 `device_token_presence_only` probe for an account without receipts or budget. */
 internal enum class HestiaPresenceOnlySupport { Unsupported, Failed, Supported }
 
+internal data class HestiaPresenceOnlyNegotiation(
+    val support: HestiaPresenceOnlySupport,
+    val renewalRetry: Boolean = false,
+)
+
 /** The ledger BudgetAccess compares. A permission-only change, such as losing `budget.edit`, is a new value. */
 internal enum class HestiaBudgetRole { Owner, Delegate }
 
@@ -387,6 +392,53 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
     }
 
     /**
+     * Probes `device_token_presence_only` and `device_token_renewal_retry` at 0.133.0. Used only by [probe]
+     * for presence-only candidates and by ended-token opt-out cleanup when a marked ended token outlives a
+     * permission change.
+     */
+    internal suspend fun probePresenceOnlySupport(
+        session: HestiaSession,
+        isCurrent: (HestiaSession) -> Boolean,
+    ): HestiaPresenceOnlyNegotiation = negotiatePresenceOnly(session, isCurrent)
+
+    /**
+     * Sends the single 0.133.0 opt-out drop (`prior_token` with `presence_opt_in` off) for an ended
+     * presence-only credential. Returns a credential if hestia answered 200 (for instance after the account
+     * gained receipts or a budget) so the caller can revoke it before clearing.
+     */
+    internal suspend fun dropEndedPresenceOnly(
+        session: HestiaSession,
+        deviceName: String,
+        prior: HestiaDeviceCredential,
+        isCurrent: (HestiaSession) -> Boolean,
+    ): HestiaDeviceCredential {
+        requireCurrent(session, isCurrent)
+        if (prior.origin != session.origin || prior.actor != session.user) {
+            throw HestiaFailure(HestiaFailureKind.Unauthorized)
+        }
+        require(deviceName.isNotBlank() && deviceName.codePointCount(0, deviceName.length) <= 64 &&
+            deviceName.none(Char::isISOControl)) { "Invalid device name" }
+        val body = buildJsonObject {
+            put("device_name", deviceName)
+            put("prior_token", prior.token)
+        }.toString()
+        val request = HestiaRequest(
+            session.origin,
+            "POST",
+            HestiaDeviceExchangePath,
+            session.installationBearer(),
+            body,
+            contractVersion = HestiaPresenceOnlyExchangeContract,
+        )
+        val response = transport.execute(request)
+        currentCoroutineContext().ensureActive()
+        if (response.status != HttpURLConnection.HTTP_OK) {
+            throw HestiaDeviceRequestFailure(response.status, response.authErrorCode())
+        }
+        return HestiaDeviceCredential.fromExchange(session, response.readObject()) ?: invalidReply()
+    }
+
+    /**
      * Checks whether renewal retry is supported for [authorization]. A presence-only account uses
      * `device_token_renewal_retry` from the same 0.133.0 features reply that authorized it; all other
      * accounts run the existing 0.126.0 probe.
@@ -616,7 +668,7 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
     private suspend fun negotiatePresenceOnly(
         session: HestiaSession,
         isCurrent: (HestiaSession) -> Boolean,
-    ): PresenceOnlyNegotiation {
+    ): HestiaPresenceOnlyNegotiation {
         val response = try {
             executeProbe(
                 HestiaRequest(
@@ -631,41 +683,36 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: HestiaFailure) {
-            return PresenceOnlyNegotiation(HestiaPresenceOnlySupport.Failed)
+            return HestiaPresenceOnlyNegotiation(HestiaPresenceOnlySupport.Failed)
         } catch (_: HestiaDeviceRequestFailure) {
-            return PresenceOnlyNegotiation(HestiaPresenceOnlySupport.Failed)
+            return HestiaPresenceOnlyNegotiation(HestiaPresenceOnlySupport.Failed)
         }
         if (response.status in MissingFeaturesStatuses) {
-            return PresenceOnlyNegotiation(HestiaPresenceOnlySupport.Unsupported)
+            return HestiaPresenceOnlyNegotiation(HestiaPresenceOnlySupport.Unsupported)
         }
         if (response.status != HttpURLConnection.HTTP_OK) {
-            return PresenceOnlyNegotiation(HestiaPresenceOnlySupport.Failed)
+            return HestiaPresenceOnlyNegotiation(HestiaPresenceOnlySupport.Failed)
         }
         val advertised = try {
             response.readObject()
         } catch (_: HestiaFailure) {
-            return PresenceOnlyNegotiation(HestiaPresenceOnlySupport.Unsupported)
+            return HestiaPresenceOnlyNegotiation(HestiaPresenceOnlySupport.Unsupported)
         } catch (_: HestiaDeviceRequestFailure) {
-            return PresenceOnlyNegotiation(HestiaPresenceOnlySupport.Failed)
+            return HestiaPresenceOnlyNegotiation(HestiaPresenceOnlySupport.Failed)
         }
         val authContract = advertised["auth_contract"].unquoted()?.intOrNull
-            ?: return PresenceOnlyNegotiation(HestiaPresenceOnlySupport.Unsupported)
+            ?: return HestiaPresenceOnlyNegotiation(HestiaPresenceOnlySupport.Unsupported)
         val names = advertised["features"].stringSet()
-            ?: return PresenceOnlyNegotiation(HestiaPresenceOnlySupport.Unsupported)
+            ?: return HestiaPresenceOnlyNegotiation(HestiaPresenceOnlySupport.Unsupported)
         if (advertised.malformedFeatureDocument() || authContract < 2 || !names.containsAll(ModernFeatures)) {
-            return PresenceOnlyNegotiation(HestiaPresenceOnlySupport.Unsupported)
+            return HestiaPresenceOnlyNegotiation(HestiaPresenceOnlySupport.Unsupported)
         }
         if (advertised["device_token_presence_only"] != JsonPrimitive(true)) {
-            return PresenceOnlyNegotiation(HestiaPresenceOnlySupport.Unsupported)
+            return HestiaPresenceOnlyNegotiation(HestiaPresenceOnlySupport.Unsupported)
         }
         val renewalRetry = advertised["device_token_renewal_retry"] == JsonPrimitive(true)
-        return PresenceOnlyNegotiation(HestiaPresenceOnlySupport.Supported, renewalRetry = renewalRetry)
+        return HestiaPresenceOnlyNegotiation(HestiaPresenceOnlySupport.Supported, renewalRetry = renewalRetry)
     }
-
-    private data class PresenceOnlyNegotiation(
-        val support: HestiaPresenceOnlySupport,
-        val renewalRetry: Boolean = false,
-    )
 
     private fun negotiated(enabled: Boolean) =
         DelegatedBudgetNegotiation(enabled = enabled, contract = HestiaDelegatedBudgetContract)
