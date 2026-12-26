@@ -3,14 +3,14 @@
     <string name="hestia_open">Tengjast Hestia</string>
     <string name="hestia_back_to_receipts">Til baka í kvittanir</string>
     <string name="hestia_server_address">Vistfang þjóns</string>
-    <string name="hestia_connect">Tengjast</string>
+    <string name="hestia_connect">Vista og tengjast</string>
     <string name="hestia_change_server">Skipta um þjón</string>
     <string name="hestia_username">Notandanafn</string>
     <string name="hestia_password">Lykilorð</string>
     <string name="hestia_sign_in">Skrá inn</string>
     <string name="hestia_sign_out">Skrá út</string>
     <string name="hestia_disconnect">Rjúfa tengingu</string>
-    <string name="hestia_connecting">Tengist Hestia…</string>
+    <string name="hestia_connecting">Tengist…</string>
     <string name="hestia_local_network">Leyfa aðgang að staðarneti</string>
     <string name="hestia_local_network_denied">Til að tengjast þjóni á staðarnetinu skaltu leyfa aðgang að staðarneti í stillingum.</string>
     <string name="hestia_summary">Yfirlit heimilis</string>

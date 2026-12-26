@@ -3,14 +3,14 @@
     <string name="hestia_open">Conectar ao Hestia</string>
     <string name="hestia_back_to_receipts">Voltar aos recibos</string>
     <string name="hestia_server_address">Endereço do servidor</string>
-    <string name="hestia_connect">Conectar</string>
+    <string name="hestia_connect">Salvar e conectar</string>
     <string name="hestia_change_server">Alterar servidor</string>
     <string name="hestia_username">Nome de usuário</string>
     <string name="hestia_password">Senha</string>
     <string name="hestia_sign_in">Entrar</string>
     <string name="hestia_sign_out">Sair</string>
     <string name="hestia_disconnect">Desconectar</string>
-    <string name="hestia_connecting">Conectando ao Hestia…</string>
+    <string name="hestia_connecting">Conectando…</string>
     <string name="hestia_local_network">Permitir acesso à rede local</string>
     <string name="hestia_local_network_denied">Para acessar um servidor local, permita o acesso à rede local nas Configurações.</string>
     <string name="hestia_summary">Visão geral da casa</string>

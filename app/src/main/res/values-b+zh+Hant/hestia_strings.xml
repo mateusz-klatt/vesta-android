@@ -3,14 +3,14 @@
     <string name="hestia_open">連線至 Hestia</string>
     <string name="hestia_back_to_receipts">返回收據</string>
     <string name="hestia_server_address">伺服器地址</string>
-    <string name="hestia_connect">連線</string>
+    <string name="hestia_connect">儲存並連線</string>
     <string name="hestia_change_server">變更伺服器</string>
     <string name="hestia_username">用戶名稱</string>
     <string name="hestia_password">密碼</string>
     <string name="hestia_sign_in">登入</string>
     <string name="hestia_sign_out">登出</string>
     <string name="hestia_disconnect">中斷連線</string>
-    <string name="hestia_connecting">正在聯絡 Hestia…</string>
+    <string name="hestia_connecting">正在連線…</string>
     <string name="hestia_local_network">允許存取區域網路</string>
     <string name="hestia_local_network_denied">若要連線至區域網路的伺服器，請在設定中允許存取區域網路。</string>
     <string name="hestia_summary">住家概覽</string>
@@ -21,7 +21,7 @@
     <string name="hestia_signed_in_as">已登入為 %1$s</string>
     <string name="hestia_invalid_address">請輸入伺服器的 HTTPS 位址，例如 https://hestia.example。</string>
     <string name="hestia_unauthorized">無法登入 Hestia。請檢查使用者名稱和密碼。</string>
-    <string name="hestia_session_ended">工作階段已結束，請重新登入。</string>
+    <string name="hestia_session_ended">你的工作階段已結束。請重新登入。</string>
     <string name="hestia_back">返回</string>
     <string name="hestia_forbidden">Hestia 拒絕存取住家概覽。</string>
     <string name="hestia_redirect">Hestia 將此請求重新導向。請檢查伺服器位址。</string>

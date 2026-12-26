@@ -3,14 +3,14 @@
     <string name="hestia_open">Poveži se s Hestijom</string>
     <string name="hestia_back_to_receipts">Natrag na račune</string>
     <string name="hestia_server_address">Adresa poslužitelja</string>
-    <string name="hestia_connect">Poveži se</string>
+    <string name="hestia_connect">Spremi i poveži</string>
     <string name="hestia_change_server">Promijeni poslužitelj</string>
     <string name="hestia_username">Korisničko ime</string>
     <string name="hestia_password">Lozinka</string>
     <string name="hestia_sign_in">Prijava</string>
     <string name="hestia_sign_out">Odjava</string>
     <string name="hestia_disconnect">Prekini vezu</string>
-    <string name="hestia_connecting">Povezivanje s Hestijom…</string>
+    <string name="hestia_connecting">Povezivanje…</string>
     <string name="hestia_local_network">Dopusti pristup lokalnoj mreži</string>
     <string name="hestia_local_network_denied">Za povezivanje s lokalnim poslužiteljem dopusti pristup lokalnoj mreži u postavkama.</string>
     <string name="hestia_summary">Pregled doma</string>
@@ -21,7 +21,7 @@
     <string name="hestia_signed_in_as">Prijavljen korisnik: %1$s</string>
     <string name="hestia_invalid_address">Unesi HTTPS adresu poslužitelja, primjerice https://hestia.example.</string>
     <string name="hestia_unauthorized">Prijava u Hestiju nije uspjela. Provjeri korisničko ime i lozinku.</string>
-    <string name="hestia_session_ended">Vaša je sesija završila. Prijavite se ponovno.</string>
+    <string name="hestia_session_ended">Vaša sesija je završila. Prijavite se ponovno.</string>
     <string name="hestia_back">Natrag</string>
     <string name="hestia_forbidden">Hestia nije dopustila pristup pregledu doma.</string>
     <string name="hestia_redirect">Hestia je preusmjerila zahtjev. Provjeri adresu poslužitelja.</string>

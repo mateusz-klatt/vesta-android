@@ -74,7 +74,7 @@ class HestiaDevicePairingSectionTest {
         compose.onNode(isDialog()).assertDoesNotExist()
 
         compose.onNodeWithText("Unpair phone").performClick()
-        confirmation("This device will lose access to receipts.").assertIsDisplayed()
+        confirmation("This phone will lose access to receipts.").assertIsDisplayed()
         confirmation("Cancel").performClick()
         compose.runOnIdle { assertEquals(listOf("pair"), actions) }
 

@@ -3,14 +3,14 @@
     <string name="hestia_open">Connettiti a Hestia</string>
     <string name="hestia_back_to_receipts">Torna agli scontrini</string>
     <string name="hestia_server_address">Indirizzo server</string>
-    <string name="hestia_connect">Connetti</string>
+    <string name="hestia_connect">Salva e connetti</string>
     <string name="hestia_change_server">Cambia server</string>
     <string name="hestia_username">Nome utente</string>
     <string name="hestia_password">Password</string>
     <string name="hestia_sign_in">Accedi</string>
     <string name="hestia_sign_out">Esci</string>
     <string name="hestia_disconnect">Disconnetti</string>
-    <string name="hestia_connecting">Connessione a Hestia…</string>
+    <string name="hestia_connecting">Connessione…</string>
     <string name="hestia_local_network">Consenti l’accesso alla rete locale</string>
     <string name="hestia_local_network_denied">Per raggiungere un server locale, consenti l’accesso alla rete locale nelle impostazioni.</string>
     <string name="hestia_summary">Panoramica di casa</string>

@@ -3,14 +3,14 @@
     <string name="hestia_open">Izveidot savienojumu ar Hestia</string>
     <string name="hestia_back_to_receipts">Atpakaļ pie čekiem</string>
     <string name="hestia_server_address">Servera adrese</string>
-    <string name="hestia_connect">Izveidot savienojumu</string>
+    <string name="hestia_connect">Saglabāt un savienot</string>
     <string name="hestia_change_server">Mainīt serveri</string>
     <string name="hestia_username">Lietotājvārds</string>
     <string name="hestia_password">Parole</string>
     <string name="hestia_sign_in">Pieteikties</string>
     <string name="hestia_sign_out">Izrakstīties</string>
     <string name="hestia_disconnect">Pārtraukt savienojumu</string>
-    <string name="hestia_connecting">Notiek savienojuma izveide ar Hestia…</string>
+    <string name="hestia_connecting">Notiek savienošana…</string>
     <string name="hestia_local_network">Atļaut piekļuvi lokālajam tīklam</string>
     <string name="hestia_local_network_denied">Lai piekļūtu lokālajam serverim, iestatījumos atļaujiet piekļuvi lokālajam tīklam.</string>
     <string name="hestia_summary">Mājokļa pārskats</string>

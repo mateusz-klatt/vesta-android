@@ -7,5 +7,5 @@
     <string name="hestia_pairing_cancel">Batal</string>
     <string name="hestia_pairing_pair_device">Pasangkan peranti</string>
     <string name="hestia_pairing_unpair_device">Nyahpasangkan telefon</string>
-    <string name="hestia_pairing_unpair_consequence">Peranti ini tidak lagi dapat mengakses resit.</string>
+    <string name="hestia_pairing_unpair_consequence">Telefon ini tidak lagi dapat mengakses resit.</string>
 </resources>

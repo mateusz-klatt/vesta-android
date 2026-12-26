@@ -3,14 +3,14 @@
     <string name="hestia_open">Hestia-তে সংযোগ করুন</string>
     <string name="hestia_back_to_receipts">রসিদে ফিরে যান</string>
     <string name="hestia_server_address">সার্ভারের ঠিকানা</string>
-    <string name="hestia_connect">সংযোগ করুন</string>
+    <string name="hestia_connect">সংরক্ষণ করে সংযোগ করুন</string>
     <string name="hestia_change_server">সার্ভার বদলান</string>
     <string name="hestia_username">ব্যবহারকারীর নাম</string>
     <string name="hestia_password">পাসওয়ার্ড</string>
     <string name="hestia_sign_in">সাইন ইন</string>
     <string name="hestia_sign_out">সাইন আউট</string>
     <string name="hestia_disconnect">সংযোগ বিচ্ছিন্ন করুন</string>
-    <string name="hestia_connecting">Hestia-র সঙ্গে যোগাযোগ করা হচ্ছে…</string>
+    <string name="hestia_connecting">সংযোগ হচ্ছে…</string>
     <string name="hestia_local_network">স্থানীয় নেটওয়ার্কে প্রবেশের অনুমতি দিন</string>
     <string name="hestia_local_network_denied">স্থানীয় সার্ভারে পৌঁছাতে সেটিংসে স্থানীয় নেটওয়ার্কে প্রবেশের অনুমতি দিন।</string>
     <string name="hestia_summary">বাড়ির সারসংক্ষেপ</string>

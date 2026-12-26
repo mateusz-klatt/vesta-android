@@ -3,14 +3,14 @@
     <string name="hestia_open">Pripojiť sa k systému Hestia</string>
     <string name="hestia_back_to_receipts">Späť k účtenkám</string>
     <string name="hestia_server_address">Adresa servera</string>
-    <string name="hestia_connect">Pripojiť sa</string>
+    <string name="hestia_connect">Uložiť a pripojiť</string>
     <string name="hestia_change_server">Zmeniť server</string>
     <string name="hestia_username">Používateľské meno</string>
     <string name="hestia_password">Heslo</string>
     <string name="hestia_sign_in">Prihlásiť sa</string>
     <string name="hestia_sign_out">Odhlásiť sa</string>
     <string name="hestia_disconnect">Odpojiť sa od servera</string>
-    <string name="hestia_connecting">Pripájanie k systému Hestia…</string>
+    <string name="hestia_connecting">Pripájanie…</string>
     <string name="hestia_local_network">Povoliť prístup k lokálnej sieti</string>
     <string name="hestia_local_network_denied">Ak sa chcete pripojiť k lokálnemu serveru, povoľte v nastaveniach prístup k lokálnej sieti.</string>
     <string name="hestia_summary">Prehľad domácnosti</string>

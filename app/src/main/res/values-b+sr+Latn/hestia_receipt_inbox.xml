@@ -5,9 +5,9 @@
     <string name="hestia_receipt_inbox_receipt">Račun</string>
     <string name="hestia_receipt_inbox_empty">Nema računa za pregled</string>
     <string name="hestia_receipt_inbox_unknown_merchant">Nepoznat trgovac</string>
-    <string name="hestia_receipt_inbox_imported">Увезено</string>
+    <string name="hestia_receipt_inbox_imported">Uvezeno</string>
     <string name="hestia_receipt_inbox_needs_review">Za pregled</string>
-    <string name="hestia_receipt_inbox_draft">Нацрт</string>
+    <string name="hestia_receipt_inbox_draft">Nacrt</string>
     <string name="hestia_receipt_inbox_confirmed">Račun je sačuvan</string>
     <string name="hestia_receipt_inbox_unknown">Nepoznato</string>
     <string name="hestia_receipt_inbox_shop">Prodavnica</string>

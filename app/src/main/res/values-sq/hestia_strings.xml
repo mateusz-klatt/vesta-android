@@ -3,14 +3,14 @@
     <string name="hestia_open">Lidhu me Hestia</string>
     <string name="hestia_back_to_receipts">Kthehu te faturat</string>
     <string name="hestia_server_address">Adresa e serverit</string>
-    <string name="hestia_connect">Lidhu</string>
+    <string name="hestia_connect">Ruaj dhe lidhu</string>
     <string name="hestia_change_server">Ndrysho serverin</string>
     <string name="hestia_username">Emër përdoruesi</string>
     <string name="hestia_password">Fjalëkalim</string>
     <string name="hestia_sign_in">Hyr</string>
     <string name="hestia_sign_out">Dil</string>
     <string name="hestia_disconnect">Shkëputu nga serveri</string>
-    <string name="hestia_connecting">Po lidhet me Hestia…</string>
+    <string name="hestia_connecting">Po lidhet…</string>
     <string name="hestia_local_network">Lejo qasjen në rrjetin lokal</string>
     <string name="hestia_local_network_denied">Për t’u lidhur me një server lokal, lejo qasjen në rrjetin lokal te cilësimet.</string>
     <string name="hestia_summary">Përmbledhje e shtëpisë</string>
@@ -21,7 +21,7 @@
     <string name="hestia_signed_in_as">Je identifikuar si %1$s</string>
     <string name="hestia_invalid_address">Shkruaj adresën HTTPS të serverit, për shembull https://hestia.example.</string>
     <string name="hestia_unauthorized">Identifikimi në Hestia dështoi. Kontrollo emrin e përdoruesit dhe fjalëkalimin.</string>
-    <string name="hestia_session_ended">Sesioni juaj përfundoi. Identifikohuni përsëri.</string>
+    <string name="hestia_session_ended">Sesioni yt përfundoi. Hyr përsëri.</string>
     <string name="hestia_back">Prapa</string>
     <string name="hestia_forbidden">Hestia refuzoi qasjen në përmbledhjen e shtëpisë.</string>
     <string name="hestia_redirect">Hestia e ridrejtoi këtë kërkesë. Kontrollo adresën e serverit.</string>

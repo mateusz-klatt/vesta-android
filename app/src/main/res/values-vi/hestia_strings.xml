@@ -3,14 +3,14 @@
     <string name="hestia_open">Kết nối với Hestia</string>
     <string name="hestia_back_to_receipts">Quay lại hóa đơn</string>
     <string name="hestia_server_address">Địa chỉ máy chủ</string>
-    <string name="hestia_connect">Kết nối</string>
+    <string name="hestia_connect">Lưu và kết nối</string>
     <string name="hestia_change_server">Đổi máy chủ</string>
     <string name="hestia_username">Tên đăng nhập</string>
     <string name="hestia_password">Mật khẩu</string>
     <string name="hestia_sign_in">Đăng nhập</string>
     <string name="hestia_sign_out">Đăng xuất</string>
     <string name="hestia_disconnect">Ngắt kết nối</string>
-    <string name="hestia_connecting">Đang liên hệ với Hestia…</string>
+    <string name="hestia_connecting">Đang kết nối…</string>
     <string name="hestia_local_network">Cho phép truy cập mạng cục bộ</string>
     <string name="hestia_local_network_denied">Để truy cập máy chủ cục bộ, hãy cho phép truy cập mạng cục bộ trong Cài đặt.</string>
     <string name="hestia_summary">Tổng quan ngôi nhà</string>

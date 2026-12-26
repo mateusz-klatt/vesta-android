@@ -3,14 +3,14 @@
     <string name="hestia_open">Hubungkan ke Hestia</string>
     <string name="hestia_back_to_receipts">Kembali ke struk</string>
     <string name="hestia_server_address">Alamat server</string>
-    <string name="hestia_connect">Hubungkan</string>
+    <string name="hestia_connect">Simpan &amp; hubungkan</string>
     <string name="hestia_change_server">Ganti server</string>
     <string name="hestia_username">Nama pengguna</string>
     <string name="hestia_password">Kata sandi</string>
     <string name="hestia_sign_in">Masuk</string>
     <string name="hestia_sign_out">Keluar</string>
     <string name="hestia_disconnect">Putuskan sambungan</string>
-    <string name="hestia_connecting">Menghubungi Hestia…</string>
+    <string name="hestia_connecting">Menghubungkan…</string>
     <string name="hestia_local_network">Izinkan akses jaringan lokal</string>
     <string name="hestia_local_network_denied">Untuk terhubung ke server lokal, izinkan akses jaringan lokal di Setelan.</string>
     <string name="hestia_summary">Ringkasan rumah</string>

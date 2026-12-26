@@ -5,14 +5,14 @@
     <string name="hestia_title" translatable="false">Hestia</string>
     <string name="hestia_server_address">Server address</string>
     <string name="hestia_server_example" translatable="false">https://hestia.example</string>
-    <string name="hestia_connect">Connect</string>
+    <string name="hestia_connect">Save &amp; connect</string>
     <string name="hestia_change_server">Change server</string>
     <string name="hestia_username">Username</string>
     <string name="hestia_password">Password</string>
     <string name="hestia_sign_in">Sign in</string>
     <string name="hestia_sign_out">Sign out</string>
     <string name="hestia_disconnect">Disconnect</string>
-    <string name="hestia_connecting">Contacting Hestia…</string>
+    <string name="hestia_connecting">Connecting…</string>
     <string name="hestia_local_network">Allow local network access</string>
     <string name="hestia_local_network_denied">To reach a local server, allow local network access in Settings.</string>
     <string name="hestia_summary">Home overview</string>

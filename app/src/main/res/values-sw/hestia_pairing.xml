@@ -7,5 +7,5 @@
     <string name="hestia_pairing_cancel">Ghairi</string>
     <string name="hestia_pairing_pair_device">Oanisha kifaa</string>
     <string name="hestia_pairing_unpair_device">Ondoa uoanishaji wa simu</string>
-    <string name="hestia_pairing_unpair_consequence">Kifaa hiki hakitaweza tena kufikia risiti.</string>
+    <string name="hestia_pairing_unpair_consequence">Simu hii haitaweza tena kufikia risiti.</string>
 </resources>

@@ -7,5 +7,5 @@
     <string name="hestia_pairing_cancel">Atcelt</string>
     <string name="hestia_pairing_pair_device">Savienot ierīci pārī</string>
     <string name="hestia_pairing_unpair_device">Atvienot tālruni no pāra</string>
-    <string name="hestia_pairing_unpair_consequence">Šai ierīcei vairs nebūs piekļuves čekiem.</string>
+    <string name="hestia_pairing_unpair_consequence">Šim tālrunim vairs nebūs piekļuves čekiem.</string>
 </resources>

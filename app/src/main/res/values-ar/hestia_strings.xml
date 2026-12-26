@@ -3,14 +3,14 @@
     <string name="hestia_open">اتصل بـ Hestia</string>
     <string name="hestia_back_to_receipts">العودة إلى الإيصالات</string>
     <string name="hestia_server_address">عنوان الخادم</string>
-    <string name="hestia_connect">اتصال</string>
+    <string name="hestia_connect">حفظ والاتصال</string>
     <string name="hestia_change_server">تغيير الخادم</string>
     <string name="hestia_username">اسم المستخدم</string>
     <string name="hestia_password">كلمة المرور</string>
     <string name="hestia_sign_in">تسجيل الدخول</string>
     <string name="hestia_sign_out">تسجيل الخروج</string>
     <string name="hestia_disconnect">قطع الاتصال</string>
-    <string name="hestia_connecting">جارٍ الاتصال بـ Hestia…</string>
+    <string name="hestia_connecting">جارٍ الاتصال…</string>
     <string name="hestia_local_network">السماح بالوصول إلى الشبكة المحلية</string>
     <string name="hestia_local_network_denied">للوصول إلى خادم محلي، اسمح بالوصول إلى الشبكة المحلية في الإعدادات.</string>
     <string name="hestia_summary">نظرة عامة على المنزل</string>
@@ -21,7 +21,7 @@
     <string name="hestia_signed_in_as">تم تسجيل الدخول باسم %1$s</string>
     <string name="hestia_invalid_address">أدخل عنوان HTTPS للخادم، مثل https://hestia.example.</string>
     <string name="hestia_unauthorized">تعذّر تسجيل دخولك إلى Hestia. تحقق من اسم المستخدم وكلمة المرور.</string>
-    <string name="hestia_session_ended">انتهت جلستك. سجّل الدخول مجددًا.</string>
+    <string name="hestia_session_ended">انتهت جلستك. سجّل الدخول مرة أخرى.</string>
     <string name="hestia_back">رجوع</string>
     <string name="hestia_forbidden">لم يسمح Hestia بالوصول إلى النظرة العامة على المنزل.</string>
     <string name="hestia_redirect">أعاد Hestia توجيه هذا الطلب. تحقق من عنوان الخادم.</string>
