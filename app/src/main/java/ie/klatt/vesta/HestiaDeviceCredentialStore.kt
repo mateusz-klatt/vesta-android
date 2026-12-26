@@ -377,7 +377,13 @@ internal open class HestiaDeviceCredentialStore(
                 DurableRead.Missing -> emptyMap()
                 DurableRead.Corrupt, DurableRead.Unavailable -> return@storageOperation false
             }
-            val activeKey = readInstall().credential?.let(::key)
+            val install = readInstall()
+            if (install.read == HestiaDeviceCredentialRead.Unavailable ||
+                install.read == HestiaDeviceCredentialRead.Corrupt
+            ) {
+                return@storageOperation false
+            }
+            val activeKey = install.credential?.let(::key)
             val entries = existing.toMutableMap()
             val successorKey = key(successor)
             entries.remove(successorKey)

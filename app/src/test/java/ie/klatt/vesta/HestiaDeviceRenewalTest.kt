@@ -896,7 +896,8 @@ class HestiaDeviceRenewalTest {
     @Test
     fun expiredProbeAdmissionAndPriorMapAndLate409AndRemovalFailure() = runTest {
         // 1. authorizeExpiredProbe admits only the exact installed expired bearer with matching pre-suspension revision
-        val store = HestiaDeviceCredentialStore(folder.newFolder(), TestKeys, guardsTransport = true)
+        val storeDir = folder.newFolder()
+        val store = HestiaDeviceCredentialStore(storeDir, TestKeys, guardsTransport = true)
         val live = makeCredential("hdt1.synthetic-probe-live", tokenId = "slot-p", presence = true)
         val second = makeCredential("hdt1.synthetic-probe-second", tokenId = "slot-p", presence = true)
         assertTrue(store.save(live))
@@ -938,6 +939,14 @@ class HestiaDeviceRenewalTest {
             val extra = makeCredential("hdt1.synthetic-extra-$i", tokenId = "slot-e$i", presence = true)
             assertTrue(store.saveRenewalPrior(prior, extra))
         }
+        assertEquals(prior.token, store.readRenewalPrior(live)?.token)
+        // Corrupting the installed record while the map is full aborts staging without evicting live's prior
+        val installDir = java.io.File(storeDir, "hestia-device-installed.v2")
+        val recordFile = checkNotNull(installDir.listFiles()?.firstOrNull { it.name.startsWith("record-") })
+        val savedBytes = recordFile.readBytes()
+        recordFile.writeBytes(byteArrayOf(2, 0, 1, 2))
+        assertFalse(store.saveRenewalPrior(prior, makeCredential("hdt1.synthetic-overflow", tokenId = "slot-ov", presence = true)))
+        recordFile.writeBytes(savedBytes)
         assertEquals(prior.token, store.readRenewalPrior(live)?.token)
         store.clearRenewalPrior(second)
         assertNull(store.readRenewalPrior(second))
