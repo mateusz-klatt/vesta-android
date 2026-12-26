@@ -43,7 +43,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.Instant
 import java.time.LocalDate
@@ -87,10 +86,9 @@ internal fun HestiaCalendarScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
+                    HestiaTitle(
                         stringResource(R.string.hestia_calendar_title),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        MaterialTheme.typography.titleLarge,
                     )
                 },
                 navigationIcon = {
