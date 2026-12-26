@@ -270,6 +270,7 @@ internal class HestiaConnectionViewModel(
             // The reporter marked the stored token expired; re-read it so Settings offers Pair again.
             presence.onCredentialExpired = { pairing.onCredentialExpired() }
             presence.onTokenAccepted = { bearer -> pairing.confirmTokenAccepted(bearer.origin, bearer.token) }
+            presence.onTokenInvalid = { bearer -> pairing.onTokenInvalid(bearer) }
             pairing.isInForeground = { inForeground }
             pairing.onPresenceTokenInstalled = {
                 presence.follow(pairing, pairing.state.value)

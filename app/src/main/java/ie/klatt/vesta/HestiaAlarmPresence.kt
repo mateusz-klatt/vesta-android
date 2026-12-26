@@ -373,6 +373,9 @@ internal class AlarmPresenceCoordinator(
     /** A report confirmed hestia accepted this bearer. */
     var onTokenAccepted: (AlarmReporterCredential) -> Unit = {}
 
+    /** A report met `device_token_invalid`, so the pairing controller can retry a saved ended prior once. */
+    var onTokenInvalid: (AlarmReporterCredential) -> Unit = {}
+
     /** Rotates the device token without presence_opt_in. @return true once hestia has dropped presence. */
     var withdrawPresence: (suspend () -> Boolean)? = null
 
@@ -1398,6 +1401,8 @@ internal class AlarmPresenceCoordinator(
                     if (nextMarker != marker) clearGate.unrecognizedToken = nextMarker
                     if (result != AlarmReportResult.Rejected && result != AlarmReportResult.Unrecognized) {
                         onTokenAccepted(current)
+                    } else if (result == AlarmReportResult.Unrecognized) {
+                        onTokenInvalid(current)
                     }
                     rejectedCredential = current.takeIf { result == AlarmReportResult.Rejected }
                     publish()
@@ -1515,6 +1520,8 @@ internal class AlarmPresenceCoordinator(
         val job = reportJob
         reportJob = null
         if (job != null && job != keep) job.cancel()
+        locatingPlaceJob?.cancel()
+        locatingPlaceJob = null
         homeGeneration++
     }
 

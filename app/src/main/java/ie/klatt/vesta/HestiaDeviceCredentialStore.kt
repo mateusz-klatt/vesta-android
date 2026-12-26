@@ -385,7 +385,9 @@ internal open class HestiaDeviceCredentialStore(
             if (body["successor"].stringValue() != key(successor)) return@storageOperation null
             val prior = (body["prior"] as? JsonObject)?.let(HestiaDeviceCredential::restore) ?: return@storageOperation null
             prior.takeIf {
-                it.origin == successor.origin && it.actor == successor.actor && it.ownerKey == successor.ownerKey
+                it.origin == successor.origin && it.actor == successor.actor &&
+                    it.owner == successor.owner && it.ownerKey == successor.ownerKey &&
+                    it.token != successor.token
             }?.asExpired()
         }
 

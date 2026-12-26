@@ -322,7 +322,11 @@ internal class HttpsHestiaTransport(
         private val ReceiptWritePaths = setOf(
             "/api/budget/receipts/parse-text", "/api/budget/receipts/confirm", "/api/budget/receipts/delete",
         )
-        private val VersionedReceiptConfirmErrors = setOf(HttpURLConnection.HTTP_BAD_REQUEST, HttpURLConnection.HTTP_CONFLICT)
+        private val VersionedReceiptConfirmErrors = setOf(
+            HttpURLConnection.HTTP_BAD_REQUEST,
+            HttpURLConnection.HTTP_UNAUTHORIZED,
+            HttpURLConnection.HTTP_CONFLICT,
+        )
         private val ManualLinkConfirmErrors = VersionedReceiptConfirmErrors + HttpURLConnection.HTTP_NOT_FOUND
         private val AttachEvidenceErrors = ManualLinkConfirmErrors + HttpURLConnection.HTTP_UNAUTHORIZED
         private val ManualLinkContract = HestiaReceiptTransactionSearchContract.Search.version
