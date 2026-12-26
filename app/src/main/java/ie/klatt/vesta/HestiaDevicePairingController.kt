@@ -195,6 +195,7 @@ internal class HestiaDevicePairingController(
      * snapshot. Keeps [credentialUnreadable] true until that read finishes so no recovered token is dropped.
      */
     fun reloadIfVaultRecovered(admission: HestiaDeviceRevocationCoordinator.Admission = admission()): Boolean {
+        if (!scope.isActive) return false
         val current = binding ?: return false
         val unreadableAdmission = current.unreadableAdmission ?: return false
         if (current.ownedCredential != null || !current.credentialUnreadable ||
@@ -212,7 +213,7 @@ internal class HestiaDevicePairingController(
             ) return@launch
             applyInstalled(current, stored)
             publish(current)
-        }.also { reload -> reload.invokeOnCompletion { if (binding === current) reloadIfVaultRecovered() } }
+        }
         return true
     }
 
@@ -912,10 +913,11 @@ internal class HestiaDevicePairingController(
                 }
             }
         }.also { check ->
-            check.invokeOnCompletion {
+            check.invokeOnCompletion { cause ->
                 runQueuedAlarmRecheck(current)
-                // While this check ran, a recovered vault could not be read again.
-                if (binding === current) reloadIfVaultRecovered()
+                // A reload asked for during this check was refused, so look once more. A cancelled check is left alone:
+                // whoever cancelled it reads again. A reload never asks for another one, or the two could chain.
+                if (cause == null && binding === current) reloadIfVaultRecovered()
             }
         }
     }

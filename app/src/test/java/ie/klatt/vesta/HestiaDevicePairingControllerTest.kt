@@ -988,6 +988,32 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
+    fun aClosedScopeEndsTheVaultRechecks() = runTest {
+        val scope = CoroutineScope(backgroundScope.coroutineContext + Job())
+        val fixture = Fixture(scope)
+        assertTrue(fixture.store.save(credential(Session)))
+        val queue = fixture.revocationDirectory()
+        queue.writeText("synthetic queue obstruction")
+        fixture.controller.bind(Session)
+        fixture.await { !it.isChecking }
+        assertTrue(fixture.controller.credentialUnreadable())
+
+        val closed = CompletableDeferred<Unit>()
+        fixture.afterRead = {
+            assertTrue(queue.delete())
+            assertTrue(fixture.reopenStore().readInstalled() is HestiaDeviceCredentialRead.Found)
+            scope.cancel()
+            closed.complete(Unit)
+        }
+        fixture.controller.refresh()
+        closed.await()
+        // Every job has to end, and none may start another one.
+        requireNotNull(scope.coroutineContext[Job]).join()
+        assertFalse(fixture.controller.reloadIfVaultRecovered())
+        assertTrue(fixture.controller.credentialUnreadable())
+    }
+
+    @Test
     fun reloadIfVaultRecoveredGuardsAgainstDoubleStartAndConcurrentRefresh() = runTest {
         val fixture = Fixture(backgroundScope)
         assertFalse(fixture.controller.reloadIfVaultRecovered())
