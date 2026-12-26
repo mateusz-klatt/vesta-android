@@ -903,6 +903,38 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
+    fun reloadIfVaultRecoveredGuardsAgainstDoubleStartAndConcurrentRefresh() = runTest {
+        val fixture = Fixture(backgroundScope)
+        assertFalse(fixture.controller.reloadIfVaultRecovered())
+
+        assertTrue(fixture.store.save(credential(Session)))
+        val queue = fixture.revocationDirectory()
+        queue.writeText("synthetic queue obstruction")
+        fixture.controller.bind(Session)
+        fixture.await { !it.isChecking }
+        assertTrue(fixture.controller.credentialUnreadable())
+        assertFalse(fixture.controller.reloadIfVaultRecovered())
+
+        assertTrue(queue.delete())
+        assertTrue(fixture.store.read(Session.origin, Session.user) is HestiaDeviceCredentialRead.Found)
+        assertTrue(fixture.controller.reloadIfVaultRecovered())
+        // A second call while vaultReload is active is ignored.
+        assertFalse(fixture.controller.reloadIfVaultRecovered())
+        // Passing an unreadable admission snapshot is ignored when a reload isn't active.
+        fixture.controller.refresh()
+        assertFalse(fixture.controller.reloadIfVaultRecovered())
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired && !it.isChecking }
+        assertFalse(fixture.controller.credentialUnreadable())
+
+        // Passing a synthetic admission before any unreadable snapshot returns false cleanly.
+        assertFalse(
+            fixture.controller.reloadIfVaultRecovered(
+                HestiaDeviceRevocationCoordinator.Admission(revision = 999, unreadable = true),
+            ),
+        )
+    }
+
+    @Test
     fun aQuarantinedKeyImportsAHealthyJournalAtEightUntilForegroundReset() = runTest {
         val fixture = Fixture(backgroundScope)
         val bearer = credential(Session)
