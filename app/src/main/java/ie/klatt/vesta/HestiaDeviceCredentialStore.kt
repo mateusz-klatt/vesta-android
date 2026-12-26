@@ -212,17 +212,26 @@ internal open class HestiaDeviceCredentialStore(
         val credential: HestiaDeviceCredential? get() = install.credential
     }
 
-    open suspend fun read(origin: HestiaOrigin, actor: String): HestiaDeviceCredentialRead =
-        storageOperation(HestiaDeviceCredentialRead.Unavailable) {
-            val result = readActive()
-            if (result is HestiaDeviceCredentialRead.Found &&
+    /** @param admission as this read left it, before any other read could change it. */
+    class AdmittedRead(
+        val read: HestiaDeviceCredentialRead,
+        val admission: HestiaDeviceRevocationCoordinator.Admission,
+    )
+
+    suspend fun read(origin: HestiaOrigin, actor: String): HestiaDeviceCredentialRead =
+        readWithAdmission(origin, actor).read
+
+    open suspend fun readWithAdmission(origin: HestiaOrigin, actor: String): AdmittedRead = withContext(Dispatchers.IO) {
+        synchronized(coordinator.lock) {
+            val result = recover(HestiaDeviceCredentialRead.Unavailable) { readActive() }
+            val foreign = result is HestiaDeviceCredentialRead.Found &&
                 (result.credential.origin != origin || result.credential.actor != actor)
-            ) {
-                HestiaDeviceCredentialRead.Missing
-            } else {
-                result
-            }
+            AdmittedRead(
+                if (foreign) HestiaDeviceCredentialRead.Missing else result,
+                coordinator.admission.get(),
+            )
         }
+    }
 
     /** The installed credential, whichever account it belongs to. A token queued for revocation is not one. */
     open suspend fun readInstalled(): HestiaDeviceCredentialRead =

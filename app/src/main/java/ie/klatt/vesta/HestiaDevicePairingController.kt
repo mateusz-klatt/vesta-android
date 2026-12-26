@@ -1368,7 +1368,8 @@ internal class HestiaDevicePairingController(
         var missing = false
         var unreadable = false
         revokeForeignPresence(current)
-        val problem = when (val record = store.read(current.session.origin, current.session.user)) {
+        val stored = store.readWithAdmission(current.session.origin, current.session.user)
+        val problem = when (val record = stored.read) {
             is HestiaDeviceCredentialRead.Found -> if (current.owns(record.credential)) {
                 // Receipt grants govern use and issuance. This record remains revocable by its owner.
                 credential = record.credential
@@ -1392,7 +1393,8 @@ internal class HestiaDevicePairingController(
             attemptStore.clearIfIdle(current.session.origin, current.session.user, marker)
             attempt = readAttempt(current)
         }
-        val unreadableAdmission = if (unreadable) store.coordinator.admission.get() else null
+        // A worker may have read the vault since. Only the admission of this read shows that it moved on.
+        val unreadableAdmission = stored.admission.takeIf { unreadable }
         return InstalledCredential(credential, problem, attempt, missing, unreadable, unreadableAdmission)
     }
 
