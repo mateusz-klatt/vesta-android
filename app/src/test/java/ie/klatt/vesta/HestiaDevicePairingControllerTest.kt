@@ -444,6 +444,72 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
+    fun followReadsAdmissionOncePerAccessUpdate() = runTest {
+        val fixture = Fixture(
+            backgroundScope,
+            capabilitiesReply = { presenceCapabilities(true) },
+            exchange = { exchangeReply(OneDevice, listOf(ReceiptAdd, HestiaPresenceReportPermission)) },
+        )
+        val presence = AlarmPresenceCoordinator(
+            store = MemoryAlarmEnrollmentStore(),
+            geofence = object : AlarmGeofenceMonitor {
+                override fun replace(home: AlarmHome, requestId: String, onSettled: (AlarmFenceResult) -> Unit) = true
+                override fun clear() = Unit
+            },
+            scheduler = object : AlarmRefreshScheduler {
+                override fun ensure() = Unit
+                override fun cancel() = Unit
+                override fun deliverSoon() = Unit
+            },
+            locator = AlarmLocator { AlarmHome.of(10.0, 20.0) },
+            reporter = AlarmPresenceReporter { _, _, _ -> AlarmReportResult.Recorded },
+            scope = backgroundScope,
+            locationGranted = { true },
+        )
+        assertTrue(fixture.store.save(credential(Session, permissions = listOf(ReceiptAdd, HestiaPresenceReportPermission))))
+        fixture.intentSource = { presence.reportingIntent }
+        fixture.readySource = { presence.enrollmentReady }
+        presence.enrollPresence = { begin -> fixture.controller.enrollPresence(begin) }
+        fixture.bindReady()
+        presence.follow(fixture.controller, fixture.current)
+        presence.onToggle(true, fineGranted = true, backgroundGranted = true)
+        presence.setHomeHere()
+        runCurrent()
+        presence.follow(fixture.controller, fixture.current)
+        assertEquals(AlarmRepair.None, presence.ui.value.repair)
+
+        val admitted = fixture.store.coordinator.admission.get()
+        val key = checkNotNull(admitted.key)
+        val running = java.util.concurrent.atomic.AtomicBoolean(true)
+        val flips = java.util.concurrent.atomic.AtomicInteger(0)
+        val flipper = kotlin.concurrent.thread(isDaemon = true) {
+            var markUnreadable = true
+            while (running.get()) {
+                if (markUnreadable) {
+                    fixture.store.coordinator.invalidate(key, unreadable = true)
+                } else {
+                    fixture.store.coordinator.admission.set(admitted)
+                }
+                markUnreadable = !markUnreadable
+                flips.incrementAndGet()
+            }
+        }
+        try {
+            repeat(2_000) {
+                presence.follow(fixture.controller, fixture.current)
+                assertEquals(AlarmRepair.None, presence.ui.value.repair)
+            }
+        } finally {
+            running.set(false)
+            flipper.join(5_000)
+            fixture.store.coordinator.admission.set(admitted)
+            presence.follow(fixture.controller, fixture.current)
+        }
+        assertTrue(flips.get() > 0)
+        assertEquals(AlarmRepair.None, presence.ui.value.repair)
+    }
+
+    @Test
     fun unpairStoresTheAlarmsPartBeforeItRevokes() = runTest {
         val fixture = Fixture(backgroundScope)
         assertTrue(fixture.store.save(credential(Session)))
