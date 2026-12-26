@@ -1233,6 +1233,89 @@ class HestiaDeviceRevocationTest {
         }
     }
 
+    @Test
+    fun aConcurrentAdmissionBetweenHandoffMasksIsClearedAgain() = runTest {
+        val phone = Phone()
+        val installed = phone.install("first")
+        val admitted = phone.store.coordinator.admission.get()
+        val beforeRevision = admitted.revision
+        assertTrue(phone.store.cachedAdmission(installed))
+        phone.disk.refuse(DiskStep.Write) { it.extension == "revoke" }
+
+        val started = CountDownLatch(1)
+        val released = CountDownLatch(1)
+        var handoffResult = true
+        val caller = thread(isDaemon = true) {
+            started.countDown()
+            handoffResult = runBlocking { phone.store.handoff(HestiaRevocationHandoff(installed)) }
+            released.countDown()
+        }
+        synchronized(phone.store.coordinator.lock) {
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (phone.store.coordinator.admission.get().revision == beforeRevision && System.nanoTime() < deadline) {
+                Thread.sleep(1)
+            }
+            assertTrue(phone.store.coordinator.admission.get().revision > beforeRevision)
+            // Simulate a concurrent check admitting the token after the outer mask and before handoffs[...] is recorded.
+            phone.store.coordinator.admission.set(admitted)
+        }
+        assertTrue(released.await(5, TimeUnit.SECONDS))
+        caller.join(5_000)
+        assertFalse(handoffResult)
+        assertFalse(phone.store.cachedAdmission(installed))
+        assertEquals(HestiaDeviceCredentialRead.Missing, phone.store.readInstalled())
+    }
+
+    @Test
+    fun aFailedCompareAndSetInMaskUnreadableKeepsAGivenUpBearerCleared() = runTest {
+        val phone = Phone()
+        val installed = phone.install("first")
+        val key = checkNotNull(phone.store.coordinator.admission.get().key)
+        phone.disk.fault = { step, file ->
+            if (step == DiskStep.List && file.name == "hestia-device-revocations.v1") {
+                phone.store.coordinator.invalidate(key, unreadable = false)
+                DiskFault.Refused
+            } else {
+                null
+            }
+        }
+        assertEquals(HestiaDeviceCredentialRead.Unavailable, phone.store.readInstalled())
+        assertFalse(phone.store.cachedAdmission(installed))
+        assertFalse(phone.store.installUnreadable())
+
+        // When another bearer's revision change causes the CAS failure, the installed token still marks unreadable.
+        val otherPhone = Phone()
+        val admittedAgain = otherPhone.install("first")
+        assertTrue(otherPhone.store.cachedAdmission(admittedAgain))
+        otherPhone.disk.fault = { step, file ->
+            if (step == DiskStep.List && file.name == "hestia-device-revocations.v1") {
+                otherPhone.store.coordinator.invalidate("other-synthetic-key")
+                DiskFault.Refused
+            } else {
+                null
+            }
+        }
+        assertEquals(HestiaDeviceCredentialRead.Unavailable, otherPhone.store.readInstalled())
+        assertFalse(otherPhone.store.cachedAdmission(admittedAgain))
+        assertTrue(otherPhone.store.installUnreadable())
+    }
+
+    @Test
+    fun aRevokingCredentialWhoseMergeThrowsIsUnavailable() = runTest {
+        val phone = Phone()
+        assertTrue(phone.store.save(credential("first").asRevoking()))
+        phone.disk.refuse(DiskStep.Read) { it.name.endsWith(".refused") }
+        assertEquals(HestiaDeviceCredentialRead.Unavailable, phone.store.readInstalled())
+        assertFalse(phone.store.installUnreadable())
+
+        phone.disk.heal()
+        assertEquals(HestiaDeviceCredentialRead.Missing, phone.store.readInstalled())
+        phone.reply = { Revoked }
+        assertTrue(phone.drain().settled)
+        assertEquals(listOf("first"), phone.sent)
+    }
+
     private suspend fun revokeAt(port: Int, scheme: String = "http"): HestiaResponse = HttpsHestiaTransport().execute(
         HestiaRequest(
             checkNotNull(HestiaOrigin.parse("$scheme://127.0.0.1:$port", allowLoopbackHttp = true)), "POST",
