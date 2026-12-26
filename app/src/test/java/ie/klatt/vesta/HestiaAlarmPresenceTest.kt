@@ -3998,12 +3998,21 @@ class HestiaAlarmPresenceTest {
         assertTrue(harness.coordinator.refreshFromWorker())
         assertEquals(AlarmRepair.Expired, harness.coordinator.ui.value.repair)
 
+        // An answer without a credential or confirmed missing state does not clear remembered expiry.
+        harness.coordinator.onAccess(
+            true, null, paired = false, account = account, deviceExpired = false, credentialMissing = false,
+        )
+        harness.coordinator.onAccess(true, credential, paired = true, account = account, deviceExpired = false)
+        assertEquals(AlarmRepair.Expired, harness.coordinator.ui.value.repair)
+
         // Pairing a new live token clears remembered expiry, even if the vault then becomes unreadable.
         harness.coordinator.onAccess(true, fresh, paired = true, account = account, deviceExpired = false)
         assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
         harness.coordinator.onAccess(
-            true, credential, paired = true, account = account, deviceExpired = false, credentialUnreadable = true,
+            true, null, paired = false, account = account, deviceExpired = false, credentialUnreadable = true,
         )
+        assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
+        harness.coordinator.onAccess(true, credential, paired = true, account = account, deviceExpired = false)
         assertEquals(AlarmRepair.None, harness.coordinator.ui.value.repair)
     }
 

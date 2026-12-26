@@ -866,7 +866,7 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
-    fun credentialUnreadableClearsOnceWorkerReadsVaultAndRevokingStaysUnavailable() = runTest {
+    fun credentialUnreadableStaysTrueUnderRevokingUnknownAndReloadsAfterWorkerRead() = runTest {
         val fixture = Fixture(backgroundScope)
         assertTrue(fixture.store.save(credential(Session)))
         val queue = fixture.revocationDirectory()
@@ -875,20 +875,31 @@ class HestiaDevicePairingControllerTest {
         fixture.controller.bind(Session)
         fixture.await { !it.isChecking }
         assertTrue(fixture.controller.credentialUnreadable())
+        assertFalse(fixture.controller.reloadIfVaultRecovered())
 
-        // Once a worker reads the vault cleanly, admission.unreadable clears and the controller no longer reports unreadable.
-        fixture.store.coordinator.admission.set(
-            HestiaDeviceRevocationCoordinator.Admission(fixture.store.coordinator.admission.get().revision + 1),
-        )
-        assertFalse(fixture.controller.credentialUnreadable())
-
-        // A revoking credential under an unreadable revocation queue returns Unavailable (never Missing).
+        // While ownedCredential is still null, a worker read keeps credentialUnreadable() true until sync reloads it.
         assertTrue(queue.delete())
+        val workerRead = fixture.store.read(Session.origin, Session.user)
+        assertTrue(workerRead is HestiaDeviceCredentialRead.Found)
+        assertTrue(fixture.controller.credentialUnreadable())
+
+        // Syncing after the worker read reloads the recovered token from disk instead of dropping it.
+        assertTrue(fixture.controller.reloadIfVaultRecovered())
+        fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired && !it.isChecking }
+        assertFalse(fixture.controller.credentialUnreadable())
+        assertTrue(fixture.controller.hasPairedDevice())
+        assertFalse(fixture.controller.reloadIfVaultRecovered())
+
+        // A revoking credential under an unreadable revocation queue returns Unavailable and stays unreadable in controller.
         val revoking = credential(Session).asRevoking()
         assertTrue(fixture.store.save(revoking))
         queue.writeText("synthetic queue obstruction")
-        val read = fixture.store.read(Session.origin, Session.user)
-        assertEquals(HestiaDeviceCredentialRead.Unavailable, read)
+        assertEquals(HestiaDeviceCredentialRead.Unavailable, fixture.store.read(Session.origin, Session.user))
+        fixture.controller.refresh()
+        fixture.await { !it.isChecking && it.problem == HestiaDevicePairingProblem.Storage }
+        assertTrue(fixture.controller.credentialUnreadable())
+        assertFalse(fixture.store.installUnreadable())
+        assertFalse(fixture.controller.reloadIfVaultRecovered())
     }
 
     @Test

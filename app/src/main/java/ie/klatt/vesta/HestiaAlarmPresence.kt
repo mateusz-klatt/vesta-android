@@ -604,7 +604,7 @@ internal class AlarmPresenceCoordinator(
         // An unreadable vault says nothing new about a token already known to have expired.
         this.deviceExpired = deviceExpired || matchedExpired ||
             (credentialUnreadable && this.deviceExpired && stored.account == account)
-        if (!deviceExpired && !credentialUnreadable && !matchedExpired) {
+        if (!deviceExpired && !credentialUnreadable && !matchedExpired && (credential != null || (!paired && credentialMissing))) {
             expiredCredential = null
         }
         this.credential = credential.takeUnless { this.deviceExpired || it == refusedCredential }
