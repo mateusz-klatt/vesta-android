@@ -845,6 +845,7 @@ internal class HestiaDevicePairingController(
             alarmKnown = keepAlarmKnown,
             alarmRecheckRequired = keepAlarmRecheck,
         )
+        var credentialApplied = false
         probe = scope.launch {
             var legacy = false
             var denial: HestiaDevicePairingDenial? = null
@@ -902,6 +903,7 @@ internal class HestiaDevicePairingController(
             current.grantsStale = false
             current.message = null
             applyInstalled(current, stored)
+            credentialApplied = true
             publish(current)
             val renewAfterForeground = foregroundRenewalOwed
             foregroundRenewalOwed = false
@@ -915,9 +917,10 @@ internal class HestiaDevicePairingController(
         }.also { check ->
             check.invokeOnCompletion { cause ->
                 runQueuedAlarmRecheck(current)
-                // A reload asked for during this check was refused, so look once more. A cancelled check is left alone:
-                // whoever cancelled it reads again. A reload never asks for another one, or the two could chain.
-                if (cause == null && binding === current) reloadIfVaultRecovered()
+                // A reload asked for during this check was refused, so look once more. Not after a check that was
+                // cancelled or refused: a reload also settles foreign tokens, which needs an answer from hestia first.
+                // A reload never asks for another one, or the two could chain.
+                if (cause == null && credentialApplied && binding === current) reloadIfVaultRecovered()
             }
         }
     }

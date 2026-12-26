@@ -988,6 +988,28 @@ class HestiaDevicePairingControllerTest {
     }
 
     @Test
+    fun aRefusedCheckDoesNotReloadARecoveredVault() = runTest {
+        val fixture = Fixture(backgroundScope)
+        assertTrue(fixture.store.save(credential(Session)))
+        val queue = fixture.revocationDirectory()
+        queue.writeText("synthetic queue obstruction")
+        fixture.controller.bind(Session)
+        fixture.await { !it.isChecking }
+        assertTrue(fixture.controller.credentialUnreadable())
+
+        fixture.capabilitiesReply = {
+            assertTrue(queue.delete())
+            assertTrue(fixture.reopenStore().readInstalled() is HestiaDeviceCredentialRead.Found)
+            HestiaResponse(401)
+        }
+        fixture.controller.refresh()
+        fixture.await { it.denial == HestiaDevicePairingDenial.SignInRequired }
+        runCurrent()
+        // This starts one only if the refused check has not started it already.
+        assertTrue(fixture.controller.reloadIfVaultRecovered())
+    }
+
+    @Test
     fun aClosedScopeEndsTheVaultRechecks() = runTest {
         val scope = CoroutineScope(backgroundScope.coroutineContext + Job())
         val fixture = Fixture(scope)
