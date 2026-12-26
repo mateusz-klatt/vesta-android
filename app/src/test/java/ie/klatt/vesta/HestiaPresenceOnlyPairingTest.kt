@@ -1,0 +1,1163 @@
+package ie.klatt.vesta
+
+import java.util.Base64
+import javax.crypto.SecretKey
+import javax.crypto.spec.SecretKeySpec
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class HestiaPresenceOnlyPairingTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    @Test
+    fun presenceOnlyProbeNegotiates0133WithOrWithoutBudgetHttpAndUsesSameRenewalFlag() = runTest {
+        for (budgetHttpEnabled in listOf(true, false)) {
+            for (renewalRetry in listOf(true, false)) {
+                val requests = mutableListOf<HestiaRequest>()
+                val api = HestiaDeviceExchangeApi { request ->
+                    requests += request
+                    when {
+                        request.path == FeaturesPath && request.contractVersion == HestiaPresenceOnlyExchangeContract ->
+                            features0133(presenceOnly = "true", renewalRetry = renewalRetry.toString())
+                        request.path == FeaturesPath ->
+                            features0103(budgetHttp = budgetHttpEnabled)
+                        request.path == CapabilitiesPath ->
+                            presenceOnlyCapabilities()
+                        else -> error("Unexpected ${request.path}")
+                    }
+                }
+                val auth = requireNotNull(api.probe(Session) { true })
+                assertTrue("budgetHttp=$budgetHttpEnabled", auth.isPresenceOnly)
+                assertTrue(auth.canPairDevice)
+                assertTrue(auth.canReportPresence)
+                assertTrue(auth.presenceResolved)
+                assertFalse(auth.presenceUnsupported)
+                assertTrue(auth.offersExchange)
+                assertTrue(auth.pairsOwnSlot)
+                assertFalse(auth.canAddReceipt)
+                assertFalse(auth.canReadBudget)
+                assertFalse(auth.hasDelegatedBudgetGrant)
+                assertNull(auth.resolvedBudgetAccess())
+                assertEquals(HestiaPresenceOnlyExchangeContract, auth.exchangeContract)
+                assertEquals(renewalRetry, auth.supportsPresenceOnlyRenewalRetry)
+
+                // Renewal retry check for presence-only uses the same 0.133.0 answer without a 0.126.0 probe.
+                val countBeforeRenewalCheck = requests.size
+                assertEquals(renewalRetry, api.supportsDeviceTokenRenewalRetry(auth) { true })
+                assertEquals(countBeforeRenewalCheck, requests.size)
+                assertTrue(requests.none { it.contractVersion == HestiaDeviceRenewalContract })
+            }
+        }
+    }
+
+    @Test
+    fun olderServerAndMalformedFlagsFailClosedAndHidePresenceToggleWithoutErasingOptIn() = runTest {
+        val unsupported0133Replies = listOf(
+            // Older server omits device_token_presence_only.
+            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange"],"qr_origin":null}"""),
+            // Explicit false.
+            features0133(presenceOnly = "false", renewalRetry = "true"),
+            // Malformed flag values.
+            features0133(presenceOnly = "\"true\"", renewalRetry = "true"),
+            features0133(presenceOnly = "1", renewalRetry = "true"),
+            features0133(presenceOnly = "null", renewalRetry = "true"),
+            features0133(presenceOnly = "{}", renewalRetry = "true"),
+            features0133(presenceOnly = "[]", renewalRetry = "true"),
+            // auth_contract < 2 or missing device_exchange / capabilities.
+            HestiaResponse(200, """{"auth_contract":1,"features":["capabilities","device_exchange"],"qr_origin":null,"device_token_presence_only":true}"""),
+            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities"],"qr_origin":null,"device_token_presence_only":true}"""),
+            HestiaResponse(200, """{"auth_contract":2,"features":["device_exchange"],"qr_origin":null,"device_token_presence_only":true}"""),
+            // Malformed feature document fields.
+            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange"],"qr_origin":7,"device_token_presence_only":true}"""),
+            HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange"],"qr_origin":null,"budget_delegated_read":"true","device_token_presence_only":true}"""),
+            HestiaResponse(200, "not-json"),
+            HestiaResponse(404),
+        )
+        for ((index, reply) in unsupported0133Replies.withIndex()) {
+            val api = HestiaDeviceExchangeApi { request ->
+                when {
+                    request.path == FeaturesPath && request.contractVersion == HestiaPresenceOnlyExchangeContract -> reply
+                    request.path == FeaturesPath -> features0103(budgetHttp = false)
+                    request.path == CapabilitiesPath -> presenceOnlyCapabilities()
+                    else -> error("Unexpected ${request.path}")
+                }
+            }
+            val auth = requireNotNull(api.probe(Session) { true })
+            assertFalse("case $index", auth.isPresenceOnly)
+            assertFalse("case $index", auth.canPairDevice)
+            assertFalse("case $index", auth.canReportPresence)
+            assertFalse("case $index", auth.presenceResolved)
+            assertTrue("case $index", auth.presenceUnsupported)
+
+            // Verify AlarmPresenceCoordinator hides the toggle without erasing an existing saved opt-in.
+            val harness = createHarness(
+                budgetHttpEnabled = false,
+                features0133Reply = { reply },
+            )
+            harness.enrollmentStore.update {
+                AlarmEnrollment(reporting = true, home = Home, homeId = "home-1", account = Account)
+            }
+            harness.controller.bind(Session)
+            harness.awaitState { !it.isChecking }
+            harness.sync()
+            assertFalse("case $index toggle hidden", harness.presence.ui.value.visible)
+            assertFalse("case $index no requiresUpdate dead end", harness.controller.state.value.requiresUpdate)
+            assertNull("case $index no pairing UI", harness.controller.state.value.ui)
+            assertTrue("case $index opt-in preserved", harness.enrollmentStore.read().reporting)
+            assertEquals("case $index home preserved", Home, harness.enrollmentStore.read().home)
+        }
+    }
+
+    @Test
+    fun temporaryProbeFailureDoesNotEraseSavedOptInRevokeTokenOrUnenrol() = runTest {
+        var fail0133: (() -> HestiaResponse)? = null
+        val harness = createHarness(
+            initial = presenceOnlyCredential("hdt1.synthetic-live", "slot-live"),
+            budgetHttpEnabled = false,
+            features0133Reply = { fail0133?.invoke() ?: features0133("true", "true") },
+        )
+        harness.enrollmentStore.update {
+            AlarmEnrollment(reporting = true, home = Home, homeId = "home-1", account = Account)
+        }
+        harness.bindSettled()
+        assertTrue(harness.presence.ui.value.visible)
+        assertTrue(harness.presence.reportingIntent)
+        assertEquals(1, harness.geofenceRegistrations)
+        assertEquals(0, harness.geofenceClears)
+
+        for (fault in listOf<() -> HestiaResponse>({ HestiaResponse(503) }, { throw HestiaFailure(HestiaFailureKind.Network) })) {
+            fail0133 = fault
+            harness.controller.refresh()
+            harness.awaitState { !it.isChecking }
+            harness.sync()
+            assertTrue(harness.enrollmentStore.read().reporting)
+            assertEquals(Home, harness.enrollmentStore.read().home)
+            assertEquals("hdt1.synthetic-live", harness.installed()?.token)
+            assertEquals(0, harness.revokeRequests.size)
+            assertEquals(0, harness.geofenceClears)
+            assertFalse(harness.controller.state.value.canPair)
+            assertFalse(harness.controller.state.value.ui?.canPairAgain == true)
+        }
+    }
+
+    @Test
+    fun unchangedRequestsForReceiptOwnBudgetAndDelegatedBudgetAccounts() = runTest {
+        data class AccountCase(
+            val name: String,
+            val capabilities: String,
+            val replyOwner: String,
+            val replyScope: String,
+            val replyPermissions: List<String>,
+            val expects087Probe: Boolean,
+        )
+        val cases = listOf(
+            AccountCase(
+                name = "receipt-only",
+                capabilities = """{"user":"$Actor","installation_permissions":["$HestiaPresenceReportPermission"],"own_budget":null,"delegated_receipts":{"can_use":true,"permissions":["budget.receipts.add"]}}""",
+                replyOwner = "ledger-owner",
+                replyScope = "receipts",
+                replyPermissions = listOf("budget.receipts.add"),
+                expects087Probe = true,
+            ),
+            AccountCase(
+                name = "own-budget",
+                capabilities = """{"user":"$Actor","installation_permissions":["$HestiaPresenceReportPermission"],"own_budget":{"can_view":true,"can_use_receipts":true,"permissions":["budget.view","budget.receipts.add"]},"delegated_receipts":null}""",
+                replyOwner = Actor,
+                replyScope = "device",
+                replyPermissions = listOf("budget.view", "budget.receipts.add"),
+                expects087Probe = true,
+            ),
+            AccountCase(
+                name = "delegated-budget",
+                capabilities = """{"user":"$Actor","installation_permissions":["$HestiaPresenceReportPermission"],"own_budget":null,"delegated_receipts":null,"delegated_budget":{"can_view":true,"can_use_receipts":false,"permissions":["budget.view"]}}""",
+                replyOwner = "ledger-owner",
+                replyScope = "device",
+                replyPermissions = listOf("budget.view"),
+                expects087Probe = true,
+            ),
+        )
+        for (case in cases) {
+            val requests = mutableListOf<HestiaRequest>()
+            val api = HestiaDeviceExchangeApi { request ->
+                requests += request
+                when (request.path) {
+                    FeaturesPath -> HestiaResponse(
+                        200,
+                        """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null,"budget_delegated_read":true,"device_token_renewal_retry":true}""",
+                    )
+                    CapabilitiesPath -> HestiaResponse(200, case.capabilities)
+                    ExchangePath -> {
+                        val optIn = request.body?.contains("presence_opt_in") == true
+                        val perms = if (optIn) case.replyPermissions + HestiaPresenceReportPermission else case.replyPermissions
+                        exchangeReply(
+                            token = "hdt1.synthetic-${requests.size}",
+                            tokenId = "slot-${requests.size}",
+                            owner = case.replyOwner,
+                            scope = case.replyScope,
+                            permissions = perms,
+                        )
+                    }
+                    else -> error("Unexpected ${request.path}")
+                }
+            }
+            val auth = requireNotNull(api.probe(Session) { true })
+            assertFalse(case.name, auth.isPresenceOnly)
+            assertTrue(case.name, auth.canPairDevice)
+            assertTrue(case.name, requests.none { it.contractVersion == HestiaPresenceOnlyExchangeContract })
+            val expectedProbe = buildList {
+                add(FeaturesPath to HestiaAlarmAckAllContract)
+                if (case.expects087Probe) add(FeaturesPath to HestiaDelegatedBudgetContract)
+                add(CapabilitiesPath to HestiaDelegatedBudgetContract)
+            }
+            assertEquals(case.name, expectedProbe, requests.map { it.path to it.contractVersion })
+
+            // Exchange without opt-in -> 0.87.0; with opt-in -> 0.90.0; ended renewal -> 0.126.0.
+            requests.clear()
+            val plain = api.exchange(auth, "Vesta Android", presenceOptIn = false) { true } as HestiaDeviceExchangeResult.Issued
+            assertEquals(case.name, HestiaDelegatedBudgetContract, requests.last().contractVersion)
+            assertEquals(Json.parseToJsonElement("""{"device_name":"Vesta Android"}"""), Json.parseToJsonElement(requests.last().body!!))
+
+            val optedIn = api.exchange(auth, "Vesta Android", presenceOptIn = true) { true } as HestiaDeviceExchangeResult.Issued
+            assertEquals(case.name, HestiaAlarmPresenceContract, requests.last().contractVersion)
+            assertEquals(Json.parseToJsonElement("""{"device_name":"Vesta Android","presence_opt_in":true}"""), Json.parseToJsonElement(requests.last().body!!))
+
+            assertTrue(case.name, api.supportsDeviceTokenRenewalRetry(auth) { true })
+            assertEquals(case.name, HestiaDeviceRenewalContract, requests.last().contractVersion)
+
+            api.exchange(auth, "Vesta Android", prior = optedIn.credential.asExpired(), presenceOptIn = true) { true }
+            assertEquals(case.name, HestiaDeviceRenewalContract, requests.last().contractVersion)
+            assertNotNull(plain.credential.token)
+            assertTrue(case.name, requests.none { it.contractVersion == HestiaPresenceOnlyExchangeContract })
+        }
+
+        // Failed 0.87.0 probe must not misclassify a delegated-budget account with presence.report as presence-only.
+        val failed087Requests = mutableListOf<HestiaRequest>()
+        val failed087Api = HestiaDeviceExchangeApi { request ->
+            failed087Requests += request
+            when {
+                request.path == FeaturesPath && request.contractVersion == HestiaDelegatedBudgetContract -> HestiaResponse(503)
+                request.path == FeaturesPath -> features0103(budgetHttp = true)
+                // Without 0.87.0, hestia omits delegated_budget.
+                request.path == CapabilitiesPath -> presenceOnlyCapabilities()
+                else -> error("Unexpected ${request.path}")
+            }
+        }
+        val failed087Auth = requireNotNull(failed087Api.probe(Session) { true })
+        assertFalse(failed087Auth.isPresenceOnly)
+        assertTrue(failed087Requests.none { it.contractVersion == HestiaPresenceOnlyExchangeContract })
+    }
+
+    @Test
+    fun presenceOnlyTokenAdmissionRefusesExtraPermissionsForeignOwnerAndWrongScope() = runTest {
+        val api = HestiaDeviceExchangeApi { request ->
+            when {
+                request.path == FeaturesPath && request.contractVersion == HestiaPresenceOnlyExchangeContract ->
+                    features0133("true", "true")
+                request.path == FeaturesPath -> features0103(budgetHttp = false)
+                request.path == CapabilitiesPath -> presenceOnlyCapabilities()
+                else -> error("Unexpected ${request.path}")
+            }
+        }
+        val auth = requireNotNull(api.probe(Session) { true })
+        assertTrue(auth.isPresenceOnly)
+
+        val valid = presenceOnlyCredential("hdt1.synthetic-ok", "slot-ok")
+        assertTrue(auth.admits(valid))
+        assertEquals(emptySet<String>(), auth.receiptGrants(valid))
+        assertFalse(auth.allowsBudget(valid))
+        assertNotNull(storedPresenceCredential(HestiaDeviceCredentialRead.Found(valid)))
+
+        val foreignOwner = credentialFromReply(
+            owner = "other-owner",
+            scope = "receipts",
+            permissions = listOf(HestiaPresenceReportPermission),
+        )
+        assertFalse(auth.admits(foreignOwner))
+        assertNull(storedPresenceCredential(HestiaDeviceCredentialRead.Found(foreignOwner)))
+
+        val foreignActor = checkNotNull(
+            HestiaDeviceCredential.fromExchange(
+                HestiaSession(Origin, "other-user", "other-session"),
+                Json.parseToJsonElement(
+                    exchangeReply(
+                        actor = "other-user",
+                        owner = "other-user",
+                        scope = "receipts",
+                        permissions = listOf(HestiaPresenceReportPermission),
+                    ).body,
+                ).jsonObject,
+            ),
+        )
+        assertFalse(auth.admits(foreignActor))
+
+        val tooManyPerms = listOf(
+            credentialFromReply(scope = "receipts", permissions = listOf(HestiaPresenceReportPermission, "budget.receipts.add")),
+            credentialFromReply(scope = "device", permissions = listOf(HestiaPresenceReportPermission, "budget.view")),
+            credentialFromReply(scope = "receipts", permissions = listOf(HestiaPresenceReportPermission, "budget.edit")),
+            credentialFromReply(scope = "receipts", permissions = listOf(HestiaPresenceReportPermission, "household.view")),
+            credentialFromReply(scope = "future", permissions = listOf(HestiaPresenceReportPermission)),
+        )
+        for (bad in tooManyPerms) {
+            assertFalse("must reject ${bad.scope} ${bad.issuedPermissions}", auth.admits(bad))
+        }
+
+        // Exchange itself returns RejectedIssuance when server returns extra permissions or foreign owner.
+        val badReplies = listOf(
+            exchangeReply(owner = "foreign-owner", scope = "receipts", permissions = listOf(HestiaPresenceReportPermission)),
+            exchangeReply(owner = Actor, scope = "receipts", permissions = listOf(HestiaPresenceReportPermission, "budget.receipts.add")),
+            exchangeReply(owner = Actor, scope = "receipts", permissions = listOf(HestiaPresenceReportPermission, "household.view")),
+        )
+        for (badReply in badReplies) {
+            val rejectingApi = HestiaDeviceExchangeApi { badReply }
+            val result = rejectingApi.exchange(auth, "Vesta Android", presenceOptIn = true) { true }
+            assertTrue(result is HestiaDeviceExchangeResult.RejectedIssuance)
+        }
+
+        // Account without presence.report must not admit a presence-only token or a budget token carrying presence.report.
+        val noPresenceAuth = HestiaDeviceAuthorization.decode(
+            Session,
+            Json.parseToJsonElement(
+                """{"user":"$Actor","installation_permissions":[],"own_budget":{"can_view":true,"can_use_receipts":true,"permissions":["budget.view","budget.receipts.add"]},"delegated_receipts":null}""",
+            ).jsonObject,
+            budgetReadAdvertised = true,
+        )
+        assertFalse(noPresenceAuth.admits(valid))
+        assertFalse(
+            noPresenceAuth.admits(
+                credentialFromReply(scope = "device", permissions = listOf("budget.view", HestiaPresenceReportPermission)),
+            ),
+        )
+        // A receipts/budget token without presence stays judged as today.
+        assertTrue(
+            noPresenceAuth.admits(
+                credentialFromReply(scope = "device", permissions = listOf("budget.view", "budget.edit")),
+            ),
+        )
+    }
+
+    @Test
+    fun presenceOnlyPairReportLiveRotationAndUnpair() = runTest {
+        var exchangeCount = 0
+        val harness = createHarness(
+            budgetHttpEnabled = false,
+            exchangeReply = { request ->
+                when (++exchangeCount) {
+                    1 -> exchangeReply("hdt1.synthetic-1", "slot-1", scope = "receipts", permissions = listOf(HestiaPresenceReportPermission))
+                    2 -> exchangeReply("hdt1.synthetic-2", "slot-1", scope = "receipts", permissions = listOf(HestiaPresenceReportPermission))
+                    else -> exchangeReply("hdt1.synthetic-3", "slot-2", scope = "receipts", permissions = listOf(HestiaPresenceReportPermission))
+                }
+            },
+        )
+        harness.bindSettled()
+        // Before turning reporting on: toggle is visible, pairing is hidden and blocked, no receipt/budget access.
+        assertTrue(harness.presence.ui.value.visible)
+        assertFalse(harness.presence.ui.value.optedIn)
+        assertNull(harness.controller.state.value.ui)
+        assertFalse(harness.controller.state.value.canPair)
+        assertFalse(harness.controller.pair())
+        assertTrue(harness.exchangeRequests.isEmpty())
+
+        // Turn reporting on and set home: pairing appears under Away alarm, still no receipt/budget/scan/notice.
+        harness.presence.onToggle(true, fineGranted = true, backgroundGranted = true)
+        harness.presence.setHomeHere()
+        runCurrent()
+        harness.controller.onPresenceStateChanged()
+        val readyState = harness.controller.state.value
+        assertNotNull(readyState.ui)
+        val readyUi = requireNotNull(readyState.ui)
+        assertTrue(readyUi.presenceOnly)
+        assertFalse(readyUi.budgetOnly)
+        assertFalse(readyUi.includesBudget)
+        assertTrue(readyState.canPair)
+        assertFalse(readyState.canReviewReceipts)
+        assertFalse(readyState.canSubmitReceipt)
+        assertFalse(readyState.canReadNativeBudget)
+        assertFalse(readyState.budgetNeedsPairing)
+
+        // Pair at 0.133.0 with presence_opt_in: true.
+        assertTrue(harness.controller.pair())
+        harness.awaitState { it.ui?.status == HestiaDevicePairingStatus.Paired && !it.ui.isBusy }
+        harness.sync()
+        val firstExchange = harness.exchangeRequests.single()
+        assertEquals(HestiaPresenceOnlyExchangeContract, firstExchange.contractVersion)
+        assertEquals(
+            Json.parseToJsonElement("""{"device_name":"Vesta Android","presence_opt_in":true}"""),
+            Json.parseToJsonElement(firstExchange.body!!),
+        )
+        assertEquals("hdt1.synthetic-1", harness.installed()?.token)
+        assertFalse(harness.controller.state.value.canReviewReceipts)
+        assertFalse(harness.controller.state.value.canSubmitReceipt)
+        assertFalse(harness.controller.state.value.canReadNativeBudget)
+        assertNull(harness.controller.receiptInboxAccess())
+        assertNull(harness.controller.receiptSubmissionAccess())
+        assertNull(harness.controller.nativeBudgetAccess())
+
+        // Report away with the presence-only token.
+        harness.presence.onPlace(AlarmPlace.Away, listOf(checkNotNull(harness.enrollmentStore.read().homeId)))
+        assertTrue(harness.presence.refreshFromWorker())
+        assertEquals(listOf("hdt1.synthetic-1" to AlarmPlace.Away), harness.reportedPlaces)
+
+        // Live rotation ("Pair again") keeps token_id and uses 0.133.0 with presence_opt_in: true.
+        assertTrue(harness.controller.state.value.ui?.canPairAgain == true)
+        assertTrue(harness.controller.pair())
+        harness.awaitState { it.ui?.isBusy == false && it.ui.pairSucceeded == 2L }
+        harness.sync()
+        val secondExchange = harness.exchangeRequests.last()
+        assertEquals(HestiaPresenceOnlyExchangeContract, secondExchange.contractVersion)
+        assertEquals(
+            Json.parseToJsonElement("""{"device_name":"Vesta Android","prior_token":"hdt1.synthetic-1","presence_opt_in":true}"""),
+            Json.parseToJsonElement(secondExchange.body!!),
+        )
+        assertEquals("hdt1.synthetic-2", harness.installed()?.token)
+        assertEquals("slot-1", harness.installed()?.tokenId)
+
+        // Unpair self-revokes even when budget HTTP is off, keeps reporting intent, and allows pairing again.
+        harness.controller.unpair()
+        harness.awaitState { it.ui?.status == HestiaDevicePairingStatus.NotPaired && it.canPair && !it.ui.isBusy }
+        harness.sync()
+        assertEquals(listOf("hdt1.synthetic-2"), harness.revokeRequests.map { it.bearerToken })
+        assertNull(harness.installed())
+        assertTrue(harness.presence.reportingIntent)
+    }
+
+    @Test
+    fun presenceOnlyEndedRenewalAndLostRenewalAnswerRetry() = runTest {
+        val ended = presenceOnlyCredential("hdt1.synthetic-ended", "slot-old").asExpired()
+        val replies = ArrayDeque(
+            listOf(
+                exchangeReply("hdt1.synthetic-new-1", "slot-new", scope = "receipts", permissions = listOf(HestiaPresenceReportPermission)),
+                exchangeReply("hdt1.synthetic-new-2", "slot-new", scope = "receipts", permissions = listOf(HestiaPresenceReportPermission)),
+            ),
+        )
+        val harness = createHarness(
+            initial = ended,
+            budgetHttpEnabled = false,
+            exchangeReply = { replies.removeFirst() },
+        )
+        harness.enrollmentStore.update {
+            AlarmEnrollment(reporting = true, home = Home, homeId = "home-1", account = Account)
+        }
+        harness.bindSettled()
+        harness.controller.onCredentialExpired(fromPresenceReport = true)
+        harness.awaitState { it.ui?.status == HestiaDevicePairingStatus.Paired && it.ui.pairSucceeded == 1L && !it.ui.isBusy }
+        harness.sync()
+
+        assertEquals(1, harness.exchangeRequests.size)
+        assertEquals(HestiaPresenceOnlyExchangeContract, harness.exchangeRequests[0].contractVersion)
+        assertEquals(
+            Json.parseToJsonElement("""{"device_name":"Vesta Android","prior_token":"hdt1.synthetic-ended","presence_opt_in":true}"""),
+            Json.parseToJsonElement(harness.exchangeRequests[0].body!!),
+        )
+        assertEquals("slot-new", harness.installed()?.tokenId)
+        assertNotEquals("slot-old", harness.installed()?.tokenId)
+        assertTrue(harness.requests.none { it.contractVersion == HestiaDeviceRenewalContract })
+
+        // Lost renewal answer retry on device_token_invalid reuses ended prior_token and keeps the same new token_id.
+        val firstSuccessor = checkNotNull(harness.installed())
+        assertEquals("hdt1.synthetic-ended", harness.store.readRenewalPrior(firstSuccessor)?.token)
+        harness.controller.onTokenInvalid(firstSuccessor)
+        harness.awaitState { it.ui?.status == HestiaDevicePairingStatus.Paired && it.ui.pairSucceeded == 2L && !it.ui.isBusy }
+        harness.sync()
+
+        assertEquals(2, harness.exchangeRequests.size)
+        assertEquals(HestiaPresenceOnlyExchangeContract, harness.exchangeRequests[1].contractVersion)
+        assertEquals(
+            Json.parseToJsonElement("""{"device_name":"Vesta Android","prior_token":"hdt1.synthetic-ended","presence_opt_in":true}"""),
+            Json.parseToJsonElement(harness.exchangeRequests[1].body!!),
+        )
+        val retried = checkNotNull(harness.installed())
+        assertEquals("slot-new", retried.tokenId)
+        harness.store.confirmAccepted(Origin, retried.token)
+        assertNull(harness.store.readRenewalPrior(retried))
+
+        // When 0.133.0 reports device_token_renewal_retry = false, ended prior_token is NOT sent.
+        val noRetryHarness = createHarness(
+            initial = ended,
+            budgetHttpEnabled = false,
+            features0133Reply = { features0133("true", "false") },
+        )
+        noRetryHarness.enrollmentStore.update {
+            AlarmEnrollment(reporting = true, home = Home, homeId = "home-1", account = Account)
+        }
+        noRetryHarness.bindSettled()
+        noRetryHarness.controller.onCredentialExpired(fromPresenceReport = true)
+        noRetryHarness.awaitState { !it.isChecking && it.ui?.isBusy != true }
+        assertTrue(noRetryHarness.exchangeRequests.isEmpty())
+        assertTrue(noRetryHarness.controller.hasExpiredDevice())
+    }
+
+    @Test
+    fun presenceOnlyOptOutRevokesOnlineAndRetriesWhenOffline() = runTest {
+        // 1. Online opt-out revokes directly (never sends 403 rotation).
+        val online = createHarness(
+            initial = presenceOnlyCredential("hdt1.synthetic-live", "slot-live"),
+            budgetHttpEnabled = false,
+        )
+        online.enrollmentStore.update {
+            AlarmEnrollment(reporting = true, home = Home, homeId = "home-1", account = Account)
+        }
+        online.bindSettled()
+        online.presence.onToggle(false, fineGranted = true, backgroundGranted = true)
+        online.awaitWithdrawals(1)
+        online.awaitState { it.ui == null && !it.isChecking }
+        online.sync()
+
+        assertTrue(online.exchangeRequests.isEmpty())
+        assertEquals(listOf("hdt1.synthetic-live"), online.revokeRequests.map { it.bearerToken })
+        assertNull(online.installed())
+        assertFalse(online.presence.reportingIntent)
+        assertFalse(online.enrollmentStore.read().withdrawPending)
+        assertNull(online.enrollmentStore.read().home)
+        assertTrue(online.store.readRevocations().credentials.isEmpty())
+
+        // 2. Offline opt-out queues durable revoke and retries when back online.
+        var offlineNow = true
+        val offline = createHarness(
+            initial = presenceOnlyCredential("hdt1.synthetic-offline", "slot-offline"),
+            budgetHttpEnabled = false,
+            revokeReply = { if (offlineNow) throw HestiaUnsentRequestFailure() else HestiaResponse(200, """{"ok":true}""") },
+        )
+        offline.enrollmentStore.update {
+            AlarmEnrollment(reporting = true, home = Home, homeId = "home-1", account = Account)
+        }
+        offline.bindSettled()
+        offline.presence.onToggle(false, fineGranted = true, backgroundGranted = true)
+        offline.awaitWithdrawals(1)
+        offline.awaitState { it.ui == null && !it.isChecking }
+        offline.sync()
+
+        assertTrue(offline.exchangeRequests.isEmpty())
+        assertNull(offline.installed())
+        assertFalse(offline.presence.reportingIntent)
+        assertEquals(listOf("hdt1.synthetic-offline"), offline.store.readRevocations().credentials.map { it.token })
+        assertTrue(offline.scheduledRevocations > 0)
+
+        // Back online: worker / foreground drain completes the revoke.
+        offlineNow = false
+        val pass = offline.store.coordinator.drain(offline.store, offline.api)
+        assertTrue(pass.settled)
+        assertTrue(offline.store.readRevocations().credentials.isEmpty())
+        assertEquals(2, offline.revokeRequests.size)
+    }
+
+    @Test
+    fun presenceOnlyOptOutWithEndedTokenClearsStoredTokenWithoutRenewalOr403Loop() = runTest {
+        // 1. Online opt-out with ended token: server drops unused successor and answers 403 budget_forbidden.
+        val online = createHarness(
+            initial = presenceOnlyCredential("hdt1.synthetic-ended", "slot-ended").asExpired(),
+            budgetHttpEnabled = false,
+            exchangeReply = { HestiaResponse(403, """{"error":{"code":"budget_forbidden"}}""") },
+        )
+        online.enrollmentStore.update {
+            AlarmEnrollment(reporting = true, home = Home, homeId = "home-1", account = Account)
+        }
+        online.bindSettled()
+        assertTrue(online.controller.hasExpiredDevice())
+
+        online.presence.onToggle(false, fineGranted = true, backgroundGranted = true)
+        online.awaitWithdrawals(1)
+        online.awaitState { it.ui == null && !it.isChecking }
+        online.sync()
+
+        assertFalse(online.presence.reportingIntent)
+        assertFalse(online.enrollmentStore.read().withdrawPending)
+        assertNull(online.installed())
+        assertFalse(online.controller.hasExpiredDevice())
+        // Sent at most one opt-out drop without presence_opt_in, never enrolled.
+        assertEquals(1, online.exchangeRequests.size)
+        assertEquals(HestiaPresenceOnlyExchangeContract, online.exchangeRequests.single().contractVersion)
+        assertNull(online.exchangeRequests.single().body?.jsonBody()?.get("presence_opt_in"))
+
+        // Subsequent foreground and refresh never retry on 403 or enroll.
+        online.controller.onAppForeground()
+        online.controller.refresh()
+        online.awaitState { !it.isChecking }
+        assertEquals(1, online.exchangeRequests.size)
+        assertNull(online.installed())
+
+        // 2. Offline opt-out with ended token: still clears stored ended token and never enrolls.
+        val offline = createHarness(
+            initial = presenceOnlyCredential("hdt1.synthetic-ended-off", "slot-ended-off").asExpired(),
+            budgetHttpEnabled = false,
+            exchangeReply = { throw HestiaFailure(HestiaFailureKind.Network) },
+        )
+        offline.enrollmentStore.update {
+            AlarmEnrollment(reporting = true, home = Home, homeId = "home-1", account = Account)
+        }
+        offline.bindSettled()
+        offline.presence.onToggle(false, fineGranted = true, backgroundGranted = true)
+        offline.awaitWithdrawals(1)
+        offline.awaitState { it.ui == null && !it.isChecking }
+        offline.sync()
+        assertNull(offline.installed())
+        assertFalse(offline.presence.reportingIntent)
+        assertFalse(offline.enrollmentStore.read().withdrawPending)
+
+        // 3. Cold foreground when already opted out with an ended presence-only token clears it without enrolling.
+        val coldDropDone = CompletableDeferred<Unit>()
+        val cold = createHarness(
+            initial = presenceOnlyCredential("hdt1.synthetic-ended-cold", "slot-ended-cold").asExpired(),
+            budgetHttpEnabled = false,
+            exchangeReply = {
+                coldDropDone.complete(Unit)
+                HestiaResponse(403, """{"error":{"code":"budget_forbidden"}}""")
+            },
+        )
+        cold.enrollmentStore.update { AlarmEnrollment(reporting = false, account = Account) }
+        cold.controller.onAppForeground()
+        cold.bindSettled()
+        realTimeout { coldDropDone.await() }
+        cold.awaitState { it.ui == null && !it.isChecking && !it.hasExpiredDevice }
+        assertFalse(cold.controller.hasExpiredDevice())
+        assertNull(cold.installed())
+        assertTrue(cold.exchangeRequests.all { it.body?.jsonBody()?.get("presence_opt_in") == null })
+    }
+
+    @Test
+    fun permissionChangesHandleGainingBudgetOrReceiptsLosingPresenceAndManagerRemoval() = runTest {
+        // 1. Presence-only account later gains delegated budget: cannot rotate in place, unpair + fresh pair succeeds without loop.
+        var caps = presenceOnlyCapabilities()
+        val upgrade = createHarness(
+            initial = presenceOnlyCredential("hdt1.synthetic-presence", "slot-presence"),
+            budgetHttpEnabled = true,
+            capabilitiesReply = { caps },
+            exchangeReply = {
+                exchangeReply(
+                    token = "hdt1.synthetic-delegated",
+                    tokenId = "slot-delegated",
+                    owner = "ledger-owner",
+                    scope = "device",
+                    permissions = listOf("budget.view", HestiaPresenceReportPermission),
+                )
+            },
+        )
+        upgrade.enrollmentStore.update {
+            AlarmEnrollment(reporting = true, home = Home, homeId = "home-1", account = Account)
+        }
+        upgrade.bindSettled()
+        assertTrue(upgrade.controller.state.value.ui?.presenceOnly == true)
+        assertTrue(upgrade.controller.state.value.ui?.canPairAgain == true)
+
+        // Now gains delegated budget.
+        caps = HestiaResponse(
+            200,
+            """{"user":"$Actor","installation_permissions":["$HestiaPresenceReportPermission"],"own_budget":null,"delegated_receipts":null,"delegated_budget":{"can_view":true,"can_use_receipts":false,"permissions":["budget.view"]}}""",
+        )
+        upgrade.controller.refresh()
+        upgrade.awaitState { !it.isChecking && it.budgetNeedsPairing }
+        assertTrue(upgrade.controller.state.value.budgetNeedsUnpair)
+        assertFalse(upgrade.controller.state.value.ui?.canPairAgain == true)
+        assertFalse(upgrade.controller.pair())
+        assertTrue(upgrade.exchangeRequests.isEmpty())
+
+        upgrade.controller.unpair()
+        upgrade.awaitState { it.ui?.status == HestiaDevicePairingStatus.NotPaired && it.canPair && !it.ui.isBusy }
+        assertTrue(upgrade.controller.pair())
+        upgrade.awaitState { it.canReadNativeBudget && !it.budgetNeedsPairing && it.ui?.isBusy != true }
+        assertEquals(HestiaAlarmPresenceContract, upgrade.exchangeRequests.single().contractVersion)
+        assertEquals("hdt1.synthetic-delegated", upgrade.installed()?.token)
+
+        // 1b. Presence-only account later gains own receipts: cannot rotate in place, unpair + fresh pair succeeds without loop.
+        var receiptCaps = presenceOnlyCapabilities()
+        val receiptUpgrade = createHarness(
+            initial = presenceOnlyCredential("hdt1.synthetic-presence-r", "slot-presence-r"),
+            budgetHttpEnabled = true,
+            capabilitiesReply = { receiptCaps },
+            exchangeReply = {
+                exchangeReply(
+                    token = "hdt1.synthetic-receipts",
+                    tokenId = "slot-receipts",
+                    owner = Actor,
+                    scope = "receipts",
+                    permissions = listOf("budget.receipts.add", HestiaPresenceReportPermission),
+                )
+            },
+        )
+        receiptUpgrade.enrollmentStore.update {
+            AlarmEnrollment(reporting = true, home = Home, homeId = "home-1", account = Account)
+        }
+        receiptUpgrade.bindSettled()
+        assertTrue(receiptUpgrade.controller.state.value.ui?.canPairAgain == true)
+        receiptCaps = HestiaResponse(
+            200,
+            """{"user":"$Actor","installation_permissions":["$HestiaPresenceReportPermission"],"own_budget":{"can_view":false,"can_use_receipts":true,"permissions":["budget.receipts.add"]},"delegated_receipts":null}""",
+        )
+        receiptUpgrade.controller.refresh()
+        receiptUpgrade.awaitState { !it.isChecking && it.ui?.presenceOnly == false }
+        assertFalse(receiptUpgrade.controller.state.value.ui?.canPairAgain == true)
+        assertFalse(receiptUpgrade.controller.pair())
+        receiptUpgrade.controller.unpair()
+        receiptUpgrade.awaitState { it.ui?.status == HestiaDevicePairingStatus.NotPaired && it.canPair && !it.ui.isBusy }
+        assertTrue(receiptUpgrade.controller.pair())
+        receiptUpgrade.awaitState { it.canSubmitReceipt && it.ui?.isBusy != true }
+        assertEquals(HestiaAlarmPresenceContract, receiptUpgrade.exchangeRequests.single().contractVersion)
+        assertEquals("hdt1.synthetic-receipts", receiptUpgrade.installed()?.token)
+
+        // 2. Presence-only account loses presence.report (even with budget HTTP off): token no longer admitted, enrollment cleared.
+        caps = presenceOnlyCapabilities()
+        val loss = createHarness(
+            initial = presenceOnlyCredential("hdt1.synthetic-p", "slot-p"),
+            budgetHttpEnabled = false,
+            capabilitiesReply = { caps },
+        )
+        loss.enrollmentStore.update {
+            AlarmEnrollment(reporting = true, home = Home, homeId = "home-1", account = Account)
+        }
+        loss.bindSettled()
+        assertTrue(loss.presence.ui.value.visible)
+        caps = HestiaResponse(200, """{"user":"$Actor","installation_permissions":[],"own_budget":null,"delegated_receipts":null}""")
+        loss.controller.refresh()
+        loss.awaitState { !it.isChecking && !it.canReportPresence && it.presenceKnown }
+        loss.sync()
+        assertFalse(loss.presence.ui.value.visible)
+        assertFalse(loss.presence.reportingIntent)
+        assertNull(loss.enrollmentStore.read().home)
+
+        // 3. Removed from the alarm by a manager: expired renewal must not enrol again by itself.
+        val removed = createHarness(
+            initial = presenceOnlyCredential("hdt1.synthetic-removed", "slot-removed").asExpired(),
+            budgetHttpEnabled = false,
+            exchangeReply = { error("Must not auto-enroll a manager-removed presence-only phone") },
+        )
+        removed.enrollmentStore.update {
+            AlarmEnrollment(
+                reporting = true,
+                home = Home,
+                homeId = "home-1",
+                account = Account,
+                refusedToken = alarmAccountKey(Origin, "hdt1.synthetic-removed"),
+                enrollAsked = false,
+            )
+        }
+        removed.bindSettled()
+        removed.controller.onCredentialExpired(fromPresenceReport = true)
+        removed.awaitState { !it.isChecking && it.ui?.isBusy != true }
+        assertTrue(removed.exchangeRequests.isEmpty())
+        assertTrue(removed.presence.removed)
+
+        // 4. Former delegate loses delegated budget and live-rotates into self-bound presence-only.
+        val formerDelegate = credentialFromReply(
+            token = "hdt1.synthetic-former-delegate",
+            tokenId = "slot-rebind",
+            owner = "former-owner",
+            ownerKey = "B".repeat(43),
+            scope = "device",
+            permissions = listOf("budget.view", HestiaPresenceReportPermission),
+        )
+        val rebind = createHarness(
+            initial = formerDelegate,
+            budgetHttpEnabled = false,
+            exchangeReply = {
+                exchangeReply(
+                    token = "hdt1.synthetic-rebound",
+                    tokenId = "slot-rebind",
+                    owner = Actor,
+                    ownerKey = OwnerKey,
+                    scope = "receipts",
+                    permissions = listOf(HestiaPresenceReportPermission),
+                )
+            },
+        )
+        rebind.enrollmentStore.update {
+            AlarmEnrollment(reporting = true, home = Home, homeId = "home-1", account = Account)
+        }
+        rebind.bindSettled()
+        assertTrue(rebind.controller.state.value.ui?.presenceOnly == true)
+        assertTrue(rebind.controller.pair())
+        rebind.awaitState { it.ui?.status == HestiaDevicePairingStatus.Paired && it.ui.pairSucceeded == 1L && !it.ui.isBusy }
+        assertEquals("hdt1.synthetic-rebound", rebind.installed()?.token)
+        assertEquals(Actor, rebind.installed()?.owner)
+        assertEquals(setOf(HestiaPresenceReportPermission), rebind.installed()?.issuedPermissions)
+    }
+
+    @Test
+    fun signOutAndAccountSwitchDuring0133ProbeAndExchangeInstallNothingAndRevokeLateToken() = runTest {
+        val otherSession = HestiaSession(Origin, "other-member", "synthetic-session-other")
+
+        // 1. Sign-out and account switch during 0.133.0 probe.
+        for (replacement in listOf(null, otherSession)) {
+            val probeEntered = CompletableDeferred<Unit>()
+            val probeRelease = CompletableDeferred<Unit>()
+            val harness = createHarness(
+                budgetHttpEnabled = false,
+                features0133Reply = {
+                    if (!probeEntered.isCompleted) {
+                        probeEntered.complete(Unit)
+                        probeRelease.await()
+                    }
+                    features0133("true", "true")
+                },
+                capabilitiesReply = { request ->
+                    val user = if (request.bearerToken == otherSession.bearerToken) otherSession.user else Actor
+                    HestiaResponse(200, """{"user":"$user","installation_permissions":[],"own_budget":null,"delegated_receipts":null}""")
+                },
+            )
+            // First user has presence.report; second user has none.
+            var firstCapabilities = true
+            val api = HestiaDeviceExchangeApi { request ->
+                when {
+                    request.path == FeaturesPath && request.contractVersion == HestiaPresenceOnlyExchangeContract -> {
+                        if (!probeEntered.isCompleted) {
+                            probeEntered.complete(Unit)
+                            probeRelease.await()
+                        }
+                        features0133("true", "true")
+                    }
+                    request.path == FeaturesPath -> features0103(budgetHttp = false)
+                    request.path == CapabilitiesPath -> {
+                        if (firstCapabilities) {
+                            firstCapabilities = false
+                            presenceOnlyCapabilities()
+                        } else {
+                            HestiaResponse(200, """{"user":"${otherSession.user}","installation_permissions":[],"own_budget":null,"delegated_receipts":null}""")
+                        }
+                    }
+                    else -> error("Unexpected ${request.path}")
+                }
+            }
+            val controller = HestiaDevicePairingController(
+                backgroundScope,
+                harness.store,
+                harness.attemptStore,
+                api,
+                presenceIntent = { true },
+                scheduleRevocations = {},
+            )
+            controller.bind(Session)
+            realTimeout { probeEntered.await() }
+            controller.bind(replacement)
+            probeRelease.complete(Unit)
+            realTimeout { controller.state.first { !it.isChecking } }
+            assertFalse(controller.state.value.canPair)
+            assertFalse(controller.state.value.canReportPresence)
+            assertNull(controller.state.value.ui)
+        }
+
+        // 2. Sign-out and account switch during 0.133.0 exchange: late token is not installed and is revoked.
+        for (replacement in listOf(null, otherSession)) {
+            val exchangeEntered = CompletableDeferred<Unit>()
+            val exchangeRelease = CompletableDeferred<Unit>()
+            val lateRevoked = CompletableDeferred<String>()
+            val harness = createHarness(
+                budgetHttpEnabled = false,
+                capabilitiesReply = { request ->
+                    if (request.bearerToken == otherSession.bearerToken) {
+                        HestiaResponse(200, """{"user":"${otherSession.user}","installation_permissions":[],"own_budget":null,"delegated_receipts":null}""")
+                    } else {
+                        presenceOnlyCapabilities()
+                    }
+                },
+                exchangeReply = {
+                    exchangeEntered.complete(Unit)
+                    exchangeRelease.await()
+                    exchangeReply("hdt1.synthetic-late", "slot-late", scope = "receipts", permissions = listOf(HestiaPresenceReportPermission))
+                },
+                revokeReply = { request ->
+                    request.bearerToken?.let { lateRevoked.complete(it) }
+                    HestiaResponse(200, """{"ok":true}""")
+                },
+            )
+            harness.enrollmentStore.update {
+                AlarmEnrollment(reporting = true, home = Home, homeId = "home-1", account = Account)
+            }
+            harness.bindSettled()
+            assertTrue(harness.controller.pair())
+            realTimeout { exchangeEntered.await() }
+            if (replacement == null) harness.controller.beginSignOut()
+            harness.controller.bind(replacement)
+            exchangeRelease.complete(Unit)
+            assertEquals("hdt1.synthetic-late", realTimeout { lateRevoked.await() })
+            assertNull(harness.installed())
+            assertEquals(listOf("hdt1.synthetic-late"), harness.revokeRequests.map { it.bearerToken })
+            assertFalse(harness.controller.hasPairedDevice())
+        }
+
+        // 3. Opt-out while 0.133.0 exchange is in flight: late token is revoked, not rotated into 403.
+        val optOutEntered = CompletableDeferred<Unit>()
+        val optOutRelease = CompletableDeferred<Unit>()
+        val inFlightOptOut = createHarness(
+            budgetHttpEnabled = false,
+            exchangeReply = {
+                optOutEntered.complete(Unit)
+                optOutRelease.await()
+                exchangeReply("hdt1.synthetic-opted-out", "slot-opted-out", scope = "receipts", permissions = listOf(HestiaPresenceReportPermission))
+            },
+        )
+        inFlightOptOut.enrollmentStore.update {
+            AlarmEnrollment(reporting = true, home = Home, homeId = "home-1", account = Account)
+        }
+        inFlightOptOut.bindSettled()
+        assertTrue(inFlightOptOut.controller.pair())
+        realTimeout { optOutEntered.await() }
+        inFlightOptOut.presence.onToggle(false, fineGranted = true, backgroundGranted = true)
+        optOutRelease.complete(Unit)
+        inFlightOptOut.awaitState { it.ui == null && !it.isChecking }
+        assertNull(inFlightOptOut.installed())
+        assertEquals(1, inFlightOptOut.exchangeRequests.size)
+        assertEquals(listOf("hdt1.synthetic-opted-out"), inFlightOptOut.revokeRequests.map { it.bearerToken })
+    }
+
+    private suspend fun TestScope.createHarness(
+        initial: HestiaDeviceCredential? = null,
+        budgetHttpEnabled: Boolean = false,
+        features0133Reply: suspend () -> HestiaResponse = { features0133("true", "true") },
+        capabilitiesReply: suspend (HestiaRequest) -> HestiaResponse = { presenceOnlyCapabilities() },
+        exchangeReply: suspend (HestiaRequest) -> HestiaResponse = {
+            exchangeReply("hdt1.synthetic-issued", "slot-issued", scope = "receipts", permissions = listOf(HestiaPresenceReportPermission))
+        },
+        revokeReply: suspend (HestiaRequest) -> HestiaResponse = { HestiaResponse(200, """{"ok":true}""") },
+    ): Harness {
+        val dir = folder.newFolder()
+        val store = HestiaDeviceCredentialStore(dir, TestKeys)
+        val attempts = FileHestiaDevicePairingAttemptStore(folder.newFolder())
+        if (initial != null) assertTrue(store.save(initial))
+        return Harness(this, store, attempts, budgetHttpEnabled, features0133Reply, capabilitiesReply, exchangeReply, revokeReply)
+    }
+
+    private class Harness(
+        private val testScope: TestScope,
+        val store: HestiaDeviceCredentialStore,
+        val attemptStore: HestiaDevicePairingAttemptStore,
+        budgetHttpEnabled: Boolean,
+        features0133Reply: suspend () -> HestiaResponse,
+        capabilitiesReply: suspend (HestiaRequest) -> HestiaResponse,
+        exchangeReply: suspend (HestiaRequest) -> HestiaResponse,
+        revokeReply: suspend (HestiaRequest) -> HestiaResponse,
+    ) {
+        val requests = mutableListOf<HestiaRequest>()
+        val exchangeRequests = mutableListOf<HestiaRequest>()
+        val revokeRequests = mutableListOf<HestiaRequest>()
+        val reportedPlaces = mutableListOf<Pair<String, AlarmPlace>>()
+        val enrollmentStore = MemoryAlarmEnrollmentStore()
+        var geofenceRegistrations = 0
+        var geofenceClears = 0
+        var scheduledRevocations = 0
+        val withdrawCompletions = MutableStateFlow(0)
+
+        val api = HestiaDeviceExchangeApi { request ->
+            requests += request
+            when (request.path) {
+                FeaturesPath -> when (request.contractVersion) {
+                    HestiaPresenceOnlyExchangeContract -> features0133Reply()
+                    HestiaDelegatedBudgetContract -> HestiaResponse(
+                        200,
+                        """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null,"budget_delegated_read":true}""",
+                    )
+                    else -> features0103(budgetHttp = budgetHttpEnabled)
+                }
+                CapabilitiesPath -> capabilitiesReply(request)
+                ExchangePath -> {
+                    exchangeRequests += request
+                    exchangeReply(request)
+                }
+                RevokePath -> {
+                    revokeRequests += request
+                    revokeReply(request)
+                }
+                else -> error("Unexpected ${request.path}")
+            }
+        }
+
+        val presence = AlarmPresenceCoordinator(
+            store = enrollmentStore,
+            geofence = object : AlarmGeofenceMonitor {
+                override fun replace(home: AlarmHome, requestId: String, onSettled: (AlarmFenceResult) -> Unit): Boolean {
+                    geofenceRegistrations++
+                    onSettled(AlarmFenceResult.Registered)
+                    return true
+                }
+
+                override fun clear() {
+                    geofenceClears++
+                }
+            },
+            scheduler = object : AlarmRefreshScheduler {
+                override fun ensure() {}
+                override fun cancel() {}
+                override fun deliverSoon() {}
+            },
+            locator = AlarmLocator { Home },
+            reporter = AlarmPresenceReporter { cred, place, _ ->
+                reportedPlaces += cred.token to place
+                AlarmReportResult.Recorded
+            },
+            scope = testScope.backgroundScope,
+            locationGranted = { true },
+            markCredentialExpired = { store.markExpired(it.origin, it.token) },
+        )
+
+        val controller = HestiaDevicePairingController(
+            scope = testScope.backgroundScope,
+            store = store,
+            attemptStore = attemptStore,
+            api = api,
+            presenceIntent = { presence.reportingIntent },
+            presenceReady = { presence.enrollmentReady },
+            scheduleRevocations = { scheduledRevocations++ },
+        ).also { pairing ->
+            pairing.onUnpairing = { presence.onUnpairing() }
+            pairing.onUnpairAbandoned = { presence.onUnpairAbandoned() }
+            pairing.onUnpaired = { presence.onUnpaired() }
+            pairing.onSignedOut = { presence.clearEnrollment() }
+            pairing.presenceNeedsUnpair = { presence.ui.value.repair == AlarmRepair.PairAgain }
+            pairing.presenceRemoved = { presence.removed }
+            pairing.onPresenceRemoved = { presence.keepRemoved(it) }
+            pairing.onPresenceTokenInstalled = {
+                presence.follow(pairing, pairing.state.value)
+                presence.onEnrolled()
+            }
+            presence.withdrawPresence = {
+                pairing.rotatePresence().also {
+                    presence.follow(pairing, pairing.state.value)
+                    withdrawCompletions.value++
+                }
+            }
+            presence.enrollPresence = { begin -> pairing.enrollPresence(begin) }
+        }
+
+        suspend fun bindSettled() {
+            controller.bind(Session)
+            awaitState { !it.isChecking }
+            sync()
+        }
+
+        fun sync() {
+            presence.follow(controller, controller.state.value)
+            testScope.runCurrent()
+        }
+
+        suspend fun awaitState(predicate: (HestiaDevicePairingState) -> Boolean) {
+            realTimeout { controller.state.first(predicate) }
+            testScope.advanceUntilIdle()
+        }
+
+        suspend fun awaitWithdrawals(count: Int) {
+            realTimeout { withdrawCompletions.first { it >= count } }
+            testScope.advanceUntilIdle()
+        }
+
+        suspend fun installed(): HestiaDeviceCredential? =
+            (store.readInstalled() as? HestiaDeviceCredentialRead.Found)?.credential
+    }
+
+    private companion object {
+        val Origin = requireNotNull(HestiaOrigin.parse("https://hestia.example"))
+        const val Actor = "synthetic-member"
+        val OwnerKey = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32) { 1 })
+        val Session = HestiaSession(Origin, Actor, "synthetic-installation-bearer")
+        val Account = alarmAccountKey(Origin, Actor)
+        val Home = requireNotNull(AlarmHome.of(10.0, 20.0))
+        const val FeaturesPath = "/api/auth/features"
+        const val CapabilitiesPath = "/api/me/capabilities"
+        const val ExchangePath = "/api/auth/device-token"
+        const val RevokePath = "/api/budget/receipts/device-token/revoke"
+
+        val TestKeys = object : HestiaDeviceCredentialKeys {
+            private val key: SecretKey = SecretKeySpec(ByteArray(32) { 9 }, "AES")
+            override fun current(): SecretKey = key
+            override fun getOrCreate(): SecretKey = key
+        }
+
+        fun features0103(budgetHttp: Boolean): HestiaResponse {
+            val features = if (budgetHttp) {
+                """["capabilities","device_exchange","budget_native_read"]"""
+            } else {
+                """["capabilities"]"""
+            }
+            return HestiaResponse(
+                200,
+                """{"auth_contract":2,"features":$features,"qr_origin":null,"budget_native_edit":false,"budget_delegated_read":$budgetHttp,"receipt_device_group_detail":false,"receipt_device_evidence":false,"receipt_device_transaction_search":false}""",
+            )
+        }
+
+        fun features0133(presenceOnly: String?, renewalRetry: String?): HestiaResponse = HestiaResponse(
+            200,
+            buildString {
+                append("""{"auth_contract":2,"features":["capabilities","device_exchange"],"qr_origin":null""")
+                if (presenceOnly != null) append(""","device_token_presence_only":$presenceOnly""")
+                if (renewalRetry != null) append(""","device_token_renewal_retry":$renewalRetry""")
+                append("}")
+            },
+        )
+
+        fun presenceOnlyCapabilities(): HestiaResponse = HestiaResponse(
+            200,
+            """{"user":"$Actor","installation_permissions":["$HestiaPresenceReportPermission"],"own_budget":null,"delegated_receipts":null}""",
+        )
+
+        fun exchangeReply(
+            token: String = "hdt1.synthetic-token",
+            tokenId: String = "slot-1",
+            actor: String = Actor,
+            owner: String = actor,
+            ownerKey: String = OwnerKey,
+            scope: String = "receipts",
+            permissions: List<String> = listOf(HestiaPresenceReportPermission),
+        ): HestiaResponse = HestiaResponse(
+            200,
+            buildJsonObject {
+                put("token", token)
+                put("token_id", tokenId)
+                put("actor", actor)
+                put("owner", owner)
+                put("owner_key", ownerKey)
+                put("scope", scope)
+                put("issued_permissions", JsonArray(permissions.map(::JsonPrimitive)))
+                put("expires_at", "2035-01-02T03:04:05Z")
+            }.toString(),
+        )
+
+        fun credentialFromReply(
+            token: String = "hdt1.synthetic-token",
+            tokenId: String = "slot-1",
+            owner: String = Actor,
+            ownerKey: String = OwnerKey,
+            scope: String = "receipts",
+            permissions: List<String> = listOf(HestiaPresenceReportPermission),
+        ): HestiaDeviceCredential = requireNotNull(
+            HestiaDeviceCredential.fromExchange(
+                Session,
+                Json.parseToJsonElement(
+                    exchangeReply(token, tokenId, Actor, owner, ownerKey, scope, permissions).body,
+                ).jsonObject,
+            ),
+        )
+
+        fun presenceOnlyCredential(token: String, tokenId: String): HestiaDeviceCredential =
+            credentialFromReply(token = token, tokenId = tokenId, owner = Actor, scope = "receipts", permissions = listOf(HestiaPresenceReportPermission))
+
+        fun String.jsonBody(): JsonObject = Json.parseToJsonElement(this).jsonObject
+
+        suspend fun <T> realTimeout(block: suspend () -> T): T =
+            withContext(Dispatchers.Default.limitedParallelism(1)) {
+                withTimeout(5.seconds) { block() }
+            }
+    }
+}

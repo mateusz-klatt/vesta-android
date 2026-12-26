@@ -52,6 +52,8 @@ internal data class HestiaDevicePairingState(
     val presenceKnown: Boolean = false,
     /** Server cleanly reported that presence-only pairing is unsupported (not a temporary probe failure). */
     val presenceUnsupported: Boolean = false,
+    /** An expired credential is still stored for the bound account. */
+    val hasExpiredDevice: Boolean = false,
     /** The alarm screen and alarm notifications, with the session bearer: `alarm.view` (plus `system.manage_users` below 0.103.0). */
     val canViewAlarm: Boolean = false,
     /** Mode changes and acknowledgements: `alarm.control` on top of [canViewAlarm]. */
@@ -368,8 +370,11 @@ internal class HestiaDevicePairingController(
         val presenceOnly = prior.isPresenceOnly || current.authorization?.isPresenceOnly == true
         if (presenceOnly && !presenceIntent()) {
             if (current.key !in mutations) {
+                val expectedGeneration = current.generation
                 scope.launch {
-                    if (binding !== current || !beginMutation(current.key)) return@launch
+                    if (binding !== current || current.generation != expectedGeneration || !beginMutation(current.key)) {
+                        return@launch
+                    }
                     publish(current)
                     try {
                         clearEndedPresenceOnly(current, current.authorization, prior)
@@ -771,6 +776,7 @@ internal class HestiaDevicePairingController(
     ): Boolean = withContext(NonCancellable) {
         val queued = queueDurableRevoke(credential)
         if (!queued) return@withContext false
+        store.clearRenewalPrior(credential)
         if (binding === current) {
             current.presenceInstalledPending = false
             if (current.ownedCredential?.token == credential.token) {
@@ -1626,10 +1632,11 @@ internal class HestiaDevicePairingController(
         if (!paired && !offersPairing) {
             // Nothing to pair, but the alarm uses the session, and Settings shows the presence toggle by its grant.
             mutableState.value = HestiaDevicePairingState(
-                requiresUpdate = !authorization.offersExchange,
+                requiresUpdate = !authorization.offersExchange && !authorization.isPresenceOnlyCandidate,
                 canReportPresence = authorization.canReportPresence,
                 presenceKnown = authorization.presenceResolved,
                 presenceUnsupported = authorization.presenceUnsupported,
+                hasExpiredDevice = hasExpiredDevice(),
             ).withAlarm(alarm)
             return
         }
@@ -1706,6 +1713,7 @@ internal class HestiaDevicePairingController(
             canReportPresence = authorization.canReportPresence,
             presenceKnown = authorization.presenceResolved,
             presenceUnsupported = authorization.presenceUnsupported,
+            hasExpiredDevice = hasExpiredDevice(),
         ).withAlarm(alarm)
     }
 

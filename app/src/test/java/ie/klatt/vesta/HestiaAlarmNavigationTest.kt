@@ -582,6 +582,92 @@ class HestiaAlarmNavigationTest {
     }
 
     @Test
+    fun aPresenceOnlyAccountHidesThePresenceToggleOnAnOlderServer() {
+        presenceOnlySupported = false
+        deviceExchange = false
+        ownBudget = "null"
+        permissions = """["presence.report"]"""
+        showHome(presence = presenceCoordinator())
+        awaitAction("Settings")
+        compose.onNodeWithContentDescription("Pair phone").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Review receipts").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Budget").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Add receipt").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Settings").performClick()
+        awaitText("Display")
+        compose.onNodeWithText("Report when I’m away").assertDoesNotExist()
+        compose.onNodeWithText("Receipts").assertDoesNotExist()
+        compose.onNodeWithText("Budget").assertDoesNotExist()
+        compose.onNodeWithText("Pair phone").assertDoesNotExist()
+    }
+
+    @Test
+    fun aPresenceOnlyAccountShowsPairingOnlyAfterTurningReportingOnAndRevokesOnOptOut() {
+        presenceOnlySupported = true
+        deviceExchange = false
+        ownBudget = "null"
+        permissions = """["presence.report"]"""
+        val presence = presenceCoordinator()
+        showHome(presence = presence)
+        awaitAction("Settings")
+        // No receipts, no budget, no scan button, no budget notice, no Pair button before turning reporting on.
+        compose.onNodeWithContentDescription("Review receipts").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Budget").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Add receipt").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Pair phone").assertDoesNotExist()
+
+        compose.onNodeWithContentDescription("Settings").performClick()
+        awaitText("Report when I’m away")
+        compose.onNodeWithText("Receipts").assertDoesNotExist()
+        compose.onNodeWithText("Budget").assertDoesNotExist()
+        compose.onNodeWithText("Pair phone").assertDoesNotExist()
+
+        // Without location permission, toggling asks for location consent first and keeps pairing hidden.
+        compose.onNodeWithText("Report when I’m away").performClick()
+        awaitText("The coordinates stay on this phone.", substring = true)
+        compose.onNodeWithText("Not now").performClick()
+        compose.onNodeWithText("Pair phone").assertDoesNotExist()
+
+        // Once fine and background location are granted, turning reporting on reveals pairing under one Away alarm heading.
+        org.robolectric.Shadows.shadowOf(
+            androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>(),
+        ).grantPermissions(
+            android.Manifest.permission.ACCESS_FINE_LOCATION,
+            android.Manifest.permission.ACCESS_BACKGROUND_LOCATION,
+        )
+        compose.onNodeWithText("Report when I’m away").performClick()
+        awaitText("Pair phone")
+        compose.onNodeWithText("Receipts").assertDoesNotExist()
+        compose.onNodeWithText("Budget").assertDoesNotExist()
+        assertEquals(1, compose.onAllNodesWithText("Away alarm").fetchSemanticsNodes().size)
+
+        // Pair from Settings -> full-screen pairing -> paired with presence-only token.
+        compose.onNodeWithText("Pair phone").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(hasText("Pair phone") and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNode(hasText("Pair phone") and hasClickAction()).performClick()
+        awaitText("Paired")
+        compose.onNodeWithText("Receipts").assertDoesNotExist()
+        compose.onNodeWithText("Budget").assertDoesNotExist()
+        compose.runOnIdle {
+            val exchange = requests.single { it.path == "/api/auth/device-token" }
+            assertEquals(HestiaPresenceOnlyExchangeContract, exchange.contractVersion)
+            assertTrue(exchange.body?.contains(""""presence_opt_in":true""") == true)
+        }
+
+        // Toggle reporting off revokes the presence-only token and hides pairing again.
+        compose.onNodeWithText("Report when I’m away").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Paired").fetchSemanticsNodes().isEmpty()
+        }
+        compose.onNodeWithText("Pair phone").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(1, requests.count { it.path == "/api/budget/receipts/device-token/revoke" })
+        }
+    }
+
+    @Test
     fun aPresenceOnlyAccountStillHasThePresenceToggle() {
         presenceOnlySupported = true
         ownBudget = """{"can_view":false,"can_use_receipts":false,"permissions":[]}"""
@@ -1357,7 +1443,15 @@ class HestiaAlarmNavigationTest {
             requestScope,
         ) { true }
         viewModel = HestiaConnectionViewModel(api, requestScope, sessions, presence, push) { scope, exchange ->
-            HestiaDevicePairingController(scope, storage, attempts, exchange, scheduleRevocations = {})
+            HestiaDevicePairingController(
+                scope,
+                storage,
+                attempts,
+                exchange,
+                presenceIntent = { presence?.reportingIntent == true },
+                presenceReady = { presence?.enrollmentReady == true },
+                scheduleRevocations = {},
+            )
         }
         compose.setContent {
             MaterialTheme { HestiaConnectionScreen(viewModel, onReceipts = {}) }
@@ -1396,6 +1490,12 @@ class HestiaAlarmNavigationTest {
                   "delegated_receipts":null}""",
             )
             "/api/budget/receipts/device-token/revoke" -> HestiaResponse(200, """{"ok":true}""")
+            "/api/auth/device-token" -> HestiaResponse(
+                200,
+                """{"token":"hdt1.${"p".repeat(40)}","token_id":"presence-slot","scope":"receipts","actor":"$Actor",
+                    "owner":"$Actor","owner_key":"${"C".repeat(43)}","issued_permissions":["presence.report"],
+                    "expires_at":"2099-01-03T00:00:00Z"}""".trimIndent(),
+            )
             HestiaAlarmStatusPath -> HestiaResponse(alarmStatusCode, """{"mode":"auto","mode_set_by":null,"mode_set_at":1,
                 "effective_armed":false,"household":"occupied","members":[{"username":"$Actor","presence":"home"}],
                 "last_event":null}""")

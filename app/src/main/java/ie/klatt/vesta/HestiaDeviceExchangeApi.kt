@@ -250,7 +250,10 @@ internal class HestiaDeviceAuthorization private constructor(
                 effectiveOwnReceiptGrants.isNotEmpty() || effectiveDelegatedReceiptGrants.isNotEmpty() ||
                     ownBudgetView || delegatedBudgetView
                 )
-            val isPresenceOnlyCandidate = hasPresenceGrant && !hasReceiptOrBudget
+            // If the 0.87.0 probe failed while native budget was advertised, capabilities omitted delegated_budget,
+            // so we cannot assume this account lacks a delegated budget.
+            val delegatedBudgetUnknown = offersBudgetExchange && budgetReadAdvertised && exchangeContract == null
+            val isPresenceOnlyCandidate = hasPresenceGrant && !hasReceiptOrBudget && !delegatedBudgetUnknown
             val isPresenceOnly = isPresenceOnlyCandidate &&
                 presenceOnlySupport == HestiaPresenceOnlySupport.Supported
             val effectiveOffersExchange = offersBudgetExchange || isPresenceOnly
