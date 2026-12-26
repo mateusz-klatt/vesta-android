@@ -212,7 +212,7 @@ internal class HestiaDevicePairingController(
             ) return@launch
             applyInstalled(current, stored)
             publish(current)
-        }
+        }.also { reload -> reload.invokeOnCompletion { if (binding === current) reloadIfVaultRecovered() } }
         return true
     }
 
@@ -911,7 +911,13 @@ internal class HestiaDevicePairingController(
                     maybeAutoRenew(checkPresenceFirst = false)
                 }
             }
-        }.also { check -> check.invokeOnCompletion { runQueuedAlarmRecheck(current) } }
+        }.also { check ->
+            check.invokeOnCompletion {
+                runQueuedAlarmRecheck(current)
+                // While this check ran, a recovered vault could not be read again.
+                if (binding === current) reloadIfVaultRecovered()
+            }
+        }
     }
 
     fun receiptInboxAccess(): HestiaPairedDeviceAccess? =

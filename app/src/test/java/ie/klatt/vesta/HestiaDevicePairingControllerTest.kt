@@ -980,12 +980,8 @@ class HestiaDevicePairingControllerTest {
             assertTrue(worker is HestiaDeviceCredentialRead.Found)
         }
 
+        // Nothing else asks for the reload: the check itself has to notice once it is done.
         fixture.controller.bind(Session)
-        fixture.await { !it.isChecking }
-        assertTrue(fixture.controller.credentialUnreadable())
-        assertFalse(fixture.store.installUnreadable())
-
-        assertTrue(fixture.controller.reloadIfVaultRecovered())
         fixture.await { it.ui?.status == HestiaDevicePairingStatus.Paired && !it.isChecking }
         assertFalse(fixture.controller.credentialUnreadable())
         assertTrue(fixture.controller.hasPairedDevice())

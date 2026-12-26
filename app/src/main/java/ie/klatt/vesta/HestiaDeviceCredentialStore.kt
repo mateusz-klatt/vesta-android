@@ -212,7 +212,7 @@ internal open class HestiaDeviceCredentialStore(
         val credential: HestiaDeviceCredential? get() = install.credential
     }
 
-    /** @param admission as this read left it, before any other read could change it. */
+    /** @property admission as this read left it, before any other read could change it. */
     class AdmittedRead(
         val read: HestiaDeviceCredentialRead,
         val admission: HestiaDeviceRevocationCoordinator.Admission,
