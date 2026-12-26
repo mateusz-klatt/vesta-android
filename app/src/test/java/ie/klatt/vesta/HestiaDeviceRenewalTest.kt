@@ -895,15 +895,27 @@ class HestiaDeviceRenewalTest {
 
     @Test
     fun expiredProbeAdmissionAndPriorMapAndLate409AndRemovalFailure() = runTest {
-        // 1. authorizeExpiredProbe admits only the exact installed expired bearer and invalidates on revision bump
+        // 1. authorizeExpiredProbe admits only the exact installed expired bearer with matching pre-suspension revision
         val store = HestiaDeviceCredentialStore(folder.newFolder(), TestKeys, guardsTransport = true)
         val live = makeCredential("hdt1.synthetic-probe-live", tokenId = "slot-p", presence = true)
         val second = makeCredential("hdt1.synthetic-probe-second", tokenId = "slot-p", presence = true)
         assertTrue(store.save(live))
         assertTrue(store.markExpired(Origin, live.token))
+        val preRevision = store.coordinator.admission.get().revision
+        val staleRevisionRequest = HestiaRequest(
+            Origin, "POST", HestiaAlarmPresencePath, live.token, "{}",
+            allowExpiredPresenceProbe = true, expiredProbeRevision = preRevision - 1,
+        )
+        var deniedStaleRevision = false
+        try {
+            HestiaDeviceTransportAdmission.verify(staleRevisionRequest)
+        } catch (failure: HestiaFailure) {
+            deniedStaleRevision = failure.kind == HestiaFailureKind.Forbidden
+        }
+        assertTrue(deniedStaleRevision)
         val expiredRequest = HestiaRequest(
             Origin, "POST", HestiaAlarmPresencePath, live.token, "{}",
-            allowExpiredPresenceProbe = true,
+            allowExpiredPresenceProbe = true, expiredProbeRevision = preRevision,
         )
         val proof = checkNotNull(HestiaDeviceTransportAdmission.verify(expiredRequest))
         assertTrue(proof.current())
@@ -918,13 +930,29 @@ class HestiaDeviceRenewalTest {
         store.coordinator.invalidate()
         assertFalse(proof.current())
 
-        // 2. Map-backed renewalPrior preserves replaceTarget's prior when staging a second successor fails
+        // 2. Map-backed renewalPrior preserves active bearer's prior even past FIFO cap
         val prior = makeCredential("hdt1.synthetic-map-prior", tokenId = "slot-0", presence = true).asExpired()
         assertTrue(store.saveRenewalPrior(prior, live))
         assertTrue(store.saveRenewalPrior(prior, second))
-        store.clearRenewalPrior(second)
+        for (i in 1..5) {
+            val extra = makeCredential("hdt1.synthetic-extra-$i", tokenId = "slot-e$i", presence = true)
+            assertTrue(store.saveRenewalPrior(prior, extra))
+        }
         assertEquals(prior.token, store.readRenewalPrior(live)?.token)
+        store.clearRenewalPrior(second)
         assertNull(store.readRenewalPrior(second))
+
+        // 3. Failed marker write after refused probe aborts exchange before sending
+        val probeFailHarness = createHarness(
+            initial = makeCredential("hdt1.synthetic-old-p", tokenId = "slot-old", presence = true),
+            probeResult = AlarmReportResult.Refused,
+            exchangeResponses = mutableListOf(),
+        )
+        probeFailHarness.controller.onPresenceRemoved = { false }
+        probeFailHarness.bindReady()
+        probeFailHarness.controller.onTokenExpired(checkNotNull(probeFailHarness.installed()))
+        probeFailHarness.awaitIdleRenewal { probeFailHarness.probeCalls == 1 && !probeFailHarness.isBusy() }
+        assertEquals(0, probeFailHarness.exchangeBodies.size)
 
         // 3. Late 409 prior_invalid after rebind does not mark removed or send fallback exchange
         val otherSession = HestiaSession(Origin, "other-user", "session-bearer-other")
@@ -1132,7 +1160,7 @@ class HestiaDeviceRenewalTest {
                 presence.follow(pairing, pairing.state.value)
                 presence.onEnrolled()
             }
-            pairing.probeExpiredPresence = { _, _ ->
+            pairing.probeExpiredPresence = { _, _, _ ->
                 probeCalls++
                 onProbe?.invoke()
                 probeResult

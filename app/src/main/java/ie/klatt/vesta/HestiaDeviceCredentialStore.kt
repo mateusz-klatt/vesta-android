@@ -371,12 +371,20 @@ internal open class HestiaDeviceCredentialStore(
      */
     suspend fun saveRenewalPrior(prior: HestiaDeviceCredential, successor: HestiaDeviceCredential): Boolean =
         storageOperation(false) {
-            val entries = readRenewalPriorEntries().toMutableMap()
+            val loaded = readRenewalPriorEntries()
+            val existing = when (loaded) {
+                is DurableRead.Ok -> loaded.value
+                DurableRead.Missing -> emptyMap()
+                DurableRead.Corrupt, DurableRead.Unavailable -> return@storageOperation false
+            }
+            val activeKey = readInstall().credential?.let(::key)
+            val entries = existing.toMutableMap()
             val successorKey = key(successor)
             entries.remove(successorKey)
             entries[successorKey] = prior.asExpired().encodeRecord()
             while (entries.size > MaxRenewalPriorEntries) {
-                entries.remove(entries.keys.first())
+                val victim = entries.keys.firstOrNull { it != activeKey && it != successorKey } ?: break
+                entries.remove(victim)
             }
             writeRenewalPriorEntries(entries)
             true
@@ -384,7 +392,8 @@ internal open class HestiaDeviceCredentialStore(
 
     suspend fun readRenewalPrior(successor: HestiaDeviceCredential): HestiaDeviceCredential? =
         storageOperation(null) {
-            val entry = readRenewalPriorEntries()[key(successor)] ?: return@storageOperation null
+            val loaded = readRenewalPriorEntries() as? DurableRead.Ok ?: return@storageOperation null
+            val entry = loaded.value[key(successor)] ?: return@storageOperation null
             val prior = HestiaDeviceCredential.restore(entry) ?: return@storageOperation null
             prior.takeIf {
                 it.origin == successor.origin && it.actor == successor.actor &&
@@ -412,17 +421,22 @@ internal open class HestiaDeviceCredentialStore(
         }
     }
 
-    private fun readRenewalPriorEntries(): Map<String, JsonObject> {
-        val body = (readEnvelope(renewalPriorFile) as? DurableRead.Ok)?.value ?: return emptyMap()
+    private fun readRenewalPriorEntries(): DurableRead<Map<String, JsonObject>> {
+        val body = when (val read = readEnvelope(renewalPriorFile)) {
+            is DurableRead.Ok -> read.value
+            DurableRead.Missing -> return DurableRead.Missing
+            DurableRead.Corrupt -> return DurableRead.Corrupt
+            DurableRead.Unavailable -> return DurableRead.Unavailable
+        }
         val entries = body["entries"] as? JsonObject
         if (entries != null) {
-            return buildMap {
+            return DurableRead.Ok(buildMap {
                 entries.forEach { (k, v) -> if (v is JsonObject) put(k, v) }
-            }
+            })
         }
-        val successor = body["successor"].stringValue() ?: return emptyMap()
-        val prior = body["prior"] as? JsonObject ?: return emptyMap()
-        return mapOf(successor to prior)
+        val successor = body["successor"].stringValue() ?: return DurableRead.Corrupt
+        val prior = body["prior"] as? JsonObject ?: return DurableRead.Corrupt
+        return DurableRead.Ok(mapOf(successor to prior))
     }
 
     private fun writeRenewalPriorEntries(entries: Map<String, JsonObject>) {
@@ -439,9 +453,9 @@ internal open class HestiaDeviceCredentialStore(
     }
 
     private fun removeRenewalPriorEntry(successorKey: String) {
-        val entries = readRenewalPriorEntries()
-        if (successorKey !in entries) return
-        writeRenewalPriorEntries(entries - successorKey)
+        val loaded = readRenewalPriorEntries() as? DurableRead.Ok ?: return
+        if (successorKey !in loaded.value) return
+        writeRenewalPriorEntries(loaded.value - successorKey)
     }
 
     private fun writeExpiredSlot(credential: HestiaDeviceCredential) {
@@ -548,7 +562,11 @@ internal open class HestiaDeviceCredentialStore(
      * Checks the disk right before probing `/api/alarm/presence` with the exact installed, non-revoking
      * expired bearer during auto-renewal. Normal routes continue using [authorize], which rejects expired tokens.
      */
-    suspend fun authorizeExpiredProbe(origin: HestiaOrigin, token: String): HestiaDeviceRevocationCoordinator.Admission {
+    suspend fun authorizeExpiredProbe(
+        origin: HestiaOrigin,
+        token: String,
+        expectedRevision: Long? = null,
+    ): HestiaDeviceRevocationCoordinator.Admission {
         var admission: HestiaDeviceRevocationCoordinator.Admission? = null
         val read = storageOperation(HestiaDeviceCredentialRead.Unavailable) {
             val current = checkedInstall()
@@ -556,7 +574,10 @@ internal open class HestiaDeviceCredentialStore(
             if (found != null && found.expired && !found.revoking && current.gate == QueueGate.Open &&
                 found.origin == origin && found.token == token
             ) {
-                admission = coordinator.admission.get().takeUnless { it.unreadable }
+                val snapshot = coordinator.admission.get()
+                if (!snapshot.unreadable && (expectedRevision == null || snapshot.revision == expectedRevision)) {
+                    admission = snapshot
+                }
             }
             current.install.read
         }

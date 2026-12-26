@@ -44,6 +44,7 @@ internal class HestiaRequest(
     val captureDeviceRevocationDenial: Boolean = false,
     val contractVersion: String? = null,
     val allowExpiredPresenceProbe: Boolean = false,
+    val expiredProbeRevision: Long? = null,
     val automaticDeviceRevoke: Boolean = false,
 ) {
     fun url(): HttpUrl = origin.url(path).toExternalForm().toHttpUrl().newBuilder().apply {

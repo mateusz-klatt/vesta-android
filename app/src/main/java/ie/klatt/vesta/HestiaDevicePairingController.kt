@@ -118,8 +118,8 @@ internal class HestiaDevicePairingController(
     /** Persists a removal learned during automatic renewal so the phone stays out of the alarm. @return true once durably stored. */
     var onPresenceRemoved: (AlarmReporterCredential) -> Boolean = { true }
     /** Sends one presence check for an ended token before auto-renewing from a budget or receipts 401. */
-    var probeExpiredPresence: suspend (AlarmReporterCredential, () -> Boolean) -> AlarmReportResult =
-        { _, _ -> AlarmReportResult.DeviceExpired }
+    var probeExpiredPresence: suspend (AlarmReporterCredential, Long, () -> Boolean) -> AlarmReportResult =
+        { _, _, _ -> AlarmReportResult.DeviceExpired }
 
     /** One for each bearer given up, so that a repeated attempt never queues a revoke that has already finished. */
     private val handoffs = mutableMapOf<HestiaDeviceCredential, HestiaRevocationHandoff>()
@@ -347,11 +347,12 @@ internal class HestiaDevicePairingController(
             var removed = presenceRemoved()
             var optIn = !removed && presenceIntent() && HestiaPresenceReportPermission in prior.issuedPermissions
             if (checkPresenceFirst && optIn) {
-                val probeOutcome = probeExpiredPresence(prior.asReporter()) { binding === current }
+                val probeRevision = admission().revision
+                val probeOutcome = probeExpiredPresence(prior.asReporter(), probeRevision) { binding === current }
                 if (binding !== current) return
                 when (probeOutcome) {
                     AlarmReportResult.Refused, AlarmReportResult.Replaced -> {
-                        onPresenceRemoved(prior.asReporter())
+                        if (!onPresenceRemoved(prior.asReporter())) return
                         removed = true
                         optIn = false
                     }
@@ -411,7 +412,7 @@ internal class HestiaDevicePairingController(
         }
         val hasPresence = HestiaPresenceReportPermission in fresh.issuedPermissions
         val lostPresence = requestedPresence && !hasPresence
-        val mustStayRemoved = lostPresence || (wasRemoved && hasPresence)
+        val mustStayRemoved = lostPresence || wasRemoved
         if (mustStayRemoved && !onPresenceRemoved(fresh.asReporter())) {
             // Do not install or publish a successor that could re-enroll automatically if removal wasn't persisted.
             store.clearRenewalPrior(fresh)
@@ -420,7 +421,7 @@ internal class HestiaDevicePairingController(
         }
         if (!replaceInstalled(replaceTarget, fresh)) {
             store.clearRenewalPrior(fresh)
-            if (mustStayRemoved && wasRemoved) onPresenceRemoved(replaceTarget.asReporter())
+            if (mustStayRemoved && wasRemoved && binding === current) onPresenceRemoved(replaceTarget.asReporter())
             revokeStranded(fresh)
             return
         }
@@ -449,7 +450,7 @@ internal class HestiaDevicePairingController(
     ) {
         if (binding !== current || !isInForeground()) return
         val keepRemoved = wasRemoved || HestiaPresenceReportPermission in prior.issuedPermissions
-        if (keepRemoved) onPresenceRemoved(replaceTarget.asReporter())
+        if (keepRemoved && !onPresenceRemoved(replaceTarget.asReporter())) return
         val result = try {
             api.exchange(authorization, deviceName, prior = null, presenceOptIn = false) { binding === current }
         } catch (failure: HestiaDeviceRequestFailure) {
@@ -468,13 +469,17 @@ internal class HestiaDevicePairingController(
             revokeStranded(fresh)
             return
         }
+        if (keepRemoved && !onPresenceRemoved(fresh.asReporter())) {
+            revokeStranded(fresh)
+            return
+        }
         if (!replaceInstalled(replaceTarget, fresh)) {
+            if (keepRemoved && binding === current) onPresenceRemoved(replaceTarget.asReporter())
             revokeStranded(fresh)
             return
         }
         store.clearRenewalPrior(replaceTarget)
         if (binding !== current) return
-        if (keepRemoved) onPresenceRemoved(fresh.asReporter())
         current.ownedCredential = installedCredential(current, fresh)
         current.generation = ++generation
         current.deviceLimit = null

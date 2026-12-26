@@ -31,7 +31,7 @@ internal object HestiaDeviceTransportAdmission {
         val store = known[Bearer(request.origin, token)] ?: return null
         val isExpiredProbe = request.allowExpiredPresenceProbe && request.path == HestiaAlarmPresencePath
         val admission = if (isExpiredProbe) {
-            store.authorizeExpiredProbe(request.origin, token)
+            store.authorizeExpiredProbe(request.origin, token, request.expiredProbeRevision)
         } else {
             store.authorize(request.origin, token)
         }
