@@ -3,7 +3,9 @@ package ie.klatt.vesta
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
@@ -13,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -25,6 +28,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -152,6 +156,45 @@ class HestiaHomeTopBarTest {
             compose.onNodeWithContentDescription(it).assertIsDisplayed().getUnclippedBoundsInRoot()
         }
         bounds.zipWithNext().forEach { (first, second) -> assertTrue(second.right <= first.left) }
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Test
+    fun collapsedTopBarAt360DpShowsAllSixActionsAndMeasuresTitleFit() {
+        var behaviorRef: androidx.compose.material3.TopAppBarScrollBehavior? = null
+        compose.setContent {
+            MaterialTheme {
+                val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+                behaviorRef = behavior
+                Box(Modifier.width(360.dp)) { HestiaHomeTopBar(allActions(), scrollBehavior = behavior) }
+            }
+        }
+        compose.runOnIdle {
+            val state = checkNotNull(behaviorRef).state
+            assertTrue("Expected collapsible top bar, limit=${state.heightOffsetLimit}", state.heightOffsetLimit < 0f)
+            state.heightOffset = state.heightOffsetLimit
+        }
+        compose.waitForIdle()
+
+        assertInlineActions(iosOrder)
+        compose.runOnIdle {
+            assertTrue("Expected collapsed top bar", checkNotNull(behaviorRef).state.collapsedFraction > 0.99f)
+        }
+        val titleNode = compose.onNodeWithText("Rooms").assertIsDisplayed()
+        val layouts = mutableListOf<TextLayoutResult>()
+        titleNode.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        assertEquals(1, layouts.size)
+        val titleBounds = titleNode.getUnclippedBoundsInRoot()
+        val firstAction = compose.onNodeWithContentDescription(iosOrder.first()).getUnclippedBoundsInRoot()
+        assertTrue(
+            "Collapsed title should share the action bar row: title=$titleBounds firstAction=$firstAction",
+            titleBounds.top < firstAction.bottom && titleBounds.bottom > firstAction.top,
+        )
+        assertTrue(
+            "Collapsed title overlaps actions: title=$titleBounds firstAction=$firstAction",
+            titleBounds.right <= firstAction.left,
+        )
+        assertTrue("Collapsed title should measure cleanly: ${layouts.single()}", layouts.single().lineCount == 1)
     }
 
     private fun assertInlineActions(labels: List<String>) {

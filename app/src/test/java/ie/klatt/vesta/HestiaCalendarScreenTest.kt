@@ -1,9 +1,19 @@
 package ie.klatt.vesta
 
 import android.content.Context
+import android.content.res.Configuration
 import android.provider.Settings
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollAction
@@ -13,11 +23,16 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -126,6 +141,38 @@ class HestiaCalendarScreenTest {
         compose.onNodeWithText("Hestia returned an unexpected response.").assertIsDisplayed()
         compose.onNodeWithText("Try again").assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals(1, refreshed) }
+    }
+
+    @Test
+    fun germanLargeTextCalendarTitleFitsWithoutEllipsis() {
+        val base = ApplicationProvider.getApplicationContext<Context>()
+        val config = Configuration(base.resources.configuration).apply {
+            setLocale(Locale.GERMANY)
+            fontScale = 2f
+        }
+        val context = base.createConfigurationContext(config)
+        val density = Density(context.resources.displayMetrics.density, 2f)
+        val title = context.getString(R.string.hestia_calendar_title)
+        assertEquals("Terminübersicht", title)
+        val state = HestiaCalendarUi(
+            today, zone, HestiaCalendarContent.Loaded(emptyList(), truncated = false), listOf("Persönlich", "Schule"),
+        )
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalContext provides context,
+                LocalResources provides context.resources,
+                LocalConfiguration provides config,
+                LocalDensity provides density,
+            ) {
+                MaterialTheme { Box(Modifier.width(360.dp)) { HestiaCalendarScreen(state, {}, {}, {}) } }
+            }
+        }
+
+        val layouts = mutableListOf<TextLayoutResult>()
+        val node = compose.onNodeWithText(title).assertIsDisplayed().fetchSemanticsNode()
+        node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        assertEquals(1, layouts.size)
+        assertFalse("Expected '$title' to fit without ellipsis", layouts.single().hasVisualOverflow)
     }
 
     private fun event(
