@@ -233,15 +233,15 @@ internal class HestiaDeviceAuthorization private constructor(
             fun grants(names: Set<String>) = if (offersBudgetExchange) names else emptySet()
             val effectiveOwnReceiptGrants = grants(ownReceiptGrants)
             val effectiveDelegatedReceiptGrants = grants(delegatedReceiptGrants)
-            val ownBudgetView = own?.requireBoolean("can_view") == true && BudgetView in ownPermissions
+            val ownCanViewBudget = own?.requireBoolean("can_view") == true
+            val ownBudgetView = ownCanViewBudget && BudgetView in ownPermissions
             val ownBudgetPresent = own != null
-            val delegatedBudgetView = delegatedBudget?.requireBoolean("can_view") == true &&
-                BudgetView in delegatedBudgetPermissions
+            val delegatedCanViewBudget = delegatedBudget?.requireBoolean("can_view") == true
+            val delegatedBudgetView = delegatedCanViewBudget && BudgetView in delegatedBudgetPermissions
             val effectiveBudgetRead = offersBudgetExchange && budgetReadAdvertised
-            val hasReceiptOrBudget = offersBudgetExchange && (
-                effectiveOwnReceiptGrants.isNotEmpty() || effectiveDelegatedReceiptGrants.isNotEmpty() ||
-                    ownBudgetView || delegatedBudgetView
-                )
+            // Judge presence-only from the account's own capability grants, not from whether the server advertises exchange.
+            val hasReceiptOrBudget = ownReceiptGrants.isNotEmpty() || delegatedReceiptGrants.isNotEmpty() ||
+                ownCanViewBudget || delegatedCanViewBudget
             // If the 0.87.0 probe failed while native budget was advertised, capabilities omitted delegated_budget,
             // so we cannot assume this account lacks a delegated budget.
             val delegatedBudgetUnknown = offersBudgetExchange && budgetReadAdvertised && exchangeContract == null

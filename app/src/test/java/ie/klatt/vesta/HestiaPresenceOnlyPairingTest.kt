@@ -1754,9 +1754,163 @@ class HestiaPresenceOnlyPairingTest {
         }
     }
 
+    @Test
+    fun budgetAndReceiptsAccountsWithMixedTokenKeepReportingAndSendNo0133ProbeWhenDeviceExchangeIsOff() = runTest {
+        data class MixedCase(
+            val name: String,
+            val capabilities: String,
+            val token: HestiaDeviceCredential,
+        )
+        val cases = listOf(
+            MixedCase(
+                name = "budget",
+                capabilities = """{"user":"$Actor","installation_permissions":["$HestiaPresenceReportPermission"],"own_budget":{"can_view":true,"can_use_receipts":false,"permissions":["budget.view"]},"delegated_receipts":null}""",
+                token = credentialFromReply(
+                    token = "hdt1.synthetic-mixed-budget",
+                    tokenId = "slot-mixed-budget",
+                    owner = Actor,
+                    scope = "device",
+                    permissions = listOf("budget.view", HestiaPresenceReportPermission),
+                ),
+            ),
+            MixedCase(
+                name = "receipts",
+                capabilities = """{"user":"$Actor","installation_permissions":["$HestiaPresenceReportPermission"],"own_budget":{"can_view":false,"can_use_receipts":true,"permissions":["budget.receipts.add"]},"delegated_receipts":null}""",
+                token = credentialFromReply(
+                    token = "hdt1.synthetic-mixed-receipts",
+                    tokenId = "slot-mixed-receipts",
+                    owner = Actor,
+                    scope = "receipts",
+                    permissions = listOf("budget.receipts.add", HestiaPresenceReportPermission),
+                ),
+            ),
+        )
+        for (case in cases) {
+            var baseOffersExchange = true
+            val harness = createHarness(
+                initial = case.token,
+                budgetHttpEnabled = { baseOffersExchange },
+                // Even if an older server omits device_token_presence_only, no 0.133.0 probe should run.
+                features0133Reply = { HestiaResponse(200, """{"auth_contract":2,"features":["capabilities"],"qr_origin":null}""") },
+                capabilitiesReply = { HestiaResponse(200, case.capabilities) },
+            )
+            harness.enrollmentStore.update {
+                AlarmEnrollment(reporting = true, home = Home, homeId = "home-1", account = Account)
+            }
+            harness.bindSettled()
+            assertEquals(case.name, 1, harness.geofenceRegistrations)
+            assertEquals(case.name, 0, harness.geofenceClears)
+
+            // Base features answer now lacks device_exchange (budget/receipts HTTP off).
+            baseOffersExchange = false
+            harness.controller.refresh()
+            harness.awaitState { !it.isChecking }
+            harness.sync()
+
+            assertTrue(
+                "${case.name} must not send 0.133.0 probe",
+                harness.requests.none { it.contractVersion == HestiaPresenceOnlyExchangeContract },
+            )
+            assertFalse(case.name, harness.controller.state.value.canReportPresence)
+            assertFalse(case.name, harness.controller.state.value.presenceKnown)
+            assertFalse(case.name, harness.controller.state.value.presenceUnsupported)
+            assertEquals(case.name, case.token.token, harness.installed()?.token)
+            assertEquals(case.name, 0, harness.geofenceClears)
+            assertTrue(case.name, harness.presence.reportingIntent)
+
+            // Away transition is still reported once with the stored mixed token.
+            harness.presence.onPlace(AlarmPlace.Away, listOf(checkNotNull(harness.enrollmentStore.read().homeId)))
+            assertTrue(case.name, harness.presence.refreshFromWorker())
+            assertEquals(case.name, listOf(case.token.token to AlarmPlace.Away), harness.reportedPlaces)
+        }
+    }
+
+    @Test
+    fun accountThatLostReceiptsAndBudgetWithStoredMixedTokenStillReportsOnServerOlderThan0133() = runTest {
+        val mixed = credentialFromReply(
+            token = "hdt1.synthetic-lost-budget-mixed",
+            tokenId = "slot-lost-budget",
+            owner = Actor,
+            scope = "device",
+            permissions = listOf("budget.view", "budget.receipts.add", HestiaPresenceReportPermission),
+        )
+        val olderFeatures = HestiaResponse(
+            200,
+            """{"auth_contract":2,"features":["capabilities","device_exchange"],"qr_origin":null}""",
+        )
+        var caps = HestiaResponse(
+            200,
+            """{"user":"$Actor","installation_permissions":["$HestiaPresenceReportPermission"],"own_budget":{"can_view":true,"can_use_receipts":true,"permissions":["budget.view","budget.receipts.add"]},"delegated_receipts":null}""",
+        )
+        val harness = createHarness(
+            initial = mixed,
+            budgetHttpEnabled = { true },
+            features0133Reply = { olderFeatures },
+            capabilitiesReply = { caps },
+        )
+        harness.enrollmentStore.update {
+            AlarmEnrollment(reporting = true, home = Home, homeId = "home-1", account = Account)
+        }
+        harness.bindSettled()
+        assertEquals(1, harness.geofenceRegistrations)
+        assertEquals(0, harness.geofenceClears)
+
+        // Account loses both receipts and budget on a server older than 0.133.0.
+        caps = presenceOnlyCapabilities()
+        harness.controller.refresh()
+        harness.awaitState { !it.isChecking && it.presenceUnsupported }
+        harness.sync()
+
+        assertEquals(mixed.token, harness.installed()?.token)
+        assertEquals(0, harness.geofenceClears)
+        assertTrue(harness.presence.reportingIntent)
+        harness.presence.onPlace(AlarmPlace.Away, listOf(checkNotNull(harness.enrollmentStore.read().homeId)))
+        assertTrue(harness.presence.refreshFromWorker())
+        assertEquals(listOf(mixed.token to AlarmPlace.Away), harness.reportedPlaces)
+
+        // Cold start in the same state (already lost receipts and budget, stored mixed token, older server): still reports.
+        val cold = createHarness(
+            initial = mixed,
+            budgetHttpEnabled = { true },
+            features0133Reply = { olderFeatures },
+            capabilitiesReply = { presenceOnlyCapabilities() },
+        )
+        cold.enrollmentStore.update {
+            AlarmEnrollment(reporting = true, home = Home, homeId = "home-1", account = Account)
+        }
+        cold.bindSettled()
+        assertTrue(cold.controller.state.value.presenceUnsupported)
+        assertTrue(cold.presence.recoverGeofence(replace = false))
+        assertEquals(1, cold.geofenceRegistrations)
+        assertEquals(0, cold.geofenceClears)
+        cold.presence.onPlace(AlarmPlace.Away, listOf(checkNotNull(cold.enrollmentStore.read().homeId)))
+        assertTrue(cold.presence.refreshFromWorker())
+        assertEquals(listOf(mixed.token to AlarmPlace.Away), cold.reportedPlaces)
+    }
+
     private suspend fun TestScope.createHarness(
         initial: HestiaDeviceCredential? = null,
         budgetHttpEnabled: Boolean = false,
+        locationGranted: () -> Boolean = { true },
+        features0133Reply: suspend () -> HestiaResponse = { features0133("true", "true") },
+        capabilitiesReply: suspend (HestiaRequest) -> HestiaResponse = { presenceOnlyCapabilities() },
+        exchangeReply: suspend (HestiaRequest) -> HestiaResponse = {
+            exchangeReply("hdt1.synthetic-issued", "slot-issued", scope = "receipts", permissions = listOf(HestiaPresenceReportPermission))
+        },
+        revokeReply: suspend (HestiaRequest) -> HestiaResponse = { HestiaResponse(200, """{"ok":true}""") },
+    ): Harness = createHarness(
+        initial = initial,
+        budgetHttpEnabled = { budgetHttpEnabled },
+        locationGranted = locationGranted,
+        features0133Reply = features0133Reply,
+        capabilitiesReply = capabilitiesReply,
+        exchangeReply = exchangeReply,
+        revokeReply = revokeReply,
+    )
+
+    private suspend fun TestScope.createHarness(
+        initial: HestiaDeviceCredential? = null,
+        budgetHttpEnabled: () -> Boolean,
         locationGranted: () -> Boolean = { true },
         features0133Reply: suspend () -> HestiaResponse = { features0133("true", "true") },
         capabilitiesReply: suspend (HestiaRequest) -> HestiaResponse = { presenceOnlyCapabilities() },
@@ -1779,13 +1933,27 @@ class HestiaPresenceOnlyPairingTest {
         private val testScope: TestScope,
         val store: HestiaDeviceCredentialStore,
         val attemptStore: HestiaDevicePairingAttemptStore,
-        budgetHttpEnabled: Boolean,
+        budgetHttpEnabled: () -> Boolean,
         features0133Reply: suspend () -> HestiaResponse,
         capabilitiesReply: suspend (HestiaRequest) -> HestiaResponse,
         exchangeReply: suspend (HestiaRequest) -> HestiaResponse,
         revokeReply: suspend (HestiaRequest) -> HestiaResponse,
         locationGranted: () -> Boolean = { true },
     ) {
+        constructor(
+            testScope: TestScope,
+            store: HestiaDeviceCredentialStore,
+            attemptStore: HestiaDevicePairingAttemptStore,
+            budgetHttpEnabled: Boolean,
+            features0133Reply: suspend () -> HestiaResponse,
+            capabilitiesReply: suspend (HestiaRequest) -> HestiaResponse,
+            exchangeReply: suspend (HestiaRequest) -> HestiaResponse,
+            revokeReply: suspend (HestiaRequest) -> HestiaResponse,
+            locationGranted: () -> Boolean = { true },
+        ) : this(
+            testScope, store, attemptStore, { budgetHttpEnabled },
+            features0133Reply, capabilitiesReply, exchangeReply, revokeReply, locationGranted,
+        )
         val requests = mutableListOf<HestiaRequest>()
         val exchangeRequests = mutableListOf<HestiaRequest>()
         val revokeRequests = mutableListOf<HestiaRequest>()
@@ -1811,7 +1979,7 @@ class HestiaPresenceOnlyPairingTest {
                         200,
                         """{"auth_contract":2,"features":["capabilities","device_exchange","budget_native_read"],"qr_origin":null,"budget_delegated_read":true}""",
                     )
-                    else -> features0103(budgetHttp = budgetHttpEnabled)
+                    else -> features0103(budgetHttp = budgetHttpEnabled())
                 }
                 CapabilitiesPath -> capabilitiesReply(request)
                 ExchangePath -> {
@@ -1854,6 +2022,7 @@ class HestiaPresenceOnlyPairingTest {
                 AlarmReportResult.Recorded
             },
             scope = testScope.backgroundScope,
+            headlessCredential = { storedPresenceCredential(store.readInstalled()) },
             locationGranted = locationGranted,
             markCredentialExpired = { store.markExpired(it.origin, it.token) },
         )

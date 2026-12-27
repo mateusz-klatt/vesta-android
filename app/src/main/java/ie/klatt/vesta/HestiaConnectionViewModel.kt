@@ -1609,17 +1609,20 @@ internal fun AlarmPresenceCoordinator.follow(pairing: HestiaDevicePairingControl
     if (account != null && snapshot.presenceUnsupported) {
         val admission = pairing.admission()
         pairing.reloadIfVaultRecovered(admission)
-        onAccess(
-            allowed = false,
-            credential = pairing.presenceCredential(admission),
-            paired = pairing.hasPairedDevice(admission),
-            grantKnown = false,
-            account = account,
-            deviceExpired = pairing.hasExpiredDevice(),
-            credentialMissing = pairing.credentialMissing(),
-            credentialUnreadable = pairing.credentialUnreadable(admission),
-        )
-        return
+        // Existing reporting with a stored live presence token must not stop because the server lacks 0.133.0 pairing.
+        if (pairing.presenceCredential(admission) == null && !pairing.credentialUnreadable(admission)) {
+            onAccess(
+                allowed = false,
+                credential = null,
+                paired = pairing.hasPairedDevice(admission),
+                grantKnown = false,
+                account = account,
+                deviceExpired = pairing.hasExpiredDevice(),
+                credentialMissing = pairing.credentialMissing(),
+                credentialUnreadable = false,
+            )
+            return
+        }
     }
     if (account != null) onAccessUnresolved(account)
     // No session, or hestia refused it: keep reporting with the device token. Only an explicit sign-out stops it.
