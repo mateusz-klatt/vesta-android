@@ -108,12 +108,21 @@ internal open class VestaApplication : Application(), AlarmPresenceHost, AlarmPu
         ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
 }
 
-/** A stored device token counts only if it was issued with presence.report. */
+/** A stored device token counts only if it was issued with presence.report (and self-bound if presence-only). */
 internal fun storedPresenceCredential(read: HestiaDeviceCredentialRead): AlarmReporterCredential? {
     // A locked vault may well hold a token, so it is not reported as having none.
     if (read == HestiaDeviceCredentialRead.Unavailable) throw IOException("Device credential vault is unavailable")
     val credential = (read as? HestiaDeviceCredentialRead.Found)?.credential ?: return null
-    if (credential.expired || HestiaPresenceReportPermission !in credential.issuedPermissions) return null
+    if (credential.expired || credential.scope == HestiaDeviceScope.Unknown ||
+        HestiaPresenceReportPermission !in credential.issuedPermissions
+    ) {
+        return null
+    }
+    if (credential.isPresenceOnly &&
+        (credential.scope != HestiaDeviceScope.Receipts || credential.owner != credential.actor)
+    ) {
+        return null
+    }
     return AlarmReporterCredential(
         credential.origin,
         credential.token,

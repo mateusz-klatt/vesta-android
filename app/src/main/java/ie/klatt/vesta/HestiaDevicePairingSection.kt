@@ -36,10 +36,18 @@ internal data class HestiaDevicePairingUi(
     @StringRes val message: Int? = null,
     val accessGeneration: Long = 0,
     val budgetOnly: Boolean = false,
+    val presenceOnly: Boolean = false,
     val includesBudget: Boolean = false,
     val attemptEnded: Long = 0,
     val pairSucceeded: Long = 0,
 )
+
+@StringRes
+internal fun HestiaDevicePairingUi.sectionTitle(): Int = when {
+    presenceOnly -> R.string.hestia_alarm_section_title
+    budgetOnly -> R.string.hestia_budget_title
+    else -> R.string.hestia_pairing_receipts
+}
 
 /** The text shown for a pairing state: a local problem first, then Hestia's answer, then the device limit. */
 @StringRes
@@ -68,12 +76,13 @@ internal fun HestiaDevicePairingSection(
     onResetAttempt: (() -> Unit)? = null,
     requiresUpdate: Boolean = false,
     denied: Boolean = false,
+    showHeading: Boolean = true,
 ) {
     // A server that needs an update, or a denied capability check, still offers the screen that explains it.
     if (state == null && !requiresUpdate && !denied) return
     val ui = state ?: HestiaDevicePairingUi(HestiaDevicePairingStatus.NotPaired)
 
-    val title = if (ui.budgetOnly) R.string.hestia_budget_title else R.string.hestia_pairing_receipts
+    val title = ui.sectionTitle()
     val paired = ui.status == HestiaDevicePairingStatus.Paired
     val pairLabel = if (ui.status == HestiaDevicePairingStatus.NotPaired) {
         R.string.hestia_pairing_pair_device
@@ -85,11 +94,13 @@ internal fun HestiaDevicePairingSection(
     var confirmReset by remember(ui.accessGeneration, ui.status, onResetAttempt != null) { mutableStateOf(false) }
 
     Column(modifier.fillMaxWidth()) {
-        Text(
-            stringResource(title),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(horizontal = 24.dp).semantics { heading() },
-        )
+        if (showHeading) {
+            Text(
+                stringResource(title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 24.dp).semantics { heading() },
+            )
+        }
         if (paired || !ui.needsSignIn || ui.isBusy) {
             Row(
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
@@ -212,7 +223,7 @@ internal fun HestiaUnpairConfirmation(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(title)) },
-        text = if (!state.includesBudget) {
+        text = if (!state.includesBudget && !state.presenceOnly) {
             { Text(stringResource(R.string.hestia_pairing_unpair_consequence)) }
         } else {
             null

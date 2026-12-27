@@ -271,6 +271,7 @@ internal class HestiaConnectionViewModel(
             presence.onCredentialExpired = { pairing.onCredentialExpired() }
             presence.onTokenAccepted = { bearer -> pairing.confirmTokenAccepted(bearer.origin, bearer.token) }
             presence.onTokenInvalid = { bearer -> pairing.onTokenInvalid(bearer) }
+            presence.onPresenceReadinessChanged = { pairing.onPresenceStateChanged() }
             pairing.isInForeground = { inForeground }
             pairing.onPresenceTokenInstalled = {
                 presence.follow(pairing, pairing.state.value)
@@ -303,6 +304,9 @@ internal class HestiaConnectionViewModel(
             }
             requests.launch {
                 pairing.state.collect { snapshot -> presence.follow(pairing, snapshot) }
+            }
+            requests.launch {
+                presence.ui.collect { pairing.onPresenceStateChanged() }
             }
         }
     }
@@ -1601,6 +1605,24 @@ internal fun AlarmPresenceCoordinator.follow(pairing: HestiaDevicePairingControl
             credentialUnreadable = pairing.credentialUnreadable(admission),
         )
         return
+    }
+    if (account != null && snapshot.presenceUnsupported) {
+        val admission = pairing.admission()
+        pairing.reloadIfVaultRecovered(admission)
+        // Existing reporting with a stored live presence token must not stop because the server lacks 0.133.0 pairing.
+        if (pairing.presenceCredential(admission) == null && !pairing.credentialUnreadable(admission)) {
+            onAccess(
+                allowed = false,
+                credential = null,
+                paired = pairing.hasPairedDevice(admission),
+                grantKnown = false,
+                account = account,
+                deviceExpired = pairing.hasExpiredDevice(),
+                credentialMissing = pairing.credentialMissing(),
+                credentialUnreadable = false,
+            )
+            return
+        }
     }
     if (account != null) onAccessUnresolved(account)
     // No session, or hestia refused it: keep reporting with the device token. Only an explicit sign-out stops it.

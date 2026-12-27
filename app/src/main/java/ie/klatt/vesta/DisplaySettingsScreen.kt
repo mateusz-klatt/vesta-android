@@ -101,38 +101,43 @@ internal fun DisplaySettingsScreen(
                     supportingContent = { Text(language?.autonym() ?: system) },
                     modifier = Modifier.clickable(role = Role.Button) { picker = DisplayPicker.Language },
                 ) { Text(stringResource(R.string.display_settings_language)) }
-                val presenceNeedsUnpair = alarm?.ui?.collectAsState()?.value?.repair == AlarmRepair.PairAgain
-                if (devicePairing != null) {
-                    val pairing by devicePairing.state.collectAsState()
-                    HestiaDevicePairingSection(
-                        state = pairing.ui?.let {
-                            it.copy(
-                                canPairAgain = it.canPairAgain && !presenceNeedsUnpair,
-                                message = pairing.displayMessage(),
-                            )
-                        },
-                        onPair = onOpenPairing,
-                        onUnpair = devicePairing::unpair,
-                        onSignInAgain = onSignOut,
-                        canPair = pairing.canPair,
-                        onResetAttempt = if (pairing.canResetAttempt) {
-                            devicePairing::resetUncertainPairingAfterConfirmation
-                        } else {
-                            null
-                        },
-                        requiresUpdate = pairing.requiresUpdate,
-                        denied = pairing.denial != null,
-                    )
+                val alarmUi = alarm?.ui?.collectAsState()?.value
+                val presenceNeedsUnpair = alarmUi?.repair == AlarmRepair.PairAgain
+                val pairing = devicePairing?.state?.collectAsState()?.value
+                val presenceOnlyPairing = pairing?.ui?.presenceOnly == true
+                val pairingSection: @Composable (Boolean) -> Unit = { showHeading ->
+                    if (devicePairing != null && pairing != null) {
+                        HestiaDevicePairingSection(
+                            state = pairing.ui?.let {
+                                it.copy(
+                                    canPairAgain = it.canPairAgain && !presenceNeedsUnpair,
+                                    message = pairing.displayMessage(),
+                                )
+                            },
+                            onPair = onOpenPairing,
+                            onUnpair = devicePairing::unpair,
+                            onSignInAgain = onSignOut,
+                            canPair = pairing.canPair,
+                            onResetAttempt = if (pairing.canResetAttempt) {
+                                devicePairing::resetUncertainPairingAfterConfirmation
+                            } else {
+                                null
+                            },
+                            requiresUpdate = pairing.requiresUpdate,
+                            denied = pairing.denial != null,
+                            showHeading = showHeading,
+                        )
+                    }
                 }
+                if (!presenceOnlyPairing) pairingSection(true)
                 if (alarm != null) {
                     // An expired token offers Pair again only where pairing itself can be opened.
-                    val pairing = devicePairing?.state?.collectAsState()?.value
                     HestiaAwayAlarmSection(alarm, onPair = onOpenPairing.takeIf { pairing?.canPair == true })
                 }
+                if (presenceOnlyPairing) pairingSection(alarmUi?.visible != true)
                 if (alarmPush != null) {
                     // As iOS: one Away alarm section for presence reporting, alarm notifications, or both.
-                    val presenceShown = alarm?.ui?.collectAsState()?.value?.visible == true
-                    HestiaAlarmNotificationsRow(alarmPush, showHeading = !presenceShown)
+                    HestiaAlarmNotificationsRow(alarmPush, showHeading = alarmUi?.visible != true)
                 }
                 HestiaTextButton(onClick = onSignOut, modifier = Modifier.padding(horizontal = 16.dp)) {
                     Text(

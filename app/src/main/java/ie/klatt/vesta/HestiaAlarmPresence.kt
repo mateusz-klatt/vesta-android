@@ -376,7 +376,16 @@ internal class AlarmPresenceCoordinator(
     /** A report met `device_token_invalid`, so the pairing controller can retry a saved ended prior once. */
     var onTokenInvalid: (AlarmReporterCredential) -> Unit = {}
 
-    /** Rotates the device token without presence_opt_in. @return true once hestia has dropped presence. */
+    /** Runs whenever [reportingIntent] or [enrollmentReady] changes so pairing UI can re-publish. */
+    var onPresenceReadinessChanged: () -> Unit = {}
+
+    private var lastPublishedIntent: Boolean? = null
+    private var lastPublishedReady: Boolean? = null
+
+    /**
+     * Drops presence on hestia: rotates a receipts/budget token without `presence_opt_in`, or revokes/clears a
+     * presence-only token. @return true once presence withdrawal is settled or durably queued.
+     */
     var withdrawPresence: (suspend () -> Boolean)? = null
 
     /**
@@ -626,11 +635,19 @@ internal class AlarmPresenceCoordinator(
             return
         }
         deliverPendingIfNowSendable(couldSend)
-        // Invariant: a presence token without the intent owes hestia a rotation. This also heals a device
-        // paired while the intent was off, or one whose earlier rotation never ran.
-        if (this.credential != null && !mayReport() && !enabling()) {
-            if (!currentEnrollment().withdrawPending) updateEnrollment { it.copy(withdrawPending = true) }
+        // Invariant: a presence token without the intent owes hestia withdrawal (rotation or self-revoke).
+        // Also retries clearing an ended presence-only token whose opt-out withdrawal is pending.
+        if ((this.credential != null || (this.deviceExpired && currentEnrollment().withdrawPending)) &&
+            !mayReport() && !enabling()
+        ) {
+            if (this.credential != null && !currentEnrollment().withdrawPending) {
+                updateEnrollment { it.copy(withdrawPending = true) }
+            }
             withdraw()
+        } else if (currentEnrollment().withdrawPending && !mayReport() &&
+            this.credential == null && !this.deviceExpired && !credentialUnreadable && credentialMissing
+        ) {
+            updateEnrollment { it.copy(withdrawPending = false) }
         }
         enrollIfReady()
         redeliverOwed()
@@ -731,6 +748,8 @@ internal class AlarmPresenceCoordinator(
             if (mutableUi.value.homeUnwatched) {
                 retryFence = installedHomeId != null
                 reconcile()
+            } else {
+                notifyReadinessIfChanged()
             }
             return
         }
@@ -1013,7 +1032,7 @@ internal class AlarmPresenceCoordinator(
         // Storage refused the new id of a cleared or lost fence, so none is registered.
         if (invalidatedFence != null) reconcile()
         // Not while the person is turning reporting back on: the withdrawal would strip the presence they want.
-        if (currentEnrollment().withdrawPending && credential != null && !enabling()) withdraw()
+        if (currentEnrollment().withdrawPending && (credential != null || deviceExpired) && !enabling()) withdraw()
         if (!accessKnown && credential == null && reportingIntent) {
             // The device token can still report after the login expires.
             scope.launch {
@@ -1271,13 +1290,14 @@ internal class AlarmPresenceCoordinator(
         return enrollment.unpairing
     }
 
-    /** Toggle off: stop and forget everything, then make hestia unenroll a token that carries presence. */
+    /** Toggle off: stop and forget everything, then withdraw presence (rotate, revoke, or clear an ended token). */
     private fun disable() {
         val enrolled = credential != null
+        val expired = deviceExpired
         val refused = refusedCredential
-        clearEnrollment(if (enrolled) AlarmClearIntent.DisableAndWithdraw else AlarmClearIntent.Disable)
+        clearEnrollment(if (enrolled || expired) AlarmClearIntent.DisableAndWithdraw else AlarmClearIntent.Disable)
         refusedCredential = refused
-        if (enrolled) withdraw()
+        if (enrolled || expired) withdraw()
     }
 
     /** Failure leaves [AlarmEnrollment.withdrawPending] set; the next foreground or access retries. */
@@ -1717,6 +1737,16 @@ internal class AlarmPresenceCoordinator(
             locationSettings = monitoring(enrollment) &&
                 (fenceFailure == AlarmFenceResult.AccuracyOff || fenceFailure == AlarmFenceResult.LocationOff),
         )
+        notifyReadinessIfChanged()
+    }
+
+    private fun notifyReadinessIfChanged() {
+        val intentNow = reportingIntent
+        val readyNow = enrollmentReady
+        if (intentNow == lastPublishedIntent && readyNow == lastPublishedReady) return
+        lastPublishedIntent = intentNow
+        lastPublishedReady = readyNow
+        onPresenceReadinessChanged()
     }
 
     private companion object {

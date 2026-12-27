@@ -156,7 +156,7 @@ internal fun HestiaDevicePairingScreen(
     }
     if (confirmUnpair && ui != null && !state.requiresUpdate) {
         HestiaUnpairConfirmation(
-            title = if (ui.budgetOnly) R.string.hestia_budget_title else R.string.hestia_pairing_receipts,
+            title = ui.sectionTitle(),
             state = ui,
             onDismiss = { confirmUnpair = false },
             onUnpair = {

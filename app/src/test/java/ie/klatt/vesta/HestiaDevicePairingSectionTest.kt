@@ -148,6 +148,22 @@ class HestiaDevicePairingSectionTest {
         compose.runOnIdle { assertEquals(listOf("reset"), actions) }
     }
 
+    @Test
+    fun presenceOnlySectionUsesAwayAlarmTitleAndOmitsReceiptsConsequence() {
+        show(HestiaDevicePairingUi(HestiaDevicePairingStatus.Paired, canPairAgain = true, presenceOnly = true), canPair = false)
+        compose.onNodeWithText("Away alarm").assertIsDisplayed()
+        compose.onNodeWithText("Receipts").assertDoesNotExist()
+        compose.onNodeWithText("Budget").assertDoesNotExist()
+        compose.onNodeWithText("Paired").assertIsDisplayed()
+        compose.onNodeWithText("Pair again").assertIsDisplayed()
+
+        compose.onNodeWithText("Unpair phone").performClick()
+        confirmation("Away alarm").assertIsDisplayed()
+        confirmation("This phone will lose access to receipts.").assertDoesNotExist()
+        confirmation("Unpair phone").performClick()
+        compose.runOnIdle { assertEquals(listOf("unpair"), actions) }
+    }
+
     private fun confirmation(label: String) = compose.onNode(hasText(label) and hasAnyAncestor(isDialog()))
 
     private fun show(initial: HestiaDevicePairingUi? = null, requiresUpdate: Boolean = false, canPair: Boolean = true) {

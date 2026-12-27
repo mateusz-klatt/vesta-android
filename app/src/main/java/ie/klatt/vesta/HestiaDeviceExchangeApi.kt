@@ -22,6 +22,17 @@ internal const val HestiaDelegatedBudgetContract = "0.87.0"
 /** Contract that retries a lost ended-token renewal answer in place instead of issuing an unenrolled device. */
 internal const val HestiaDeviceRenewalContract = "0.126.0"
 
+/** Contract that issues, rotates, and renews self-bound presence.report-only tokens without a budget target. */
+internal const val HestiaPresenceOnlyExchangeContract = "0.133.0"
+
+/** Outcome of the 0.133.0 `device_token_presence_only` probe for an account without receipts or budget. */
+internal enum class HestiaPresenceOnlySupport { Unsupported, Failed, Supported }
+
+internal data class HestiaPresenceOnlyNegotiation(
+    val support: HestiaPresenceOnlySupport,
+    val renewalRetry: Boolean = false,
+)
+
 /** The ledger BudgetAccess compares. A permission-only change, such as losing `budget.edit`, is a new value. */
 internal enum class HestiaBudgetRole { Owner, Delegate }
 
@@ -67,8 +78,16 @@ internal class HestiaDeviceAuthorization private constructor(
     internal val alarmVersionKnown: Boolean = false,
     /** The shared `/api/events` stream requires `ioc.view`. */
     internal val canReadEvents: Boolean = false,
-    /** Hestia advertises `device_exchange`. Without it only the session's alarm access is known here. */
+    /** Hestia advertises `device_exchange` (for receipts/budget, or at 0.133.0 for presence-only). */
     internal val offersExchange: Boolean = true,
+    /** Presence-only account (`presence.report`, no receipts or budget) on a server advertising 0.133.0 support. */
+    internal val isPresenceOnly: Boolean = false,
+    /** Whether this account has `presence.report` and can use neither receipts nor any budget. */
+    internal val isPresenceOnlyCandidate: Boolean = false,
+    /** `device_token_renewal_retry` from the same 0.133.0 features reply that enabled [isPresenceOnly]. */
+    internal val supportsPresenceOnlyRenewalRetry: Boolean = false,
+    /** Server answered cleanly that presence-only pairing is unsupported (not a temporary probe failure). */
+    internal val presenceUnsupported: Boolean = false,
 ) {
     val canAddReceipt: Boolean get() = ReceiptAdd in ownReceiptGrants || ReceiptAdd in delegatedReceiptGrants
 
@@ -91,7 +110,7 @@ internal class HestiaDeviceAuthorization private constructor(
     /** The sole delegated ledger can be viewed. The device token may still be missing `budget.view`. */
     val hasDelegatedBudgetGrant: Boolean get() = delegateCanReadBudget
     val isDelegatedReadOnly: Boolean get() = delegateCanReadBudget && !delegatedBudgetEdit
-    val canPairDevice: Boolean get() = canAddReceipt || canReadBudget
+    val canPairDevice: Boolean get() = canAddReceipt || canReadBudget || isPresenceOnly
 
     /**
      * Owner or delegate ledger, in the same shape as iOS BudgetAccess. Null when neither ledger can be read.
@@ -117,8 +136,8 @@ internal class HestiaDeviceAuthorization private constructor(
         else -> null
     }
 
-    /** Whether a new device slot counts against this user's own budget, as iOS decides for the limit notice. */
-    val pairsOwnSlot: Boolean get() = ReceiptAdd in ownReceiptGrants || (ownerCanReadBudget && !canAddReceipt)
+    /** Whether a new device slot counts against this user's own list, as iOS decides for the limit notice. */
+    val pairsOwnSlot: Boolean get() = isPresenceOnly || ReceiptAdd in ownReceiptGrants || (ownerCanReadBudget && !canAddReceipt)
 
     fun receiptGrants(credential: HestiaDeviceCredential): Set<String> =
         if (matches(credential)) receiptGrantsFor(credential).intersect(credential.issuedPermissions) else emptySet()
@@ -134,6 +153,11 @@ internal class HestiaDeviceAuthorization private constructor(
 
     internal fun admits(credential: HestiaDeviceCredential): Boolean {
         if (!matches(credential) || credential.scope == HestiaDeviceScope.Unknown) return false
+        if (credential.isPresenceOnly) {
+            return canReportPresence &&
+                credential.scope == HestiaDeviceScope.Receipts &&
+                credential.owner == session.user
+        }
         val issued = credential.issuedPermissions.intersect(DevicePermissionNames)
         return issued.isNotEmpty() && liveDeviceGrants(credential).containsAll(issued)
     }
@@ -171,6 +195,8 @@ internal class HestiaDeviceAuthorization private constructor(
             exchangeContract: String? = HestiaDelegatedBudgetContract,
             supportsAlarm0103: Boolean? = null,
             offersExchange: Boolean = true,
+            presenceOnlySupport: HestiaPresenceOnlySupport = HestiaPresenceOnlySupport.Unsupported,
+            presenceOnlyRenewalRetry: Boolean = false,
         ): HestiaDeviceAuthorization {
             if (capabilities["user"].stringValue() != session.user) {
                 throw HestiaFailure(HestiaFailureKind.Unauthorized)
@@ -186,8 +212,7 @@ internal class HestiaDeviceAuthorization private constructor(
             val installationField = capabilities["installation_permissions"]
             val installationPermissions = installationField.stringSet()
             val installation = installationPermissions.orEmpty()
-            // Reporting needs a device token, so without the exchange it is as unknown as before the check.
-            val canReportPresence = offersExchange && HestiaPresenceReportPermission in installation
+            val hasPresenceGrant = HestiaPresenceReportPermission in installation
             val canManageUsers = HestiaAlarmManagePermission in installation
             val alarmViewGranted = HestiaAlarmViewPermission in installation
             // Below 0.103.0 (or when the server version is unknown), hestia gates every alarm route on system.manage_users too.
@@ -203,26 +228,53 @@ internal class HestiaDeviceAuthorization private constructor(
                     addAll(delegatedBudgetPermissions.intersect(ReceiptPermissionNames))
                 }
             }
-            // Receipts and the native budget use a device token, which this server does not issue.
-            fun grants(names: Set<String>) = if (offersExchange) names else emptySet()
+            // Receipts and the native budget require the pre-0.133.0 exchange (budget/receipts HTTP enabled).
+            val offersBudgetExchange = offersExchange
+            fun grants(names: Set<String>) = if (offersBudgetExchange) names else emptySet()
+            val effectiveOwnReceiptGrants = grants(ownReceiptGrants)
+            val effectiveDelegatedReceiptGrants = grants(delegatedReceiptGrants)
+            val ownCanViewBudget = own?.requireBoolean("can_view") == true
+            val ownBudgetView = ownCanViewBudget && BudgetView in ownPermissions
+            val ownBudgetPresent = own != null
+            val delegatedCanViewBudget = delegatedBudget?.requireBoolean("can_view") == true
+            val delegatedBudgetView = delegatedCanViewBudget && BudgetView in delegatedBudgetPermissions
+            val effectiveBudgetRead = offersBudgetExchange && budgetReadAdvertised
+            // Judge presence-only from the account's own capability grants, not from whether the server advertises exchange.
+            val hasReceiptOrBudget = ownReceiptGrants.isNotEmpty() || delegatedReceiptGrants.isNotEmpty() ||
+                ownCanViewBudget || delegatedCanViewBudget
+            // If the 0.87.0 probe failed while native budget was advertised, capabilities omitted delegated_budget,
+            // so we cannot assume this account lacks a delegated budget.
+            val delegatedBudgetUnknown = offersBudgetExchange && budgetReadAdvertised && exchangeContract == null
+            val isPresenceOnlyCandidate = hasPresenceGrant && !hasReceiptOrBudget && !delegatedBudgetUnknown
+            val isPresenceOnly = isPresenceOnlyCandidate &&
+                presenceOnlySupport == HestiaPresenceOnlySupport.Supported
+            val effectiveOffersExchange = offersBudgetExchange || isPresenceOnly
+            // Presence-only candidates require 0.133.0 support; all other accounts keep master's behaviour.
+            val canReportPresence = if (isPresenceOnlyCandidate) isPresenceOnly else offersBudgetExchange && hasPresenceGrant
+            val presenceResolved = if (isPresenceOnlyCandidate) {
+                isPresenceOnly
+            } else {
+                (offersBudgetExchange && (installationField == null || installationPermissions != null)) ||
+                    (installationPermissions != null && !hasPresenceGrant)
+            }
+            val presenceUnsupported = isPresenceOnlyCandidate &&
+                presenceOnlySupport == HestiaPresenceOnlySupport.Unsupported
             return HestiaDeviceAuthorization(
                 session = session,
-                ownReceiptGrants = grants(ownReceiptGrants),
-                delegatedReceiptGrants = grants(delegatedReceiptGrants),
+                ownReceiptGrants = effectiveOwnReceiptGrants,
+                delegatedReceiptGrants = effectiveDelegatedReceiptGrants,
                 ownPermissions = ownPermissions,
-                ownBudgetView = own?.requireBoolean("can_view") == true && BudgetView in ownPermissions,
-                ownBudgetPresent = own != null,
-                delegatedBudgetView = delegatedBudget?.requireBoolean("can_view") == true &&
-                    BudgetView in delegatedBudgetPermissions,
+                ownBudgetView = ownBudgetView,
+                ownBudgetPresent = ownBudgetPresent,
+                delegatedBudgetView = delegatedBudgetView,
                 delegatedBudgetEdit = BudgetEdit in delegatedBudgetPermissions,
                 delegatedBudgetPermissions = delegatedBudgetPermissions,
                 delegatedBudgetCanUseReceipts = delegatedBudgetCanUseReceipts,
-                budgetReadAdvertised = offersExchange && budgetReadAdvertised,
+                budgetReadAdvertised = effectiveBudgetRead,
                 budgetDelegatedRead = budgetDelegatedRead,
-                exchangeContract = exchangeContract,
+                exchangeContract = if (isPresenceOnly) HestiaPresenceOnlyExchangeContract else exchangeContract,
                 canReportPresence = canReportPresence,
-                // Absent on an older server, which has no presence; present but malformed says nothing either way.
-                presenceResolved = offersExchange && (installationField == null || installationPermissions != null),
+                presenceResolved = presenceResolved,
                 canViewAlarm = canViewAlarm,
                 alarmResolved = installationPermissions != null &&
                     (!alarmViewGranted || canViewAlarm || supportsAlarm0103 == false),
@@ -232,7 +284,11 @@ internal class HestiaDeviceAuthorization private constructor(
                 supportsAlarm0103 = supportsAlarm0103 == true,
                 alarmVersionKnown = supportsAlarm0103 != null,
                 canReadEvents = "ioc.view" in installation,
-                offersExchange = offersExchange,
+                offersExchange = effectiveOffersExchange,
+                isPresenceOnly = isPresenceOnly,
+                isPresenceOnlyCandidate = isPresenceOnlyCandidate,
+                supportsPresenceOnlyRenewalRetry = isPresenceOnly && presenceOnlyRenewalRetry,
+                presenceUnsupported = presenceUnsupported,
             )
         }
     }
@@ -309,7 +365,7 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
             session,
             isCurrent,
         ).readObject(authenticated = true)
-        return HestiaDeviceAuthorization.decode(
+        val initial = HestiaDeviceAuthorization.decode(
             session,
             permissions,
             "budget_native_read" in names,
@@ -318,6 +374,83 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
             supportsAlarm0103 = alarm0103Support,
             offersExchange = offersExchange,
         )
+        if (!negotiatesBudget || !initial.isPresenceOnlyCandidate) {
+            return initial
+        }
+        val presenceOnly = negotiatePresenceOnly(session, isCurrent)
+        return HestiaDeviceAuthorization.decode(
+            session,
+            permissions,
+            "budget_native_read" in names,
+            negotiation.enabled,
+            negotiation.contract,
+            supportsAlarm0103 = alarm0103Support,
+            offersExchange = offersExchange,
+            presenceOnlySupport = presenceOnly.support,
+            presenceOnlyRenewalRetry = presenceOnly.renewalRetry,
+        )
+    }
+
+    /**
+     * Probes `device_token_presence_only` and `device_token_renewal_retry` at 0.133.0. Used only by [probe]
+     * for presence-only candidates and by ended-token opt-out cleanup when a marked ended token outlives a
+     * permission change.
+     */
+    internal suspend fun probePresenceOnlySupport(
+        session: HestiaSession,
+        isCurrent: (HestiaSession) -> Boolean,
+    ): HestiaPresenceOnlyNegotiation = negotiatePresenceOnly(session, isCurrent)
+
+    /**
+     * Sends the single 0.133.0 opt-out drop (`prior_token` with `presence_opt_in` off) for an ended
+     * presence-only credential. Returns a credential if hestia answered 200 (for instance after the account
+     * gained receipts or a budget) so the caller can revoke it before clearing.
+     */
+    internal suspend fun dropEndedPresenceOnly(
+        session: HestiaSession,
+        deviceName: String,
+        prior: HestiaDeviceCredential,
+        isCurrent: (HestiaSession) -> Boolean,
+    ): HestiaDeviceCredential {
+        requireCurrent(session, isCurrent)
+        if (prior.origin != session.origin || prior.actor != session.user) {
+            throw HestiaFailure(HestiaFailureKind.Unauthorized)
+        }
+        require(deviceName.isNotBlank() && deviceName.codePointCount(0, deviceName.length) <= 64 &&
+            deviceName.none(Char::isISOControl)) { "Invalid device name" }
+        val body = buildJsonObject {
+            put("device_name", deviceName)
+            put("prior_token", prior.token)
+        }.toString()
+        val request = HestiaRequest(
+            session.origin,
+            "POST",
+            HestiaDeviceExchangePath,
+            session.installationBearer(),
+            body,
+            contractVersion = HestiaPresenceOnlyExchangeContract,
+        )
+        val response = transport.execute(request)
+        currentCoroutineContext().ensureActive()
+        if (response.status != HttpURLConnection.HTTP_OK) {
+            throw HestiaDeviceRequestFailure(response.status, response.authErrorCode())
+        }
+        return HestiaDeviceCredential.fromExchange(session, response.readObject()) ?: invalidReply()
+    }
+
+    /**
+     * Checks whether renewal retry is supported for [authorization]. A presence-only account uses
+     * `device_token_renewal_retry` from the same 0.133.0 features reply that authorized it; all other
+     * accounts run the existing 0.126.0 probe.
+     */
+    suspend fun supportsDeviceTokenRenewalRetry(
+        authorization: HestiaDeviceAuthorization,
+        isCurrent: (HestiaSession) -> Boolean,
+    ): Boolean = if (authorization.isPresenceOnly) {
+        requireCurrent(authorization.session, isCurrent)
+        authorization.supportsPresenceOnlyRenewalRetry
+    } else {
+        supportsDeviceTokenRenewalRetry(authorization.session, isCurrent)
     }
 
     /**
@@ -399,6 +532,7 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
             session.installationBearer(),
             body,
             contractVersion = when {
+                authorization.isPresenceOnly -> HestiaPresenceOnlyExchangeContract
                 endedRenewal -> HestiaDeviceRenewalContract
                 optIn -> HestiaAlarmPresenceContract
                 else -> authorization.exchangeContract
@@ -413,10 +547,13 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
         val credential = HestiaDeviceCredential.fromExchange(session, response.readObject())
             ?: invalidReply()
         // Hestia has issued it either way, and for a rotation it has replaced the old bearer, so the caller revokes it.
+        // Rotating or renewing a former delegated token after losing budget grants re-binds it to self-bound presence-only.
+        val rebindsToSelf = authorization.isPresenceOnly &&
+            prior != null && prior.owner != session.user &&
+            credential.isPresenceOnly && credential.owner == session.user
         val otherSlot = prior != null && (
             (!endedRenewal && credential.tokenId != prior.tokenId) ||
-                credential.owner != prior.owner ||
-                credential.ownerKey != prior.ownerKey
+                (!rebindsToSelf && (credential.owner != prior.owner || credential.ownerKey != prior.ownerKey))
             )
         if (otherSlot || !authorization.admits(credential)) {
             return HestiaDeviceExchangeResult.RejectedIssuance(credential)
@@ -524,6 +661,59 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
 
     private fun JsonElement?.isJsonString(): Boolean = this is JsonPrimitive && isString
 
+    /**
+     * Checks `device_token_presence_only` and `device_token_renewal_retry` at 0.133.0 for an account with
+     * `presence.report` and neither receipts nor budget. Fails closed on missing, malformed, or failed replies.
+     */
+    private suspend fun negotiatePresenceOnly(
+        session: HestiaSession,
+        isCurrent: (HestiaSession) -> Boolean,
+    ): HestiaPresenceOnlyNegotiation {
+        val response = try {
+            executeProbe(
+                HestiaRequest(
+                    session.origin,
+                    "GET",
+                    "/api/auth/features",
+                    contractVersion = HestiaPresenceOnlyExchangeContract,
+                ),
+                session,
+                isCurrent,
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: HestiaFailure) {
+            return HestiaPresenceOnlyNegotiation(HestiaPresenceOnlySupport.Failed)
+        } catch (_: HestiaDeviceRequestFailure) {
+            return HestiaPresenceOnlyNegotiation(HestiaPresenceOnlySupport.Failed)
+        }
+        if (response.status in MissingFeaturesStatuses) {
+            return HestiaPresenceOnlyNegotiation(HestiaPresenceOnlySupport.Unsupported)
+        }
+        if (response.status != HttpURLConnection.HTTP_OK) {
+            return HestiaPresenceOnlyNegotiation(HestiaPresenceOnlySupport.Failed)
+        }
+        val advertised = try {
+            response.readObject()
+        } catch (_: HestiaFailure) {
+            return HestiaPresenceOnlyNegotiation(HestiaPresenceOnlySupport.Unsupported)
+        } catch (_: HestiaDeviceRequestFailure) {
+            return HestiaPresenceOnlyNegotiation(HestiaPresenceOnlySupport.Failed)
+        }
+        val authContract = advertised["auth_contract"].unquoted()?.intOrNull
+            ?: return HestiaPresenceOnlyNegotiation(HestiaPresenceOnlySupport.Unsupported)
+        val names = advertised["features"].stringSet()
+            ?: return HestiaPresenceOnlyNegotiation(HestiaPresenceOnlySupport.Unsupported)
+        if (advertised.malformedFeatureDocument() || authContract < 2 || !names.containsAll(ModernFeatures)) {
+            return HestiaPresenceOnlyNegotiation(HestiaPresenceOnlySupport.Unsupported)
+        }
+        if (advertised["device_token_presence_only"] != JsonPrimitive(true)) {
+            return HestiaPresenceOnlyNegotiation(HestiaPresenceOnlySupport.Unsupported)
+        }
+        val renewalRetry = advertised["device_token_renewal_retry"] == JsonPrimitive(true)
+        return HestiaPresenceOnlyNegotiation(HestiaPresenceOnlySupport.Supported, renewalRetry = renewalRetry)
+    }
+
     private fun negotiated(enabled: Boolean) =
         DelegatedBudgetNegotiation(enabled = enabled, contract = HestiaDelegatedBudgetContract)
 
@@ -549,6 +739,7 @@ internal class HestiaDeviceExchangeApi(private val transport: HestiaTransport = 
 
     companion object {
         private const val MaxResponseBytes = 32 * 1024
+        internal const val BudgetForbidden = "budget_forbidden"
         internal const val DeviceLimitReached = "device_token_limit_reached"
         internal const val PriorTokenInvalid = "device_token_prior_invalid"
         private const val CapabilitiesFeature = "capabilities"

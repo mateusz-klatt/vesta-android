@@ -370,7 +370,15 @@ class HestiaAlarmApiTest {
         assertFalse(decode("""["alarm.control"]""", true).canControlAlarm)
         assertFalse(decode("""["system.manage_users","alarm.control"]""", true).canViewAlarm)
         assertFalse(decode("\"alarm.view\"", true).alarmResolved)
-        assertTrue(decode("""["presence.report"]""").canReportPresence)
+        assertFalse(decode("""["presence.report"]""").canReportPresence)
+        assertTrue(
+            HestiaDeviceAuthorization.decode(
+                session,
+                json("""{"user":"fixture-manager","installation_permissions":["presence.report"],"own_budget":null,"delegated_receipts":null}"""),
+                budgetReadAdvertised = false,
+                presenceOnlySupport = HestiaPresenceOnlySupport.Supported,
+            ).canReportPresence,
+        )
     }
 
     @Test
