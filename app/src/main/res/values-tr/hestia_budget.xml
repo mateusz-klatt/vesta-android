@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">Kalan sabit ödemeler</string>
     <string name="hestia_budget_everyday_spending">Bu hızla günlük harcamalar</string>
     <string name="hestia_budget_savings_spare">Birikime aktarabilirsiniz</string>
-    <string name="hestia_budget_savings_missing">Hesaplarda eksik</string>
+    <string name="hestia_budget_accounts_now">Şu anda hesaplarda kullanılabilir</string>
+    <string name="hestia_budget_accounts_left">Gelecek ayın geliri hariç kalan</string>
+    <string name="hestia_budget_accounts_unknown">Bilinmiyor: hesap bakiyesi, kart limiti veya güncel işlem listesi eksik</string>
+    <string name="hestia_budget_accounts_spending">Beklenen harcamalar</string>
+    <string name="hestia_budget_accounts_projection">Yeni gelir olmadan %1$s için tahmin</string>
+    <string name="hestia_budget_accounts_gap">Bütçeyi aşmasanız bile %1$s tarihinde %2$s eksik kalabilir.</string>
+    <string name="hestia_budget_accounts_no_move">Bütçeyi aşmazsanız ve geliriniz zamanında yatarsa para aktarmanıza gerek kalmaz.</string>
+    <string name="hestia_budget_accounts_details">Nasıl hesaplandı</string>
+    <string name="hestia_budget_accounts_note">Kalan tutar; vadesiz hesaplardan kart borcu ve gelecek ay için şimdiden gelen gelir düşüldükten sonra elde edilir. Önceki aylardan kalan parayı da içerir. Ay sonuna kadarki harcamalar hâlâ buradan karşılanmalıdır.</string>
+    <string name="hestia_budget_accounts_minimum">Beklenen gelir dâhil tahmini en düşük bakiye · %1$s</string>
+    <string name="hestia_budget_accounts_rent">Kirayla karşılanan</string>
+    <string name="hestia_budget_accounts_everyday">Bütçe dâhilindeki günlük harcamalar</string>
     <string name="hestia_budget_forecast_no_history">Öngörü için yeterli veri yok</string>
 </resources>

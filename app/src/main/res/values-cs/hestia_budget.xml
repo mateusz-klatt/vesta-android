@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">Pevné platby do konce měsíce</string>
     <string name="hestia_budget_everyday_spending">Běžné výdaje tímto tempem</string>
     <string name="hestia_budget_savings_spare">Můžete převést do úspor</string>
-    <string name="hestia_budget_savings_missing">Na účtech chybí</string>
+    <string name="hestia_budget_accounts_now">Nyní k dispozici na účtech</string>
+    <string name="hestia_budget_accounts_left">Zbývá bez příjmů na příští měsíc</string>
+    <string name="hestia_budget_accounts_unknown">Neznámé: chybí zůstatek účtu, limit karty nebo aktuální seznam transakcí</string>
+    <string name="hestia_budget_accounts_spending">Očekávané výdaje</string>
+    <string name="hestia_budget_accounts_projection">Odhad k %1$s bez dalších příjmů</string>
+    <string name="hestia_budget_accounts_gap">I při dodržení rozpočtu vám může %1$s chybět %2$s.</string>
+    <string name="hestia_budget_accounts_no_move">Pokud dodržíte rozpočet a příjmy dorazí včas, převod nebude potřeba.</string>
+    <string name="hestia_budget_accounts_details">Jak to vychází</string>
+    <string name="hestia_budget_accounts_note">Zbývající částku tvoří běžné účty minus dluh na kartách a příjmy, které již přišly na příští měsíc. Zahrnuje i peníze z dřívějších měsíců. Výdaje do konce měsíce je z ní stále nutné pokrýt.</string>
+    <string name="hestia_budget_accounts_minimum">Nejnižší odhadovaný zůstatek s očekávanými příjmy · %1$s</string>
+    <string name="hestia_budget_accounts_rent">Pokryto nájmem</string>
+    <string name="hestia_budget_accounts_everyday">Běžné výdaje v rámci rozpočtu</string>
     <string name="hestia_budget_forecast_no_history">Příliš málo dat pro prognózu</string>
 </resources>

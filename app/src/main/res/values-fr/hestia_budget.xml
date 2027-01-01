@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">Paiements fixes à venir</string>
     <string name="hestia_budget_everyday_spending">Dépenses courantes à ce rythme</string>
     <string name="hestia_budget_savings_spare">Vous pouvez mettre de côté</string>
-    <string name="hestia_budget_savings_missing">Manque sur les comptes</string>
+    <string name="hestia_budget_accounts_now">Disponible sur les comptes aujourd’hui</string>
+    <string name="hestia_budget_accounts_left">Reste hors revenus du mois prochain</string>
+    <string name="hestia_budget_accounts_unknown">Inconnu : il manque un solde de compte, un plafond de carte ou une liste de transactions à jour</string>
+    <string name="hestia_budget_accounts_spending">Dépenses prévues</string>
+    <string name="hestia_budget_accounts_projection">Prévision au %1$s sans autre rentrée d’argent</string>
+    <string name="hestia_budget_accounts_gap">Le %1$s, il pourrait manquer %2$s même en respectant le budget.</string>
+    <string name="hestia_budget_accounts_no_move">Aucun virement n’est nécessaire si vous respectez le budget et si vos revenus arrivent à temps.</string>
+    <string name="hestia_budget_accounts_details">Détail du calcul</string>
+    <string name="hestia_budget_accounts_note">Ce qu’il reste correspond aux comptes courants moins l’encours des cartes et les revenus déjà reçus pour le mois prochain. Cela inclut l’argent des mois précédents. Les dépenses jusqu’à la fin du mois doivent encore en être déduites.</string>
+    <string name="hestia_budget_accounts_minimum">Solde minimal prévu avec les revenus attendus · %1$s</string>
+    <string name="hestia_budget_accounts_rent">Couvert par le loyer</string>
+    <string name="hestia_budget_accounts_everyday">Dépenses courantes dans les limites du budget</string>
     <string name="hestia_budget_forecast_no_history">Historique insuffisant pour une prévision</string>
 </resources>

@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">Hátralévő állandó fizetések</string>
     <string name="hestia_budget_everyday_spending">Mindennapi kiadások ebben az ütemben</string>
     <string name="hestia_budget_savings_spare">Megtakarításba teheted</string>
-    <string name="hestia_budget_savings_missing">Hiányzik a számlákról</string>
+    <string name="hestia_budget_accounts_now">A számlákon most elérhető</string>
+    <string name="hestia_budget_accounts_left">Maradék a következő havi bevétel nélkül</string>
+    <string name="hestia_budget_accounts_unknown">Ismeretlen: hiányzik egy számlaegyenleg, kártyalimit vagy naprakész tranzakciólista</string>
+    <string name="hestia_budget_accounts_spending">Várható kiadások</string>
+    <string name="hestia_budget_accounts_projection">Előrejelzés további bevétel nélkül (%1$s)</string>
+    <string name="hestia_budget_accounts_gap">A költségkeret betartása esetén is hiányozhat %2$s (%1$s).</string>
+    <string name="hestia_budget_accounts_no_move">Ha betartod a költségkeretet és a bevételek időben megérkeznek, nincs szükség átutalásra.</string>
+    <string name="hestia_budget_accounts_details">Így jön ki</string>
+    <string name="hestia_budget_accounts_note">A maradék a folyószámlák összege mínusz a kártyatartozás és a következő hónapra már beérkezett bevétel. Tartalmazza a korábbi hónapokból maradt pénzt is. A hónap végéig esedékes kiadásokat még ebből kell fedezni.</string>
+    <string name="hestia_budget_accounts_minimum">Becsült legalacsonyabb egyenleg a várható bevételekkel · %1$s</string>
+    <string name="hestia_budget_accounts_rent">Bérleti díjból fedezve</string>
+    <string name="hestia_budget_accounts_everyday">Mindennapi kiadások a költségkereten belül</string>
     <string name="hestia_budget_forecast_no_history">Túl kevés adat az előrejelzéshez</string>
 </resources>

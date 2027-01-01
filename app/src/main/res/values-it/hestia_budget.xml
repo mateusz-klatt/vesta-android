@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">Pagamenti fissi ancora dovuti</string>
     <string name="hestia_budget_everyday_spending">Spese quotidiane a questo ritmo</string>
     <string name="hestia_budget_savings_spare">Puoi spostare nei risparmi</string>
-    <string name="hestia_budget_savings_missing">Manca sui conti</string>
+    <string name="hestia_budget_accounts_now">Disponibile ora sui conti</string>
+    <string name="hestia_budget_accounts_left">Resta, escluse le entrate del mese prossimo</string>
+    <string name="hestia_budget_accounts_unknown">Sconosciuto: manca il saldo di un conto, il plafond di una carta o l’elenco aggiornato delle transazioni</string>
+    <string name="hestia_budget_accounts_spending">Spese previste</string>
+    <string name="hestia_budget_accounts_projection">Previsione al %1$s senza altre entrate</string>
+    <string name="hestia_budget_accounts_gap">Il %1$s potrebbero mancarti %2$s anche se rispetti il budget.</string>
+    <string name="hestia_budget_accounts_no_move">Non serve un trasferimento se rispetti il budget e le entrate arrivano in tempo.</string>
+    <string name="hestia_budget_accounts_details">Come si ottiene</string>
+    <string name="hestia_budget_accounts_note">Ciò che resta sono i conti correnti meno il debito delle carte e le entrate già arrivate per il mese prossimo. Include denaro dei mesi precedenti. Le spese fino a fine mese devono ancora uscire da qui.</string>
+    <string name="hestia_budget_accounts_minimum">Saldo minimo stimato con le entrate previste · %1$s</string>
+    <string name="hestia_budget_accounts_rent">Coperto dall’affitto</string>
+    <string name="hestia_budget_accounts_everyday">Spese quotidiane entro il budget</string>
     <string name="hestia_budget_forecast_no_history">Dati insufficienti per una previsione</string>
 </resources>

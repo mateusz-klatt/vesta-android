@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">Pagesat fikse të mbetura</string>
     <string name="hestia_budget_everyday_spending">Shpenzimet e përditshme me këtë ritëm</string>
     <string name="hestia_budget_savings_spare">Mund të kaloni te kursimet</string>
-    <string name="hestia_budget_savings_missing">Mungon në llogari</string>
+    <string name="hestia_budget_accounts_now">Në dispozicion tani në llogari</string>
+    <string name="hestia_budget_accounts_left">Mbetet pa të ardhurat e muajit tjetër</string>
+    <string name="hestia_budget_accounts_unknown">E panjohur: mungon gjendja e llogarisë, limiti i kartës ose lista e përditësuar e transaksioneve</string>
+    <string name="hestia_budget_accounts_spending">Shpenzimet e pritshme</string>
+    <string name="hestia_budget_accounts_projection">Parashikimi për %1$s pa të ardhura të tjera</string>
+    <string name="hestia_budget_accounts_gap">Edhe nëse i përmbahesh buxhetit, më %1$s mund të të mungojnë %2$s.</string>
+    <string name="hestia_budget_accounts_no_move">Nuk duhet të transferosh para nëse i përmbahesh buxhetit dhe të ardhurat vijnë në kohë.</string>
+    <string name="hestia_budget_accounts_details">Si llogaritet</string>
+    <string name="hestia_budget_accounts_note">Ajo që mbetet janë llogaritë rrjedhëse minus borxhin e kartave dhe të ardhurat që kanë ardhur tashmë për muajin tjetër. Këtu përfshihen edhe para nga muajt e mëparshëm. Shpenzimet deri në fund të muajit ende duhet të mbulohen prej saj.</string>
+    <string name="hestia_budget_accounts_minimum">Gjendja më e ulët e parashikuar me të ardhurat e pritshme · %1$s</string>
+    <string name="hestia_budget_accounts_rent">Mbuluar nga qiraja</string>
+    <string name="hestia_budget_accounts_everyday">Shpenzimet e përditshme brenda buxhetit</string>
     <string name="hestia_budget_forecast_no_history">Shumë pak të dhëna për parashikim</string>
 </resources>

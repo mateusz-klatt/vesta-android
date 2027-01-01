@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">本月剩餘固定付款</string>
     <string name="hestia_budget_everyday_spending">依此速度的日常支出</string>
     <string name="hestia_budget_savings_spare">可轉入儲蓄</string>
-    <string name="hestia_budget_savings_missing">帳戶缺口</string>
+    <string name="hestia_budget_accounts_now">帳戶目前可用金額</string>
+    <string name="hestia_budget_accounts_left">不含下月收入的剩餘金額</string>
+    <string name="hestia_budget_accounts_unknown">未知：缺少帳戶餘額、卡片額度或最新交易清單</string>
+    <string name="hestia_budget_accounts_spending">預計支出</string>
+    <string name="hestia_budget_accounts_projection">無新增收入時的%1$s預估餘額</string>
+    <string name="hestia_budget_accounts_gap">即使支出控制在預算內，%1$s仍可能短缺%2$s。</string>
+    <string name="hestia_budget_accounts_no_move">如果支出控制在預算內且收入準時入帳，就不必轉帳。</string>
+    <string name="hestia_budget_accounts_details">計算方式</string>
+    <string name="hestia_budget_accounts_note">剩餘金額為活期帳戶減去信用卡負債與已提前入帳的下月收入，其中也包含先前月份留下的資金；月底前的支出仍須由此支付。</string>
+    <string name="hestia_budget_accounts_minimum">計入預期收入後的預估最低餘額 · %1$s</string>
+    <string name="hestia_budget_accounts_rent">已由租金支付</string>
+    <string name="hestia_budget_accounts_everyday">預算內的日常支出</string>
     <string name="hestia_budget_forecast_no_history">歷史資料不足，無法預測</string>
 </resources>

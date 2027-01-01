@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">תשלומים קבועים שנותרו</string>
     <string name="hestia_budget_everyday_spending">הוצאות יומיומיות בקצב זה</string>
     <string name="hestia_budget_savings_spare">אפשר להעביר לחיסכון</string>
-    <string name="hestia_budget_savings_missing">חסר בחשבונות</string>
+    <string name="hestia_budget_accounts_now">זמין כעת בחשבונות</string>
+    <string name="hestia_budget_accounts_left">נותר ללא הכנסות החודש הבא</string>
+    <string name="hestia_budget_accounts_unknown">לא ידוע: חסרה יתרת חשבון, מסגרת כרטיס או רשימת עסקאות עדכנית</string>
+    <string name="hestia_budget_accounts_spending">הוצאות צפויות</string>
+    <string name="hestia_budget_accounts_projection">תחזית ל־%1$s ללא הכנסות נוספות</string>
+    <string name="hestia_budget_accounts_gap">גם אם תעמדו בתקציב, ייתכן שב־%1$s יחסרו לכם %2$s.</string>
+    <string name="hestia_budget_accounts_no_move">אין צורך בהעברה אם תעמדו בתקציב וההכנסות יתקבלו בזמן.</string>
+    <string name="hestia_budget_accounts_details">איך זה מחושב</string>
+    <string name="hestia_budget_accounts_note">מה שנותר הוא חשבונות העו״ש בניכוי חוב בכרטיסים והכנסות שכבר נכנסו עבור החודש הבא. הסכום כולל כסף מחודשים קודמים, וההוצאות עד סוף החודש עדיין צריכות לצאת ממנו.</string>
+    <string name="hestia_budget_accounts_minimum">היתרה החזויה הנמוכה ביותר כולל הכנסות צפויות · %1$s</string>
+    <string name="hestia_budget_accounts_rent">מכוסה על ידי שכירות</string>
+    <string name="hestia_budget_accounts_everyday">הוצאות יומיומיות במסגרת התקציב</string>
     <string name="hestia_budget_forecast_no_history">אין מספיק נתונים לתחזית</string>
 </resources>

@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">Plăți fixe rămase</string>
     <string name="hestia_budget_everyday_spending">Cheltuieli zilnice în acest ritm</string>
     <string name="hestia_budget_savings_spare">Poți muta în economii</string>
-    <string name="hestia_budget_savings_missing">Lipsește din conturi</string>
+    <string name="hestia_budget_accounts_now">Disponibil acum în conturi</string>
+    <string name="hestia_budget_accounts_left">Sumă rămasă, exclusiv veniturile pentru luna viitoare</string>
+    <string name="hestia_budget_accounts_unknown">Necunoscut: lipsește soldul unui cont, limita unui card sau lista actualizată de tranzacții</string>
+    <string name="hestia_budget_accounts_spending">Cheltuieli estimate</string>
+    <string name="hestia_budget_accounts_projection">Estimare pentru %1$s fără alte venituri</string>
+    <string name="hestia_budget_accounts_gap">Pe %1$s îți pot lipsi %2$s chiar dacă te încadrezi în buget.</string>
+    <string name="hestia_budget_accounts_no_move">Nu este nevoie de transfer dacă te încadrezi în buget și veniturile sosesc la timp.</string>
+    <string name="hestia_budget_accounts_details">Cum se calculează</string>
+    <string name="hestia_budget_accounts_note">Ceea ce rămâne reprezintă conturile curente minus datoria pe carduri și veniturile deja încasate pentru luna viitoare. Include și bani din lunile anterioare. Cheltuielile până la sfârșitul lunii trebuie acoperite tot de aici.</string>
+    <string name="hestia_budget_accounts_minimum">Cel mai mic sold estimat cu veniturile așteptate · %1$s</string>
+    <string name="hestia_budget_accounts_rent">Acoperit din chirie</string>
+    <string name="hestia_budget_accounts_everyday">Cheltuieli zilnice în limita bugetului</string>
     <string name="hestia_budget_forecast_no_history">Prea puține date pentru o prognoză</string>
 </resources>

@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">今月残りの固定支払い</string>
     <string name="hestia_budget_everyday_spending">このペースでの日常支出</string>
     <string name="hestia_budget_savings_spare">貯蓄に回せる金額</string>
-    <string name="hestia_budget_savings_missing">口座の不足額</string>
+    <string name="hestia_budget_accounts_now">現在口座で利用できる金額</string>
+    <string name="hestia_budget_accounts_left">翌月分の収入を除いた残額</string>
+    <string name="hestia_budget_accounts_unknown">不明：口座残高、カード利用枠、または最新の取引明細を取得できていません</string>
+    <string name="hestia_budget_accounts_spending">支出見込み</string>
+    <string name="hestia_budget_accounts_projection">今後の入金がない場合の%1$sの予測</string>
+    <string name="hestia_budget_accounts_gap">予算を守っても、%1$sに%2$s不足する可能性があります。</string>
+    <string name="hestia_budget_accounts_no_move">予算内に収まり、予定どおり入金されれば、振替は不要です。</string>
+    <string name="hestia_budget_accounts_details">内訳</string>
+    <string name="hestia_budget_accounts_note">残額は普通口座の合計からカード残債とすでに入金された翌月分の収入を差し引いた金額です。前月以前からのお金も含まれ、月末までの支出はまだここから賄う必要があります。</string>
+    <string name="hestia_budget_accounts_minimum">入金予定を含めた予想最低残高 · %1$s</string>
+    <string name="hestia_budget_accounts_rent">家賃で充当済み</string>
+    <string name="hestia_budget_accounts_everyday">予算内の日常支出</string>
     <string name="hestia_budget_forecast_no_history">予測に必要なデータが不足しています</string>
 </resources>

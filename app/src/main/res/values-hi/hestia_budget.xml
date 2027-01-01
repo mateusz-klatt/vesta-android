@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">बाकी निश्चित भुगतान</string>
     <string name="hestia_budget_everyday_spending">इस गति से रोज़मर्रा का खर्च</string>
     <string name="hestia_budget_savings_spare">बचत में डाल सकते हैं</string>
-    <string name="hestia_budget_savings_missing">खातों में कमी</string>
+    <string name="hestia_budget_accounts_now">अभी खातों में उपलब्ध</string>
+    <string name="hestia_budget_accounts_left">अगले महीने की आय के बिना शेष</string>
+    <string name="hestia_budget_accounts_unknown">अज्ञात: खाते की शेष राशि, कार्ड सीमा या अद्यतन लेनदेन सूची अनुपलब्ध है</string>
+    <string name="hestia_budget_accounts_spending">अनुमानित खर्च</string>
+    <string name="hestia_budget_accounts_projection">और आय न होने पर %1$s का अनुमान</string>
+    <string name="hestia_budget_accounts_gap">बजट के भीतर खर्च करने पर भी %1$s को %2$s की कमी हो सकती है।</string>
+    <string name="hestia_budget_accounts_no_move">अगर खर्च बजट में रहे और आय समय पर आए, तो पैसे ट्रांसफ़र करने की ज़रूरत नहीं है।</string>
+    <string name="hestia_budget_accounts_details">यह कैसे निकला</string>
+    <string name="hestia_budget_accounts_note">जो बचता है वह चालू खातों में से कार्ड बकाया और अगले महीने के लिए पहले से आई आय घटाने के बाद की राशि है। इसमें पिछले महीनों का पैसा भी शामिल है। महीने के अंत तक का खर्च अभी इसी में से होना है।</string>
+    <string name="hestia_budget_accounts_minimum">अपेक्षित आय सहित सबसे कम अनुमानित शेष राशि · %1$s</string>
+    <string name="hestia_budget_accounts_rent">किराए से पूरा</string>
+    <string name="hestia_budget_accounts_everyday">बजट के भीतर रोज़मर्रा के खर्च</string>
     <string name="hestia_budget_forecast_no_history">पूर्वानुमान के लिए पर्याप्त डेटा नहीं</string>
 </resources>

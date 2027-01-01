@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">รายจ่ายคงที่ที่ยังต้องชำระ</string>
     <string name="hestia_budget_everyday_spending">รายจ่ายประจำวันในอัตรานี้</string>
     <string name="hestia_budget_savings_spare">ย้ายไปเงินออมได้</string>
-    <string name="hestia_budget_savings_missing">เงินในบัญชีขาดอยู่</string>
+    <string name="hestia_budget_accounts_now">ยอดที่ใช้ได้ในบัญชีตอนนี้</string>
+    <string name="hestia_budget_accounts_left">คงเหลือโดยไม่รวมรายรับเดือนหน้า</string>
+    <string name="hestia_budget_accounts_unknown">ไม่ทราบ: ขาดยอดคงเหลือบัญชี วงเงินบัตร หรือรายการธุรกรรมล่าสุด</string>
+    <string name="hestia_budget_accounts_spending">รายจ่ายที่คาดไว้</string>
+    <string name="hestia_budget_accounts_projection">ประมาณการ ณ %1$s หากไม่มีรายรับเพิ่ม</string>
+    <string name="hestia_budget_accounts_gap">แม้จะใช้จ่ายตามงบ แต่ในวันที่ %1$s อาจขาดเงิน %2$s</string>
+    <string name="hestia_budget_accounts_no_move">ไม่ต้องโอนเงินหากใช้จ่ายตามงบและได้รับเงินตรงเวลา</string>
+    <string name="hestia_budget_accounts_details">ที่มาของตัวเลข</string>
+    <string name="hestia_budget_accounts_note">ยอดที่เหลือคือบัญชีกระแสรายวันหักด้วยหนี้บัตรเครดิตและรายรับที่เข้ามาแล้วสำหรับเดือนหน้า ซึ่งรวมเงินจากเดือนก่อนๆ ด้วย ค่าใช้จ่ายจนถึงสิ้นเดือนยังต้องหักจากยอดนี้</string>
+    <string name="hestia_budget_accounts_minimum">ยอดคงเหลือต่ำสุดที่คาดไว้เมื่อรวมรายรับที่คาดว่าจะได้รับ · %1$s</string>
+    <string name="hestia_budget_accounts_rent">ครอบคลุมด้วยค่าเช่า</string>
+    <string name="hestia_budget_accounts_everyday">รายจ่ายประจำวันภายในงบ</string>
     <string name="hestia_budget_forecast_no_history">ข้อมูลไม่พอสำหรับการคาดการณ์</string>
 </resources>

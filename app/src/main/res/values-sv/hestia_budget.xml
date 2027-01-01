@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">Fasta betalningar kvar</string>
     <string name="hestia_budget_everyday_spending">Vardagsutgifter i den här takten</string>
     <string name="hestia_budget_savings_spare">Du kan flytta till sparande</string>
-    <string name="hestia_budget_savings_missing">Saknas på kontona</string>
+    <string name="hestia_budget_accounts_now">Tillgängligt på kontona nu</string>
+    <string name="hestia_budget_accounts_left">Kvar utan nästa månads inkomst</string>
+    <string name="hestia_budget_accounts_unknown">Okänt: kontosaldo, kortgräns eller uppdaterad transaktionslista saknas</string>
+    <string name="hestia_budget_accounts_spending">Förväntade utgifter</string>
+    <string name="hestia_budget_accounts_projection">Prognos för %1$s utan fler inkomster</string>
+    <string name="hestia_budget_accounts_gap">Även om du håller budgeten kan du sakna %2$s den %1$s.</string>
+    <string name="hestia_budget_accounts_no_move">Du behöver inte föra över pengar om du håller budgeten och inkomsterna kommer i tid.</string>
+    <string name="hestia_budget_accounts_details">Så räknas det fram</string>
+    <string name="hestia_budget_accounts_note">Det som är kvar är transaktionskonton minus kortskuld och inkomster som redan har kommit in för nästa månad. Pengar från tidigare månader ingår också. Utgifter fram till månadens slut ska fortfarande täckas av detta.</string>
+    <string name="hestia_budget_accounts_minimum">Lägsta beräknade saldo med förväntade inkomster · %1$s</string>
+    <string name="hestia_budget_accounts_rent">Täckt av hyra</string>
+    <string name="hestia_budget_accounts_everyday">Vardagsutgifter inom budgeten</string>
     <string name="hestia_budget_forecast_no_history">För lite historik för en prognos</string>
 </resources>

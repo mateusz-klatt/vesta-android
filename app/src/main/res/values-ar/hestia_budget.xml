@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">المدفوعات الثابتة المتبقية</string>
     <string name="hestia_budget_everyday_spending">الإنفاق اليومي بهذه الوتيرة</string>
     <string name="hestia_budget_savings_spare">يمكنك تحويله إلى المدخرات</string>
-    <string name="hestia_budget_savings_missing">ينقص في الحسابات</string>
+    <string name="hestia_budget_accounts_now">المتاح في الحسابات الآن</string>
+    <string name="hestia_budget_accounts_left">المتبقي دون دخل الشهر المقبل</string>
+    <string name="hestia_budget_accounts_unknown">غير معروف: لا يتوفر رصيد حساب أو حد بطاقة أو قائمة معاملات محدّثة</string>
+    <string name="hestia_budget_accounts_spending">الإنفاق المتوقع</string>
+    <string name="hestia_budget_accounts_projection">توقعات %1$s من دون دخل إضافي</string>
+    <string name="hestia_budget_accounts_gap">في %1$s قد ينقصك %2$s حتى لو التزمت بالميزانية.</string>
+    <string name="hestia_budget_accounts_no_move">لا حاجة إلى تحويل إذا التزمت بالميزانية ووصل الدخل في موعده.</string>
+    <string name="hestia_budget_accounts_details">كيف يُحسب ذلك</string>
+    <string name="hestia_budget_accounts_note">المتبقي هو رصيد الحسابات الجارية ناقص ديون البطاقات والدخل الوارد مسبقًا للشهر المقبل، ويشمل أموالًا من أشهر سابقة، ولا يزال يتعيّن تغطية إنفاق بقية الشهر منه.</string>
+    <string name="hestia_budget_accounts_minimum">أدنى رصيد متوقع مع الدخل المرتقب · %1$s</string>
+    <string name="hestia_budget_accounts_rent">مغطى بالإيجار</string>
+    <string name="hestia_budget_accounts_everyday">المصروفات اليومية ضمن الميزانية</string>
     <string name="hestia_budget_forecast_no_history">البيانات غير كافية للتوقع</string>
 </resources>

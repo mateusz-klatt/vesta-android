@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">Íocaíochtaí seasta fós le híoc</string>
     <string name="hestia_budget_everyday_spending">Caiteachas laethúil ag an luas seo</string>
     <string name="hestia_budget_savings_spare">Is féidir leat a aistriú chuig coigiltis</string>
-    <string name="hestia_budget_savings_missing">In easnamh ar na cuntais</string>
+    <string name="hestia_budget_accounts_now">Ar fáil sna cuntais anois</string>
+    <string name="hestia_budget_accounts_left">Fágtha gan ioncam na chéad mhíosa eile a áireamh</string>
+    <string name="hestia_budget_accounts_unknown">Anaithnid: tá iarmhéid cuntais, teorainn chárta nó liosta nuashonraithe idirbheart ar iarraidh</string>
+    <string name="hestia_budget_accounts_spending">Caiteachas measta</string>
+    <string name="hestia_budget_accounts_projection">Réamhaisnéis don %1$s gan ioncam breise</string>
+    <string name="hestia_budget_accounts_gap">Fiú má chloíonn tú leis an mbuiséad, d’fhéadfadh easnamh %2$s a bheith ort ar %1$s.</string>
+    <string name="hestia_budget_accounts_no_move">Ní gá airgead a aistriú má chloíonn tú leis an mbuiséad agus má thagann an t-ioncam in am.</string>
+    <string name="hestia_budget_accounts_details">Conas a ríomhtar é</string>
+    <string name="hestia_budget_accounts_note">Is é an méid atá fágtha ná na cuntais reatha lúide fiachas cártaí agus ioncam a tháinig isteach cheana don chéad mhí eile. Áirítear airgead ó mhíonna roimhe seo ann. Ní mór caiteachas go deireadh na míosa a íoc as fós.</string>
+    <string name="hestia_budget_accounts_minimum">An t-iarmhéid measta is ísle agus an t-ioncam a bhfuiltear ag súil leis san áireamh · %1$s</string>
+    <string name="hestia_budget_accounts_rent">Clúdaithe ag cíos</string>
+    <string name="hestia_budget_accounts_everyday">Caiteachas laethúil laistigh den bhuiséad</string>
     <string name="hestia_budget_forecast_no_history">Róbheag sonraí le haghaidh réamhaisnéise</string>
 </resources>

@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">Stałe opłaty do końca miesiąca</string>
     <string name="hestia_budget_everyday_spending">Codzienne wydatki w tym tempie</string>
     <string name="hestia_budget_savings_spare">Możesz przelać na oszczędności</string>
-    <string name="hestia_budget_savings_missing">Brakuje na kontach</string>
+    <string name="hestia_budget_accounts_now">Dostępne teraz na kontach</string>
+    <string name="hestia_budget_accounts_left">Zostaje, nie licząc wpływów na następny miesiąc</string>
+    <string name="hestia_budget_accounts_unknown">Nie wiadomo: brakuje salda konta, limitu karty lub aktualnej listy transakcji</string>
+    <string name="hestia_budget_accounts_spending">Przewidywane wydatki</string>
+    <string name="hestia_budget_accounts_projection">Prognoza na %1$s bez nowych wpływów</string>
+    <string name="hestia_budget_accounts_gap">%1$s może zabraknąć %2$s, nawet jeśli zmieścisz się w budżecie.</string>
+    <string name="hestia_budget_accounts_no_move">Jeśli zmieścisz się w budżecie i wpływy dotrą na czas, przelew nie będzie potrzebny.</string>
+    <string name="hestia_budget_accounts_details">Z czego to wynika</string>
+    <string name="hestia_budget_accounts_note">To, co zostaje, to konta bieżące minus zadłużenie kart i wpływy, które przyszły już na następny miesiąc. Są w tym też pieniądze z wcześniejszych miesięcy. Wydatki do końca miesiąca trzeba z tego jeszcze pokryć.</string>
+    <string name="hestia_budget_accounts_minimum">Najniższe prognozowane saldo z oczekiwanymi wpływami · %1$s</string>
+    <string name="hestia_budget_accounts_rent">Pokryte najmem</string>
+    <string name="hestia_budget_accounts_everyday">Codzienne wydatki w ramach budżetu</string>
     <string name="hestia_budget_forecast_no_history">Za mało danych na prognozę</string>
 </resources>

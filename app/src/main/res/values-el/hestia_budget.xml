@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">Πάγιες πληρωμές που απομένουν</string>
     <string name="hestia_budget_everyday_spending">Καθημερινά έξοδα με αυτόν τον ρυθμό</string>
     <string name="hestia_budget_savings_spare">Μπορείτε να μεταφέρετε στις αποταμιεύσεις</string>
-    <string name="hestia_budget_savings_missing">Λείπουν από τους λογαριασμούς</string>
+    <string name="hestia_budget_accounts_now">Διαθέσιμα τώρα στους λογαριασμούς</string>
+    <string name="hestia_budget_accounts_left">Υπόλοιπο χωρίς το εισόδημα του επόμενου μήνα</string>
+    <string name="hestia_budget_accounts_unknown">Άγνωστο: λείπει υπόλοιπο λογαριασμού, όριο κάρτας ή ενημερωμένη λίστα συναλλαγών</string>
+    <string name="hestia_budget_accounts_spending">Αναμενόμενα έξοδα</string>
+    <string name="hestia_budget_accounts_projection">Πρόβλεψη για %1$s χωρίς άλλα έσοδα</string>
+    <string name="hestia_budget_accounts_gap">Ακόμα κι αν τηρήσεις τον προϋπολογισμό, στις %1$s μπορεί να σου λείψουν %2$s.</string>
+    <string name="hestia_budget_accounts_no_move">Αν τηρήσεις τον προϋπολογισμό και τα έσοδα έρθουν στην ώρα τους, δεν χρειάζεται μεταφορά.</string>
+    <string name="hestia_budget_accounts_details">Πώς προκύπτει</string>
+    <string name="hestia_budget_accounts_note">Ό,τι απομένει είναι οι τρεχούμενοι λογαριασμοί μείον την οφειλή καρτών και το εισόδημα που έχει ήδη εισπραχθεί για τον επόμενο μήνα. Περιλαμβάνει χρήματα από προηγούμενους μήνες. Οι δαπάνες έως το τέλος του μήνα πρέπει ακόμη να καλυφθούν από αυτό.</string>
+    <string name="hestia_budget_accounts_minimum">Χαμηλότερο εκτιμώμενο υπόλοιπο με τα αναμενόμενα έσοδα · %1$s</string>
+    <string name="hestia_budget_accounts_rent">Καλύπτεται από ενοίκιο</string>
+    <string name="hestia_budget_accounts_everyday">Καθημερινά έξοδα εντός προϋπολογισμού</string>
     <string name="hestia_budget_forecast_no_history">Πολύ λίγα δεδομένα για πρόβλεψη</string>
 </resources>

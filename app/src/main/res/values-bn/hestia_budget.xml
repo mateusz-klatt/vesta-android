@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">বাকি থাকা নির্দিষ্ট পেমেন্ট</string>
     <string name="hestia_budget_everyday_spending">এই গতিতে দৈনন্দিন খরচ</string>
     <string name="hestia_budget_savings_spare">সঞ্চয়ে সরাতে পারেন</string>
-    <string name="hestia_budget_savings_missing">অ্যাকাউন্টে ঘাটতি</string>
+    <string name="hestia_budget_accounts_now">এখন অ্যাকাউন্টে ব্যবহারযোগ্য</string>
+    <string name="hestia_budget_accounts_left">আগামী মাসের আয় ছাড়া অবশিষ্ট</string>
+    <string name="hestia_budget_accounts_unknown">অজানা: অ্যাকাউন্টের স্থিতি, কার্ডের সীমা বা হালনাগাদ লেনদেনের তালিকা অনুপস্থিত</string>
+    <string name="hestia_budget_accounts_spending">আনুমানিক খরচ</string>
+    <string name="hestia_budget_accounts_projection">আর কোনো আয় না হলে %1$s তারিখের পূর্বাভাস</string>
+    <string name="hestia_budget_accounts_gap">বাজেট মেনে চললেও %1$s তারিখে %2$s কম পড়তে পারে।</string>
+    <string name="hestia_budget_accounts_no_move">বাজেট মেনে চললে এবং সময়মতো আয় এলে টাকা সরানোর প্রয়োজন নেই।</string>
+    <string name="hestia_budget_accounts_details">হিসাবটি যেভাবে হয়েছে</string>
+    <string name="hestia_budget_accounts_note">অবশিষ্ট অর্থ হলো চলতি অ্যাকাউন্ট থেকে কার্ডের বকেয়া ঋণ এবং আগামী মাসের জন্য ইতিমধ্যে আসা আয় বাদ দেওয়ার পর যা থাকে। এতে আগের মাসের অর্থও রয়েছে। মাস শেষ হওয়া পর্যন্ত খরচ এখান থেকেই মেটাতে হবে।</string>
+    <string name="hestia_budget_accounts_minimum">প্রত্যাশিত আয়সহ সর্বনিম্ন সম্ভাব্য ব্যালেন্স · %1$s</string>
+    <string name="hestia_budget_accounts_rent">ভাড়া দিয়ে মেটানো</string>
+    <string name="hestia_budget_accounts_everyday">বাজেটের মধ্যে দৈনন্দিন খরচ</string>
     <string name="hestia_budget_forecast_no_history">পূর্বাভাসের জন্য যথেষ্ট তথ্য নেই</string>
 </resources>

@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">Kiinteät maksut kuun loppuun</string>
     <string name="hestia_budget_everyday_spending">Arjen kulut tällä tahdilla</string>
     <string name="hestia_budget_savings_spare">Voit siirtää säästöihin</string>
-    <string name="hestia_budget_savings_missing">Tileiltä puuttuu</string>
+    <string name="hestia_budget_accounts_now">Tileillä käytettävissä nyt</string>
+    <string name="hestia_budget_accounts_left">Jäljellä ilman ensi kuun tuloja</string>
+    <string name="hestia_budget_accounts_unknown">Tuntematon: tilin saldo, kortin luottoraja tai ajantasainen tapahtumalista puuttuu</string>
+    <string name="hestia_budget_accounts_spending">Arvioidut menot</string>
+    <string name="hestia_budget_accounts_projection">Ennuste päivälle %1$s ilman lisätuloja</string>
+    <string name="hestia_budget_accounts_gap">Vaikka pysyisit budjetissa, sinulta voi puuttua %2$s päivänä %1$s.</string>
+    <string name="hestia_budget_accounts_no_move">Siirtoa ei tarvita, jos pysyt budjetissa ja tulot saapuvat ajoissa.</string>
+    <string name="hestia_budget_accounts_details">Näin se muodostuu</string>
+    <string name="hestia_budget_accounts_note">Jäljellä oleva summa on käyttötilit miinus korttivelka ja ensi kuulle jo saapuneet tulot. Mukana on myös aiempien kuukausien rahaa. Loppukuun menot on vielä katettava tästä.</string>
+    <string name="hestia_budget_accounts_minimum">Pienin arvioitu saldo odotetut tulot huomioiden · %1$s</string>
+    <string name="hestia_budget_accounts_rent">Vuokralla katettu</string>
+    <string name="hestia_budget_accounts_everyday">Arjen menot budjetin rajoissa</string>
     <string name="hestia_budget_forecast_no_history">Liian vähän tietoja ennusteeseen</string>
 </resources>

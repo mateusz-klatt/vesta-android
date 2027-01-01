@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">پرداخت‌های ثابت باقی‌مانده</string>
     <string name="hestia_budget_everyday_spending">هزینه‌های روزمره با این آهنگ</string>
     <string name="hestia_budget_savings_spare">قابل انتقال به پس‌انداز</string>
-    <string name="hestia_budget_savings_missing">کسری در حساب‌ها</string>
+    <string name="hestia_budget_accounts_now">موجودی قابل استفادهٔ فعلی حساب‌ها</string>
+    <string name="hestia_budget_accounts_left">مانده بدون درآمد ماه آینده</string>
+    <string name="hestia_budget_accounts_unknown">نامشخص: ماندهٔ حساب، سقف کارت یا فهرست به‌روز تراکنش‌ها موجود نیست</string>
+    <string name="hestia_budget_accounts_spending">هزینه‌های پیش‌بینی‌شده</string>
+    <string name="hestia_budget_accounts_projection">پیش‌بینی برای %1$s بدون درآمد بیشتر</string>
+    <string name="hestia_budget_accounts_gap">حتی اگر در محدودهٔ بودجه خرج کنید، ممکن است در %1$s به اندازهٔ %2$s کسری داشته باشید.</string>
+    <string name="hestia_budget_accounts_no_move">اگر در محدودهٔ بودجه خرج کنید و درآمد به‌موقع برسد، نیازی به انتقال پول نیست.</string>
+    <string name="hestia_budget_accounts_details">نحوهٔ محاسبه</string>
+    <string name="hestia_budget_accounts_note">آنچه باقی می‌ماند، حساب‌های جاری منهای بدهی کارت‌ها و درآمدی است که از قبل برای ماه آینده واریز شده است. این مبلغ شامل پول ماه‌های گذشته نیز هست و هزینه‌ها تا پایان ماه باید از آن تأمین شود.</string>
+    <string name="hestia_budget_accounts_minimum">کمترین موجودی برآوردشده با احتساب درآمد مورد انتظار · %1$s</string>
+    <string name="hestia_budget_accounts_rent">پوشش‌یافته با اجاره</string>
+    <string name="hestia_budget_accounts_everyday">هزینه‌های روزمره در محدودهٔ بودجه</string>
     <string name="hestia_budget_forecast_no_history">داده کافی برای پیش‌بینی نیست</string>
 </resources>

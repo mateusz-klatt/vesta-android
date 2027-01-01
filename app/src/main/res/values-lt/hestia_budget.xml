@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">Likę pastovūs mokėjimai</string>
     <string name="hestia_budget_everyday_spending">Kasdienės išlaidos tokiu tempu</string>
     <string name="hestia_budget_savings_spare">Galite pervesti į santaupas</string>
-    <string name="hestia_budget_savings_missing">Trūksta sąskaitose</string>
+    <string name="hestia_budget_accounts_now">Dabar sąskaitose galima naudoti</string>
+    <string name="hestia_budget_accounts_left">Likutis be kito mėnesio pajamų</string>
+    <string name="hestia_budget_accounts_unknown">Nežinoma: trūksta sąskaitos likučio, kortelės limito arba atnaujinto operacijų sąrašo</string>
+    <string name="hestia_budget_accounts_spending">Numatomos išlaidos</string>
+    <string name="hestia_budget_accounts_projection">Prognozė be papildomų pajamų (%1$s)</string>
+    <string name="hestia_budget_accounts_gap">Net ir laikantis biudžeto %1$s gali trūkti %2$s.</string>
+    <string name="hestia_budget_accounts_no_move">Jei laikysitės biudžeto ir pajamos bus gautos laiku, pervesti pinigų nereikės.</string>
+    <string name="hestia_budget_accounts_details">Kaip tai apskaičiuota</string>
+    <string name="hestia_budget_accounts_note">Likutį sudaro einamosios sąskaitos atėmus kortelių skolą ir jau gautas kito mėnesio pajamas. Į jį įeina ir ankstesnių mėnesių pinigai. Išlaidos iki mėnesio pabaigos dar turi būti padengtos iš šios sumos.</string>
+    <string name="hestia_budget_accounts_minimum">Mažiausias prognozuojamas likutis su numatomomis pajamomis · %1$s</string>
+    <string name="hestia_budget_accounts_rent">Padengta nuomos pajamomis</string>
+    <string name="hestia_budget_accounts_everyday">Kasdienės išlaidos neviršijant biudžeto</string>
     <string name="hestia_budget_forecast_no_history">Per mažai duomenų prognozei</string>
 </resources>

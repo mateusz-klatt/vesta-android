@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">Bayaran tetap yang belum dibayar</string>
     <string name="hestia_budget_everyday_spending">Perbelanjaan harian pada kadar ini</string>
     <string name="hestia_budget_savings_spare">Boleh dipindahkan ke simpanan</string>
-    <string name="hestia_budget_savings_missing">Kurang dalam akaun</string>
+    <string name="hestia_budget_accounts_now">Tersedia dalam akaun sekarang</string>
+    <string name="hestia_budget_accounts_left">Baki tanpa pendapatan bulan hadapan</string>
+    <string name="hestia_budget_accounts_unknown">Tidak diketahui: baki akaun, had kad atau senarai transaksi terkini tiada</string>
+    <string name="hestia_budget_accounts_spending">Perbelanjaan dijangka</string>
+    <string name="hestia_budget_accounts_projection">Ramalan pada %1$s tanpa pendapatan tambahan</string>
+    <string name="hestia_budget_accounts_gap">Pada %1$s, wang anda mungkin kurang %2$s walaupun anda mematuhi bajet.</string>
+    <string name="hestia_budget_accounts_no_move">Pemindahan tidak diperlukan jika anda mematuhi bajet dan menerima pendapatan tepat pada masanya.</string>
+    <string name="hestia_budget_accounts_details">Cara ia dikira</string>
+    <string name="hestia_budget_accounts_note">Yang tinggal ialah akaun semasa ditolak hutang kad dan pendapatan yang sudah masuk untuk bulan hadapan. Ia termasuk wang daripada bulan-bulan terdahulu. Perbelanjaan sehingga hujung bulan masih perlu ditampung daripadanya.</string>
+    <string name="hestia_budget_accounts_minimum">Anggaran baki terendah termasuk pendapatan yang dijangka · %1$s</string>
+    <string name="hestia_budget_accounts_rent">Ditampung oleh sewa</string>
+    <string name="hestia_budget_accounts_everyday">Perbelanjaan harian dalam bajet</string>
     <string name="hestia_budget_forecast_no_history">Data terlalu sedikit untuk unjuran</string>
 </resources>
