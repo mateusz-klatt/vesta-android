@@ -6,6 +6,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -75,9 +76,18 @@ class HestiaSensorReadingsScreenTest {
             model.connect()
         }
 
-        listOf("Crib", "68°F", "Outdoor", "Low battery", "Fixture motion", "No motion").forEach { label ->
+        listOf("68°F", "Low battery", "Fixture motion", "No motion").forEach { label ->
             compose.onNodeWithText(label).performScrollTo().assertIsDisplayed()
         }
+        // The thermometer and the cloud stand for the places; their names are only for screen readers.
+        for (reading in listOf(
+            hasContentDescription("Crib") and hasText("68°F"),
+            hasContentDescription("Outdoor") and hasText("—") and hasText("Low battery"),
+        )) {
+            compose.onNode(reading).performScrollTo().assertIsDisplayed()
+        }
+        compose.onNodeWithText("Crib").assertDoesNotExist()
+        compose.onNodeWithText("Outdoor").assertDoesNotExist()
         compose.onNode(hasText("Fixture motion") and hasClickAction()).assertDoesNotExist()
         compose.runOnIdle {
             assertEquals(1, requests.count { it.path == "/api/discovery" })
@@ -132,9 +142,11 @@ class HestiaSensorReadingsScreenTest {
             model.connect()
         }
 
-        compose.onNode(hasText("Crib") and hasText("now")).performScrollTo().assertIsDisplayed()
-        compose.onNode(hasText("Outdoor") and hasText("48%") and hasText("1 hr", substring = true) and
-            hasText("ago", substring = true)).performScrollTo().assertIsDisplayed()
+        compose.onNode(hasContentDescription("Crib") and hasText("20.0°") and hasText("now")).performScrollTo().assertIsDisplayed()
+        compose.onNode(
+            hasContentDescription("Outdoor") and hasText("15.0°") and hasText("48%") and
+                hasText("1 hr", substring = true) and hasText("ago", substring = true),
+        ).performScrollTo().assertIsDisplayed()
         for ((name, state) in listOf(
             "Fixture front door" to "Open", "Fixture back door" to "Closed", "Fixture hatch" to "ajar",
             "Fixture thermometer" to "19.5°",

@@ -90,22 +90,20 @@ private fun ClimateReading(
         MaterialTheme.colorScheme.onSurfaceVariant
     }
     Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                painter = painterResource(icon),
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(label, style = MaterialTheme.typography.labelMedium)
-        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            reading.temperature?.let { Text(formatTemperature(it, scale, locale, measured = true)) }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // As iOS: the icon stands for the place, and only a screen reader says its name.
+                Icon(painterResource(icon), contentDescription = label, modifier = Modifier.size(20.dp))
+                Text(reading.temperature?.let { formatTemperature(it, scale, locale, measured = true) } ?: "—")
+            }
             reading.humidityPercent?.let { percent ->
-                Text(remember(locale, percent) { NumberFormat.getPercentInstance(locale).format(percent / 100.0) })
+                Text(
+                    remember(locale, percent) { NumberFormat.getPercentInstance(locale).format(percent / 100.0) },
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
         reading.sampledAt?.let { Text(formatReadingAge(it, now, locale), color = warning, style = caption) }
