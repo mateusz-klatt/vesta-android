@@ -1,5 +1,6 @@
 package ie.klatt.vesta
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.Interaction
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -8,6 +9,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -20,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -53,6 +57,12 @@ internal fun HestiaBlindRow(
                     )
                 }
             }
+            Icon(
+                painterResource(blindIcon(reported)),
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Text(blindPositionLabel(reported), style = MaterialTheme.typography.bodySmall)
         }
         HestiaBlindSlider(label, reported, enabled) { if (it != reported) onSetPosition(it) }
@@ -142,6 +152,10 @@ internal class HestiaSliderInteractions(
         }
     }
 }
+
+/** As iOS: a blind that is more lowered than raised has closed slats. */
+@DrawableRes
+internal fun blindIcon(percent: Int): Int = if (percent < 50) R.drawable.ic_blinds_closed else R.drawable.ic_blinds_open
 
 @Composable
 private fun blindPositionLabel(percent: Int): String = when (percent) {

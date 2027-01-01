@@ -71,7 +71,7 @@ class HestiaAlarmNavigationTest {
     private var alarmModeCode = 200
     private var discoveryReply: HestiaResponse = HestiaResponse(403)
     private var controlCode = 200
-    private val homeFrames = Channel<Unit>(Channel.UNLIMITED)
+    private val homeFrames = Channel<Set<String>>(Channel.UNLIMITED)
     private var ackAllSupported = false
     private var deviceExchange = true
     private var presenceOnlySupported = false
@@ -935,7 +935,7 @@ class HestiaAlarmNavigationTest {
         awaitText("The alarm is not armed")
         loseAlarmAccess()
         discoveryReply = HestiaResponse(403)
-        homeFrames.trySend(Unit)
+        homeFrames.trySend(emptySet())
         awaitRequest { (viewModel.ui.value.page as? HestiaConnectionPage.Home)?.summary == null }
         compose.onNodeWithText(NoPermission).assertIsDisplayed()
         discoveryReply = SwitchDiscovery

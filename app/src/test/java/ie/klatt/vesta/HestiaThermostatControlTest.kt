@@ -254,7 +254,7 @@ class HestiaThermostatControlTest {
                 assertEquals(SessionToken, token)
                 flow {
                     deviceChanged.await()
-                    emit(Unit)
+                    emit(emptySet())
                     awaitCancellation()
                 }
             })

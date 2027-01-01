@@ -57,7 +57,7 @@ class HestiaSensorReadingsScreenTest {
             discovery("""{"crib_temp":20.0,"outdoor_battery_ok":false}""", motion = false),
             discovery("""{"outdoor_temp":15.0,"outdoor_humidity":0,"outdoor_battery_ok":true}""", motion = true),
         ))
-        val events = Channel<Unit>(capacity = 1)
+        val events = Channel<Set<String>>(capacity = 1)
         val api = HestiaApi(HestiaTransport { request ->
             requests += request
             when (request.path) {
@@ -91,7 +91,7 @@ class HestiaSensorReadingsScreenTest {
         compose.onNode(hasText("Fixture motion") and hasClickAction()).assertDoesNotExist()
         compose.runOnIdle {
             assertEquals(1, requests.count { it.path == "/api/discovery" })
-            events.trySend(Unit).getOrThrow()
+            events.trySend(emptySet()).getOrThrow()
         }
 
         compose.waitUntil(5_000) { compose.onAllNodesWithText("0%").fetchSemanticsNodes().isNotEmpty() }

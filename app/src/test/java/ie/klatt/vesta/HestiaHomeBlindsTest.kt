@@ -63,6 +63,12 @@ class HestiaHomeBlindsTest {
     }
 
     @Test
+    fun aBlindThatIsMoreLoweredThanRaisedHasTheClosedIcon() {
+        for (percent in listOf(0, 49)) assertEquals(R.drawable.ic_blinds_closed, blindIcon(percent))
+        for (percent in listOf(50, 100)) assertEquals(R.drawable.ic_blinds_open, blindIcon(percent))
+    }
+
+    @Test
     fun touchingTheHandleAndLettingGoSendsThePositionItShows() {
         var summary by mutableStateOf(snapshot(null, null))
         val selections = mutableListOf<Int>()

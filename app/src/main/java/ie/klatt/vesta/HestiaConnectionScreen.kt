@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -39,6 +40,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -254,8 +258,23 @@ internal fun HestiaConnectionScreen(
         return
     }
     val homeBarScroll = if (home != null) TopAppBarDefaults.exitUntilCollapsedScrollBehavior() else null
+    val pull = rememberPullToRefreshState()
+    // As on iOS, only a pull shows the indicator. It stays as long as that refresh runs, however it ends.
+    var pulled by remember { mutableStateOf(false) }
+    val refreshing = pulled && state.isBusy
+    LaunchedEffect(pulled, state.isBusy) { if (!state.isBusy) pulled = false }
     Scaffold(
-        modifier = if (homeBarScroll != null) Modifier.nestedScroll(homeBarScroll.nestedScrollConnection) else Modifier,
+        // The pull is the outer one, so a collapsed title opens before the indicator appears.
+        modifier = if (homeBarScroll != null) {
+            Modifier
+                .pullToRefresh(isRefreshing = refreshing, state = pull) {
+                    viewModel.refreshHome()
+                    pulled = viewModel.ui.value.isBusy
+                }
+                .nestedScroll(homeBarScroll.nestedScrollConnection)
+        } else {
+            Modifier
+        },
         topBar = {
             if (home != null) {
                 HestiaHomeTopBar(
@@ -292,6 +311,8 @@ internal fun HestiaConnectionScreen(
                 modifier = Modifier
                     .widthIn(max = 600.dp)
                     .fillMaxWidth()
+                    // Below a short Home too, a finger can pull.
+                    .then(if (home != null) Modifier.fillMaxHeight() else Modifier)
                     .verticalScroll(scroll)
                     .padding(horizontal = 24.dp, vertical = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -391,6 +412,7 @@ internal fun HestiaConnectionScreen(
                             val temperatureScale = remember(context) { DisplaySettings(context).temperature }
                             val controlEnabled = page.identity.allowsSwitchControl &&
                                 !state.switchControlDenied && !state.isBusy
+                            val changed by viewModel.changedDevices.nodes.collectAsState()
                             key(page.origin) {
                                 summary.climate?.let { HestiaClimateHeader(it, temperatureScale) }
                                 HomeOverviewCard(summary, signedInUser) {
@@ -409,6 +431,7 @@ internal fun HestiaConnectionScreen(
                                 )
                                 HomeRooms(
                                     rooms = summary.rooms,
+                                    changed = changed,
                                     temperatureScale = temperatureScale,
                                     controlEnabled = controlEnabled,
                                     onSwitch = viewModel::setSwitch,
@@ -436,6 +459,7 @@ internal fun HestiaConnectionScreen(
                     }
                 }
             }
+            if (home != null) PullToRefreshDefaults.Indicator(state = pull, isRefreshing = refreshing)
         }
     }
 }
@@ -543,6 +567,7 @@ private fun HomeRefreshButton(enabled: Boolean, onClick: () -> Unit) {
 @Composable
 private fun HomeRooms(
     rooms: List<HestiaRoom>,
+    changed: Set<String>,
     temperatureScale: TemperatureScale,
     controlEnabled: Boolean,
     onSwitch: (String, Int?, Boolean) -> Unit,
@@ -567,55 +592,71 @@ private fun HomeRooms(
                 style = MaterialTheme.typography.titleMedium,
             )
             room.devices.forEach { device ->
-                val label = device.name ?: stringResource(R.string.hestia_node, device.node)
-                val channels = device.channels
-                val blindLevel = device.blindLevel
-                val aggregateState = device.aggregateSwitchState
-                val thermostat = device.thermostat
-                val sensor = device.sensor
-                val kindLabel = deviceKindLabel(device.kind)
-                if (thermostat != null) {
-                    key(device.node) {
-                        HestiaThermostatRow(
-                            label = label,
-                            thermostat = thermostat,
-                            scale = temperatureScale,
-                            enabled = controlEnabled && device.controlNode != null,
-                            onSetPower = { onThermostatPower(device.node, it) },
-                            onSetTemperature = { onThermostatTemperature(device.node, it) },
+                key(device.node) {
+                    HestiaDeviceRow(changed = device.node in changed) {
+                        HomeDevice(
+                            device, temperatureScale, controlEnabled,
+                            onSwitch, onBlindPosition, onThermostatPower, onThermostatTemperature,
                         )
                     }
-                } else if (device.controlNode != null && blindLevel != null) {
-                    key(device.node) {
-                        HestiaBlindRow(label, blindLevel, enabled = controlEnabled, subtitle = kindLabel) {
-                            onBlindPosition(device.node, it)
-                        }
-                    }
-                } else if (device.switchNode != null && aggregateState != null) {
-                    DeviceSwitch(label, checked = aggregateState, enabled = controlEnabled, subtitle = kindLabel) {
-                        onSwitch(device.node, null, it)
-                    }
-                } else if (sensor != null) {
-                    HestiaSensorRow(label, sensor, temperatureScale)
-                } else {
-                    Column {
-                        Text(label)
-                        kindLabel?.let {
-                            Text(
-                                it,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    if (device.switchNode != null) {
-                        channels.orEmpty().forEach { channel ->
-                            val name = channel.name ?: stringResource(R.string.hestia_control_channel, channel.number)
-                            DeviceSwitch(name, checked = channel.on, enabled = controlEnabled) {
-                                onSwitch(device.node, channel.number, it)
-                            }
-                        }
-                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeDevice(
+    device: HestiaDevice,
+    temperatureScale: TemperatureScale,
+    controlEnabled: Boolean,
+    onSwitch: (String, Int?, Boolean) -> Unit,
+    onBlindPosition: (String, Int) -> Unit,
+    onThermostatPower: (String, Boolean) -> Unit,
+    onThermostatTemperature: (String, Int) -> Unit,
+) {
+    val label = device.name ?: stringResource(R.string.hestia_node, device.node)
+    val channels = device.channels
+    val blindLevel = device.blindLevel
+    val aggregateState = device.aggregateSwitchState
+    val thermostat = device.thermostat
+    val sensor = device.sensor
+    val kindLabel = deviceKindLabel(device.kind)
+    if (thermostat != null) {
+        HestiaThermostatRow(
+            label = label,
+            thermostat = thermostat,
+            scale = temperatureScale,
+            enabled = controlEnabled && device.controlNode != null,
+            onSetPower = { onThermostatPower(device.node, it) },
+            onSetTemperature = { onThermostatTemperature(device.node, it) },
+        )
+    } else if (device.controlNode != null && blindLevel != null) {
+        HestiaBlindRow(label, blindLevel, enabled = controlEnabled, subtitle = kindLabel) {
+            onBlindPosition(device.node, it)
+        }
+    } else if (device.switchNode != null && aggregateState != null) {
+        DeviceSwitch(label, checked = aggregateState, enabled = controlEnabled, subtitle = kindLabel) {
+            onSwitch(device.node, null, it)
+        }
+    } else if (sensor != null) {
+        HestiaSensorRow(label, sensor, temperatureScale)
+    } else {
+        Column {
+            Text(label)
+            kindLabel?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (device.switchNode != null) {
+            channels.orEmpty().forEach { channel ->
+                val name = channel.name ?: stringResource(R.string.hestia_control_channel, channel.number)
+                DeviceSwitch(name, checked = channel.on, enabled = controlEnabled) {
+                    onSwitch(device.node, channel.number, it)
                 }
             }
         }

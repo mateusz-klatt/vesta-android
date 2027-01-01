@@ -160,6 +160,8 @@ internal class HestiaConnectionViewModel(
     /** Whether the full-screen "Pair device" flow is open for the current Home session. */
     val devicePairingScreen = pairingScreen.asStateFlow()
     val calendar = HestiaCalendarStore(requests, api.calendar, onUnauthorized = ::expireSession)
+    /** Home highlights the devices whose state just changed live. */
+    val changedDevices = HestiaChangedDevices(requests)
     val devicePairing = pairingFactory?.invoke(requests, api.deviceExchange)
 
     val alarm = HestiaAlarmStore(
@@ -1284,8 +1286,10 @@ internal class HestiaConnectionViewModel(
             requireCurrent(revision)
             if (!hasRoomAccess()) return
             try {
-                api.updates(page.origin, candidate).collect {
+                api.updates(page.origin, candidate).collect { changed ->
+                    requireCurrent(revision)
                     if (!hasRoomAccess()) throw HestiaFailure(HestiaFailureKind.Forbidden)
+                    changedDevices.mark(changed)
                     reloadHome(page, candidate, revision, showError = false)?.let { throw it }
                     retryDelay = InitialRetryMillis
                     delay(250) // Coalesce bursts while a discovery response is being applied.
@@ -1459,6 +1463,7 @@ internal class HestiaConnectionViewModel(
         qrProbe = null
         pendingQrLogin = null
         calendar.unbind()
+        changedDevices.clear()
         receiptInbox.close()
         budget.close()
         alarm.close()

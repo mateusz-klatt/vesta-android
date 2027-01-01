@@ -3,7 +3,9 @@ package ie.klatt.vesta
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -30,13 +32,13 @@ class HestiaLiveHomeTest {
                 connections++
                 if (connections == 2) {
                     try {
-                        emit(Unit)
+                        emit(emptySet())
                         awaitCancellation()
                     } finally {
                         streamClosed = true
                     }
                 } else {
-                    emit(Unit)
+                    emit(emptySet())
                 }
             }
         }
@@ -142,7 +144,7 @@ class HestiaLiveHomeTest {
             }
         }, HestiaEventSource { _, _ ->
             flow {
-                emit(Unit)
+                emit(emptySet())
                 awaitCancellation()
             }
         })
@@ -168,7 +170,7 @@ class HestiaLiveHomeTest {
                 "/api/discovery" -> if (++reads == 1) discovery(1) else refresh.await()
                 else -> error("Unexpected request")
             }
-        }, HestiaEventSource { _, _ -> flow { emit(Unit) } })
+        }, HestiaEventSource { _, _ -> flow { emit(emptySet()) } })
         val model = HestiaConnectionViewModel(api, requestScope = backgroundScope)
         model.editAddress(origin.address)
         model.connect()
@@ -242,6 +244,64 @@ class HestiaLiveHomeTest {
         assertEquals(HestiaConnectionPage.SignIn(origin), model.ui.value.page)
         assertEquals(R.string.hestia_session_ended, model.ui.value.message)
         assertFalse(loggedOut)
+    }
+
+    @Test
+    fun marksTheDevicesOfALiveEventForAMomentAndForgetsThemWithTheSession() = runTest {
+        val frames = Channel<Set<String>>(Channel.UNLIMITED)
+        var reads = 0
+        var held: CompletableDeferred<Unit>? = null
+        val api = HestiaApi(HestiaTransport { request ->
+            when (request.path) {
+                "/api/whoami" -> authenticationOff
+                "/api/discovery" -> {
+                    held?.await()
+                    discovery(++reads)
+                }
+                else -> error("Unexpected request")
+            }
+        }, HestiaEventSource { _, _ -> frames.receiveAsFlow() })
+        val model = HestiaConnectionViewModel(api, requestScope = backgroundScope)
+        val marked = model.changedDevices.nodes
+        fun pass(millis: Long) {
+            advanceTimeBy(millis)
+            runCurrent()
+        }
+        model.editAddress(origin.address)
+        model.connect()
+        runCurrent()
+        backgroundScope.launch { model.watchHome() }
+        frames.trySend(emptySet())
+        runCurrent()
+        assertEquals(2, reads)
+        assertEquals(emptySet<String>(), marked.value)
+        pass(250)
+
+        // Marked at once, while the new state is still being read.
+        held = CompletableDeferred()
+        frames.trySend(setOf("7", "9"))
+        runCurrent()
+        assertEquals(2, reads)
+        assertEquals(setOf("7", "9"), marked.value)
+        held.complete(Unit)
+        pass(1_000)
+        assertEquals(3, reads)
+
+        // One that changes again stays marked for the whole time from then on.
+        frames.trySend(setOf("7"))
+        runCurrent()
+        pass(HestiaChangedDevices.MarkMillis - 1_000)
+        assertEquals(setOf("7"), marked.value)
+        pass(999)
+        assertEquals(setOf("7"), marked.value)
+        pass(1)
+        assertEquals(emptySet<String>(), marked.value)
+
+        frames.trySend(setOf("9"))
+        runCurrent()
+        assertEquals(setOf("9"), marked.value)
+        model.changeServer()
+        assertEquals(emptySet<String>(), marked.value)
     }
 
     private fun HestiaConnectionViewModel.total() =

@@ -259,7 +259,7 @@ internal class HestiaApi(
         return hestiaLogoutOutcome(response.status)
     }
 
-    fun updates(origin: HestiaOrigin, session: HestiaSession?): Flow<Unit> =
+    fun updates(origin: HestiaOrigin, session: HestiaSession?): Flow<Set<String>> =
         eventSource.updates(origin, session.tokenFor(origin))
 
     private fun JsonObject.string(field: String): String? =
