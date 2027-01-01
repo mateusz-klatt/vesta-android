@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -101,10 +102,10 @@ internal fun HestiaBudgetSavingsCard(savings: HestiaBudgetSavings, month: YearMo
         if (savings.isIncomplete) BalanceWarning(R.string.hestia_budget_balances_incomplete)
         savings.stillToPay?.let {
             HorizontalDivider()
-            ForecastStep(R.string.hestia_budget_accounts_spending, formats.amount(it))
+            AmountRow(stringResource(R.string.hestia_budget_accounts_spending), formats.amount(it))
         }
         savings.atMonthEnd?.let {
-            ForecastStep(
+            AmountRow(
                 stringResource(R.string.hestia_budget_accounts_projection, formats.day(month.atEndOfMonth())),
                 formats.amount(it),
                 note = savings.spare?.takeIf { it.signum() > 0 }?.let { stringResource(R.string.hestia_budget_savings_spare) },
@@ -168,15 +169,17 @@ private fun SavingsDetails(savings: HestiaBudgetSavings, formats: BudgetFormats)
 
 @Composable
 private fun SavingsOutlook(outlook: HestiaBudgetAccountsOutlook, formats: BudgetFormats) {
-    ForecastStep(
+    AmountRow(
         stringResource(R.string.hestia_budget_accounts_minimum, formats.day(outlook.lowestOn)),
         formats.amount(outlook.lowest),
     )
     outlook.expectedIncome?.takeIf { it.signum() != 0 }?.let {
-        ForecastStep(R.string.hestia_budget_expected_income, formats.amount(it))
+        AmountRow(stringResource(R.string.hestia_budget_expected_income), formats.amount(it))
     }
-    outlook.rentCover?.takeIf { it.signum() != 0 }?.let { ForecastStep(R.string.hestia_budget_accounts_rent, formats.amount(it)) }
-    outlook.everydaySpending?.let { ForecastStep(R.string.hestia_budget_accounts_everyday, formats.amount(it)) }
+    outlook.rentCover?.takeIf { it.signum() != 0 }?.let {
+        AmountRow(stringResource(R.string.hestia_budget_accounts_rent), formats.amount(it))
+    }
+    outlook.everydaySpending?.let { AmountRow(stringResource(R.string.hestia_budget_accounts_everyday), formats.amount(it)) }
 }
 
 @Composable
@@ -205,20 +208,62 @@ private fun SavingsShare(share: HestiaBudgetSavingsShare, formats: BudgetFormats
     }
 }
 
+/** How many months of spending the savings cover, or why nobody can say. It is no alarm, so nothing is red. */
 @Composable
-private fun ForecastStep(@StringRes label: Int, value: String) = ForecastStep(stringResource(label), value)
+internal fun HestiaBudgetRunwayCard(runway: HestiaBudgetSavingsRunway, formats: BudgetFormats) {
+    HestiaCard(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ForecastHeading(R.string.hestia_budget_runway_title)
+        runway.status.reason?.let {
+            Text(
+                stringResource(it),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        runway.months?.let { ForecastAmount(formats.oneDecimal.format(it), isMissing = false) }
+        if (runway.status == HestiaBudgetRunwayStatus.Partial) BalanceWarning(R.string.hestia_budget_balances_incomplete)
+        runway.savings?.let { savings ->
+            HorizontalDivider()
+            val label = stringResource(R.string.hestia_budget_savings)
+            AmountRow(runway.balanceDate?.let { "$label · ${formats.day(it)}" } ?: label, formats.amount(savings))
+        }
+        if (runway.monthlySpending != null && runway.from != null && runway.to != null) {
+            AmountRow(
+                stringResource(R.string.hestia_budget_runway_spending, formats.month(runway.from), formats.month(runway.to)),
+                formats.amount(runway.monthlySpending),
+            )
+        }
+        if (runway.months != null) {
+            Text(
+                stringResource(R.string.hestia_budget_runway_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** The result of the forecast is what counts, so the amounts that lead to it step back. */
+@Composable
+private fun ForecastStep(@StringRes label: Int, value: String) =
+    AmountRow(stringResource(label), value, amountColor = MaterialTheme.colorScheme.onSurfaceVariant)
 
 /** @param note a small line below the label. */
 @Composable
-private fun ForecastStep(label: String, value: String, note: String? = null) {
+private fun AmountRow(
+    label: String,
+    amount: String,
+    note: String? = null,
+    amountColor: Color = MaterialTheme.colorScheme.onSurface,
+) {
     BudgetRow(
         name = {
-            Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(label, style = MaterialTheme.typography.bodyMedium)
             note?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
-        amount = { Text(value, style = MaterialTheme.typography.bodyMedium) },
+        amount = { Text(amount, style = MaterialTheme.typography.bodyMedium, color = amountColor) },
     )
 }
 
@@ -247,4 +292,13 @@ private val HestiaBudgetForecastStatus.title: Int?
         HestiaBudgetForecastStatus.AlreadyReached -> R.string.hestia_budget_reached
         HestiaBudgetForecastStatus.NoBudget -> R.string.hestia_budget_no_budget
         HestiaBudgetForecastStatus.Other -> null
+    }
+
+/** Why there is no estimate. */
+private val HestiaBudgetRunwayStatus.reason: Int?
+    @StringRes get() = when (this) {
+        HestiaBudgetRunwayStatus.Available, HestiaBudgetRunwayStatus.Partial -> null
+        HestiaBudgetRunwayStatus.NoBalance -> R.string.hestia_budget_no_balance
+        HestiaBudgetRunwayStatus.NoHistory -> R.string.hestia_budget_runway_no_history
+        HestiaBudgetRunwayStatus.NoSpending -> R.string.hestia_budget_runway_no_spending
     }

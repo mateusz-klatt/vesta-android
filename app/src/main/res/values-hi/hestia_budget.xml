@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">अपेक्षित आय सहित सबसे कम अनुमानित शेष राशि · %1$s</string>
     <string name="hestia_budget_accounts_rent">किराए से पूरा</string>
     <string name="hestia_budget_accounts_everyday">बजट के भीतर रोज़मर्रा के खर्च</string>
+    <string name="hestia_budget_runway_title">बचत से इतने महीनों का खर्च चलेगा</string>
+    <string name="hestia_budget_runway_spending">औसत मासिक खर्च (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">कोई आय नहीं गिनी गई है, यानी न वेतन, न किराया, न सरकारी भत्ता। ऋण की किस्तें पूरी गिनी गई हैं।</string>
+    <string name="hestia_budget_runway_no_history">पिछला डेटा कम है: तीन पूरे महीने चाहिए।</string>
+    <string name="hestia_budget_runway_no_spending">इन महीनों में कोई खर्च दर्ज नहीं हुआ।</string>
     <string name="hestia_budget_forecast_no_history">पूर्वानुमान के लिए पर्याप्त डेटा नहीं</string>
 </resources>

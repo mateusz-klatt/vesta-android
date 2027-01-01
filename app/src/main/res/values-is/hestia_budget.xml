@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">Áætluð lægsta staða með væntanlegum tekjum · %1$s</string>
     <string name="hestia_budget_accounts_rent">Greitt af leigutekjum</string>
     <string name="hestia_budget_accounts_everyday">Dagleg útgjöld innan áætlunar</string>
+    <string name="hestia_budget_runway_title">Sparnaðurinn dugar fyrir útgjöldum í svona marga mánuði</string>
+    <string name="hestia_budget_runway_spending">Meðalútgjöld á mánuði (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">Engar tekjur eru taldar með, hvorki laun, leiga né bætur. Afborganir lána eru taldar að fullu.</string>
+    <string name="hestia_budget_runway_no_history">Of lítil gögn: þrjá heila mánuði þarf.</string>
+    <string name="hestia_budget_runway_no_spending">Engin útgjöld voru skráð í þessum mánuðum.</string>
     <string name="hestia_budget_forecast_no_history">Of lítið af gögnum fyrir spá</string>
 </resources>

@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">Lägsta beräknade saldo med förväntade inkomster · %1$s</string>
     <string name="hestia_budget_accounts_rent">Täckt av hyra</string>
     <string name="hestia_budget_accounts_everyday">Vardagsutgifter inom budgeten</string>
+    <string name="hestia_budget_runway_title">Sparandet täcker så här många månaders utgifter</string>
+    <string name="hestia_budget_runway_spending">Genomsnittliga månadsutgifter (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">Inga inkomster räknas med, alltså varken lön, hyra eller bidrag. Delbetalningar på lån räknas fullt ut.</string>
+    <string name="hestia_budget_runway_no_history">För lite data: tre hela månader behövs.</string>
+    <string name="hestia_budget_runway_no_spending">Inga utgifter har registrerats under de här månaderna.</string>
     <string name="hestia_budget_forecast_no_history">För lite historik för en prognos</string>
 </resources>

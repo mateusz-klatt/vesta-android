@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">ยอดคงเหลือต่ำสุดที่คาดไว้เมื่อรวมรายรับที่คาดว่าจะได้รับ · %1$s</string>
     <string name="hestia_budget_accounts_rent">ครอบคลุมด้วยค่าเช่า</string>
     <string name="hestia_budget_accounts_everyday">รายจ่ายประจำวันภายในงบ</string>
+    <string name="hestia_budget_runway_title">จำนวนเดือนที่เงินออมพอสำหรับรายจ่าย</string>
+    <string name="hestia_budget_runway_spending">รายจ่ายเฉลี่ยต่อเดือน (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">ไม่นับรายรับใด ๆ จึงไม่รวมเงินเดือน ค่าเช่า หรือเงินช่วยเหลือจากรัฐ ส่วนค่างวดเงินกู้นับเต็มจำนวน</string>
+    <string name="hestia_budget_runway_no_history">ข้อมูลย้อนหลังไม่พอ ต้องมีข้อมูลครบสามเดือนเต็ม</string>
+    <string name="hestia_budget_runway_no_spending">ไม่มีรายจ่ายที่บันทึกไว้ในเดือนเหล่านี้</string>
     <string name="hestia_budget_forecast_no_history">ข้อมูลไม่พอสำหรับการคาดการณ์</string>
 </resources>

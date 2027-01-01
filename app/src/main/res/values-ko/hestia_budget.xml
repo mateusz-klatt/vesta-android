@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">예정된 수입을 포함한 예상 최저 잔액 · %1$s</string>
     <string name="hestia_budget_accounts_rent">임대료로 충당</string>
     <string name="hestia_budget_accounts_everyday">예산 내 일상 지출</string>
+    <string name="hestia_budget_runway_title">저축으로 지출을 감당할 수 있는 개월 수</string>
+    <string name="hestia_budget_runway_spending">월평균 지출 (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">급여, 임대료, 정부 지원금 등 수입은 전혀 계산하지 않습니다. 대출 납입금은 전액 계산합니다.</string>
+    <string name="hestia_budget_runway_no_history">이전 데이터가 부족합니다. 온전한 3개월이 필요합니다.</string>
+    <string name="hestia_budget_runway_no_spending">이 기간에 기록된 지출이 없습니다.</string>
     <string name="hestia_budget_forecast_no_history">예측하기에 데이터가 부족합니다</string>
 </resources>

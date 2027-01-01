@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">計入預期收入後的預估最低餘額 · %1$s</string>
     <string name="hestia_budget_accounts_rent">已由租金支付</string>
     <string name="hestia_budget_accounts_everyday">預算內的日常支出</string>
+    <string name="hestia_budget_runway_title">儲蓄可支付支出的月數</string>
+    <string name="hestia_budget_runway_spending">每月平均支出（%1$s – %2$s）</string>
+    <string name="hestia_budget_runway_note">不計入任何收入，即不含薪資、租金或政府補助。貸款期款全額計入。</string>
+    <string name="hestia_budget_runway_no_history">歷史資料不足：需要三個完整月份。</string>
+    <string name="hestia_budget_runway_no_spending">這些月份沒有支出記錄。</string>
     <string name="hestia_budget_forecast_no_history">歷史資料不足，無法預測</string>
 </resources>

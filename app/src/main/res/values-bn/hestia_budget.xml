@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">প্রত্যাশিত আয়সহ সর্বনিম্ন সম্ভাব্য ব্যালেন্স · %1$s</string>
     <string name="hestia_budget_accounts_rent">ভাড়া দিয়ে মেটানো</string>
     <string name="hestia_budget_accounts_everyday">বাজেটের মধ্যে দৈনন্দিন খরচ</string>
+    <string name="hestia_budget_runway_title">সঞ্চয় দিয়ে এত মাসের খরচ চলবে</string>
+    <string name="hestia_budget_runway_spending">গড় মাসিক খরচ (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">কোনো আয় ধরা হয়নি, অর্থাৎ বেতন, ভাড়া বা সরকারি ভাতা নেই। ঋণের কিস্তি পুরোপুরি ধরা হয়েছে।</string>
+    <string name="hestia_budget_runway_no_history">আগের তথ্য যথেষ্ট নয়: তিনটি সম্পূর্ণ মাস প্রয়োজন।</string>
+    <string name="hestia_budget_runway_no_spending">এই মাসগুলোতে কোনো খরচ নথিভুক্ত হয়নি।</string>
     <string name="hestia_budget_forecast_no_history">পূর্বাভাসের জন্য যথেষ্ট তথ্য নেই</string>
 </resources>

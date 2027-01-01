@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">入金予定を含めた予想最低残高 · %1$s</string>
     <string name="hestia_budget_accounts_rent">家賃で充当済み</string>
     <string name="hestia_budget_accounts_everyday">予算内の日常支出</string>
+    <string name="hestia_budget_runway_title">貯蓄でまかなえる支出の月数</string>
+    <string name="hestia_budget_runway_spending">月平均支出（%1$s – %2$s）</string>
+    <string name="hestia_budget_runway_note">給与、家賃収入、公的給付などの収入は一切含めません。ローンの返済は全額を含めます。</string>
+    <string name="hestia_budget_runway_no_history">過去のデータが不足しています。完全な3か月分が必要です。</string>
+    <string name="hestia_budget_runway_no_spending">これらの月に記録された支出はありません。</string>
     <string name="hestia_budget_forecast_no_history">予測に必要なデータが不足しています</string>
 </resources>

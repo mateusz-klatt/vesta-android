@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">Beklenen gelir dâhil tahmini en düşük bakiye · %1$s</string>
     <string name="hestia_budget_accounts_rent">Kirayla karşılanan</string>
     <string name="hestia_budget_accounts_everyday">Bütçe dâhilindeki günlük harcamalar</string>
+    <string name="hestia_budget_runway_title">Birikimler şu kadar aylık harcamayı karşılar</string>
+    <string name="hestia_budget_runway_spending">Ortalama aylık harcama (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">Hiçbir gelir hesaba katılmaz; yani maaş, kira veya devlet yardımı yoktur. Kredi taksitleri tam olarak hesaba katılır.</string>
+    <string name="hestia_budget_runway_no_history">Yeterli geçmiş veri yok: üç tam ay gerekir.</string>
+    <string name="hestia_budget_runway_no_spending">Bu aylarda hiç harcama kaydedilmedi.</string>
     <string name="hestia_budget_forecast_no_history">Öngörü için yeterli veri yok</string>
 </resources>

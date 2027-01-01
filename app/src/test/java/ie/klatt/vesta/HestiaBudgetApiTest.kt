@@ -567,7 +567,7 @@ class HestiaBudgetApiTest {
 
         val month = api.monthlyBudget(access()) { true }
 
-        assertEquals("0.141.0", sent?.contractVersion)
+        assertEquals("0.142.0", sent?.contractVersion)
         assertTrue(month.isCurrentMonth)
         assertEquals(
             HestiaBudgetForecast(
@@ -729,13 +729,69 @@ class HestiaBudgetApiTest {
         }
     }
 
-    /** By the newest version that hestia knows, null for one that is older than both. */
+    @Test
+    fun readsForHowManyMonthsTheSavingsLast() = runTest {
+        val available = HestiaBudgetSavingsRunway(
+            status = HestiaBudgetRunwayStatus.Available,
+            savings = BigDecimal("6000"),
+            balanceDate = LocalDate.of(2030, 4, 2),
+            monthlySpending = BigDecimal("2000"),
+            months = BigDecimal("3.0"),
+            from = YearMonth.of(2030, 1),
+            to = YearMonth.of(2030, 3),
+        )
+        assertEquals(available, runway(RunwayJson))
+        val partial = available.copy(status = HestiaBudgetRunwayStatus.Partial)
+        assertEquals(partial, runway(RunwayJson.replace("available", "partial")))
+        assertEquals("A later state with a number", partial, runway(RunwayJson.replace("available", "estimated")))
+    }
+
+    /** What isn't known stays unknown. It is never a zero. */
+    @Test
+    fun savingsWithoutAnEstimateSayWhy() = runTest {
+        val noEstimate = RunwayJson.replace(""""3.0"""", "null")
+        val noBalance = requireNotNull(runway(
+            noEstimate.replace("available", "no_balance").replace(""""6000"""", "null").replace(""""2030-04-02"""", "null"),
+        ))
+        assertEquals(HestiaBudgetRunwayStatus.NoBalance, noBalance.status)
+        assertEquals(listOf(null, null, null), listOf(noBalance.savings, noBalance.balanceDate, noBalance.months))
+        val noHistory = requireNotNull(runway(noEstimate.replace("available", "no_history").replace(""""2000"""", "null")))
+        assertEquals(HestiaBudgetRunwayStatus.NoHistory, noHistory.status)
+        assertEquals(listOf(null, null), listOf(noHistory.monthlySpending, noHistory.months))
+        val noSpending = requireNotNull(runway(noEstimate.replace("available", "no_spending").replace(""""2000"""", """"0"""")))
+        assertEquals(HestiaBudgetRunwayStatus.NoSpending, noSpending.status)
+        assertEquals(listOf(BigDecimal("0"), null), listOf(noSpending.monthlySpending, noSpending.months))
+
+        assertNull("A later state without a number", runway(noEstimate.replace("available", "estimated")))
+        assertNull(runway("null"))
+        assertNull("An older hestia doesn't send the field", runway(null))
+    }
+
+    @Test
+    fun onlyABadAmountOfTheSavingsIsAnError() = runTest {
+        // A later state without a number shows no card, but its amounts are read all the same.
+        val later = RunwayJson.replace("available", "estimated").replace(""""3.0"""", "null")
+        for (bad in listOf(
+            RunwayJson.replace(""""6000"""", """"a lot""""),
+            RunwayJson.replace(""""2000"""", """"a lot""""),
+            RunwayJson.replace(""""3.0"""", """"a lot""""),
+            later.replace(""""6000"""", """"a lot""""),
+            later.replace(""""2000"""", """"a lot""""),
+        )) {
+            assertEquals(bad, HestiaBudgetFailureKind.InvalidResponse, fails<HestiaBudgetFailure> { runway(bad) }.kind)
+        }
+        val badDates = requireNotNull(runway(RunwayJson.replace("2030-", "30-")))
+        assertEquals(listOf(null, null, null), listOf(badDates.balanceDate, badDates.from, badDates.to))
+    }
+
+    /** By the newest version that hestia knows, null for one that is older than all of them. */
     @Test
     fun aRefusedVersionIsFollowedByTheOneBeforeIt() = runTest {
         mapOf(
-            "0.141.0" to listOf("0.141.0"),
-            "0.111.0" to listOf("0.141.0", "0.111.0"),
-            null to listOf("0.141.0", "0.111.0", null),
+            "0.142.0" to listOf("0.142.0"),
+            "0.141.0" to listOf("0.142.0", "0.141.0"),
+            "0.111.0" to listOf("0.142.0", "0.141.0", "0.111.0"),
+            null to listOf("0.142.0", "0.141.0", "0.111.0", null),
         ).forEach { (known, asked) ->
             val requests = mutableListOf<HestiaRequest>()
             val api = HestiaBudgetApi(HestiaTransport {
@@ -761,7 +817,7 @@ class HestiaBudgetApiTest {
 
         val month = api.monthlyBudget(access(), YearMonth.of(2026, 3), "EUR") { true }
 
-        assertEquals(listOf("0.141.0", "0.111.0", null), versions)
+        assertEquals(listOf("0.142.0", "0.141.0", "0.111.0", null), versions)
         assertEquals(HestiaBudgetMonthForecast.NotOffered, month.forecast)
         assertEquals(HestiaBudgetPaceStatus.RunsOut, month.pace?.status)
     }
@@ -780,13 +836,16 @@ class HestiaBudgetApiTest {
                 reply
             })
             assertEquals(kind, fails<HestiaBudgetFailure> { api.monthlyBudget(access()) { true } }.kind)
-            assertEquals(listOf<String?>("0.141.0"), versions)
+            assertEquals(listOf<String?>("0.142.0"), versions)
         }
     }
 
     /** The current month with this value of `forecast`, or without the field. */
     private suspend fun month(forecast: String?, currentMonth: String = "2030-04", summary: String = SummaryJson) =
         HestiaBudgetApi(HestiaTransport { forecastReply(forecast, currentMonth, summary) }).monthlyBudget(access()) { true }
+
+    private suspend fun runway(json: String?) =
+        HestiaBudgetApi(HestiaTransport { forecastReply(ForecastJson, runway = json) }).monthlyBudget(access()) { true }.runway
 
     private fun HestiaBudgetMonthForecast.available() = (this as HestiaBudgetMonthForecast.Available).forecast
 
@@ -1073,10 +1132,16 @@ class HestiaBudgetApiTest {
                {"holder":{"kind":"person","name":"Ben"},"left_now":"-1000","still_to_pay":"500","spare":"-1500"},
                {"holder":null,"left_now":null,"still_to_pay":"0","spare":null}]}}"""
 
-        fun forecastReply(forecast: String?, currentMonth: String = "2030-04", summary: String = SummaryJson) =
-            HestiaResponse(200, """
+        /** The example of hestia #772. */
+        const val RunwayJson = """{"status":"available","savings":"6000","balance_date":"2030-04-02",
+             "monthly_spending":"2000","months":"3.0","from":"2030-01","to":"2030-03"}"""
+
+        fun forecastReply(
+            forecast: String?, currentMonth: String = "2030-04", summary: String = SummaryJson, runway: String? = null,
+        ) = HestiaResponse(200, """
                 {"period":"2030-04","current_month":"$currentMonth","currency":"PLN","available_currencies":["PLN"],
-                 "summary":$summary,"category_spend":[]${forecast?.let { ""","forecast":$it""" }.orEmpty()}}
+                 "summary":$summary,"category_spend":[]${forecast?.let { ""","forecast":$it""" }.orEmpty()}
+                 ${runway?.let { ""","savings_runway":$it""" }.orEmpty()}}
             """.trimIndent())
 
         fun monthReply() = HestiaResponse(200, """

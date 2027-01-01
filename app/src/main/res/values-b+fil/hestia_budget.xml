@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">Pinakamababang tinatayang balanse kasama ang inaasahang kita · %1$s</string>
     <string name="hestia_budget_accounts_rent">Sakop ng upa</string>
     <string name="hestia_budget_accounts_everyday">Pang-araw-araw na gastos na pasok sa badyet</string>
+    <string name="hestia_budget_runway_title">Ganito karaming buwan ng gastos ang kaya ng ipon</string>
+    <string name="hestia_budget_runway_spending">Karaniwang buwanang gastos (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">Walang ibinibilang na kita, kaya walang suweldo, upa o ayuda. Buong ibinibilang ang mga hulog sa utang.</string>
+    <string name="hestia_budget_runway_no_history">Kulang ang datos: kailangan ng tatlong kumpletong buwan.</string>
+    <string name="hestia_budget_runway_no_spending">Walang naitalang gastos sa mga buwang ito.</string>
     <string name="hestia_budget_forecast_no_history">Kulang ang datos para sa pagtataya</string>
 </resources>

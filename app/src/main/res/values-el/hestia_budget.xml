@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">Χαμηλότερο εκτιμώμενο υπόλοιπο με τα αναμενόμενα έσοδα · %1$s</string>
     <string name="hestia_budget_accounts_rent">Καλύπτεται από ενοίκιο</string>
     <string name="hestia_budget_accounts_everyday">Καθημερινά έξοδα εντός προϋπολογισμού</string>
+    <string name="hestia_budget_runway_title">Οι αποταμιεύσεις καλύπτουν τόσους μήνες εξόδων</string>
+    <string name="hestia_budget_runway_spending">Μέσα μηνιαία έξοδα (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">Δεν υπολογίζονται έσοδα, δηλαδή ούτε μισθός, ούτε ενοίκιο, ούτε επιδόματα. Οι δόσεις των δανείων υπολογίζονται ολόκληρες.</string>
+    <string name="hestia_budget_runway_no_history">Πολύ λίγα δεδομένα: χρειάζονται τρεις πλήρεις μήνες.</string>
+    <string name="hestia_budget_runway_no_spending">Δεν καταγράφηκαν έξοδα αυτούς τους μήνες.</string>
     <string name="hestia_budget_forecast_no_history">Πολύ λίγα δεδομένα για πρόβλεψη</string>
 </resources>

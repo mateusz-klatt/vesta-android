@@ -61,10 +61,7 @@ internal class HestiaBudgetApi(private val transport: HestiaTransport = HttpsHes
             period?.let { put("period", it.toString()) }
             currency?.let { put("currency", it) }
         }
-        return month(access, query, BudgetOutlookContract, isCurrent)
-            ?: month(access, query, BudgetForecastContract, isCurrent)
-            // hestia is older than the forecast. It still has the month without one.
-            ?: month(access, query, contractVersion = null, isCurrent)
+        return MonthContracts.firstNotNullOfOrNull { month(access, query, it, isCurrent) }
             ?: throw HestiaBudgetFailure(HestiaBudgetFailureKind.InvalidRequest)
     }
 
@@ -175,11 +172,13 @@ internal class HestiaBudgetApi(private val transport: HestiaTransport = HttpsHes
 
 internal const val MonthlyBudgetPath = "/api/budget/analytics/monthly-budget"
 
-/** The first version that says what the accounts lack and when. An older hestia refuses a request that names it. */
-private const val BudgetOutlookContract = "0.141.0"
-
-/** The first version with the month's forecast. Older ones refuse it in the same way. */
-private const val BudgetForecastContract = "0.111.0"
+/** The versions that added something to the month, the newest first. hestia refuses one that it doesn't know. */
+private val MonthContracts = listOf(
+    "0.142.0", // For how many months the savings last.
+    "0.141.0", // What the accounts lack and when.
+    "0.111.0", // The forecast.
+    null, // An older hestia still has the month without a forecast.
+)
 private const val BudgetCategoriesPath = "/api/budget/analytics/categories"
 private const val BudgetOverviewPath = "/api/budget/analytics/overview"
 private const val BudgetChartsPath = "/api/budget/analytics/monthly-budget/charts"
@@ -225,6 +224,7 @@ private fun JsonObject.budgetMonthly(): HestiaBudgetMonthly {
             period == currentMonth && summary != null -> HestiaBudgetMonthForecast.TooLittleHistory
             else -> HestiaBudgetMonthForecast.None
         },
+        runway = budgetObject("savings_runway")?.budgetSavingsRunway(),
     )
 }
 
@@ -277,7 +277,7 @@ private fun JsonObject.budgetSavings(): HestiaBudgetSavings {
 /** Null while a balance isn't known. */
 private fun JsonObject.budgetAccountsOutlook(): HestiaBudgetAccountsOutlook? {
     val lowest = nullableBudgetMoney("in_budget")
-    val lowestOn = budgetText("lowest_on")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    val lowestOn = budgetDate("lowest_on", LocalDate::parse)
     val expectedIncome = nullableBudgetMoney("expected_income")
     val rentCover = nullableBudgetMoney("rent_cover")
     val everydaySpending = nullableBudgetMoney("everyday_in_budget")
@@ -291,6 +291,33 @@ private fun JsonObject.budgetAccountsOutlook(): HestiaBudgetAccountsOutlook? {
         everydaySpending = everydaySpending,
     )
 }
+
+private fun JsonObject.budgetSavingsRunway(): HestiaBudgetSavingsRunway? {
+    val savings = nullableBudgetMoney("savings")
+    val monthlySpending = nullableBudgetMoney("monthly_spending")
+    val months = nullableBudgetMoney("months")
+    return HestiaBudgetSavingsRunway(
+        status = when (budgetText("status")) {
+            "available" -> HestiaBudgetRunwayStatus.Available
+            "partial" -> HestiaBudgetRunwayStatus.Partial
+            "no_balance" -> HestiaBudgetRunwayStatus.NoBalance
+            "no_history" -> HestiaBudgetRunwayStatus.NoHistory
+            "no_spending" -> HestiaBudgetRunwayStatus.NoSpending
+            // A state from a later hestia. Without a number there is nothing that Vesta could say about it.
+            else -> if (months == null) return null else HestiaBudgetRunwayStatus.Partial
+        },
+        savings = savings,
+        balanceDate = budgetDate("balance_date", LocalDate::parse),
+        monthlySpending = monthlySpending,
+        months = months,
+        from = budgetDate("from", YearMonth::parse),
+        to = budgetDate("to", YearMonth::parse),
+    )
+}
+
+/** Null without a date, or with one that Vesta can't read. */
+private fun <T> JsonObject.budgetDate(field: String, parse: (String) -> T): T? =
+    budgetText(field)?.let { runCatching { parse(it) }.getOrNull() }
 
 /** Null when hestia doesn't know the amount or doesn't send it. A bad one is still an error. */
 private fun JsonObject.nullableBudgetMoney(field: String): BigDecimal? =

@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">An t-iarmhéid measta is ísle agus an t-ioncam a bhfuiltear ag súil leis san áireamh · %1$s</string>
     <string name="hestia_budget_accounts_rent">Clúdaithe ag cíos</string>
     <string name="hestia_budget_accounts_everyday">Caiteachas laethúil laistigh den bhuiséad</string>
+    <string name="hestia_budget_runway_title">Clúdaíonn an coigilteas an líon seo míonna caiteachais</string>
+    <string name="hestia_budget_runway_spending">Meánchaiteachas míosúil (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">Ní áirítear aon ioncam, mar sin níl tuarastal, cíos ná sochar san áireamh. Áirítear tráthchodanna iasachta ina n-iomláine.</string>
+    <string name="hestia_budget_runway_no_history">Róbheagán sonraí: tá trí mhí iomlána ag teastáil.</string>
+    <string name="hestia_budget_runway_no_spending">Níor taifeadadh aon chaiteachas sna míonna seo.</string>
     <string name="hestia_budget_forecast_no_history">Róbheag sonraí le haghaidh réamhaisnéise</string>
 </resources>

@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">Nejnižší odhadovaný zůstatek s očekávanými příjmy · %1$s</string>
     <string name="hestia_budget_accounts_rent">Pokryto nájmem</string>
     <string name="hestia_budget_accounts_everyday">Běžné výdaje v rámci rozpočtu</string>
+    <string name="hestia_budget_runway_title">Úspory pokryjí tolik měsíců výdajů</string>
+    <string name="hestia_budget_runway_spending">Průměrné měsíční výdaje (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">Nepočítají se žádné příjmy, tedy ani mzda, nájemné nebo sociální dávky. Splátky úvěrů se počítají v plné výši.</string>
+    <string name="hestia_budget_runway_no_history">Příliš krátká historie: jsou potřeba tři úplné měsíce.</string>
+    <string name="hestia_budget_runway_no_spending">V těchto měsících nebyly zaznamenány žádné výdaje.</string>
     <string name="hestia_budget_forecast_no_history">Příliš málo dat pro prognózu</string>
 </resources>

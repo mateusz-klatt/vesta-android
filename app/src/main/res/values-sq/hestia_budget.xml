@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">Gjendja më e ulët e parashikuar me të ardhurat e pritshme · %1$s</string>
     <string name="hestia_budget_accounts_rent">Mbuluar nga qiraja</string>
     <string name="hestia_budget_accounts_everyday">Shpenzimet e përditshme brenda buxhetit</string>
+    <string name="hestia_budget_runway_title">Kursimet mbulojnë kaq muaj shpenzimesh</string>
+    <string name="hestia_budget_runway_spending">Shpenzimet mesatare mujore (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">Nuk llogaritet asnjë e ardhur, pra as paga, as qiraja, as ndihmat shtetërore. Këstet e kredive llogariten të plota.</string>
+    <string name="hestia_budget_runway_no_history">Shumë pak të dhëna: nevojiten tre muaj të plotë.</string>
+    <string name="hestia_budget_runway_no_spending">Nuk është regjistruar asnjë shpenzim në këta muaj.</string>
     <string name="hestia_budget_forecast_no_history">Shumë pak të dhëna për parashikim</string>
 </resources>

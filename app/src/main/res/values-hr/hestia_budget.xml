@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">Najniže procijenjeno stanje s očekivanim prihodima · %1$s</string>
     <string name="hestia_budget_accounts_rent">Pokriveno najamninom</string>
     <string name="hestia_budget_accounts_everyday">Svakodnevni troškovi unutar proračuna</string>
+    <string name="hestia_budget_runway_title">Štednja pokriva ovoliko mjeseci troškova</string>
+    <string name="hestia_budget_runway_spending">Prosječni mjesečni troškovi (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">Ne računaju se nikakvi prihodi, dakle ni plaća, ni najamnina, ni socijalne naknade. Rate kredita računaju se u cijelosti.</string>
+    <string name="hestia_budget_runway_no_history">Premalo podataka: potrebna su tri potpuna mjeseca.</string>
+    <string name="hestia_budget_runway_no_spending">U ovim mjesecima nisu zabilježeni troškovi.</string>
     <string name="hestia_budget_forecast_no_history">Premalo podataka za prognozu</string>
 </resources>

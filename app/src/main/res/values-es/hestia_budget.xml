@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">Saldo mínimo previsto con los ingresos esperados · %1$s</string>
     <string name="hestia_budget_accounts_rent">Cubierto por el alquiler</string>
     <string name="hestia_budget_accounts_everyday">Gastos diarios dentro del presupuesto</string>
+    <string name="hestia_budget_runway_title">Los ahorros cubren estos meses de gastos</string>
+    <string name="hestia_budget_runway_spending">Gasto mensual medio (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">No se cuenta ningún ingreso: ni sueldo, ni alquiler, ni ayudas públicas. Las cuotas de préstamos se cuentan íntegras.</string>
+    <string name="hestia_budget_runway_no_history">Faltan datos: se necesitan tres meses completos.</string>
+    <string name="hestia_budget_runway_no_spending">No se registraron gastos en estos meses.</string>
     <string name="hestia_budget_forecast_no_history">Datos insuficientes para una previsión</string>
 </resources>

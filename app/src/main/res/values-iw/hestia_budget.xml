@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">היתרה החזויה הנמוכה ביותר כולל הכנסות צפויות · %1$s</string>
     <string name="hestia_budget_accounts_rent">מכוסה על ידי שכירות</string>
     <string name="hestia_budget_accounts_everyday">הוצאות יומיומיות במסגרת התקציב</string>
+    <string name="hestia_budget_runway_title">החסכונות יכסו מספר כזה של חודשי הוצאות</string>
+    <string name="hestia_budget_runway_spending">הוצאה חודשית ממוצעת (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">לא נספרת שום הכנסה, כלומר בלי משכורת, שכירות או קצבאות. תשלומי ההלוואות נספרים במלואם.</string>
+    <string name="hestia_budget_runway_no_history">אין מספיק נתונים: נדרשים שלושה חודשים מלאים.</string>
+    <string name="hestia_budget_runway_no_spending">לא נרשמו הוצאות בחודשים האלה.</string>
     <string name="hestia_budget_forecast_no_history">אין מספיק נתונים לתחזית</string>
 </resources>

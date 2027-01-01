@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">کمترین موجودی برآوردشده با احتساب درآمد مورد انتظار · %1$s</string>
     <string name="hestia_budget_accounts_rent">پوشش‌یافته با اجاره</string>
     <string name="hestia_budget_accounts_everyday">هزینه‌های روزمره در محدودهٔ بودجه</string>
+    <string name="hestia_budget_runway_title">پس‌انداز هزینه‌های این تعداد ماه را پوشش می‌دهد</string>
+    <string name="hestia_budget_runway_spending">میانگین هزینهٔ ماهانه (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">هیچ درآمدی حساب نشده است، یعنی نه حقوق، نه اجاره و نه کمک‌هزینهٔ دولتی. اقساط وام به‌طور کامل حساب شده‌اند.</string>
+    <string name="hestia_budget_runway_no_history">دادهٔ گذشته کافی نیست: سه ماه کامل لازم است.</string>
+    <string name="hestia_budget_runway_no_spending">در این ماه‌ها هیچ هزینه‌ای ثبت نشده است.</string>
     <string name="hestia_budget_forecast_no_history">داده کافی برای پیش‌بینی نیست</string>
 </resources>

@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">Минимальный прогнозируемый остаток с учётом ожидаемых поступлений · %1$s</string>
     <string name="hestia_budget_accounts_rent">Покрыто арендой</string>
     <string name="hestia_budget_accounts_everyday">Повседневные расходы в пределах бюджета</string>
+    <string name="hestia_budget_runway_title">На столько месяцев расходов хватит сбережений</string>
+    <string name="hestia_budget_runway_spending">Средние расходы в месяц (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">Доходы не учитываются: ни зарплата, ни арендная плата, ни пособия. Платежи по кредитам учитываются полностью.</string>
+    <string name="hestia_budget_runway_no_history">Слишком мало данных: нужны три полных месяца.</string>
+    <string name="hestia_budget_runway_no_spending">За эти месяцы расходов не записано.</string>
     <string name="hestia_budget_forecast_no_history">Недостаточно данных для прогноза</string>
 </resources>

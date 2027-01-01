@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">Saldo minimo stimato con le entrate previste · %1$s</string>
     <string name="hestia_budget_accounts_rent">Coperto dall’affitto</string>
     <string name="hestia_budget_accounts_everyday">Spese quotidiane entro il budget</string>
+    <string name="hestia_budget_runway_title">I risparmi coprono questi mesi di spese</string>
+    <string name="hestia_budget_runway_spending">Spesa mensile media (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">Non si conta nessuna entrata, quindi niente stipendio, affitto o sussidi. Le rate dei prestiti si contano per intero.</string>
+    <string name="hestia_budget_runway_no_history">Dati insufficienti: servono tre mesi completi.</string>
+    <string name="hestia_budget_runway_no_spending">In questi mesi non è stata registrata nessuna spesa.</string>
     <string name="hestia_budget_forecast_no_history">Dati insufficienti per una previsione</string>
 </resources>

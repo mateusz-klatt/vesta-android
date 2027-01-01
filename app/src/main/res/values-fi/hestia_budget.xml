@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">Pienin arvioitu saldo odotetut tulot huomioiden · %1$s</string>
     <string name="hestia_budget_accounts_rent">Vuokralla katettu</string>
     <string name="hestia_budget_accounts_everyday">Arjen menot budjetin rajoissa</string>
+    <string name="hestia_budget_runway_title">Säästöt kattavat näin monen kuukauden menot</string>
+    <string name="hestia_budget_runway_spending">Keskimääräiset kuukausimenot (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">Tuloja ei lasketa mukaan, eli ei palkkaa, vuokraa eikä tukia. Lainojen maksuerät lasketaan täysimääräisinä.</string>
+    <string name="hestia_budget_runway_no_history">Liian vähän tietoja: tarvitaan kolme täyttä kuukautta.</string>
+    <string name="hestia_budget_runway_no_spending">Näiltä kuukausilta ei ole kirjattu menoja.</string>
     <string name="hestia_budget_forecast_no_history">Liian vähän tietoja ennusteeseen</string>
 </resources>

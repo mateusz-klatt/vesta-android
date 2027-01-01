@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">Số dư thấp nhất dự kiến khi tính cả thu nhập dự kiến · %1$s</string>
     <string name="hestia_budget_accounts_rent">Được tiền thuê bù đắp</string>
     <string name="hestia_budget_accounts_everyday">Chi tiêu hằng ngày trong ngân sách</string>
+    <string name="hestia_budget_runway_title">Số tháng chi tiêu mà tiền tiết kiệm đủ trang trải</string>
+    <string name="hestia_budget_runway_spending">Chi tiêu trung bình hằng tháng (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">Không tính bất kỳ thu nhập nào, tức là không có lương, tiền thuê hay trợ cấp. Các khoản trả góp khoản vay được tính đầy đủ.</string>
+    <string name="hestia_budget_runway_no_history">Chưa đủ dữ liệu: cần ba tháng đầy đủ.</string>
+    <string name="hestia_budget_runway_no_spending">Không có chi tiêu nào được ghi nhận trong những tháng này.</string>
     <string name="hestia_budget_forecast_no_history">Quá ít dữ liệu để dự báo</string>
 </resources>

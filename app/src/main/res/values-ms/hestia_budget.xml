@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">Anggaran baki terendah termasuk pendapatan yang dijangka · %1$s</string>
     <string name="hestia_budget_accounts_rent">Ditampung oleh sewa</string>
     <string name="hestia_budget_accounts_everyday">Perbelanjaan harian dalam bajet</string>
+    <string name="hestia_budget_runway_title">Simpanan dapat menampung perbelanjaan selama sekian bulan</string>
+    <string name="hestia_budget_runway_spending">Purata perbelanjaan bulanan (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">Tiada pendapatan dikira, jadi tiada gaji, sewa atau bantuan kerajaan. Ansuran pinjaman dikira sepenuhnya.</string>
+    <string name="hestia_budget_runway_no_history">Data tidak cukup: tiga bulan lengkap diperlukan.</string>
+    <string name="hestia_budget_runway_no_spending">Tiada perbelanjaan direkodkan pada bulan-bulan ini.</string>
     <string name="hestia_budget_forecast_no_history">Data terlalu sedikit untuk unjuran</string>
 </resources>

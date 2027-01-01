@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">Becsült legalacsonyabb egyenleg a várható bevételekkel · %1$s</string>
     <string name="hestia_budget_accounts_rent">Bérleti díjból fedezve</string>
     <string name="hestia_budget_accounts_everyday">Mindennapi kiadások a költségkereten belül</string>
+    <string name="hestia_budget_runway_title">A megtakarítások ennyi havi kiadást fedeznek</string>
+    <string name="hestia_budget_runway_spending">Átlagos havi kiadás (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">Semmilyen bevétel nem számít bele, tehát sem fizetés, sem bérleti díj, sem állami juttatás. A hitelek törlesztőrészletei teljes összegben számítanak.</string>
+    <string name="hestia_budget_runway_no_history">Kevés a korábbi adat: három teljes hónap szükséges.</string>
+    <string name="hestia_budget_runway_no_spending">Ezekben a hónapokban nem volt rögzített kiadás.</string>
     <string name="hestia_budget_forecast_no_history">Túl kevés adat az előrejelzéshez</string>
 </resources>

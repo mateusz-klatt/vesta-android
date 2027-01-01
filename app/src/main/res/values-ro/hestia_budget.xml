@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">Cel mai mic sold estimat cu veniturile așteptate · %1$s</string>
     <string name="hestia_budget_accounts_rent">Acoperit din chirie</string>
     <string name="hestia_budget_accounts_everyday">Cheltuieli zilnice în limita bugetului</string>
+    <string name="hestia_budget_runway_title">Economiile acoperă atâtea luni de cheltuieli</string>
+    <string name="hestia_budget_runway_spending">Cheltuieli lunare medii (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">Nu se ia în calcul niciun venit, deci nici salariu, nici chirie, nici alocații. Ratele la credite se iau în calcul integral.</string>
+    <string name="hestia_budget_runway_no_history">Prea puține date: sunt necesare trei luni complete.</string>
+    <string name="hestia_budget_runway_no_spending">Nu s-au înregistrat cheltuieli în aceste luni.</string>
     <string name="hestia_budget_forecast_no_history">Prea puține date pentru o prognoză</string>
 </resources>

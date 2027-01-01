@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">Mažiausias prognozuojamas likutis su numatomomis pajamomis · %1$s</string>
     <string name="hestia_budget_accounts_rent">Padengta nuomos pajamomis</string>
     <string name="hestia_budget_accounts_everyday">Kasdienės išlaidos neviršijant biudžeto</string>
+    <string name="hestia_budget_runway_title">Santaupos padengs tiek mėnesių išlaidų</string>
+    <string name="hestia_budget_runway_spending">Vidutinės mėnesio išlaidos (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">Neskaičiuojamos jokios pajamos, tad nei atlyginimas, nei nuoma, nei išmokos. Paskolų įmokos skaičiuojamos visos.</string>
+    <string name="hestia_budget_runway_no_history">Per mažai duomenų: reikia trijų pilnų mėnesių.</string>
+    <string name="hestia_budget_runway_no_spending">Šiais mėnesiais išlaidų neužregistruota.</string>
     <string name="hestia_budget_forecast_no_history">Per mažai duomenų prognozei</string>
 </resources>

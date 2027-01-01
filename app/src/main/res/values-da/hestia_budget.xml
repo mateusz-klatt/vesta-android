@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">Laveste anslåede saldo med forventede indtægter · %1$s</string>
     <string name="hestia_budget_accounts_rent">Dækket af husleje</string>
     <string name="hestia_budget_accounts_everyday">Daglige udgifter inden for budgettet</string>
+    <string name="hestia_budget_runway_title">Opsparingen dækker så mange måneders udgifter</string>
+    <string name="hestia_budget_runway_spending">Gennemsnitlige månedlige udgifter (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">Ingen indtægter er regnet med, altså hverken løn, husleje eller offentlig støtte. Ydelser på lån er regnet med fuldt ud.</string>
+    <string name="hestia_budget_runway_no_history">For få data: der skal bruges tre hele måneder.</string>
+    <string name="hestia_budget_runway_no_spending">Der er ikke registreret udgifter i disse måneder.</string>
     <string name="hestia_budget_forecast_no_history">For lidt historik til en prognose</string>
 </resources>

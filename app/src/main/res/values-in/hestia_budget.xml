@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">Perkiraan saldo terendah termasuk pemasukan yang diharapkan · %1$s</string>
     <string name="hestia_budget_accounts_rent">Ditutup oleh sewa</string>
     <string name="hestia_budget_accounts_everyday">Pengeluaran harian sesuai anggaran</string>
+    <string name="hestia_budget_runway_title">Tabungan cukup untuk pengeluaran selama sekian bulan</string>
+    <string name="hestia_budget_runway_spending">Rata-rata pengeluaran bulanan (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">Tidak ada pendapatan yang dihitung, jadi tanpa gaji, sewa, atau tunjangan pemerintah. Angsuran pinjaman dihitung penuh.</string>
+    <string name="hestia_budget_runway_no_history">Data belum cukup: diperlukan tiga bulan lengkap.</string>
+    <string name="hestia_budget_runway_no_spending">Tidak ada pengeluaran yang tercatat pada bulan-bulan ini.</string>
     <string name="hestia_budget_forecast_no_history">Data terlalu sedikit untuk proyeksi</string>
 </resources>
