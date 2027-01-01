@@ -45,6 +45,7 @@
     <string name="hestia_alarm_notifications_settings">Meldingsinstellingen</string>
     <string name="hestia_alarm_notifications_failed">Alarmmeldingen konden niet worden ingeschakeld. Probeer het opnieuw.</string>
     <string name="hestia_alarm_notifications_unavailable">Alarmmeldingen zijn niet beschikbaar op deze server.</string>
+    <string name="hestia_alarm_notifications_not_in_build">Alarmmeldingen zijn niet beschikbaar in deze versie van de app.</string>
     <string name="hestia_alarm_channel_name">Alarm</string>
     <string name="hestia_alarm_notification_text">Alarm: activiteit thuis</string>
     <string name="hestia_alarm_ack_all">Alles bevestigen</string>

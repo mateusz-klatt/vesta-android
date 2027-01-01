@@ -45,6 +45,7 @@
     <string name="hestia_alarm_notifications_settings">Настройки уведомлений</string>
     <string name="hestia_alarm_notifications_failed">Не удалось включить уведомления сигнализации. Попробуйте ещё раз.</string>
     <string name="hestia_alarm_notifications_unavailable">Уведомления сигнализации недоступны на этом сервере.</string>
+    <string name="hestia_alarm_notifications_not_in_build">Уведомления сигнализации недоступны в этой версии приложения.</string>
     <string name="hestia_alarm_channel_name">Сигнализация</string>
     <string name="hestia_alarm_notification_text">Сигнал: активность дома</string>
     <string name="hestia_alarm_ack_all">Подтвердить все</string>

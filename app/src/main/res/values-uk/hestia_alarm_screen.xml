@@ -45,6 +45,7 @@
     <string name="hestia_alarm_notifications_settings">Налаштування сповіщень</string>
     <string name="hestia_alarm_notifications_failed">Не вдалося ввімкнути сповіщення сигналізації. Спробуйте ще раз.</string>
     <string name="hestia_alarm_notifications_unavailable">Сповіщення сигналізації недоступні на цьому сервері.</string>
+    <string name="hestia_alarm_notifications_not_in_build">Сповіщення сигналізації недоступні в цій версії застосунку.</string>
     <string name="hestia_alarm_channel_name">Сигналізація</string>
     <string name="hestia_alarm_notification_text">Сигнал: активність удома</string>
     <string name="hestia_alarm_ack_all">Підтвердити всі</string>

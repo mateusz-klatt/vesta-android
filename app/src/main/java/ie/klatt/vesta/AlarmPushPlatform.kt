@@ -56,6 +56,8 @@ internal fun initializeAlarmFirebase(context: Context, options: AlarmFcmOptions?
 }
 
 internal class FirebaseAlarmPushMessaging(private val context: Context) : AlarmPushMessaging {
+    override val configured: Boolean get() = AlarmFcmOptions.fromBuildConfig() != null
+
     override val available: Boolean get() = FirebaseApp.getApps(context).isNotEmpty()
 
     override suspend fun token(): String? = if (available) FirebaseMessaging.getInstance().token.await() else null

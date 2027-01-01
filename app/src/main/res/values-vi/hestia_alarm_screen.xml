@@ -45,6 +45,7 @@
     <string name="hestia_alarm_notifications_settings">Cài đặt thông báo</string>
     <string name="hestia_alarm_notifications_failed">Không thể bật thông báo báo động. Hãy thử lại.</string>
     <string name="hestia_alarm_notifications_unavailable">Thông báo báo động không khả dụng trên máy chủ này.</string>
+    <string name="hestia_alarm_notifications_not_in_build">Thông báo báo động không khả dụng trong phiên bản ứng dụng này.</string>
     <string name="hestia_alarm_channel_name">Báo động</string>
     <string name="hestia_alarm_notification_text">Báo động: có hoạt động ở nhà</string>
     <string name="hestia_alarm_ack_all">Xác nhận tất cả</string>

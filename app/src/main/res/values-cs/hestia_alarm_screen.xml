@@ -45,6 +45,7 @@
     <string name="hestia_alarm_notifications_settings">Nastavení oznámení</string>
     <string name="hestia_alarm_notifications_failed">Oznámení alarmu se nepodařilo zapnout. Zkuste to znovu.</string>
     <string name="hestia_alarm_notifications_unavailable">Oznámení alarmu nejsou na tomto serveru k dispozici.</string>
+    <string name="hestia_alarm_notifications_not_in_build">Oznámení alarmu nejsou v této verzi aplikace k dispozici.</string>
     <string name="hestia_alarm_channel_name">Alarm</string>
     <string name="hestia_alarm_notification_text">Alarm: aktivita doma</string>
     <string name="hestia_alarm_ack_all">Potvrdit vše</string>

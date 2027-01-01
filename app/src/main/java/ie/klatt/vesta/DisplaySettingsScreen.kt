@@ -137,7 +137,7 @@ internal fun DisplaySettingsScreen(
                 if (presenceOnlyPairing) pairingSection(alarmUi?.visible != true)
                 if (alarmPush != null) {
                     // As iOS: one Away alarm section for presence reporting, alarm notifications, or both.
-                    HestiaAlarmNotificationsRow(alarmPush, showHeading = alarmUi?.visible != true)
+                    HestiaAlarmNotificationsRow(alarmPush, showHeading = alarmUi?.visible != true && !presenceOnlyPairing)
                 }
                 HestiaTextButton(onClick = onSignOut, modifier = Modifier.padding(horizontal = 16.dp)) {
                     Text(

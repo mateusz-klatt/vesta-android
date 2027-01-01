@@ -45,6 +45,7 @@
     <string name="hestia_alarm_notifications_settings">Bildirim ayarları</string>
     <string name="hestia_alarm_notifications_failed">Alarm bildirimleri açılamadı. Tekrar deneyin.</string>
     <string name="hestia_alarm_notifications_unavailable">Alarm bildirimleri bu sunucuda kullanılamıyor.</string>
+    <string name="hestia_alarm_notifications_not_in_build">Alarm bildirimleri uygulamanın bu sürümünde kullanılamıyor.</string>
     <string name="hestia_alarm_channel_name">Alarm</string>
     <string name="hestia_alarm_notification_text">Alarm: evde hareketlilik</string>
     <string name="hestia_alarm_ack_all">Tümünü onayla</string>

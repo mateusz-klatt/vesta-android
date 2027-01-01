@@ -45,6 +45,7 @@
     <string name="hestia_alarm_notifications_settings">Notification settings</string>
     <string name="hestia_alarm_notifications_failed">Couldn’t turn on alarm notifications. Try again.</string>
     <string name="hestia_alarm_notifications_unavailable">Alarm notifications aren’t available on this server.</string>
+    <string name="hestia_alarm_notifications_not_in_build">Alarm notifications aren’t available in this version of the app.</string>
     <string name="hestia_alarm_channel_name">Alarm</string>
     <string name="hestia_alarm_notification_text">Alarm: activity at home</string>
     <string name="hestia_alarm_ack_all">Acknowledge all</string>

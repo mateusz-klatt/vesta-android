@@ -45,6 +45,7 @@
     <string name="hestia_alarm_notifications_settings">تنظیمات اعلان</string>
     <string name="hestia_alarm_notifications_failed">روشن کردن اعلان‌های هشدار ممکن نشد. دوباره امتحان کنید.</string>
     <string name="hestia_alarm_notifications_unavailable">اعلان‌های هشدار در این سرور در دسترس نیستند.</string>
+    <string name="hestia_alarm_notifications_not_in_build">اعلان‌های هشدار در این نسخه از برنامه در دسترس نیستند.</string>
     <string name="hestia_alarm_channel_name">هشدار</string>
     <string name="hestia_alarm_notification_text">هشدار: فعالیت در خانه</string>
     <string name="hestia_alarm_ack_all">تأیید همه</string>

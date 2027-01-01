@@ -2,6 +2,7 @@ package ie.klatt.vesta
 
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -60,6 +61,7 @@ class HestiaAlarmNavigationTest {
     private lateinit var viewModel: HestiaConnectionViewModel
     private lateinit var push: AlarmPushCoordinator
     private val pushStore = MemoryAlarmPushPreferences("0b7c2f7e-1d2a-4b4e-9c55-3a1f0e2d4c6b")
+    private var fcmInBuild = true
     private var fcmDeletes = 0
     private var fcmDeleteFails = false
     private var capabilitiesStatus = 200
@@ -680,6 +682,33 @@ class HestiaAlarmNavigationTest {
         compose.runOnIdle {
             assertEquals(1, requests.count { it.path == "/api/budget/receipts/device-token/revoke" })
         }
+    }
+
+    @Test
+    fun aBuildWithoutFcmSaysThatAlarmNotificationsAreMissing() {
+        fcmInBuild = false
+        showHome()
+        awaitAction("Settings")
+        compose.onNodeWithContentDescription("Settings").performClick()
+        awaitText("Alarm notifications aren’t available in this version of the app.")
+        compose.onNodeWithText("Alarm notifications").assertDoesNotExist()
+    }
+
+    @Test
+    fun aPairingForPresenceAloneAndTheNotificationsHaveOneHeading() {
+        ackAllSupported = true
+        ownBudget = """{"can_view":false,"can_use_receipts":false,"permissions":[]}"""
+        permissions = """["alarm.view"]"""
+        // Only a token with budget.view has the device scope.
+        showHome(
+            BudgetToken.replace("\"scope\":\"device\"", "\"scope\":\"receipts\"")
+                .replace("[\"budget.view\"]", "[\"presence.report\"]"),
+        )
+        awaitAction("Settings")
+        compose.onNodeWithContentDescription("Settings").performClick()
+        awaitText("Alarm notifications")
+        awaitText("Paired")
+        compose.onAllNodesWithText("Away alarm").assertCountEquals(1)
     }
 
     @Test
@@ -1447,7 +1476,8 @@ class HestiaAlarmNavigationTest {
             },
         )
         val messaging = object : AlarmPushMessaging {
-            override val available = true
+            override val configured get() = fcmInBuild
+            override val available get() = fcmInBuild
             override suspend fun token(): String = "fixture-fcm-token"
             override suspend fun deleteToken() {
                 check(!fcmDeleteFails)

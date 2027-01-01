@@ -45,6 +45,7 @@
     <string name="hestia_alarm_notifications_settings">အကြောင်းကြားချက် ဆက်တင်များ</string>
     <string name="hestia_alarm_notifications_failed">အချက်ပေးသံ အသိပေးချက်များကို ဖွင့်၍ မရပါ။ ထပ်စမ်းကြည့်ပါ။</string>
     <string name="hestia_alarm_notifications_unavailable">ဤဆာဗာတွင် အချက်ပေးသံ အသိပေးချက်များ မရနိုင်ပါ။</string>
+    <string name="hestia_alarm_notifications_not_in_build">ဤအက်ပ်ဗားရှင်းတွင် အချက်ပေးသံ အသိပေးချက်များ မရနိုင်ပါ။</string>
     <string name="hestia_alarm_channel_name">အချက်ပေးစနစ်</string>
     <string name="hestia_alarm_notification_text">သတိပေးချက်- အိမ်တွင် လှုပ်ရှားမှု</string>
     <string name="hestia_alarm_ack_all">အားလုံးကို အသိအမှတ်ပြုရန်</string>

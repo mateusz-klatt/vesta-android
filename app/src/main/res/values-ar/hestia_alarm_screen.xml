@@ -45,6 +45,7 @@
     <string name="hestia_alarm_notifications_settings">إعدادات الإشعارات</string>
     <string name="hestia_alarm_notifications_failed">تعذّر تشغيل إشعارات الإنذار. حاول مرة أخرى.</string>
     <string name="hestia_alarm_notifications_unavailable">إشعارات الإنذار غير متاحة على هذا الخادم.</string>
+    <string name="hestia_alarm_notifications_not_in_build">إشعارات الإنذار غير متاحة في هذا الإصدار من التطبيق.</string>
     <string name="hestia_alarm_channel_name">الإنذار</string>
     <string name="hestia_alarm_notification_text">تنبيه: نشاط في المنزل</string>
     <string name="hestia_alarm_ack_all">تأكيد الكل</string>

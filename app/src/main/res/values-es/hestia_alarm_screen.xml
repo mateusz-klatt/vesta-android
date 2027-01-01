@@ -45,6 +45,7 @@
     <string name="hestia_alarm_notifications_settings">Ajustes de notificaciones</string>
     <string name="hestia_alarm_notifications_failed">No se pudieron activar las notificaciones de la alarma. Inténtalo de nuevo.</string>
     <string name="hestia_alarm_notifications_unavailable">Las notificaciones de la alarma no están disponibles en este servidor.</string>
+    <string name="hestia_alarm_notifications_not_in_build">Las notificaciones de la alarma no están disponibles en esta versión de la app.</string>
     <string name="hestia_alarm_channel_name">Alarma</string>
     <string name="hestia_alarm_notification_text">Alarma: actividad en casa</string>
     <string name="hestia_alarm_ack_all">Confirmar todo</string>

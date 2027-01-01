@@ -45,6 +45,7 @@
     <string name="hestia_alarm_notifications_settings">通知設定</string>
     <string name="hestia_alarm_notifications_failed">アラーム通知をオンにできませんでした。もう一度お試しください。</string>
     <string name="hestia_alarm_notifications_unavailable">このサーバではアラーム通知を利用できません。</string>
+    <string name="hestia_alarm_notifications_not_in_build">このバージョンのアプリではアラーム通知を利用できません。</string>
     <string name="hestia_alarm_channel_name">アラーム</string>
     <string name="hestia_alarm_notification_text">アラーム：自宅で動きがありました</string>
     <string name="hestia_alarm_ack_all">すべて確認済みにする</string>

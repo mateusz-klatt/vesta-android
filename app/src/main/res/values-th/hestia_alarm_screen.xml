@@ -45,6 +45,7 @@
     <string name="hestia_alarm_notifications_settings">การตั้งค่าการแจ้งเตือน</string>
     <string name="hestia_alarm_notifications_failed">ไม่สามารถเปิดการแจ้งเตือนสัญญาณกันขโมยได้ โปรดลองอีกครั้ง</string>
     <string name="hestia_alarm_notifications_unavailable">การแจ้งเตือนสัญญาณกันขโมยไม่พร้อมใช้งานบนเซิร์ฟเวอร์นี้</string>
+    <string name="hestia_alarm_notifications_not_in_build">การแจ้งเตือนสัญญาณกันขโมยไม่พร้อมใช้งานในแอปเวอร์ชันนี้</string>
     <string name="hestia_alarm_channel_name">สัญญาณกันขโมย</string>
     <string name="hestia_alarm_notification_text">สัญญาณเตือน: มีความเคลื่อนไหวในบ้าน</string>
     <string name="hestia_alarm_ack_all">รับทราบทั้งหมด</string>
