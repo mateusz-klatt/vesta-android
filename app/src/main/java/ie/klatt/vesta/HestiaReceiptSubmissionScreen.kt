@@ -361,16 +361,18 @@ internal fun describeCandidate(candidate: HestiaReceiptCandidate, day: LocalDate
 @Composable
 internal fun ReceiptIssue(@StringRes issue: Int) {
     val title = receiptIssueTitle(issue)
+    // Whoever changed the draft may have confirmed it, and a second reading would double the receipt.
+    val message = if (issue == R.string.hestia_submission_changed) R.string.hestia_submission_uncertain else issue
     Column(
         Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (title == null) {
-            Text(stringResource(issue), color = MaterialTheme.colorScheme.error)
+            Text(stringResource(message), color = MaterialTheme.colorScheme.error)
         } else {
             Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
             Text(
-                stringResource(issue),
+                stringResource(message),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -385,6 +387,7 @@ private fun receiptIssueTitle(@StringRes issue: Int): Int? = when (issue) {
     R.string.hestia_submission_draft_expired -> R.string.hestia_submission_draft_expired_title
     R.string.hestia_submission_too_large, R.string.receipt_text_too_long -> R.string.hestia_submission_too_large_title
     R.string.hestia_receipt_group_disabled -> R.string.hestia_submission_disabled_title
+    R.string.hestia_submission_changed -> R.string.hestia_submission_changed
     else -> null
 }
 

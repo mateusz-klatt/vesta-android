@@ -282,10 +282,10 @@ private fun ReceiptSteps(
 
     val sentText = answer?.page as? HestiaReceiptSubmissionPage.Text
     // Hestia did not read the text, or the person came back from the check: the scan kept the text and goes on with it.
-    val returnsText = sentText != null && answer?.busy == false
+    val returnsText = sentText != null && !answer.busy
     LaunchedEffect(submission, returnsText) {
         if (returnsText) {
-            scan.resumeText(answer?.issue, sentText?.corrections)
+            scan.resumeText(answer.issue, sentText.corrections)
             hestia.closeReceiptSubmission()
         }
     }
@@ -318,8 +318,8 @@ private fun ReceiptSteps(
                         hestia.readReceiptText(login, it, scan.textSource, scan.textCorrections)
                     }
                 },
-                onStartOver = scan::startOver,
-                onBack = { if (checking) hestia.stopReceiptCheck() else scan.back() },
+                onStartOver = { if (!hestia.stopReceiptCheck()) scan.startOver() },
+                onBack = { if (!hestia.stopReceiptCheck()) scan.back() },
                 onCancel = onLeave,
             ),
         )

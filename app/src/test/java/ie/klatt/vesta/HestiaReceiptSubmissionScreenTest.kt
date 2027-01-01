@@ -27,6 +27,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -839,6 +840,7 @@ class HestiaReceiptSubmissionStoreTest {
             DeleteOutcome(404, "Not found", R.string.hestia_submission_draft_uncertain),
             DeleteOutcome(404, """{"ok":true,"error":"budget_receipt_not_found"}""", R.string.hestia_submission_draft_uncertain),
             DeleteOutcome(409, "", R.string.hestia_submission_changed),
+            DeleteOutcome(429, "", R.string.hestia_submission_draft_uncertain),
             DeleteOutcome(503, "", R.string.hestia_submission_draft_uncertain),
         )
         for ((status, body, issue) in outcomes) {
@@ -856,6 +858,190 @@ class HestiaReceiptSubmissionStoreTest {
             assertEquals(issue, store.ui.value.issue)
             assertEquals(listOf("parse-text", "delete"), fixture.actions)
         }
+    }
+
+    @Test
+    fun aDraftThatIsStillAtHestiaGoesBeforeTheTextIsReadAgain() = runTest {
+        val lost = { throw HestiaFailure(HestiaFailureKind.Network) }
+        val off = HestiaResponse(404, """{"ok":false,"error":"budget_receipts_disabled"}""")
+        val outcomes = listOf<Pair<() -> HestiaResponse, Int>>(
+            lost to R.string.hestia_submission_draft_uncertain,
+            { HestiaResponse(503) } to R.string.hestia_submission_draft_uncertain,
+            { HestiaResponse(200, "{}") } to R.string.hestia_submission_draft_uncertain,
+            { off } to R.string.hestia_receipt_group_disabled,
+            { HestiaResponse(429) } to R.string.hestia_submission_rate_limited,
+        )
+        for ((answer, issue) in outcomes) {
+            var delete: () -> HestiaResponse? = lost
+            val fixture = ReceiptSubmissionFixture(this) { action -> if (action == "delete") delete() else null }
+            val store = fixture.store
+            store.readText().join()
+            store.editFields { copy(shop = "Corrected shop") }
+            store.backToText().join()
+            val text = store.ui.value.page as HestiaReceiptSubmissionPage.Text
+
+            delete = answer
+            store.readText().join()
+            assertEquals(HestiaReceiptSubmissionUi(text, issue = issue), store.ui.value)
+            assertEquals(listOf("parse-text", "delete", "delete"), fixture.actions)
+
+            // Deleted now, or by somebody else meanwhile.
+            val gone = HestiaResponse(404, """{"ok":false,"error":"budget_receipt_not_found"}""")
+            delete = { gone.takeIf { answer === lost } }
+            store.readText().join()
+            assertEquals("Corrected shop", (store.ui.value.page as HestiaReceiptSubmissionPage.Review).fields.shop)
+            assertEquals(listOf("parse-text", "delete", "delete", "delete", "parse-text"), fixture.actions)
+            assertEquals(1, fixture.requests.filter { it.path.endsWith("/delete") }.map { it.body }.distinct().size)
+        }
+    }
+
+    @Test
+    fun aDraftThatCanNeverBeDeletedIsReportedBeforeTheTextIsReadAgain() = runTest {
+        // Hestia answers at once, or when the lost delete is repeated.
+        val answers = listOf(
+            409 to R.string.hestia_submission_changed,
+            404 to R.string.hestia_submission_draft_uncertain,
+            400 to R.string.hestia_submission_draft_uncertain,
+        ).flatMap { (status, issue) -> (1..2).map { Triple(status, issue, it) } }
+        for ((status, issue, answeredDelete) in answers) {
+            var deletes = 0
+            val fixture = ReceiptSubmissionFixture(this) { action ->
+                if (action != "delete") null
+                else if (++deletes < answeredDelete) throw HestiaFailure(HestiaFailureKind.Network)
+                else HestiaResponse(status)
+            }
+            val store = fixture.store
+            store.readText().join()
+            store.editFields { copy(shop = "Corrected shop") }
+            store.backToText().join()
+            if (answeredDelete == 2) store.readText().join()
+            val sent = listOf("parse-text") + List(answeredDelete) { "delete" }
+            assertEquals("Initial fixture text", (store.ui.value.page as HestiaReceiptSubmissionPage.Text).text)
+            assertEquals(issue, store.ui.value.issue)
+            assertEquals(sent, fixture.actions)
+
+            // The person knows now and taps again. Another try could not delete that draft either.
+            store.readText().join()
+            assertEquals("Corrected shop", (store.ui.value.page as HestiaReceiptSubmissionPage.Review).fields.shop)
+            assertEquals(sent + "parse-text", fixture.actions)
+        }
+    }
+
+    @Test
+    fun aDoubleTapDeletesTheOldDraftAndReadsTheTextOnce() = runTest {
+        val resume = CompletableDeferred<Unit>()
+        var deletes = 0
+        val fixture = ReceiptSubmissionFixture(this) { action ->
+            if (action == "delete") {
+                if (deletes++ == 0) throw HestiaFailure(HestiaFailureKind.Network)
+                resume.await()
+            }
+            null
+        }
+        val store = fixture.store
+        store.readText().join()
+        store.backToText().join()
+
+        val taps = listOf(store.readText(), store.readText(), store.close())
+        assertTrue(store.ui.value.busy)
+        assertTrue(store.ui.value.page is HestiaReceiptSubmissionPage.Text)
+        assertEquals(listOf("parse-text", "delete", "delete"), fixture.actions)
+        resume.complete(Unit)
+        taps.forEach { it.join() }
+        assertTrue(store.ui.value.page is HestiaReceiptSubmissionPage.Review)
+        assertEquals(listOf("parse-text", "delete", "delete", "parse-text"), fixture.actions)
+    }
+
+    @Test
+    fun aDraftThatWasLeftBehindGoesBeforeTheNextReceiptOfTheSameAccount() = runTest {
+        // The delete was lost, or Hestia did it although the access had changed when it answered.
+        for (deleted in listOf(false, true)) {
+            val cleanup = HestiaReceiptDraftCleanup()
+            lateinit var left: ReceiptSubmissionFixture
+            left = ReceiptSubmissionFixture(this, cleanup = cleanup) { action ->
+                if (action == "delete") {
+                    if (!deleted) throw HestiaFailure(HestiaFailureKind.Network)
+                    left.current = false
+                }
+                null
+            }
+            left.store.readText().join()
+            left.store.close().join()
+            assertEquals(HestiaReceiptSubmissionPage.Stopped, left.store.ui.value.page)
+
+            val other = ReceiptSubmissionFixture(this, cleanup = cleanup, actor = "other-actor")
+            other.store.readText().join()
+            assertEquals(listOf("parse-text"), other.actions)
+
+            val next = ReceiptSubmissionFixture(this, cleanup = cleanup, text = "Another fixture text")
+            next.store.readText().join()
+            assertEquals(if (deleted) listOf("parse-text") else listOf("delete", "parse-text"), next.actions)
+            if (!deleted) assertEquals(left.requests.last().body, next.requests.first().body)
+
+            val last = ReceiptSubmissionFixture(this, cleanup = cleanup)
+            last.store.readText().join()
+            assertEquals(listOf("parse-text"), last.actions)
+        }
+    }
+
+    @Test
+    fun aDraftThatNobodySawGoesBeforeTheNextReceipt() = runTest {
+        // The person left before Hestia answered, or Hestia answered with lines that this app can't show.
+        for (left in listOf(true, false)) {
+            val cleanup = HestiaReceiptDraftCleanup()
+            lateinit var fixture: ReceiptSubmissionFixture
+            fixture = ReceiptSubmissionFixture(this, cleanup = cleanup, lines = if (left) ReadableLines else "null") {
+                if (left) fixture.current = false
+                null
+            }
+            fixture.store.readText().join()
+            assertEquals(!left, fixture.store.ui.value.page is HestiaReceiptSubmissionPage.Text)
+            assertEquals(listOf("parse-text"), fixture.actions)
+
+            var answer: HestiaResponse? = HestiaResponse(503)
+            val next = ReceiptSubmissionFixture(this, cleanup = cleanup) { action -> answer.takeIf { action == "delete" } }
+            next.store.readText().join()
+            assertEquals(R.string.hestia_submission_draft_uncertain, next.store.ui.value.issue)
+            answer = null
+            next.store.readText().join()
+            assertTrue(next.store.ui.value.page is HestiaReceiptSubmissionPage.Review)
+            assertEquals(listOf("delete", "delete", "parse-text"), next.actions)
+        }
+    }
+
+    @Test
+    fun aDraftIsDeletedOnceAndOnlyAReadingEndsWithAConflict() = runTest {
+        val cleanup = HestiaReceiptDraftCleanup()
+        val started = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
+        var answer: HestiaResponse? = HestiaResponse(409)
+        val fixture = ReceiptSubmissionFixture(this, cleanup = cleanup) { action ->
+            if (action != "delete") null else {
+                started.complete(Unit)
+                resume.await()
+                answer
+            }
+        }
+        cleanup.add(fixture.draft)
+        // Nobody sees this try, so the conflict waits for the next reading, which is told.
+        val unseen = launch { cleanup.settleUnseen(fixture.api) }
+        started.await()
+        val reading = fixture.store.readText()
+        assertEquals(listOf("delete"), fixture.actions)
+        resume.complete(Unit)
+        unseen.join()
+        reading.join()
+        assertEquals(R.string.hestia_submission_changed, fixture.store.ui.value.issue)
+        assertEquals(listOf("delete", "delete"), fixture.actions)
+
+        answer = null
+        cleanup.add(fixture.draft)
+        cleanup.add(fixture.draft)
+        val again = launch { cleanup.settleUnseen(fixture.api) }
+        fixture.store.readText().join()
+        again.join()
+        assertTrue(fixture.store.ui.value.page is HestiaReceiptSubmissionPage.Review)
+        assertEquals(listOf("delete", "delete", "delete", "parse-text"), fixture.actions)
     }
 
     @Test
@@ -1166,6 +1352,9 @@ private class ReceiptSubmissionFixture(
     confirmExtras: String = "\"linked\":false,",
     date: String = "2026-12-03",
     text: String = "Initial fixture text",
+    cleanup: HestiaReceiptDraftCleanup = HestiaReceiptDraftCleanup(),
+    actor: String = "fixture-actor",
+    lines: String = ReadableLines,
     override: suspend (String) -> HestiaResponse? = { null },
 ) {
     private val receiptId = "11111111-2222-4333-8444-555555555555"
@@ -1174,18 +1363,18 @@ private class ReceiptSubmissionFixture(
     var current = true
 
     private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example"))
-    private val session = HestiaSession(origin, "fixture-actor", "fixture-installation-token")
+    private val session = HestiaSession(origin, actor, "fixture-installation-token")
     private val grantList = grants.joinToString(",", "[", "]") { "\"$it\"" }
     private val authorization = HestiaDeviceAuthorization.decode(session, Json.parseToJsonElement("""
-        {"user":"fixture-actor","own_budget":null,"delegated_receipts":{"can_use":true,
+        {"user":"$actor","own_budget":null,"delegated_receipts":{"can_use":true,
          "permissions":$grantList}}
     """).jsonObject, false)
     private val credential = checkNotNull(HestiaDeviceCredential.fromExchange(session, Json.parseToJsonElement("""
-        {"actor":"fixture-actor","owner":"fixture-owner","owner_key":"${"x".repeat(43)}","scope":"receipts",
+        {"actor":"$actor","owner":"fixture-owner","owner_key":"${"x".repeat(43)}","scope":"receipts",
          "token_id":"fixture-slot","expires_at":"2031-01-02T03:04:05Z","token":"fixture-receipt-token",
          "issued_permissions":$grantList}
     """).jsonObject))
-    private val api = HestiaReceiptSubmissionApi(authorization, credential, { current }) { request ->
+    val api = HestiaReceiptSubmissionApi(authorization, credential, { current }) { request ->
         requests += request
         val action = request.path.substringAfterLast('/')
         override(action) ?: when (action) {
@@ -1193,9 +1382,7 @@ private class ReceiptSubmissionFixture(
                 {"receipt_id":"$receiptId","version":7,"draft":{"receipt_id":"$receiptId","version":7,
                  "status":"draft","raw_shop_name":"Fixture shop","receipt_date":"$date","receipt_time":"12:34",
                  "receipt_kind":"purchase","payment_method":"$payment","total_amount":"4.50","currency":"PLN",$draftExtras
-                 "lines":[{"line_no":1,"line_kind":"item","raw_name":"Fixture item","quantity":"1","raw_unit":null,
-                  "unit_price_raw":null,"gross_line_total":"4.50","discount_amount":"0","net_line_total":"4.50",
-                  "ptu_code":null}]},"candidates":$candidates}
+                 "lines":$lines},"candidates":$candidates}
             """)
             "confirm" -> HestiaResponse(
                 200, """{"ok":true,"receipt":{"receipt_id":"$receiptId","version":8,$confirmExtras"status":"confirmed"}}""",
@@ -1204,8 +1391,14 @@ private class ReceiptSubmissionFixture(
             else -> error("Unexpected route")
         }
     }
-    val store = HestiaReceiptSubmissionStore(api, requestsScope, text, HestiaReceiptTextSource.LocalOcr)
+    val store = HestiaReceiptSubmissionStore(api, requestsScope, text, HestiaReceiptTextSource.LocalOcr, cleanup = cleanup)
+
+    /** What a discarded draft of this account leaves behind. */
+    val draft = HestiaDiscardedReceiptDraft(receiptId, 7, origin, actor, credential.ownerKey)
 }
+
+private const val ReadableLines = """[{"line_no":1,"line_kind":"item","raw_name":"Fixture item","quantity":"1","raw_unit":null,
+    "unit_price_raw":null,"gross_line_total":"4.50","discount_amount":"0","net_line_total":"4.50","ptu_code":null}]"""
 
 private const val ReceiptAddGrant = "budget.receipts.add"
 private const val RevokedDevice = """{"ok":false,"error":"device_token_revoked"}"""

@@ -18,6 +18,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -158,6 +159,9 @@ internal class HestiaConnectionViewModel(
     private val installationChanges = Mutex()
     private var receiptSubmissionRequest = 0L
     private val submission = MutableStateFlow<HestiaReceiptSubmissionSession?>(null)
+
+    /** Kept here, because a draft that nobody wants any more has to go before the next text is read. */
+    private val draftCleanup = HestiaReceiptDraftCleanup()
     val receiptSubmission = submission.asStateFlow()
     private val submissionOpening = MutableStateFlow(HestiaReceiptSubmissionOpening.Idle)
     val receiptSubmissionOpening = submissionOpening.asStateFlow()
@@ -467,6 +471,8 @@ internal class HestiaConnectionViewModel(
                     pairing.confirmTokenAccepted(access.credential.origin, access.credential.token)
                 },
                 corrections,
+                draftCleanup,
+                onUnclaimed = ::deleteUnclaimedDraft,
             )
             store.readText()
             submission.value = HestiaReceiptSubmissionSession(access, store)
@@ -474,9 +480,32 @@ internal class HestiaConnectionViewModel(
         }
     }
 
-    /** Stops waiting for the check of [readReceiptText]. Nothing was sent, so the text can be edited again. */
-    fun stopReceiptCheck() {
-        if (submissionOpening.value == HestiaReceiptSubmissionOpening.Checking) closeReceiptSubmission()
+    /**
+     * Hestia made [draft] after the person had left its receipt. As on iOS it is deleted right away, and if that fails,
+     * before the next text is read.
+     */
+    private fun deleteUnclaimedDraft(draft: HestiaDiscardedReceiptDraft) {
+        draftCleanup.add(draft)
+        val pairing = devicePairing ?: return
+        requests.launch {
+            // Home asks Hestia about this phone as soon as it opens, and there is no access before the answer.
+            pairing.state.first { !it.isChecking }
+            val access = pairing.receiptSubmissionAccess() ?: return@launch
+            draftCleanup.settleUnseen(api.receiptSubmission(access) { isCurrentReceiptAccess(access) })
+        }
+    }
+
+    /**
+     * Stops the check of [readReceiptText] as long as nothing was sent, so that the text can be edited again.
+     *
+     * The screen may still show an earlier state, so only the answer counts here.
+     *
+     * @return whether the receipt stays at its text, because the check was stopped or because Hestia has the text by now.
+     */
+    fun stopReceiptCheck(): Boolean {
+        if (submissionOpening.value != HestiaReceiptSubmissionOpening.Checking) return submission.value != null
+        closeReceiptSubmission()
+        return true
     }
 
     private fun isCurrentReceiptSubmission(candidate: HestiaReceiptSubmissionSession): Boolean =

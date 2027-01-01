@@ -2,6 +2,7 @@ package ie.klatt.vesta
 
 import android.app.Application
 import android.net.Uri
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.semantics.SemanticsActions
@@ -45,6 +46,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -69,6 +71,9 @@ class ReceiptStepsTest {
     private var discard: suspend () -> HestiaResponse? = { null }
     private var recognize: suspend (List<Uri>) -> ReceiptPagesText = { ReceiptPagesText(Recognised, null) }
     private var clipboard = Pasted
+
+    /** Holds the check that home starts when it opens after [sendTextBehindTheScreen]. */
+    private var homeCheck: CompletableDeferred<Unit>? = null
 
     private val scan by lazy {
         ReceiptScanViewModel(application, SavedStateHandle(), { recognize(it) }) { recognize(listOf(it)) }
@@ -272,15 +277,14 @@ class ReceiptStepsTest {
         compose.onNodeWithText("Paste text").performClick()
         editor().performTextReplacement("Typed text")
         fun refused(status: Int, code: String) = HestiaResponse(status, """{"ok":false,"error":"$code"}""")
-        val unclear = "A draft may already exist. Check your drafts in Hestia before reading again."
         val answers = listOf<Pair<() -> HestiaResponse, String>>(
             { refused(413, "budget_receipt_quota_exceeded") } to "Too many open drafts",
             { HestiaResponse(413) } to "Receipt text is too long",
             { refused(404, "budget_receipts_disabled") } to "Receipts are turned off",
             { HestiaResponse(429) } to "Too many receipts, try again in a minute",
-            { HestiaResponse(503) } to unclear,
-            { throw HestiaFailure(HestiaFailureKind.Network) } to unclear,
-            { HestiaResponse(200, """{"draft":{}}""") } to unclear,
+            { HestiaResponse(503) } to DraftLeft,
+            { throw HestiaFailure(HestiaFailureKind.Network) } to DraftLeft,
+            { HestiaResponse(200, """{"draft":{}}""") } to DraftLeft,
         )
         answers.forEachIndexed { index, (answer, shown) ->
             read = { answer() }
@@ -376,22 +380,173 @@ class ReceiptStepsTest {
     }
 
     @Test
-    fun aDraftThatCannotBeDeletedDoesNotCostTheText() {
+    fun aDraftThatCannotBeDeletedCostsNoTextAndGoesBeforeTheNextReading() {
         addReceipt()
         compose.onNodeWithText("Paste text").performClick()
-        val answers = listOf(
-            409 to "Receipt changed elsewhere",
-            503 to "A draft may already exist. Check your drafts in Hestia before reading again.",
-        )
-        for ((status, shown) in answers) {
-            discard = { HestiaResponse(status) }
-            compose.onNodeWithText("Read receipt").performClick()
-            awaitText(Shop)
-            compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Back to text"))
-            compose.onNodeWithText("Back to text").performClick()
-            awaitText(shown)
-            editor().assertIsEnabled().assertTextContains(Pasted)
-        }
+        compose.onNodeWithText("Read receipt").performClick()
+        awaitText(Shop)
+        compose.onNode(hasSetTextAction() and hasText(Shop)).performTextReplacement("Corrected shop")
+        discard = { throw HestiaFailure(HestiaFailureKind.Network) }
+        backToText()
+        awaitText(DraftLeft)
+        editor().assertIsEnabled().assertTextContains(Pasted)
+
+        // The draft is still there, so the text is not read a second time.
+        compose.onNodeWithText("Read receipt").performClick()
+        awaitState { receiptActions().size == 3 && hestia.receiptSubmission.value == null }
+        compose.onNodeWithText(DraftLeft).assertIsDisplayed()
+        editor().assertIsEnabled().assertTextContains(Pasted)
+        assertEquals(listOf("parse-text", "delete", "delete"), receiptActions())
+
+        rotate()
+        discard = { null }
+        doubleTap("Read receipt")
+        awaitText("Corrected shop")
+        assertEquals(listOf("parse-text", "delete", "delete", "delete", "parse-text"), receiptActions())
+        assertEquals(1, requests.filter { it.path == Delete }.map { it.body }.distinct().size)
+    }
+
+    @Test
+    fun aDraftThatWasChangedElsewhereIsReportedBeforeTheTextIsReadAgain() {
+        addReceipt()
+        compose.onNodeWithText("Paste text").performClick()
+        compose.onNodeWithText("Read receipt").performClick()
+        awaitText(Shop)
+        discard = { HestiaResponse(409) }
+        backToText()
+        awaitText("Receipt changed elsewhere")
+        compose.onNodeWithText("The receipt may already be saved. Check Hestia before trying again.").assertIsDisplayed()
+        editor().assertIsEnabled().assertTextContains(Pasted)
+        assertEquals(listOf("parse-text", "delete"), receiptActions())
+
+        // The person knows now, and only the next tap reads the text again.
+        compose.onNodeWithText("Read receipt").performClick()
+        awaitText(Shop)
+        assertEquals(listOf("parse-text", "delete", "parse-text"), receiptActions())
+
+        // Cancel says it as well before the receipt closes.
+        compose.onNodeWithText("Cancel").performClick()
+        awaitText("Receipt changed elsewhere")
+        compose.onNodeWithText("Done").performClick()
+        assertHome()
+    }
+
+    @Test
+    fun aDraftThatWasLeftBehindGoesBeforeTheNextReceipt() {
+        addReceipt()
+        compose.onNodeWithText("Paste text").performClick()
+        compose.onNodeWithText("Read receipt").performClick()
+        awaitText(Shop)
+        discard = { HestiaResponse(503) }
+        backToText()
+        awaitText(DraftLeft)
+        compose.onNodeWithText("Cancel").performClick()
+        assertHome()
+
+        openPhotoStep()
+        clipboard = "Another fixture 7.00"
+        compose.onNodeWithText("Paste text").performClick()
+        // Another device confirmed the draft meanwhile.
+        discard = { HestiaResponse(409) }
+        compose.onNodeWithText("Read receipt").performClick()
+        awaitText("Receipt changed elsewhere")
+        editor().assertIsEnabled().assertTextContains("Another fixture 7.00")
+        assertEquals(listOf("parse-text", "delete", "delete"), receiptActions())
+        compose.onNodeWithText("Read receipt").performClick()
+        awaitText(Shop)
+        assertEquals(listOf("parse-text", "delete", "delete", "parse-text"), receiptActions())
+    }
+
+    @Test
+    fun cancelDuringTheCheckSendsNothing() {
+        addReceipt()
+        compose.onNodeWithText("Paste text").performClick()
+        val checked = CompletableDeferred<Unit>()
+        check = { checked.await().let { null } }
+        compose.onNodeWithText("Read receipt").performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        assertHome()
+        checked.complete(Unit)
+        awaitState { hestia.devicePairing?.receiptSubmissionAccess() != null }
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), receiptActions())
+    }
+
+    @Test
+    fun cancelThatComesBeforeTheScreenShowsTheReadingLeavesNoDraft() {
+        addReceipt()
+        compose.onNodeWithText("Paste text").performClick()
+        val readNow = CompletableDeferred<Unit>()
+        val cancel = sendTextBehindTheScreen("Cancel") { readNow.await().let { null } }
+        cancel()
+        compose.mainClock.autoAdvance = true
+        assertHome()
+        compose.runOnIdle { assertNull(scan.submissionLogin) }
+        assertEquals(listOf("parse-text"), receiptActions())
+
+        // Home asks Hestia about this phone at the same time, and the draft goes once that is answered.
+        awaitState { hestia.devicePairing?.state?.value?.isChecking == true }
+        readNow.complete(Unit)
+        compose.waitForIdle()
+        assertEquals(listOf("parse-text"), receiptActions())
+        checkNotNull(homeCheck).complete(Unit)
+        awaitState { receiptActions().size == 2 }
+        val deleted = Json.parseToJsonElement(checkNotNull(requests.last { it.path == Delete }.body)).jsonObject
+        assertEquals(JsonPrimitive(ReceiptId), deleted["receipt_id"])
+        assertEquals(JsonPrimitive(1), deleted["expected_version"])
+
+        // It is gone, so the next receipt has nothing to delete.
+        check = { null }
+        read = { null }
+        openPhotoStep()
+        compose.onNodeWithText("Paste text").performClick()
+        compose.onNodeWithText("Read receipt").performClick()
+        awaitText(Shop)
+        assertEquals(listOf("parse-text", "delete", "parse-text"), receiptActions())
+    }
+
+    @Test
+    fun aDraftOfAReceiptThatWasLeftGoesBeforeTheNextReadingIfItCannotGoAtOnce() {
+        addReceipt()
+        compose.onNodeWithText("Paste text").performClick()
+        val readNow = CompletableDeferred<Unit>()
+        val cancel = sendTextBehindTheScreen("Cancel") { readNow.await().let { null } }
+        cancel()
+        compose.mainClock.autoAdvance = true
+        assertHome()
+        check = { null }
+        checkNotNull(homeCheck).complete(Unit)
+        awaitState { hestia.devicePairing?.receiptSubmissionAccess() != null }
+        discard = { HestiaResponse(503) }
+        readNow.complete(Unit)
+        awaitState { receiptActions() == listOf("parse-text", "delete") }
+
+        read = { null }
+        openPhotoStep()
+        compose.onNodeWithText("Paste text").performClick()
+        compose.onNodeWithText("Read receipt").performClick()
+        awaitText(DraftLeft)
+        assertEquals(listOf("parse-text", "delete", "delete"), receiptActions())
+        discard = { null }
+        compose.onNodeWithText("Read receipt").performClick()
+        awaitText(Shop)
+        assertEquals(listOf("parse-text", "delete", "delete", "delete", "parse-text"), receiptActions())
+    }
+
+    @Test
+    fun backAndStartOverCannotTakeTheTextAwayOnceHestiaHasIt() {
+        addReceipt()
+        compose.onNodeWithText("Paste text").performClick()
+        val readNow = CompletableDeferred<Unit>()
+        val startOver = tap("Start over")
+        sendTextBehindTheScreen("Cancel") { readNow.await().let { null } }
+        compose.activity.onBackPressedDispatcher.onBackPressed()
+        startOver()
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithText(Pasted).assertIsNotEnabled()
+        readNow.complete(Unit)
+        awaitText(Shop)
+        assertEquals(listOf("parse-text"), receiptActions())
     }
 
     @Test
@@ -411,15 +566,15 @@ class ReceiptStepsTest {
             read = { off }
             saveReceipt()
             awaitText("Receipts are turned off")
-            compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Back to text"))
-            compose.onNodeWithText("Back to text").performClick()
-            awaitText("A draft may already exist. Check your drafts in Hestia before reading again.")
+            backToText()
+            awaitText(DraftLeft)
             editor().assertIsEnabled().assertTextContains("Typed text")
             compose.onNodeWithText("Read receipt").performClick()
             awaitText("Receipts are turned off")
             editor().assertIsEnabled().assertTextContains("Typed text")
 
-            // Once receipts are on again, the same text brings the corrected fields back.
+            // Once receipts are on again, the old draft goes and the same text brings the corrected fields back.
+            discard = { null }
             read = { null }
             compose.onNodeWithText("Read receipt").performClick()
             awaitText("Corrected shop")
@@ -428,8 +583,9 @@ class ReceiptStepsTest {
         }
 
         // Closing works too. The draft could not be deleted, so the person is told before it closes.
+        discard = { HestiaResponse(404, """{"ok":false,"error":"budget_disabled"}""") }
         compose.onNodeWithText("Cancel").performClick()
-        awaitText("A draft may already exist. Check your drafts in Hestia before reading again.")
+        awaitText(DraftLeft)
         compose.onNodeWithText("Done").performClick()
         assertHome()
         compose.runOnIdle { assertNull(scan.submissionLogin) }
@@ -489,14 +645,45 @@ class ReceiptStepsTest {
 
     private fun rotate() = restoration.emulateSavedInstanceStateRestore()
 
+    private fun backToText() {
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Back to text"))
+        compose.onNodeWithText("Back to text").performClick()
+    }
+
     private fun saveReceipt() {
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Save receipt"))
         compose.onNodeWithText("Save receipt").performClick()
     }
 
+    /** The button's action as the screen shows it now. */
+    private fun tap(label: String): () -> Boolean =
+        checkNotNull(compose.onNodeWithText(label).fetchSemanticsNode().config[SemanticsActions.OnClick].action)
+
+    /**
+     * Has Hestia check this phone and then get the text, while the screen stands still at the check.
+     *
+     * @return the action of the button [label] during the check. Hestia answers with [reply].
+     */
+    private fun sendTextBehindTheScreen(label: String, reply: suspend () -> HestiaResponse?): () -> Boolean {
+        val checked = CompletableDeferred<Unit>()
+        check = { checked.await().let { null } }
+        read = reply
+        compose.onNodeWithText("Read receipt").performClick()
+        val action = tap(label)
+        compose.mainClock.autoAdvance = false
+        checked.complete(Unit)
+        compose.waitUntil(5_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            receiptActions() == listOf("parse-text")
+        }
+        homeCheck = CompletableDeferred()
+        check = { homeCheck?.await().let { null } }
+        return action
+    }
+
     /** Both taps arrive before the screen could react to the first. */
     private fun doubleTap(label: String) {
-        val tap = checkNotNull(compose.onNodeWithText(label).fetchSemanticsNode().config[SemanticsActions.OnClick].action)
+        val tap = tap(label)
         compose.runOnIdle {
             tap()
             tap()
@@ -557,6 +744,7 @@ class ReceiptStepsTest {
         const val Shop = "Fixture receipt shop"
         const val Recognised = "FIXTURE SHOP\nTOTAL 4.50"
         const val Pasted = "Pasted fixture 4.50"
+        const val DraftLeft = "A draft may already exist. Check your drafts in Hestia before reading again."
         const val ReceiptId = "1a2b3c4d-1234-4567-89ab-cdef12345678"
         const val Capabilities = "/api/me/capabilities"
         const val Parse = "/api/budget/receipts/parse-text"

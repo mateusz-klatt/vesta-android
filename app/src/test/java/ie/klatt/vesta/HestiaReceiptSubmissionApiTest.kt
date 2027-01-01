@@ -57,7 +57,7 @@ class HestiaReceiptSubmissionApiTest {
         val confirmed = api.confirm(draft, review(line))
         assertEquals(JsonPrimitive(2), confirmed["version"])
         val discarded = api.parseText("Another fixture receipt", HestiaReceiptTextSource.Paste)
-        api.discardDraft(discarded)
+        api.discardDraft(api.discarded(discarded))
 
         assertEquals(listOf("parse-text", "confirm", "parse-text", "delete"), requests.map { it.url.pathSegments.last() })
         requests.forEach { request ->
@@ -162,7 +162,7 @@ class HestiaReceiptSubmissionApiTest {
             val flow = api(HttpsHestiaTransport(client))
             val failure = runCatching {
                 val draft = flow.parseText("Fixture receipt", HestiaReceiptTextSource.Paste)
-                if (operation == "confirm") flow.confirm(draft, review()) else flow.discardDraft(draft)
+                if (operation == "confirm") flow.confirm(draft, review()) else flow.discardDraft(flow.discarded(draft))
             }.exceptionOrNull() as HestiaReceiptWriteFailure
             assertEquals(404, failure.status)
             assertEquals("$operation $payload", expected, failure.code)
@@ -214,7 +214,78 @@ class HestiaReceiptSubmissionApiTest {
         val other = api { error("No requests expected for another flow's draft") }
         val draft = api { HestiaResponse(200, parseReply()) }.parseText("Fixture receipt", HestiaReceiptTextSource.Paste)
         assertTrue(runCatching { other.confirm(draft, review()) }.exceptionOrNull() is IllegalArgumentException)
-        assertTrue(runCatching { other.discardDraft(draft) }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching { other.discarded(draft) }.exceptionOrNull() is IllegalArgumentException)
+    }
+
+    @Test
+    fun aReplyThatComesAfterTheFlowEndedStillSaysWhatHestiaDid() = runTest {
+        var current = true
+        var reply = HestiaResponse(200, parseReply())
+        val api = HestiaReceiptSubmissionApi(authorization, credential(), { current }) {
+            current = false
+            reply
+        }
+        val unclaimed = mutableListOf<HestiaDiscardedReceiptDraft>()
+        suspend fun read(answer: HestiaResponse) {
+            reply = answer
+            current = true
+            val outcome = runCatching { api.parseText("Fixture receipt", HestiaReceiptTextSource.Paste) { unclaimed += it } }
+            assertTrue(outcome.exceptionOrNull() is CancellationException)
+        }
+        read(reply)
+        val draft = unclaimed.single()
+        assertEquals(receiptId to 1, draft.id to draft.version)
+        assertTrue(api.owns(draft))
+
+        // Only a draft may be deleted later, and above all no receipt that is already saved.
+        read(HestiaResponse(200, parseReply().replace("\"status\":\"draft\"", "\"status\":\"confirmed\"")))
+        read(HestiaResponse(200, parseReply().replaceFirst("\"version\":1", "\"version\":2")))
+        read(HestiaResponse(200, "Not JSON"))
+        read(HestiaResponse(503, parseReply()))
+        assertEquals(listOf(draft), unclaimed)
+
+        var deleted = 0
+        for (answer in listOf("""{"ok":true,"deleted":false}""", """{"ok":true,"deleted":true}""")) {
+            reply = HestiaResponse(200, answer)
+            current = true
+            assertTrue(runCatching { api.discardDraft(draft) { deleted++ } }.exceptionOrNull() is CancellationException)
+        }
+        assertEquals(1, deleted)
+    }
+
+    @Test
+    fun aDiscardedDraftCanGoInALaterFlowButOnlyForTheSameAccount() = runTest {
+        fun credential(session: HestiaSession = this@HestiaReceiptSubmissionApiTest.session, ownerKey: String = "A".repeat(43)) =
+            checkNotNull(HestiaDeviceCredential.fromExchange(session, json("""
+                {"token":"another-receipt-device-token","actor":"${session.user}","owner":"fixture-owner",
+                 "owner_key":"$ownerKey","scope":"receipts","token_id":"another-slot","expires_at":"2031-01-01T00:00:00Z",
+                 "issued_permissions":["$Add"]}
+            """.trimIndent())))
+        val first = api { HestiaResponse(200, parseReply()) }
+        val discarded = first.discarded(first.parseText("Fixture receipt", HestiaReceiptTextSource.Paste))
+
+        // The phone may have a new token by then.
+        val sent = mutableListOf<HestiaRequest>()
+        val later = api(authorization, credential()) { request ->
+            sent += request
+            HestiaResponse(200, """{"ok":true,"deleted":true}""")
+        }
+        assertTrue(later.owns(discarded))
+        later.discardDraft(discarded)
+        assertEquals("/api/budget/receipts/delete", sent.single().path)
+        assertEquals(json("""{"receipt_id":"$receiptId","expected_version":1}"""), json(sent.single().body!!))
+
+        val elsewhere = checkNotNull(HestiaOrigin.parse("https://other.hestia.example"))
+        val foreign = listOf(
+            credential(ownerKey = "B".repeat(43)),
+            credential(HestiaSession(origin, "other-actor", "fixture-installation-token")),
+            credential(HestiaSession(elsewhere, "fixture-actor", "fixture-installation-token")),
+        )
+        for (account in foreign) {
+            val other = api(authorization, account) { error("No request expected for another account's draft") }
+            assertFalse(other.owns(discarded))
+            assertTrue(runCatching { other.discardDraft(discarded) }.exceptionOrNull() is IllegalArgumentException)
+        }
     }
 
     @Test
