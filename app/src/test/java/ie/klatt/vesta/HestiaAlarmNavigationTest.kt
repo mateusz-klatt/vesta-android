@@ -696,6 +696,7 @@ class HestiaAlarmNavigationTest {
 
     @Test
     fun aPairingForPresenceAloneAndTheNotificationsHaveOneHeading() {
+        ackAllSupported = true
         ownBudget = """{"can_view":false,"can_use_receipts":false,"permissions":[]}"""
         permissions = """["alarm.view"]"""
         // Only a token with budget.view has the device scope.
