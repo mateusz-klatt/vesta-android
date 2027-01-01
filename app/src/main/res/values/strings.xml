@@ -2,7 +2,6 @@
 <resources>
     <string name="app_name" translatable="false">Vesta</string>
     <string name="scan_on_device">Text is read on this phone. Only the text is sent to your server, with card numbers removed. The photo is not saved or uploaded.</string>
-    <string name="take_receipt_photo">Take a photo</string>
     <string name="pick_receipt_photo">Choose a photo</string>
     <string name="reading_receipt">Reading the receipt…</string>
     <string name="recognized_text">Recognized text</string>

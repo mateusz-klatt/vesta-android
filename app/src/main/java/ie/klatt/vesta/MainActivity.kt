@@ -417,7 +417,7 @@ private fun ReceiptCaptureOptions(state: ReceiptScanUi, actions: ReceiptScreenAc
         enabled = !state.isBusy && state.cameraAvailable,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Text(stringResource(R.string.take_receipt_photo))
+        Text(stringResource(R.string.hestia_submission_scan))
     }
     OutlinedButton(
         onClick = actions.onPhotoPicker,
