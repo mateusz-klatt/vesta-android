@@ -2,10 +2,7 @@ package ie.klatt.vesta
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -51,7 +48,6 @@ internal fun HestiaHomeScenes(
             val label = stringResource(R.string.hestia_scene_all_blinds)
             val reported = summary.averageBlindPercent()
             val preview = remember(enabled) { mutableStateOf<Int?>(null) }
-            val target = reported ?: DefaultBlindTargetPercent
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -69,17 +65,6 @@ internal fun HestiaHomeScenes(
                 }
             }
             HestiaBlindSlider(label, reported, enabled, preview, onSetAllBlindsPosition)
-            // A group can deliberately target its existing average or the neutral position.
-            HestiaTextButton(
-                onClick = { if (preview.value == null) onSetAllBlindsPosition(target) },
-                enabled = enabled && preview.value == null,
-                modifier = Modifier.align(Alignment.End),
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-            ) {
-                Text(stringResource(R.string.hestia_scene_blinds_set))
-                Spacer(Modifier.width(4.dp))
-                Text(blindPercentLabel(target))
-            }
         }
     }
 }

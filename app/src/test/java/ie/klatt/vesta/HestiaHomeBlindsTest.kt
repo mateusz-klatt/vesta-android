@@ -1,25 +1,25 @@
 package ie.klatt.vesta
 
+import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyPress
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.requestFocus
 import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -58,12 +58,12 @@ class HestiaHomeBlindsTest {
             summary = snapshot(64, 99)
         }
 
-        compose.onNode(hasText("75%") and !hasClickAction()).assertIsDisplayed()
+        compose.onNodeWithText("75%").assertIsDisplayed()
         compose.runOnIdle { assertEquals(listOf(70), selections) }
     }
 
     @Test
-    fun setsTheRetainedFiftyPercentTargetThroughAccessibilityAndTouch() {
+    fun touchingTheHandleAndLettingGoSendsThePositionItShows() {
         var summary by mutableStateOf(snapshot(null, null))
         val selections = mutableListOf<Int>()
         compose.setContent {
@@ -72,17 +72,51 @@ class HestiaHomeBlindsTest {
             }
         }
 
-        val setFifty = compose.onNode(hasText("Set") and hasText("50%") and hasClickAction())
+        val slider = compose.onNodeWithContentDescription("All blinds")
+        compose.onNodeWithText("Set").assertDoesNotExist()
         compose.onNodeWithText("—").assertIsDisplayed()
-        setFifty.performClick()
+        slider.performTouchInput { click(center) }
         compose.runOnIdle {
             assertEquals(listOf(50), selections)
             summary = snapshot(0, 99)
         }
 
-        compose.onNode(hasText("50%") and !hasClickAction()).assertIsDisplayed()
-        setFifty.performTouchInput { click() }
+        compose.onNodeWithText("50%").assertIsDisplayed()
+        slider.performTouchInput { click(center) }
         compose.runOnIdle { assertEquals(listOf(50, 50), selections) }
+    }
+
+    @Test
+    fun aReleasedKeyOrACancelledTouchSendsNothing() {
+        val selections = mutableListOf<Int>()
+        compose.setContent {
+            MaterialTheme {
+                HestiaHomeScenes(
+                    snapshot(0, 99), enabled = true, onScene = {}, onSetAllBlindsPosition = { selections += it },
+                )
+            }
+        }
+        val slider = compose.onNodeWithContentDescription("All blinds")
+
+        // An arrow key that brings the focus here goes down before that and comes up after it.
+        fun arrow(action: Int) = KeyEvent(AndroidKeyEvent(action, AndroidKeyEvent.KEYCODE_DPAD_RIGHT))
+        slider.performKeyPress(arrow(AndroidKeyEvent.ACTION_DOWN))
+        slider.requestFocus()
+        assertTrue(slider.performKeyPress(arrow(AndroidKeyEvent.ACTION_UP)))
+        compose.runOnIdle { assertEquals(emptyList<Int>(), selections) }
+
+        slider.performTouchInput {
+            down(center)
+            cancel()
+        }
+        slider.performTouchInput {
+            down(center)
+            moveTo(Offset(width * 0.7f, centerY))
+            moveTo(Offset(width * 0.9f, centerY))
+            cancel()
+        }
+        compose.runOnIdle { assertEquals(emptyList<Int>(), selections) }
+        compose.onNodeWithText("50%").assertIsDisplayed()
     }
 
     @Test
@@ -104,13 +138,12 @@ class HestiaHomeBlindsTest {
         }
         val progress = slider.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current.roundToInt()
         assertTrue(progress > 0)
-        compose.onNode(hasText("$progress%") and !hasClickAction()).assertIsDisplayed()
-        compose.onNodeWithText("Set").assertIsNotEnabled()
+        compose.onNodeWithText("$progress%").assertIsDisplayed()
         compose.runOnIdle { assertTrue(selections.isEmpty()) }
 
         slider.performTouchInput { up() }
 
-        compose.onNode(hasText("0%") and !hasClickAction()).assertIsDisplayed()
+        compose.onNodeWithText("0%").assertIsDisplayed()
         compose.runOnIdle { assertEquals(listOf(progress), selections) }
     }
 

@@ -70,11 +70,14 @@ internal fun HestiaBlindSlider(
     var pendingGesture by preview
     val interactions = remember(enabled) { HestiaSliderInteractions() }
     val position = pendingGesture ?: reportedPercent
+    val shown = position ?: DefaultBlindTargetPercent
     Slider(
-        value = (position ?: DefaultBlindTargetPercent).toFloat(),
+        value = shown.toFloat(),
         onValueChange = { pendingGesture = it.roundToInt() },
         onValueChangeFinished = {
-            val selection = pendingGesture
+            val touched = interactions.consumeTouch()
+            // As on iOS, touching the handle and letting go selects the position it shows, moved or not.
+            val selection = pendingGesture ?: shown.takeIf { touched }
             pendingGesture = null
             val cancelled = interactions.consumeCancellation()
             if (enabled && !cancelled && selection != null) onSetPosition(selection)
@@ -94,6 +97,8 @@ internal class HestiaSliderInteractions(
     private val delegate: MutableInteractionSource = MutableInteractionSource(),
 ) : MutableInteractionSource by delegate {
     private var cancelled = false
+    private var pressed = false
+    private var dragged = false
 
     override suspend fun emit(interaction: Interaction) {
         track(interaction)
@@ -111,11 +116,28 @@ internal class HestiaSliderInteractions(
         return result
     }
 
+    /** Whether a finger moved or pressed the slider: the finish callback also follows a released arrow key. */
+    fun consumeTouch(): Boolean {
+        val result = pressed || dragged
+        pressed = false
+        dragged = false
+        return result
+    }
+
     // The Slider finish callback is also invoked when its draggable gesture is cancelled.
     private fun track(interaction: Interaction) {
         when (interaction) {
             is DragInteraction.Cancel -> cancelled = true
-            is DragInteraction.Start, is PressInteraction.Press -> cancelled = false
+            is DragInteraction.Start -> {
+                cancelled = false
+                dragged = true
+            }
+            is PressInteraction.Press -> {
+                cancelled = false
+                pressed = true
+            }
+            // A drag or a scroll took the press over.
+            is PressInteraction.Cancel -> pressed = false
             else -> Unit
         }
     }
@@ -135,5 +157,5 @@ internal fun blindPercentLabel(percent: Int?): String {
     return remember(locale, percent) { NumberFormat.getPercentInstance(locale).format(percent / 100.0) }
 }
 
-internal const val DefaultBlindTargetPercent = 50
+private const val DefaultBlindTargetPercent = 50
 private const val UnknownBlindPosition = "—"
