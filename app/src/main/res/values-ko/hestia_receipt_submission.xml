@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">영수증이 너무 많으니, 1분 후 다시 시도하십시오</string>
     <string name="hestia_submission_draft_quota">서버의 일부 초안을 승인하거나 폐기한 후 다시 시도하세요.</string>
     <string name="hestia_submission_too_large">영수증이 너무 커서 서버에서 처리할 수 없습니다. 텍스트를 줄이고 다시 읽으세요.</string>
+    <string name="hestia_submission_draft_quota_title">열린 초안이 너무 많습니다</string>
+    <string name="hestia_submission_draft_expired_title">초안이 더 이상 존재하지 않음</string>
+    <string name="hestia_submission_draft_expired">영수증을 다시 스캔하세요.</string>
+    <string name="hestia_submission_too_large_title">영수증 텍스트가 너무 김</string>
+    <string name="hestia_submission_disabled_title">영수증 기능이 꺼져 있음</string>
 </resources>

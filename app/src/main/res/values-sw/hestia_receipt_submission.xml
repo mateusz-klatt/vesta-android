@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">Risiti ni nyingi mno, jaribu tena baada ya dakika moja</string>
     <string name="hestia_submission_draft_quota">Thibitisha au futa baadhi ya rasimu kwenye seva, kisha jaribu tena.</string>
     <string name="hestia_submission_too_large">Risiti ni kubwa mno kwa seva. Fupisha maandishi kisha uyasome tena.</string>
+    <string name="hestia_submission_draft_quota_title">Rasimu nyingi mno zilizo wazi</string>
+    <string name="hestia_submission_draft_expired_title">Rasimu haipo tena</string>
+    <string name="hestia_submission_draft_expired">Skani risiti tena.</string>
+    <string name="hestia_submission_too_large_title">Maandishi ya risiti ni marefu sana</string>
+    <string name="hestia_submission_disabled_title">Risiti zimezimwa</string>
 </resources>

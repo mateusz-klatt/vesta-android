@@ -359,7 +359,12 @@ internal class HestiaReceiptDraft internal constructor(
 )
 
 internal enum class HestiaReceiptWriteCode(val status: Int, val wireValue: String) {
+    /** The draft expired or was deleted. */
     ReceiptNotFound(HttpURLConnection.HTTP_NOT_FOUND, "budget_receipt_not_found"),
+
+    /** The server owner has turned receipts, or the whole budget module, off. Hestia did nothing with the request. */
+    ReceiptsDisabled(HttpURLConnection.HTTP_NOT_FOUND, "budget_receipts_disabled"),
+    BudgetDisabled(HttpURLConnection.HTTP_NOT_FOUND, "budget_disabled"),
 
     /** Another receipt holds the transaction. Hestia rolled the confirmation back. */
     LinkTaken(HttpURLConnection.HTTP_CONFLICT, "budget_receipt_tx_already_linked"),
@@ -384,6 +389,10 @@ internal class HestiaReceiptWriteFailure(
     val code: HestiaReceiptWriteCode? = null,
 ) : Exception("Hestia receipt request failed (HTTP $status)") {
     val draftMissing: Boolean get() = code == HestiaReceiptWriteCode.ReceiptNotFound
+
+    /** Nothing was saved, and nothing will be until the server owner turns receipts on. */
+    val receiptsDisabled: Boolean get() =
+        code == HestiaReceiptWriteCode.ReceiptsDisabled || code == HestiaReceiptWriteCode.BudgetDisabled
 
     /** The draft is still unsaved: only the requested link was refused. */
     val linkRejected: Boolean get() = code == HestiaReceiptWriteCode.LinkTaken || code == HestiaReceiptWriteCode.LinkStale
@@ -436,7 +445,7 @@ internal class HestiaReceiptSubmissionApi(
         val lines = fields.lines
         require(lines == null || lines.size <= MaxLineItems) { "Too many receipt lines" }
         // Only a request that carried a link can be refused for it.
-        val codes = if (link == null) emptySet() else LinkCodes
+        val codes = if (link == null) DraftCodes else DraftCodes + LinkCodes
         val response = write("confirm", fields.encode(draft.id, draft.version, link), MaxConfirmBodyBytes, codes)
         val receipt = response["receipt"] as? JsonObject ?: invalidReceiptReply()
         if (response["ok"] != JsonPrimitive(true) || receipt.receiptId() != draft.id ||
@@ -452,7 +461,7 @@ internal class HestiaReceiptSubmissionApi(
             put("receipt_id", draft.id)
             put("expected_version", draft.version)
         }
-        val response = write("delete", body, MaxDeleteBodyBytes, DeleteCodes)
+        val response = write("delete", body, MaxDeleteBodyBytes, DraftCodes)
         if (response["ok"] != JsonPrimitive(true) || response["deleted"] != JsonPrimitive(true)) invalidReceiptReply()
     }
 
@@ -478,7 +487,7 @@ internal class HestiaReceiptSubmissionApi(
         // Confirm uses the server's receipt ID and expected version. A 409 may
         // mean an earlier attempt succeeded or the draft changed elsewhere.
         if (response.status != HttpURLConnection.HTTP_OK) {
-            throw HestiaReceiptWriteFailure(response.status, response.readErrorCode(codes + DeviceDenialCodes))
+            throw HestiaReceiptWriteFailure(response.status, response.readErrorCode(codes + CommonCodes))
         }
         return response.json()
     }
@@ -508,11 +517,16 @@ internal class HestiaReceiptSubmissionApi(
         internal const val MaxConfirmBodyBytes = 128 * 1024
         private const val MaxDeleteBodyBytes = 16 * 1024
         private const val MaxErrorBytes = 4 * 1024
-        private val DeleteCodes = setOf(HestiaReceiptWriteCode.ReceiptNotFound)
-        private val DeviceDenialCodes = setOf(
+        /** A request for a stored draft can find it gone. */
+        private val DraftCodes = setOf(HestiaReceiptWriteCode.ReceiptNotFound)
+
+        /** Any receipt request can be refused with these. */
+        private val CommonCodes = setOf(
             HestiaReceiptWriteCode.DeviceTokenExpired,
             HestiaReceiptWriteCode.DeviceTokenRevoked,
             HestiaReceiptWriteCode.DeviceTokenInvalid,
+            HestiaReceiptWriteCode.ReceiptsDisabled,
+            HestiaReceiptWriteCode.BudgetDisabled,
         )
         private val QuotaCodes = setOf(HestiaReceiptWriteCode.DraftQuota)
         private val LinkCodes = setOf(

@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="scan_on_device">El texto se lee en este teléfono. Solo se envía el texto a tu servidor, sin los números de las tarjetas. La foto no se guarda ni se sube.</string>
-    <string name="take_receipt_photo">Hacer una foto</string>
     <string name="pick_receipt_photo">Elegir una foto</string>
     <string name="reading_receipt">Leyendo el ticket…</string>
-    <string name="recognized_text">Texto reconocido</string>
     <string name="camera_unavailable">No se pudo abrir la cámara.</string>
     <string name="receipt_camera_access_off">El acceso a la cámara está desactivado. Permítelo en Ajustes para hacer una foto del ticket.</string>
     <string name="photo_picker_unavailable">No se pudo abrir el selector de fotos.</string>

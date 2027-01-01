@@ -137,6 +137,41 @@ class HestiaReceiptSubmissionApiTest {
     }
 
     @Test
+    fun anExpiredDraftAndTurnedOffReceiptsAreToldApartThroughTheRealTransport() = runBlocking {
+        val missing = """{"ok":false,"error":"budget_receipt_not_found"}"""
+        val disabled = """{"ok":false,"error":"budget_receipts_disabled"}"""
+        val noBudget = """{"ok":false,"error":"budget_disabled"}"""
+        val cases = listOf(
+            Triple("parse-text", disabled, HestiaReceiptWriteCode.ReceiptsDisabled),
+            Triple("parse-text", noBudget, HestiaReceiptWriteCode.BudgetDisabled),
+            // No draft was named, so none can be missing.
+            Triple("parse-text", missing, null),
+            Triple("confirm", missing, HestiaReceiptWriteCode.ReceiptNotFound),
+            Triple("confirm", disabled, HestiaReceiptWriteCode.ReceiptsDisabled),
+            Triple("confirm", "", null),
+            Triple("delete", missing, HestiaReceiptWriteCode.ReceiptNotFound),
+            Triple("delete", noBudget, HestiaReceiptWriteCode.BudgetDisabled),
+        )
+        for ((operation, payload, expected) in cases) {
+            val client = HttpsHestiaTransport.defaultClient.newBuilder().addInterceptor { chain ->
+                val refused = chain.request().url.encodedPath.endsWith(operation)
+                Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                    .code(if (refused) 404 else 200).message("Synthetic response")
+                    .body((if (refused) payload else parseReply()).toResponseBody("application/json".toMediaType())).build()
+            }.build()
+            val flow = api(HttpsHestiaTransport(client))
+            val failure = runCatching {
+                val draft = flow.parseText("Fixture receipt", HestiaReceiptTextSource.Paste)
+                if (operation == "confirm") flow.confirm(draft, review()) else flow.discardDraft(draft)
+            }.exceptionOrNull() as HestiaReceiptWriteFailure
+            assertEquals(404, failure.status)
+            assertEquals("$operation $payload", expected, failure.code)
+            assertEquals(payload == missing && expected != null, failure.draftMissing)
+            assertEquals(payload == disabled || payload == noBudget, failure.receiptsDisabled)
+        }
+    }
+
+    @Test
     fun duplicateConfirmationKeepsSameDraftVersionAndConflictStaysUncertain() = runTest {
         val requests = mutableListOf<HestiaRequest>()
         val api = api { request ->

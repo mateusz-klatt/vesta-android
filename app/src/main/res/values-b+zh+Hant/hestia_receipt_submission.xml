@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">收據過多，請在一分鐘後再試一次</string>
     <string name="hestia_submission_draft_quota">請確認或捨棄伺服器上的一些草稿，然後再試一次。</string>
     <string name="hestia_submission_too_large">收據過大，伺服器無法處理。請縮短文字後重新辨識。</string>
+    <string name="hestia_submission_draft_quota_title">開啟的草稿過多</string>
+    <string name="hestia_submission_draft_expired_title">草稿已不存在</string>
+    <string name="hestia_submission_draft_expired">請重新掃描收據。</string>
+    <string name="hestia_submission_too_large_title">收據文字過長</string>
+    <string name="hestia_submission_disabled_title">收據功能已關閉</string>
 </resources>

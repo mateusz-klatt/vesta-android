@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">बहुत ज़्यादा रसीदें, एक मिनट बाद फिर कोशिश करें</string>
     <string name="hestia_submission_draft_quota">सर्वर पर कुछ ड्राफ़्ट की पुष्टि करें या उन्हें छोड़ दें, फिर दोबारा कोशिश करें।</string>
     <string name="hestia_submission_too_large">रसीद सर्वर के लिए बहुत बड़ी है। टेक्स्ट छोटा करें और उसे फिर से पढ़ें।</string>
+    <string name="hestia_submission_draft_quota_title">बहुत अधिक खुले ड्राफ़्ट</string>
+    <string name="hestia_submission_draft_expired_title">ड्राफ़्ट अब मौजूद नहीं है</string>
+    <string name="hestia_submission_draft_expired">रसीद को फिर से स्कैन करें।</string>
+    <string name="hestia_submission_too_large_title">रसीद का टेक्स्ट बहुत लंबा है</string>
+    <string name="hestia_submission_disabled_title">रसीदें बंद हैं</string>
 </resources>

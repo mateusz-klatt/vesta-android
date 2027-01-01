@@ -20,6 +20,20 @@ internal enum class HestiaReceiptInboxGatewayStatus(val wireValue: String) {
     Paid("paid"),
 }
 
+/** What Hestia tells about the bank transaction a receipt is linked to. Each part can be missing. */
+internal data class HestiaReceiptLinkedTransaction(
+    val bookingDate: String? = null,
+    val amount: String? = null,
+    val currency: String? = null,
+) {
+    /** The date and the amount as iOS writes them, or null when Hestia sent neither. */
+    val details: String?
+        get() = listOfNotNull(bookingDate, listOfNotNull(amount, currency).joinToString(" "))
+            .filter(String::isNotEmpty)
+            .joinToString(" · ")
+            .takeUnless(String::isEmpty)
+}
+
 internal data class HestiaReceiptInboxSummary(
     val id: String,
     val status: HestiaReceiptInboxStatus,
@@ -41,7 +55,7 @@ internal data class HestiaReceiptInboxSummary(
     val paymentMethod: String? = null,
     val receiptTime: String? = null,
     val documentKind: String? = null,
-    val hasLinkedTransaction: Boolean = false,
+    val linkedTransaction: HestiaReceiptLinkedTransaction? = null,
     /** The receipt group it is in, when it is one this app can open. */
     val group: HestiaReceiptGroupReference? = null,
     /** Whether every review enum Hestia sent is one Vesta knows. Unknown values rule out a preselected match. */
@@ -53,9 +67,20 @@ internal data class HestiaReceiptInboxSummary(
     val payment: HestiaReceiptPayment
         get() = HestiaReceiptPayment.entries.firstOrNull { it.wireValue == paymentMethod } ?: HestiaReceiptPayment.Unknown
 
+    /** Hestia can send the flag, the transaction or both. */
+    val hasBankLink: Boolean get() = linked || linkedTransaction != null
+
+    /** Like iOS, a linked receipt read without its transaction shows the one the list had for the same version. */
+    fun withTransactionFrom(listed: HestiaReceiptInboxSummary): HestiaReceiptInboxSummary =
+        if (linked && linkedTransaction == null && version != null && version == listed.version) {
+            copy(linkedTransaction = listed.linkedTransaction)
+        } else {
+            this
+        }
+
     /** Draft and needs-review receipts need the web editor and its bank-link controls. */
     val isEditableInReview: Boolean
-        get() = status == HestiaReceiptInboxStatus.Imported && !linked && !hasLinkedTransaction && version != null
+        get() = status == HestiaReceiptInboxStatus.Imported && !hasBankLink && version != null
 
     internal val preferredShopName: String? get() = displayShopName?.takeUnless(String::isBlank)
     internal val normalizedRawShopName: String? get() = rawShopName

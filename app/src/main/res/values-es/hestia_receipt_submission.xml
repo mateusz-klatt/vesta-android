@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">Demasiados tickets, inténtalo de nuevo en un minuto</string>
     <string name="hestia_submission_draft_quota">Confirma o descarta algunos borradores en el servidor y vuelve a intentarlo.</string>
     <string name="hestia_submission_too_large">El ticket es demasiado grande para el servidor. Acorta el texto y léelo de nuevo.</string>
+    <string name="hestia_submission_draft_quota_title">Demasiados borradores abiertos</string>
+    <string name="hestia_submission_draft_expired_title">El borrador ya no existe</string>
+    <string name="hestia_submission_draft_expired">Escanea el ticket de nuevo.</string>
+    <string name="hestia_submission_too_large_title">El texto del ticket es demasiado largo</string>
+    <string name="hestia_submission_disabled_title">Los tickets están desactivados</string>
 </resources>

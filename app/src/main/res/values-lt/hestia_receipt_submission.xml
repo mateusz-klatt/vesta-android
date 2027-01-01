@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">Per daug kvitų, bandykite dar kartą po minutės</string>
     <string name="hestia_submission_draft_quota">Patvirtinkite arba atmeskite kai kuriuos juodraščius serveryje, tada bandykite dar kartą.</string>
     <string name="hestia_submission_too_large">Kvitas per didelis serveriui. Sutrumpinkite tekstą ir dar kartą jį perskaitykite.</string>
+    <string name="hestia_submission_draft_quota_title">Per daug atvirų juodraščių</string>
+    <string name="hestia_submission_draft_expired_title">Juodraštis nebeegzistuoja</string>
+    <string name="hestia_submission_draft_expired">Dar kartą nuskenuokite kvitą.</string>
+    <string name="hestia_submission_too_large_title">Kvito tekstas per ilgas</string>
+    <string name="hestia_submission_disabled_title">Kvitai išjungti</string>
 </resources>

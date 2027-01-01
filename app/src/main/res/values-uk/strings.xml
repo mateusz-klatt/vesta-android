@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="scan_on_device">Текст зчитується на цьому телефоні. На ваш сервер надсилається лише текст без номерів карток. Фото не зберігається й не завантажується.</string>
-    <string name="take_receipt_photo">Зробити фото</string>
     <string name="pick_receipt_photo">Виберіть фото</string>
     <string name="reading_receipt">Зчитування чека…</string>
-    <string name="recognized_text">Розпізнаний текст</string>
     <string name="camera_unavailable">Не вдалося відкрити камеру.</string>
     <string name="receipt_camera_access_off">Доступ до камери вимкнено. Надайте доступ у Параметрах, щоб сфотографувати чек.</string>
     <string name="photo_picker_unavailable">Не вдалося відкрити засіб вибору фотографій.</string>

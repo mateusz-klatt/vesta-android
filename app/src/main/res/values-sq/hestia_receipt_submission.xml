@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">Shumë fatura, provo përsëri pas një minute</string>
     <string name="hestia_submission_draft_quota">Konfirmo ose refuzo disa skica në server, pastaj provo sërish.</string>
     <string name="hestia_submission_too_large">Fatura është shumë e madhe për serverin. Shkurto tekstin dhe lexoje përsëri.</string>
+    <string name="hestia_submission_draft_quota_title">Shumë skica të hapura</string>
+    <string name="hestia_submission_draft_expired_title">Skica nuk ekziston më</string>
+    <string name="hestia_submission_draft_expired">Skano sërish faturën.</string>
+    <string name="hestia_submission_too_large_title">Teksti i faturës është shumë i gjatë</string>
+    <string name="hestia_submission_disabled_title">Faturat janë të çaktivizuara</string>
 </resources>

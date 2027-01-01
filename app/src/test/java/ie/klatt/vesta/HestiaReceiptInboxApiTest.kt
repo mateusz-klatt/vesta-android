@@ -229,6 +229,34 @@ class HestiaReceiptInboxApiTest {
     }
 
     @Test
+    fun readsTheDateAndTheAmountOfTheLinkedTransaction() = runTest {
+        fun transaction(date: String, amount: String, currency: String) = Json.parseToJsonElement(
+            """{"account_label":"Fixture account","booking_date":$date,"amount":$amount,"currency":$currency}""",
+        )
+        val cases = listOf(
+            transaction("\"2026-03-20\"", "\"-42.30\"", "\"PLN\"") to "2026-03-20 · -42.30 PLN",
+            transaction("null", "\"-42.30\"", "\"PLN\"") to "-42.30 PLN",
+            transaction("\"2026-03-20\"", "null", "null") to "2026-03-20",
+            transaction("\"2026-03-20\"", "\"-42.30\"", "null") to "2026-03-20 · -42.30",
+            // Hestia promises text. Anything else is left out, and the receipt still counts as linked.
+            transaction("20260320", "-42.3", "false") to null,
+            Json.parseToJsonElement("{}") to null,
+        )
+        for ((transaction, details) in cases) {
+            val reply = detail(JsonObject(summary() + ("linked_transaction" to transaction)))
+            val receipt = HestiaReceiptInboxApi(Replies(reply)).detail(access(), FirstId) { true }.summary
+            assertEquals(transaction.toString(), details, receipt.linkedTransaction?.details)
+            assertTrue(receipt.hasBankLink)
+        }
+        for (absent in listOf(JsonNull, JsonPrimitive("linked"), JsonArray(emptyList()))) {
+            val reply = detail(JsonObject(summary() + ("linked_transaction" to absent)))
+            val receipt = HestiaReceiptInboxApi(Replies(reply)).detail(access(), FirstId) { true }.summary
+            assertNull(receipt.linkedTransaction)
+            assertFalse(receipt.hasBankLink)
+        }
+    }
+
+    @Test
     fun omitsFxWhenMatchingIsNotGrantedOrTheOlderContractWasNeeded() = runTest {
         val detail = detail(JsonObject(summary() + ("fx_link" to Fx)))
         val transport = Replies(detail, Unsupported, detail)

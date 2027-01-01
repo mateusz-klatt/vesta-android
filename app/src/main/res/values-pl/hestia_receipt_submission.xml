@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">Za dużo paragonów. Spróbuj ponownie za minutę.</string>
     <string name="hestia_submission_draft_quota">Zatwierdź lub odrzuć część szkiców na serwerze i spróbuj ponownie.</string>
     <string name="hestia_submission_too_large">Paragon jest za duży dla serwera. Skróć tekst i odczytaj go ponownie.</string>
+    <string name="hestia_submission_draft_quota_title">Za dużo otwartych szkiców</string>
+    <string name="hestia_submission_draft_expired_title">Szkic już nie istnieje</string>
+    <string name="hestia_submission_draft_expired">Zeskanuj paragon ponownie.</string>
+    <string name="hestia_submission_too_large_title">Tekst paragonu jest za długi</string>
+    <string name="hestia_submission_disabled_title">Paragony są wyłączone</string>
 </resources>

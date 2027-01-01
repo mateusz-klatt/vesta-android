@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="scan_on_device">De tekst wordt op deze telefoon gelezen. Alleen de tekst wordt naar je server gestuurd, zonder kaartnummers. De foto wordt niet bewaard of geüpload.</string>
-    <string name="take_receipt_photo">Maak een foto</string>
     <string name="pick_receipt_photo">Kies een foto</string>
     <string name="reading_receipt">Bon wordt gelezen…</string>
-    <string name="recognized_text">Herkende tekst</string>
     <string name="camera_unavailable">De camera kon niet worden geopend.</string>
     <string name="receipt_camera_access_off">Cameratoegang is uitgeschakeld. Geef toegang in Instellingen om een foto van een bon te maken.</string>
     <string name="photo_picker_unavailable">De fotokiezer kon niet worden geopend.</string>

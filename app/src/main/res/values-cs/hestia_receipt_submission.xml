@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">Příliš mnoho účtenek, zkuste to znovu za minutu</string>
     <string name="hestia_submission_draft_quota">Potvrďte nebo zahoďte některé koncepty na serveru a zkuste to znovu.</string>
     <string name="hestia_submission_too_large">Účtenka je pro server příliš velká. Zkraťte text a načtěte ho znovu.</string>
+    <string name="hestia_submission_draft_quota_title">Příliš mnoho otevřených konceptů</string>
+    <string name="hestia_submission_draft_expired_title">Koncept už neexistuje</string>
+    <string name="hestia_submission_draft_expired">Naskenujte účtenku znovu.</string>
+    <string name="hestia_submission_too_large_title">Text účtenky je příliš dlouhý</string>
+    <string name="hestia_submission_disabled_title">Účtenky jsou vypnuty</string>
 </resources>

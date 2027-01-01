@@ -43,7 +43,7 @@ class ReceiptCameraPermissionTest {
     @Test
     fun notYetRequestedAsksFirstAndTakesThePictureOnGrant() {
         val scan = openScan()
-        compose.onNodeWithText("Take a photo").performClick()
+        compose.onNodeWithText("Scan receipt").performClick()
 
         val request = compose.runOnIdle { shadowOf(compose.activity).lastRequestedPermission }
         assertEquals(listOf(Manifest.permission.CAMERA), request.requestedPermissions.toList())
@@ -67,7 +67,7 @@ class ReceiptCameraPermissionTest {
     @Test
     fun aDenialTheSystemWillAskAboutAgainKeepsThePlainMessageAndPhotosStillWork() {
         val scan = openScan()
-        compose.onNodeWithText("Take a photo").performClick()
+        compose.onNodeWithText("Scan receipt").performClick()
         val request = compose.runOnIdle { shadowOf(compose.activity).lastRequestedPermission }
 
         compose.runOnIdle {
@@ -94,7 +94,7 @@ class ReceiptCameraPermissionTest {
     @Test
     fun aDenialWithoutARationalePointsToSettingsAndOpensThisAppsSettingsPage() {
         val scan = openScan()
-        compose.onNodeWithText("Take a photo").performClick()
+        compose.onNodeWithText("Scan receipt").performClick()
         denyCameraRequest()
 
         compose.onNodeWithText(AccessOff).assertIsDisplayed()
@@ -116,7 +116,7 @@ class ReceiptCameraPermissionTest {
     fun aDenialWithoutARationaleInTheLongReceiptFlowAlsoPointsToSettings() {
         openScan()
         compose.onNodeWithText("Scan a long receipt").performClick()
-        compose.onNodeWithText("Take a photo").performClick()
+        compose.onNodeWithText("Scan receipt").performClick()
         denyCameraRequest()
 
         compose.onNodeWithText(AccessOff).assertIsDisplayed()
@@ -130,7 +130,7 @@ class ReceiptCameraPermissionTest {
     fun dismissedPromptsPointToSettingsButEveryTapStillAsksAgain() {
         val scan = openScan()
         repeat(2) {
-            compose.onNodeWithText("Take a photo").performClick()
+            compose.onNodeWithText("Scan receipt").performClick()
             compose.runOnIdle {
                 assertEquals("Each tap asks the system again", listOf(RequestPermissions), startedActions())
                 assertFalse(scan.ui.isWaitingForPhoto)
@@ -141,7 +141,7 @@ class ReceiptCameraPermissionTest {
             compose.onNodeWithText(AccessOff).assertIsDisplayed()
             compose.onNodeWithText(OpenSettings).assertIsDisplayed()
         }
-        compose.onNodeWithText("Take a photo").performClick()
+        compose.onNodeWithText("Scan receipt").performClick()
         compose.runOnIdle { assertEquals(listOf(RequestPermissions), startedActions()) }
     }
 
@@ -149,7 +149,7 @@ class ReceiptCameraPermissionTest {
     fun aPermissionBlockedBeforeThisVersionPointsToSettingsOnTheFirstTap() {
         // No history of earlier requests is kept: an install upgraded with CAMERA already blocked is denied at once.
         openScan()
-        compose.onNodeWithText("Take a photo").performClick()
+        compose.onNodeWithText("Scan receipt").performClick()
         compose.runOnIdle { assertEquals(listOf(RequestPermissions), startedActions()) }
         denyCameraRequest()
 
@@ -160,7 +160,7 @@ class ReceiptCameraPermissionTest {
     @Test
     fun withoutAnAppSettingsPageOpenSettingsFallsBackToTheSettingsHome() {
         openScan()
-        compose.onNodeWithText("Take a photo").performClick()
+        compose.onNodeWithText("Scan receipt").performClick()
         denyCameraRequest()
         compose.runOnIdle {
             startedActions()
@@ -183,7 +183,7 @@ class ReceiptCameraPermissionTest {
     @Test
     fun withNoSettingsAtAllOpenSettingsKeepsTheHintAndDoesNotCrash() {
         openScan()
-        compose.onNodeWithText("Take a photo").performClick()
+        compose.onNodeWithText("Scan receipt").performClick()
         denyCameraRequest()
         compose.runOnIdle {
             startedActions()
@@ -200,7 +200,7 @@ class ReceiptCameraPermissionTest {
     fun returningWithTheCameraAllowedClearsOnlyTheSettingsHint() {
         val scan = openScan()
         compose.runOnIdle { scan.onTextRecognized("Fixture line") }
-        compose.onNodeWithText("Take a photo").performClick()
+        compose.onNodeWithText("Scan receipt").performClick()
         denyCameraRequest()
         compose.onNodeWithText(AccessOff).assertIsDisplayed()
 
@@ -223,12 +223,12 @@ class ReceiptCameraPermissionTest {
     @Test
     fun aNewRequestClearsTheSettingsHintWhileTheUserAnswers() {
         val scan = openScan()
-        compose.onNodeWithText("Take a photo").performClick()
+        compose.onNodeWithText("Scan receipt").performClick()
         denyCameraRequest()
         compose.onNodeWithText(AccessOff).assertIsDisplayed()
         val first = compose.runOnIdle { shadowOf(compose.activity).lastRequestedPermission }
 
-        compose.onNodeWithText("Take a photo").performClick()
+        compose.onNodeWithText("Scan receipt").performClick()
         compose.onNodeWithText(AccessOff).assertDoesNotExist()
         compose.onNodeWithText(OpenSettings).assertDoesNotExist()
         compose.runOnIdle {
@@ -242,7 +242,7 @@ class ReceiptCameraPermissionTest {
         val scan = openScan()
         // Before any request the rationale flag is false, which alone would look like a denial for good.
         compose.runOnIdle { assertFalse(compose.activity.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)) }
-        compose.onNodeWithText("Take a photo").performClick()
+        compose.onNodeWithText("Scan receipt").performClick()
 
         compose.onNodeWithText(AccessOff).assertDoesNotExist()
         compose.runOnIdle { assertNull(scan.ui.message) }
@@ -261,7 +261,7 @@ class ReceiptCameraPermissionTest {
     fun grantedTakesThePictureDirectly() {
         shadowOf(compose.activity).grantPermissions(Manifest.permission.CAMERA)
         val scan = openScan()
-        compose.onNodeWithText("Take a photo").performClick()
+        compose.onNodeWithText("Scan receipt").performClick()
 
         compose.runOnIdle {
             assertEquals(listOf(MediaStore.ACTION_IMAGE_CAPTURE), startedActions())
@@ -273,7 +273,7 @@ class ReceiptCameraPermissionTest {
     @Test
     fun aGrantAfterActivityRecreationStillTakesThePictureForTheSameScan() {
         openScan()
-        compose.onNodeWithText("Take a photo").performClick()
+        compose.onNodeWithText("Scan receipt").performClick()
         val request = compose.runOnIdle { shadowOf(compose.activity).lastRequestedPermission }
         compose.runOnIdle { startedActions() }
 
@@ -294,7 +294,7 @@ class ReceiptCameraPermissionTest {
     @Test
     fun aResultForAnAbandonedScanOpensNoOfflineCamera() {
         val scan = openScan()
-        compose.onNodeWithText("Take a photo").performClick()
+        compose.onNodeWithText("Scan receipt").performClick()
         val request = compose.runOnIdle { shadowOf(compose.activity).lastRequestedPermission }
         compose.runOnIdle {
             startedActions()
@@ -322,7 +322,7 @@ class ReceiptCameraPermissionTest {
     @Test
     fun aGrantAfterLeavingTheScanOpensNothingEvenIfTheScanWasReopened() {
         val scan = openScan()
-        compose.onNodeWithText("Take a photo").performClick()
+        compose.onNodeWithText("Scan receipt").performClick()
         val request = compose.runOnIdle { shadowOf(compose.activity).lastRequestedPermission }
         compose.runOnIdle {
             startedActions()

@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="scan_on_device">Tekst se čita na ovom telefonu. Na tvoj server šalje se samo tekst, bez brojeva kartica. Fotografija se ne sprema niti učitava.</string>
-    <string name="take_receipt_photo">Snimi fotografiju</string>
     <string name="pick_receipt_photo">Odaberi fotografiju</string>
     <string name="reading_receipt">Čitanje računa…</string>
-    <string name="recognized_text">Prepoznati tekst</string>
     <string name="camera_unavailable">Nije moguće otvoriti kameru.</string>
     <string name="receipt_camera_access_off">Pristup kameri je isključen. Omogući ga u postavkama za snimanje fotografije računa.</string>
     <string name="photo_picker_unavailable">Nije moguće otvoriti birač fotografija.</string>

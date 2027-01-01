@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">レシートが多すぎるため、1分後にもう一度お試しください</string>
     <string name="hestia_submission_draft_quota">サーバー上の下書きをいくつか確定または破棄してから、もう一度お試しください。</string>
     <string name="hestia_submission_too_large">レシートが大きすぎてサーバーに送信できません。テキストを短くして、もう一度読み取ってください。</string>
+    <string name="hestia_submission_draft_quota_title">開いている下書きが多すぎます</string>
+    <string name="hestia_submission_draft_expired_title">下書きはもう存在しません</string>
+    <string name="hestia_submission_draft_expired">レシートをもう一度スキャンしてください。</string>
+    <string name="hestia_submission_too_large_title">レシートのテキストが長すぎます</string>
+    <string name="hestia_submission_disabled_title">レシート機能はオフになっています</string>
 </resources>

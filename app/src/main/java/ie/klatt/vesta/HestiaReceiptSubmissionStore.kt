@@ -286,6 +286,9 @@ internal class HestiaReceiptSubmissionStore(
                 error.status == 429 -> show(current, R.string.hestia_submission_rate_limited)
                 error.code == HestiaReceiptWriteCode.DraftQuota -> show(current, R.string.hestia_submission_draft_quota)
                 error.status == 413 -> show(current, R.string.hestia_submission_too_large)
+                // A draft that can't be deleted now is still there, so a discard keeps its own message.
+                error.receiptsDisabled && kind != WriteKind.Discard -> show(current, R.string.hestia_receipt_group_disabled)
+                error.draftMissing && kind == WriteKind.Save -> show(current, R.string.hestia_submission_draft_expired)
                 kind == WriteKind.Read && error.status !in DefiniteRejections ->
                     stop(R.string.hestia_submission_draft_uncertain)
                 kind == WriteKind.Save && error.status !in DefiniteRejections ->

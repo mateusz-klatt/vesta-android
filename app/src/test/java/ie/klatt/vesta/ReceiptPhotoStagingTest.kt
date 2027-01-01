@@ -88,7 +88,7 @@ class ReceiptPhotoStagingTest {
         setStaging(ReceiptScanUi(stagedPhotos = emptyList()))
 
         compose.onNodeWithText(HINT).assertIsDisplayed()
-        compose.onNodeWithText("Take a photo").performClick()
+        compose.onNodeWithText("Scan receipt").performClick()
         compose.onNodeWithText("Choose photos").performClick()
         compose.onNodeWithText("Start over").performClick()
         compose.onNodeWithText("Done").assertDoesNotExist()
@@ -99,10 +99,10 @@ class ReceiptPhotoStagingTest {
     fun unavailableLaunchersAndReadingDisableTheirButtons() {
         var state by mutableStateOf(ReceiptScanUi(stagedPhotos = emptyList(), cameraAvailable = false))
         compose.setContent { MaterialTheme { ReceiptPhotoStaging(state, checkNotNull(state.stagedPhotos), staging) } }
-        compose.onNodeWithText("Take a photo").assertIsNotEnabled()
+        compose.onNodeWithText("Scan receipt").assertIsNotEnabled()
         compose.onNodeWithText("Choose photos").assertIsEnabled()
         compose.runOnIdle { state = ReceiptScanUi(stagedPhotos = emptyList(), photoPickerAvailable = false) }
-        compose.onNodeWithText("Take a photo").assertIsEnabled()
+        compose.onNodeWithText("Scan receipt").assertIsEnabled()
         compose.onNodeWithText("Choose photos").assertIsNotEnabled()
 
         compose.runOnIdle { state = ReceiptScanUi(stagedPhotos = photos.take(2), isReading = true) }
@@ -110,7 +110,7 @@ class ReceiptPhotoStagingTest {
         compose.onAllNodesWithContentDescription("Move photo up")[1].assertIsNotEnabled()
         compose.runOnIdle { state = ReceiptScanUi(stagedPhotos = photos.take(2), cameraAvailable = false) }
         compose.onNodeWithText("Add another photo").performClick()
-        compose.onNodeWithText("Take a photo").assertIsNotEnabled()
+        compose.onNodeWithText("Scan receipt").assertIsNotEnabled()
         compose.onNodeWithText("Choose photos").assertIsEnabled()
     }
 
@@ -131,7 +131,7 @@ class ReceiptPhotoStagingTest {
         compose.onNodeWithText("You can add up to 8 receipt photos.").assertDoesNotExist()
 
         compose.onNodeWithText("Add another photo").performClick()
-        compose.onNodeWithText("Take a photo").performClick()
+        compose.onNodeWithText("Scan receipt").performClick()
         compose.onNodeWithText("Add another photo").performClick()
         compose.onNodeWithText("Choose photos").performClick()
         compose.runOnIdle {
@@ -202,6 +202,24 @@ class ReceiptPhotoStagingTest {
             .assertIsDisplayed()
         compose.onNodeWithText("Repeated lines were removed where photos 2 and 3 overlap.", substring = true)
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun aTextThatIsTooLongHasItsOwnTitle() {
+        val state = ReceiptScanUi(text = "SHOP", message = R.string.receipt_text_too_long)
+        compose.setContent { MaterialTheme { ReceiptScreen(state, actions, staging) } }
+        compose.onNodeWithText("Receipt text is too long").assertExists()
+        compose.onNodeWithText("The receipt is too large for the server. Shorten the text and read it again.").assertExists()
+    }
+
+    @Test
+    fun theSignedOutScanNamesTheTextAsOnTheIPhone() {
+        val signedOut = ReceiptScreenActions(
+            onCamera = {}, onPhotoPicker = {}, onLongReceipt = {}, onHestia = {}, onEditText = {}, onPaste = null, onReview = null,
+        )
+        compose.setContent { MaterialTheme { ReceiptScreen(ReceiptScanUi(text = "SHOP"), signedOut, staging) } }
+        compose.onNodeWithText("Recognised text").assertExists()
+        compose.onNodeWithText("Recognized text").assertDoesNotExist()
     }
 
     private fun setStaging(state: ReceiptScanUi) {

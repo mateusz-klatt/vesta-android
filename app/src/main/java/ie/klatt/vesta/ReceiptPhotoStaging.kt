@@ -56,7 +56,7 @@ internal fun ReceiptPhotoStaging(state: ReceiptScanUi, photos: List<Uri>, action
                 enabled = !state.isBusy && state.cameraAvailable,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(stringResource(R.string.take_receipt_photo))
+                Text(stringResource(R.string.hestia_submission_scan))
             }
             OutlinedButton(
                 onClick = actions.onChoosePhotos,
@@ -148,7 +148,7 @@ private fun AddPhotoMenu(state: ReceiptScanUi, actions: ReceiptStagingActions) {
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.take_receipt_photo)) },
+                text = { Text(stringResource(R.string.hestia_submission_scan)) },
                 enabled = state.cameraAvailable,
                 onClick = {
                     expanded = false

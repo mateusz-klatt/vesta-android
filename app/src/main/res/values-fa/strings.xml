@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="scan_on_device">متن روی همین تلفن خوانده می‌شود. فقط متن، بدون شماره کارت‌ها، به سرور شما ارسال می‌شود. عکس ذخیره یا بارگذاری نمی‌شود.</string>
-    <string name="take_receipt_photo">عکس بگیرید</string>
     <string name="pick_receipt_photo">انتخاب عکس</string>
     <string name="reading_receipt">در حال خواندن رسید…</string>
-    <string name="recognized_text">متن شناسایی‌شده</string>
     <string name="camera_unavailable">دوربین باز نشد.</string>
     <string name="receipt_camera_access_off">دسترسی به دوربین غیرفعال است. برای گرفتن عکس از رسید، آن را در تنظیمات فعال کنید.</string>
     <string name="photo_picker_unavailable">ابزار انتخاب عکس باز نشد.</string>

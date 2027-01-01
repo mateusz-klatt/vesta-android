@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">تعداد رسیدها بیش از حد است، یک دقیقه دیگر دوباره تلاش کنید</string>
     <string name="hestia_submission_draft_quota">برخی پیش‌نویس‌ها را روی سرور تأیید یا رد کنید، سپس دوباره تلاش کنید.</string>
     <string name="hestia_submission_too_large">رسید برای سرور بیش از حد بزرگ است. متن را کوتاه کنید و دوباره بخوانید.</string>
+    <string name="hestia_submission_draft_quota_title">تعداد پیش‌نویس‌های باز زیاد است</string>
+    <string name="hestia_submission_draft_expired_title">پیش‌نویس دیگر وجود ندارد</string>
+    <string name="hestia_submission_draft_expired">رسید را دوباره اسکن کنید.</string>
+    <string name="hestia_submission_too_large_title">متن رسید بیش از حد طولانی است</string>
+    <string name="hestia_submission_disabled_title">رسیدها غیرفعال هستند</string>
 </resources>

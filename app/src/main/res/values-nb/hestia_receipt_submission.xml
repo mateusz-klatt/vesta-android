@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">For mange kvitteringer, prøv igjen om et minutt</string>
     <string name="hestia_submission_draft_quota">Bekreft eller forkast noen utkast på serveren, og prøv igjen.</string>
     <string name="hestia_submission_too_large">Kvitteringen er for stor for serveren. Forkort teksten og les den på nytt.</string>
+    <string name="hestia_submission_draft_quota_title">For mange åpne utkast</string>
+    <string name="hestia_submission_draft_expired_title">Utkastet finnes ikke lenger</string>
+    <string name="hestia_submission_draft_expired">Skann kvitteringen på nytt.</string>
+    <string name="hestia_submission_too_large_title">Kvitteringsteksten er for lang</string>
+    <string name="hestia_submission_disabled_title">Kvitteringer er slått av</string>
 </resources>

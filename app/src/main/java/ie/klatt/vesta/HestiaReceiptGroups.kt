@@ -101,7 +101,7 @@ internal class HestiaReceiptGroupsApi(private val inbox: HestiaReceiptInboxApi) 
             receipts = rows.mapNotNull { (it as? JsonObject)?.receiptSummaryOrNull() }
                 .filter { it.status == HestiaReceiptInboxStatus.Confirmed && it.linked && it.group != null }
                 // Like iOS, this list does not repeat each receipt's bank link.
-                .map { it.copy(linked = false, hasLinkedTransaction = false) },
+                .map { it.copy(linked = false, linkedTransaction = null) },
             nextCursor = document.groupText("next_cursor")?.takeIf { it.isNotEmpty() && it.length <= MaxCursorLength },
         )
     }

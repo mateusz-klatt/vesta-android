@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">Забагато чеків, повторіть спробу за хвилину</string>
     <string name="hestia_submission_draft_quota">Підтвердьте або відхиліть кілька чернеток на сервері, потім повторіть спробу.</string>
     <string name="hestia_submission_too_large">Чек завеликий для сервера. Скоротіть текст і зчитайте його ще раз.</string>
+    <string name="hestia_submission_draft_quota_title">Забагато відкритих чернеток</string>
+    <string name="hestia_submission_draft_expired_title">Чернетки більше не існує</string>
+    <string name="hestia_submission_draft_expired">Відскануйте чек ще раз.</string>
+    <string name="hestia_submission_too_large_title">Текст чека надто довгий</string>
+    <string name="hestia_submission_disabled_title">Чеки вимкнено</string>
 </resources>

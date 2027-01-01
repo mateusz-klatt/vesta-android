@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">ใบเสร็จมากเกินไป ลองอีกครั้งในอีกหนึ่งนาที</string>
     <string name="hestia_submission_draft_quota">ยืนยันหรือละทิ้งฉบับร่างบางรายการบนเซิร์ฟเวอร์ แล้วลองอีกครั้ง</string>
     <string name="hestia_submission_too_large">ใบเสร็จมีขนาดใหญ่เกินไปสำหรับเซิร์ฟเวอร์ โปรดย่อข้อความแล้วอ่านอีกครั้ง</string>
+    <string name="hestia_submission_draft_quota_title">มีฉบับร่างที่เปิดอยู่มากเกินไป</string>
+    <string name="hestia_submission_draft_expired_title">ไม่มีฉบับร่างนี้อีกแล้ว</string>
+    <string name="hestia_submission_draft_expired">สแกนใบเสร็จอีกครั้ง</string>
+    <string name="hestia_submission_too_large_title">ข้อความใบเสร็จยาวเกินไป</string>
+    <string name="hestia_submission_disabled_title">ใบเสร็จถูกปิดอยู่</string>
 </resources>

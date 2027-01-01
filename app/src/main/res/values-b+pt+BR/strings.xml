@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="scan_on_device">O texto é lido neste telefone. Somente o texto é enviado ao seu servidor, com os números dos cartões removidos. A foto não é salva nem enviada.</string>
-    <string name="take_receipt_photo">Tire uma foto</string>
     <string name="pick_receipt_photo">Escolha uma foto</string>
     <string name="reading_receipt">Lendo o recibo…</string>
-    <string name="recognized_text">Texto reconhecido</string>
     <string name="camera_unavailable">Não foi possível abrir a câmera.</string>
     <string name="receipt_camera_access_off">O acesso à câmera está desativado. Permita o acesso nos Ajustes para tirar uma foto do recibo.</string>
     <string name="photo_picker_unavailable">Não foi possível abrir o seletor de fotos.</string>

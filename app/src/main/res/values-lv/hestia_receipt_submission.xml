@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">Pārāk daudz čeku, mēģiniet vēlreiz pēc minūtes</string>
     <string name="hestia_submission_draft_quota">Apstipriniet vai izmetiet dažus melnrakstus serverī un mēģiniet vēlreiz.</string>
     <string name="hestia_submission_too_large">Čeks ir pārāk liels serverim. Saīsiniet tekstu un nolasiet to vēlreiz.</string>
+    <string name="hestia_submission_draft_quota_title">Pārāk daudz atvērtu melnrakstu</string>
+    <string name="hestia_submission_draft_expired_title">Melnraksts vairs neeksistē</string>
+    <string name="hestia_submission_draft_expired">Skenējiet čeku vēlreiz.</string>
+    <string name="hestia_submission_too_large_title">Čeka teksts ir pārāk garš</string>
+    <string name="hestia_submission_disabled_title">Čeki ir izslēgti</string>
 </resources>

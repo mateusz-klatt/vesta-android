@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">Terlalu banyak struk, coba lagi dalam satu menit</string>
     <string name="hestia_submission_draft_quota">Konfirmasi atau buang beberapa draf di server, lalu coba lagi.</string>
     <string name="hestia_submission_too_large">Struk terlalu besar untuk server. Persingkat teks lalu baca lagi.</string>
+    <string name="hestia_submission_draft_quota_title">Terlalu banyak draf terbuka</string>
+    <string name="hestia_submission_draft_expired_title">Draf tidak ada lagi</string>
+    <string name="hestia_submission_draft_expired">Pindai struk lagi.</string>
+    <string name="hestia_submission_too_large_title">Teks struk terlalu panjang</string>
+    <string name="hestia_submission_disabled_title">Struk dinonaktifkan</string>
 </resources>

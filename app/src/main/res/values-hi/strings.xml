@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="scan_on_device">टेक्स्ट इसी फ़ोन पर पढ़ा जाता है। आपके सर्वर पर केवल टेक्स्ट भेजा जाता है, कार्ड नंबर हटा दिए जाते हैं। फ़ोटो न तो सहेजी जाती है और न ही अपलोड की जाती है।</string>
-    <string name="take_receipt_photo">फ़ोटो लें</string>
     <string name="pick_receipt_photo">एक फ़ोटो चुनें</string>
     <string name="reading_receipt">रसीद पढ़ी जा रही है…</string>
-    <string name="recognized_text">पहचाना गया टेक्स्ट</string>
     <string name="camera_unavailable">कैमरा नहीं खुल सका।</string>
     <string name="receipt_camera_access_off">कैमरे की अनुमति बंद है। रसीद की फ़ोटो लेने के लिए सेटिंग्स में अनुमति दें।</string>
     <string name="photo_picker_unavailable">फ़ोटो चुनने की स्क्रीन नहीं खुल सकी।</string>

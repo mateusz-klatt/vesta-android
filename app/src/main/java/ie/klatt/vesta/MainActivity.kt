@@ -368,13 +368,7 @@ internal fun ReceiptScreen(state: ReceiptScanUi, actions: ReceiptScreenActions, 
                         Text(stringResource(R.string.reading_receipt))
                     }
                 }
-                state.message?.let { message ->
-                    Text(
-                        text = stringResource(message),
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    )
-                }
+                state.message?.let { ReceiptIssue(it) }
                 if (state.offersCameraSettings) {
                     val context = LocalContext.current
                     OutlinedButton(onClick = context::openAppSettings) {
@@ -388,7 +382,7 @@ internal fun ReceiptScreen(state: ReceiptScanUi, actions: ReceiptScreenActions, 
                         value = text,
                         onValueChange = actions.onEditText,
                         enabled = !state.isBusy,
-                        label = { Text(stringResource(R.string.recognized_text)) },
+                        label = { Text(stringResource(R.string.hestia_submission_text)) },
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 5,
                         maxLines = 12,
@@ -417,7 +411,7 @@ private fun ReceiptCaptureOptions(state: ReceiptScanUi, actions: ReceiptScreenAc
         enabled = !state.isBusy && state.cameraAvailable,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Text(stringResource(R.string.take_receipt_photo))
+        Text(stringResource(R.string.hestia_submission_scan))
     }
     OutlinedButton(
         onClick = actions.onPhotoPicker,

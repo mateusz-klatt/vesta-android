@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="scan_on_device">এই ফোনেই টেক্সট পড়া হয়। কার্ড নম্বর মুছে ফেলার পর শুধুমাত্র টেক্সট আপনার সার্ভারে পাঠানো হয়। ছবিটি সংরক্ষণ বা আপলোড করা হয় না।</string>
-    <string name="take_receipt_photo">ছবি তুলুন</string>
     <string name="pick_receipt_photo">ছবি বেছে নিন</string>
     <string name="reading_receipt">রসিদ পড়া হচ্ছে…</string>
-    <string name="recognized_text">শনাক্ত করা লেখা</string>
     <string name="camera_unavailable">ক্যামেরা খোলা যায়নি।</string>
     <string name="receipt_camera_access_off">ক্যামেরা ব্যবহারের অনুমতি নেই। রসিদের ছবি তুলতে সেটিংসে অনুমতি দিন।</string>
     <string name="photo_picker_unavailable">ছবি বাছাইয়ের পর্দা খোলা যায়নি।</string>

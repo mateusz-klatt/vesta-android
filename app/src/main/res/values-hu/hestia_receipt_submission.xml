@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">Túl sok nyugta, próbáld újra egy perc múlva</string>
     <string name="hestia_submission_draft_quota">Hagyj jóvá vagy vess el néhány piszkozatot a szerveren, majd próbáld újra.</string>
     <string name="hestia_submission_too_large">A nyugta túl nagy a szerver számára. Rövidítsd a szöveget, és olvasd be újra.</string>
+    <string name="hestia_submission_draft_quota_title">Túl sok nyitott piszkozat</string>
+    <string name="hestia_submission_draft_expired_title">A piszkozat már nem létezik</string>
+    <string name="hestia_submission_draft_expired">Szkenneld be újra a nyugtát.</string>
+    <string name="hestia_submission_too_large_title">A nyugta szövege túl hosszú</string>
+    <string name="hestia_submission_disabled_title">A nyugták ki vannak kapcsolva</string>
 </resources>

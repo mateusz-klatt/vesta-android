@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="scan_on_device">Tekstas nuskaitomas šiame telefone. Į jūsų serverį siunčiamas tik tekstas, iš kurio pašalinti kortelių numeriai. Nuotrauka neišsaugoma ir neįkeliama.</string>
-    <string name="take_receipt_photo">Nufotografuokite</string>
     <string name="pick_receipt_photo">Pasirinkite nuotrauką</string>
     <string name="reading_receipt">Nuskaitomas kvitas…</string>
-    <string name="recognized_text">Atpažintas tekstas</string>
     <string name="camera_unavailable">Nepavyko atidaryti fotoaparato.</string>
     <string name="receipt_camera_access_off">Prieiga prie kameros išjungta. Norėdami nufotografuoti kvitą, suteikite prieigą nustatymuose.</string>
     <string name="photo_picker_unavailable">Nepavyko atidaryti nuotraukų pasirinkimo lango.</string>

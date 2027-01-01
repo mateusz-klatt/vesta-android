@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">Prea multe bonuri, încearcă din nou peste un minut</string>
     <string name="hestia_submission_draft_quota">Confirmă sau renunță la câteva ciorne de pe server, apoi încearcă din nou.</string>
     <string name="hestia_submission_too_large">Bonul este prea mare pentru server. Scurtează textul și citește-l din nou.</string>
+    <string name="hestia_submission_draft_quota_title">Prea multe ciorne deschise</string>
+    <string name="hestia_submission_draft_expired_title">Ciorna nu mai există</string>
+    <string name="hestia_submission_draft_expired">Scanează bonul din nou.</string>
+    <string name="hestia_submission_too_large_title">Textul bonului este prea lung</string>
+    <string name="hestia_submission_disabled_title">Bonurile sunt dezactivate</string>
 </resources>

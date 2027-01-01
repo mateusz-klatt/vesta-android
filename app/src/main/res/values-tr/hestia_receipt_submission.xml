@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">Çok fazla fiş var, bir dakika sonra tekrar deneyin</string>
     <string name="hestia_submission_draft_quota">Sunucudaki bazı taslakları onaylayın veya atın, ardından yeniden deneyin.</string>
     <string name="hestia_submission_too_large">Fiş sunucu için çok büyük. Metni kısaltın ve yeniden okuyun.</string>
+    <string name="hestia_submission_draft_quota_title">Çok fazla açık taslak</string>
+    <string name="hestia_submission_draft_expired_title">Taslak artık yok</string>
+    <string name="hestia_submission_draft_expired">Fişi yeniden tarayın.</string>
+    <string name="hestia_submission_too_large_title">Fiş metni çok uzun</string>
+    <string name="hestia_submission_disabled_title">Fişler kapalı</string>
 </resources>

@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">Troppi scontrini, riprova tra un minuto</string>
     <string name="hestia_submission_draft_quota">Conferma o scarta alcune bozze sul server, poi riprova.</string>
     <string name="hestia_submission_too_large">Lo scontrino è troppo grande per il server. Accorcia il testo e leggilo di nuovo.</string>
+    <string name="hestia_submission_draft_quota_title">Troppe bozze aperte</string>
+    <string name="hestia_submission_draft_expired_title">La bozza non esiste più</string>
+    <string name="hestia_submission_draft_expired">Scansiona di nuovo lo scontrino.</string>
+    <string name="hestia_submission_too_large_title">Il testo dello scontrino è troppo lungo</string>
+    <string name="hestia_submission_disabled_title">Gli scontrini sono disattivati</string>
 </resources>

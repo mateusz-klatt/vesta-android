@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">Слишком много чеков, повторите попытку через минуту</string>
     <string name="hestia_submission_draft_quota">Подтвердите или отклоните некоторые черновики на сервере и повторите попытку.</string>
     <string name="hestia_submission_too_large">Чек слишком большой для сервера. Сократите текст и считайте его снова.</string>
+    <string name="hestia_submission_draft_quota_title">Слишком много открытых черновиков</string>
+    <string name="hestia_submission_draft_expired_title">Черновик больше не существует</string>
+    <string name="hestia_submission_draft_expired">Отсканируйте чек ещё раз.</string>
+    <string name="hestia_submission_too_large_title">Текст чека слишком длинный</string>
+    <string name="hestia_submission_disabled_title">Чеки отключены</string>
 </resources>

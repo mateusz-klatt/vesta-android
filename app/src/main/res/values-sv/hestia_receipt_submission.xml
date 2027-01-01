@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">För många kvitton, försök igen om en minut</string>
     <string name="hestia_submission_draft_quota">Bekräfta eller kassera några utkast på servern och försök igen.</string>
     <string name="hestia_submission_too_large">Kvittot är för stort för servern. Korta texten och läs den igen.</string>
+    <string name="hestia_submission_draft_quota_title">För många öppna utkast</string>
+    <string name="hestia_submission_draft_expired_title">Utkastet finns inte längre</string>
+    <string name="hestia_submission_draft_expired">Skanna kvittot igen.</string>
+    <string name="hestia_submission_too_large_title">Kvittotexten är för lång</string>
+    <string name="hestia_submission_disabled_title">Kvitton är avstängda</string>
 </resources>

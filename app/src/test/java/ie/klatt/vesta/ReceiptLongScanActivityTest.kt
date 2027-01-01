@@ -68,7 +68,7 @@ class ReceiptLongScanActivityTest {
 
         compose.runOnIdle { scan.onPhotoPicked(null) }
         compose.onNodeWithText("Add another photo").performClick()
-        compose.onNodeWithText("Take a photo").performClick()
+        compose.onNodeWithText("Scan receipt").performClick()
         compose.runOnIdle {
             assertTrue(scan.ui.isWaitingForPhoto)
             scan.onCameraResult(saved = false)
@@ -85,7 +85,7 @@ class ReceiptLongScanActivityTest {
         compose.onNodeWithText("Scan receipt").performClick()
         val scan = viewModel()
         compose.onNodeWithText("Scan a long receipt").performScrollTo().performClick()
-        compose.onNodeWithText("Take a photo").performClick()
+        compose.onNodeWithText("Scan receipt").performClick()
         val capture = compose.runOnIdle {
             scan.onCameraResult(saved = true)
             checkNotNull(scan.ui.stagedPhotos).single()

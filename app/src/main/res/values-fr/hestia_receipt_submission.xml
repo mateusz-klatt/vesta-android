@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">Trop de tickets, réessayez dans une minute</string>
     <string name="hestia_submission_draft_quota">Confirmez ou supprimez certains brouillons sur le serveur, puis réessayez.</string>
     <string name="hestia_submission_too_large">Le ticket est trop volumineux pour le serveur. Raccourcissez le texte et relisez-le.</string>
+    <string name="hestia_submission_draft_quota_title">Trop de brouillons ouverts</string>
+    <string name="hestia_submission_draft_expired_title">Le brouillon n’existe plus</string>
+    <string name="hestia_submission_draft_expired">Scannez à nouveau le ticket.</string>
+    <string name="hestia_submission_too_large_title">Le texte du ticket est trop long</string>
+    <string name="hestia_submission_disabled_title">Les tickets sont désactivés</string>
 </resources>

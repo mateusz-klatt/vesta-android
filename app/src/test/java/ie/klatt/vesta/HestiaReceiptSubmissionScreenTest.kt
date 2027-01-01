@@ -168,6 +168,57 @@ class HestiaReceiptSubmissionScreenTest {
     }
 
     @Test
+    fun errorsWithATitleOnTheIPhoneHaveItHereToo() {
+        fun refused(status: Int, code: String) = HestiaResponse(status, """{"ok":false,"error":"$code"}""")
+        var readReply: HestiaResponse? = null
+        var saveReply: HestiaResponse? = null
+        val fixture = ReceiptSubmissionFixture(requestScope) { action ->
+            when (action) {
+                "parse-text" -> readReply
+                "confirm" -> saveReply
+                else -> null
+            }
+        }
+        compose.setContent { MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = {}) } }
+
+        val readErrors = listOf(
+            Triple(
+                refused(413, "budget_receipt_quota_exceeded"),
+                "Too many open drafts", "Confirm or discard some drafts on the server, then try again.",
+            ),
+            Triple(
+                HestiaResponse(413),
+                "Receipt text is too long", "The receipt is too large for the server. Shorten the text and read it again.",
+            ),
+            Triple(
+                refused(404, "budget_receipts_disabled"),
+                "Receipts are turned off", "The server owner has not enabled receipts yet.",
+            ),
+        )
+        for ((reply, title, message) in readErrors) {
+            readReply = reply
+            compose.onNodeWithText("Read receipt").performClick()
+            compose.onNodeWithText(title).assertIsDisplayed()
+            compose.onNodeWithText(message).assertIsDisplayed()
+            compose.onNodeWithText("Initial fixture text").assertIsDisplayed()
+        }
+        // An error without a title on the iPhone list stays one sentence.
+        readReply = HestiaResponse(429)
+        compose.onNodeWithText("Read receipt").performClick()
+        compose.onNodeWithText("Too many receipts, try again in a minute").assertIsDisplayed()
+        compose.onNodeWithText("Receipts are turned off").assertDoesNotExist()
+
+        readReply = null
+        saveReply = refused(404, "budget_receipt_not_found")
+        compose.onNodeWithText("Read receipt").performClick()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Save receipt"))
+        compose.onNodeWithText("Save receipt").performClick()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Draft no longer exists"))
+        compose.onNodeWithText("Draft no longer exists").assertIsDisplayed()
+        compose.onNodeWithText("Scan the receipt again.").assertIsDisplayed()
+    }
+
+    @Test
     fun inFlightConfirmationSurvivesDisposalAndRedeliveryToRecreatedScreen() {
         val entered = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
@@ -527,6 +578,55 @@ class HestiaReceiptSubmissionStoreTest {
         blank.store.editText("   ")
         blank.store.readText().join()
         assertEquals(R.string.hestia_submission_rejected, blank.store.ui.value.issue)
+    }
+
+    @Test
+    fun turnedOffReceiptsKeepTheStepWithEverythingInIt() = runTest {
+        for (code in listOf("budget_receipts_disabled", "budget_disabled")) {
+            var off = true
+            val fixture = ReceiptSubmissionFixture(this) { action ->
+                HestiaResponse(404, """{"ok":false,"error":"$code"}""").takeIf { off && action != "delete" }
+            }
+            val store = fixture.store
+            store.editText("Edited fixture text")
+            store.readText().join()
+            assertEquals(HestiaReceiptSubmissionPage.Text("Edited fixture text"), store.ui.value.page)
+            assertEquals(R.string.hestia_receipt_group_disabled, store.ui.value.issue)
+
+            off = false
+            store.readText().join()
+            store.editFields { copy(shop = "Edited fixture shop") }
+            off = true
+            store.save().join()
+            assertEquals("Edited fixture shop", (store.ui.value.page as HestiaReceiptSubmissionPage.Review).fields.shop)
+            assertEquals(R.string.hestia_receipt_group_disabled, store.ui.value.issue)
+
+            off = false
+            store.save().join()
+            assertEquals(HestiaReceiptSubmissionPage.Saved(linked = false), store.ui.value.page)
+        }
+    }
+
+    @Test
+    fun anExpiredDraftIsNamedAndItsTextCanBeReadAgain() = runTest {
+        var expired = true
+        val fixture = ReceiptSubmissionFixture(this) { action ->
+            HestiaResponse(404, """{"ok":false,"error":"budget_receipt_not_found"}""").takeIf { expired && action != "parse-text" }
+        }
+        val store = fixture.store
+        store.readText().join()
+        store.save().join()
+        assertTrue(store.ui.value.page is HestiaReceiptSubmissionPage.Review)
+        assertEquals(R.string.hestia_submission_draft_expired, store.ui.value.issue)
+        store.backToText().join()
+        assertEquals(HestiaReceiptSubmissionPage.Text("Initial fixture text"), store.ui.value.page)
+        assertNull(store.ui.value.issue)
+
+        expired = false
+        store.readText().join()
+        store.save().join()
+        assertEquals(HestiaReceiptSubmissionPage.Saved(linked = false), store.ui.value.page)
+        assertEquals(listOf("parse-text", "confirm", "delete", "parse-text", "confirm"), fixture.actions)
     }
 
     @Test
