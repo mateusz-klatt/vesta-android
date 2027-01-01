@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">Fixed payments still due</string>
     <string name="hestia_budget_everyday_spending">Everyday spending at this pace</string>
     <string name="hestia_budget_savings_spare">You can move to savings</string>
-    <string name="hestia_budget_savings_missing">Missing on the accounts</string>
+    <string name="hestia_budget_accounts_now">Available on accounts now</string>
+    <string name="hestia_budget_accounts_left">Left, not counting next month\'s income</string>
+    <string name="hestia_budget_accounts_unknown">Unknown: an account balance, card limit, or up-to-date transaction list is missing</string>
+    <string name="hestia_budget_accounts_spending">Expected spending</string>
+    <string name="hestia_budget_accounts_projection">Forecast for %1$s without further income</string>
+    <string name="hestia_budget_accounts_gap">On %1$s you may be %2$s short even if you stay within budget.</string>
+    <string name="hestia_budget_accounts_no_move">No transfer needed if you stay within budget and income arrives on time.</string>
+    <string name="hestia_budget_accounts_details">How it adds up</string>
+    <string name="hestia_budget_accounts_note">What is left is the current accounts minus card debt and income that already came in for the next month. It includes money from earlier months. Spending until the month ends still has to come out of it.</string>
+    <string name="hestia_budget_accounts_minimum">Lowest projected balance with expected income · %1$s</string>
+    <string name="hestia_budget_accounts_rent">Covered by rent</string>
+    <string name="hestia_budget_accounts_everyday">Everyday spending within budget</string>
     <string name="hestia_budget_forecast_no_history">Too little history for a forecast</string>
 </resources>

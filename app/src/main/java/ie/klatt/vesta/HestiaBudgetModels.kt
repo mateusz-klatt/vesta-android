@@ -2,6 +2,7 @@ package ie.klatt.vesta
 
 import java.math.BigDecimal
 import java.time.Instant
+import java.time.LocalDate
 import java.time.YearMonth
 import java.util.Locale
 
@@ -129,8 +130,9 @@ internal sealed interface HestiaBudgetMonthForecast {
 internal enum class HestiaBudgetForecastStatus { WithinBudget, RunsOut, AlreadyReached, NoBudget, Other }
 
 /**
- * The rest of the month at the present pace, and what can be moved to savings now.
- * Every figure is hestia's, so the web and both apps show the same ones.
+ * The rest of the month at the present pace, and the money on the accounts now.
+ * Every figure is hestia's, so the web and both apps show the same ones. Vesta only works out
+ * [HestiaBudgetSavings.atMonthEnd], and only for an older hestia that doesn't send it.
  */
 internal data class HestiaBudgetForecast(
     val status: HestiaBudgetForecastStatus,
@@ -147,23 +149,48 @@ internal data class HestiaBudgetForecast(
     val savings: HestiaBudgetSavings? = null,
 )
 
-internal data class HestiaBudgetSavingsShare(val holder: HestiaBudgetAccountHolder?, val spare: BigDecimal?)
-
-internal data class HestiaBudgetSavings(
-    /** Below zero, so much is missing on the accounts. Null while a balance or a card limit isn't known. */
+/** One holder's part of [HestiaBudgetSavings]. */
+internal data class HestiaBudgetSavingsShare(
+    val holder: HestiaBudgetAccountHolder?,
+    val leftNow: BigDecimal?,
+    val stillToPay: BigDecimal?,
     val spare: BigDecimal?,
-    /** A balance is old, or an account or a card limit is left out. */
+)
+
+/** The money on the current accounts now, and what the rest of the month leaves of it. */
+internal data class HestiaBudgetSavings(
+    /** After card debt, and without income for the next month. Null while a balance or a card limit isn't known. */
+    val leftNow: BigDecimal?,
+    /** Everyday spending and fixed payments that still leave the accounts this month. */
+    val stillToPay: BigDecimal?,
+    /** On the last day of the month without further income. Only a forecast: below zero, nothing is missing yet. */
+    val atMonthEnd: BigDecimal?,
+    /** Above zero, so much can go to savings. */
+    val spare: BigDecimal?,
+    /** A balance is old, or an amount isn't known. */
     val isIncomplete: Boolean,
     val shares: List<HestiaBudgetSavingsShare>,
+    val outlook: HestiaBudgetAccountsOutlook? = null,
 ) {
-    val isMissing: Boolean get() = spare?.let { it.signum() < 0 } == true
-
-    /** Below a title about missing money, a plus marks what somebody has to spare. */
-    fun needsPlus(share: HestiaBudgetSavingsShare): Boolean = isMissing && share.spare?.let { it.signum() > 0 } == true
-
     /** Without any holder there is only the total. */
     val showsShares: Boolean get() = shares.any { it.holder != null }
 }
+
+/**
+ * The accounts on every day until the month ends, with the expected income and with everyday spending within the budget.
+ * hestia sends it from 0.141.0 on, once it knows the balances. Only with it is a spare below zero really missing.
+ */
+internal data class HestiaBudgetAccountsOutlook(
+    val lowest: BigDecimal,
+    /** The first day with the lowest balance. */
+    val lowestOn: LocalDate,
+    /** Less is missing than one day of everyday spending. */
+    val isMinor: Boolean = false,
+    val expectedIncome: BigDecimal? = null,
+    /** What expected rent pays of a mortgage. */
+    val rentCover: BigDecimal? = null,
+    val everydaySpending: BigDecimal? = null,
+)
 
 /** The money on the selected accounts now. Every amount comes from hestia: Vesta never adds accounts up. */
 internal data class HestiaBudgetMoney(val sections: List<HestiaBudgetMoneySection>)

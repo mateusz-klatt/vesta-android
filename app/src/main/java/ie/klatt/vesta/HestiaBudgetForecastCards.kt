@@ -1,18 +1,34 @@
 package ie.klatt.vesta
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import java.math.BigDecimal
+import java.time.YearMonth
 
 /**
  * What will be left at the month end at the present pace, and how hestia gets there from what remains now.
@@ -61,47 +77,148 @@ internal fun HestiaBudgetForecastCard(
     }
 }
 
-/** How much can be moved to savings now, in total and from whose accounts. */
+/** The money on the accounts now, and what the rest of the month leaves of it. A forecast below zero isn't red. */
 @Composable
-internal fun HestiaBudgetSavingsCard(savings: HestiaBudgetSavings, formats: BudgetFormats) {
-    val isMissing = savings.isMissing
+internal fun HestiaBudgetSavingsCard(savings: HestiaBudgetSavings, month: YearMonth, formats: BudgetFormats) {
     HestiaCard(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ForecastHeading(if (isMissing) R.string.hestia_budget_savings_missing else R.string.hestia_budget_savings_spare)
-        savings.spare?.let { ForecastAmount(formats.amount(it.abs()), isMissing) }
+        ForecastHeading(R.string.hestia_budget_accounts_now)
+        if (savings.leftNow == null) {
+            Text(
+                stringResource(R.string.hestia_budget_accounts_unknown),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                ForecastAmount(formats.amount(savings.leftNow), isMissing = savings.leftNow.signum() < 0)
+                Text(
+                    stringResource(R.string.hestia_budget_accounts_left),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         if (savings.isIncomplete) BalanceWarning(R.string.hestia_budget_balances_incomplete)
-        if (savings.showsShares) savings.shares.forEach { ForecastShare(it, formats, plus = savings.needsPlus(it)) }
+        savings.stillToPay?.let {
+            HorizontalDivider()
+            ForecastStep(R.string.hestia_budget_accounts_spending, formats.amount(it))
+        }
+        savings.atMonthEnd?.let {
+            ForecastStep(
+                stringResource(R.string.hestia_budget_accounts_projection, formats.day(month.atEndOfMonth())),
+                formats.amount(it),
+                note = savings.spare?.takeIf { it.signum() > 0 }?.let { stringResource(R.string.hestia_budget_savings_spare) },
+            )
+        }
+        if (savings.spare != null && savings.outlook != null) SavingsAdvice(savings.spare, savings.outlook, formats)
+        SavingsDetails(savings, formats)
+    }
+}
+
+/** Whether money has to be moved to the accounts. In words, so that it doesn't depend on the colour. */
+@Composable
+private fun SavingsAdvice(spare: BigDecimal, outlook: HestiaBudgetAccountsOutlook, formats: BudgetFormats) {
+    if (spare.signum() > 0) return
+    val isMissing = spare.signum() < 0
+    Text(
+        if (isMissing) {
+            stringResource(R.string.hestia_budget_accounts_gap, formats.day(outlook.lowestOn), formats.exactAmount(spare.abs()))
+        } else {
+            stringResource(R.string.hestia_budget_accounts_no_move)
+        },
+        style = MaterialTheme.typography.bodyMedium,
+        color = if (isMissing && !outlook.isMinor) {
+            MaterialTheme.colorScheme.error
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+    )
+}
+
+/** What the amount is made of and whose it is, closed until somebody asks. */
+@Composable
+private fun SavingsDetails(savings: HestiaBudgetSavings, formats: BudgetFormats) {
+    var isOpen by rememberSaveable { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { isOpen = !isOpen }.semantics {
+            // TalkBack says "collapsed" or "expanded" for these, in the language of the phone.
+            if (isOpen) collapse { isOpen = false; true } else expand { isOpen = true; true }
+        },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(R.string.hestia_budget_accounts_details),
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.accentText,
+        )
+        Icon(painterResource(if (isOpen) R.drawable.ic_chevron_down else R.drawable.ic_chevron_end), contentDescription = null)
+    }
+    if (isOpen) {
+        Text(
+            stringResource(R.string.hestia_budget_accounts_note),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        savings.outlook?.let { SavingsOutlook(it, formats) }
+        if (savings.showsShares) savings.shares.forEach { SavingsShare(it, formats) }
     }
 }
 
 @Composable
-private fun ForecastStep(@StringRes label: Int, value: String) {
-    BudgetRow(
-        name = {
-            Text(
-                stringResource(label),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
-        amount = { Text(value, style = MaterialTheme.typography.bodyMedium) },
+private fun SavingsOutlook(outlook: HestiaBudgetAccountsOutlook, formats: BudgetFormats) {
+    ForecastStep(
+        stringResource(R.string.hestia_budget_accounts_minimum, formats.day(outlook.lowestOn)),
+        formats.amount(outlook.lowest),
     )
+    outlook.expectedIncome?.takeIf { it.signum() != 0 }?.let {
+        ForecastStep(R.string.hestia_budget_expected_income, formats.amount(it))
+    }
+    outlook.rentCover?.takeIf { it.signum() != 0 }?.let { ForecastStep(R.string.hestia_budget_accounts_rent, formats.amount(it)) }
+    outlook.everydaySpending?.let { ForecastStep(R.string.hestia_budget_accounts_everyday, formats.amount(it)) }
 }
 
 @Composable
-private fun ForecastShare(share: HestiaBudgetSavingsShare, formats: BudgetFormats, plus: Boolean) {
+private fun SavingsShare(share: HestiaBudgetSavingsShare, formats: BudgetFormats) {
+    Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        StackableRow(
+            name = { Text(holderName(share.holder), style = MaterialTheme.typography.bodyMedium) },
+            amount = {
+                if (share.spare == null) {
+                    BalanceWarning(R.string.hestia_budget_balances_incomplete)
+                } else {
+                    Text(formats.amount(share.spare), style = MaterialTheme.typography.bodyMedium)
+                }
+            },
+        )
+        // Not beside the name: two amounts would leave no room for it.
+        if (share.leftNow != null && share.stillToPay != null) {
+            Text(
+                // From left to right in every language, also when an amount has its own direction.
+                "\u2068${formats.amount(share.leftNow)}\u2069 − \u2068${formats.amount(share.stillToPay)}\u2069",
+                Modifier.align(if (isTextVeryLarge()) Alignment.Start else Alignment.End),
+                style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ForecastStep(@StringRes label: Int, value: String) = ForecastStep(stringResource(label), value)
+
+/** @param note a small line below the label. */
+@Composable
+private fun ForecastStep(label: String, value: String, note: String? = null) {
     BudgetRow(
-        name = { Text(holderName(share.holder), style = MaterialTheme.typography.bodyMedium) },
-        amount = {
-            if (share.spare == null) {
-                BalanceWarning(R.string.hestia_budget_balances_incomplete)
-            } else {
-                Text(
-                    if (plus) formats.amountWithPlus(share.spare) else formats.amount(share.spare),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (share.spare.signum() < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                )
+        name = {
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            note?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
+        amount = { Text(value, style = MaterialTheme.typography.bodyMedium) },
     )
 }
 

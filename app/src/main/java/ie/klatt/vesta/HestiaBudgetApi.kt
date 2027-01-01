@@ -5,6 +5,7 @@ import java.math.MathContext
 import java.math.RoundingMode
 import java.time.DateTimeException
 import java.time.Instant
+import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -60,7 +61,8 @@ internal class HestiaBudgetApi(private val transport: HestiaTransport = HttpsHes
             period?.let { put("period", it.toString()) }
             currency?.let { put("currency", it) }
         }
-        return month(access, query, BudgetForecastContract, isCurrent)
+        return month(access, query, BudgetOutlookContract, isCurrent)
+            ?: month(access, query, BudgetForecastContract, isCurrent)
             // hestia is older than the forecast. It still has the month without one.
             ?: month(access, query, contractVersion = null, isCurrent)
             ?: throw HestiaBudgetFailure(HestiaBudgetFailureKind.InvalidRequest)
@@ -173,7 +175,10 @@ internal class HestiaBudgetApi(private val transport: HestiaTransport = HttpsHes
 
 internal const val MonthlyBudgetPath = "/api/budget/analytics/monthly-budget"
 
-/** The first version with the month's forecast. An older hestia refuses a request that names it. */
+/** The first version that says what the accounts lack and when. An older hestia refuses a request that names it. */
+private const val BudgetOutlookContract = "0.141.0"
+
+/** The first version with the month's forecast. Older ones refuse it in the same way. */
 private const val BudgetForecastContract = "0.111.0"
 private const val BudgetCategoriesPath = "/api/budget/analytics/categories"
 private const val BudgetOverviewPath = "/api/budget/analytics/overview"
@@ -238,19 +243,56 @@ private fun JsonObject.budgetForecast(): HestiaBudgetForecast = HestiaBudgetFore
     remaining = requiredBudgetObject("month_end").budgetMoney("remaining"),
     // A date of this month, as 2026-12-28.
     exhaustionDay = budgetText("runs_out_on")?.takeLast(2)?.toIntOrNull(),
-    savings = budgetObject("savings")?.let { savings ->
-        val spare = savings.nullableBudgetMoney("spare")
-        HestiaBudgetSavings(
-            spare = spare,
-            isIncomplete = savings.budgetText("status") == "partial" || spare == null,
-            shares = savings.budgetObjects("holders").map { share ->
-                HestiaBudgetSavingsShare(share.budgetObject("holder")?.budgetHolder(), share.nullableBudgetMoney("spare"))
-            },
-        )
-    },
+    savings = budgetObject("savings")?.budgetSavings(),
 )
 
-/** Null only when hestia says so. A bad amount is still an error. */
+private fun JsonObject.budgetSavings(): HestiaBudgetSavings {
+    val leftNow = nullableBudgetMoney("left_now")
+    val stillToPay = nullableBudgetMoney("still_to_pay")
+    val spare = nullableBudgetMoney("spare")
+    return HestiaBudgetSavings(
+        leftNow = leftNow,
+        stillToPay = stillToPay,
+        atMonthEnd = when {
+            "at_pace" in this -> nullableBudgetMoney("at_pace")
+            // hestia before 0.141.0 has no field for it.
+            leftNow == null || stillToPay == null -> null
+            else -> leftNow - stillToPay
+        },
+        spare = spare,
+        isIncomplete = budgetText("status") == "partial" || leftNow == null || spare == null,
+        shares = budgetObjects("holders").map {
+            HestiaBudgetSavingsShare(
+                holder = it.budgetObject("holder")?.budgetHolder(),
+                leftNow = it.nullableBudgetMoney("left_now"),
+                stillToPay = it.nullableBudgetMoney("still_to_pay"),
+                spare = it.nullableBudgetMoney("spare"),
+            )
+        },
+        // Before 0.141.0 the spare is a forecast itself, so nothing may say that money is missing.
+        outlook = if ("at_pace" in this) budgetAccountsOutlook() else null,
+    )
+}
+
+/** Null while a balance isn't known. */
+private fun JsonObject.budgetAccountsOutlook(): HestiaBudgetAccountsOutlook? {
+    val lowest = nullableBudgetMoney("in_budget")
+    val lowestOn = budgetText("lowest_on")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    val expectedIncome = nullableBudgetMoney("expected_income")
+    val rentCover = nullableBudgetMoney("rent_cover")
+    val everydaySpending = nullableBudgetMoney("everyday_in_budget")
+    if (lowest == null || lowestOn == null) return null
+    return HestiaBudgetAccountsOutlook(
+        lowest = lowest,
+        lowestOn = lowestOn,
+        isMinor = budgetFlag("shortfall_is_minor"),
+        expectedIncome = expectedIncome,
+        rentCover = rentCover,
+        everydaySpending = everydaySpending,
+    )
+}
+
+/** Null when hestia doesn't know the amount or doesn't send it. A bad one is still an error. */
 private fun JsonObject.nullableBudgetMoney(field: String): BigDecimal? =
     if (this[field] == null || this[field] is JsonNull) null else budgetMoney(field)
 

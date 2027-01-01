@@ -168,29 +168,22 @@ internal fun rememberAlarmDateFormat(): (Double) -> String {
 }
 
 /** Hestia keeps receipt amounts with up to four decimals. */
-private const val ReceiptMoneyDecimals = 4
+internal const val ReceiptMoneyDecimals = 4
 
 /**
  * Money as iOS writes it. ICU's own formatter separates a currency code from the digits (`PLN 49.99`);
  * java.text does not. Null when the code is not a currency.
  *
- * @param exact also shows decimals that the currency doesn't have, up to the four that hestia keeps.
- * @param plus also puts a sign before an amount above zero.
+ * @param decimals shows up to so many decimals, even if the currency has fewer.
  */
-internal fun hestiaMoneyFormat(
-    locale: Locale,
-    code: String,
-    exact: Boolean = false,
-    plus: Boolean = false,
-): ((BigDecimal) -> String)? {
+internal fun hestiaMoneyFormat(locale: Locale, code: String, decimals: Int = 0): ((BigDecimal) -> String)? {
     // java.util.Currency knows the ISO codes; ICU accepts any three letters.
     val digits = runCatching { java.util.Currency.getInstance(code) }.getOrNull()?.defaultFractionDigits ?: return null
     if (digits < 0) return { "${it.toPlainString()} $code" }
     // NumberFormat drops the currency for locales with Roman or Chinese numerals; this formatter keeps it.
     val format = NumberFormatter.withLocale(locale)
         .unit(Currency.getInstance(code))
-        .precision(Precision.minMaxFraction(digits, if (exact) maxOf(digits, ReceiptMoneyDecimals) else digits))
-        .sign(if (plus) NumberFormatter.SignDisplay.ALWAYS else NumberFormatter.SignDisplay.AUTO)
+        .precision(Precision.minMaxFraction(digits, maxOf(digits, decimals)))
     return { format.format(it).toString() }
 }
 

@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">Atlikušie fiksētie maksājumi</string>
     <string name="hestia_budget_everyday_spending">Ikdienas tēriņi šādā tempā</string>
     <string name="hestia_budget_savings_spare">Varat pārskaitīt uzkrājumos</string>
-    <string name="hestia_budget_savings_missing">Kontos trūkst</string>
+    <string name="hestia_budget_accounts_now">Šobrīd kontos pieejams</string>
+    <string name="hestia_budget_accounts_left">Atlikums bez nākamā mēneša ienākumiem</string>
+    <string name="hestia_budget_accounts_unknown">Nezināms: trūkst konta atlikuma, kartes limita vai aktuāla darījumu saraksta</string>
+    <string name="hestia_budget_accounts_spending">Paredzamie izdevumi</string>
+    <string name="hestia_budget_accounts_projection">Prognoze bez papildu ienākumiem (%1$s)</string>
+    <string name="hestia_budget_accounts_gap">Pat ievērojot budžetu, %1$s var pietrūkt %2$s.</string>
+    <string name="hestia_budget_accounts_no_move">Ja ievērosiet budžetu un ienākumi būs saņemti laikus, pārskaitījums nebūs vajadzīgs.</string>
+    <string name="hestia_budget_accounts_details">Kā tas aprēķināts</string>
+    <string name="hestia_budget_accounts_note">Atlikumu veido norēķinu konti mīnus karšu parāds un ienākumi, kas jau saņemti nākamajam mēnesim. Tajā ietilpst arī iepriekšējo mēnešu nauda. Tēriņi līdz mēneša beigām joprojām jāsedz no šīs summas.</string>
+    <string name="hestia_budget_accounts_minimum">Mazākais prognozētais atlikums ar gaidāmajiem ienākumiem · %1$s</string>
+    <string name="hestia_budget_accounts_rent">Segts no īres ienākumiem</string>
+    <string name="hestia_budget_accounts_everyday">Ikdienas izdevumi budžeta ietvaros</string>
     <string name="hestia_budget_forecast_no_history">Pārāk maz datu prognozei</string>
 </resources>

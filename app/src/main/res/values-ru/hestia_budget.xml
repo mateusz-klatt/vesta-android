@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">Предстоящие постоянные платежи</string>
     <string name="hestia_budget_everyday_spending">Повседневные расходы в таком темпе</string>
     <string name="hestia_budget_savings_spare">Можно перевести в сбережения</string>
-    <string name="hestia_budget_savings_missing">Не хватает на счетах</string>
+    <string name="hestia_budget_accounts_now">Сейчас доступно на счетах</string>
+    <string name="hestia_budget_accounts_left">Остаётся без учёта доходов на следующий месяц</string>
+    <string name="hestia_budget_accounts_unknown">Неизвестно: отсутствует остаток счёта, лимит карты или актуальный список операций</string>
+    <string name="hestia_budget_accounts_spending">Ожидаемые расходы</string>
+    <string name="hestia_budget_accounts_projection">Прогноз на %1$s без новых поступлений</string>
+    <string name="hestia_budget_accounts_gap">Даже если уложиться в бюджет, %1$s может не хватить %2$s.</string>
+    <string name="hestia_budget_accounts_no_move">Если расходы останутся в пределах бюджета и деньги поступят вовремя, перевод не понадобится.</string>
+    <string name="hestia_budget_accounts_details">Как это получается</string>
+    <string name="hestia_budget_accounts_note">Остаток — это текущие счета минус задолженность по картам и доходы, которые уже поступили на следующий месяц. Сюда входят и деньги с прошлых месяцев. Расходы до конца месяца ещё нужно покрыть из этой суммы.</string>
+    <string name="hestia_budget_accounts_minimum">Минимальный прогнозируемый остаток с учётом ожидаемых поступлений · %1$s</string>
+    <string name="hestia_budget_accounts_rent">Покрыто арендой</string>
+    <string name="hestia_budget_accounts_everyday">Повседневные расходы в пределах бюджета</string>
     <string name="hestia_budget_forecast_no_history">Недостаточно данных для прогноза</string>
 </resources>

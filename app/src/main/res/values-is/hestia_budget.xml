@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">Fastar greiðslur út mánuðinn</string>
     <string name="hestia_budget_everyday_spending">Dagleg útgjöld á þessum hraða</string>
     <string name="hestia_budget_savings_spare">Þú getur fært í sparnað</string>
-    <string name="hestia_budget_savings_missing">Vantar á reikningana</string>
+    <string name="hestia_budget_accounts_now">Tiltækt á reikningum núna</string>
+    <string name="hestia_budget_accounts_left">Eftir án tekna næsta mánaðar</string>
+    <string name="hestia_budget_accounts_unknown">Óþekkt: vantar reikningsstöðu, kortamörk eða uppfærðan færslulista</string>
+    <string name="hestia_budget_accounts_spending">Áætluð útgjöld</string>
+    <string name="hestia_budget_accounts_projection">Spá fyrir %1$s án frekari tekna</string>
+    <string name="hestia_budget_accounts_gap">Þann %1$s gæti vantað %2$s, jafnvel þótt þú haldir þig við áætlunina.</string>
+    <string name="hestia_budget_accounts_no_move">Þú þarft ekki að millifæra ef þú heldur þig við áætlunina og tekjur berast á réttum tíma.</string>
+    <string name="hestia_budget_accounts_details">Svona er reiknað</string>
+    <string name="hestia_budget_accounts_note">Það sem stendur eftir eru veltureikningar að frádreginni kortaskuld og tekjum sem þegar hafa borist fyrir næsta mánuð. Þetta felur einnig í sér fé frá fyrri mánuðum. Útgjöld út mánuðinn þurfa enn að greiðast af þessu.</string>
+    <string name="hestia_budget_accounts_minimum">Áætluð lægsta staða með væntanlegum tekjum · %1$s</string>
+    <string name="hestia_budget_accounts_rent">Greitt af leigutekjum</string>
+    <string name="hestia_budget_accounts_everyday">Dagleg útgjöld innan áætlunar</string>
     <string name="hestia_budget_forecast_no_history">Of lítið af gögnum fyrir spá</string>
 </resources>

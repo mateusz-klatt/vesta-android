@@ -40,7 +40,7 @@ class HestiaMoneyFormatTest {
     @Test
     fun anExactAmountIsNotRounded() {
         fun exact(code: String, amount: String) =
-            hestiaMoneyFormat(Locale.US, code, exact = true)?.invoke(BigDecimal(amount))?.replace('\u00a0', ' ')
+            hestiaMoneyFormat(Locale.US, code, ReceiptMoneyDecimals)?.invoke(BigDecimal(amount))?.replace('\u00a0', ' ')
 
         assertEquals("PLN 0.004", exact("PLN", "0.004"))
         assertEquals("PLN 5.50", exact("PLN", "5.5"))

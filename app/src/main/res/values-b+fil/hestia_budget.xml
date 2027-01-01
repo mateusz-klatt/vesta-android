@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">Mga nakapirming bayaring natitira</string>
     <string name="hestia_budget_everyday_spending">Pang-araw-araw na gastos sa bilis na ito</string>
     <string name="hestia_budget_savings_spare">Maaari mong ilipat sa savings</string>
-    <string name="hestia_budget_savings_missing">Kulang sa mga account</string>
+    <string name="hestia_budget_accounts_now">Magagamit ngayon sa mga account</string>
+    <string name="hestia_budget_accounts_left">Natitira nang wala ang kita sa susunod na buwan</string>
+    <string name="hestia_budget_accounts_unknown">Hindi alam: hindi nakuha ang balanse ng account, limit ng card, o updated na listahan ng transaksyon</string>
+    <string name="hestia_budget_accounts_spending">Inaasahang gastos</string>
+    <string name="hestia_budget_accounts_projection">Tantiya sa %1$s kung walang karagdagang kita</string>
+    <string name="hestia_budget_accounts_gap">Kahit pasok sa badyet ang gastos, maaaring kulang ka ng %2$s sa %1$s.</string>
+    <string name="hestia_budget_accounts_no_move">Hindi mo kailangang maglipat ng pera kung pasok sa badyet ang gastos at darating sa oras ang kita.</string>
+    <string name="hestia_budget_accounts_details">Paano ito nabuo</string>
+    <string name="hestia_budget_accounts_note">Ang natitira ay ang mga current account na binawasan ng utang sa card at kitang pumasok na para sa susunod na buwan. Kasama rito ang pera mula sa mga naunang buwan. Dito pa rin kukunin ang gastusin hanggang matapos ang buwan.</string>
+    <string name="hestia_budget_accounts_minimum">Pinakamababang tinatayang balanse kasama ang inaasahang kita · %1$s</string>
+    <string name="hestia_budget_accounts_rent">Sakop ng upa</string>
+    <string name="hestia_budget_accounts_everyday">Pang-araw-araw na gastos na pasok sa badyet</string>
     <string name="hestia_budget_forecast_no_history">Kulang ang datos para sa pagtataya</string>
 </resources>

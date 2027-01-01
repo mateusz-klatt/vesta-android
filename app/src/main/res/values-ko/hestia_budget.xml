@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">남은 고정 지출</string>
     <string name="hestia_budget_everyday_spending">이 속도의 일상 지출</string>
     <string name="hestia_budget_savings_spare">저축으로 옮길 수 있는 금액</string>
-    <string name="hestia_budget_savings_missing">계좌 부족액</string>
+    <string name="hestia_budget_accounts_now">현재 계좌에서 사용 가능한 금액</string>
+    <string name="hestia_budget_accounts_left">다음 달 수입을 제외한 잔여액</string>
+    <string name="hestia_budget_accounts_unknown">알 수 없음: 계좌 잔액, 카드 한도 또는 최신 거래 내역 정보가 없습니다</string>
+    <string name="hestia_budget_accounts_spending">예상 지출</string>
+    <string name="hestia_budget_accounts_projection">추가 수입이 없을 경우 %1$s 예상 잔액</string>
+    <string name="hestia_budget_accounts_gap">예산을 지켜도 %1$s에 %2$s이 부족할 수 있습니다.</string>
+    <string name="hestia_budget_accounts_no_move">예산을 지키고 수입이 제때 들어오면 이체할 필요가 없습니다.</string>
+    <string name="hestia_budget_accounts_details">계산 내역</string>
+    <string name="hestia_budget_accounts_note">남은 금액은 입출금 계좌에서 카드 부채와 다음 달 분으로 이미 입금된 수입을 뺀 값입니다. 이전 달에서 넘어온 돈도 포함되며, 월말까지의 지출을 여기서 충당해야 합니다.</string>
+    <string name="hestia_budget_accounts_minimum">예정된 수입을 포함한 예상 최저 잔액 · %1$s</string>
+    <string name="hestia_budget_accounts_rent">임대료로 충당</string>
+    <string name="hestia_budget_accounts_everyday">예산 내 일상 지출</string>
     <string name="hestia_budget_forecast_no_history">예측하기에 데이터가 부족합니다</string>
 </resources>

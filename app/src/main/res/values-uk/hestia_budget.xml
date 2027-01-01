@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">Постійні платежі до кінця місяця</string>
     <string name="hestia_budget_everyday_spending">Щоденні витрати за такого темпу</string>
     <string name="hestia_budget_savings_spare">Можна переказати в заощадження</string>
-    <string name="hestia_budget_savings_missing">Бракує на рахунках</string>
+    <string name="hestia_budget_accounts_now">Зараз доступно на рахунках</string>
+    <string name="hestia_budget_accounts_left">Залишається без урахування доходів на наступний місяць</string>
+    <string name="hestia_budget_accounts_unknown">Невідомо: бракує залишку рахунку, ліміту картки або актуального списку операцій</string>
+    <string name="hestia_budget_accounts_spending">Очікувані витрати</string>
+    <string name="hestia_budget_accounts_projection">Прогноз на %1$s без нових надходжень</string>
+    <string name="hestia_budget_accounts_gap">Навіть якщо вкластися в бюджет, %1$s може забракнути %2$s.</string>
+    <string name="hestia_budget_accounts_no_move">Якщо витрати будуть у межах бюджету, а кошти надійдуть вчасно, переказ не знадобиться.</string>
+    <string name="hestia_budget_accounts_details">Як це виходить</string>
+    <string name="hestia_budget_accounts_note">Те, що залишається, — це поточні рахунки мінус борг за картками та доходи, які вже надійшли на наступний місяць. Сюди входять і гроші з попередніх місяців. Витрати до кінця місяця ще потрібно покрити з цієї суми.</string>
+    <string name="hestia_budget_accounts_minimum">Найнижчий прогнозований залишок з урахуванням очікуваних надходжень · %1$s</string>
+    <string name="hestia_budget_accounts_rent">Покрито орендою</string>
+    <string name="hestia_budget_accounts_everyday">Щоденні витрати в межах бюджету</string>
     <string name="hestia_budget_forecast_no_history">Замало даних для прогнозу</string>
 </resources>

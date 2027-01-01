@@ -3,15 +3,21 @@ package ie.klatt.vesta
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
@@ -24,6 +30,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -34,10 +41,13 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import java.math.BigDecimal
 import java.time.Instant
+import java.time.LocalDate
 import java.time.YearMonth
 import java.util.Locale
 import org.junit.Assert.assertEquals
@@ -592,8 +602,14 @@ class HestiaBudgetScreenTest {
             "Expected income" to "$2.50", "Not booked yet" to "-$1.20",
             "Fixed payments still due" to "-$6.00", "Everyday spending at this pace" to "-$10.00",
         )
-        shows("You can move to savings", "$82.00")
-        showsRows("Joint" to "$97.00", "Ben" to "-$15.00", "Not set" to "Incomplete")
+        shows("Available on accounts now")
+        showsRows(
+            "$110.00" to "Left, not counting next month's income", "Expected spending" to "$28.00",
+            "Forecast for Apr 30 without further income" to "$82.00", "You can move to savings" to "$82.00",
+        )
+        compose.onAllNodesWithText("$82.00").assertCountEquals(1)
+        val tops = listOf("Forecast for the month end", "Available on accounts now", "Categories").map { bounds(it).top }
+        assertEquals(tops.sorted(), tops)
         compose.onNodeWithText("Pace").assertDoesNotExist()
         compose.onNodeWithText("Budget runs out on day").assertDoesNotExist()
 
@@ -604,16 +620,13 @@ class HestiaBudgetScreenTest {
                 unsettled = BigDecimal("0.00"),
                 remaining = BigDecimal("-3.21"),
                 exhaustionDay = 28,
-                savings = HestiaBudgetSavings(BigDecimal("-7"), isIncomplete = true, shares = listOf(
-                    HestiaBudgetSavingsShare(null, BigDecimal("-7")),
-                )),
+                savings = null,
             ))))
         }
         shows("-$3.21", "Over budget pace")
         showsRows("Budget runs out on day" to "28")
-        shows("Missing on the accounts", "$7.00", "Incomplete")
-        // A step of nothing explains nothing, and without a holder there is only the total.
-        listOf("Not booked yet", "Expected income", "Not set", "You can move to savings").forEach {
+        // A step of nothing explains nothing.
+        listOf("Not booked yet", "Expected income", "Available on accounts now").forEach {
             compose.onNodeWithText(it).assertDoesNotExist()
         }
     }
@@ -640,20 +653,166 @@ class HestiaBudgetScreenTest {
     }
 
     @Test
-    fun underATitleAboutMissingMoneyAPlusMarksWhatSomebodyHasToSpare() {
-        val savings = HestiaBudgetSavings(BigDecimal("-4.50"), isIncomplete = false, shares = listOf(
-            HestiaBudgetSavingsShare(HestiaBudgetAccountHolder.Joint, BigDecimal("7.10")),
-            HestiaBudgetSavingsShare(HestiaBudgetAccountHolder.Person("Ben"), BigDecimal("-11.60")),
-            HestiaBudgetSavingsShare(HestiaBudgetAccountHolder.Person("Anna"), BigDecimal.ZERO),
+    fun aForecastBelowZeroIsNotRedAndNeedsNoTransferWithinTheBudget() {
+        val savings = mutableStateOf(forecastBelowZero)
+        showSavings { savings.value }
+        showsRow("$500.00", "Left, not counting next month's income")
+        showsRow("Expected spending", "$800.00")
+        showsRow("Forecast for Jan 31 without further income", "-$300.00")
+        compose.onNodeWithText(noTransfer).assertIsDisplayed()
+        assertEquals(emptyList<String>(), redTexts())
+        listOf("Incomplete", "You can move to savings").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+
+        // hestia before 0.141.0 sends the same forecast as the spare, and says nothing about the days until then.
+        savings.value = forecastBelowZero.copy(spare = BigDecimal("-300"), outlook = null)
+        showsRow("Forecast for Jan 31 without further income", "-$300.00")
+        listOf(noTransfer, "short").forEach { compose.onNodeWithText(it, substring = true).assertDoesNotExist() }
+        assertEquals(emptyList<String>(), redTexts())
+    }
+
+    @Test
+    fun aShortfallNamesItsDayAndIsRedUnlessItIsMinor() {
+        val savings = mutableStateOf(shortfall)
+        showSavings { savings.value }
+        val sentence = "On Jan 22 you may be $100.00 short even if you stay within budget."
+        showsRow("Forecast for Jan 31 without further income", "-$500.00")
+        assertEquals(listOf(sentence), redTexts())
+        val tops = listOf("Available on accounts now", "$500.00", "Expected spending", "-$500.00", sentence, "How it adds up")
+            .map { bounds(it).top }
+        assertEquals(tops.sorted(), tops)
+
+        savings.value = shortfall.copy(outlook = shortfall.outlook?.copy(isMinor = true))
+        compose.onNodeWithText(sentence).assertIsDisplayed()
+        assertEquals(emptyList<String>(), redTexts())
+
+        for (amount in listOf("0.004", "0.00001")) {
+            savings.value = shortfall.copy(spare = BigDecimal("-$amount"))
+            compose.onNodeWithText("On Jan 22 you may be $$amount short even if you stay within budget.").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun anAmountBelowZeroNowIsRed() {
+        showSavings { forecastBelowZero.copy(leftNow = BigDecimal("-12.50")) }
+        showsRow("-$12.50", "Left, not counting next month's income")
+        assertEquals(listOf("-$12.50"), redTexts())
+    }
+
+    @Test
+    fun howItAddsUpOpensOnRequest() {
+        val savings = mutableStateOf(shortfall)
+        showSavings { savings.value }
+        fun part(action: SemanticsPropertyKey<*>) =
+            compose.onNode(hasText("How it adds up") and SemanticsMatcher.keyIsDefined(action))
+        val note = compose.onNodeWithText("What is left is the current accounts minus card debt", substring = true)
+
+        compose.onNodeWithText("Available on accounts now").assert(isHeading())
+        note.assertDoesNotExist()
+        compose.onNodeWithText("Covered by rent").assertDoesNotExist()
+        part(SemanticsActions.Expand).performClick()
+        note.assertIsDisplayed()
+        showsRow("Lowest projected balance with expected income · Jan 22", "-$100.00")
+        showsRow("Expected income", "$450.00")
+        showsRow("Covered by rent", "$200.00")
+        showsRow("Everyday spending within budget", "$400.00")
+
+        // An income of nothing explains nothing. What the budget leaves for everyday spending can be nothing.
+        savings.value = shortfall.copy(outlook = shortfall.outlook?.copy(
+            expectedIncome = BigDecimal("0.00"), rentCover = null, everydaySpending = BigDecimal("0"),
         ))
+        showsRow("Everyday spending within budget", "$0.00")
+        listOf("Expected income", "Covered by rent").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+
+        // An older hestia has none of it.
+        savings.value = shortfall.copy(outlook = null)
+        listOf("Lowest projected", "Everyday spending").forEach {
+            compose.onNodeWithText(it, substring = true).assertDoesNotExist()
+        }
+        part(SemanticsActions.Collapse).performClick()
+        note.assertDoesNotExist()
+    }
+
+    @Test
+    fun whoseMoneyItIsNeedsAtLeastOneHolder() {
+        val savings = mutableStateOf(sampleSavings)
+        showSavings { savings.value }
+        compose.onNodeWithText("Joint").assertDoesNotExist()
+        compose.onNodeWithText("How it adds up").performClick()
+        showsRow("Joint", "$97.00", "\u2068$115.00\u2069 − \u2068$18.00\u2069")
+        showsRow("Ben", "-$15.00", "\u2068-$5.00\u2069 − \u2068$10.00\u2069")
+        showsRow("Not set", "Incomplete")
+        compose.onAllNodesWithText(" − ", substring = true).assertCountEquals(2)
+        assertEquals(emptyList<String>(), redTexts())
+
+        // Without any holder there is only the total.
+        savings.value = sampleSavings.copy(shares = listOf(share(null, "110", "28", "82")))
+        listOf("Not set", "Joint").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+    }
+
+    /** Beside a name, the two amounts would break it inside a word long before the rows stack. */
+    @Test
+    fun theTwoAmountsLeaveTheNameItsRoom() {
+        val aleksandra = share(HestiaBudgetAccountHolder.Person("Aleksandra"), "14000", "11800", "2200")
+        val scale = mutableFloatStateOf(1.3f)
         compose.setContent {
-            MaterialTheme { HestiaBudgetSavingsCard(savings, BudgetFormats(Locale.US, "USD")) }
+            CompositionLocalProvider(LocalDensity provides Density(1f, scale.floatValue)) {
+                MaterialTheme {
+                    Box(Modifier.width(290.dp)) {
+                        HestiaBudgetSavingsCard(
+                            sampleSavings.copy(shares = listOf(aleksandra)), january, BudgetFormats(Locale.US, "USD"),
+                        )
+                    }
+                }
+            }
         }
-        listOf("Joint" to "+$7.10", "Ben" to "-$11.60", "Anna" to "$0.00").forEach { (name, amount) ->
-            compose.onNode(hasText(name) and hasText(amount)).assertIsDisplayed()
+        compose.onNodeWithText("How it adds up").performClick()
+        fun part(text: String) = compose.onNodeWithText(text, substring = true, useUnmergedTree = true)
+        fun edges(text: String) = part(text).getUnclippedBoundsInRoot()
+
+        assertEquals(1, part("Aleksandra").fetchSemanticsNode().textLayout().lineCount)
+        assertEquals(edges("$2,200.00").right.value, edges(" − ").right.value, 1f)
+
+        scale.floatValue = 2f
+        assertEquals(edges("Aleksandra").left.value, edges(" − ").left.value, 1f)
+    }
+
+    /** Left to itself, text with Arabic currency letters would put the second amount first. */
+    @Test
+    fun twoAmountsWithAMinusKeepTheirOrderInArabic() {
+        val savings = forecastBelowZero.copy(shares = listOf(share(HestiaBudgetAccountHolder.Joint, "97", "15", "82")))
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                MaterialTheme {
+                    HestiaBudgetSavingsCard(savings, january, BudgetFormats(Locale.forLanguageTag("ar-EG"), "EGP"))
+                }
+            }
         }
-        compose.onNodeWithText("Missing on the accounts").assertIsDisplayed()
-        compose.onNodeWithText("$4.50").assertIsDisplayed()
+        compose.onNodeWithText("How it adds up").performClick()
+        val layout = compose.onNodeWithText(" − ", substring = true, useUnmergedTree = true).fetchSemanticsNode().textLayout()
+        val text = layout.layoutInput.text.text
+        fun left(amount: String) = layout.getBoundingBox(text.indexOf(amount)).left
+        assertTrue(text, left("٩٧") < left("−") && left("−") < left("١٥"))
+    }
+
+    @Test
+    fun theForecastNamesTheLastDayOfTheShownMonth() {
+        val month = mutableStateOf(january)
+        compose.setContent {
+            MaterialTheme { HestiaBudgetSavingsCard(forecastBelowZero, month.value, BudgetFormats(Locale.US, "USD")) }
+        }
+        mapOf("2030-01" to "Jan 31", "2030-04" to "Apr 30", "2030-02" to "Feb 28", "2028-02" to "Feb 29").forEach { (shown, day) ->
+            month.value = YearMonth.parse(shown)
+            compose.onNodeWithText("Forecast for $day without further income").assertIsDisplayed()
+        }
+    }
+
+    /** In the order and with the month's name of the language, and always in hestia's calendar. */
+    @Test
+    fun aDayIsWrittenInTheLanguageOfTheApp() {
+        fun day(language: String) = BudgetFormats(Locale.forLanguageTag(language), "PLN").day(LocalDate.of(2030, 1, 31))
+        assertEquals("31 sty", day("pl"))
+        assertEquals("31 Jan", day("en-GB"))
+        assertEquals("۳۱ ژانویه", day("fa"))
     }
 
     @Test
@@ -669,15 +828,75 @@ class HestiaBudgetScreenTest {
     }
 
     @Test
-    fun savingsWithoutAKnownBalanceShowNoAmount() {
-        val savings = HestiaBudgetSavings(spare = null, isIncomplete = true, shares = emptyList())
-        compose.setContent {
-            MaterialTheme { HestiaBudgetSavingsCard(savings, BudgetFormats(Locale.US, "USD")) }
-        }
-        compose.onNodeWithText("You can move to savings").assertIsDisplayed()
+    fun anUnknownBalanceIsExplainedInsteadOfAnAmount() {
+        val savings = mutableStateOf(
+            HestiaBudgetSavings(
+                leftNow = null, stillToPay = BigDecimal("28"), atMonthEnd = null, spare = null,
+                isIncomplete = true, shares = emptyList(),
+            ),
+        )
+        showSavings { savings.value }
+        compose.onNodeWithText("Unknown: an account balance, card limit, or up-to-date transaction list is missing")
+            .assertIsDisplayed()
         compose.onNodeWithText("Incomplete").assertIsDisplayed()
+        showsRow("Expected spending", "$28.00")
+        listOf("Left, not", "Forecast for", "transfer", "short").forEach {
+            compose.onNodeWithText(it, substring = true).assertDoesNotExist()
+        }
+
+        savings.value = savings.value.copy(stillToPay = null)
         compose.onNodeWithText("$", substring = true).assertDoesNotExist()
     }
+
+    private val january = YearMonth.of(2030, 1)
+
+    private val noTransfer = "No transfer needed if you stay within budget and income arrives on time."
+
+    /** More is spent than the accounts hold, but the budget prevents that. */
+    private val forecastBelowZero = HestiaBudgetSavings(
+        leftNow = BigDecimal("500"), stillToPay = BigDecimal("800"), atMonthEnd = BigDecimal("-300"),
+        spare = BigDecimal("0"), isIncomplete = false, shares = emptyList(),
+        outlook = HestiaBudgetAccountsOutlook(BigDecimal("0"), january.atEndOfMonth()),
+    )
+    private val shortfall = HestiaBudgetSavings(
+        leftNow = BigDecimal("500"), stillToPay = BigDecimal("1000"), atMonthEnd = BigDecimal("-500"),
+        spare = BigDecimal("-100"), isIncomplete = false, shares = emptyList(),
+        outlook = HestiaBudgetAccountsOutlook(
+            lowest = BigDecimal("-100"), lowestOn = january.atDay(22),
+            expectedIncome = BigDecimal("450"), rentCover = BigDecimal("200"), everydaySpending = BigDecimal("400"),
+        ),
+    )
+    private val sampleSavings = HestiaBudgetSavings(
+        leftNow = BigDecimal("110"), stillToPay = BigDecimal("28"), atMonthEnd = BigDecimal("82"), spare = BigDecimal("82"),
+        isIncomplete = false,
+        shares = listOf(
+            share(HestiaBudgetAccountHolder.Joint, "115", "18", "97"),
+            share(HestiaBudgetAccountHolder.Person("Ben"), "-5", "10", "-15"),
+            share(null, null, "0", null),
+        ),
+    )
+
+    private fun share(holder: HestiaBudgetAccountHolder?, leftNow: String?, stillToPay: String?, spare: String?) =
+        HestiaBudgetSavingsShare(holder, leftNow?.toBigDecimal(), stillToPay?.toBigDecimal(), spare?.toBigDecimal())
+
+    private fun showSavings(savings: () -> HestiaBudgetSavings) = compose.setContent {
+        MaterialTheme { HestiaBudgetSavingsCard(savings(), january, BudgetFormats(Locale.US, "USD")) }
+    }
+
+    /** These texts are read as one element. */
+    private fun showsRow(vararg texts: String) {
+        compose.onNode(texts.map { hasText(it) }.reduce { all, text -> all and text }).assertIsDisplayed()
+    }
+
+    private fun SemanticsNode.textLayout(): TextLayoutResult = buildList {
+        config[SemanticsActions.GetTextLayoutResult].action?.invoke(this)
+    }.single()
+
+    /** Everything on the screen that is red, from top to bottom. */
+    private fun redTexts(): List<String> =
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
+            .fetchSemanticsNodes().map { it.textLayout().layoutInput }
+            .filter { it.style.color == lightColorScheme().error }.map { it.text.text }
 
     private fun sampleForecast() = HestiaBudgetForecast(
         status = HestiaBudgetForecastStatus.WithinBudget,
@@ -686,11 +905,7 @@ class HestiaBudgetScreenTest {
         fixedPayments = BigDecimal("6"),
         everydaySpending = BigDecimal("10"),
         remaining = BigDecimal("32.80"),
-        savings = HestiaBudgetSavings(BigDecimal("82"), isIncomplete = false, shares = listOf(
-            HestiaBudgetSavingsShare(HestiaBudgetAccountHolder.Joint, BigDecimal("97")),
-            HestiaBudgetSavingsShare(HestiaBudgetAccountHolder.Person("Ben"), BigDecimal("-15")),
-            HestiaBudgetSavingsShare(null, null),
-        )),
+        savings = sampleSavings,
     )
 
     private fun forecastMonth(forecast: HestiaBudgetForecast) = forecastMonth(HestiaBudgetMonthForecast.Available(forecast))

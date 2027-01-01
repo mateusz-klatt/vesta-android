@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">Faste betalinger ut måneden</string>
     <string name="hestia_budget_everyday_spending">Daglige utgifter i dette tempoet</string>
     <string name="hestia_budget_savings_spare">Du kan flytte til sparing</string>
-    <string name="hestia_budget_savings_missing">Mangler på kontoene</string>
+    <string name="hestia_budget_accounts_now">Tilgjengelig på kontoene nå</string>
+    <string name="hestia_budget_accounts_left">Igjen uten neste måneds inntekt</string>
+    <string name="hestia_budget_accounts_unknown">Ukjent: kontosaldo, kortgrense eller oppdatert transaksjonsliste mangler</string>
+    <string name="hestia_budget_accounts_spending">Forventede utgifter</string>
+    <string name="hestia_budget_accounts_projection">Prognose for %1$s uten flere inntekter</string>
+    <string name="hestia_budget_accounts_gap">Den %1$s kan du mangle %2$s, selv om du holder budsjettet.</string>
+    <string name="hestia_budget_accounts_no_move">Du trenger ikke overføre penger hvis du holder budsjettet og inntektene kommer i tide.</string>
+    <string name="hestia_budget_accounts_details">Slik er det beregnet</string>
+    <string name="hestia_budget_accounts_note">Det som står igjen er brukskontoer minus kortgjeld og inntekt som allerede har kommet inn for neste måned. Det inkluderer penger fra tidligere måneder. Utgifter ut måneden må fortsatt dekkes av dette.</string>
+    <string name="hestia_budget_accounts_minimum">Laveste beregnede saldo med forventede inntekter · %1$s</string>
+    <string name="hestia_budget_accounts_rent">Dekket av husleie</string>
+    <string name="hestia_budget_accounts_everyday">Daglige utgifter innenfor budsjettet</string>
     <string name="hestia_budget_forecast_no_history">For lite historikk til en prognose</string>
 </resources>

@@ -3,6 +3,7 @@ package ie.klatt.vesta
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Instant
+import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
@@ -557,7 +558,7 @@ class HestiaBudgetApiTest {
     }
 
     @Test
-    fun readsTheMonthsForecastAndWhatCanBeMovedToSavings() = runTest {
+    fun readsTheMonthsForecastAndTheMoneyOnTheAccounts() = runTest {
         var sent: HestiaRequest? = null
         val api = HestiaBudgetApi(HestiaTransport {
             sent = it
@@ -566,7 +567,7 @@ class HestiaBudgetApiTest {
 
         val month = api.monthlyBudget(access()) { true }
 
-        assertEquals("0.111.0", sent?.contractVersion)
+        assertEquals("0.141.0", sent?.contractVersion)
         assertTrue(month.isCurrentMonth)
         assertEquals(
             HestiaBudgetForecast(
@@ -578,13 +579,16 @@ class HestiaBudgetApiTest {
                 everydaySpending = BigDecimal("1000"),
                 remaining = BigDecimal("3280"),
                 savings = HestiaBudgetSavings(
+                    leftNow = BigDecimal("11000"),
+                    stillToPay = BigDecimal("2800"),
+                    atMonthEnd = BigDecimal("8200"),
                     spare = BigDecimal("8200"),
                     isIncomplete = false,
                     shares = listOf(
-                        HestiaBudgetSavingsShare(HestiaBudgetAccountHolder.Joint, BigDecimal("2200")),
-                        HestiaBudgetSavingsShare(HestiaBudgetAccountHolder.Person("Anna"), BigDecimal("4500")),
-                        HestiaBudgetSavingsShare(HestiaBudgetAccountHolder.Person("Ben"), BigDecimal("-1500")),
-                        HestiaBudgetSavingsShare(null, null),
+                        share(HestiaBudgetAccountHolder.Joint, "4000", "1800", "2200"),
+                        share(HestiaBudgetAccountHolder.Person("Anna"), "5000", "500", "4500"),
+                        share(HestiaBudgetAccountHolder.Person("Ben"), "-1000", "500", "-1500"),
+                        share(null, null, "0", null),
                     ),
                 ),
             ),
@@ -631,8 +635,66 @@ class HestiaBudgetApiTest {
             month(partial.replace(""""spare":"8200"""", """"spare":null""")).forecast.available().savings,
         )
         assertNull(unknown.spare)
-        assertFalse(unknown.isMissing)
         assertTrue(unknown.isIncomplete)
+    }
+
+    /** hestia before 0.141.0 sends the forecast as the spare, so an amount below zero isn't missing. */
+    @Test
+    fun anOlderAnswerLeavesTheForecastToTheApp() = runTest {
+        val belowZero = HestiaBudgetSavings(
+            leftNow = BigDecimal("8000"), stillToPay = BigDecimal("10010"), atMonthEnd = BigDecimal("-2010"),
+            spare = BigDecimal("-2010"), isIncomplete = false, shares = emptyList(),
+        )
+        val answer = """"left_now":"8000","still_to_pay":"10010","spare":"-2010""""
+        assertEquals(belowZero, savings(answer))
+        assertEquals(
+            "Without the forecast of hestia nothing is missing",
+            belowZero, savings("""$answer,"in_budget":"-100","lowest_on":"2030-04-22""""),
+        )
+
+        val unknown = belowZero.copy(leftNow = null, atMonthEnd = null, spare = null, isIncomplete = true)
+        assertEquals(unknown, savings(""""left_now":null,"still_to_pay":"10010","spare":null"""))
+        assertEquals(
+            unknown.copy(stillToPay = null, spare = BigDecimal("2200"), shares = listOf(
+                share(HestiaBudgetAccountHolder.Joint, null, null, "2200"),
+            )),
+            savings(""""spare":"2200"""", """[{"holder":{"kind":"joint","name":null},"spare":"2200"}]"""),
+        )
+    }
+
+    @Test
+    fun aNewAnswerSaysWhatTheAccountsLackAndWhen() = runTest {
+        val answer = """"left_now":"500","still_to_pay":"1000","spare":"-100","at_pace":"-500","in_budget":"-100",
+            "lowest_on":"2030-04-22","expected_income":"450","rent_cover":"200","everyday_in_budget":"400""""
+        val outlook = HestiaBudgetAccountsOutlook(
+            lowest = BigDecimal("-100"), lowestOn = LocalDate.of(2030, 4, 22),
+            expectedIncome = BigDecimal("450"), rentCover = BigDecimal("200"), everydaySpending = BigDecimal("400"),
+        )
+        val shortfall = HestiaBudgetSavings(
+            leftNow = BigDecimal("500"), stillToPay = BigDecimal("1000"), atMonthEnd = BigDecimal("-500"),
+            spare = BigDecimal("-100"), isIncomplete = false, shares = emptyList(), outlook = outlook,
+        )
+        assertEquals(shortfall, savings(answer))
+        assertEquals(
+            shortfall.copy(outlook = outlook.copy(isMinor = true)),
+            savings("""$answer,"shortfall_is_minor":true"""),
+        )
+    }
+
+    /** The forecast of a new answer is never worked out here, also when it is null. */
+    @Test
+    fun aNewAnswerCanLeaveThingsOut() = runTest {
+        val known = """"left_now":"500","still_to_pay":"800","spare":"0""""
+        assertEquals(
+            HestiaBudgetAccountsOutlook(BigDecimal("0"), LocalDate.of(2030, 4, 30)),
+            savings("""$known,"at_pace":"-300","in_budget":"0","lowest_on":"2030-04-30"""").outlook,
+        )
+        assertEquals(BigDecimal("-500"), savings(""""left_now":"500","spare":"0","at_pace":"-500"""").atMonthEnd)
+        for (outlook in listOf(""""in_budget":null,"lowest_on":null""", """"in_budget":"0","lowest_on":"soon"""")) {
+            val answer = savings("""$known,"at_pace":null,$outlook""")
+            assertNull(outlook, answer.atMonthEnd)
+            assertNull(outlook, answer.outlook)
+        }
     }
 
     @Test
@@ -648,9 +710,44 @@ class HestiaBudgetApiTest {
         listOf(
             ForecastJson.replace(""""remaining":"3280"""", """"remaining":"a lot""""),
             ForecastJson.replace(""""spare":"8200"""", """"spare":"a lot""""),
+            ForecastJson.replace(""""left_now":"11000"""", """"left_now":"a lot""""),
+            ForecastJson.replace(""""still_to_pay":"2800"""", """"still_to_pay":2800"""),
+            ForecastJson.replace(""""left_now":"4000"""", """"left_now":"a lot""""),
+            ForecastJson.replace(""""spare":"8200"""", """"spare":"8200","at_pace":"a lot""""),
+            ForecastJson.replace(""""spare":"8200"""", """"spare":"8200","at_pace":"1","in_budget":"a lot""""),
+            ForecastJson.replace(
+                """"spare":"8200"""",
+                """"spare":"8200","at_pace":"1","in_budget":"1","lowest_on":"2030-04-30","rent_cover":"a lot"""",
+            ),
+            ForecastJson.replace(
+                """"spare":"8200"""",
+                """"spare":null,"at_pace":null,"in_budget":null,"lowest_on":null,"rent_cover":"a lot"""",
+            ),
             ForecastJson.replace(""""unsettled":{"amount":"120","complete":true},""", ""),
         ).forEach { bad ->
             assertEquals(HestiaBudgetFailureKind.InvalidResponse, fails<HestiaBudgetFailure> { month(bad) }.kind)
+        }
+    }
+
+    /** By the newest version that hestia knows, null for one that is older than both. */
+    @Test
+    fun aRefusedVersionIsFollowedByTheOneBeforeIt() = runTest {
+        mapOf(
+            "0.141.0" to listOf("0.141.0"),
+            "0.111.0" to listOf("0.141.0", "0.111.0"),
+            null to listOf("0.141.0", "0.111.0", null),
+        ).forEach { (known, asked) ->
+            val requests = mutableListOf<HestiaRequest>()
+            val api = HestiaBudgetApi(HestiaTransport {
+                requests += it
+                if (it.contractVersion == known) forecastReply(ForecastJson) else HestiaResponse(400, VersionRefusal)
+            })
+
+            val month = api.monthlyBudget(access(), YearMonth.of(2030, 4), "PLN") { true }
+
+            assertEquals(asked, requests.map { it.contractVersion })
+            assertEquals("Only the version differs", 1, requests.map { it.url() }.distinct().size)
+            assertEquals(BigDecimal("8200"), month.forecast.available().savings?.atMonthEnd)
         }
     }
 
@@ -664,7 +761,7 @@ class HestiaBudgetApiTest {
 
         val month = api.monthlyBudget(access(), YearMonth.of(2026, 3), "EUR") { true }
 
-        assertEquals(listOf("0.111.0", null), versions)
+        assertEquals(listOf("0.141.0", "0.111.0", null), versions)
         assertEquals(HestiaBudgetMonthForecast.NotOffered, month.forecast)
         assertEquals(HestiaBudgetPaceStatus.RunsOut, month.pace?.status)
     }
@@ -683,7 +780,7 @@ class HestiaBudgetApiTest {
                 reply
             })
             assertEquals(kind, fails<HestiaBudgetFailure> { api.monthlyBudget(access()) { true } }.kind)
-            assertEquals(listOf<String?>("0.111.0"), versions)
+            assertEquals(listOf<String?>("0.141.0"), versions)
         }
     }
 
@@ -692,6 +789,16 @@ class HestiaBudgetApiTest {
         HestiaBudgetApi(HestiaTransport { forecastReply(forecast, currentMonth, summary) }).monthlyBudget(access()) { true }
 
     private fun HestiaBudgetMonthForecast.available() = (this as HestiaBudgetMonthForecast.Available).forecast
+
+    /** What Vesta reads from savings with these fields. */
+    private suspend fun savings(fields: String, holders: String = "[]"): HestiaBudgetSavings {
+        val json = """{"status":"available",$fields,"holders":$holders}"""
+        val forecast = ForecastJson.substringBefore(""","savings":""") + ""","savings":$json}"""
+        return requireNotNull(month(forecast).forecast.available().savings)
+    }
+
+    private fun share(holder: HestiaBudgetAccountHolder?, leftNow: String?, stillToPay: String?, spare: String?) =
+        HestiaBudgetSavingsShare(holder, leftNow?.toBigDecimal(), stillToPay?.toBigDecimal(), spare?.toBigDecimal())
 
     @Test
     fun readsTheBalancesByKindAndHolderWithHestiasTotals() = runTest {

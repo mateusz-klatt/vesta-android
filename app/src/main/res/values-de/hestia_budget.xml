@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">Noch fällige feste Zahlungen</string>
     <string name="hestia_budget_everyday_spending">Alltagsausgaben bei diesem Tempo</string>
     <string name="hestia_budget_savings_spare">Zum Sparen verfügbar</string>
-    <string name="hestia_budget_savings_missing">Auf den Konten fehlen</string>
+    <string name="hestia_budget_accounts_now">Jetzt auf den Konten verfügbar</string>
+    <string name="hestia_budget_accounts_left">Übrig ohne Einnahmen für den nächsten Monat</string>
+    <string name="hestia_budget_accounts_unknown">Unbekannt: Kontosaldo, Kartenlimit oder aktuelle Transaktionsliste fehlt</string>
+    <string name="hestia_budget_accounts_spending">Erwartete Ausgaben</string>
+    <string name="hestia_budget_accounts_projection">Prognose für %1$s ohne weitere Einnahmen</string>
+    <string name="hestia_budget_accounts_gap">Selbst wenn du das Budget einhältst, könnten dir am %1$s %2$s fehlen.</string>
+    <string name="hestia_budget_accounts_no_move">Wenn du das Budget einhältst und die Einnahmen pünktlich eingehen, ist keine Überweisung nötig.</string>
+    <string name="hestia_budget_accounts_details">So ergibt sich das</string>
+    <string name="hestia_budget_accounts_note">Übrig bleibt der Stand der Girokonten abzüglich Kartenschulden und bereits eingegangener Einnahmen für den nächsten Monat. Darin ist auch Geld aus früheren Monaten enthalten. Ausgaben bis zum Monatsende müssen noch daraus bezahlt werden.</string>
+    <string name="hestia_budget_accounts_minimum">Niedrigster geschätzter Kontostand mit erwarteten Einnahmen · %1$s</string>
+    <string name="hestia_budget_accounts_rent">Durch Miete gedeckt</string>
+    <string name="hestia_budget_accounts_everyday">Alltagsausgaben im Rahmen des Budgets</string>
     <string name="hestia_budget_forecast_no_history">Zu wenig Daten für eine Prognose</string>
 </resources>

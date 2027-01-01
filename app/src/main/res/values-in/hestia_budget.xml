@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">Pembayaran tetap yang tersisa</string>
     <string name="hestia_budget_everyday_spending">Pengeluaran harian dengan laju ini</string>
     <string name="hestia_budget_savings_spare">Bisa dipindahkan ke tabungan</string>
-    <string name="hestia_budget_savings_missing">Kurang di rekening</string>
+    <string name="hestia_budget_accounts_now">Tersedia di rekening sekarang</string>
+    <string name="hestia_budget_accounts_left">Sisa tanpa pemasukan bulan depan</string>
+    <string name="hestia_budget_accounts_unknown">Tidak diketahui: saldo rekening, batas kartu, atau daftar transaksi terbaru belum lengkap</string>
+    <string name="hestia_budget_accounts_spending">Perkiraan pengeluaran</string>
+    <string name="hestia_budget_accounts_projection">Proyeksi pada %1$s tanpa pemasukan tambahan</string>
+    <string name="hestia_budget_accounts_gap">Pada %1$s, dana Anda mungkin kurang %2$s meski pengeluaran sesuai anggaran.</string>
+    <string name="hestia_budget_accounts_no_move">Tidak perlu transfer jika pengeluaran sesuai anggaran dan pemasukan diterima tepat waktu.</string>
+    <string name="hestia_budget_accounts_details">Cara menghitungnya</string>
+    <string name="hestia_budget_accounts_note">Yang tersisa adalah rekening giro dikurangi utang kartu dan pemasukan yang sudah masuk untuk bulan depan. Ini mencakup uang dari bulan-bulan sebelumnya. Pengeluaran hingga akhir bulan masih harus diambil dari sini.</string>
+    <string name="hestia_budget_accounts_minimum">Perkiraan saldo terendah termasuk pemasukan yang diharapkan · %1$s</string>
+    <string name="hestia_budget_accounts_rent">Ditutup oleh sewa</string>
+    <string name="hestia_budget_accounts_everyday">Pengeluaran harian sesuai anggaran</string>
     <string name="hestia_budget_forecast_no_history">Data terlalu sedikit untuk proyeksi</string>
 </resources>

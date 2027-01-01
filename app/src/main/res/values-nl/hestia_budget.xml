@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">Vaste betalingen tot maandeinde</string>
     <string name="hestia_budget_everyday_spending">Dagelijkse uitgaven in dit tempo</string>
     <string name="hestia_budget_savings_spare">Je kunt opzijzetten</string>
-    <string name="hestia_budget_savings_missing">Tekort op de rekeningen</string>
+    <string name="hestia_budget_accounts_now">Nu beschikbaar op de rekeningen</string>
+    <string name="hestia_budget_accounts_left">Over zonder inkomsten voor volgende maand</string>
+    <string name="hestia_budget_accounts_unknown">Onbekend: een rekeningsaldo, kaartlimiet of bijgewerkte transactielijst ontbreekt</string>
+    <string name="hestia_budget_accounts_spending">Verwachte uitgaven</string>
+    <string name="hestia_budget_accounts_projection">Prognose voor %1$s zonder verdere inkomsten</string>
+    <string name="hestia_budget_accounts_gap">Ook als je binnen je budget blijft, kom je op %1$s mogelijk %2$s tekort.</string>
+    <string name="hestia_budget_accounts_no_move">Als je binnen je budget blijft en je inkomsten op tijd binnenkomen, hoef je geen geld over te maken.</string>
+    <string name="hestia_budget_accounts_details">Zo is dit berekend</string>
+    <string name="hestia_budget_accounts_note">Wat overblijft zijn de betaalrekeningen min kaartschuld en inkomsten die al voor volgende maand zijn binnengekomen. Dit omvat ook geld uit eerdere maanden. Uitgaven tot het einde van de maand moeten hier nog van worden betaald.</string>
+    <string name="hestia_budget_accounts_minimum">Laagste geschatte saldo met verwachte inkomsten · %1$s</string>
+    <string name="hestia_budget_accounts_rent">Gedekt door huur</string>
+    <string name="hestia_budget_accounts_everyday">Dagelijkse uitgaven binnen het budget</string>
     <string name="hestia_budget_forecast_no_history">Te weinig gegevens voor een prognose</string>
 </resources>

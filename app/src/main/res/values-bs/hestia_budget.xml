@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">Fiksna plaćanja do kraja mjeseca</string>
     <string name="hestia_budget_everyday_spending">Svakodnevna potrošnja ovim tempom</string>
     <string name="hestia_budget_savings_spare">Možete prebaciti u štednju</string>
-    <string name="hestia_budget_savings_missing">Nedostaje na računima</string>
+    <string name="hestia_budget_accounts_now">Sada dostupno na računima</string>
+    <string name="hestia_budget_accounts_left">Preostalo bez prihoda za sljedeći mjesec</string>
+    <string name="hestia_budget_accounts_unknown">Nepoznato: nedostaje stanje računa, limit kartice ili ažurna lista transakcija</string>
+    <string name="hestia_budget_accounts_spending">Očekivani troškovi</string>
+    <string name="hestia_budget_accounts_projection">Procjena za %1$s bez novih uplata</string>
+    <string name="hestia_budget_accounts_gap">Čak i ako se držite budžeta, %1$s može nedostajati %2$s.</string>
+    <string name="hestia_budget_accounts_no_move">Ako se držite budžeta i prihodi stignu na vrijeme, prijenos nije potreban.</string>
+    <string name="hestia_budget_accounts_details">Kako se to računa</string>
+    <string name="hestia_budget_accounts_note">Ono što ostaje čine tekući računi umanjeni za dug na karticama i prihode koji su već stigli za sljedeći mjesec. U to je uključen i novac iz ranijih mjeseci. Potrošnja do kraja mjeseca još se mora pokriti iz tog iznosa.</string>
+    <string name="hestia_budget_accounts_minimum">Najniže procijenjeno stanje s očekivanim prihodima · %1$s</string>
+    <string name="hestia_budget_accounts_rent">Pokriveno najamninom</string>
+    <string name="hestia_budget_accounts_everyday">Svakodnevni troškovi u okviru budžeta</string>
     <string name="hestia_budget_forecast_no_history">Premalo podataka za prognozu</string>
 </resources>

@@ -694,7 +694,8 @@ private fun localizedAmount(amount: String, currency: String?, exact: Boolean = 
     val currencyCode = currency ?: return amount
     val decimal = amount.toBigDecimalOrNull() ?: return amountWithCurrency(amount, currencyCode)
     val locale = LocalLocale.current.platformLocale
-    return hestiaMoneyFormat(locale, currencyCode, exact)?.invoke(decimal) ?: amountWithCurrency(amount, currencyCode)
+    val decimals = if (exact) ReceiptMoneyDecimals else 0
+    return hestiaMoneyFormat(locale, currencyCode, decimals)?.invoke(decimal) ?: amountWithCurrency(amount, currencyCode)
 }
 
 private fun amountWithCurrency(amount: String?, currency: String?): String =

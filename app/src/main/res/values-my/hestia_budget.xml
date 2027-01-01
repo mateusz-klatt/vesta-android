@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">ကျန်ရှိသော ပုံသေပေးချေမှုများ</string>
     <string name="hestia_budget_everyday_spending">ဤနှုန်းဖြင့် နေ့စဉ်အသုံးစရိတ်</string>
     <string name="hestia_budget_savings_spare">ငွေစုသို့ ရွှေ့နိုင်သည်</string>
-    <string name="hestia_budget_savings_missing">အကောင့်များတွင် လိုငွေ</string>
+    <string name="hestia_budget_accounts_now">ယခု အကောင့်များတွင် သုံးနိုင်သောငွေ</string>
+    <string name="hestia_budget_accounts_left">နောက်လဝင်ငွေ မပါဘဲ ကျန်ငွေ</string>
+    <string name="hestia_budget_accounts_unknown">မသိနိုင်ပါ- အကောင့်လက်ကျန်၊ ကတ်ပမာဏ သို့မဟုတ် နောက်ဆုံးငွေစာရင်း လိုအပ်နေသည်</string>
+    <string name="hestia_budget_accounts_spending">ခန့်မှန်းအသုံးစရိတ်</string>
+    <string name="hestia_budget_accounts_projection">ထပ်မံဝင်ငွေမရှိပါက %1$s အတွက် ခန့်မှန်းချက်</string>
+    <string name="hestia_budget_accounts_gap">ဘတ်ဂျက်အတွင်း သုံးစွဲလျှင်ပင် %1$s တွင် %2$s လိုနေနိုင်သည်။</string>
+    <string name="hestia_budget_accounts_no_move">ဘတ်ဂျက်အတွင်း သုံးစွဲပြီး ဝင်ငွေ အချိန်မီရရှိပါက ငွေလွှဲရန် မလိုပါ။</string>
+    <string name="hestia_budget_accounts_details">တွက်ချက်ပုံ</string>
+    <string name="hestia_budget_accounts_note">ကျန်ရှိငွေသည် စာရင်းရှင်အကောင့်များမှ ကတ်ကြွေးမြီနှင့် နောက်လအတွက် ကြိုဝင်ထားသော ဝင်ငွေကို နုတ်ထားသည့် ပမာဏဖြစ်သည်။ ယခင်လများမှ ငွေလည်း ပါဝင်ပြီး လကုန်အထိ အသုံးစရိတ်များကို ၎င်းမှ ဆက်လက်သုံးစွဲရမည်။</string>
+    <string name="hestia_budget_accounts_minimum">မျှော်မှန်းဝင်ငွေပါဝင်သည့် ခန့်မှန်းအနည်းဆုံးလက်ကျန်ငွေ · %1$s</string>
+    <string name="hestia_budget_accounts_rent">အိမ်ငှားခဖြင့် ကာမိသည်</string>
+    <string name="hestia_budget_accounts_everyday">ဘတ်ဂျက်အတွင်း နေ့စဉ်အသုံးစရိတ်</string>
     <string name="hestia_budget_forecast_no_history">ခန့်မှန်းရန် အချက်အလက် မလုံလောက်ပါ</string>
 </resources>

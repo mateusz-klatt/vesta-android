@@ -51,6 +51,17 @@
     <string name="hestia_budget_fixed_payments">Malipo ya kudumu yaliyobaki</string>
     <string name="hestia_budget_everyday_spending">Matumizi ya kila siku kwa kasi hii</string>
     <string name="hestia_budget_savings_spare">Unaweza kuhamishia kwenye akiba</string>
-    <string name="hestia_budget_savings_missing">Pungufu kwenye akaunti</string>
+    <string name="hestia_budget_accounts_now">Pesa zinazopatikana sasa kwenye akaunti</string>
+    <string name="hestia_budget_accounts_left">Kilichobaki bila mapato ya mwezi ujao</string>
+    <string name="hestia_budget_accounts_unknown">Haijulikani: salio la akaunti, kikomo cha kadi au orodha mpya ya miamala inakosekana</string>
+    <string name="hestia_budget_accounts_spending">Matumizi yanayotarajiwa</string>
+    <string name="hestia_budget_accounts_projection">Makadirio ya %1$s bila mapato zaidi</string>
+    <string name="hestia_budget_accounts_gap">Hata ukifuata bajeti, huenda ukapungukiwa na %2$s tarehe %1$s.</string>
+    <string name="hestia_budget_accounts_no_move">Huhitaji kuhamisha pesa ukifuata bajeti na ukipokea mapato kwa wakati.</string>
+    <string name="hestia_budget_accounts_details">Jinsi inavyohesabiwa</string>
+    <string name="hestia_budget_accounts_note">Kilichobaki ni akaunti za hundi ukitoa deni la kadi na mapato ambayo tayari yameingia kwa mwezi ujao. Inajumuisha pesa za miezi iliyopita. Matumizi hadi mwisho wa mwezi bado yanapaswa kutoka humo.</string>
+    <string name="hestia_budget_accounts_minimum">Salio la chini zaidi linalokadiriwa pamoja na mapato yanayotarajiwa · %1$s</string>
+    <string name="hestia_budget_accounts_rent">Imelipiwa kwa kodi</string>
+    <string name="hestia_budget_accounts_everyday">Matumizi ya kila siku ndani ya bajeti</string>
     <string name="hestia_budget_forecast_no_history">Data haitoshi kwa makadirio</string>
 </resources>

@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.NumberFormat
+import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.util.Date
@@ -197,7 +198,9 @@ private fun MonthlyBudget(
                 item(key = "forecast") {
                     HestiaBudgetForecastCard(month.forecast, monthly.summary?.remaining, formats)
                 }
-                month.forecast.savings?.let { item(key = "savings") { HestiaBudgetSavingsCard(it, formats) } }
+                month.forecast.savings?.let {
+                    item(key = "savings") { HestiaBudgetSavingsCard(it, monthly.period, formats) }
+                }
             }
         }
         item(key = "categories") { BudgetCategoryCard(monthly.categories, formats, onCategory) }
@@ -621,21 +624,30 @@ private fun BudgetStatus(content: HestiaBudgetContent.Failed, onRetry: () -> Uni
 
 private val budgetTimeZone = ZoneId.of("Europe/Warsaw")
 
-internal fun formatHestiaBudgetMonth(month: YearMonth, locale: Locale): String {
+internal fun formatHestiaBudgetMonth(month: YearMonth, locale: Locale): String =
+    budgetDateFormat("yMMMM", locale)(month.atDay(1))
+
+/** A budget month is a Gregorian one, also where people use another calendar. */
+private fun budgetDateFormat(skeleton: String, locale: Locale): (LocalDate) -> String {
     val calendarLocale = ULocale.forLocale(locale).setKeywordValue("calendar", "gregorian")
-    return DateFormat.getInstanceForSkeleton("yMMMM", calendarLocale).apply {
+    val format = DateFormat.getInstanceForSkeleton(skeleton, calendarLocale).apply {
         timeZone = TimeZone.getTimeZone(budgetTimeZone.id)
-    }.format(Date.from(month.atDay(1).atStartOfDay(budgetTimeZone).toInstant()))
+    }
+    return { format.format(Date.from(it.atStartOfDay(budgetTimeZone).toInstant())) }
 }
 
-internal class BudgetFormats(locale: Locale, private val code: String) {
+internal class BudgetFormats(private val locale: Locale, private val code: String) {
     val wholeNumber: NumberFormat = NumberFormat.getIntegerInstance(locale)
     val percent: NumberFormat = NumberFormat.getPercentInstance(locale)
     val dateTime: DateFormat = DateFormat.getInstanceForSkeleton("yMMMdjm", locale)
+
+    /** Day and month without the year, such as "31 Jan". */
+    val day: (LocalDate) -> String = budgetDateFormat("MMMd", locale)
     private val money = hestiaMoneyFormat(locale, code)
-    private val moneyWithPlus = hestiaMoneyFormat(locale, code, plus = true)
 
     fun amount(value: BigDecimal): String = money?.invoke(value) ?: "${value.toPlainString()} $code"
 
-    fun amountWithPlus(value: BigDecimal): String = moneyWithPlus?.invoke(value) ?: "+${value.toPlainString()} $code"
+    /** With every decimal, so that an amount that is missing never reads as zero. */
+    fun exactAmount(value: BigDecimal): String =
+        hestiaMoneyFormat(locale, code, value.stripTrailingZeros().scale())?.invoke(value) ?: "${value.toPlainString()} $code"
 }
