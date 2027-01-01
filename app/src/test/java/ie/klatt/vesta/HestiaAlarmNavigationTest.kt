@@ -698,7 +698,11 @@ class HestiaAlarmNavigationTest {
     fun aPairingForPresenceAloneAndTheNotificationsHaveOneHeading() {
         ownBudget = """{"can_view":false,"can_use_receipts":false,"permissions":[]}"""
         permissions = """["alarm.view"]"""
-        showHome(BudgetToken.replace("[\"budget.view\"]", "[\"presence.report\"]"))
+        // Only a token with budget.view has the device scope.
+        showHome(
+            BudgetToken.replace("\"scope\":\"device\"", "\"scope\":\"receipts\"")
+                .replace("[\"budget.view\"]", "[\"presence.report\"]"),
+        )
         awaitAction("Settings")
         compose.onNodeWithContentDescription("Settings").performClick()
         awaitText("Alarm notifications")
