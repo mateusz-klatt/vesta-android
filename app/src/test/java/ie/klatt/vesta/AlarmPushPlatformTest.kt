@@ -217,6 +217,7 @@ class AlarmPushPlatformTest {
         var current = "fcm-1"
         val posts = mutableListOf<String>()
         val messaging = object : AlarmPushMessaging {
+            override val configured = true
             override val available = true
             override suspend fun token(): String = current
             override suspend fun deleteToken() = Unit
@@ -252,6 +253,7 @@ class AlarmPushPlatformTest {
         assertFalse(initializeAlarmFirebase(context, null))
         val messaging = FirebaseAlarmPushMessaging(context)
         assertFalse(messaging.available)
+        assertEquals(AlarmFcmOptions.fromBuildConfig() != null, messaging.configured)
         assertNull(messaging.token())
         messaging.deleteToken()
     }
@@ -263,6 +265,8 @@ class AlarmPushPlatformTest {
         assertTrue(initializeAlarmFirebase(context, options))
         assertTrue(initializeAlarmFirebase(context, null))
         assertTrue(FirebaseAlarmPushMessaging(context).available)
+        // The build decides this one, not whether Firebase runs.
+        assertEquals(AlarmFcmOptions.fromBuildConfig() != null, FirebaseAlarmPushMessaging(context).configured)
         assertNotNull(FirebaseApp.getInstance())
     }
 

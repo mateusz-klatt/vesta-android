@@ -2,6 +2,7 @@ package ie.klatt.vesta
 
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -691,6 +692,18 @@ class HestiaAlarmNavigationTest {
         compose.onNodeWithContentDescription("Settings").performClick()
         awaitText("Alarm notifications aren’t available in this version of the app.")
         compose.onNodeWithText("Alarm notifications").assertDoesNotExist()
+    }
+
+    @Test
+    fun aPairingForPresenceAloneAndTheNotificationsHaveOneHeading() {
+        ownBudget = """{"can_view":false,"can_use_receipts":false,"permissions":[]}"""
+        permissions = """["alarm.view"]"""
+        showHome(BudgetToken.replace("[\"budget.view\"]", "[\"presence.report\"]"))
+        awaitAction("Settings")
+        compose.onNodeWithContentDescription("Settings").performClick()
+        awaitText("Alarm notifications")
+        awaitText("Paired")
+        compose.onAllNodesWithText("Away alarm").assertCountEquals(1)
     }
 
     @Test
@@ -1458,6 +1471,7 @@ class HestiaAlarmNavigationTest {
             },
         )
         val messaging = object : AlarmPushMessaging {
+            override val configured get() = fcmInBuild
             override val available get() = fcmInBuild
             override suspend fun token(): String = "fixture-fcm-token"
             override suspend fun deleteToken() {

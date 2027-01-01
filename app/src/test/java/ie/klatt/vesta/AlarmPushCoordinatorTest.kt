@@ -17,7 +17,10 @@ class AlarmPushCoordinatorTest {
     private val origin = checkNotNull(HestiaOrigin.parse("https://hestia.example"))
     private val session = HestiaSession(origin, "fixture-manager", "fixture-session")
 
-    private class Messaging(override val available: Boolean = true) : AlarmPushMessaging {
+    private class Messaging(
+        override val available: Boolean = true,
+        override val configured: Boolean = available,
+    ) : AlarmPushMessaging {
         var token: String? = "fcm-1"
         var tokenFailure: Exception? = null
         var deletes = 0
@@ -52,9 +55,9 @@ class AlarmPushCoordinatorTest {
         }
     }
 
-    private inner class Fixture(scope: CoroutineScope, available: Boolean = true) {
+    private inner class Fixture(scope: CoroutineScope, available: Boolean = true, configured: Boolean = available) {
         val store = MemoryAlarmPushPreferences("0b7c2f7e-1d2a-4b4e-9c55-3a1f0e2d4c6b")
-        val messaging = Messaging(available)
+        val messaging = Messaging(available, configured)
         val registrar = Registrar()
         var permitted = true
         var scheduled = 0
@@ -211,6 +214,14 @@ class AlarmPushCoordinatorTest {
 
         noFcm.push.signIn(session, allowed = false, known = true)
         assertFalse(noFcm.ui.missingFromBuild)
+    }
+
+    @Test
+    fun aBuildWithFcmThatDidNotStartIsNotSaidToLackIt() = runTest {
+        val notStarted = Fixture(backgroundScope, available = false, configured = true)
+        notStarted.push.signIn(session, allowed = true, known = true)
+        assertFalse(notStarted.ui.visible)
+        assertFalse(notStarted.ui.missingFromBuild)
     }
 
     @Test

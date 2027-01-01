@@ -16,6 +16,9 @@ import kotlinx.coroutines.launch
 /** Firebase Cloud Messaging, or nothing when this build has no FCM configuration. */
 internal interface AlarmPushMessaging {
     /** False without app/google-services.json at build time: Settings says so instead of offering the toggle. */
+    val configured: Boolean
+
+    /** Whether FCM runs in this process. The toggle needs it, and a configured build can still fail to start it. */
     val available: Boolean
 
     /** The current FCM token, or null when FCM cannot give one now. */
@@ -407,7 +410,7 @@ internal class AlarmPushCoordinator(
     private fun publish() {
         mutableUi.value = mutableUi.value.copy(
             visible = messaging.available && allowed,
-            missingFromBuild = !messaging.available && allowed,
+            missingFromBuild = !messaging.configured && allowed,
             enabled = store.enabled,
         )
     }

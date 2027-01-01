@@ -39,6 +39,7 @@ internal class AlarmPushTestApplication : Application(), AlarmPushHost {
     var storageLocked = false
     val posts = mutableListOf<String>()
     private val messaging = object : AlarmPushMessaging {
+        override val configured = true
         override val available = true
         override suspend fun token(): String = "fcm-after-$deletes"
         override suspend fun deleteToken() {
