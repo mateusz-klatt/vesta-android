@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">Quá nhiều hóa đơn, hãy thử lại sau một phút</string>
     <string name="hestia_submission_draft_quota">Xác nhận hoặc bỏ một số bản nháp trên máy chủ, rồi thử lại.</string>
     <string name="hestia_submission_too_large">Hóa đơn quá lớn đối với máy chủ. Rút ngắn văn bản rồi đọc lại.</string>
+    <string name="hestia_submission_draft_quota_title">Quá nhiều bản nháp đang mở</string>
+    <string name="hestia_submission_draft_expired_title">Bản nháp không còn tồn tại</string>
+    <string name="hestia_submission_draft_expired">Bản nháp hết hạn sau 48 giờ. Quét lại hóa đơn.</string>
+    <string name="hestia_submission_too_large_title">Văn bản hóa đơn quá dài</string>
+    <string name="hestia_submission_disabled_title">Hóa đơn đang bị tắt</string>
 </resources>

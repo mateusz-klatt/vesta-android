@@ -44,24 +44,25 @@ class HestiaReceiptReadTransportTest {
     }
 
     @Test
-    fun preservesTheMissingDraftCodeOnlyOnTheBoundedReceiptDeleteRoute() = runBlocking {
+    fun preservesTheCodeOfA404OnlyOnTheBoundedRoutesThatAddAReceipt() = runBlocking {
         val missing = """{"ok":false,"error":"budget_receipt_not_found"}"""
         val client = transport { reply(it, body = missing, status = 404) }
-        val deletePath = "/api/budget/receipts/delete"
-        val request = HestiaRequest(origin, "POST", deletePath, "hdt_fixture", body = "{}")
-        val response = client.execute(request)
-        assertEquals(404, response.status)
-        assertEquals(missing, response.body)
-        val untrusted = listOf(
-            HestiaRequest(origin, "POST", deletePath, body = "{}"),
-            HestiaRequest(origin, "POST", deletePath, "hdt_fixture", body = "{}", query = mapOf("id" to "fixture")),
-            HestiaRequest(origin, "POST", "/api/budget/receipts/confirm", "hdt_fixture", body = "{}"),
-        )
-        untrusted.forEach { assertEquals("", client.execute(it).body) }
-        val redirected = transport {
-            reply(it.newBuilder().url("https://different.example.test/").build(), body = missing, status = 404)
+        for (operation in listOf("parse-text", "confirm", "delete")) {
+            val path = "/api/budget/receipts/$operation"
+            val request = HestiaRequest(origin, "POST", path, "hdt_fixture", body = "{}")
+            val response = client.execute(request)
+            assertEquals(404, response.status)
+            assertEquals(operation, missing, response.body)
+            val untrusted = listOf(
+                HestiaRequest(origin, "POST", path, body = "{}"),
+                HestiaRequest(origin, "POST", path, "hdt_fixture", body = "{}", query = mapOf("id" to "fixture")),
+            )
+            untrusted.forEach { assertEquals(operation, "", client.execute(it).body) }
+            val redirected = transport {
+                reply(it.newBuilder().url("https://different.example.test/").build(), body = missing, status = 404)
+            }
+            assertEquals(operation, "", redirected.execute(request).body)
         }
-        assertEquals("", redirected.execute(request).body)
     }
 
     @Test
@@ -94,7 +95,7 @@ class HestiaReceiptReadTransportTest {
     }
 
     @Test
-    fun onlyTheSearchedLinkConfirmKeepsTheBodyOfA404() = runBlocking {
+    fun ofTheVersionedConfirmsOnlyTheSearchedLinkKeepsTheBodyOfA404() = runBlocking {
         val confirmPath = "/api/budget/receipts/confirm"
         val missing = """{"ok":false,"error":"budget_receipt_not_found"}"""
         val client = transport { reply(it, body = missing, status = 404) }

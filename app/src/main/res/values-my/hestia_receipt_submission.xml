@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">ပြေစာများလွန်းသည်၊ တစ်မိနစ်အကြာတွင် ထပ်မံကြိုးစားပါ</string>
     <string name="hestia_submission_draft_quota">ဆာဗာရှိ မူကြမ်းအချို့ကို အတည်ပြုရန် သို့မဟုတ် ပယ်ဖျောက်ရန် ပြုလုပ်ပြီး ထပ်ကြိုးစားပါ။</string>
     <string name="hestia_submission_too_large">ပြေစာသည် ဆာဗာအတွက် ကြီးလွန်းသည်။ စာသားကိုအတိုချုံ့၍ ထပ်ဖတ်ပါ။</string>
+    <string name="hestia_submission_draft_quota_title">ဖွင့်ထားသော မူကြမ်းများ အရမ်းများသည်</string>
+    <string name="hestia_submission_draft_expired_title">မူကြမ်းမရှိတော့ပါ</string>
+    <string name="hestia_submission_draft_expired">မူကြမ်းများသည် 48 နာရီကြာလျှင် သက်တမ်းကုန်ဆုံးသည်။ ပြေစာကို ထပ်စကင်န်ဖတ်ပါ။</string>
+    <string name="hestia_submission_too_large_title">ပြေစာစာသားသည် အလွန်ရှည်လျားသည်</string>
+    <string name="hestia_submission_disabled_title">ပြေစာများကို ပိတ်ထားသည်</string>
 </resources>

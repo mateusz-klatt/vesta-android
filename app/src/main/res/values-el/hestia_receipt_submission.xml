@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">Πάρα πολλές αποδείξεις, δοκιμάστε ξανά σε ένα λεπτό</string>
     <string name="hestia_submission_draft_quota">Επιβεβαιώστε ή απορρίψτε ορισμένα πρόχειρα στον διακομιστή και δοκιμάστε ξανά.</string>
     <string name="hestia_submission_too_large">Η απόδειξη είναι πολύ μεγάλη για τον διακομιστή. Συντομεύστε το κείμενο και διαβάστε το ξανά.</string>
+    <string name="hestia_submission_draft_quota_title">Πάρα πολλά ανοιχτά πρόχειρα</string>
+    <string name="hestia_submission_draft_expired_title">Το πρόχειρο δεν υπάρχει πλέον</string>
+    <string name="hestia_submission_draft_expired">Τα πρόχειρα λήγουν μετά από 48 ώρες. Σαρώστε ξανά την απόδειξη.</string>
+    <string name="hestia_submission_too_large_title">Το κείμενο της απόδειξης είναι πολύ μεγάλο</string>
+    <string name="hestia_submission_disabled_title">Οι αποδείξεις είναι απενεργοποιημένες</string>
 </resources>

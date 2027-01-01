@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">יותר מדי קבלות, נסה שוב בעוד דקה</string>
     <string name="hestia_submission_draft_quota">אשר או מחק חלק מהטיוטות בשרת, ולאחר מכן נסה שוב.</string>
     <string name="hestia_submission_too_large">הקבלה גדולה מדי עבור השרת. קצר את הטקסט וקרא אותו שוב.</string>
+    <string name="hestia_submission_draft_quota_title">יותר מדי טיוטות פתוחות</string>
+    <string name="hestia_submission_draft_expired_title">הטיוטה כבר לא קיימת</string>
+    <string name="hestia_submission_draft_expired">תוקף הטיוטות פג לאחר 48 שעות. סרוק שוב את הקבלה.</string>
+    <string name="hestia_submission_too_large_title">טקסט הקבלה ארוך מדי</string>
+    <string name="hestia_submission_disabled_title">הקבלות כבויות</string>
 </resources>

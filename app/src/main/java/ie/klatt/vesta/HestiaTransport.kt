@@ -318,9 +318,14 @@ internal class HttpsHestiaTransport(
             HttpURLConnection.HTTP_UNAUTHORIZED,
             HttpURLConnection.HTTP_NOT_FOUND,
         )
-        private val ReceiptParseErrors = setOf(HttpURLConnection.HTTP_UNAUTHORIZED, HttpURLConnection.HTTP_ENTITY_TOO_LARGE)
+        private val ReceiptParseErrors = setOf(
+            HttpURLConnection.HTTP_UNAUTHORIZED,
+            HttpURLConnection.HTTP_NOT_FOUND,
+            HttpURLConnection.HTTP_ENTITY_TOO_LARGE,
+        )
         private val ReceiptDeleteErrors = setOf(HttpURLConnection.HTTP_NOT_FOUND)
-        private val ReceiptConfirmErrors = setOf(HttpURLConnection.HTTP_CONFLICT)
+        // A 404's code tells an expired draft from receipts that are turned off.
+        private val ReceiptConfirmErrors = setOf(HttpURLConnection.HTTP_NOT_FOUND, HttpURLConnection.HTTP_CONFLICT)
         private val ReceiptWritePaths = setOf(
             "/api/budget/receipts/parse-text", "/api/budget/receipts/confirm", "/api/budget/receipts/delete",
         )

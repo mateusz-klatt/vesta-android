@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">Terlalu banyak resit, cuba lagi dalam seminit</string>
     <string name="hestia_submission_draft_quota">Sahkan atau buang beberapa draf di pelayan, kemudian cuba lagi.</string>
     <string name="hestia_submission_too_large">Resit terlalu besar untuk pelayan. Pendekkan teks dan baca semula.</string>
+    <string name="hestia_submission_draft_quota_title">Terlalu banyak draf terbuka</string>
+    <string name="hestia_submission_draft_expired_title">Draf tidak lagi wujud</string>
+    <string name="hestia_submission_draft_expired">Draf luput selepas 48 jam. Imbas resit sekali lagi.</string>
+    <string name="hestia_submission_too_large_title">Teks resit terlalu panjang</string>
+    <string name="hestia_submission_disabled_title">Resit dimatikan</string>
 </resources>

@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">Zu viele Belege, versuche es in einer Minute erneut</string>
     <string name="hestia_submission_draft_quota">Bestätige oder verwirf einige Entwürfe auf dem Server und versuche es erneut.</string>
     <string name="hestia_submission_too_large">Der Beleg ist zu groß für den Server. Kürze den Text und lies ihn erneut.</string>
+    <string name="hestia_submission_draft_quota_title">Zu viele offene Entwürfe</string>
+    <string name="hestia_submission_draft_expired_title">Entwurf ist nicht mehr vorhanden</string>
+    <string name="hestia_submission_draft_expired">Entwürfe laufen nach 48 Stunden ab. Scanne den Beleg erneut.</string>
+    <string name="hestia_submission_too_large_title">Belegtext ist zu lang</string>
+    <string name="hestia_submission_disabled_title">Belege sind deaktiviert</string>
 </resources>

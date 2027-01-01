@@ -205,6 +205,14 @@ class ReceiptPhotoStagingTest {
     }
 
     @Test
+    fun aTextThatIsTooLongHasItsOwnTitle() {
+        val state = ReceiptScanUi(text = "SHOP", message = R.string.receipt_text_too_long)
+        compose.setContent { MaterialTheme { ReceiptScreen(state, actions, staging) } }
+        compose.onNodeWithText("Receipt text is too long").assertExists()
+        compose.onNodeWithText("The receipt is too large for the server. Shorten the text and read it again.").assertExists()
+    }
+
+    @Test
     fun theSignedOutScanNamesTheTextAsOnTheIPhone() {
         val signedOut = ReceiptScreenActions(
             onCamera = {}, onPhotoPicker = {}, onLongReceipt = {}, onHestia = {}, onEditText = {}, onPaste = null, onReview = null,

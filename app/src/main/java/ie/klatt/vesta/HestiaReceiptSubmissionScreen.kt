@@ -286,12 +286,35 @@ internal fun describeCandidate(candidate: HestiaReceiptCandidate, day: LocalDate
     return "$date · $amount$merchant"
 }
 
+/** An error while a receipt is added. One that iOS gives a title is shown as there, any other as one sentence. */
 @Composable
-private fun ReceiptIssue(@StringRes issue: Int) {
-    Text(
-        stringResource(issue), color = MaterialTheme.colorScheme.error,
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-    )
+internal fun ReceiptIssue(@StringRes issue: Int) {
+    val title = receiptIssueTitle(issue)
+    Column(
+        Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (title == null) {
+            Text(stringResource(issue), color = MaterialTheme.colorScheme.error)
+        } else {
+            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(issue),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** The title that iOS `ReceiptError` has for the same message. */
+@StringRes
+private fun receiptIssueTitle(@StringRes issue: Int): Int? = when (issue) {
+    R.string.hestia_submission_draft_quota -> R.string.hestia_submission_draft_quota_title
+    R.string.hestia_submission_draft_expired -> R.string.hestia_submission_draft_expired_title
+    R.string.hestia_submission_too_large, R.string.receipt_text_too_long -> R.string.hestia_submission_too_large_title
+    R.string.hestia_receipt_group_disabled -> R.string.hestia_submission_disabled_title
+    else -> null
 }
 
 @Composable

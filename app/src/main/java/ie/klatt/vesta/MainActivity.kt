@@ -368,13 +368,7 @@ internal fun ReceiptScreen(state: ReceiptScanUi, actions: ReceiptScreenActions, 
                         Text(stringResource(R.string.reading_receipt))
                     }
                 }
-                state.message?.let { message ->
-                    Text(
-                        text = stringResource(message),
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    )
-                }
+                state.message?.let { ReceiptIssue(it) }
                 if (state.offersCameraSettings) {
                     val context = LocalContext.current
                     OutlinedButton(onClick = context::openAppSettings) {

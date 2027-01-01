@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">Previše računa, pokušaj ponovno za minutu</string>
     <string name="hestia_submission_draft_quota">Potvrdi ili odbaci neke skice na poslužitelju, pa pokušaj ponovno.</string>
     <string name="hestia_submission_too_large">Račun je prevelik za poslužitelj. Skrati tekst i ponovno ga pročitaj.</string>
+    <string name="hestia_submission_draft_quota_title">Previše otvorenih skica</string>
+    <string name="hestia_submission_draft_expired_title">Skica više ne postoji</string>
+    <string name="hestia_submission_draft_expired">Skice istječu nakon 48 sati. Ponovno skeniraj račun.</string>
+    <string name="hestia_submission_too_large_title">Tekst računa je predug</string>
+    <string name="hestia_submission_disabled_title">Računi su isključeni</string>
 </resources>

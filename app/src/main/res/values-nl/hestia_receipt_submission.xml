@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">Te veel bonnen, probeer het over een minuut opnieuw</string>
     <string name="hestia_submission_draft_quota">Bevestig of verwerp enkele concepten op de server en probeer het opnieuw.</string>
     <string name="hestia_submission_too_large">De bon is te groot voor de server. Kort de tekst in en lees deze opnieuw.</string>
+    <string name="hestia_submission_draft_quota_title">Te veel geopende concepten</string>
+    <string name="hestia_submission_draft_expired_title">Concept bestaat niet meer</string>
+    <string name="hestia_submission_draft_expired">Concepten verlopen na 48 uur. Scan de bon opnieuw.</string>
+    <string name="hestia_submission_too_large_title">Bontekst is te lang</string>
+    <string name="hestia_submission_disabled_title">Bonnen zijn uitgeschakeld</string>
 </resources>

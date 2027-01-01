@@ -45,4 +45,9 @@
     <string name="hestia_submission_rate_limited">Չափազանց շատ անդորրագրեր, կրկին փորձեք մեկ րոպեից</string>
     <string name="hestia_submission_draft_quota">Հաստատեք կամ մերժեք որոշ սևագրեր սերվերում, ապա կրկին փորձեք:</string>
     <string name="hestia_submission_too_large">Անդորրագիրը չափազանց մեծ է սերվերի համար։ Կարճացրեք տեքստը և կրկին կարդացեք այն։</string>
+    <string name="hestia_submission_draft_quota_title">Չափազանց շատ բաց սևագրեր</string>
+    <string name="hestia_submission_draft_expired_title">Սևագիրն այլևս գոյություն չունի</string>
+    <string name="hestia_submission_draft_expired">Սևագրերը ժամկետանց են դառնում 48 ժամ հետո: Կրկին սկանավորեք անդորրագիրը:</string>
+    <string name="hestia_submission_too_large_title">Անդորրագրի տեքստը չափազանց երկար է</string>
+    <string name="hestia_submission_disabled_title">Անդորրագրերը անջատված են</string>
 </resources>
