@@ -204,6 +204,43 @@ class HestiaDeviceRenewalTest {
     }
 
     @Test
+    fun aReceiptOutlivesTheRenewalOfItsTokenButNotARefusedOne() = runTest {
+        for (renewed in listOf(true, false)) {
+            var duringRenewal: () -> Unit = {}
+            val harness = createHarness(
+                initial = makeCredential("hdt1.synthetic-old", tokenId = "slot-old", presence = true),
+                exchangeResponses = mutableListOf(
+                    {
+                        duringRenewal()
+                        if (renewed) {
+                            HestiaResponse(200, exchangeReply("hdt1.synthetic-new", tokenId = "slot-new", presence = true))
+                        } else {
+                            HestiaResponse(403)
+                        }
+                    },
+                ),
+            )
+            harness.bindReady()
+            val login = checkNotNull(harness.controller.receiptSubmissionAccess()).sessionId
+            assertTrue(harness.controller.mayAddReceipt(login))
+            assertFalse("Another login did not start it", harness.controller.mayAddReceipt(login + 1))
+
+            var asked = false
+            duringRenewal = {
+                asked = true
+                assertNull(harness.controller.receiptSubmissionAccess())
+                assertTrue("The renewal keeps it", harness.controller.mayAddReceipt(login))
+            }
+            harness.store.markExpired(Origin, "hdt1.synthetic-old")
+            harness.controller.onCredentialExpired(fromPresenceReport = true)
+            harness.awaitIdleRenewal { asked && !harness.isBusy() }
+
+            assertEquals(renewed, harness.controller.receiptSubmissionAccess() != null)
+            assertEquals(renewed, harness.controller.mayAddReceipt(login))
+        }
+    }
+
+    @Test
     fun onEnrolledDoesNotOverwriteUndeliveredPlace() = runTest {
         val harness = createHarness(
             initial = makeCredential("hdt1.synthetic-live", tokenId = "slot-live", presence = true),
