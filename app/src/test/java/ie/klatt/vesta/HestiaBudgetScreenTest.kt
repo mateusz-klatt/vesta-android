@@ -10,6 +10,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -652,6 +653,38 @@ class HestiaBudgetScreenTest {
         compose.onNodeWithText("Pace").assertIsDisplayed()
     }
 
+    /** As on the iPhone: only the amounts that lead to the forecast step back. */
+    @Test
+    fun labelsAndAmountsHaveTheNormalColourExceptInTheForecast() {
+        val isForecast = mutableStateOf(true)
+        val formats = BudgetFormats(Locale.US, "USD")
+        compose.setContent {
+            MaterialTheme {
+                if (isForecast.value) {
+                    HestiaBudgetForecastCard(sampleForecast().copy(exhaustionDay = 28), BigDecimal("47.50"), formats)
+                } else {
+                    HestiaBudgetSavingsCard(sampleSavings.copy(outlook = shortfall.outlook), january, formats)
+                }
+            }
+        }
+        val secondary = lightColorScheme().onSurfaceVariant
+        assertEquals(
+            listOf("Within budget", "28", "$47.50", "$2.50", "-$1.20", "-$6.00", "-$10.00"), textsIn(secondary),
+        )
+
+        isForecast.value = false
+        compose.onNodeWithText("How it adds up").performClick()
+        val (note, others) = textsIn(secondary).partition { it.startsWith("What is left") }
+        assertEquals(1, note.size)
+        assertEquals(
+            listOf(
+                "Left, not counting next month's income", "You can move to savings",
+                "\u2068$115.00\u2069 − \u2068$18.00\u2069", "\u2068-$5.00\u2069 − \u2068$10.00\u2069",
+            ),
+            others,
+        )
+    }
+
     @Test
     fun aForecastBelowZeroIsNotRedAndNeedsNoTransferWithinTheBudget() {
         val savings = mutableStateOf(forecastBelowZero)
@@ -892,11 +925,13 @@ class HestiaBudgetScreenTest {
         config[SemanticsActions.GetTextLayoutResult].action?.invoke(this)
     }.single()
 
-    /** Everything on the screen that is red, from top to bottom. */
-    private fun redTexts(): List<String> =
+    private fun redTexts(): List<String> = textsIn(lightColorScheme().error)
+
+    /** Everything on the screen in this colour, from top to bottom. */
+    private fun textsIn(color: Color): List<String> =
         compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
             .fetchSemanticsNodes().map { it.textLayout().layoutInput }
-            .filter { it.style.color == lightColorScheme().error }.map { it.text.text }
+            .filter { it.style.color == color }.map { it.text.text }
 
     private fun sampleForecast() = HestiaBudgetForecast(
         status = HestiaBudgetForecastStatus.WithinBudget,
