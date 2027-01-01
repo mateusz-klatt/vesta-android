@@ -684,6 +684,9 @@ class HestiaBudgetScreenTest {
         savings.value = shortfall.copy(outlook = shortfall.outlook?.copy(isMinor = true))
         compose.onNodeWithText(sentence).assertIsDisplayed()
         assertEquals(emptyList<String>(), redTexts())
+
+        savings.value = shortfall.copy(spare = BigDecimal("-0.004"))
+        compose.onNodeWithText("On Jan 22 you may be $0.004 short even if you stay within budget.").assertIsDisplayed()
     }
 
     @Test

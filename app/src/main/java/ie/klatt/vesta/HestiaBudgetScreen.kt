@@ -644,6 +644,10 @@ internal class BudgetFormats(locale: Locale, private val code: String) {
     /** Day and month without the year, such as "31 Jan". */
     val day: (LocalDate) -> String = budgetDateFormat("MMMd", locale)
     private val money = hestiaMoneyFormat(locale, code)
+    private val exactMoney = hestiaMoneyFormat(locale, code, exact = true)
 
     fun amount(value: BigDecimal): String = money?.invoke(value) ?: "${value.toPlainString()} $code"
+
+    /** With every decimal, so that an amount that is missing never reads as zero. */
+    fun exactAmount(value: BigDecimal): String = exactMoney?.invoke(value) ?: "${value.toPlainString()} $code"
 }

@@ -122,7 +122,7 @@ private fun SavingsAdvice(spare: BigDecimal, outlook: HestiaBudgetAccountsOutloo
     val isMissing = spare.signum() < 0
     Text(
         if (isMissing) {
-            stringResource(R.string.hestia_budget_accounts_gap, formats.day(outlook.lowestOn), formats.amount(spare.abs()))
+            stringResource(R.string.hestia_budget_accounts_gap, formats.day(outlook.lowestOn), formats.exactAmount(spare.abs()))
         } else {
             stringResource(R.string.hestia_budget_accounts_no_move)
         },

@@ -645,7 +645,12 @@ class HestiaBudgetApiTest {
             leftNow = BigDecimal("8000"), stillToPay = BigDecimal("10010"), atMonthEnd = BigDecimal("-2010"),
             spare = BigDecimal("-2010"), isIncomplete = false, shares = emptyList(),
         )
-        assertEquals(belowZero, savings(""""left_now":"8000","still_to_pay":"10010","spare":"-2010""""))
+        val answer = """"left_now":"8000","still_to_pay":"10010","spare":"-2010""""
+        assertEquals(belowZero, savings(answer))
+        assertEquals(
+            "Without the forecast of hestia nothing is missing",
+            belowZero, savings("""$answer,"in_budget":"-100","lowest_on":"2030-04-22""""),
+        )
 
         val unknown = belowZero.copy(leftNow = null, atMonthEnd = null, spare = null, isIncomplete = true)
         assertEquals(unknown, savings(""""left_now":null,"still_to_pay":"10010","spare":null"""))
@@ -684,6 +689,7 @@ class HestiaBudgetApiTest {
             HestiaBudgetAccountsOutlook(BigDecimal("0"), LocalDate.of(2030, 4, 30)),
             savings("""$known,"at_pace":"-300","in_budget":"0","lowest_on":"2030-04-30"""").outlook,
         )
+        assertEquals(BigDecimal("-500"), savings(""""left_now":"500","spare":"0","at_pace":"-500"""").atMonthEnd)
         for (outlook in listOf(""""in_budget":null,"lowest_on":null""", """"in_budget":"0","lowest_on":"soon"""")) {
             val answer = savings("""$known,"at_pace":null,$outlook""")
             assertNull(outlook, answer.atMonthEnd)
@@ -708,9 +714,14 @@ class HestiaBudgetApiTest {
             ForecastJson.replace(""""still_to_pay":"2800"""", """"still_to_pay":2800"""),
             ForecastJson.replace(""""left_now":"4000"""", """"left_now":"a lot""""),
             ForecastJson.replace(""""spare":"8200"""", """"spare":"8200","at_pace":"a lot""""),
-            ForecastJson.replace(""""spare":"8200"""", """"spare":"8200","in_budget":"a lot""""),
+            ForecastJson.replace(""""spare":"8200"""", """"spare":"8200","at_pace":"1","in_budget":"a lot""""),
             ForecastJson.replace(
-                """"spare":"8200"""", """"spare":"8200","in_budget":"1","lowest_on":"2030-04-30","rent_cover":"a lot"""",
+                """"spare":"8200"""",
+                """"spare":"8200","at_pace":"1","in_budget":"1","lowest_on":"2030-04-30","rent_cover":"a lot"""",
+            ),
+            ForecastJson.replace(
+                """"spare":"8200"""",
+                """"spare":null,"at_pace":null,"in_budget":null,"lowest_on":null,"rent_cover":"a lot"""",
             ),
             ForecastJson.replace(""""unsettled":{"amount":"120","complete":true},""", ""),
         ).forEach { bad ->

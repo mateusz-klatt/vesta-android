@@ -269,19 +269,28 @@ private fun JsonObject.budgetSavings(): HestiaBudgetSavings {
                 spare = it.nullableBudgetMoney("spare"),
             )
         },
-        outlook = budgetAccountsOutlook(),
+        // Before 0.141.0 the spare is a forecast itself, so nothing may say that money is missing.
+        outlook = if ("at_pace" in this) budgetAccountsOutlook() else null,
     )
 }
 
-/** Null before 0.141.0, and while a balance isn't known. */
-private fun JsonObject.budgetAccountsOutlook(): HestiaBudgetAccountsOutlook? = HestiaBudgetAccountsOutlook(
-    lowest = nullableBudgetMoney("in_budget") ?: return null,
-    lowestOn = budgetText("lowest_on")?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return null,
-    isMinor = budgetFlag("shortfall_is_minor"),
-    expectedIncome = nullableBudgetMoney("expected_income"),
-    rentCover = nullableBudgetMoney("rent_cover"),
-    everydaySpending = nullableBudgetMoney("everyday_in_budget"),
-)
+/** Null while a balance isn't known. */
+private fun JsonObject.budgetAccountsOutlook(): HestiaBudgetAccountsOutlook? {
+    val lowest = nullableBudgetMoney("in_budget")
+    val lowestOn = budgetText("lowest_on")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    val expectedIncome = nullableBudgetMoney("expected_income")
+    val rentCover = nullableBudgetMoney("rent_cover")
+    val everydaySpending = nullableBudgetMoney("everyday_in_budget")
+    if (lowest == null || lowestOn == null) return null
+    return HestiaBudgetAccountsOutlook(
+        lowest = lowest,
+        lowestOn = lowestOn,
+        isMinor = budgetFlag("shortfall_is_minor"),
+        expectedIncome = expectedIncome,
+        rentCover = rentCover,
+        everydaySpending = everydaySpending,
+    )
+}
 
 /** Null when hestia doesn't know the amount or doesn't send it. A bad one is still an error. */
 private fun JsonObject.nullableBudgetMoney(field: String): BigDecimal? =
