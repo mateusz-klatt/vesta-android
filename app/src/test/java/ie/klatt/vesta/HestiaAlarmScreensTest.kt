@@ -2,10 +2,12 @@ package ie.klatt.vesta
 
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -15,6 +17,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
@@ -42,6 +45,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [37], qualifiers = "en-rUS-w411dp-h891dp")
@@ -203,6 +207,63 @@ class HestiaAlarmScreensTest {
         inDialog("this can turn it off").assertIsDisplayed()
         compose.onNode(hasText("Don’t leave out") and hasAnyAncestor(isDialog())).performClick()
         assertEquals(listOf("cancel-leave-out", "confirm-leave-out", "confirm-leave-out"), actions)
+    }
+
+    /** The heights of the lines that run from 16dp to 16dp before the other edge; one dp is one pixel here. */
+    private fun lines(): List<Float> {
+        val pixels = compose.onRoot().captureToImage().toPixelMap()
+        val line = lightColorScheme().outlineVariant
+        val inset = 16 until pixels.width - 16
+        return (0 until pixels.height).filter { y ->
+            inset.all { pixels[it, y] == line } && pixels[15, y] != line && pixels[pixels.width - 16, y] != line
+        }.map { it + 0.5f }
+    }
+
+    /** One line between each two neighbours of [rows], and no other line on the screen. */
+    private fun assertLinesBetween(vararg rows: List<String>) {
+        val expected = rows.flatMap { list ->
+            list.map { compose.onNodeWithText(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot }.zipWithNext()
+        }
+        val lines = lines()
+        assertEquals(expected.size, lines.size)
+        expected.zip(lines).forEach { (rows, line) ->
+            assertTrue("$line is not between $rows", rows.first.bottom < line && line < rows.second.top)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h1400dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun linesStandOnlyBetweenTheRowsOfAnAlarmList() {
+        val people = status.copy(
+            members = listOf(AlarmMember("fixture-owner", AlarmMemberPlace.Home), AlarmMember("fixture-guest", AlarmMemberPlace.Away)),
+            uncountedMembers = uncounted.take(2),
+        )
+        val kinds = AlarmEventKind.entries
+        var state by mutableStateOf(
+            HestiaAlarmUi(people, events = kinds.mapIndexed { id, kind -> event(id).copy(kind = kind) }, nextCursor = "older"),
+        )
+        compose.setContent { MaterialTheme(lightColorScheme()) { HestiaAlarmScreen(state, alarmActions()) } }
+        val members = listOf("fixture-owner", "fixture-guest")
+        val notCounted = listOf("fixture-gone", "fixture-kept")
+        val events = listOf("Door opened", "Motion detected", "Sensor triggered")
+
+        assertLinesBetween(members, notCounted, events + "Load more")
+        compose.runOnIdle { state = state.copy(nextCursor = null) }
+        assertLinesBetween(members, notCounted, events)
+        compose.runOnIdle { state = HestiaAlarmUi(status, events = listOf(event(0))) }
+        assertLinesBetween(listOf("Door opened"))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun linesStandOnlyBetweenThePresenceDevices() {
+        var state by mutableStateOf(HestiaAlarmDevicesUi(devices = List(3) { device(it) }))
+        compose.setContent { MaterialTheme(lightColorScheme()) { HestiaAlarmDevicesScreen(state, devicesActions()) } }
+
+        assertLinesBetween(listOf("Synthetic 0", "Synthetic 1", "Synthetic 2"))
+        compose.runOnIdle { state = state.copy(devices = listOf(device(0))) }
+        assertLinesBetween(listOf("Synthetic 0"))
     }
 
     @Test
