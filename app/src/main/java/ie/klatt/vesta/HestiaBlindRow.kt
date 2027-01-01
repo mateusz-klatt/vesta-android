@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import java.text.NumberFormat
@@ -94,11 +95,16 @@ internal fun HestiaBlindSlider(
     val shown = position ?: DefaultBlindTargetPercent
     // A screen reader and a keyboard can only change the value, so the action [setLabel] selects the position it shows.
     val setShown = setLabel?.takeIf { enabled && pendingGesture == null }?.let { "$it ${blindPercentLabel(shown)}" }
-    fun selectShown(): Boolean {
-        val free = pendingGesture == null && !interactions.fingerDown
-        if (free) onSetPosition(shown)
+    // While a finger is on the slider, only that finger selects, when it leaves.
+    fun select(percent: Int): Boolean {
+        val free = enabled && !interactions.fingerDown
+        if (free) {
+            pendingGesture = null
+            onSetPosition(percent)
+        }
         return free
     }
+    fun selectShown() = pendingGesture == null && select(shown)
     Slider(
         value = shown.toFloat(),
         onValueChange = { pendingGesture = it.roundToInt() },
@@ -133,6 +139,11 @@ internal fun HestiaBlindSlider(
             .semantics {
                 contentDescription = label
                 if (position == null) stateDescription = UnknownBlindPosition
+                // In place of the action of Material's slider, which would also send during a touch.
+                setProgress { target ->
+                    val percent = target.roundToInt().coerceIn(0, 100)
+                    percent != shown && select(percent)
+                }
                 if (setShown != null) {
                     customActions = listOf(CustomAccessibilityAction(setShown, ::selectShown))
                 }

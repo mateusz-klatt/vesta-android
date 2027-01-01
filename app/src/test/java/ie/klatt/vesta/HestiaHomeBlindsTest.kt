@@ -237,6 +237,31 @@ class HestiaHomeBlindsTest {
     }
 
     @Test
+    fun aScreenReaderSetsNoPositionWhileAFingerIsOnTheSlider() {
+        val selections = mutableListOf<Int>()
+        showBlinds(selections)
+        val slider = compose.onNodeWithContentDescription("All blinds")
+        fun set(percent: Float, accepted: Boolean) =
+            slider.performSemanticsAction(SemanticsActions.SetProgress) { assertEquals(accepted, it(percent)) }
+
+        slider.performTouchInput { dragHalfway() }
+        val progress = slider.progress()
+        set(10f, accepted = false)
+        compose.onNodeWithText("$progress%").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(emptyList<Int>(), selections) }
+        slider.performTouchInput { up() }
+        compose.runOnIdle { assertEquals(listOf(progress), selections) }
+
+        slider.performTouchInput { down(center) }
+        set(10f, accepted = false)
+        slider.performTouchInput { cancel() }
+        set(50f, accepted = false)
+        compose.runOnIdle { assertEquals(listOf(progress), selections) }
+        set(10f, accepted = true)
+        compose.runOnIdle { assertEquals(listOf(progress, 10), selections) }
+    }
+
+    @Test
     fun aSingleBlindOffersNoActionForThePositionItAlreadyHas() {
         val selections = mutableListOf<Int>()
         compose.setContent {
