@@ -1178,6 +1178,18 @@ internal class HestiaDevicePairingController(
     fun receiptSubmissionAccess(): HestiaPairedDeviceAccess? =
         if (state.value.canSubmitReceipt) binding?.pairedAccess() else null
 
+    /**
+     * Whether [login], a [HestiaPairedDeviceAccess.sessionId], may go on adding the receipt it started. Only an
+     * answer from Hestia ends that: while it is asked again or the token is renewed, and when it gives no answer,
+     * nothing is known to have changed.
+     */
+    fun mayAddReceipt(login: Long): Boolean {
+        val current = binding?.takeIf { it.sessionId == login } ?: return false
+        val checked = state.value
+        val unanswered = current.authorization == null && checked.denial == null && !checked.requiresUpdate
+        return unanswered || checked.isChecking || current.key in mutations || receiptSubmissionAccess() != null
+    }
+
     fun nativeBudgetAccess(): HestiaPairedDeviceAccess? =
         if (state.value.canReadNativeBudget) binding?.pairedAccess() else null
 

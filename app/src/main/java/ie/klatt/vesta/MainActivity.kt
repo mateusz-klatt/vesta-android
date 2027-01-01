@@ -15,6 +15,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -150,65 +152,16 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             VestaTheme {
-                var showOfflineScan by rememberSaveable { mutableStateOf(false) }
-                val connection by hestia.ui.collectAsState()
-                val pairing = hestia.devicePairing?.state?.collectAsState()?.value
-                val submission by hestia.receiptSubmission.collectAsState()
-                val opening by hestia.receiptSubmissionOpening.collectAsState()
-                val capture = scan.submissionGeneration
-                val returnToHestia = {
-                    hestia.closeReceiptSubmission()
-                    scan.leaveCapture()
-                    scan.abandonSubmission()
-                    scan.abandonOfflineStaging()
-                    showOfflineScan = false
-                }
-                val current = currentReceiptSubmission()
-                val checking = isCheckingReceiptSubmission()
-                val canCapture = canCaptureReceiptForSubmission()
-                LaunchedEffect(connection.page, pairing, submission, opening, capture) {
-                    if (capture != null && scan.submissionGeneration == capture &&
-                        currentReceiptSubmission() == null && !isCheckingReceiptSubmission() &&
-                        !canCaptureReceiptForSubmission()
-                    ) {
-                        returnToHestia()
-                    }
-                }
-                when {
-                    capture != null && current != null -> HestiaReceiptSubmissionScreen(
-                        current.store,
-                        returnToHestia,
-                        onPairAgain = {
-                            returnToHestia()
-                            hestia.openDevicePairingScreen()
-                        },
-                    )
-                    capture != null && (checking || !canCapture) -> {
-                        BackHandler(onBack = returnToHestia)
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                    }
-                    capture != null || showOfflineScan -> {
-                        BackHandler(onBack = returnToHestia)
-                        ReceiptScreen(
-                            state = scan.ui,
-                            actions = ReceiptScreenActions(
-                                onCamera = ::openCamera,
-                                onPhotoPicker = ::openPhotoPicker,
-                                onLongReceipt = ::startLongReceipt,
-                                onEditText = scan::editText,
-                                onHestia = returnToHestia,
-                                onPaste = if (capture != null) ::pasteReceiptText else null,
-                                onReview = if (capture != null) ::reviewScannedText else null,
-                            ),
-                            staging = stagingActions,
-                        )
-                    }
-                    else -> HestiaConnectionScreen(
-                        viewModel = hestia,
-                        onReceipts = { showOfflineScan = true },
-                        onAddReceipt = { currentReceiptCaptureGeneration()?.let(scan::beginSubmission) },
-                    )
-                }
+                VestaContent(
+                    hestia,
+                    scan,
+                    ReceiptLaunchers(
+                        onCamera = ::openCamera,
+                        onPhotoPicker = ::openPhotoPicker,
+                        onChoosePhotos = ::openStagedPhotoPicker,
+                        clipboardText = ::clipboardText,
+                    ),
+                )
             }
         }
     }
@@ -221,39 +174,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun currentReceiptCaptureGeneration(): Long? =
-        if (hestia.ui.value.page is HestiaConnectionPage.Home) {
-            hestia.devicePairing?.receiptSubmissionAccess()?.generation
-        } else {
-            null
-        }
+    /** The signed-out scan asks nobody. A receipt that is being added needs its login. */
+    private fun mayCapture(): Boolean = scan.submissionLogin?.let(hestia::mayAddReceipt) != false
 
-    private fun currentReceiptSubmission(): HestiaReceiptSubmissionSession? =
-        hestia.receiptSubmission.value?.takeIf(hestia::isCurrentReceiptSubmission)
-
-    private fun isCheckingReceiptSubmission(): Boolean =
-        hestia.ui.value.page is HestiaConnectionPage.Home &&
-            hestia.receiptSubmissionOpening.value == HestiaReceiptSubmissionOpening.Checking
-
-    private fun canCaptureReceiptForSubmission(): Boolean =
-        hestia.receiptSubmissionOpening.value != HestiaReceiptSubmissionOpening.Rejected &&
-            scan.submissionGeneration?.let { it == currentReceiptCaptureGeneration() } == true
-
-    private fun pasteReceiptText() {
-        if (!canCaptureReceiptForSubmission()) return
+    private fun clipboardText(): String {
         val clip = getSystemService(ClipboardManager::class.java)?.primaryClip
-        val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text
-        hestia.openReceiptSubmission(text?.toString().orEmpty(), HestiaReceiptTextSource.Paste)
-    }
-
-    private fun reviewScannedText() {
-        if (!canCaptureReceiptForSubmission()) return
-        val text = scan.submittableText() ?: return
-        hestia.openReceiptSubmission(text, HestiaReceiptTextSource.LocalOcr)
+        return clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString().orEmpty()
     }
 
     private fun openCamera() {
-        if (scan.submissionGeneration != null && !canCaptureReceiptForSubmission()) return
+        if (!mayCapture()) return
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             scan.requestCameraPermission()
             cameraPermission.launch(Manifest.permission.CAMERA)
@@ -267,25 +197,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private val stagingActions by lazy {
-        ReceiptStagingActions(
-            onCamera = ::openCamera,
-            onChoosePhotos = ::openStagedPhotoPicker,
-            onMove = scan::moveStagedPhoto,
-            onRemove = scan::removeStagedPhoto,
-            onDone = scan::recognizeStagedPhotos,
-            onStartOver = scan::stopStaging,
-            thumbnail = scan::loadThumbnail,
-        )
-    }
-
-    private fun startLongReceipt() {
-        if (scan.submissionGeneration != null && !canCaptureReceiptForSubmission()) return
-        scan.startStaging()
-    }
-
     private fun openStagedPhotoPicker() {
-        if (scan.submissionGeneration != null && !canCaptureReceiptForSubmission()) return
+        if (!mayCapture()) return
         val slots = scan.prepareStagedPhotoPicker() ?: return
         if (slots > 1) {
             val request = PickVisualMediaRequest.Builder()
@@ -304,7 +217,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openPhotoPicker() {
-        if (scan.submissionGeneration != null && !canCaptureReceiptForSubmission()) return
+        if (!mayCapture()) return
         if (!scan.preparePhotoPicker()) return
         launchPhotoPicker()
     }
@@ -318,87 +231,231 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** What the receipt steps need from the activity. */
+internal class ReceiptLaunchers(
+    val onCamera: () -> Unit,
+    val onPhotoPicker: () -> Unit,
+    val onChoosePhotos: () -> Unit,
+    val clipboardText: () -> String,
+)
+
+/** Home, or in front of it the receipt that is being added or scanned. */
+@Composable
+internal fun VestaContent(hestia: HestiaConnectionViewModel, scan: ReceiptScanViewModel, launchers: ReceiptLaunchers) {
+    var showOfflineScan by rememberSaveable { mutableStateOf(false) }
+    val returnToHestia = {
+        hestia.closeReceiptSubmission()
+        scan.leaveCapture()
+        scan.abandonSubmission()
+        scan.abandonOfflineStaging()
+        showOfflineScan = false
+    }
+    val login = scan.submissionLogin
+    when {
+        login != null -> ReceiptSteps(login, hestia, scan, launchers, returnToHestia)
+        showOfflineScan -> ReceiptPhotoStep(scan, launchers, onPaste = null, returnToHestia)
+        else -> HestiaConnectionScreen(
+            viewModel = hestia,
+            onReceipts = { showOfflineScan = true },
+            onAddReceipt = { hestia.receiptLogin()?.let(scan::beginSubmission) },
+        )
+    }
+}
+
+/** Adding a receipt in the steps of Vesta for iOS: photo, text, check and done. It ends with its [login]. */
+@Composable
+private fun ReceiptSteps(
+    login: Long,
+    hestia: HestiaConnectionViewModel,
+    scan: ReceiptScanViewModel,
+    launchers: ReceiptLaunchers,
+    onLeave: () -> Unit,
+) {
+    val connection by hestia.ui.collectAsState()
+    val pairing = hestia.devicePairing?.state?.collectAsState()?.value
+    val opening by hestia.receiptSubmissionOpening.collectAsState()
+    val submission = hestia.receiptSubmission.collectAsState().value
+    val answer = key(submission) { submission?.store?.ui?.collectAsState()?.value }
+    LaunchedEffect(login, connection.page, pairing, opening, submission) {
+        if (scan.submissionLogin == login && !hestia.mayAddReceipt(login)) onLeave()
+    }
+
+    val sentText = answer?.page as? HestiaReceiptSubmissionPage.Text
+    // Hestia did not read the text, or the person came back from the check: the scan kept the text and goes on with it.
+    val returnsText = sentText != null && answer?.busy == false
+    LaunchedEffect(submission, returnsText) {
+        if (returnsText) {
+            scan.resumeText(answer?.issue, sentText?.corrections)
+            hestia.closeReceiptSubmission()
+        }
+    }
+
+    val checking = opening == HestiaReceiptSubmissionOpening.Checking
+    when {
+        !hestia.mayAddReceipt(login) -> {
+            BackHandler(onBack = onLeave)
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        }
+        submission != null && sentText == null -> HestiaReceiptSubmissionScreen(
+            submission.store,
+            onLeave,
+            onPairAgain = {
+                onLeave()
+                hestia.openDevicePairingScreen()
+            },
+            notice = scan.ui.overlapNotice(),
+        )
+        scan.ui.showsText -> ReceiptTextScreen(
+            scan.ui,
+            checking,
+            reading = sentText != null,
+            issue = scan.ui.message
+                ?: R.string.hestia_network_unavailable.takeIf { opening == HestiaReceiptSubmissionOpening.Unavailable },
+            ReceiptTextActions(
+                onEdit = scan::editText,
+                onRead = {
+                    scan.submittableText()?.let {
+                        hestia.readReceiptText(login, it, scan.textSource, scan.textCorrections)
+                    }
+                },
+                onStartOver = scan::startOver,
+                onBack = { if (checking) hestia.stopReceiptCheck() else scan.back() },
+                onCancel = onLeave,
+            ),
+        )
+        else -> ReceiptPhotoStep(scan, launchers, onPaste = { scan.useText(launchers.clipboardText()) }, onLeave)
+    }
+}
+
+/** The photo step, or without [onPaste] the signed-out scan. */
+@Composable
+private fun ReceiptPhotoStep(
+    scan: ReceiptScanViewModel,
+    launchers: ReceiptLaunchers,
+    onPaste: (() -> Unit)?,
+    onLeave: () -> Unit,
+) {
+    BackHandler { if (!scan.back()) onLeave() }
+    ReceiptScreen(
+        state = scan.ui,
+        actions = ReceiptScreenActions(
+            onCamera = launchers.onCamera,
+            onPhotoPicker = launchers.onPhotoPicker,
+            onLongReceipt = scan::startStaging,
+            onEditText = scan::editText,
+            onHestia = onLeave,
+            onPaste = onPaste,
+            onText = { scan.showText() },
+        ),
+        staging = ReceiptStagingActions(
+            onCamera = launchers.onCamera,
+            onChoosePhotos = launchers.onChoosePhotos,
+            onMove = scan::moveStagedPhoto,
+            onRemove = scan::removeStagedPhoto,
+            onDone = scan::recognizeStagedPhotos,
+            onStartOver = scan::stopStaging,
+            thumbnail = scan::loadThumbnail,
+        ),
+    )
+}
+
 internal class ReceiptScreenActions(
     val onCamera: () -> Unit,
     val onPhotoPicker: () -> Unit,
     val onLongReceipt: () -> Unit,
     val onHestia: () -> Unit,
     val onEditText: (String) -> Unit,
+    /** Null on the signed-out scan, which has no steps: it shows the text below the photo buttons. */
     val onPaste: (() -> Unit)?,
-    val onReview: (() -> Unit)?,
+    val onText: () -> Unit = {},
 )
 
+/** The photo step of a receipt that is being added, or the signed-out scan. */
 @Composable
 internal fun ReceiptScreen(state: ReceiptScanUi, actions: ReceiptScreenActions, staging: ReceiptStagingActions) {
-    val onPaste = actions.onPaste
-    Scaffold { insets ->
-        Box(
-            modifier = Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding(),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            Column(
-                modifier = Modifier
-                    .widthIn(max = 600.dp)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                val title = if (onPaste == null) R.string.app_name else R.string.hestia_submission_title
-                Text(stringResource(title), style = MaterialTheme.typography.headlineLarge)
-                Text(stringResource(R.string.scan_on_device), style = MaterialTheme.typography.bodyLarge)
-                val stagedPhotos = state.stagedPhotos
-                if (stagedPhotos != null) {
-                    ReceiptPhotoStaging(state, stagedPhotos, staging)
-                } else {
-                    ReceiptCaptureOptions(state, actions)
-                }
-                HestiaTextButton(onClick = actions.onHestia) {
-                    val label = if (onPaste == null) R.string.hestia_open else R.string.hestia_pairing_cancel
-                    Text(stringResource(label))
-                }
+    if (actions.onPaste == null) {
+        Scaffold { insets -> ReceiptCapture(insets, state, actions, staging) }
+    } else {
+        ReceiptStepScaffold(
+            actions = { HestiaTextButton(actions.onHestia) { Text(stringResource(R.string.hestia_pairing_cancel)) } },
+        ) { insets -> ReceiptCapture(insets, state, actions, staging) }
+    }
+}
 
-                if (state.isReading) {
-                    Row(
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                        Text(stringResource(R.string.reading_receipt))
-                    }
+@Composable
+private fun ReceiptCapture(
+    insets: PaddingValues,
+    state: ReceiptScanUi,
+    actions: ReceiptScreenActions,
+    staging: ReceiptStagingActions,
+) {
+    val signedOut = actions.onPaste == null
+    Box(
+        modifier = Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 600.dp)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = if (signedOut) 32.dp else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            if (signedOut) {
+                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge)
+                Text(stringResource(R.string.scan_on_device), style = MaterialTheme.typography.bodyLarge)
+            }
+            val stagedPhotos = state.stagedPhotos
+            if (stagedPhotos != null) {
+                ReceiptPhotoStaging(state, stagedPhotos, staging)
+            } else {
+                ReceiptCaptureOptions(state, actions)
+            }
+            if (signedOut) {
+                HestiaTextButton(onClick = actions.onHestia) { Text(stringResource(R.string.hestia_open)) }
+            } else if (stagedPhotos == null) {
+                Text(
+                    stringResource(R.string.scan_on_device),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            if (state.isReading) {
+                Row(
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Text(stringResource(R.string.reading_receipt))
                 }
-                state.message?.let { ReceiptIssue(it) }
-                if (state.offersCameraSettings) {
-                    val context = LocalContext.current
-                    OutlinedButton(onClick = context::openAppSettings) {
-                        Text(stringResource(R.string.hestia_qr_open_settings))
-                    }
+            }
+            state.message?.let { ReceiptIssue(it) }
+            if (state.offersCameraSettings) {
+                val context = LocalContext.current
+                OutlinedButton(onClick = context::openAppSettings) {
+                    Text(stringResource(R.string.hestia_qr_open_settings))
                 }
-                state.text?.takeIf { stagedPhotos == null }?.let { text ->
-                    ReceiptOverlapNotice(state)
-                    OutlinedTextField(
-                        colors = hestiaTextFieldColors(),
-                        value = text,
-                        onValueChange = actions.onEditText,
-                        enabled = !state.isBusy,
-                        label = { Text(stringResource(R.string.hestia_submission_text)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        minLines = 5,
-                        maxLines = 12,
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.None,
-                            autoCorrectEnabled = false,
-                        ),
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                    )
-                    val onReview = actions.onReview
-                    if (onReview != null) {
-                        Button(onClick = onReview, enabled = !state.isBusy && text.isNotBlank()) {
-                            Text(stringResource(R.string.hestia_submission_text))
-                        }
-                    }
-                }
+            }
+            state.text?.takeIf { signedOut && stagedPhotos == null }?.let { text ->
+                state.overlapNotice()?.invoke()
+                OutlinedTextField(
+                    colors = hestiaTextFieldColors(),
+                    value = text,
+                    onValueChange = actions.onEditText,
+                    enabled = !state.isBusy,
+                    label = { Text(stringResource(R.string.hestia_submission_text)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 5,
+                    maxLines = 12,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.None,
+                        autoCorrectEnabled = false,
+                    ),
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                )
             }
         }
     }
@@ -429,16 +486,23 @@ private fun ReceiptCaptureOptions(state: ReceiptScanUi, actions: ReceiptScreenAc
     OutlinedButton(onClick = actions.onLongReceipt, enabled = !state.isBusy, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.receipt_long_scan))
     }
+    // The text of a receipt that is being added waits here after going back to the photos.
+    if (onPaste != null && state.text != null) {
+        HestiaTextButton(onClick = actions.onText, enabled = !state.isBusy) {
+            Text(stringResource(R.string.hestia_submission_back_to_text))
+        }
+    }
 }
 
-@Composable
-private fun ReceiptOverlapNotice(state: ReceiptScanUi) {
-    val review = state.overlapReview ?: return
-    Column(modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
-        Text(stringResource(review))
-        state.additionalOverlapReview?.let { Text(stringResource(it)) }
-        state.trimmedSeams.forEach { upper ->
-            Text(stringResource(R.string.receipt_photos_seam_trimmed, upper, upper + 1))
+/** What to check because photos of a long receipt overlap, or null if there is nothing. */
+internal fun ReceiptScanUi.overlapNotice(): (@Composable () -> Unit)? = overlapReview?.let { review ->
+    {
+        Column(modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+            Text(stringResource(review))
+            additionalOverlapReview?.let { Text(stringResource(it)) }
+            trimmedSeams.forEach { upper ->
+                Text(stringResource(R.string.receipt_photos_seam_trimmed, upper, upper + 1))
+            }
         }
     }
 }

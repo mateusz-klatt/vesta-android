@@ -41,7 +41,12 @@ internal class HestiaReceiptSubmissionSession(
     val store: HestiaReceiptSubmissionStore,
 )
 
-internal enum class HestiaReceiptSubmissionOpening { Idle, Checking, Rejected }
+internal enum class HestiaReceiptSubmissionOpening {
+    Idle, Checking, Rejected,
+
+    /** Hestia gave no answer. Nothing is known to have changed, so the person may try again. */
+    Unavailable,
+}
 
 internal data class HestiaConnectionUi(
     val address: String = "",
@@ -406,46 +411,75 @@ internal class HestiaConnectionViewModel(
         devicePairing?.refresh { receiptInbox.open() }
     }
 
-    fun openReceiptSubmission(text: String, source: HestiaReceiptTextSource) {
-        if (submissionOpening.value == HestiaReceiptSubmissionOpening.Checking) return
+    /** The login that may add a receipt now. Unlike its access, it stays the same when Hestia is asked again. */
+    fun receiptLogin(): Long? = devicePairing?.receiptSubmissionAccess()?.sessionId
+        .takeIf { state.value.page is HestiaConnectionPage.Home }
+
+    /** Whether [login] may go on adding the receipt it started. */
+    fun mayAddReceipt(login: Long): Boolean =
+        state.value.page is HestiaConnectionPage.Home &&
+            submissionOpening.value != HestiaReceiptSubmissionOpening.Rejected &&
+            // A submission that lost its access may have saved the receipt, so its text is not offered again.
+            submission.value?.let(::isCurrentReceiptSubmission) != false &&
+            devicePairing?.mayAddReceipt(login) == true
+
+    /** Has Hestia read [text], once, after asking whether [login] may still add a receipt. */
+    fun readReceiptText(
+        login: Long,
+        text: String,
+        source: HestiaReceiptTextSource,
+        corrections: HestiaReceiptCorrections? = null,
+    ) {
+        if (submissionOpening.value == HestiaReceiptSubmissionOpening.Checking || submission.value != null) return
         val pairing = devicePairing
-        if (state.value.page !is HestiaConnectionPage.Home || pairing?.receiptSubmissionAccess() == null) {
+        if (pairing == null || !mayAddReceipt(login)) {
             submissionOpening.value = HestiaReceiptSubmissionOpening.Rejected
             return
         }
         val requestId = ++receiptSubmissionRequest
         submissionOpening.value = HestiaReceiptSubmissionOpening.Checking
-        val reject = {
-            if (requestId == receiptSubmissionRequest) submissionOpening.value = HestiaReceiptSubmissionOpening.Rejected
+        val onUnavailable = {
+            if (requestId == receiptSubmissionRequest) {
+                submissionOpening.value = if (pairing.mayAddReceipt(login)) {
+                    HestiaReceiptSubmissionOpening.Unavailable
+                } else {
+                    HestiaReceiptSubmissionOpening.Rejected
+                }
+            }
         }
-        pairing.refresh(onUnavailable = reject) {
+        pairing.refresh(onUnavailable) {
             if (requestId != receiptSubmissionRequest) return@refresh
-            val access = pairing.receiptSubmissionAccess()
+            val access = pairing.receiptSubmissionAccess()?.takeIf { it.sessionId == login }
             if (access == null) {
-                reject()
+                submissionOpening.value = HestiaReceiptSubmissionOpening.Rejected
                 return@refresh
             }
             val writer = api.receiptSubmission(access) {
                 requestId == receiptSubmissionRequest && isCurrentReceiptAccess(access)
             }
-            submission.value = HestiaReceiptSubmissionSession(
-                access,
-                HestiaReceiptSubmissionStore(
-                    writer,
-                    requests,
-                    text,
-                    source,
-                    onTokenDenied = { denial -> onDeviceTokenDenied(access.credential, denial) },
-                    onTokenAccepted = {
-                        devicePairing?.confirmTokenAccepted(access.credential.origin, access.credential.token)
-                    },
-                ),
+            val store = HestiaReceiptSubmissionStore(
+                writer,
+                requests,
+                text,
+                source,
+                onTokenDenied = { denial -> onDeviceTokenDenied(access.credential, denial) },
+                onTokenAccepted = {
+                    pairing.confirmTokenAccepted(access.credential.origin, access.credential.token)
+                },
+                corrections,
             )
+            store.readText()
+            submission.value = HestiaReceiptSubmissionSession(access, store)
             submissionOpening.value = HestiaReceiptSubmissionOpening.Idle
         }
     }
 
-    fun isCurrentReceiptSubmission(candidate: HestiaReceiptSubmissionSession): Boolean =
+    /** Stops waiting for the check of [readReceiptText]. Nothing was sent, so the text can be edited again. */
+    fun stopReceiptCheck() {
+        if (submissionOpening.value == HestiaReceiptSubmissionOpening.Checking) closeReceiptSubmission()
+    }
+
+    private fun isCurrentReceiptSubmission(candidate: HestiaReceiptSubmissionSession): Boolean =
         submission.value === candidate && isCurrentReceiptAccess(candidate.access)
 
     private fun isCurrentReceiptAccess(expected: HestiaPairedDeviceAccess): Boolean {

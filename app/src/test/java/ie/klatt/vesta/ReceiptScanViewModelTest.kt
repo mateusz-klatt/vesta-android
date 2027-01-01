@@ -186,8 +186,9 @@ class ReceiptScanViewModelTest {
             recognized += uri
             ReceiptPagesText("Offline fixture", null)
         }
-        assertNull(replacement.submissionGeneration)
+        assertNull(replacement.submissionLogin)
         assertNull(replacement.ui.text)
+        assertTrue("The text never reaches the saved state", state.keys().none { "Private" in state.get<Any>(it).toString() })
         assertFalse(replacement.ui.isBusy)
         assertFalse(replacement.ui.cameraAvailable)
         replacement.onCameraResult(saved = true)
@@ -264,6 +265,116 @@ class ReceiptScanViewModelTest {
         val afterLeaving = ReceiptScanViewModel(application, copyOf(left)) { error("No photo was taken") }
         assertFalse(afterLeaving.takeCameraPermissionRequest())
         assertFalse("Each request is consumed once", restored.takeCameraPermissionRequest())
+    }
+
+    @Test
+    fun aNewPhotoReplacesTheTextOnlyOnceItIsRead() {
+        var page: suspend () -> ReceiptPagesText = { ReceiptPagesText(" ", null) }
+        val scan = ReceiptScanViewModel(application, SavedStateHandle()) { page() }
+        scan.beginSubmission(1)
+        assertNull(scan.ui.text)
+        assertFalse("Nothing to go back to", scan.back())
+        scan.useText("Typed text")
+        scan.editText("Typed text, corrected")
+        assertEquals(HestiaReceiptTextSource.Paste, scan.textSource)
+        assertTrue(scan.ui.showsText)
+        assertTrue(scan.back())
+        assertFalse(scan.ui.showsText)
+
+        fun photo() {
+            assertTrue(scan.preparePhotoPicker())
+            scan.onPhotoPicked(firstPhoto)
+        }
+        photo()
+        assertEquals(R.string.receipt_no_text, scan.ui.message)
+        page = { error("Unreadable fixture") }
+        photo()
+        assertEquals(R.string.receipt_unreadable, scan.ui.message)
+        assertFalse(scan.ui.showsText)
+        assertEquals("Typed text, corrected", scan.ui.text)
+
+        // Going back while a photo is read keeps the text too, and the late result changes nothing.
+        lateinit var late: Continuation<ReceiptPagesText>
+        page = { suspendCoroutine { late = it } }
+        photo()
+        assertTrue(scan.ui.isReading)
+        assertTrue(scan.back())
+        late.resume(ReceiptPagesText("Late text", null))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse(scan.ui.isReading)
+        scan.showText()
+        assertTrue(scan.ui.showsText)
+        assertEquals("Typed text, corrected", scan.ui.text)
+        assertEquals(HestiaReceiptTextSource.Paste, scan.textSource)
+
+        scan.back()
+        page = { ReceiptPagesText("Photographed text", ReceiptOverlapReview.UnresolvedPrices) }
+        photo()
+        assertEquals("Photographed text", scan.ui.text)
+        assertTrue(scan.ui.showsText)
+        assertEquals(R.string.receipt_photos_unresolved_prices, scan.ui.overlapReview)
+        assertEquals(HestiaReceiptTextSource.LocalOcr, scan.textSource)
+    }
+
+    @Test
+    fun aPhotoOnItsWayKeepsTheStepItBelongsTo() {
+        val scan = ReceiptScanViewModel(application, SavedStateHandle()) { ReceiptPagesText("Photographed text", null) }
+        scan.beginSubmission(1)
+        assertTrue(scan.preparePhotoPicker())
+        assertFalse("Without a text there is nothing to keep", scan.back())
+        scan.onPhotoPicked(null)
+        scan.useText("Typed text")
+        scan.back()
+        assertTrue(scan.preparePhotoPicker())
+        assertTrue(scan.back())
+        assertTrue(scan.ui.isWaitingForPhoto)
+        scan.useText("Ignored while waiting")
+        scan.startOver()
+        scan.showText()
+        assertFalse(scan.ui.showsText)
+        scan.onPhotoPicked(null)
+        assertEquals("Typed text", scan.ui.text)
+    }
+
+    @Test
+    fun pastedTextLosesCardNumbersAtOnceAndIsRefusedWhenItIsFarTooLong() {
+        val scan = ReceiptScanViewModel(application, SavedStateHandle()) { error("No photo was taken") }
+        scan.useText("Ignored on the signed-out scan")
+        assertNull(scan.ui.text)
+
+        scan.beginSubmission(1)
+        scan.useText("")
+        assertEquals("An empty clipboard opens the empty text step, as on iOS", "", scan.ui.text)
+        assertTrue(scan.ui.showsText)
+        scan.back()
+        // Each of these letters takes two bytes.
+        scan.useText("ż".repeat(32 * 1024 + 1))
+        assertFalse(scan.ui.showsText)
+        assertEquals(R.string.receipt_text_too_long, scan.ui.message)
+
+        scan.useText("SHOP\nCARD 4111 1111 1111 1111")
+        assertEquals("SHOP\nCARD [REDACTED]", scan.ui.text)
+        assertNull(scan.ui.message)
+        scan.back()
+        scan.useText(" ")
+        assertEquals("An empty clipboard replaces no text", "SHOP\nCARD [REDACTED]", scan.ui.text)
+        assertTrue(scan.ui.showsText)
+
+        // Longer than Hestia takes, but short enough to be shortened by hand.
+        scan.useText("BREAD 4,99\n".repeat(4 * 1024))
+        assertTrue(scan.ui.showsText)
+        assertEquals(R.string.receipt_text_too_long, scan.ui.message)
+        assertNull(scan.submittableText())
+        scan.editText("Short enough")
+        scan.showText(R.string.hestia_submission_draft_quota)
+        assertEquals(R.string.hestia_submission_draft_quota, scan.ui.message)
+        assertEquals("Short enough", scan.submittableText())
+        assertNull("A new attempt starts without the old reason", scan.ui.message)
+
+        scan.startOver()
+        assertNull(scan.ui.text)
+        scan.showText()
+        assertFalse(scan.ui.showsText)
     }
 
     private fun hasCapture(uri: Uri): Boolean = runCatching {

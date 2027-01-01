@@ -417,6 +417,62 @@ class ReceiptLongScanViewModelTest {
     }
 
     @Test
+    fun goingBackSetsThePhotosOfALongReceiptAsideAndLeavingDeletesThem() {
+        var page: suspend () -> ReceiptPagesText = { ReceiptPagesText(" ", null) }
+        val scan = viewModel { page() }
+        fun stagedCapture(): Uri {
+            val capture = checkNotNull(scan.prepareCamera())
+            scan.onCameraResult(saved = true)
+            return capture
+        }
+        scan.beginSubmission(1)
+        scan.startStaging()
+        val capture = stagedCapture()
+        assertEquals(7, scan.prepareStagedPhotoPicker())
+        assertTrue("The photos on their way belong here", scan.back())
+        scan.onPhotosPicked(listOf(picked[0]))
+        val photos = listOf(capture, picked[0])
+        assertEquals(photos, scan.ui.stagedPhotos)
+
+        // As on iOS, photos without a text stay, so that a better one can join them.
+        scan.recognizeStagedPhotos()
+        assertEquals(R.string.receipt_no_text, scan.ui.message)
+        assertEquals(photos, scan.ui.stagedPhotos)
+
+        lateinit var late: Continuation<ReceiptPagesText>
+        page = { suspendCoroutine { late = it } }
+        scan.recognizeStagedPhotos()
+        assertTrue(scan.back())
+        late.resume(ReceiptPagesText("Late text", null))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertNull(scan.ui.stagedPhotos)
+        assertNull(scan.ui.text)
+        assertFalse(scan.ui.isReading)
+        assertTrue(hasCapture(capture))
+
+        // An unreadable photo is still marked when the photos come back.
+        scan.startStaging()
+        page = { ReceiptPagesText("", null, unreadablePages = listOf(1)) }
+        scan.recognizeStagedPhotos()
+        scan.back()
+        scan.startStaging()
+        assertEquals(photos, scan.ui.stagedPhotos)
+        assertEquals(setOf(picked[0]), scan.ui.unreadablePhotos)
+        scan.back()
+        scan.abandonSubmission()
+        assertFalse(hasCapture(capture))
+
+        scan.beginSubmission(2)
+        scan.startStaging()
+        assertEquals(emptyList<Uri>(), scan.ui.stagedPhotos)
+        val second = stagedCapture()
+        scan.back()
+        scan.useText("Typed text")
+        scan.startOver()
+        assertFalse("Starting over forgets the photos too", hasCapture(second))
+    }
+
+    @Test
     fun abandonedReadingCannotReplaceALaterRoute() {
         val readings = mutableListOf<Continuation<ReceiptPagesText>>()
         val scan = viewModel { suspendCoroutine { readings += it } }

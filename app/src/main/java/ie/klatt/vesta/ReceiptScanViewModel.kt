@@ -33,6 +33,8 @@ internal data class ReceiptScanUi(
     /** The 1-based upper photo of each seam trimmed using text alone. */
     val trimmedSeams: List<Int> = emptyList(),
     @StringRes val additionalOverlapReview: Int? = null,
+    /** Whether a receipt that is being added is at its text step. The signed-out scan has no steps. */
+    val showsText: Boolean = false,
 ) {
     val isBusy: Boolean get() = isWaitingForPhoto || isReading
     val offersCameraSettings: Boolean get() = message == R.string.receipt_camera_access_off
@@ -53,7 +55,9 @@ internal class ReceiptScanViewModel(
     private val offline = Scan()
     private var submission by mutableStateOf<Scan?>(null)
     private val active: Scan get() = submission ?: offline
-    val submissionGeneration: Long? get() = submission?.authorizationGeneration
+    /** The login that the receipt is being added with, or null for the signed-out scan. */
+    val submissionLogin: Long? get() = submission?.login
+    val textSource: HestiaReceiptTextSource get() = active.source
 
     // Each ActivityResult launcher can have one outstanding result, even after its scan closes.
     private var camera by mutableStateOf<PendingCamera?>(null)
@@ -104,9 +108,9 @@ internal class ReceiptScanViewModel(
         scanner.removeAbandonedCaptures(camera?.uri, offline.staged.orEmpty())
     }
 
-    fun beginSubmission(generation: Long) {
+    fun beginSubmission(login: Long) {
         abandonSubmission()
-        submission = Scan(generation)
+        submission = Scan(login)
     }
 
     fun abandonSubmission() {
@@ -119,6 +123,77 @@ internal class ReceiptScanViewModel(
         scan.ui = ReceiptScanUi()
         scan.staged?.forEach(::deleteIfCapture)
         scan.staged = null
+        dropSetAside(scan)
+    }
+
+    /** Opens the text step with pasted text. As on iOS, card numbers are gone before it is shown. */
+    fun useText(pasted: String) {
+        val scan = submission ?: return
+        when {
+            ui.isBusy -> Unit
+            pasted.encodeToByteArray().size > MaxPastedBytes ->
+                scan.ui = scan.ui.copy(message = R.string.receipt_text_too_long)
+            // An empty clipboard must not replace a text that waits for the person.
+            pasted.isBlank() && !scan.ui.text.isNullOrBlank() -> showText()
+            else -> {
+                scan.source = HestiaReceiptTextSource.Paste
+                scan.ui = textStep(PANRedactor.redact(pasted))
+            }
+        }
+    }
+
+    /** What the person corrected on the check when Hestia read this same text before. */
+    val textCorrections: HestiaReceiptCorrections?
+        get() = submission?.let { scan -> scan.corrections?.takeIf { it.text == scan.ui.text } }
+
+    /** The text is back from Hestia, which could not read it for the reason in [issue], or from the check. */
+    fun resumeText(@StringRes issue: Int?, corrections: HestiaReceiptCorrections?) {
+        submission?.corrections = corrections
+        showText(issue)
+    }
+
+    /** Opens the text step again, with the reason if something is wrong with the text. */
+    fun showText(@StringRes issue: Int? = null) {
+        val scan = submission ?: return
+        val text = scan.ui.text ?: return
+        if (!ui.isBusy) scan.ui = scan.ui.copy(showsText = true, message = issue ?: tooLongMessage(text))
+    }
+
+    /** Leaves the text step without the text, like Start over on iOS. */
+    fun startOver() {
+        val scan = submission ?: return
+        if (ui.isBusy) return
+        scan.ui = ReceiptScanUi()
+        scan.corrections = null
+        dropSetAside(scan)
+    }
+
+    /**
+     * Goes one step back in a receipt that is being added. What was typed or photographed stays for
+     * [showText] and [startStaging].
+     *
+     * @return false on the first step, where going back leaves.
+     */
+    fun back(): Boolean {
+        val scan = submission ?: return false
+        val staged = scan.staged
+        when {
+            scan.ui.showsText -> scan.ui = scan.ui.copy(showsText = false, message = null)
+            // A photo is on its way to what this step already has.
+            ui.isWaitingForPhoto && (staged != null || scan.ui.text != null) -> Unit
+            staged != null -> {
+                scan.ocr?.cancel()
+                scan.setAside = SetAsidePhotos(staged, scan.unreadable)
+                updateStaged(scan, null)
+                scan.ui = scan.ui.copy(isReading = false, message = null)
+            }
+            scan.ui.isReading && scan.ui.text != null -> {
+                scan.ocr?.cancel()
+                scan.ui = scan.ui.copy(isReading = false)
+            }
+            else -> return false
+        }
+        return true
     }
 
     fun prepareCamera(): Uri? {
@@ -238,7 +313,9 @@ internal class ReceiptScanViewModel(
     fun startStaging() {
         val scan = active
         if (ui.isBusy || scan.staged != null) return
-        updateStaged(scan, emptyList())
+        val before = scan.setAside
+        scan.setAside = null
+        updateStaged(scan, before?.photos.orEmpty(), before?.unreadable.orEmpty())
         scan.ui = scan.ui.copy(message = null)
     }
 
@@ -314,9 +391,14 @@ internal class ReceiptScanViewModel(
                     scan.ui = scan.ui.copy(isReading = false, message = R.string.receipt_unreadable)
                     return@launch
                 }
+                if (result.text.isBlank() && scan !== offline) {
+                    // As on iOS, the photos of a receipt that is being added stay, so a better one can join them.
+                    scan.ui = scan.ui.copy(isReading = false, message = R.string.receipt_no_text)
+                    return@launch
+                }
                 updateStaged(scan, null)
                 pages.forEach(::deleteIfCapture)
-                scan.ui = recognizedText(result.text, result.overlapReview, result.trimmedSeams)
+                scan.ui = recognizedText(scan, kept(scan), result.text, result.overlapReview, result.trimmedSeams)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -337,13 +419,13 @@ internal class ReceiptScanViewModel(
         scan.ui = scan.ui.copy(text = text, message = message)
     }
 
-    /** The recognised text when Hestia can accept it, or null after explaining why it cannot. */
+    /** The text when Hestia can accept it, or null after explaining why it cannot. */
     fun submittableText(): String? {
         val scan = active
         val text = scan.ui.text ?: return null
-        if (!exceedsSubmissionLimits(text)) return text
-        scan.ui = scan.ui.copy(message = R.string.receipt_text_too_long)
-        return null
+        val message = tooLongMessage(text)
+        scan.ui = scan.ui.copy(message = message)
+        return text.takeIf { message == null }
     }
 
     /** Leaving the scanner abandons an offline long receipt: its reading stops and its camera files go. */
@@ -371,7 +453,8 @@ internal class ReceiptScanViewModel(
     }
 
     fun onTextRecognized(text: String) {
-        active.ui = recognizedText(text)
+        val scan = active
+        scan.ui = recognizedText(scan, kept(scan), text)
     }
 
     /** A small preview of a staged photo, or null when it can no longer be read. */
@@ -385,7 +468,10 @@ internal class ReceiptScanViewModel(
 
     override fun onCleared() {
         removeCamera()?.uri?.let(::deleteCapture)
-        listOfNotNull(offline, submission).forEach { scan -> scan.staged?.forEach(::deleteIfCapture) }
+        listOfNotNull(offline, submission).forEach { scan ->
+            scan.staged?.forEach(::deleteIfCapture)
+            dropSetAside(scan)
+        }
         scanner.close()
     }
 
@@ -448,6 +534,8 @@ internal class ReceiptScanViewModel(
     private fun exceedsSubmissionLimits(text: String): Boolean =
         text.isNotBlank() && HestiaReceiptSubmissionApi.preparedText(text) == null
 
+    private fun tooLongMessage(text: String): Int? = R.string.receipt_text_too_long.takeIf { exceedsSubmissionLimits(text) }
+
     private fun isCurrent(scan: Scan): Boolean = scan === offline || scan === submission
 
     private fun deleteIfCapture(uri: Uri) {
@@ -464,51 +552,73 @@ internal class ReceiptScanViewModel(
         runCatching { scanner.deleteCapture(uri) }
     }
 
+    /** A receipt that is being added keeps its text until a new one is there. The signed-out scan shows one at a time. */
+    private fun kept(scan: Scan): ReceiptScanUi = if (scan === offline) ReceiptScanUi() else scan.ui.copy(message = null)
+
+    private fun dropSetAside(scan: Scan) {
+        scan.setAside?.photos?.forEach(::deleteIfCapture)
+        scan.setAside = null
+    }
+
     private fun read(scan: Scan, uri: Uri, deleteAfterReading: Boolean) {
-        scan.ui = ReceiptScanUi(isReading = true)
+        val before = kept(scan)
+        scan.ui = before.copy(isReading = true)
         // Take ownership of the capture before suspension so cancellation also reclaims it.
         scan.ocr = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 val result = recognizePhoto(uri)
                 currentCoroutineContext().ensureActive()
-                if (isCurrent(scan)) scan.ui = recognizedText(result.text, result.overlapReview)
+                if (isCurrent(scan)) scan.ui = recognizedText(scan, before, result.text, result.overlapReview)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                if (isCurrent(scan)) scan.ui = ReceiptScanUi(message = R.string.receipt_unreadable)
+                if (isCurrent(scan)) scan.ui = before.copy(message = R.string.receipt_unreadable)
             } finally {
                 if (deleteAfterReading) deleteCapture(uri)
             }
         }
     }
 
+    /** What [scan] shows once a photo is read. Without readable text it stays as it was [before]. */
     private fun recognizedText(
+        scan: Scan,
+        before: ReceiptScanUi,
         text: String,
         overlapReview: ReceiptOverlapReview? = null,
         trimmedSeams: List<Int> = emptyList(),
-    ): ReceiptScanUi = if (text.isBlank()) {
-        ReceiptScanUi(message = R.string.receipt_no_text)
-    } else {
-        ReceiptScanUi(
-            text = text,
-            message = R.string.receipt_text_too_long.takeIf { exceedsSubmissionLimits(text) },
+    ): ReceiptScanUi {
+        if (text.isBlank()) return before.copy(isReading = false, message = R.string.receipt_no_text)
+        scan.source = HestiaReceiptTextSource.LocalOcr
+        return textStep(text).copy(
             overlapReview = overlapReview?.message,
             trimmedSeams = trimmedSeams,
             additionalOverlapReview = overlapReview?.additionalMessage,
+            showsText = scan !== offline,
         )
     }
 
-    private class Scan(val authorizationGeneration: Long? = null) {
+    private fun textStep(text: String) = ReceiptScanUi(text = text, message = tooLongMessage(text), showsText = true)
+
+    private class Scan(val login: Long? = null) {
         var ui by mutableStateOf(ReceiptScanUi())
         var staged by mutableStateOf<List<Uri>?>(null)
         var unreadable by mutableStateOf<Set<Uri>>(emptySet())
         var ocr: Job? = null
+        var source = HestiaReceiptTextSource.LocalOcr
+        var corrections: HestiaReceiptCorrections? = null
+
+        /** Photos of a long receipt that wait while another step is open. */
+        var setAside: SetAsidePhotos? = null
     }
+
+    private class SetAsidePhotos(val photos: List<Uri>, val unreadable: Set<Uri>)
 
     private data class PendingCamera(val uri: Uri?, val scan: Scan?, val staging: Boolean = false)
     private class PendingPicker(val scan: Scan?, val staging: Boolean = false)
 
     private companion object {
+        /** Twice what Hestia takes, as on iOS: there is no reason to search a longer text for card numbers. */
+        const val MaxPastedBytes = 64 * 1024
         const val CameraUri = "receiptCameraUri"
         const val CameraPermissionOffline = "receiptCameraPermissionOffline"
         const val PhotoPicker = "receiptPhotoPicker"

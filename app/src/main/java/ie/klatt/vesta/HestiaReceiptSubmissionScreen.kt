@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -56,6 +57,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import java.time.Instant
@@ -65,34 +67,19 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 
+/** The bar that every step of adding a receipt has, as on iOS. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun HestiaReceiptSubmissionScreen(
-    store: HestiaReceiptSubmissionStore,
-    onClose: () -> Unit,
-    onPairAgain: (() -> Unit)? = null,
-) {
-    val ui by store.ui.collectAsState()
-    LaunchedEffect(store, ui.closed) {
-        if (store.ui.value.closed) onClose()
-    }
-    val finished = ui.page is HestiaReceiptSubmissionPage.Saved || ui.page is HestiaReceiptSubmissionPage.Stopped
-    BackHandler { if (!ui.busy) store.close() }
+internal fun ReceiptStepScaffold(actions: @Composable RowScope.() -> Unit, content: @Composable (PaddingValues) -> Unit) {
+    Scaffold(
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.hestia_submission_title)) }, actions = actions) },
+        content = content,
+    )
+}
 
-    Scaffold(topBar = {
-        TopAppBar(
-            title = { Text(stringResource(R.string.hestia_submission_title)) },
-            actions = {
-                if (ui.requiresPairing && onPairAgain != null) {
-                    HestiaTextButton(enabled = !ui.busy, onClick = onPairAgain) {
-                        Text(stringResource(R.string.hestia_pairing_pair_again))
-                    }
-                }
-                val label = if (finished) R.string.display_settings_done else R.string.hestia_pairing_cancel
-                HestiaTextButton(enabled = !ui.busy, onClick = { store.close() }) { Text(stringResource(label)) }
-            },
-        )
-    }) { insets ->
+@Composable
+private fun ReceiptStepPage(busy: Boolean, actions: @Composable RowScope.() -> Unit, content: LazyListScope.() -> Unit) {
+    ReceiptStepScaffold(actions) { insets ->
         Box(
             Modifier.fillMaxSize().padding(insets).imePadding(),
             contentAlignment = Alignment.TopCenter,
@@ -101,101 +88,185 @@ internal fun HestiaReceiptSubmissionScreen(
                 modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth(),
                 contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                if (ui.busy) item { CircularProgressIndicator() }
-                when (val page = ui.page) {
-                    is HestiaReceiptSubmissionPage.Text -> {
-                        item {
-                            OutlinedTextField(
-                                colors = hestiaTextFieldColors(),
-                                value = page.text, onValueChange = store::editText, enabled = !ui.busy,
-                                label = { Text(stringResource(R.string.hestia_submission_text)) },
-                                supportingText = { Text(stringResource(R.string.hestia_submission_text_help)) },
-                                modifier = Modifier.fillMaxWidth(), minLines = 6, maxLines = 12,
-                                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
-                                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                            )
-                        }
-                        ui.issue?.let { issue -> item { ReceiptIssue(issue) } }
-                        item {
-                            Button(
-                                enabled = !ui.busy && page.text.isNotBlank(),
-                                onClick = { store.readText() },
-                            ) { Text(stringResource(R.string.hestia_submission_read)) }
-                        }
-                    }
-                    is HestiaReceiptSubmissionPage.Review -> {
-                        item { ReceiptReviewHeader(page.fields, !ui.busy, store::editFields) }
-                        item {
-                            Text(
-                                stringResource(R.string.hestia_submission_items, page.lines.size),
-                                style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.semantics { heading() },
-                            )
-                        }
-                        items(page.lines) { line ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(line.name)
-                                    line.quantity?.let { quantity ->
-                                        Text(
-                                            "$quantity × ${line.unitPrice ?: "—"}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                                Text(line.net)
-                            }
-                        }
-                        if ((page.confirmPlan as? HestiaReceiptInboxConfirmPlan.Ready)?.adjustment != null ||
-                            page.confirmPlan is HestiaReceiptInboxConfirmPlan.Blocked
-                        ) {
-                            item {
-                                Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                                    ReceiptInboxPlanNote(
-                                        page.confirmPlan,
-                                        page.fields.currency.trim().uppercase(Locale.ROOT).takeIf { page.fields.currencyValid },
-                                    )
-                                }
-                            }
-                        }
-                        if (page.showsBankTransaction) receiptBankTransaction(page, !ui.busy, store::selectCandidate)
-                        ui.issue?.let { issue -> item { ReceiptIssue(issue) } }
-                        item {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
-                                    enabled = !ui.busy && page.confirmation != null,
-                                    onClick = { store.save() },
-                                ) { Text(stringResource(R.string.hestia_submission_save)) }
-                                HestiaTextButton(enabled = !ui.busy, onClick = { store.backToText() }) {
-                                    Text(stringResource(R.string.hestia_submission_back_to_text))
-                                }
-                            }
-                        }
-                    }
-                    is HestiaReceiptSubmissionPage.Saved -> {
-                        item {
-                            Text(
-                                stringResource(R.string.hestia_submission_saved),
-                                style = MaterialTheme.typography.headlineSmall,
-                                modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite },
-                            )
-                        }
-                        page.linked?.let { linked ->
-                            item {
-                                val outcome = if (linked) {
-                                    R.string.hestia_submission_linked
-                                } else {
-                                    R.string.hestia_submission_awaiting_link
-                                }
-                                Text(stringResource(outcome), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    }
-                    HestiaReceiptSubmissionPage.Stopped -> ui.issue?.let { issue -> item { ReceiptIssue(issue) } }
+                content = content,
+            )
+            if (busy) CircularProgressIndicator(Modifier.align(Alignment.Center))
+        }
+    }
+}
+
+internal class ReceiptTextActions(
+    val onEdit: (String) -> Unit,
+    val onRead: () -> Unit,
+    val onStartOver: () -> Unit,
+    val onBack: () -> Unit,
+    val onCancel: () -> Unit,
+)
+
+/**
+ * The text step. The text stays on this phone until "Read receipt".
+ *
+ * @param checking Hestia is asked whether this phone may still add a receipt. Nothing is sent yet, so leaving works.
+ * @param reading Hestia has the text and reads it.
+ */
+@Composable
+internal fun ReceiptTextScreen(
+    state: ReceiptScanUi,
+    checking: Boolean,
+    reading: Boolean,
+    @StringRes issue: Int?,
+    actions: ReceiptTextActions,
+) {
+    val enabled = !checking && !reading
+    val text = state.text.orEmpty()
+    BackHandler { if (!reading) actions.onBack() }
+    ReceiptStepPage(
+        busy = !enabled,
+        actions = {
+            HestiaTextButton(enabled = !reading, onClick = actions.onCancel) {
+                Text(stringResource(R.string.hestia_pairing_cancel))
+            }
+        },
+    ) {
+        item {
+            OutlinedTextField(
+                colors = hestiaTextFieldColors(),
+                value = text, onValueChange = actions.onEdit, enabled = enabled,
+                label = { Text(stringResource(R.string.hestia_submission_text)) },
+                supportingText = { Text(stringResource(R.string.hestia_submission_text_help)) },
+                modifier = Modifier.fillMaxWidth(), minLines = 10, maxLines = 16,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.None,
+                    autoCorrectEnabled = false,
+                ),
+                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+            )
+        }
+        state.overlapNotice()?.let { notice -> item { notice() } }
+        issue?.let { item { ReceiptIssue(it) } }
+        item {
+            ButtonPair {
+                Button(enabled = enabled && text.isNotBlank(), onClick = actions.onRead) {
+                    Text(stringResource(R.string.hestia_submission_read))
+                }
+                HestiaTextButton(
+                    enabled = enabled,
+                    onClick = actions.onStartOver,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text(stringResource(R.string.receipt_photos_start_over)) }
+            }
+        }
+    }
+}
+
+/**
+ * The steps after Hestia read the text: the check and the result.
+ *
+ * @param notice What the person should know about the photos while checking the lines.
+ */
+@Composable
+internal fun HestiaReceiptSubmissionScreen(
+    store: HestiaReceiptSubmissionStore,
+    onClose: () -> Unit,
+    onPairAgain: (() -> Unit)? = null,
+    notice: (@Composable () -> Unit)? = null,
+) {
+    val ui by store.ui.collectAsState()
+    LaunchedEffect(store, ui.closed) {
+        if (store.ui.value.closed) onClose()
+    }
+    val finished = ui.page is HestiaReceiptSubmissionPage.Saved || ui.page is HestiaReceiptSubmissionPage.Stopped
+    BackHandler {
+        // One step back from the check is the text, which would be lost if the whole flow closed.
+        if (ui.page is HestiaReceiptSubmissionPage.Review) store.backToText() else if (!ui.busy) store.close()
+    }
+
+    ReceiptStepPage(
+        busy = ui.busy,
+        actions = {
+            if (ui.requiresPairing && onPairAgain != null) {
+                HestiaTextButton(enabled = !ui.busy, onClick = onPairAgain) {
+                    Text(stringResource(R.string.hestia_pairing_pair_again))
                 }
             }
+            val label = if (finished) R.string.display_settings_done else R.string.hestia_pairing_cancel
+            HestiaTextButton(enabled = !ui.busy, onClick = { store.close() }) { Text(stringResource(label)) }
+        },
+    ) {
+        when (val page = ui.page) {
+            // [ReceiptTextScreen] shows the text, also while Hestia reads it.
+            is HestiaReceiptSubmissionPage.Text -> Unit
+            is HestiaReceiptSubmissionPage.Review -> {
+                item { ReceiptReviewHeader(page.fields, !ui.busy, store::editFields) }
+                item {
+                    Text(
+                        stringResource(R.string.hestia_submission_items, page.lines.size),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                }
+                items(page.lines) { line ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text(line.name)
+                            line.quantity?.let { quantity ->
+                                Text(
+                                    "$quantity × ${line.unitPrice ?: "—"}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        Text(line.net)
+                    }
+                }
+                notice?.let { item { it() } }
+                if ((page.confirmPlan as? HestiaReceiptInboxConfirmPlan.Ready)?.adjustment != null ||
+                    page.confirmPlan is HestiaReceiptInboxConfirmPlan.Blocked
+                ) {
+                    item {
+                        Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                            ReceiptInboxPlanNote(
+                                page.confirmPlan,
+                                page.fields.currency.trim().uppercase(Locale.ROOT).takeIf { page.fields.currencyValid },
+                            )
+                        }
+                    }
+                }
+                if (page.showsBankTransaction) receiptBankTransaction(page, !ui.busy, store::selectCandidate)
+                ui.issue?.let { issue -> item { ReceiptIssue(issue) } }
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            enabled = !ui.busy && page.confirmation != null,
+                            onClick = { store.save() },
+                        ) { Text(stringResource(R.string.hestia_submission_save)) }
+                        HestiaTextButton(enabled = !ui.busy, onClick = { store.backToText() }) {
+                            Text(stringResource(R.string.hestia_submission_back_to_text))
+                        }
+                    }
+                }
+            }
+            is HestiaReceiptSubmissionPage.Saved -> {
+                item {
+                    Text(
+                        stringResource(R.string.hestia_submission_saved),
+                        style = MaterialTheme.typography.headlineSmall,
+                        modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+                page.linked?.let { linked ->
+                    item {
+                        val outcome = if (linked) {
+                            R.string.hestia_submission_linked
+                        } else {
+                            R.string.hestia_submission_awaiting_link
+                        }
+                        Text(stringResource(outcome), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            HestiaReceiptSubmissionPage.Stopped -> ui.issue?.let { issue -> item { ReceiptIssue(issue) } }
         }
     }
 }

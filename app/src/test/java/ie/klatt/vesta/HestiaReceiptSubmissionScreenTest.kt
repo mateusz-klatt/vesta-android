@@ -1,6 +1,8 @@
 package ie.klatt.vesta
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -74,7 +76,7 @@ class HestiaReceiptSubmissionScreenTest {
         compose.setContent {
             MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = {}) }
         }
-        compose.onNodeWithText("Read receipt").performClick()
+        compose.runOnIdle { fixture.store.readText() }
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("2 × 2.25"))
         compose.onNodeWithText("2 × 2.25").assertIsDisplayed()
     }
@@ -86,7 +88,7 @@ class HestiaReceiptSubmissionScreenTest {
         compose.setContent {
             MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = { closed = true }) }
         }
-        compose.onNodeWithText("Read receipt").performClick()
+        compose.runOnIdle { fixture.store.readText() }
         compose.onNodeWithText("Fixture shop").assertIsDisplayed()
         compose.onNodeWithText("Dec 3, 2026").performClick()
         compose.onNodeWithText("Done").performClick()
@@ -117,7 +119,7 @@ class HestiaReceiptSubmissionScreenTest {
         compose.setContent {
             MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = { closed = true }) }
         }
-        compose.onNodeWithText("Read receipt").performClick()
+        compose.runOnIdle { fixture.store.readText() }
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Save receipt"))
         compose.onNodeWithText("Save receipt").performClick()
         compose.onNodeWithText("The receipt may already be saved. Check Hestia before trying again.").assertIsDisplayed()
@@ -146,7 +148,7 @@ class HestiaReceiptSubmissionScreenTest {
             }
         }
         compose.onNodeWithText("Pair again").assertDoesNotExist()
-        compose.onNodeWithText("Read receipt").performClick()
+        compose.runOnIdle { fixture.store.readText() }
         compose.onNodeWithText("You don’t have permission to use this feature.").assertIsDisplayed()
         compose.onNodeWithText("Pair again").performClick()
         compose.runOnIdle {
@@ -162,7 +164,7 @@ class HestiaReceiptSubmissionScreenTest {
         compose.setContent {
             MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = {}, onPairAgain = {}) }
         }
-        compose.onNodeWithText("Read receipt").performClick()
+        compose.runOnIdle { fixture.store.readText() }
         compose.onNodeWithText("You don’t have permission to use this feature.").assertIsDisplayed()
         compose.onNodeWithText("Pair again").assertDoesNotExist()
     }
@@ -179,7 +181,18 @@ class HestiaReceiptSubmissionScreenTest {
                 else -> null
             }
         }
-        compose.setContent { MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = {}) } }
+        val none = ReceiptTextActions(onEdit = {}, onRead = {}, onStartOver = {}, onBack = {}, onCancel = {})
+        compose.setContent {
+            MaterialTheme {
+                val ui by fixture.store.ui.collectAsState()
+                val page = ui.page
+                if (page is HestiaReceiptSubmissionPage.Text) {
+                    ReceiptTextScreen(ReceiptScanUi(text = page.text), checking = false, reading = ui.busy, ui.issue, none)
+                } else {
+                    HestiaReceiptSubmissionScreen(fixture.store, onClose = {})
+                }
+            }
+        }
 
         val readErrors = listOf(
             Triple(
@@ -197,20 +210,20 @@ class HestiaReceiptSubmissionScreenTest {
         )
         for ((reply, title, message) in readErrors) {
             readReply = reply
-            compose.onNodeWithText("Read receipt").performClick()
+            compose.runOnIdle { fixture.store.readText() }
             compose.onNodeWithText(title).assertIsDisplayed()
             compose.onNodeWithText(message).assertIsDisplayed()
             compose.onNodeWithText("Initial fixture text").assertIsDisplayed()
         }
         // An error without a title on the iPhone list stays one sentence.
         readReply = HestiaResponse(429)
-        compose.onNodeWithText("Read receipt").performClick()
+        compose.runOnIdle { fixture.store.readText() }
         compose.onNodeWithText("Too many receipts, try again in a minute").assertIsDisplayed()
         compose.onNodeWithText("Receipts are turned off").assertDoesNotExist()
 
         readReply = null
         saveReply = refused(404, "budget_receipt_not_found")
-        compose.onNodeWithText("Read receipt").performClick()
+        compose.runOnIdle { fixture.store.readText() }
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Save receipt"))
         compose.onNodeWithText("Save receipt").performClick()
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Draft no longer exists"))
@@ -233,7 +246,7 @@ class HestiaReceiptSubmissionScreenTest {
         compose.setContent {
             MaterialTheme { if (visible.value) HestiaReceiptSubmissionScreen(fixture.store, onClose = {}) }
         }
-        compose.onNodeWithText("Read receipt").performClick()
+        compose.runOnIdle { fixture.store.readText() }
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Save receipt"))
         compose.onNodeWithText("Save receipt").performClick()
         compose.waitUntil(3_000) { entered.isCompleted }
@@ -258,7 +271,7 @@ class HestiaReceiptSubmissionScreenTest {
         compose.setContent {
             MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = {}) }
         }
-        compose.onNodeWithText("Read receipt").performClick()
+        compose.runOnIdle { fixture.store.readText() }
         val list = compose.onNode(hasScrollToIndexAction())
         val conflicting = hasText("Dec 3, 2026 · ", substring = true)
         list.performScrollToNode(hasText("Conflicting conversion evidence"))
@@ -289,7 +302,7 @@ class HestiaReceiptSubmissionScreenTest {
         compose.setContent {
             MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = {}) }
         }
-        compose.onNodeWithText("Read receipt").performClick()
+        compose.runOnIdle { fixture.store.readText() }
         val list = compose.onNode(hasScrollToIndexAction())
         list.performScrollToNode(hasText("Bank transaction"))
         list.performScrollToNode(hasText("Don’t link"))
@@ -331,7 +344,7 @@ class HestiaReceiptSubmissionScreenTest {
         compose.setContent {
             MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = {}) }
         }
-        compose.onNodeWithText("Read receipt").performClick()
+        compose.runOnIdle { fixture.store.readText() }
         val list = compose.onNode(hasScrollToIndexAction())
         val labelled = hasText("Dec 3, 2026 · ", substring = true) and hasText("4.51 ✓ · •• 1234", substring = true)
         val unlabelled = hasText("Dec 3, 2026 · ", substring = true) and hasText("4.51 ✓", substring = true) and
@@ -363,7 +376,7 @@ class HestiaReceiptSubmissionScreenTest {
         compose.setContent {
             MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = {}) }
         }
-        compose.onNodeWithText("Read receipt").performClick()
+        compose.runOnIdle { fixture.store.readText() }
         val list = compose.onNode(hasScrollToIndexAction())
         list.performScrollToNode(hasText("Conflicting conversion evidence"))
         val plain = hasText("Dec 3, 2026 · ", substring = true) and hasText("4.51 ✓", substring = true) and
@@ -379,7 +392,7 @@ class HestiaReceiptSubmissionScreenTest {
         compose.setContent {
             MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = {}) }
         }
-        compose.onNodeWithText("Read receipt").performClick()
+        compose.runOnIdle { fixture.store.readText() }
         val list = compose.onNode(hasScrollToIndexAction())
         val empty = "No matching transaction yet. You can save the receipt without one."
         list.performScrollToNode(hasText(empty))
@@ -407,7 +420,7 @@ class HestiaReceiptSubmissionScreenTest {
         compose.setContent {
             MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = {}) }
         }
-        compose.onNodeWithText("Read receipt").performClick()
+        compose.runOnIdle { fixture.store.readText() }
         compose.onNode(hasSetTextAction() and hasText("4.50")).performTextReplacement("5.50")
         val list = compose.onNode(hasScrollToIndexAction())
         // The currency layout comes from the platform locale data, so only its stable parts are matched.
@@ -436,7 +449,7 @@ class HestiaReceiptSubmissionScreenTest {
         compose.setContent {
             MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = {}) }
         }
-        compose.onNodeWithText("Read receipt").performClick()
+        compose.runOnIdle { fixture.store.readText() }
         val marked = SemanticsMatcher.keyIsDefined(SemanticsProperties.Error)
         val list = compose.onNode(hasScrollToIndexAction())
         list.performScrollToNode(marked)
@@ -461,7 +474,7 @@ class HestiaReceiptSubmissionScreenTest {
         compose.setContent {
             MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = {}) }
         }
-        compose.onNodeWithText("Read receipt").performClick()
+        compose.runOnIdle { fixture.store.readText() }
         compose.runOnIdle { fixture.store.editFields { copy(total = "10.00", currency = "PL") } }
         val list = compose.onNode(hasScrollToIndexAction())
         list.performScrollToNode(hasText("5.5", substring = true))
@@ -478,7 +491,7 @@ class HestiaReceiptSubmissionScreenTest {
         compose.setContent {
             MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = {}) }
         }
-        compose.onNodeWithText("Read receipt").performClick()
+        compose.runOnIdle { fixture.store.readText() }
         val list = compose.onNode(hasScrollToIndexAction())
         val noMatch = hasText("No matching transaction yet. You can save the receipt without one.")
         list.performScrollToNode(noMatch)
@@ -501,7 +514,7 @@ class HestiaReceiptSubmissionScreenTest {
         compose.setContent {
             MaterialTheme { HestiaReceiptSubmissionScreen(fixture.store, onClose = {}) }
         }
-        compose.onNodeWithText("Read receipt").performClick()
+        compose.runOnIdle { fixture.store.readText() }
         val list = compose.onNode(hasScrollToIndexAction())
         list.performScrollToNode(hasText("Don’t link"))
         compose.onNodeWithText("Don’t link").assertIsNotSelected()
@@ -569,13 +582,11 @@ class HestiaReceiptSubmissionStoreTest {
             assertTrue(fixture.store.ui.value.page is HestiaReceiptSubmissionPage.Text)
         }
 
-        val tooLong = ReceiptSubmissionFixture(this)
-        tooLong.store.editText("x".repeat(33_000))
+        val tooLong = ReceiptSubmissionFixture(this, text = "x".repeat(33_000))
         tooLong.store.readText().join()
         assertEquals(R.string.hestia_submission_too_large, tooLong.store.ui.value.issue)
 
-        val blank = ReceiptSubmissionFixture(this)
-        blank.store.editText("   ")
+        val blank = ReceiptSubmissionFixture(this, text = "   ")
         blank.store.readText().join()
         assertEquals(R.string.hestia_submission_rejected, blank.store.ui.value.issue)
     }
@@ -588,9 +599,8 @@ class HestiaReceiptSubmissionStoreTest {
                 HestiaResponse(404, """{"ok":false,"error":"$code"}""").takeIf { off && action != "delete" }
             }
             val store = fixture.store
-            store.editText("Edited fixture text")
             store.readText().join()
-            assertEquals(HestiaReceiptSubmissionPage.Text("Edited fixture text"), store.ui.value.page)
+            assertEquals(HestiaReceiptSubmissionPage.Text("Initial fixture text"), store.ui.value.page)
             assertEquals(R.string.hestia_receipt_group_disabled, store.ui.value.issue)
 
             off = false
@@ -719,7 +729,6 @@ class HestiaReceiptSubmissionStoreTest {
         store.readText().join()
         store.backToText().join()
         assertEquals(HestiaReceiptSubmissionPage.Text("Initial fixture text"), store.ui.value.page)
-        store.editText("Updated fixture text")
         store.readText().join()
         store.close().join()
         assertTrue(store.ui.value.closed)
@@ -728,6 +737,35 @@ class HestiaReceiptSubmissionStoreTest {
         fixture.requests.filter { it.path.endsWith("/delete") }.forEach { request ->
             assertEquals(JsonPrimitive(7), Json.parseToJsonElement(request.body!!).jsonObject["expected_version"])
         }
+    }
+
+    @Test
+    fun goingBackRemembersOnlyTheFieldsThatThePersonChanged() = runTest {
+        val store = ReceiptSubmissionFixture(this).store
+        store.readText().join()
+        fun fields() = (store.ui.value.page as HestiaReceiptSubmissionPage.Review).fields
+        val read = fields()
+        store.editFields { copy(shop = "Corrected shop", total = "5.50") }
+        store.backToText().join()
+        val corrections = checkNotNull((store.ui.value.page as HestiaReceiptSubmissionPage.Text).corrections)
+        assertEquals("Initial fixture text", corrections.text)
+        store.readText().join()
+        assertEquals(read.copy(shop = "Corrected shop", total = "5.50"), fields())
+
+        // A correction that was undone is gone, and the newest reading decides about everything else.
+        store.editFields { copy(shop = read.shop, total = read.total) }
+        store.backToText().join()
+        assertNull((store.ui.value.page as HestiaReceiptSubmissionPage.Text).corrections)
+        val other = HestiaReceiptReviewFields(
+            "Other shop", "1234563218", LocalDate.of(2026, 12, 5), "08:07",
+            HestiaReceiptKind.Refund, HestiaReceiptPayment.Blik, "7.00", "EUR",
+        )
+        assertEquals(other, HestiaReceiptCorrections("text", read, other).applyTo(read))
+        assertEquals(other, HestiaReceiptCorrections("text", read, read).applyTo(other))
+        assertEquals(
+            other.copy(date = null, shop = "Corrected shop"),
+            HestiaReceiptCorrections("text", read, read.copy(date = null, shop = "Corrected shop")).applyTo(other),
+        )
     }
 
     @Test
@@ -793,10 +831,11 @@ class HestiaReceiptSubmissionStoreTest {
     }
 
     @Test
-    fun onlyAConfirmedMissingDraftAllowsNewTextAfterADeletionDenial() = runTest {
+    fun theTextComesBackWithAWarningUnlessTheDraftIsGone() = runTest {
         val outcomes = listOf(
             DeleteOutcome(404, """{"ok":false,"error":"budget_receipt_not_found"}""", null),
             DeleteOutcome(404, """{"ok":false,"error":"budget_receipts_disabled"}""", R.string.hestia_submission_draft_uncertain),
+            DeleteOutcome(404, """{"ok":false,"error":"budget_disabled"}""", R.string.hestia_submission_draft_uncertain),
             DeleteOutcome(404, "Not found", R.string.hestia_submission_draft_uncertain),
             DeleteOutcome(404, """{"ok":true,"error":"budget_receipt_not_found"}""", R.string.hestia_submission_draft_uncertain),
             DeleteOutcome(409, "", R.string.hestia_submission_changed),
@@ -808,21 +847,19 @@ class HestiaReceiptSubmissionStoreTest {
             }
             val store = fixture.store
             store.readText().join()
+            val read = (store.ui.value.page as HestiaReceiptSubmissionPage.Review).fields
+            store.editFields { copy(shop = "Corrected shop") }
             store.backToText().join()
-            val ui = store.ui.value
-            if (issue == null) {
-                assertEquals(HestiaReceiptSubmissionPage.Text("Initial fixture text"), ui.page)
-            } else {
-                assertEquals(HestiaReceiptSubmissionPage.Stopped, ui.page)
-                assertEquals(issue, ui.issue)
-                store.readText().join()
-            }
+            val page = store.ui.value.page as HestiaReceiptSubmissionPage.Text
+            assertEquals("Initial fixture text", page.text)
+            assertEquals(read.copy(shop = "Corrected shop"), page.corrections?.applyTo(read))
+            assertEquals(issue, store.ui.value.issue)
             assertEquals(listOf("parse-text", "delete"), fixture.actions)
         }
     }
 
     @Test
-    fun networkMalformedAndServerErrorsBlockASecondDraftWhileKnownRejectionCanBeFixed() = runTest {
+    fun networkMalformedAndServerErrorsKeepTheTextWithAWarningAndSendNothingAgain() = runTest {
         val outcomes = listOf<() -> HestiaResponse>(
             { throw HestiaFailure(HestiaFailureKind.Network) },
             { HestiaResponse(200, """{"draft":{"status":"draft"}}""") },
@@ -832,10 +869,8 @@ class HestiaReceiptSubmissionStoreTest {
             val fixture = ReceiptSubmissionFixture(this) { action -> if (action == "parse-text") response() else null }
             val store = fixture.store
             store.readText().join()
-            assertEquals(HestiaReceiptSubmissionPage.Stopped, store.ui.value.page)
+            assertEquals(HestiaReceiptSubmissionPage.Text("Initial fixture text"), store.ui.value.page)
             assertEquals(R.string.hestia_submission_draft_uncertain, store.ui.value.issue)
-            store.editText("Changed text")
-            store.readText().join()
             store.close().join()
             assertTrue(store.ui.value.closed)
             assertEquals(listOf("parse-text"), fixture.actions)
@@ -1130,6 +1165,7 @@ private class ReceiptSubmissionFixture(
     draftExtras: String = "",
     confirmExtras: String = "\"linked\":false,",
     date: String = "2026-12-03",
+    text: String = "Initial fixture text",
     override: suspend (String) -> HestiaResponse? = { null },
 ) {
     private val receiptId = "11111111-2222-4333-8444-555555555555"
@@ -1168,7 +1204,7 @@ private class ReceiptSubmissionFixture(
             else -> error("Unexpected route")
         }
     }
-    val store = HestiaReceiptSubmissionStore(api, requestsScope, "Initial fixture text", HestiaReceiptTextSource.LocalOcr)
+    val store = HestiaReceiptSubmissionStore(api, requestsScope, text, HestiaReceiptTextSource.LocalOcr)
 }
 
 private const val ReceiptAddGrant = "budget.receipts.add"
