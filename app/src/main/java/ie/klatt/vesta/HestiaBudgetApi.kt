@@ -225,6 +225,7 @@ private fun JsonObject.budgetMonthly(): HestiaBudgetMonthly {
             period == currentMonth && summary != null -> HestiaBudgetMonthForecast.TooLittleHistory
             else -> HestiaBudgetMonthForecast.None
         },
+        runway = budgetObject("savings_runway")?.budgetSavingsRunway(),
     )
 }
 
@@ -277,7 +278,7 @@ private fun JsonObject.budgetSavings(): HestiaBudgetSavings {
 /** Null while a balance isn't known. */
 private fun JsonObject.budgetAccountsOutlook(): HestiaBudgetAccountsOutlook? {
     val lowest = nullableBudgetMoney("in_budget")
-    val lowestOn = budgetText("lowest_on")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    val lowestOn = budgetDate("lowest_on", LocalDate::parse)
     val expectedIncome = nullableBudgetMoney("expected_income")
     val rentCover = nullableBudgetMoney("rent_cover")
     val everydaySpending = nullableBudgetMoney("everyday_in_budget")
@@ -291,6 +292,33 @@ private fun JsonObject.budgetAccountsOutlook(): HestiaBudgetAccountsOutlook? {
         everydaySpending = everydaySpending,
     )
 }
+
+private fun JsonObject.budgetSavingsRunway(): HestiaBudgetSavingsRunway? {
+    val savings = nullableBudgetMoney("savings")
+    val monthlySpending = nullableBudgetMoney("monthly_spending")
+    val months = nullableBudgetMoney("months")
+    return HestiaBudgetSavingsRunway(
+        status = when (budgetText("status")) {
+            "available" -> HestiaBudgetRunwayStatus.Available
+            "partial" -> HestiaBudgetRunwayStatus.Partial
+            "no_balance" -> HestiaBudgetRunwayStatus.NoBalance
+            "no_history" -> HestiaBudgetRunwayStatus.NoHistory
+            "no_spending" -> HestiaBudgetRunwayStatus.NoSpending
+            // A state from a later hestia. Without a number there is nothing that Vesta could say about it.
+            else -> if (months == null) return null else HestiaBudgetRunwayStatus.Partial
+        },
+        savings = savings,
+        balanceDate = budgetDate("balance_date", LocalDate::parse),
+        monthlySpending = monthlySpending,
+        months = months,
+        from = budgetDate("from", YearMonth::parse),
+        to = budgetDate("to", YearMonth::parse),
+    )
+}
+
+/** Null without a date, or with one that Vesta can't read. */
+private fun <T> JsonObject.budgetDate(field: String, parse: (String) -> T): T? =
+    budgetText(field)?.let { runCatching { parse(it) }.getOrNull() }
 
 /** Null when hestia doesn't know the amount or doesn't send it. A bad one is still an error. */
 private fun JsonObject.nullableBudgetMoney(field: String): BigDecimal? =

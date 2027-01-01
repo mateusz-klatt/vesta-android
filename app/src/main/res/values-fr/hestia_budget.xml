@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">Solde minimal prévu avec les revenus attendus · %1$s</string>
     <string name="hestia_budget_accounts_rent">Couvert par le loyer</string>
     <string name="hestia_budget_accounts_everyday">Dépenses courantes dans les limites du budget</string>
+    <string name="hestia_budget_runway_title">L’épargne couvre ce nombre de mois de dépenses</string>
+    <string name="hestia_budget_runway_spending">Dépenses mensuelles moyennes (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">Aucun revenu n’est compté : ni salaire, ni loyer, ni allocations. Les mensualités de prêt sont comptées en entier.</string>
+    <string name="hestia_budget_runway_no_history">Trop peu de données : il faut trois mois complets.</string>
+    <string name="hestia_budget_runway_no_spending">Aucune dépense n’a été enregistrée au cours de ces mois.</string>
     <string name="hestia_budget_forecast_no_history">Historique insuffisant pour une prévision</string>
 </resources>

@@ -16,6 +16,8 @@ internal data class HestiaBudgetMonthly(
     val currentMonth: YearMonth? = null,
     val ledgerAsOf: Instant? = null,
     val forecast: HestiaBudgetMonthForecast = HestiaBudgetMonthForecast.NotOffered,
+    /** Null before 0.142.0, for another month than the current one, and without a savings account in this currency. */
+    val runway: HestiaBudgetSavingsRunway? = null,
 ) {
     val isCurrentMonth: Boolean get() = period == currentMonth
 }
@@ -191,6 +193,24 @@ internal data class HestiaBudgetAccountsOutlook(
     val rentCover: BigDecimal? = null,
     val everydaySpending: BigDecimal? = null,
 )
+
+/** For how many months the savings would pay for the usual spending if no income came in. Every figure is hestia's. */
+internal data class HestiaBudgetSavingsRunway(
+    val status: HestiaBudgetRunwayStatus,
+    /** Null while no balance is known, which isn't the same as no savings. */
+    val savings: BigDecimal?,
+    /** The day of the oldest balance in [savings]. */
+    val balanceDate: LocalDate?,
+    /** The average of the complete months [from] to [to]. */
+    val monthlySpending: BigDecimal?,
+    /** With one decimal, and rounded down. Null without an estimate. */
+    val months: BigDecimal?,
+    val from: YearMonth?,
+    val to: YearMonth?,
+)
+
+/** Only the first two have an estimate. A partial one can be wrong, because a balance or a transaction isn't up to date. */
+internal enum class HestiaBudgetRunwayStatus { Available, Partial, NoBalance, NoHistory, NoSpending }
 
 /** The money on the selected accounts now. Every amount comes from hestia: Vesta never adds accounts up. */
 internal data class HestiaBudgetMoney(val sections: List<HestiaBudgetMoneySection>)

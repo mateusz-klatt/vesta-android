@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">Ամենացածր կանխատեսվող մնացորդը՝ սպասվող մուտքերով · %1$s</string>
     <string name="hestia_budget_accounts_rent">Ծածկված է վարձավճարով</string>
     <string name="hestia_budget_accounts_everyday">Առօրյա ծախսերը բյուջեի սահմաններում</string>
+    <string name="hestia_budget_runway_title">Խնայողությունները կբավականացնեն այսքան ամսվա ծախսերի համար</string>
+    <string name="hestia_budget_runway_spending">Միջին ամսական ծախսեր (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">Ոչ մի եկամուտ չի հաշվվում՝ ո՛չ աշխատավարձ, ո՛չ վարձավճար, ո՛չ նպաստ։ Վարկերի վճարամասերը հաշվվում են ամբողջությամբ։</string>
+    <string name="hestia_budget_runway_no_history">Նախորդ տվյալները քիչ են․ անհրաժեշտ է երեք ամբողջական ամիս։</string>
+    <string name="hestia_budget_runway_no_spending">Այս ամիսներին ծախսեր չեն գրանցվել։</string>
     <string name="hestia_budget_forecast_no_history">Կանխատեսման համար տվյալները քիչ են</string>
 </resources>

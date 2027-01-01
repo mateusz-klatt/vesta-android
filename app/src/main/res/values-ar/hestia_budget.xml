@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">أدنى رصيد متوقع مع الدخل المرتقب · %1$s</string>
     <string name="hestia_budget_accounts_rent">مغطى بالإيجار</string>
     <string name="hestia_budget_accounts_everyday">المصروفات اليومية ضمن الميزانية</string>
+    <string name="hestia_budget_runway_title">المدخرات تغطي هذا العدد من أشهر الإنفاق</string>
+    <string name="hestia_budget_runway_spending">متوسط الإنفاق الشهري (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">لا يُحتسب أي دخل، أي لا راتب ولا إيجار ولا إعانات. وتُحتسب أقساط القروض بالكامل.</string>
+    <string name="hestia_budget_runway_no_history">البيانات السابقة غير كافية: يلزم توفر ثلاثة أشهر كاملة.</string>
+    <string name="hestia_budget_runway_no_spending">لم يُسجَّل أي إنفاق في هذه الأشهر.</string>
     <string name="hestia_budget_forecast_no_history">البيانات غير كافية للتوقع</string>
 </resources>

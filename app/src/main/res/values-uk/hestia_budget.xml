@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">Найнижчий прогнозований залишок з урахуванням очікуваних надходжень · %1$s</string>
     <string name="hestia_budget_accounts_rent">Покрито орендою</string>
     <string name="hestia_budget_accounts_everyday">Щоденні витрати в межах бюджету</string>
+    <string name="hestia_budget_runway_title">На стільки місяців витрат вистачить заощаджень</string>
+    <string name="hestia_budget_runway_spending">Середні витрати на місяць (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">Доходи не враховуються: ні зарплата, ні орендна плата, ні соціальні виплати. Платежі за кредитами враховуються повністю.</string>
+    <string name="hestia_budget_runway_no_history">Замало даних: потрібні три повні місяці.</string>
+    <string name="hestia_budget_runway_no_spending">За ці місяці витрат не записано.</string>
     <string name="hestia_budget_forecast_no_history">Замало даних для прогнозу</string>
 </resources>

@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">Mazākais prognozētais atlikums ar gaidāmajiem ienākumiem · %1$s</string>
     <string name="hestia_budget_accounts_rent">Segts no īres ienākumiem</string>
     <string name="hestia_budget_accounts_everyday">Ikdienas izdevumi budžeta ietvaros</string>
+    <string name="hestia_budget_runway_title">Uzkrājumi segs izdevumus tik mēnešiem</string>
+    <string name="hestia_budget_runway_spending">Vidējie mēneša izdevumi (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">Ienākumi netiek skaitīti, tātad ne alga, ne īre, ne pabalsti. Aizdevumu maksājumi tiek skaitīti pilnā apmērā.</string>
+    <string name="hestia_budget_runway_no_history">Par maz datu: vajadzīgi trīs pilni mēneši.</string>
+    <string name="hestia_budget_runway_no_spending">Šajos mēnešos nav reģistrēti izdevumi.</string>
     <string name="hestia_budget_forecast_no_history">Pārāk maz datu prognozei</string>
 </resources>

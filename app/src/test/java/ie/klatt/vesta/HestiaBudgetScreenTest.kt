@@ -849,6 +849,84 @@ class HestiaBudgetScreenTest {
     }
 
     @Test
+    fun showsForHowManyMonthsTheSavingsLast() {
+        val runway = mutableStateOf(sampleRunway)
+        showRunway { runway.value }
+        compose.onNodeWithText(runwayTitle).assert(isHeading())
+        showsRow("Savings · Jan 2", "$6,000.00")
+        showsRow("Average monthly spending (Oct 2029 – Dec 2029)", "$2,000.00")
+        val tops = listOf(runwayTitle, "3.0", "$6,000.00", "$2,000.00", runwayNote).map { bounds(it).top }
+        assertEquals(tops.sorted(), tops)
+        assertEquals("Everything else has the normal colour", listOf(runwayNote), textsIn(lightColorScheme().onSurfaceVariant))
+        compose.onNodeWithText("Incomplete").assertDoesNotExist()
+
+        runway.value = sampleRunway.copy(status = HestiaBudgetRunwayStatus.Partial)
+        listOf("3.0", "Incomplete", runwayNote).forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        assertEquals(emptyList<String>(), redTexts())
+
+        // Nothing stands for a date that hestia doesn't send, or that Vesta can't read.
+        runway.value = sampleRunway.copy(balanceDate = null, from = null)
+        showsRow("Savings", "$6,000.00")
+        listOf(" · ", "Average").forEach { compose.onNodeWithText(it, substring = true).assertDoesNotExist() }
+    }
+
+    @Test
+    fun savingsWithoutAnEstimateSayWhyAndShowWhatIsKnown() {
+        val runway = mutableStateOf(sampleRunway)
+        showRunway { runway.value }
+        fun shows(status: HestiaBudgetRunwayStatus, reason: String, savings: String?, spending: String?) {
+            runway.value = sampleRunway.copy(
+                status = status, savings = savings?.toBigDecimal(), monthlySpending = spending?.toBigDecimal(), months = null,
+            )
+            compose.onNodeWithText(reason).assertIsDisplayed()
+            savings?.let { showsRow("Savings · Jan 2", "$$it.00") }
+            spending?.let { showsRow("Average monthly spending (Oct 2029 – Dec 2029)", "$$it.00") }
+            compose.onAllNodesWithText("$", substring = true).assertCountEquals(listOfNotNull(savings, spending).size)
+            listOf("0.0", "Incomplete", runwayNote).forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+        }
+
+        // No balance isn't a balance of zero.
+        shows(HestiaBudgetRunwayStatus.NoBalance, "No balance from the bank", savings = null, spending = "900")
+        shows(
+            HestiaBudgetRunwayStatus.NoHistory, "Not enough history: three complete months are needed.",
+            savings = "600", spending = null,
+        )
+        shows(HestiaBudgetRunwayStatus.NoSpending, "No spending was recorded in these months.", savings = "600", spending = "0")
+        assertEquals(emptyList<String>(), redTexts())
+    }
+
+    @Test
+    fun theSavingsStandBelowTheAccountsOrBelowTheForecast() {
+        val savings = mutableStateOf<HestiaBudgetSavings?>(sampleSavings)
+        compose.setContent {
+            // At half the size, everything fits on the screen.
+            CompositionLocalProvider(LocalDensity provides Density(0.5f)) {
+                MaterialTheme {
+                    val month = forecastMonth(sampleForecast().copy(savings = savings.value)).copy(runway = sampleRunway)
+                    HestiaBudgetScreen(HestiaBudgetUi(HestiaBudgetContent.Loaded(month)), {}, {}, {}, {}, {})
+                }
+            }
+        }
+        fun isInOrder(vararg titles: String) = titles.map { bounds(it).top }.let { assertEquals(it.sorted(), it) }
+        isInOrder("Forecast for the month end", "Available on accounts now", runwayTitle, "Categories")
+
+        savings.value = null
+        compose.onNodeWithText("Available on accounts now").assertDoesNotExist()
+        isInOrder("Forecast for the month end", runwayTitle, "Categories")
+    }
+
+    /** hestia has rounded the number, so it stays as it is. */
+    @Test
+    fun theNumberOfMonthsAndTheirNamesAreWrittenInTheLanguageOfTheApp() {
+        fun texts(language: String) = BudgetFormats(Locale.forLanguageTag(language), "PLN").let { formats ->
+            listOf("3.0", "12.5").map { formats.oneDecimal.format(BigDecimal(it)) } +
+                listOf("2026-11", "2027-01").map { formats.month(YearMonth.parse(it)) }
+        }
+        assertEquals(listOf("3,0", "12,5", "lis 2026", "sty 2027"), texts("pl"))
+        assertEquals(listOf("3.0", "12.5", "Nov 2026", "Jan 2027"), texts("en"))
+    }
+
+    @Test
     fun aMonthWithoutABudgetSaysSo() {
         compose.setContent {
             MaterialTheme {
@@ -909,11 +987,25 @@ class HestiaBudgetScreenTest {
         ),
     )
 
+    private val runwayTitle = "Savings cover this many months of spending"
+
+    private val runwayNote = "No income is counted, so no salary, rent or benefit. Loan instalments count in full."
+
+    private val sampleRunway = HestiaBudgetSavingsRunway(
+        status = HestiaBudgetRunwayStatus.Available,
+        savings = BigDecimal("6000"), balanceDate = january.atDay(2), monthlySpending = BigDecimal("2000"),
+        months = BigDecimal("3.0"), from = YearMonth.of(2029, 10), to = YearMonth.of(2029, 12),
+    )
+
     private fun share(holder: HestiaBudgetAccountHolder?, leftNow: String?, stillToPay: String?, spare: String?) =
         HestiaBudgetSavingsShare(holder, leftNow?.toBigDecimal(), stillToPay?.toBigDecimal(), spare?.toBigDecimal())
 
     private fun showSavings(savings: () -> HestiaBudgetSavings) = compose.setContent {
         MaterialTheme { HestiaBudgetSavingsCard(savings(), january, BudgetFormats(Locale.US, "USD")) }
+    }
+
+    private fun showRunway(runway: () -> HestiaBudgetSavingsRunway) = compose.setContent {
+        MaterialTheme { HestiaBudgetRunwayCard(runway(), BudgetFormats(Locale.US, "USD")) }
     }
 
     /** These texts are read as one element. */

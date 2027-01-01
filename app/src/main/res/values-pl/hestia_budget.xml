@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">Najniższe prognozowane saldo z oczekiwanymi wpływami · %1$s</string>
     <string name="hestia_budget_accounts_rent">Pokryte najmem</string>
     <string name="hestia_budget_accounts_everyday">Codzienne wydatki w ramach budżetu</string>
+    <string name="hestia_budget_runway_title">Oszczędności pokryją tyle miesięcy wydatków</string>
+    <string name="hestia_budget_runway_spending">Średnie miesięczne wydatki (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">Bez żadnych wpływów, czyli bez pensji, czynszu i świadczeń. Raty kredytów są liczone w całości.</string>
+    <string name="hestia_budget_runway_no_history">Za mało historii: potrzebne są trzy pełne miesiące.</string>
+    <string name="hestia_budget_runway_no_spending">W tych miesiącach nie zapisano żadnych wydatków.</string>
     <string name="hestia_budget_forecast_no_history">Za mało danych na prognozę</string>
 </resources>

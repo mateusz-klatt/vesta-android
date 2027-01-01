@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">Niedrigster geschätzter Kontostand mit erwarteten Einnahmen · %1$s</string>
     <string name="hestia_budget_accounts_rent">Durch Miete gedeckt</string>
     <string name="hestia_budget_accounts_everyday">Alltagsausgaben im Rahmen des Budgets</string>
+    <string name="hestia_budget_runway_title">Ersparnisse decken so viele Monate an Ausgaben</string>
+    <string name="hestia_budget_runway_spending">Durchschnittliche monatliche Ausgaben (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">Ohne jegliche Einnahmen, also ohne Gehalt, Mieteinnahmen und Sozialleistungen. Kreditraten zählen in voller Höhe.</string>
+    <string name="hestia_budget_runway_no_history">Zu wenig Daten: Es werden drei vollständige Monate benötigt.</string>
+    <string name="hestia_budget_runway_no_spending">In diesen Monaten wurden keine Ausgaben erfasst.</string>
     <string name="hestia_budget_forecast_no_history">Zu wenig Daten für eine Prognose</string>
 </resources>

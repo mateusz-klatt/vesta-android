@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">Saldo mínimo previsto com as entradas esperadas · %1$s</string>
     <string name="hestia_budget_accounts_rent">Coberto pelo aluguel</string>
     <string name="hestia_budget_accounts_everyday">Despesas diárias dentro do orçamento</string>
+    <string name="hestia_budget_runway_title">A poupança cobre este número de meses de despesas</string>
+    <string name="hestia_budget_runway_spending">Despesa mensal média (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">Nenhuma receita é contada, ou seja, nem salário, nem aluguel, nem benefícios sociais. As parcelas de empréstimos contam por inteiro.</string>
+    <string name="hestia_budget_runway_no_history">Poucos dados: são necessários três meses completos.</string>
+    <string name="hestia_budget_runway_no_spending">Nenhuma despesa foi registrada nesses meses.</string>
     <string name="hestia_budget_forecast_no_history">Histórico insuficiente para uma previsão</string>
 </resources>

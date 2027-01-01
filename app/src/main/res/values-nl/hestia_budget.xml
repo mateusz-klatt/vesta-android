@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">Laagste geschatte saldo met verwachte inkomsten · %1$s</string>
     <string name="hestia_budget_accounts_rent">Gedekt door huur</string>
     <string name="hestia_budget_accounts_everyday">Dagelijkse uitgaven binnen het budget</string>
+    <string name="hestia_budget_runway_title">Spaargeld dekt zoveel maanden aan uitgaven</string>
+    <string name="hestia_budget_runway_spending">Gemiddelde maandelijkse uitgaven (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">Er worden geen inkomsten meegeteld, dus geen salaris, huur of toeslagen. Leningtermijnen tellen volledig mee.</string>
+    <string name="hestia_budget_runway_no_history">Te weinig gegevens: er zijn drie volledige maanden nodig.</string>
+    <string name="hestia_budget_runway_no_spending">In deze maanden zijn geen uitgaven geregistreerd.</string>
     <string name="hestia_budget_forecast_no_history">Te weinig gegevens voor een prognose</string>
 </resources>

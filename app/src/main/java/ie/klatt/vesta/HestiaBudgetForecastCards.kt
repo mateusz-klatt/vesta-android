@@ -208,6 +208,41 @@ private fun SavingsShare(share: HestiaBudgetSavingsShare, formats: BudgetFormats
     }
 }
 
+/** How many months of spending the savings cover, or why nobody can say. It is no alarm, so nothing is red. */
+@Composable
+internal fun HestiaBudgetRunwayCard(runway: HestiaBudgetSavingsRunway, formats: BudgetFormats) {
+    HestiaCard(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ForecastHeading(R.string.hestia_budget_runway_title)
+        runway.status.reason?.let {
+            Text(
+                stringResource(it),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        runway.months?.let { ForecastAmount(formats.oneDecimal.format(it), isMissing = false) }
+        if (runway.status == HestiaBudgetRunwayStatus.Partial) BalanceWarning(R.string.hestia_budget_balances_incomplete)
+        runway.savings?.let { savings ->
+            HorizontalDivider()
+            val label = stringResource(R.string.hestia_budget_savings)
+            AmountRow(runway.balanceDate?.let { "$label · ${formats.day(it)}" } ?: label, formats.amount(savings))
+        }
+        if (runway.monthlySpending != null && runway.from != null && runway.to != null) {
+            AmountRow(
+                stringResource(R.string.hestia_budget_runway_spending, formats.month(runway.from), formats.month(runway.to)),
+                formats.amount(runway.monthlySpending),
+            )
+        }
+        if (runway.months != null) {
+            Text(
+                stringResource(R.string.hestia_budget_runway_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
 /** The result of the forecast is what counts, so the amounts that lead to it step back. */
 @Composable
 private fun ForecastStep(@StringRes label: Int, value: String) =
@@ -257,4 +292,13 @@ private val HestiaBudgetForecastStatus.title: Int?
         HestiaBudgetForecastStatus.AlreadyReached -> R.string.hestia_budget_reached
         HestiaBudgetForecastStatus.NoBudget -> R.string.hestia_budget_no_budget
         HestiaBudgetForecastStatus.Other -> null
+    }
+
+/** Why there is no estimate. */
+private val HestiaBudgetRunwayStatus.reason: Int?
+    @StringRes get() = when (this) {
+        HestiaBudgetRunwayStatus.Available, HestiaBudgetRunwayStatus.Partial -> null
+        HestiaBudgetRunwayStatus.NoBalance -> R.string.hestia_budget_no_balance
+        HestiaBudgetRunwayStatus.NoHistory -> R.string.hestia_budget_runway_no_history
+        HestiaBudgetRunwayStatus.NoSpending -> R.string.hestia_budget_runway_no_spending
     }

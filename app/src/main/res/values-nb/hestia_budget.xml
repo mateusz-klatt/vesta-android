@@ -63,5 +63,10 @@
     <string name="hestia_budget_accounts_minimum">Laveste beregnede saldo med forventede inntekter · %1$s</string>
     <string name="hestia_budget_accounts_rent">Dekket av husleie</string>
     <string name="hestia_budget_accounts_everyday">Daglige utgifter innenfor budsjettet</string>
+    <string name="hestia_budget_runway_title">Sparingen dekker utgiftene i så mange måneder</string>
+    <string name="hestia_budget_runway_spending">Gjennomsnittlige månedlige utgifter (%1$s – %2$s)</string>
+    <string name="hestia_budget_runway_note">Ingen inntekter regnes med, altså verken lønn, husleie eller offentlige stønader. Låneterminer regnes med fullt ut.</string>
+    <string name="hestia_budget_runway_no_history">For lite data: det trengs tre hele måneder.</string>
+    <string name="hestia_budget_runway_no_spending">Det er ikke registrert utgifter i disse månedene.</string>
     <string name="hestia_budget_forecast_no_history">For lite historikk til en prognose</string>
 </resources>
