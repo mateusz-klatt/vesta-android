@@ -698,6 +698,40 @@ class HestiaAlarmNavigationTest {
     }
 
     @Test
+    fun thePrivacySentenceEndsTheAwayAlarmSectionBelowBothSwitches() {
+        permissions = """["alarm.view","presence.report"]"""
+        openAwayAlarmSettings()
+
+        val reporting = bounds("Report when I’m away")
+        val notifications = bounds("Alarm notifications")
+        val privacy = bounds(PrivacySentence)
+        assertTrue(reporting.bottom <= notifications.top)
+        assertTrue(notifications.bottom <= privacy.top)
+        assertTrue(privacy.bottom <= bounds("Sign out").top)
+        compose.onNode(hasText(PrivacySentence) and hasClickAction()).assertDoesNotExist()
+    }
+
+    @Test
+    fun withoutPresenceReportingThePrivacySentenceIsLeftOut() {
+        permissions = """["alarm.view"]"""
+        openAwayAlarmSettings()
+
+        compose.onNodeWithText("Report when I’m away").assertDoesNotExist()
+        compose.onNodeWithText(PrivacySentence).assertDoesNotExist()
+    }
+
+    private fun openAwayAlarmSettings() {
+        ackAllSupported = true
+        showHome(presence = presenceCoordinator())
+        awaitAction("Settings")
+        compose.onNodeWithContentDescription("Settings").performClick()
+        awaitText("Alarm notifications")
+    }
+
+    private fun bounds(text: String) =
+        compose.onNodeWithText(text).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+
+    @Test
     fun aRefusedCapabilityCheckKeepsReportingUntilTheGrantIsReallyGone() {
         permissions = """["presence.report"]"""
         val enrollment = MemoryAlarmEnrollmentStore()
@@ -1569,6 +1603,8 @@ class HestiaAlarmNavigationTest {
         const val Actor = "fixture-manager"
         const val ManagerPermissions = """["ioc.view","alarm.view","alarm.control","system.manage_users"]"""
         const val NoPermission = "You don’t have permission to use this feature."
+        const val PrivacySentence =
+            "Your home location stays on this phone. Vesta only tells hestia whether you’re home or away."
         const val Session = "fixture-session"
         const val RejectedSession = "fixture-rejected-session"
         const val Fired = """{"id":"e1","node":1,"kind":"door","occurred_at":1700000000,"state":"fired","acked_by":null,"acked_at":null}"""
