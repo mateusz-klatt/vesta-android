@@ -47,7 +47,7 @@
     <string name="hestia_submission_too_large">الإيصال كبير جدًا بالنسبة إلى الخادم. اختصر النص واقرأه مجددًا.</string>
     <string name="hestia_submission_draft_quota_title">عدد كبير جدًا من المسودات المفتوحة</string>
     <string name="hestia_submission_draft_expired_title">لم تعد المسودة موجودة</string>
-    <string name="hestia_submission_draft_expired">تنتهي صلاحية المسودات بعد 48 ساعة. امسح الإيصال ضوئيًا مرة أخرى.</string>
+    <string name="hestia_submission_draft_expired">امسح الإيصال ضوئيًا مرة أخرى.</string>
     <string name="hestia_submission_too_large_title">نص الإيصال طويل جدًا</string>
     <string name="hestia_submission_disabled_title">تم إيقاف الإيصالات</string>
 </resources>

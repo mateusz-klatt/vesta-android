@@ -47,7 +47,7 @@
     <string name="hestia_submission_too_large">The receipt is too large for the server. Shorten the text and read it again.</string>
     <string name="hestia_submission_draft_quota_title">Too many open drafts</string>
     <string name="hestia_submission_draft_expired_title">Draft no longer exists</string>
-    <string name="hestia_submission_draft_expired">Drafts expire after 48 hours. Scan the receipt again.</string>
+    <string name="hestia_submission_draft_expired">Scan the receipt again.</string>
     <string name="hestia_submission_too_large_title">Receipt text is too long</string>
     <string name="hestia_submission_disabled_title">Receipts are turned off</string>
 </resources>

@@ -47,7 +47,7 @@
     <string name="hestia_submission_too_large">Kvitteringen er for stor til serveren. Forkort teksten, og læs den igen.</string>
     <string name="hestia_submission_draft_quota_title">For mange åbne kladder</string>
     <string name="hestia_submission_draft_expired_title">Kladden findes ikke længere</string>
-    <string name="hestia_submission_draft_expired">Kladder udløber efter 48 timer. Scan kvitteringen igen.</string>
+    <string name="hestia_submission_draft_expired">Scan kvitteringen igen.</string>
     <string name="hestia_submission_too_large_title">Kvitteringsteksten er for lang</string>
     <string name="hestia_submission_disabled_title">Kvitteringer er slået fra</string>
 </resources>

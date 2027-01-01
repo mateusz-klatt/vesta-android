@@ -47,7 +47,7 @@
     <string name="hestia_submission_too_large">Tá an admháil ró-mhór don fhreastalaí. Giorraigh an téacs agus léigh arís é.</string>
     <string name="hestia_submission_draft_quota_title">An iomarca dréachtaí oscailte</string>
     <string name="hestia_submission_draft_expired_title">Níl an dréacht ann a thuilleadh</string>
-    <string name="hestia_submission_draft_expired">Téann dréachtaí in éag tar éis 48 uair an chloig. Scan an admháil arís.</string>
+    <string name="hestia_submission_draft_expired">Scan an admháil arís.</string>
     <string name="hestia_submission_too_large_title">Tá téacs na hadmhála rófhada</string>
     <string name="hestia_submission_disabled_title">Tá admhálacha múchta</string>
 </resources>

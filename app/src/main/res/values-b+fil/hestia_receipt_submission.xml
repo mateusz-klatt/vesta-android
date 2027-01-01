@@ -47,7 +47,7 @@
     <string name="hestia_submission_too_large">Masyadong malaki ang resibo para sa server. Paikliin ang text at basahin ito ulit.</string>
     <string name="hestia_submission_draft_quota_title">Masyadong maraming bukas na draft</string>
     <string name="hestia_submission_draft_expired_title">Wala na ang draft</string>
-    <string name="hestia_submission_draft_expired">Mawawalan ng bisa ang mga draft pagkalipas ng 48 oras. I-scan muli ang resibo.</string>
+    <string name="hestia_submission_draft_expired">I-scan muli ang resibo.</string>
     <string name="hestia_submission_too_large_title">Masyadong mahaba ang teksto ng resibo</string>
     <string name="hestia_submission_disabled_title">Naka-off ang mga resibo</string>
 </resources>

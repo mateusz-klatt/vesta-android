@@ -47,7 +47,7 @@
     <string name="hestia_submission_too_large">Kuitti on liian suuri palvelimelle. Lyhennä tekstiä ja lue se uudelleen.</string>
     <string name="hestia_submission_draft_quota_title">Liian monta avointa luonnosta</string>
     <string name="hestia_submission_draft_expired_title">Luonnosta ei ole enää olemassa</string>
-    <string name="hestia_submission_draft_expired">Luonnokset vanhenevat 48 tunnin kuluttua. Skannaa kuitti uudelleen.</string>
+    <string name="hestia_submission_draft_expired">Skannaa kuitti uudelleen.</string>
     <string name="hestia_submission_too_large_title">Kuitin teksti on liian pitkä</string>
     <string name="hestia_submission_disabled_title">Kuitit on poistettu käytöstä</string>
 </resources>

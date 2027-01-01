@@ -47,7 +47,7 @@
     <string name="hestia_submission_too_large">Račun je prevelik za server. Skrati tekst i ponovo ga pročitaj.</string>
     <string name="hestia_submission_draft_quota_title">Previše otvorenih nacrta</string>
     <string name="hestia_submission_draft_expired_title">Nacrt više ne postoji</string>
-    <string name="hestia_submission_draft_expired">Nacrti ističu nakon 48 sati. Ponovo skeniraj račun.</string>
+    <string name="hestia_submission_draft_expired">Ponovo skeniraj račun.</string>
     <string name="hestia_submission_too_large_title">Tekst računa je predug</string>
     <string name="hestia_submission_disabled_title">Računi su isključeni</string>
 </resources>

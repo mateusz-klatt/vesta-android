@@ -215,7 +215,7 @@ class HestiaReceiptSubmissionScreenTest {
         compose.onNodeWithText("Save receipt").performClick()
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Draft no longer exists"))
         compose.onNodeWithText("Draft no longer exists").assertIsDisplayed()
-        compose.onNodeWithText("Drafts expire after 48 hours. Scan the receipt again.").assertIsDisplayed()
+        compose.onNodeWithText("Scan the receipt again.").assertIsDisplayed()
     }
 
     @Test

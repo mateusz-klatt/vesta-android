@@ -47,7 +47,7 @@
     <string name="hestia_submission_too_large">Kvittunin er of stór fyrir þjóninn. Styttu textann og lestu hann aftur.</string>
     <string name="hestia_submission_draft_quota_title">Of mörg opin drög</string>
     <string name="hestia_submission_draft_expired_title">Drögin eru ekki lengur til</string>
-    <string name="hestia_submission_draft_expired">Drög renna út eftir 48 klukkustundir. Skannaðu kvittunina aftur.</string>
+    <string name="hestia_submission_draft_expired">Skannaðu kvittunina aftur.</string>
     <string name="hestia_submission_too_large_title">Texti kvittunarinnar er of langur</string>
     <string name="hestia_submission_disabled_title">Kvittanir eru slökktar</string>
 </resources>

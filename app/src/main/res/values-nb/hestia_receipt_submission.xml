@@ -47,7 +47,7 @@
     <string name="hestia_submission_too_large">Kvitteringen er for stor for serveren. Forkort teksten og les den på nytt.</string>
     <string name="hestia_submission_draft_quota_title">For mange åpne utkast</string>
     <string name="hestia_submission_draft_expired_title">Utkastet finnes ikke lenger</string>
-    <string name="hestia_submission_draft_expired">Utkast utløper etter 48 timer. Skann kvitteringen på nytt.</string>
+    <string name="hestia_submission_draft_expired">Skann kvitteringen på nytt.</string>
     <string name="hestia_submission_too_large_title">Kvitteringsteksten er for lang</string>
     <string name="hestia_submission_disabled_title">Kvitteringer er slått av</string>
 </resources>

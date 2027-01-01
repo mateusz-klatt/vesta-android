@@ -47,7 +47,7 @@
     <string name="hestia_submission_too_large">O recibo é grande demais para o servidor. Reduza o texto e leia-o novamente.</string>
     <string name="hestia_submission_draft_quota_title">Rascunhos abertos demais</string>
     <string name="hestia_submission_draft_expired_title">O rascunho não existe mais</string>
-    <string name="hestia_submission_draft_expired">Os rascunhos expiram após 48 horas. Escaneie o recibo novamente.</string>
+    <string name="hestia_submission_draft_expired">Escaneie o recibo novamente.</string>
     <string name="hestia_submission_too_large_title">O texto do recibo é muito longo</string>
     <string name="hestia_submission_disabled_title">Os recibos estão desativados</string>
 </resources>

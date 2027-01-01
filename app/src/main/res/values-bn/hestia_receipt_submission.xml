@@ -47,7 +47,7 @@
     <string name="hestia_submission_too_large">রসিদটি সার্ভারের জন্য খুব বড়। টেক্সট ছোট করে আবার পড়ুন।</string>
     <string name="hestia_submission_draft_quota_title">অনেক বেশি খোলা খসড়া</string>
     <string name="hestia_submission_draft_expired_title">খসড়াটি আর নেই</string>
-    <string name="hestia_submission_draft_expired">48 ঘন্টা পর খসড়ার মেয়াদ শেষ হয়। রসিদটি আবার স্ক্যান করুন।</string>
+    <string name="hestia_submission_draft_expired">রসিদটি আবার স্ক্যান করুন।</string>
     <string name="hestia_submission_too_large_title">রসিদের লেখা খুব দীর্ঘ</string>
     <string name="hestia_submission_disabled_title">রসিদ বন্ধ করা আছে</string>
 </resources>
