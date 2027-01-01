@@ -481,7 +481,17 @@ internal class HestiaConnectionViewModel(
     }
 
     /**
-     * Hestia made [draft] after the person had left its receipt. As on iOS it is deleted right away, and if that fails,
+     * The person leaves the receipt. The answer that opens the check can be here before the screen shows it, and then
+     * nobody will see its draft.
+     */
+    fun leaveReceipt() {
+        val unseen = submission.value?.takeIf(::isCurrentReceiptSubmission)?.store?.openDraft
+        closeReceiptSubmission()
+        unseen?.let(::deleteUnclaimedDraft)
+    }
+
+    /**
+     * Hestia made [draft] for a receipt that the person has left. As on iOS it is deleted right away, and if that fails,
      * before the next text is read.
      */
     private fun deleteUnclaimedDraft(draft: HestiaDiscardedReceiptDraft) {

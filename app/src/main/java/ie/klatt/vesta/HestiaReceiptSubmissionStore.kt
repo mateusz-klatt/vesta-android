@@ -236,6 +236,11 @@ internal class HestiaReceiptSubmissionStore(
     private val write = Mutex()
     private var previousText = ""
 
+    /** The draft of an open check, unless it is being saved or deleted: nobody else will delete it. */
+    val openDraft: HestiaDiscardedReceiptDraft?
+        get() = (ui.value.page as? HestiaReceiptSubmissionPage.Review)?.takeUnless { ui.value.busy }
+            ?.let { api.discarded(it.draft) }
+
     fun editFields(change: HestiaReceiptReviewFields.() -> HestiaReceiptReviewFields) {
         val current = ui.value
         val review = current.page as? HestiaReceiptSubmissionPage.Review ?: return
@@ -357,17 +362,16 @@ internal class HestiaReceiptSubmissionStore(
                         else -> Unit
                     }
                 }
+                kind.deletes && error.status == 409 -> showUnclear(current, kind, R.string.hestia_submission_changed)
                 // The check is left in any case, as on iOS. Its draft waits in [cleanup], which the message says.
-                kind.leavesCheck ->
-                    if (error.status == 409) showUnclear(current, kind, R.string.hestia_submission_changed)
-                    else showUnclear(current, kind)
+                kind.leavesCheck -> showUnclear(current, kind)
                 error.status == 429 -> show(current, R.string.hestia_submission_rate_limited)
+                error.receiptsDisabled -> show(current, R.string.hestia_receipt_group_disabled)
+                kind.deletes -> showUnclear(current, kind)
                 error.code == HestiaReceiptWriteCode.DraftQuota -> show(current, R.string.hestia_submission_draft_quota)
                 error.status == 413 -> show(current, R.string.hestia_submission_too_large)
-                error.receiptsDisabled -> show(current, R.string.hestia_receipt_group_disabled)
                 error.draftMissing && kind == WriteKind.Save -> show(current, R.string.hestia_submission_draft_expired)
-                kind == WriteKind.Settle && error.status == 409 -> show(current, R.string.hestia_submission_changed)
-                kind == WriteKind.Settle || error.status !in DefiniteRejections -> showUnclear(current, kind)
+                error.status !in DefiniteRejections -> showUnclear(current, kind)
                 else -> show(current, R.string.hestia_submission_rejected)
             }
         } catch (error: HestiaFailure) {
@@ -419,10 +423,12 @@ internal class HestiaReceiptSubmissionStore(
         mutableUi.value = HestiaReceiptSubmissionUi(HestiaReceiptSubmissionPage.Stopped, closed = true)
     }
 
-    private enum class WriteKind(val leavesCheck: Boolean = false) {
+    private enum class WriteKind(val deletes: Boolean = false) {
         /** Deletes what earlier receipts left at Hestia, before the text is read. */
-        Settle,
-        Read, Save, BackToText(true), Close(true),
+        Settle(true),
+        Read, Save, BackToText(true), Close(true);
+
+        val leavesCheck: Boolean get() = this == BackToText || this == Close
     }
 
     private companion object {

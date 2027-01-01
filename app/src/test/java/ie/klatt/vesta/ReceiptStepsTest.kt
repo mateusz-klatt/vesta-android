@@ -506,6 +506,25 @@ class ReceiptStepsTest {
     }
 
     @Test
+    fun cancelThatComesBeforeTheScreenShowsTheCheckLeavesNoDraft() {
+        addReceipt()
+        compose.onNodeWithText("Paste text").performClick()
+        val cancel = sendTextBehindTheScreen("Cancel") { null }
+        compose.waitUntil(5_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            hestia.receiptSubmission.value?.store?.openDraft != null
+        }
+        cancel()
+        cancel()
+        compose.mainClock.autoAdvance = true
+        assertHome()
+        checkNotNull(homeCheck).complete(Unit)
+        awaitState { receiptActions().size > 1 && hestia.devicePairing?.receiptSubmissionAccess() != null }
+        compose.waitForIdle()
+        assertEquals(listOf("parse-text", "delete"), receiptActions())
+    }
+
+    @Test
     fun aDraftOfAReceiptThatWasLeftGoesBeforeTheNextReadingIfItCannotGoAtOnce() {
         addReceipt()
         compose.onNodeWithText("Paste text").performClick()

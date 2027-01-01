@@ -244,7 +244,7 @@ internal class ReceiptLaunchers(
 internal fun VestaContent(hestia: HestiaConnectionViewModel, scan: ReceiptScanViewModel, launchers: ReceiptLaunchers) {
     var showOfflineScan by rememberSaveable { mutableStateOf(false) }
     val returnToHestia = {
-        hestia.closeReceiptSubmission()
+        hestia.leaveReceipt()
         scan.leaveCapture()
         scan.abandonSubmission()
         scan.abandonOfflineStaging()
