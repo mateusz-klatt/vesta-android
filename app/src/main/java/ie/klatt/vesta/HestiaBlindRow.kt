@@ -22,6 +22,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
@@ -86,21 +92,23 @@ internal fun HestiaBlindSlider(
     val interactions = remember(enabled) { HestiaSliderInteractions() }
     val position = pendingGesture ?: reportedPercent
     val shown = position ?: DefaultBlindTargetPercent
-    // A screen reader can only change the value, so the action [setLabel] selects the position it shows.
+    // A screen reader and a keyboard can only change the value, so the action [setLabel] selects the position it shows.
     val setShown = setLabel?.takeIf { enabled && pendingGesture == null }?.let { "$it ${blindPercentLabel(shown)}" }
+    fun selectShown(): Boolean {
+        val free = pendingGesture == null && !interactions.fingerDown
+        if (free) onSetPosition(shown)
+        return free
+    }
     Slider(
         value = shown.toFloat(),
         onValueChange = { pendingGesture = it.roundToInt() },
         onValueChangeFinished = {
-            // A key that is released while a finger is on the slider also ends here. The finger selects later.
-            if (!interactions.fingerDown) {
-                val touched = interactions.consumeTouch()
-                // As on iOS, touching the handle and letting go selects the position it shows, moved or not.
-                val selection = pendingGesture ?: shown.takeIf { touched }
-                pendingGesture = null
-                val cancelled = interactions.consumeCancellation()
-                if (enabled && !cancelled && selection != null) onSetPosition(selection)
-            }
+            val touched = interactions.consumeTouch()
+            // As on iOS, touching the handle and letting go selects the position it shows, moved or not.
+            val selection = pendingGesture ?: shown.takeIf { touched }
+            pendingGesture = null
+            val cancelled = interactions.consumeCancellation()
+            if (enabled && !cancelled && selection != null) onSetPosition(selection)
         },
         valueRange = 0f..100f,
         steps = 99,
@@ -109,22 +117,24 @@ internal fun HestiaBlindSlider(
         modifier = Modifier
             .pointerInput(interactions) {
                 awaitPointerEventScope {
-                    // Before the slider itself sees the event, so that its finish callback finds the finger gone.
                     while (true) {
                         interactions.fingerDown = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed }
                     }
                 }
             }
+            // A key must neither move nor end the touch of a finger. Keys of the system, such as the volume, still work.
+            .onPreviewKeyEvent { interactions.fingerDown && !it.nativeKeyEvent.isSystem }
+            .onKeyEvent { event ->
+                val selects = setShown != null && event.key in SelectKeys
+                // Once, however long the key is held.
+                if (selects && event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) selectShown()
+                selects
+            }
             .semantics {
                 contentDescription = label
                 if (position == null) stateDescription = UnknownBlindPosition
                 if (setShown != null) {
-                    customActions = listOf(
-                        CustomAccessibilityAction(setShown) {
-                            onSetPosition(shown)
-                            true
-                        },
-                    )
+                    customActions = listOf(CustomAccessibilityAction(setShown, ::selectShown))
                 }
             },
     )
@@ -201,5 +211,6 @@ internal fun blindPercentLabel(percent: Int?): String {
     return remember(locale, percent) { NumberFormat.getPercentInstance(locale).format(percent / 100.0) }
 }
 
+private val SelectKeys = setOf(Key.Enter, Key.NumPadEnter, Key.DirectionCenter)
 private const val DefaultBlindTargetPercent = 50
 private const val UnknownBlindPosition = "—"

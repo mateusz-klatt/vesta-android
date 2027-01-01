@@ -1,15 +1,21 @@
 package ie.klatt.vesta
 
 import android.view.KeyEvent as AndroidKeyEvent
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
@@ -22,6 +28,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.requestFocus
 import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -125,36 +132,77 @@ class HestiaHomeBlindsTest {
     }
 
     @Test
-    fun aKeyReleasedDuringATouchLeavesTheSelectionToTheFinger() {
+    fun aKeyNeitherMovesNorEndsTheTouchOfAFinger() {
         val selections = mutableListOf<Int>()
-        compose.setContent {
-            MaterialTheme {
-                HestiaHomeScenes(
-                    snapshot(0, 99), enabled = true, onScene = {}, onSetAllBlindsPosition = { selections += it },
-                )
-            }
-        }
+        showBlinds(selections)
         val slider = compose.onNodeWithContentDescription("All blinds")
 
         // The arrow key goes down before the focus is here, so it changes nothing.
         slider.performKeyPress(arrow(AndroidKeyEvent.ACTION_DOWN))
         slider.requestFocus()
         slider.performTouchInput { down(center) }
-        assertTrue(slider.performKeyPress(arrow(AndroidKeyEvent.ACTION_UP)))
+        slider.performKeyPress(arrow(AndroidKeyEvent.ACTION_UP))
         compose.runOnIdle { assertEquals(emptyList<Int>(), selections) }
         slider.performTouchInput { up() }
         compose.runOnIdle { assertEquals(listOf(50), selections) }
 
-        slider.performTouchInput {
-            down(Offset(width * 0.15f, centerY))
-            moveTo(Offset(width * 0.35f, centerY))
-            moveTo(Offset(width * 0.75f, centerY))
-        }
-        slider.performKeyPress(arrow(AndroidKeyEvent.ACTION_DOWN))
-        assertTrue(slider.performKeyPress(arrow(AndroidKeyEvent.ACTION_UP)))
+        slider.performTouchInput { dragHalfway() }
+        val progress = slider.progress()
+        press(AndroidKeyEvent.KEYCODE_MOVE_END)
+        compose.onNodeWithText("$progress%").assertIsDisplayed()
         compose.runOnIdle { assertEquals(listOf(50), selections) }
         slider.performTouchInput { up() }
-        compose.runOnIdle { assertEquals(2, selections.size) }
+        compose.runOnIdle { assertEquals(listOf(50, progress), selections) }
+    }
+
+    @Test
+    fun aDragThatAParentTakesOverEndsItsPreviewWhileTheFingerIsStillDown() {
+        var takesOver = false
+        val selections = mutableListOf<Int>()
+        showBlinds(
+            selections,
+            Modifier.pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (takesOver) event.changes.forEach { it.consume() }
+                    }
+                }
+            },
+        )
+        val slider = compose.onNodeWithContentDescription("All blinds")
+
+        slider.performTouchInput { dragHalfway() }
+        compose.onNodeWithText("${slider.progress()}%").assertIsDisplayed()
+        takesOver = true
+        slider.performTouchInput { moveTo(Offset(width * 0.8f, centerY)) }
+        compose.onNodeWithText("50%").assertIsDisplayed()
+        slider.performTouchInput { up() }
+        compose.onNodeWithText("50%").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(emptyList<Int>(), selections) }
+    }
+
+    @Test
+    fun enterSendsTheShownPositionOnceButNotDuringATouch() {
+        val selections = mutableListOf<Int>()
+        showBlinds(selections)
+        val slider = compose.onNodeWithContentDescription("All blinds")
+        slider.requestFocus()
+
+        listOf(
+            AndroidKeyEvent.KEYCODE_ENTER,
+            AndroidKeyEvent.KEYCODE_NUMPAD_ENTER,
+            AndroidKeyEvent.KEYCODE_DPAD_CENTER,
+        ).forEachIndexed { index, code ->
+            press(code, held = true)
+            compose.runOnIdle { assertEquals(List(index + 1) { 50 }, selections) }
+        }
+
+        slider.performTouchInput { down(center) }
+        press(AndroidKeyEvent.KEYCODE_ENTER)
+        compose.runOnIdle { assertEquals(3, selections.size) }
+        slider.performTouchInput { cancel() }
+        compose.runOnIdle { assertEquals(3, selections.size) }
     }
 
     @Test
@@ -176,11 +224,10 @@ class HestiaHomeBlindsTest {
         compose.runOnIdle { assertTrue(actions().single().action()) }
         compose.runOnIdle { assertEquals(listOf(75), selections) }
 
-        slider.performTouchInput {
-            down(Offset(width * 0.15f, centerY))
-            moveTo(Offset(width * 0.35f, centerY))
-            moveTo(Offset(width * 0.75f, centerY))
-        }
+        slider.performTouchInput { down(center) }
+        compose.runOnIdle { assertFalse(actions().single().action()) }
+        slider.performTouchInput { cancel() }
+        slider.performTouchInput { dragHalfway() }
         assertEquals(emptyList<String>(), actions().map { it.label })
         slider.performTouchInput { cancel() }
         assertEquals(1, actions().size)
@@ -191,9 +238,15 @@ class HestiaHomeBlindsTest {
 
     @Test
     fun aSingleBlindOffersNoActionForThePositionItAlreadyHas() {
-        compose.setContent { MaterialTheme { HestiaBlindRow("Study", level = 50, enabled = true) {} } }
-        compose.onNodeWithContentDescription("Study")
-            .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.CustomActions))
+        val selections = mutableListOf<Int>()
+        compose.setContent {
+            MaterialTheme { HestiaBlindRow("Study", level = 50, enabled = true) { selections += it } }
+        }
+        val slider = compose.onNodeWithContentDescription("Study")
+        slider.assert(SemanticsMatcher.keyNotDefined(SemanticsActions.CustomActions))
+        slider.requestFocus()
+        press(AndroidKeyEvent.KEYCODE_ENTER, on = "Study")
+        compose.runOnIdle { assertEquals(emptyList<Int>(), selections) }
     }
 
     @Test
@@ -222,6 +275,32 @@ class HestiaHomeBlindsTest {
 
         compose.onNodeWithText("0%").assertIsDisplayed()
         compose.runOnIdle { assertEquals(listOf(progress), selections) }
+    }
+
+    private fun showBlinds(selections: MutableList<Int>, parent: Modifier = Modifier) = compose.setContent {
+        MaterialTheme {
+            Box(parent) {
+                HestiaHomeScenes(
+                    snapshot(0, 99), enabled = true, onScene = {}, onSetAllBlindsPosition = { selections += it },
+                )
+            }
+        }
+    }
+
+    private fun TouchInjectionScope.dragHalfway() {
+        down(Offset(width * 0.15f, centerY))
+        moveTo(Offset(width * 0.35f, centerY))
+        moveTo(Offset(width * 0.75f, centerY))
+    }
+
+    private fun SemanticsNodeInteraction.progress() =
+        fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current.roundToInt()
+
+    private fun press(code: Int, held: Boolean = false, on: String = "All blinds") {
+        val slider = compose.onNodeWithContentDescription(on)
+        slider.performKeyPress(KeyEvent(AndroidKeyEvent(0L, 0L, AndroidKeyEvent.ACTION_DOWN, code, 0)))
+        if (held) slider.performKeyPress(KeyEvent(AndroidKeyEvent(0L, 0L, AndroidKeyEvent.ACTION_DOWN, code, 1)))
+        slider.performKeyPress(KeyEvent(AndroidKeyEvent(0L, 0L, AndroidKeyEvent.ACTION_UP, code, 0)))
     }
 
     private fun arrow(action: Int) = KeyEvent(AndroidKeyEvent(action, AndroidKeyEvent.KEYCODE_DPAD_RIGHT))
