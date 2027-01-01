@@ -717,7 +717,7 @@ internal class HestiaReceiptInboxStore(
         }
         if (!canUseEvidence(opened)) return SelectionRead(detail)
         if (summary.id != target.receiptId || summary.version != target.version ||
-            summary.status != HestiaReceiptInboxStatus.Confirmed || !(summary.linked || summary.hasLinkedTransaction)
+            summary.status != HestiaReceiptInboxStatus.Confirmed || !summary.hasBankLink
         ) {
             return SelectionRead(detail, evidence = HestiaReceiptEvidenceState.Failed(R.string.hestia_receipt_evidence_changed, retries = true))
         }

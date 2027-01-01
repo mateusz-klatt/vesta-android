@@ -27,6 +27,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
@@ -282,14 +283,17 @@ class HestiaReceiptGroupsTest {
     fun theListPagesThroughSavedGroupedReceipts() = runTest {
         val harness = Harness(this)
         harness.routes.pages = mutableListOf(
-            page(grouped(), receiptJson(SecondId, status = "confirmed"), grouped(EvidenceId, status = "needs_review"), next = "more"),
+            page(
+                JsonObject(grouped() + ("linked_transaction" to json(ReceiptGroupFixtures.Payment))),
+                receiptJson(SecondId, status = "confirmed"), grouped(EvidenceId, status = "needs_review"), next = "more",
+            ),
             HestiaResponse(503),
             page(grouped(), grouped(SecondId), receiptJson("bad"), next = "more"),
         )
         harness.openReceipt()
         harness.openList()
         assertEquals(listOf(FirstId), harness.list?.receipts?.map { it.id })
-        assertEquals(listOf(false), harness.list?.receipts?.map { it.linked })
+        assertEquals(listOf(false), harness.list?.receipts?.map { it.hasBankLink })
         harness.store.groups?.openList()
 
         harness.store.groups?.loadMore()

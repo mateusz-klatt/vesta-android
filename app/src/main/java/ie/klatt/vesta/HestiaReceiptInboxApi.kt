@@ -595,7 +595,9 @@ private fun JsonObject.receiptSummary(): HestiaReceiptInboxSummary {
         paymentMethod = text("payment_method"),
         receiptTime = text("receipt_time"),
         documentKind = text("document_kind"),
-        hasLinkedTransaction = this["linked_transaction"] is JsonObject,
+        linkedTransaction = (this["linked_transaction"] as? JsonObject)?.let {
+            HestiaReceiptLinkedTransaction(it.text("booking_date"), it.text("amount"), it.text("currency"))
+        },
         group = this["link_group"].receiptGroupReference(),
         knownReviewMetadata = status != HestiaReceiptInboxStatus.Unknown && hasKnownReviewMetadata(),
     )

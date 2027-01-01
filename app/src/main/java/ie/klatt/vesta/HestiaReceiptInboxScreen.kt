@@ -49,6 +49,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -297,7 +298,7 @@ internal fun ReceiptInboxRow(
             receipt.date?.let { ReceiptInboxCaption(it) }
             receipt.invoiceNumber?.let { ReceiptInboxCaption(it) }
             ReceiptInboxHints(receipt)
-            if (receipt.linked) ReceiptInboxLinked()
+            if (receipt.hasBankLink) ReceiptInboxLinked(receipt.linkedTransaction)
         }
         if (amount != null) {
             Text(amount, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End)
@@ -366,7 +367,7 @@ internal fun ReceiptInboxDetail(
         }
         receipt.invoiceNumber?.let { item { ReceiptInboxValue(R.string.hestia_receipt_inbox_receipt, it) } }
         if (receipt.gatewayStatus != null || receipt.payeeHost != null) item { ReceiptInboxHints(receipt) }
-        if (receipt.linked) item { ReceiptInboxLinked() }
+        if (receipt.hasBankLink) item { ReceiptInboxLinked(receipt.withTransactionFrom(listed).linkedTransaction) }
         if (showsMatching) {
             detail.fx?.let { fx -> item { ReceiptInboxFx(fx) } }
         }
@@ -650,14 +651,23 @@ private fun ReceiptInboxHints(receipt: HestiaReceiptInboxSummary) {
     }
 }
 
+/** U+1F3E6, a bank. */
+private const val BankSymbol = "\uD83C\uDFE6"
+
+/** The bank symbol with the booking date and the amount, as on iOS. A screen reader gets words for the symbol. */
 @Composable
-private fun ReceiptInboxLinked() {
-    ReceiptInboxCaption(stringResource(R.string.hestia_receipt_inbox_linked_transaction))
+private fun ReceiptInboxLinked(transaction: HestiaReceiptLinkedTransaction?) {
+    val name = stringResource(R.string.hestia_receipt_inbox_linked_transaction)
+    val details = transaction?.details
+    ReceiptInboxCaption(
+        listOfNotNull(BankSymbol, details).joinToString(" "),
+        Modifier.semantics { contentDescription = listOfNotNull(name, details).joinToString(", ") },
+    )
 }
 
 @Composable
-internal fun ReceiptInboxCaption(content: String) {
-    Text(content, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun ReceiptInboxCaption(content: String, modifier: Modifier = Modifier) {
+    Text(content, modifier, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable

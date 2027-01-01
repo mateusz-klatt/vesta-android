@@ -53,7 +53,7 @@ class HestiaReceiptInboxReviewTest {
         val receipt = detail.summary
         assertEquals(3, receipt.version)
         assertEquals(listOf("purchase", "card", "12:30"), listOf(receipt.receiptKind, receipt.paymentMethod, receipt.receiptTime))
-        assertFalse(receipt.hasLinkedTransaction)
+        assertFalse(receipt.hasBankLink)
         assertEquals(HestiaReceiptKind.Purchase, receipt.kind)
         assertEquals(HestiaReceiptPayment.Card, receipt.payment)
         assertTrue(receipt.knownReviewMetadata)

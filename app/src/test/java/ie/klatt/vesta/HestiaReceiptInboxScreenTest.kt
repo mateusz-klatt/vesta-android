@@ -35,6 +35,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -100,14 +101,37 @@ class HestiaReceiptInboxScreenTest {
         listOf(
             "Receipts", "Fixture shop", "Imported", "2030-04-04", "Fixture INV-17", "$14.50",
             "Payment without a document — download it from shop.example.test",
-            "Linked transaction",
+            "🏦 2030-04-05 · -14.50 USD",
         ).forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        compose.onNodeWithContentDescription("Linked transaction, 2030-04-05 · -14.50 USD").assertIsDisplayed()
         compose.onNodeWithText("Imported").performClick()
         compose.onNodeWithText("Done").performClick()
         compose.runOnIdle {
             assertEquals("fixture-17", selected)
             assertEquals(1, closed)
         }
+    }
+
+    @Test
+    fun theDetailShowsTheBankTransactionOfTheVersionThatIsOpen() {
+        val listed = receipt.copy(version = 3)
+        fun selection(detail: HestiaReceiptInboxSummary) =
+            HestiaReceiptInboxUi(selection = HestiaReceiptInboxSelection(listed, HestiaReceiptInboxDetail(detail)))
+        val state = mutableStateOf(selection(listed.copy(linkedTransaction = HestiaReceiptLinkedTransaction("2030-04-06", "-1.00", "USD"))))
+        compose.setContent {
+            MaterialTheme { HestiaReceiptInboxScreen(state.value, {}, {}, {}, {}, {}, NoReview) }
+        }
+        compose.onNodeWithText("🏦 2030-04-06 · -1.00 USD").assertIsDisplayed()
+
+        // Read without the transaction: the list had it for the same version, but not for a newer one.
+        state.value = selection(listed.copy(linkedTransaction = null))
+        compose.onNodeWithText("🏦 2030-04-05 · -14.50 USD").assertIsDisplayed()
+        state.value = selection(listed.copy(linkedTransaction = null, version = 4))
+        compose.onNodeWithText("🏦").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Linked transaction").assertIsDisplayed()
+
+        state.value = selection(listed.copy(linked = false, linkedTransaction = null))
+        compose.onNodeWithText("🏦", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -500,5 +524,6 @@ class HestiaReceiptInboxScreenTest {
         hasDocument = false,
         payeeHost = "shop.example.test",
         linked = true,
+        linkedTransaction = HestiaReceiptLinkedTransaction("2030-04-05", "-14.50", "USD"),
     )
 }
