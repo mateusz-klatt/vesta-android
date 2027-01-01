@@ -105,7 +105,6 @@ class HestiaHomeBlindsTest {
         val slider = compose.onNodeWithContentDescription("All blinds")
 
         // An arrow key that brings the focus here goes down before that and comes up after it.
-        fun arrow(action: Int) = KeyEvent(AndroidKeyEvent(action, AndroidKeyEvent.KEYCODE_DPAD_RIGHT))
         slider.performKeyPress(arrow(AndroidKeyEvent.ACTION_DOWN))
         slider.requestFocus()
         assertTrue(slider.performKeyPress(arrow(AndroidKeyEvent.ACTION_UP)))
@@ -123,6 +122,78 @@ class HestiaHomeBlindsTest {
         }
         compose.runOnIdle { assertEquals(emptyList<Int>(), selections) }
         compose.onNodeWithText("50%").assertIsDisplayed()
+    }
+
+    @Test
+    fun aKeyReleasedDuringATouchLeavesTheSelectionToTheFinger() {
+        val selections = mutableListOf<Int>()
+        compose.setContent {
+            MaterialTheme {
+                HestiaHomeScenes(
+                    snapshot(0, 99), enabled = true, onScene = {}, onSetAllBlindsPosition = { selections += it },
+                )
+            }
+        }
+        val slider = compose.onNodeWithContentDescription("All blinds")
+
+        // The arrow key goes down before the focus is here, so it changes nothing.
+        slider.performKeyPress(arrow(AndroidKeyEvent.ACTION_DOWN))
+        slider.requestFocus()
+        slider.performTouchInput { down(center) }
+        assertTrue(slider.performKeyPress(arrow(AndroidKeyEvent.ACTION_UP)))
+        compose.runOnIdle { assertEquals(emptyList<Int>(), selections) }
+        slider.performTouchInput { up() }
+        compose.runOnIdle { assertEquals(listOf(50), selections) }
+
+        slider.performTouchInput {
+            down(Offset(width * 0.15f, centerY))
+            moveTo(Offset(width * 0.35f, centerY))
+            moveTo(Offset(width * 0.75f, centerY))
+        }
+        slider.performKeyPress(arrow(AndroidKeyEvent.ACTION_DOWN))
+        assertTrue(slider.performKeyPress(arrow(AndroidKeyEvent.ACTION_UP)))
+        compose.runOnIdle { assertEquals(listOf(50), selections) }
+        slider.performTouchInput { up() }
+        compose.runOnIdle { assertEquals(2, selections.size) }
+    }
+
+    @Test
+    fun aScreenReaderSendsThePositionItHearsInOneStep() {
+        var summary by mutableStateOf(snapshot(null, null))
+        var enabled by mutableStateOf(true)
+        val selections = mutableListOf<Int>()
+        compose.setContent {
+            MaterialTheme {
+                HestiaHomeScenes(summary, enabled, onScene = {}, onSetAllBlindsPosition = { selections += it })
+            }
+        }
+        val slider = compose.onNodeWithContentDescription("All blinds")
+        fun actions() = slider.fetchSemanticsNode().config.getOrElseNullable(SemanticsActions.CustomActions) { null }.orEmpty()
+
+        assertEquals(listOf("Set 50%"), actions().map { it.label })
+        compose.runOnIdle { summary = snapshot(64, 99) }
+        assertEquals(listOf("Set 75%"), actions().map { it.label })
+        compose.runOnIdle { assertTrue(actions().single().action()) }
+        compose.runOnIdle { assertEquals(listOf(75), selections) }
+
+        slider.performTouchInput {
+            down(Offset(width * 0.15f, centerY))
+            moveTo(Offset(width * 0.35f, centerY))
+            moveTo(Offset(width * 0.75f, centerY))
+        }
+        assertEquals(emptyList<String>(), actions().map { it.label })
+        slider.performTouchInput { cancel() }
+        assertEquals(1, actions().size)
+        compose.runOnIdle { enabled = false }
+        assertEquals(emptyList<String>(), actions().map { it.label })
+        compose.runOnIdle { assertEquals(listOf(75), selections) }
+    }
+
+    @Test
+    fun aSingleBlindOffersNoActionForThePositionItAlreadyHas() {
+        compose.setContent { MaterialTheme { HestiaBlindRow("Study", level = 50, enabled = true) {} } }
+        compose.onNodeWithContentDescription("Study")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.CustomActions))
     }
 
     @Test
@@ -152,6 +223,8 @@ class HestiaHomeBlindsTest {
         compose.onNodeWithText("0%").assertIsDisplayed()
         compose.runOnIdle { assertEquals(listOf(progress), selections) }
     }
+
+    private fun arrow(action: Int) = KeyEvent(AndroidKeyEvent(action, AndroidKeyEvent.KEYCODE_DPAD_RIGHT))
 
     private fun snapshot(firstLevel: Int?, secondLevel: Int?) = HestiaHomeSummary(
         total = 2,

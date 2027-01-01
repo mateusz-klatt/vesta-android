@@ -68,7 +68,11 @@ internal fun HestiaHomeScenes(
                     Text(stringResource(R.string.hestia_scene_blinds_down))
                 }
             }
-            HestiaBlindSlider(label, reported, enabled, preview, onSetAllBlindsPosition)
+            HestiaBlindSlider(
+                label, reported, enabled, preview,
+                setLabel = stringResource(R.string.hestia_scene_blinds_set),
+                onSetPosition = onSetAllBlindsPosition,
+            )
         }
     }
 }

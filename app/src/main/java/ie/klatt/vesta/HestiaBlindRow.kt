@@ -22,10 +22,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -75,31 +79,54 @@ internal fun HestiaBlindSlider(
     reportedPercent: Int?,
     enabled: Boolean,
     preview: MutableState<Int?> = remember(enabled) { mutableStateOf(null) },
+    setLabel: String? = null,
     onSetPosition: (Int) -> Unit,
 ) {
     var pendingGesture by preview
     val interactions = remember(enabled) { HestiaSliderInteractions() }
     val position = pendingGesture ?: reportedPercent
     val shown = position ?: DefaultBlindTargetPercent
+    // A screen reader can only change the value, so the action [setLabel] selects the position it shows.
+    val setShown = setLabel?.takeIf { enabled && pendingGesture == null }?.let { "$it ${blindPercentLabel(shown)}" }
     Slider(
         value = shown.toFloat(),
         onValueChange = { pendingGesture = it.roundToInt() },
         onValueChangeFinished = {
-            val touched = interactions.consumeTouch()
-            // As on iOS, touching the handle and letting go selects the position it shows, moved or not.
-            val selection = pendingGesture ?: shown.takeIf { touched }
-            pendingGesture = null
-            val cancelled = interactions.consumeCancellation()
-            if (enabled && !cancelled && selection != null) onSetPosition(selection)
+            // A key that is released while a finger is on the slider also ends here. The finger selects later.
+            if (!interactions.fingerDown) {
+                val touched = interactions.consumeTouch()
+                // As on iOS, touching the handle and letting go selects the position it shows, moved or not.
+                val selection = pendingGesture ?: shown.takeIf { touched }
+                pendingGesture = null
+                val cancelled = interactions.consumeCancellation()
+                if (enabled && !cancelled && selection != null) onSetPosition(selection)
+            }
         },
         valueRange = 0f..100f,
         steps = 99,
         enabled = enabled,
         interactionSource = interactions,
-        modifier = Modifier.semantics {
-            contentDescription = label
-            if (position == null) stateDescription = UnknownBlindPosition
-        },
+        modifier = Modifier
+            .pointerInput(interactions) {
+                awaitPointerEventScope {
+                    // Before the slider itself sees the event, so that its finish callback finds the finger gone.
+                    while (true) {
+                        interactions.fingerDown = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed }
+                    }
+                }
+            }
+            .semantics {
+                contentDescription = label
+                if (position == null) stateDescription = UnknownBlindPosition
+                if (setShown != null) {
+                    customActions = listOf(
+                        CustomAccessibilityAction(setShown) {
+                            onSetPosition(shown)
+                            true
+                        },
+                    )
+                }
+            },
     )
 }
 
@@ -109,6 +136,9 @@ internal class HestiaSliderInteractions(
     private var cancelled = false
     private var pressed = false
     private var dragged = false
+
+    /** Whether a finger is on the slider now. */
+    var fingerDown = false
 
     override suspend fun emit(interaction: Interaction) {
         track(interaction)
