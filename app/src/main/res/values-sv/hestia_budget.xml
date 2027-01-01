@@ -56,7 +56,7 @@
     <string name="hestia_budget_accounts_unknown">Okänt: kontosaldo, kortgräns eller uppdaterad transaktionslista saknas</string>
     <string name="hestia_budget_accounts_spending">Förväntade utgifter</string>
     <string name="hestia_budget_accounts_projection">Prognos för %1$s utan fler inkomster</string>
-    <string name="hestia_budget_accounts_gap">Även om du håller budgeten kan du sakna %2$s den %1$s.</string>
+    <string name="hestia_budget_accounts_gap">Den %1$s kan du sakna %2$s, även om du håller budgeten.</string>
     <string name="hestia_budget_accounts_no_move">Du behöver inte föra över pengar om du håller budgeten och inkomsterna kommer i tid.</string>
     <string name="hestia_budget_accounts_details">Så räknas det fram</string>
     <string name="hestia_budget_accounts_note">Det som är kvar är transaktionskonton minus kortskuld och inkomster som redan har kommit in för nästa månad. Pengar från tidigare månader ingår också. Utgifter fram till månadens slut ska fortfarande täckas av detta.</string>

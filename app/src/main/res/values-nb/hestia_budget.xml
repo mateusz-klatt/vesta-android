@@ -56,7 +56,7 @@
     <string name="hestia_budget_accounts_unknown">Ukjent: kontosaldo, kortgrense eller oppdatert transaksjonsliste mangler</string>
     <string name="hestia_budget_accounts_spending">Forventede utgifter</string>
     <string name="hestia_budget_accounts_projection">Prognose for %1$s uten flere inntekter</string>
-    <string name="hestia_budget_accounts_gap">Selv om du holder budsjettet, kan du mangle %2$s den %1$s.</string>
+    <string name="hestia_budget_accounts_gap">Den %1$s kan du mangle %2$s, selv om du holder budsjettet.</string>
     <string name="hestia_budget_accounts_no_move">Du trenger ikke overføre penger hvis du holder budsjettet og inntektene kommer i tide.</string>
     <string name="hestia_budget_accounts_details">Slik er det beregnet</string>
     <string name="hestia_budget_accounts_note">Det som står igjen er brukskontoer minus kortgjeld og inntekt som allerede har kommet inn for neste måned. Det inkluderer penger fra tidligere måneder. Utgifter ut måneden må fortsatt dekkes av dette.</string>
