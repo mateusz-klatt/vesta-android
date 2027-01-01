@@ -567,7 +567,7 @@ class HestiaBudgetApiTest {
 
         val month = api.monthlyBudget(access()) { true }
 
-        assertEquals("0.111.0", sent?.contractVersion)
+        assertEquals("0.141.0", sent?.contractVersion)
         assertTrue(month.isCurrentMonth)
         assertEquals(
             HestiaBudgetForecast(
@@ -718,6 +718,28 @@ class HestiaBudgetApiTest {
         }
     }
 
+    /** By the newest version that hestia knows, null for one that is older than both. */
+    @Test
+    fun aRefusedVersionIsFollowedByTheOneBeforeIt() = runTest {
+        mapOf(
+            "0.141.0" to listOf("0.141.0"),
+            "0.111.0" to listOf("0.141.0", "0.111.0"),
+            null to listOf("0.141.0", "0.111.0", null),
+        ).forEach { (known, asked) ->
+            val requests = mutableListOf<HestiaRequest>()
+            val api = HestiaBudgetApi(HestiaTransport {
+                requests += it
+                if (it.contractVersion == known) forecastReply(ForecastJson) else HestiaResponse(400, VersionRefusal)
+            })
+
+            val month = api.monthlyBudget(access(), YearMonth.of(2030, 4), "PLN") { true }
+
+            assertEquals(asked, requests.map { it.contractVersion })
+            assertEquals("Only the version differs", 1, requests.map { it.url() }.distinct().size)
+            assertEquals(BigDecimal("8200"), month.forecast.available().savings?.atMonthEnd)
+        }
+    }
+
     @Test
     fun anOlderHestiaIsAskedForTheMonthWithoutAForecast() = runTest {
         val versions = mutableListOf<String?>()
@@ -728,7 +750,7 @@ class HestiaBudgetApiTest {
 
         val month = api.monthlyBudget(access(), YearMonth.of(2026, 3), "EUR") { true }
 
-        assertEquals(listOf("0.111.0", null), versions)
+        assertEquals(listOf("0.141.0", "0.111.0", null), versions)
         assertEquals(HestiaBudgetMonthForecast.NotOffered, month.forecast)
         assertEquals(HestiaBudgetPaceStatus.RunsOut, month.pace?.status)
     }
@@ -747,7 +769,7 @@ class HestiaBudgetApiTest {
                 reply
             })
             assertEquals(kind, fails<HestiaBudgetFailure> { api.monthlyBudget(access()) { true } }.kind)
-            assertEquals(listOf<String?>("0.111.0"), versions)
+            assertEquals(listOf<String?>("0.141.0"), versions)
         }
     }
 

@@ -61,7 +61,8 @@ internal class HestiaBudgetApi(private val transport: HestiaTransport = HttpsHes
             period?.let { put("period", it.toString()) }
             currency?.let { put("currency", it) }
         }
-        return month(access, query, BudgetForecastContract, isCurrent)
+        return month(access, query, BudgetOutlookContract, isCurrent)
+            ?: month(access, query, BudgetForecastContract, isCurrent)
             // hestia is older than the forecast. It still has the month without one.
             ?: month(access, query, contractVersion = null, isCurrent)
             ?: throw HestiaBudgetFailure(HestiaBudgetFailureKind.InvalidRequest)
@@ -174,7 +175,10 @@ internal class HestiaBudgetApi(private val transport: HestiaTransport = HttpsHes
 
 internal const val MonthlyBudgetPath = "/api/budget/analytics/monthly-budget"
 
-/** The first version with the month's forecast. An older hestia refuses a request that names it. */
+/** The first version that says what the accounts lack and when. An older hestia refuses a request that names it. */
+private const val BudgetOutlookContract = "0.141.0"
+
+/** The first version with the month's forecast. Older ones refuse it in the same way. */
 private const val BudgetForecastContract = "0.111.0"
 private const val BudgetCategoriesPath = "/api/budget/analytics/categories"
 private const val BudgetOverviewPath = "/api/budget/analytics/overview"
