@@ -406,8 +406,11 @@ internal class HestiaReceiptWriteFailure(
     val receiptsDisabled: Boolean get() =
         code == HestiaReceiptWriteCode.ReceiptsDisabled || code == HestiaReceiptWriteCode.BudgetDisabled
 
-    /** No other try can delete the draft either: it is gone, it was changed elsewhere, or Hestia refuses the request. */
-    val deleteIsFinal: Boolean get() = !receiptsDisabled && status in FinalDeleteAnswers
+    /**
+     * No other try can delete the draft either: it was changed elsewhere, or Hestia refuses the request. A 404 without
+     * Hestia's own code may come from a proxy, so the draft can still be there.
+     */
+    val deleteIsFinal: Boolean get() = status in FinalDeleteAnswers
 
     /** The draft is still unsaved: only the requested link was refused. */
     val linkRejected: Boolean get() = code == HestiaReceiptWriteCode.LinkTaken || code == HestiaReceiptWriteCode.LinkStale
@@ -420,7 +423,7 @@ internal class HestiaReceiptWriteFailure(
         code == HestiaReceiptWriteCode.DeviceTokenRevoked || code == HestiaReceiptWriteCode.DeviceTokenInvalid
 
     private companion object {
-        val FinalDeleteAnswers = setOf(400, 404, 409, 411, 413, 415)
+        val FinalDeleteAnswers = setOf(400, 409, 411, 413, 415)
     }
 }
 

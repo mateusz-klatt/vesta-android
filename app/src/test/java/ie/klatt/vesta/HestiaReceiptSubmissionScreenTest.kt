@@ -896,11 +896,29 @@ class HestiaReceiptSubmissionStoreTest {
     }
 
     @Test
+    fun aNotFoundThatIsNotHestiasKeepsTheDraftForTheNextTry() = runTest {
+        var answer: HestiaResponse? = HestiaResponse(404, "Not found")
+        val fixture = ReceiptSubmissionFixture(this) { action -> answer.takeIf { action == "delete" } }
+        val store = fixture.store
+        store.readText().join()
+        store.backToText().join()
+
+        store.readText().join()
+        assertEquals("Initial fixture text", (store.ui.value.page as HestiaReceiptSubmissionPage.Text).text)
+        assertEquals(R.string.hestia_submission_draft_uncertain, store.ui.value.issue)
+        assertEquals(listOf("parse-text", "delete", "delete"), fixture.actions)
+
+        answer = null
+        store.readText().join()
+        assertTrue(store.ui.value.page is HestiaReceiptSubmissionPage.Review)
+        assertEquals(listOf("parse-text", "delete", "delete", "delete", "parse-text"), fixture.actions)
+    }
+
+    @Test
     fun aDraftThatCanNeverBeDeletedIsReportedBeforeTheTextIsReadAgain() = runTest {
         // Hestia answers at once, or when the lost delete is repeated.
         val answers = listOf(
             409 to R.string.hestia_submission_changed,
-            404 to R.string.hestia_submission_draft_uncertain,
             400 to R.string.hestia_submission_draft_uncertain,
         ).flatMap { (status, issue) -> (1..2).map { Triple(status, issue, it) } }
         for ((status, issue, answeredDelete) in answers) {
