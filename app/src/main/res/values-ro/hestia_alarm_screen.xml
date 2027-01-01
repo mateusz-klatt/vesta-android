@@ -45,6 +45,7 @@
     <string name="hestia_alarm_notifications_settings">Setări notificări</string>
     <string name="hestia_alarm_notifications_failed">Notificările de alarmă nu au putut fi activate. Încearcă din nou.</string>
     <string name="hestia_alarm_notifications_unavailable">Notificările de alarmă nu sunt disponibile pe acest server.</string>
+    <string name="hestia_alarm_notifications_not_in_build">Notificările de alarmă nu sunt disponibile în această versiune a aplicației.</string>
     <string name="hestia_alarm_channel_name">Alarmă</string>
     <string name="hestia_alarm_notification_text">Alarmă: activitate acasă</string>
     <string name="hestia_alarm_ack_all">Confirmă toate alarmele</string>

@@ -45,6 +45,7 @@
     <string name="hestia_alarm_notifications_settings">Aviseringsinställningar</string>
     <string name="hestia_alarm_notifications_failed">Det gick inte att slå på larmnotiser. Försök igen.</string>
     <string name="hestia_alarm_notifications_unavailable">Larmnotiser är inte tillgängliga på den här servern.</string>
+    <string name="hestia_alarm_notifications_not_in_build">Larmnotiser är inte tillgängliga i den här versionen av appen.</string>
     <string name="hestia_alarm_channel_name">Larm</string>
     <string name="hestia_alarm_notification_text">Larm: aktivitet hemma</string>
     <string name="hestia_alarm_ack_all">Kvittera alla</string>

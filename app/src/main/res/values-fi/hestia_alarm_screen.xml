@@ -45,6 +45,7 @@
     <string name="hestia_alarm_notifications_settings">Ilmoitusasetukset</string>
     <string name="hestia_alarm_notifications_failed">Hälytysilmoituksia ei voitu ottaa käyttöön. Yritä uudelleen.</string>
     <string name="hestia_alarm_notifications_unavailable">Hälytysilmoitukset eivät ole käytettävissä tällä palvelimella.</string>
+    <string name="hestia_alarm_notifications_not_in_build">Hälytysilmoitukset eivät ole käytettävissä tässä sovelluksen versiossa.</string>
     <string name="hestia_alarm_channel_name">Hälytys</string>
     <string name="hestia_alarm_notification_text">Hälytys: toimintaa kotona</string>
     <string name="hestia_alarm_ack_all">Kuittaa kaikki</string>

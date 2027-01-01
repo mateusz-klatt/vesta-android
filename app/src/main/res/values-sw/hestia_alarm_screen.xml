@@ -45,6 +45,7 @@
     <string name="hestia_alarm_notifications_settings">Mipangilio ya arifa</string>
     <string name="hestia_alarm_notifications_failed">Imeshindikana kuwasha arifa za kengele. Jaribu tena.</string>
     <string name="hestia_alarm_notifications_unavailable">Arifa za kengele hazipatikani kwenye seva hii.</string>
+    <string name="hestia_alarm_notifications_not_in_build">Arifa za kengele hazipatikani katika toleo hili la programu.</string>
     <string name="hestia_alarm_channel_name">Kengele</string>
     <string name="hestia_alarm_notification_text">Kengele: shughuli nyumbani</string>
     <string name="hestia_alarm_ack_all">Thibitisha zote</string>

@@ -15,7 +15,7 @@ import kotlinx.coroutines.launch
 
 /** Firebase Cloud Messaging, or nothing when this build has no FCM configuration. */
 internal interface AlarmPushMessaging {
-    /** False without app/google-services.json at build time: the toggle stays hidden. */
+    /** False without app/google-services.json at build time: Settings says so instead of offering the toggle. */
     val available: Boolean
 
     /** The current FCM token, or null when FCM cannot give one now. */
@@ -77,6 +77,8 @@ internal enum class AlarmPushNotice(@StringRes val message: Int) {
 internal data class AlarmPushUi(
     /** FCM is configured and the account may view the alarm. */
     val visible: Boolean = false,
+    /** The account may view the alarm, but this build has no FCM configuration. */
+    val missingFromBuild: Boolean = false,
     val enabled: Boolean = false,
     /** A toggle change is in flight; the switch is disabled so a double tap acts once. */
     val busy: Boolean = false,
@@ -403,7 +405,11 @@ internal class AlarmPushCoordinator(
     }
 
     private fun publish() {
-        mutableUi.value = mutableUi.value.copy(visible = messaging.available && allowed, enabled = store.enabled)
+        mutableUi.value = mutableUi.value.copy(
+            visible = messaging.available && allowed,
+            missingFromBuild = !messaging.available && allowed,
+            enabled = store.enabled,
+        )
     }
 
     private fun fingerprint(target: HestiaSession, token: String): String =

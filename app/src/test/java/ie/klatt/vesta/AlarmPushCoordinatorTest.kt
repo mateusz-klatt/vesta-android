@@ -192,6 +192,7 @@ class AlarmPushCoordinatorTest {
         val noFcm = Fixture(backgroundScope, available = false)
         noFcm.push.signIn(session, allowed = true, known = true)
         assertFalse(noFcm.ui.visible)
+        assertTrue(noFcm.ui.missingFromBuild)
         noFcm.push.setEnabled(true)
         runCurrent()
         assertFalse(noFcm.ui.enabled)
@@ -206,6 +207,10 @@ class AlarmPushCoordinatorTest {
         assertTrue(noGrant.registrar.calls.isEmpty())
         noGrant.push.signIn(null, allowed = true, known = false)
         assertFalse(noGrant.ui.visible)
+        assertFalse(noGrant.ui.missingFromBuild)
+
+        noFcm.push.signIn(session, allowed = false, known = true)
+        assertFalse(noFcm.ui.missingFromBuild)
     }
 
     @Test

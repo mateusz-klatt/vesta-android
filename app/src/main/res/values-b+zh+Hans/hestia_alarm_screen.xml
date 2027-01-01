@@ -45,6 +45,7 @@
     <string name="hestia_alarm_notifications_settings">通知设置</string>
     <string name="hestia_alarm_notifications_failed">无法开启警报通知。请重试。</string>
     <string name="hestia_alarm_notifications_unavailable">此服务器不支持警报通知。</string>
+    <string name="hestia_alarm_notifications_not_in_build">此版本的应用不支持警报通知。</string>
     <string name="hestia_alarm_channel_name">警报</string>
     <string name="hestia_alarm_notification_text">警报：家中有动静</string>
     <string name="hestia_alarm_ack_all">全部确认</string>

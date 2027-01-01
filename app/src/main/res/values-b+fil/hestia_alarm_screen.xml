@@ -45,6 +45,7 @@
     <string name="hestia_alarm_notifications_settings">Mga setting ng notification</string>
     <string name="hestia_alarm_notifications_failed">Hindi na-on ang mga notification ng alarm. Subukang muli.</string>
     <string name="hestia_alarm_notifications_unavailable">Hindi available ang mga notification ng alarm sa server na ito.</string>
+    <string name="hestia_alarm_notifications_not_in_build">Hindi available ang mga notification ng alarm sa bersyong ito ng app.</string>
     <string name="hestia_alarm_channel_name">Alarm</string>
     <string name="hestia_alarm_notification_text">Alarm: may aktibidad sa bahay</string>
     <string name="hestia_alarm_ack_all">Kumpirmahin lahat</string>

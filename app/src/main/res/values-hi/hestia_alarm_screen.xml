@@ -45,6 +45,7 @@
     <string name="hestia_alarm_notifications_settings">सूचना सेटिंग</string>
     <string name="hestia_alarm_notifications_failed">अलार्म सूचनाएँ चालू नहीं हो सकीं। फिर से कोशिश करें।</string>
     <string name="hestia_alarm_notifications_unavailable">इस सर्वर पर अलार्म सूचनाएँ उपलब्ध नहीं हैं।</string>
+    <string name="hestia_alarm_notifications_not_in_build">ऐप के इस संस्करण में अलार्म सूचनाएँ उपलब्ध नहीं हैं।</string>
     <string name="hestia_alarm_channel_name">अलार्म</string>
     <string name="hestia_alarm_notification_text">अलार्म: घर पर गतिविधि</string>
     <string name="hestia_alarm_ack_all">सभी अलार्म स्वीकार करें</string>

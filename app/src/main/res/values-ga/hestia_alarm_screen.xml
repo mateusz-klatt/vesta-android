@@ -45,6 +45,7 @@
     <string name="hestia_alarm_notifications_settings">Socruithe fógraí</string>
     <string name="hestia_alarm_notifications_failed">Níorbh fhéidir fógraí aláraim a chasadh air. Bain triail eile as.</string>
     <string name="hestia_alarm_notifications_unavailable">Níl fógraí aláraim ar fáil ar an bhfreastalaí seo.</string>
+    <string name="hestia_alarm_notifications_not_in_build">Níl fógraí aláraim ar fáil sa leagan seo den aip.</string>
     <string name="hestia_alarm_channel_name">Aláram</string>
     <string name="hestia_alarm_notification_text">Aláram: gníomhaíocht sa bhaile</string>
     <string name="hestia_alarm_ack_all">Deimhnigh gach ceann</string>

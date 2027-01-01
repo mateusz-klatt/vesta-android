@@ -45,6 +45,7 @@
     <string name="hestia_alarm_notifications_settings">Setelan notifikasi</string>
     <string name="hestia_alarm_notifications_failed">Tidak dapat menyalakan notifikasi alarm. Coba lagi.</string>
     <string name="hestia_alarm_notifications_unavailable">Notifikasi alarm tidak tersedia di server ini.</string>
+    <string name="hestia_alarm_notifications_not_in_build">Notifikasi alarm tidak tersedia di versi aplikasi ini.</string>
     <string name="hestia_alarm_channel_name">Alarm</string>
     <string name="hestia_alarm_notification_text">Alarm: aktivitas di rumah</string>
     <string name="hestia_alarm_ack_all">Tandai semua sudah dilihat</string>

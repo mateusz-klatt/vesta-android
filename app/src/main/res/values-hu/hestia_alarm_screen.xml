@@ -45,6 +45,7 @@
     <string name="hestia_alarm_notifications_settings">Értesítési beállítások</string>
     <string name="hestia_alarm_notifications_failed">Nem sikerült bekapcsolni a riasztási értesítéseket. Próbáld újra.</string>
     <string name="hestia_alarm_notifications_unavailable">A riasztási értesítések ezen a szerveren nem érhetők el.</string>
+    <string name="hestia_alarm_notifications_not_in_build">A riasztási értesítések az alkalmazás ezen verziójában nem érhetők el.</string>
     <string name="hestia_alarm_channel_name">Riasztó</string>
     <string name="hestia_alarm_notification_text">Riasztás: tevékenység otthon</string>
     <string name="hestia_alarm_ack_all">Összes nyugtázása</string>

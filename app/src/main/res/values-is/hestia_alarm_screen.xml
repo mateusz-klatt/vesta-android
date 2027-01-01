@@ -45,6 +45,7 @@
     <string name="hestia_alarm_notifications_settings">Tilkynningastillingar</string>
     <string name="hestia_alarm_notifications_failed">Ekki tókst að kveikja á tilkynningum um viðvörun. Reyndu aftur.</string>
     <string name="hestia_alarm_notifications_unavailable">Tilkynningar um viðvörun eru ekki í boði á þessum þjóni.</string>
+    <string name="hestia_alarm_notifications_not_in_build">Tilkynningar um viðvörun eru ekki í boði í þessari útgáfu forritsins.</string>
     <string name="hestia_alarm_channel_name">Viðvörunarkerfi</string>
     <string name="hestia_alarm_notification_text">Viðvörun: virkni heima</string>
     <string name="hestia_alarm_ack_all">Staðfesta allar</string>

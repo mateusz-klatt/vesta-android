@@ -45,6 +45,7 @@
     <string name="hestia_alarm_notifications_settings">הגדרות התראות</string>
     <string name="hestia_alarm_notifications_failed">לא ניתן היה להפעיל התראות אזעקה. נסו שוב.</string>
     <string name="hestia_alarm_notifications_unavailable">התראות אזעקה אינן זמינות בשרת הזה.</string>
+    <string name="hestia_alarm_notifications_not_in_build">התראות אזעקה אינן זמינות בגרסה הזו של היישומון.</string>
     <string name="hestia_alarm_channel_name">אזעקה</string>
     <string name="hestia_alarm_notification_text">התראה: פעילות בבית</string>
     <string name="hestia_alarm_ack_all">אישור הכול</string>

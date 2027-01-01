@@ -45,6 +45,7 @@
     <string name="hestia_alarm_notifications_settings">Paziņojumu iestatījumi</string>
     <string name="hestia_alarm_notifications_failed">Neizdevās ieslēgt signalizācijas paziņojumus. Mēģiniet vēlreiz.</string>
     <string name="hestia_alarm_notifications_unavailable">Šajā serverī signalizācijas paziņojumi nav pieejami.</string>
+    <string name="hestia_alarm_notifications_not_in_build">Šajā lietotnes versijā signalizācijas paziņojumi nav pieejami.</string>
     <string name="hestia_alarm_channel_name">Signalizācija</string>
     <string name="hestia_alarm_notification_text">Signāls: aktivitāte mājās</string>
     <string name="hestia_alarm_ack_all">Apstiprināt visas</string>

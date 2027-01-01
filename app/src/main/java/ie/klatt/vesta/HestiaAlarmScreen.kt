@@ -410,11 +410,25 @@ private fun AlarmEventRow(
     )
 }
 
-/** **Alarm notifications** in Settings' Away alarm section; hidden without FCM or alarm access. */
+/** **Alarm notifications** in Settings' Away alarm section; hidden without alarm access. A build without FCM says so. */
 @Composable
 internal fun HestiaAlarmNotificationsRow(push: AlarmPushCoordinator, showHeading: Boolean) {
     val ui by push.ui.collectAsState()
-    if (!ui.visible) return
+    if (!ui.visible && !ui.missingFromBuild) return
+    if (showHeading) {
+        Text(
+            text = stringResource(R.string.hestia_alarm_section_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(horizontal = 24.dp).semantics { heading() },
+        )
+    }
+    if (ui.missingFromBuild) {
+        Text(
+            text = stringResource(R.string.hestia_alarm_notifications_not_in_build),
+            modifier = Modifier.padding(horizontal = 24.dp),
+        )
+        return
+    }
     val context = LocalContext.current
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         push.onPermissionResult(granted)
@@ -424,13 +438,6 @@ internal fun HestiaAlarmNotificationsRow(push: AlarmPushCoordinator, showHeading
             push.onPermissionLaunchStarted()
             launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-    }
-    if (showHeading) {
-        Text(
-            text = stringResource(R.string.hestia_alarm_section_title),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(horizontal = 24.dp).semantics { heading() },
-        )
     }
     ListItem(
         trailingContent = { Switch(checked = ui.enabled, onCheckedChange = null, enabled = !ui.busy) },

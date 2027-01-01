@@ -45,6 +45,7 @@
     <string name="hestia_alarm_notifications_settings">বিজ্ঞপ্তি সেটিংস</string>
     <string name="hestia_alarm_notifications_failed">অ্যালার্ম বিজ্ঞপ্তি চালু করা যায়নি। আবার চেষ্টা করুন।</string>
     <string name="hestia_alarm_notifications_unavailable">এই সার্ভারে অ্যালার্ম বিজ্ঞপ্তি উপলভ্য নয়।</string>
+    <string name="hestia_alarm_notifications_not_in_build">অ্যাপের এই সংস্করণে অ্যালার্ম বিজ্ঞপ্তি উপলভ্য নয়।</string>
     <string name="hestia_alarm_channel_name">অ্যালার্ম</string>
     <string name="hestia_alarm_notification_text">অ্যালার্ম: বাড়িতে কার্যকলাপ</string>
     <string name="hestia_alarm_ack_all">সবগুলোর প্রাপ্তি নিশ্চিত করুন</string>

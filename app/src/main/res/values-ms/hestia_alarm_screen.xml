@@ -45,6 +45,7 @@
     <string name="hestia_alarm_notifications_settings">Tetapan pemberitahuan</string>
     <string name="hestia_alarm_notifications_failed">Tidak dapat menghidupkan pemberitahuan penggera. Cuba lagi.</string>
     <string name="hestia_alarm_notifications_unavailable">Pemberitahuan penggera tidak tersedia pada pelayan ini.</string>
+    <string name="hestia_alarm_notifications_not_in_build">Pemberitahuan penggera tidak tersedia dalam versi apl ini.</string>
     <string name="hestia_alarm_channel_name">Penggera</string>
     <string name="hestia_alarm_notification_text">Penggera: aktiviti di rumah</string>
     <string name="hestia_alarm_ack_all">Sahkan semua</string>

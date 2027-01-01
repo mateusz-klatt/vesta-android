@@ -45,6 +45,7 @@
     <string name="hestia_alarm_notifications_settings">Postavke obavijesti</string>
     <string name="hestia_alarm_notifications_failed">Nije moguće uključiti obavijesti alarma. Pokušajte ponovno.</string>
     <string name="hestia_alarm_notifications_unavailable">Obavijesti alarma nisu dostupne na ovom poslužitelju.</string>
+    <string name="hestia_alarm_notifications_not_in_build">Obavijesti alarma nisu dostupne u ovoj verziji aplikacije.</string>
     <string name="hestia_alarm_channel_name">Alarm</string>
     <string name="hestia_alarm_notification_text">Alarm: aktivnost kod kuće</string>
     <string name="hestia_alarm_ack_all">Potvrdi sve</string>

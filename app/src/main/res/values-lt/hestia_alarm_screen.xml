@@ -45,6 +45,7 @@
     <string name="hestia_alarm_notifications_settings">Pranešimų nustatymai</string>
     <string name="hestia_alarm_notifications_failed">Nepavyko įjungti signalizacijos pranešimų. Bandykite dar kartą.</string>
     <string name="hestia_alarm_notifications_unavailable">Šiame serveryje signalizacijos pranešimai nepasiekiami.</string>
+    <string name="hestia_alarm_notifications_not_in_build">Šioje programos versijoje signalizacijos pranešimai nepasiekiami.</string>
     <string name="hestia_alarm_channel_name">Signalizacija</string>
     <string name="hestia_alarm_notification_text">Signalas: veikla namuose</string>
     <string name="hestia_alarm_ack_all">Patvirtinti visus</string>

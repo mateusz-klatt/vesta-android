@@ -45,6 +45,7 @@
     <string name="hestia_alarm_notifications_settings">Notifikationsindstillinger</string>
     <string name="hestia_alarm_notifications_failed">Alarmnotifikationer kunne ikke slås til. Prøv igen.</string>
     <string name="hestia_alarm_notifications_unavailable">Alarmnotifikationer er ikke tilgængelige på denne server.</string>
+    <string name="hestia_alarm_notifications_not_in_build">Alarmnotifikationer er ikke tilgængelige i denne version af appen.</string>
     <string name="hestia_alarm_channel_name">Alarm</string>
     <string name="hestia_alarm_notification_text">Alarm: aktivitet i hjemmet</string>
     <string name="hestia_alarm_ack_all">Kvittér alle</string>
