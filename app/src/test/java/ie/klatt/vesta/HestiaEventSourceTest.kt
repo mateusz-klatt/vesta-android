@@ -57,6 +57,41 @@ class HestiaEventSourceTest {
     }
 
     @Test
+    fun namesEveryDeviceWhoseStateChangedEvenIfTheEventsComeTogether() = runTest {
+        val factory = TestFactory()
+        val updates = mutableListOf<Set<String>>()
+        val job = launch { HttpsHestiaEventSource(factory).updates(origin, null).collect { updates += it } }
+        runCurrent()
+        val events = listOf(
+            """{"type":"state","node":7,"fields":{"switch":true}}""",
+            """{"type":"activity","node":8,"ts":1.5}""",
+            """{"type":"state","node":9,"fields":{"level":20}}""",
+            """{"type":"discovery_changed"}""",
+        )
+        factory.call.respond(200, "text/event-stream", events.joinToString("") { "data: $it\n\n" })
+        runCurrent()
+        // The whole stream was read before the collector ran, so its few updates stand for all of it.
+        assertEquals(listOf("7", "9"), updates.flatten())
+        assertTrue(job.isCompleted)
+    }
+
+    @Test
+    fun onlyAStateEventWithANumericNodeNamesADevice() {
+        assertEquals("7", changedDevice("""{"type":"state","node":7,"fields":{}}"""))
+        for (other in listOf(
+            """{"type":"activity","node":7}""",
+            """{"type":["state"],"node":7}""",
+            """{"type":"state","fields":{}}""",
+            """{"type":"state","node":"7"}""",
+            """{"type":"state","node":7.5}""",
+            """{"type":"state","node":null}""",
+            "[7]", "ping", "{", "",
+        )) {
+            assertNull(other, changedDevice(other))
+        }
+    }
+
+    @Test
     fun understandsAnUnavailableStreamWithoutParsingAnErrorBody() = runTest {
         val statuses = mapOf(
             302 to HestiaFailureKind.Redirect,

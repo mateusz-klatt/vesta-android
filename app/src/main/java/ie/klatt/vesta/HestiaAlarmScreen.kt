@@ -8,6 +8,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,7 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
@@ -152,7 +153,8 @@ internal fun HestiaAlarmScreen(
                         if (state.events.isEmpty()) {
                             item { Text(stringResource(R.string.hestia_alarm_events_empty), Modifier.padding(horizontal = 16.dp)) }
                         }
-                        items(state.events, key = { it.id }) { event ->
+                        itemsIndexed(state.events, key = { _, event -> event.id }) { index, event ->
+                            if (index > 0) AlarmRowDivider()
                             AlarmEventRow(
                                 event = event,
                                 time = time(event.occurredAt),
@@ -161,10 +163,10 @@ internal fun HestiaAlarmScreen(
                                 failure = state.notAcknowledged[event.id],
                                 onAcknowledge = { actions.onAcknowledge(event.id) },
                             )
-                            HorizontalDivider()
                         }
                         if (state.hasMoreEvents) {
                             item {
+                                AlarmRowDivider()
                                 HestiaTextButton(
                                     onClick = actions.onLoadMore,
                                     enabled = !state.isLoadingMore,
@@ -281,6 +283,12 @@ private fun AlarmHeading(@StringRes title: Int) {
     )
 }
 
+/** The line between two rows of a list, as iOS draws it: inset like the text, and none after the last row. */
+@Composable
+internal fun AlarmRowDivider() {
+    HorizontalDivider(Modifier.background(MaterialTheme.colorScheme.surface).padding(horizontal = 16.dp))
+}
+
 @Composable
 private fun AlarmStatusSection(status: AlarmStatus) {
     HestiaCard(Modifier.padding(16.dp)) {
@@ -309,7 +317,8 @@ private fun AlarmStatusSection(status: AlarmStatus) {
 @Composable
 private fun AlarmMembersSection(members: List<AlarmMember>) {
     AlarmHeading(R.string.hestia_alarm_household_heading)
-    members.forEach { member ->
+    members.forEachIndexed { index, member ->
+        if (index > 0) AlarmRowDivider()
         ListItem(
             headlineContent = { Text(member.username) },
             trailingContent = { Text(stringResource(member.place.label())) },
@@ -321,7 +330,8 @@ private fun AlarmMembersSection(members: List<AlarmMember>) {
 @Composable
 private fun AlarmUncountedSection(state: HestiaAlarmUi, status: AlarmStatus, onRequest: (AlarmLeaveOut) -> Unit) {
     AlarmHeading(R.string.hestia_alarm_uncounted_heading)
-    status.uncountedInAuto.forEach { member ->
+    status.uncountedInAuto.forEachIndexed { index, member ->
+        if (index > 0) AlarmRowDivider()
         ListItem(
             headlineContent = { Text(member.username) },
             supportingContent = {

@@ -79,7 +79,6 @@ internal fun HestiaAwayAlarmSection(
         modifier = modifier.padding(horizontal = 24.dp).semantics { heading() },
     )
     ListItem(
-        supportingContent = { Text(stringResource(R.string.hestia_alarm_report_summary)) },
         trailingContent = { Switch(checked = ui.optedIn, onCheckedChange = null) },
         modifier = Modifier.toggleable(
             value = ui.optedIn,

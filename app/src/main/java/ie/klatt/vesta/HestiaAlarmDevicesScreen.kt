@@ -8,13 +8,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -92,7 +91,8 @@ internal fun HestiaAlarmDevicesScreen(state: HestiaAlarmDevicesUi, actions: Hest
                     if (devices.isEmpty()) {
                         item { Text(stringResource(R.string.hestia_alarm_devices_empty), Modifier.padding(16.dp)) }
                     }
-                    items(devices, key = { it.id }) { device ->
+                    itemsIndexed(devices, key = { _, device -> device.id }) { index, device ->
+                        if (index > 0) AlarmRowDivider()
                         AlarmDeviceRow(
                             device = device,
                             lastSeen = device.lastSeenAt?.let(time),
@@ -100,7 +100,6 @@ internal fun HestiaAlarmDevicesScreen(state: HestiaAlarmDevicesUi, actions: Hest
                             canRemove = state.removing == null,
                             onRemove = { actions.onRequestRemoval(device.id) },
                         )
-                        HorizontalDivider()
                     }
                 }
             }

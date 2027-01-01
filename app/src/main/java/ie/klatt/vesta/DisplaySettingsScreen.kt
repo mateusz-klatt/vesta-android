@@ -139,6 +139,15 @@ internal fun DisplaySettingsScreen(
                     // As iOS: one Away alarm section for presence reporting, alarm notifications, or both.
                     HestiaAlarmNotificationsRow(alarmPush, showHeading = alarmUi?.visible != true && !presenceOnlyPairing)
                 }
+                if (alarmUi?.visible == true) {
+                    // As iOS: the footer of the whole Away alarm section, not a part of its switch.
+                    Text(
+                        text = stringResource(R.string.hestia_alarm_report_summary),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(horizontal = 24.dp),
+                    )
+                }
                 HestiaTextButton(onClick = onSignOut, modifier = Modifier.padding(horizontal = 16.dp)) {
                     Text(
                         stringResource(

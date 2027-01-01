@@ -3,18 +3,29 @@ package ie.klatt.vesta
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Request
 import okhttp3.Response
 
 internal fun interface HestiaEventSource {
-    fun updates(origin: HestiaOrigin, bearerToken: String?): Flow<Unit>
+    /**
+     * Emits once when the stream connects and again after live events, with the devices whose state they report.
+     * Events that arrive while the consumer is busy come together, and no device among them is lost.
+     */
+    fun updates(origin: HestiaOrigin, bearerToken: String?): Flow<Set<String>>
 }
 
 /** `alarm` live events from `/api/events`, negotiated with [HestiaAlarmEventsContract]. */
@@ -26,7 +37,14 @@ internal fun interface HestiaAlarmEventSource {
 internal class HttpsHestiaEventSource(
     private val callFactory: Call.Factory = streamClient,
 ) : HestiaEventSource, HestiaAlarmEventSource {
-    override fun updates(origin: HestiaOrigin, bearerToken: String?): Flow<Unit> = stream(origin, bearerToken, null) { true }
+    override fun updates(origin: HestiaOrigin, bearerToken: String?): Flow<Set<String>> = flow {
+        // The stream only keeps its latest signal, so the devices are collected beside it.
+        val changed = AtomicReference(emptySet<String>())
+        stream(origin, bearerToken, null) { data ->
+            changedDevice(data)?.let { node -> changed.updateAndGet { it + node } }
+            true
+        }.collect { emit(changed.getAndSet(emptySet())) }
+    }
 
     override fun alarms(origin: HestiaOrigin, bearerToken: String): Flow<Unit> =
         stream(origin, bearerToken, HestiaAlarmEventsContract, ::isAlarmLiveEvent)
@@ -91,4 +109,17 @@ internal class HttpsHestiaEventSource(
             .readTimeout(45, TimeUnit.SECONDS)
             .build()
     }
+}
+
+/** The device that a `state` live event is about, keyed as in discovery, or null for any other data frame. */
+internal fun changedDevice(data: String): String? {
+    val event = try {
+        Json.parseToJsonElement(data) as? JsonObject
+    } catch (_: SerializationException) {
+        null
+    } ?: return null
+    val type = event["type"] as? JsonPrimitive
+    val node = event["node"] as? JsonPrimitive
+    if (type?.isString != true || type.content != "state" || node == null || node.isString) return null
+    return node.intOrNull?.toString()
 }
