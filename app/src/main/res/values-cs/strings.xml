@@ -3,7 +3,6 @@
     <string name="scan_on_device">Text se čte přímo v tomto telefonu. Na váš server se odesílá pouze text bez čísel karet. Fotka se neukládá ani nenahrává.</string>
     <string name="pick_receipt_photo">Vyberte fotografii</string>
     <string name="reading_receipt">Čtení účtenky…</string>
-    <string name="recognized_text">Rozpoznaný text</string>
     <string name="camera_unavailable">Fotoaparát se nepodařilo otevřít.</string>
     <string name="receipt_camera_access_off">Přístup k fotoaparátu je vypnutý. Povolte ho v nastavení a vyfoťte účtenku.</string>
     <string name="photo_picker_unavailable">Výběr fotografií se nepodařilo otevřít.</string>

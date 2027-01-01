@@ -3,7 +3,6 @@
     <string name="scan_on_device">Textinn er lesinn á þessum síma. Aðeins textinn er sendur á þjóninn þinn, með kortanúmerum fjarlægðum. Myndin er ekki vistuð og henni er ekki hlaðið upp.</string>
     <string name="pick_receipt_photo">Veldu mynd</string>
     <string name="reading_receipt">Les kvittun…</string>
-    <string name="recognized_text">Texti sem greindist</string>
     <string name="camera_unavailable">Ekki tókst að opna myndavélina.</string>
     <string name="receipt_camera_access_off">Slökkt er á aðgangi að myndavélinni. Leyfðu aðgang í Stillingum til að taka mynd af kvittun.</string>
     <string name="photo_picker_unavailable">Ekki tókst að opna myndavalið.</string>

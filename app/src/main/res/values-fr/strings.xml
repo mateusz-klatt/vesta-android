@@ -3,7 +3,6 @@
     <string name="scan_on_device">Le texte est lu sur ce téléphone. Seul le texte est envoyé à votre serveur, sans les numéros de carte. La photo n’est ni enregistrée ni téléversée.</string>
     <string name="pick_receipt_photo">Choisir une photo</string>
     <string name="reading_receipt">Lecture du ticket…</string>
-    <string name="recognized_text">Texte reconnu</string>
     <string name="camera_unavailable">Impossible d’ouvrir l’appareil photo.</string>
     <string name="receipt_camera_access_off">L’accès à l’appareil photo est désactivé. Autorisez-le dans Réglages pour prendre un ticket en photo.</string>
     <string name="photo_picker_unavailable">Impossible d’ouvrir le sélecteur de photos.</string>

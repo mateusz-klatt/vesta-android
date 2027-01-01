@@ -3,7 +3,6 @@
     <string name="scan_on_device">Teks dibaca di ponsel ini. Hanya teks yang dikirim ke server Anda, dengan nomor kartu dihapus. Foto tidak disimpan atau diunggah.</string>
     <string name="pick_receipt_photo">Pilih foto</string>
     <string name="reading_receipt">Membaca struk…</string>
-    <string name="recognized_text">Teks yang dikenali</string>
     <string name="camera_unavailable">Kamera tidak dapat dibuka.</string>
     <string name="receipt_camera_access_off">Akses kamera nonaktif. Izinkan akses di Pengaturan untuk memotret struk.</string>
     <string name="photo_picker_unavailable">Pemilih foto tidak dapat dibuka.</string>

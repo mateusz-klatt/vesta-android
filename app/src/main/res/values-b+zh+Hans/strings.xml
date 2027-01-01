@@ -3,7 +3,6 @@
     <string name="scan_on_device">文本在此手机上读取。仅文本会发送到你的服务器，卡号会被移除。照片不会存储或上传。</string>
     <string name="pick_receipt_photo">选择照片</string>
     <string name="reading_receipt">正在读取收据…</string>
-    <string name="recognized_text">识别出的文字</string>
     <string name="camera_unavailable">无法打开相机。</string>
     <string name="receipt_camera_access_off">相机权限已关闭。请在“设置”中允许访问相机，以拍摄收据照片。</string>
     <string name="photo_picker_unavailable">无法打开照片选择器。</string>

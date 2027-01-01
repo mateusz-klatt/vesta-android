@@ -3,7 +3,6 @@
     <string name="scan_on_device">A szöveget ez a telefon olvassa be. Csak a szöveg kerül elküldésre a szerveredre, a kártyaszámok eltávolításával. A fotó nem kerül mentésre vagy feltöltésre.</string>
     <string name="pick_receipt_photo">Fotó kiválasztása</string>
     <string name="reading_receipt">Nyugta beolvasása…</string>
-    <string name="recognized_text">Felismert szöveg</string>
     <string name="camera_unavailable">Nem sikerült megnyitni a kamerát.</string>
     <string name="receipt_camera_access_off">A kamerához nincs hozzáférés. A nyugta lefényképezéséhez engedélyezd a Beállításokban.</string>
     <string name="photo_picker_unavailable">Nem sikerült megnyitni a fotóválasztót.</string>

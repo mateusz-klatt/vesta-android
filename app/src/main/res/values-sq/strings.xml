@@ -3,7 +3,6 @@
     <string name="scan_on_device">Teksti lexohet në këtë telefon. Vetëm teksti i dërgohet serverit tënd, me numrat e kartave të hequr. Fotoja nuk ruhet dhe nuk ngarkohet.</string>
     <string name="pick_receipt_photo">Zgjidh një foto</string>
     <string name="reading_receipt">Po lexohet fatura…</string>
-    <string name="recognized_text">Teksti i identifikuar</string>
     <string name="camera_unavailable">Kamera nuk u hap dot.</string>
     <string name="receipt_camera_access_off">Qasja te kamera është e çaktivizuar. Lejoje te Cilësimet për të bërë një foto të faturës.</string>
     <string name="photo_picker_unavailable">Nuk u hap dot përzgjedhësi i fotove.</string>

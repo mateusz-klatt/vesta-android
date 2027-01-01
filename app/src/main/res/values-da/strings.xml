@@ -3,7 +3,6 @@
     <string name="scan_on_device">Teksten læses på denne telefon. Kun teksten sendes til din server, og kortnumre fjernes. Fotoet hverken gemmes eller uploades.</string>
     <string name="pick_receipt_photo">Vælg et foto</string>
     <string name="reading_receipt">Læser kvitteringen…</string>
-    <string name="recognized_text">Genkendt tekst</string>
     <string name="camera_unavailable">Kameraet kunne ikke åbnes.</string>
     <string name="receipt_camera_access_off">Kameraadgang er slået fra. Giv adgang i Indstillinger for at tage et foto af en kvittering.</string>
     <string name="photo_picker_unavailable">Fotovælgeren kunne ikke åbnes.</string>

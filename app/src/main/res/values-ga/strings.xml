@@ -3,7 +3,6 @@
     <string name="scan_on_device">Léitear an téacs ar an bhfón seo. Ní sheoltar ach an téacs chuig do fhreastalaí, agus uimhreacha na gcártaí bainte de. Ní shábháiltear agus ní uaslódáiltear an grianghraf.</string>
     <string name="pick_receipt_photo">Roghnaigh grianghraf</string>
     <string name="reading_receipt">An admháil á léamh…</string>
-    <string name="recognized_text">Téacs a aithníodh</string>
     <string name="camera_unavailable">Níorbh fhéidir an ceamara a oscailt.</string>
     <string name="receipt_camera_access_off">Tá rochtain ar an gceamara múchta. Ceadaigh rochtain sna Socruithe chun grianghraf den admháil a ghlacadh.</string>
     <string name="photo_picker_unavailable">Níorbh fhéidir an roghnóir grianghraf a oscailt.</string>

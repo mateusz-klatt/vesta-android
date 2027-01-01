@@ -3,7 +3,6 @@
     <string name="scan_on_device">Metin bu telefonda okunur. Sunucunuza yalnızca kart numaraları kaldırılmış metin gönderilir. Fotoğraf ne kaydedilir ne de yüklenir.</string>
     <string name="pick_receipt_photo">Fotoğraf seç</string>
     <string name="reading_receipt">Fiş okunuyor…</string>
-    <string name="recognized_text">Tanınan metin</string>
     <string name="camera_unavailable">Kamera açılamadı.</string>
     <string name="receipt_camera_access_off">Kamera erişimi kapalı. Fiş fotoğrafı çekmek için Ayarlar’dan erişime izin verin.</string>
     <string name="photo_picker_unavailable">Fotoğraf seçici açılamadı.</string>

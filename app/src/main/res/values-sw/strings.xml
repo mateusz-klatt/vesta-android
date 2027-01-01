@@ -3,7 +3,6 @@
     <string name="scan_on_device">Maandishi husomwa kwenye simu hii. Maandishi pekee hutumwa kwa seva yako, baada ya namba za kadi kuondolewa. Picha haihifadhiwi wala kupakiwa.</string>
     <string name="pick_receipt_photo">Chagua picha</string>
     <string name="reading_receipt">Inasoma risiti…</string>
-    <string name="recognized_text">Maandishi yaliyotambuliwa</string>
     <string name="camera_unavailable">Imeshindikana kufungua kamera.</string>
     <string name="receipt_camera_access_off">Ufikiaji wa kamera umezimwa. Uruhusu kwenye Mipangilio ili kupiga picha ya risiti.</string>
     <string name="photo_picker_unavailable">Imeshindikana kufungua sehemu ya kuchagua picha.</string>

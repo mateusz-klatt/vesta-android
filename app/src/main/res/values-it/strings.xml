@@ -3,7 +3,6 @@
     <string name="scan_on_device">Il testo viene letto su questo telefono. Al tuo server viene inviato solo il testo, senza i numeri delle carte. La foto non viene salvata né caricata.</string>
     <string name="pick_receipt_photo">Scegli una foto</string>
     <string name="reading_receipt">Lettura dello scontrino…</string>
-    <string name="recognized_text">Testo riconosciuto</string>
     <string name="camera_unavailable">Impossibile aprire la fotocamera.</string>
     <string name="receipt_camera_access_off">L’accesso alla fotocamera è disattivato. Consentilo in Impostazioni per scattare una foto dello scontrino.</string>
     <string name="photo_picker_unavailable">Impossibile aprire il selettore di foto.</string>

@@ -204,6 +204,16 @@ class ReceiptPhotoStagingTest {
             .assertIsDisplayed()
     }
 
+    @Test
+    fun theSignedOutScanNamesTheTextAsOnTheIPhone() {
+        val signedOut = ReceiptScreenActions(
+            onCamera = {}, onPhotoPicker = {}, onLongReceipt = {}, onHestia = {}, onEditText = {}, onPaste = null, onReview = null,
+        )
+        compose.setContent { MaterialTheme { ReceiptScreen(ReceiptScanUi(text = "SHOP"), signedOut, staging) } }
+        compose.onNodeWithText("Recognised text").assertExists()
+        compose.onNodeWithText("Recognized text").assertDoesNotExist()
+    }
+
     private fun setStaging(state: ReceiptScanUi) {
         compose.setContent { MaterialTheme { ReceiptPhotoStaging(state, checkNotNull(state.stagedPhotos), staging) } }
     }
