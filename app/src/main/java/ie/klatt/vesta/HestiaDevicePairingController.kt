@@ -1047,8 +1047,8 @@ internal class HestiaDevicePairingController(
 
     fun refresh(
         onUnavailable: (() -> Unit)? = null,
-        onVerified: (() -> Unit)? = null,
         onCancelled: (() -> Unit)? = null,
+        onVerified: (() -> Unit)? = null,
     ) {
         val current = binding
         if (current == null || current.key in mutations) {

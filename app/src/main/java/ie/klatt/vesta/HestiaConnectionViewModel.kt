@@ -459,7 +459,7 @@ internal class HestiaConnectionViewModel(
                 submissionOpening.value = HestiaReceiptSubmissionOpening.Idle
             }
         }
-        pairing.refresh(onUnavailable, onVerified = {
+        pairing.refresh(onUnavailable = onUnavailable, onCancelled = onCancelled, onVerified = {
             if (requestId != receiptSubmissionRequest) return@refresh
             val access = pairing.receiptSubmissionAccess()?.takeIf { it.sessionId == login }
             if (access == null) {
@@ -486,7 +486,7 @@ internal class HestiaConnectionViewModel(
             store.readText()
             submission.value = HestiaReceiptSubmissionSession(access, store)
             submissionOpening.value = HestiaReceiptSubmissionOpening.Idle
-        }, onCancelled = onCancelled)
+        })
     }
 
     /**

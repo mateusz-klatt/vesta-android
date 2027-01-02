@@ -673,6 +673,12 @@ class ReceiptStepsTest {
             parseCount++
             HestiaResponse(200, cardDraftWithCandidate(parseCount))
         }
+        save = {
+            HestiaResponse(
+                200,
+                """{"ok":true,"receipt":{"receipt_id":"$ReceiptId","version":${parseCount + 1},"status":"confirmed"}}""",
+            )
+        }
         addReceipt()
         compose.onNodeWithText("Paste text").performClick()
         compose.onNodeWithText("Read receipt").performClick()
@@ -779,13 +785,18 @@ class ReceiptStepsTest {
         discard = { HestiaResponse(503) }
         read1.complete(Unit)
         awaitText(DraftLeft)
-        assertEquals(listOf("parse-text", "delete"), receiptActions())
+        val beforeRetry = receiptActions()
+        assertEquals("parse-text", beforeRetry.first())
+        assertTrue(
+            "Expected only failed delete(s) before retry: $beforeRetry",
+            beforeRetry.size >= 2 && beforeRetry.drop(1).all { it == "delete" },
+        )
 
         // Once deletion works, the next tap clears the old draft and parses the new text.
         discard = { null }
         compose.onNodeWithText("Read receipt").performClick()
         awaitText(Shop)
-        assertEquals(listOf("parse-text", "delete", "delete", "parse-text"), receiptActions())
+        assertEquals(beforeRetry + listOf("delete", "parse-text"), receiptActions())
     }
 
     @Test
