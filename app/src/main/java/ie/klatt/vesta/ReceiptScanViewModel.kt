@@ -41,6 +41,12 @@ internal data class ReceiptScanUi(
     val isStagingFull: Boolean get() = stagedPhotos?.let { ReceiptPhotoOrder(it).isFull } == true
 }
 
+internal data class SubmittableReceiptText(
+    val text: String,
+    val source: HestiaReceiptTextSource,
+    val corrections: HestiaReceiptCorrections?,
+)
+
 internal class ReceiptScanViewModel(
     application: Application,
     private val savedState: SavedStateHandle,
@@ -53,10 +59,13 @@ internal class ReceiptScanViewModel(
     private val recognizePhoto = recognize ?: scanner::recognize
     private val recognizePhotos = recognizePages ?: scanner::recognizePages
     private val offline = Scan()
+    private var nextVisit = 0L
     private var submission by mutableStateOf<Scan?>(null)
     private val active: Scan get() = submission ?: offline
     /** The login that the receipt is being added with, or null for the signed-out scan. */
     val submissionLogin: Long? get() = submission?.login
+    /** Unique per [beginSubmission], so stale buttons cannot reach the offline scan or a newer submission. */
+    val submissionVisit: Long? get() = submission?.visitId
     val textSource: HestiaReceiptTextSource get() = active.source
 
     // Each ActivityResult launcher can have one outstanding result, even after its scan closes.
@@ -110,7 +119,7 @@ internal class ReceiptScanViewModel(
 
     fun beginSubmission(login: Long) {
         abandonSubmission()
-        submission = Scan(login)
+        submission = Scan(login, ++nextVisit)
     }
 
     fun abandonSubmission() {
@@ -119,14 +128,14 @@ internal class ReceiptScanViewModel(
         if (camera?.scan === scan) camera = camera?.copy(scan = null)
         if (picker?.scan === scan) picker = PendingPicker(null)
         if (multiPicker?.scan === scan) multiPicker = PendingPicker(null, staging = true)
-        scan.ocr?.cancel()
+        cancelOcr(scan)
         scan.ui = ReceiptScanUi()
         scan.staged?.forEach(::deleteIfCapture)
         scan.staged = null
         dropSetAside(scan)
     }
 
-    /** Opens the text step with pasted text. As on iOS, card numbers are gone before it is shown. */
+    /** Opens the text step with pasted text. Card numbers are gone before it is shown here; keyboard paste is redacted before sending. */
     fun useText(pasted: String) {
         val scan = submission ?: return
         when {
@@ -182,13 +191,13 @@ internal class ReceiptScanViewModel(
             // A photo is on its way to what this step already has.
             ui.isWaitingForPhoto && (staged != null || scan.ui.text != null) -> Unit
             staged != null -> {
-                scan.ocr?.cancel()
+                cancelOcr(scan)
                 scan.setAside = SetAsidePhotos(staged, scan.unreadable)
                 updateStaged(scan, null)
                 scan.ui = scan.ui.copy(isReading = false, message = null)
             }
             scan.ui.isReading && scan.ui.text != null -> {
-                scan.ocr?.cancel()
+                cancelOcr(scan)
                 scan.ui = scan.ui.copy(isReading = false)
             }
             else -> return false
@@ -380,11 +389,13 @@ internal class ReceiptScanViewModel(
         val pages = scan.staged?.takeIf { it.isNotEmpty() } ?: return
         if (ui.isBusy || scan.unreadable.isNotEmpty()) return
         scan.ui = scan.ui.copy(isReading = true, message = null)
+        val runId = ++scan.ocrRun
         scan.ocr = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 val result = recognizePhotos(pages)
-                // Abandoning a scan cancels its reading, so an active job still owns its scan.
+                // Abandoning or backing out cancels this run, so only the active job may update the scan.
                 currentCoroutineContext().ensureActive()
+                if (!isCurrentOcr(scan, runId, currentCoroutineContext().isActive)) return@launch
                 if (result.unreadablePages.isNotEmpty()) {
                     // Keep every photo: reading on without one would make an incomplete receipt look complete.
                     updateStaged(scan, pages, result.unreadablePages.map(pages::get).toSet())
@@ -403,13 +414,22 @@ internal class ReceiptScanViewModel(
                 throw cancelled
             } catch (_: Exception) {
                 // Keep the photos so a bad one can be removed before trying again.
-                if (isCurrent(scan)) scan.ui = scan.ui.copy(isReading = false, message = R.string.receipt_unreadable)
+                if (isCurrentOcr(scan, runId, currentCoroutineContext().isActive)) {
+                    scan.ui = scan.ui.copy(isReading = false, message = R.string.receipt_unreadable)
+                }
             }
         }
     }
 
-    fun editText(text: String) {
-        val scan = active
+    fun editText(text: String) = edit(active, text)
+
+    /** Edits the text step only while [login] and [visitId] still identify the open submission. */
+    fun editSubmissionText(login: Long, visitId: Long, text: String) {
+        val scan = submission?.takeIf { it.login == login && it.visitId == visitId && it.ui.showsText } ?: return
+        edit(scan, text)
+    }
+
+    private fun edit(scan: Scan, text: String) {
         if (scan.ui.text == null || ui.isBusy) return
         val message = if (exceedsSubmissionLimits(text)) {
             R.string.receipt_text_too_long
@@ -426,6 +446,17 @@ internal class ReceiptScanViewModel(
         val message = tooLongMessage(text)
         scan.ui = scan.ui.copy(message = message)
         return text.takeIf { message == null }
+    }
+
+    /** The text, source and corrections of [login] and [visitId], or null if that submission step is no longer open. */
+    fun submittableSubmission(login: Long, visitId: Long): SubmittableReceiptText? {
+        val scan = submission?.takeIf { it.login == login && it.visitId == visitId && it.ui.showsText } ?: return null
+        if (ui.isBusy) return null
+        val text = scan.ui.text ?: return null
+        val message = tooLongMessage(text)
+        scan.ui = scan.ui.copy(message = message)
+        if (message != null) return null
+        return SubmittableReceiptText(text, scan.source, scan.corrections?.takeIf { it.text == text })
     }
 
     /** Leaving the scanner abandons an offline long receipt: its reading stops and its camera files go. */
@@ -446,7 +477,7 @@ internal class ReceiptScanViewModel(
             multiPicker = PendingPicker(null, staging = true)
             savedState[DiscardMultiPickerInNewProcess] = true
         }
-        scan.ocr?.cancel()
+        cancelOcr(scan)
         scan.ui = scan.ui.copy(isReading = false, message = null)
         updateStaged(scan, null)
         staged.forEach(::deleteIfCapture)
@@ -538,6 +569,15 @@ internal class ReceiptScanViewModel(
 
     private fun isCurrent(scan: Scan): Boolean = scan === offline || scan === submission
 
+    private fun isCurrentOcr(scan: Scan, runId: Long, isActive: Boolean): Boolean =
+        isActive && isCurrent(scan) && scan.ocrRun == runId
+
+    private fun cancelOcr(scan: Scan) {
+        scan.ocrRun++
+        scan.ocr?.cancel()
+        scan.ocr = null
+    }
+
     private fun deleteIfCapture(uri: Uri) {
         if (scanner.isCapture(uri)) deleteCapture(uri)
     }
@@ -563,16 +603,21 @@ internal class ReceiptScanViewModel(
     private fun read(scan: Scan, uri: Uri, deleteAfterReading: Boolean) {
         val before = kept(scan)
         scan.ui = before.copy(isReading = true)
+        val runId = ++scan.ocrRun
         // Take ownership of the capture before suspension so cancellation also reclaims it.
         scan.ocr = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 val result = recognizePhoto(uri)
                 currentCoroutineContext().ensureActive()
-                if (isCurrent(scan)) scan.ui = recognizedText(scan, before, result.text, result.overlapReview)
+                if (isCurrentOcr(scan, runId, currentCoroutineContext().isActive)) {
+                    scan.ui = recognizedText(scan, before, result.text, result.overlapReview)
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                if (isCurrent(scan)) scan.ui = before.copy(message = R.string.receipt_unreadable)
+                if (isCurrentOcr(scan, runId, currentCoroutineContext().isActive)) {
+                    scan.ui = before.copy(message = R.string.receipt_unreadable)
+                }
             } finally {
                 if (deleteAfterReading) deleteCapture(uri)
             }
@@ -599,11 +644,12 @@ internal class ReceiptScanViewModel(
 
     private fun textStep(text: String) = ReceiptScanUi(text = text, message = tooLongMessage(text), showsText = true)
 
-    private class Scan(val login: Long? = null) {
+    private class Scan(val login: Long? = null, val visitId: Long = 0L) {
         var ui by mutableStateOf(ReceiptScanUi())
         var staged by mutableStateOf<List<Uri>?>(null)
         var unreadable by mutableStateOf<Set<Uri>>(emptySet())
         var ocr: Job? = null
+        var ocrRun = 0L
         var source = HestiaReceiptTextSource.LocalOcr
         var corrections: HestiaReceiptCorrections? = null
 

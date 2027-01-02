@@ -1045,7 +1045,11 @@ internal class HestiaDevicePairingController(
         return false
     }
 
-    fun refresh(onUnavailable: (() -> Unit)? = null, onVerified: (() -> Unit)? = null) {
+    fun refresh(
+        onUnavailable: (() -> Unit)? = null,
+        onVerified: (() -> Unit)? = null,
+        onCancelled: (() -> Unit)? = null,
+    ) {
         val current = binding
         if (current == null || current.key in mutations) {
             onUnavailable?.invoke()
@@ -1090,6 +1094,7 @@ internal class HestiaDevicePairingController(
             alarmRecheckRequired = keepAlarmRecheck,
         )
         var credentialApplied = false
+        var settled = false
         probe = scope.launch {
             var legacy = false
             var denial: HestiaDevicePairingDenial? = null
@@ -1121,6 +1126,7 @@ internal class HestiaDevicePairingController(
                     alarmKnown = keepAlarmKnown && !keepAlarm,
                     alarmRecheckRequired = retryAlarm,
                 )
+                settled = true
                 onUnavailable?.invoke()
                 return@launch
             }
@@ -1152,6 +1158,7 @@ internal class HestiaDevicePairingController(
             val renewAfterForeground = foregroundRenewalOwed
             foregroundRenewalOwed = false
             if (binding === current && currentCoroutineContext().isActive) {
+                settled = true
                 if (onVerified != null) {
                     onVerified()
                 } else if (renewAfterForeground ||
@@ -1168,8 +1175,28 @@ internal class HestiaDevicePairingController(
                 // A reload never asks for another one, or the two could chain. The queued check above may have ended already.
                 val isLatest = binding === current && current.generation == revision
                 if (cause == null && credentialApplied && isLatest) reloadIfVaultRecovered()
+                if (!settled) onCancelled?.invoke()
             }
         }
+    }
+
+    /**
+     * Probes Hestia without changing pairing state so a 403 while deleting a discarded draft can be told apart
+     * from losing receipt-submission access.
+     */
+    suspend fun stillAllowsReceiptAdd(expected: HestiaPairedDeviceAccess): Boolean {
+        val current = binding?.takeIf {
+            it.sessionId == expected.sessionId && it.ownedCredential === expected.credential
+        } ?: return false
+        val authorization = try {
+            api.probe(current.session) { binding === current } ?: return false
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return false
+        }
+        if (binding !== current || current.ownedCredential !== expected.credential) return false
+        return ReceiptAdd in authorization.receiptGrants(expected.credential)
     }
 
     fun receiptInboxAccess(): HestiaPairedDeviceAccess? =

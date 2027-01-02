@@ -451,7 +451,15 @@ internal class HestiaConnectionViewModel(
                 }
             }
         }
-        pairing.refresh(onUnavailable) {
+        val onCancelled = {
+            if (requestId == receiptSubmissionRequest &&
+                submissionOpening.value == HestiaReceiptSubmissionOpening.Checking
+            ) {
+                receiptSubmissionRequest++
+                submissionOpening.value = HestiaReceiptSubmissionOpening.Idle
+            }
+        }
+        pairing.refresh(onUnavailable, onVerified = {
             if (requestId != receiptSubmissionRequest) return@refresh
             val access = pairing.receiptSubmissionAccess()?.takeIf { it.sessionId == login }
             if (access == null) {
@@ -473,11 +481,12 @@ internal class HestiaConnectionViewModel(
                 corrections,
                 draftCleanup,
                 onUnclaimed = ::deleteUnclaimedDraft,
+                stillAllowsReceiptAdd = { pairing.stillAllowsReceiptAdd(access) },
             )
             store.readText()
             submission.value = HestiaReceiptSubmissionSession(access, store)
             submissionOpening.value = HestiaReceiptSubmissionOpening.Idle
-        }
+        }, onCancelled = onCancelled)
     }
 
     /**

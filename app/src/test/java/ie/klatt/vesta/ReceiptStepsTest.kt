@@ -35,10 +35,12 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -69,6 +71,8 @@ class ReceiptStepsTest {
     private var read: suspend () -> HestiaResponse? = { null }
     private var save: suspend () -> HestiaResponse? = { null }
     private var discard: suspend () -> HestiaResponse? = { null }
+    private var capabilitiesBody: String? = null
+    private var tokenPermissions: List<String> = listOf("budget.receipts.add")
     private var recognize: suspend (List<Uri>) -> ReceiptPagesText = { ReceiptPagesText(Recognised, null) }
     private var clipboard = Pasted
 
@@ -637,6 +641,189 @@ class ReceiptStepsTest {
         compose.runOnIdle { assertNull(scan.ui.text) }
     }
 
+    @Test
+    fun staleReadAndEditActionsAfterCancelCannotSendOrModifyOfflineText() {
+        scan.onTextRecognized("OFFLINE RECEIPT")
+        addReceipt()
+        compose.onNodeWithText("Paste text").performClick()
+        val staleRead = tap("Read receipt")
+        val staleEdit = checkNotNull(editor().fetchSemanticsNode().config[SemanticsActions.SetText].action)
+        val cancel = tap("Cancel")
+
+        compose.runOnIdle {
+            cancel()
+            staleRead()
+            staleEdit(androidx.compose.ui.text.AnnotatedString("MUTATED"))
+        }
+        compose.waitForIdle()
+        assertHome()
+        assertEquals(emptyList<String>(), receiptActions())
+        compose.runOnIdle { assertEquals("OFFLINE RECEIPT", scan.ui.text) }
+    }
+
+    @Test
+    fun explicitDontLinkSurvivesBackToTextAndRereadingTheSameText() {
+        capabilitiesBody = """
+            {"user":"$Actor","own_budget":null,
+             "delegated_receipts":{"can_use":true,"permissions":["budget.receipts.add","budget.receipts.match"]}}
+        """.trimIndent()
+        tokenPermissions = listOf("budget.receipts.add", "budget.receipts.match")
+        var parseCount = 0
+        read = {
+            parseCount++
+            HestiaResponse(200, cardDraftWithCandidate(parseCount))
+        }
+        addReceipt()
+        compose.onNodeWithText("Paste text").performClick()
+        compose.onNodeWithText("Read receipt").performClick()
+        awaitText(Shop)
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Don\u2019t link"))
+        compose.onNodeWithText("Don\u2019t link").performClick()
+
+        backToText()
+        awaitText("Read receipt")
+        compose.onNodeWithText("Read receipt").performClick()
+        awaitText(Shop)
+        compose.runOnIdle {
+            val review = hestia.receiptSubmission.value?.store?.ui?.value?.page as? HestiaReceiptSubmissionPage.Review
+            assertNull(review?.candidate)
+            assertTrue(review?.declinedLink == true)
+        }
+        saveReceipt()
+        awaitText("Receipt saved")
+        val confirmBody = Json.parseToJsonElement(checkNotNull(requests.single { it.path == Confirm }.body)).jsonObject
+        assertEquals(JsonNull, confirmBody["link"])
+    }
+
+    @Test
+    fun forbiddenDeleteOnBackToTextRechecksAccessAndUnblocksTheNextRead() {
+        addReceipt()
+        compose.onNodeWithText("Paste text").performClick()
+        compose.onNodeWithText("Read receipt").performClick()
+        awaitText(Shop)
+        discard = { HestiaResponse(403, """{"ok":false,"error":"budget_forbidden"}""") }
+        backToText()
+        awaitText("Receipt changed elsewhere")
+        editor().assertIsEnabled().assertTextContains(Pasted)
+
+        // The refused draft must be dropped without retrying it against a newer version.
+        discard = { error("Refused draft must not be retried") }
+        compose.onNodeWithText("Read receipt").performClick()
+        awaitText(Shop)
+        assertEquals(listOf("parse-text", "delete", "parse-text"), receiptActions())
+    }
+
+    @Test
+    fun forbiddenDeleteOnSettleRechecksAccessAndDropsOnlyAfterFreshConfirmation() {
+        addReceipt()
+        compose.onNodeWithText("Paste text").performClick()
+        val read1 = CompletableDeferred<Unit>()
+        val cancel = sendTextBehindTheScreen("Cancel") { read1.await().let { null } }
+        cancel()
+        compose.mainClock.autoAdvance = true
+        assertHome()
+        checkNotNull(homeCheck).complete(Unit)
+        awaitState { hestia.devicePairing?.receiptSubmissionAccess() != null }
+        discard = { HestiaResponse(503) }
+        read1.complete(Unit)
+        awaitState { receiptActions() == listOf("parse-text", "delete") }
+
+        // Next read hits 403 while settling the old draft; fresh check still grants add, so it warns and drops it.
+        discard = { HestiaResponse(403, """{"ok":false,"error":"budget_forbidden"}""") }
+        openPhotoStep()
+        compose.onNodeWithText("Paste text").performClick()
+        compose.onNodeWithText("Read receipt").performClick()
+        awaitText("Receipt changed elsewhere")
+        assertEquals(listOf("parse-text", "delete", "delete"), receiptActions())
+
+        // The following tap reads cleanly without retrying the dropped draft.
+        discard = { error("Refused draft must not be retried") }
+        compose.onNodeWithText("Read receipt").performClick()
+        awaitText(Shop)
+        assertEquals(listOf("parse-text", "delete", "delete", "parse-text"), receiptActions())
+
+        // When the fresh check confirms access is revoked, the draft is kept and the submission stops.
+        discard = { HestiaResponse(403, """{"ok":false,"error":"budget_forbidden"}""") }
+        check = {
+            HestiaResponse(200, """{"user":"$Actor","own_budget":null,"delegated_receipts":null}""")
+        }
+        backToText()
+        awaitState { hestia.receiptSubmission.value?.store?.ui?.value?.page == HestiaReceiptSubmissionPage.Stopped }
+        assertEquals(
+            R.string.hestia_submission_access,
+            hestia.receiptSubmission.value?.store?.ui?.value?.issue,
+        )
+    }
+
+    @Test
+    fun nextReadWaitsForAnInFlightCancelledParseAndStopsIfItsDeleteFails() {
+        addReceipt()
+        compose.onNodeWithText("Paste text").performClick()
+        val read1 = CompletableDeferred<Unit>()
+        val cancel = sendTextBehindTheScreen("Cancel") { read1.await().let { null } }
+        cancel()
+        compose.mainClock.autoAdvance = true
+        assertHome()
+        checkNotNull(homeCheck).complete(Unit)
+        awaitState { hestia.devicePairing?.receiptSubmissionAccess() != null }
+
+        // Start the next read before the cancelled parse has answered.
+        openPhotoStep()
+        compose.onNodeWithText("Paste text").performClick()
+        read = { null }
+        compose.onNodeWithText("Read receipt").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("parse-text"), receiptActions())
+
+        // When the cancelled parse returns a draft whose delete fails, no second parse is sent.
+        discard = { HestiaResponse(503) }
+        read1.complete(Unit)
+        awaitText(DraftLeft)
+        assertEquals(listOf("parse-text", "delete"), receiptActions())
+
+        // Once deletion works, the next tap clears the old draft and parses the new text.
+        discard = { null }
+        compose.onNodeWithText("Read receipt").performClick()
+        awaitText(Shop)
+        assertEquals(listOf("parse-text", "delete", "delete", "parse-text"), receiptActions())
+    }
+
+    @Test
+    fun supersedingPresenceRefreshReturnsCheckingScreenToEditableTextWithoutSending() {
+        addReceipt()
+        compose.onNodeWithText("Paste text").performClick()
+        val firstCheck = CompletableDeferred<Unit>()
+        var checkCalls = 0
+        check = {
+            checkCalls++
+            if (checkCalls == 1) firstCheck.await()
+            null
+        }
+        compose.onNodeWithText("Read receipt").performClick()
+        awaitState { hestia.receiptSubmissionOpening.value == HestiaReceiptSubmissionOpening.Checking }
+        compose.onNodeWithText("Read receipt").assertIsNotEnabled()
+
+        // A presence-driven refresh cancels the outstanding receipt permission probe.
+        compose.runOnIdle { checkNotNull(hestia.devicePairing).onCredentialExpired(fromPresenceReport = true) }
+        awaitState { hestia.receiptSubmissionOpening.value == HestiaReceiptSubmissionOpening.Idle }
+        compose.onNodeWithText("Read receipt").assertIsEnabled()
+        firstCheck.complete(Unit)
+        compose.waitForIdle()
+        assertFalse(hestia.receiptSubmission.value != null)
+        assertEquals(emptyList<String>(), receiptActions())
+    }
+
+    private fun cardDraftWithCandidate(index: Int): String = """
+        {"receipt_id":"$ReceiptId","version":$index,"draft":{"receipt_id":"$ReceiptId","version":$index,
+         "status":"draft","raw_shop_name":"$Shop","receipt_date":"2030-01-03","source_kind":"local_ocr",
+         "total_amount":"4.50","currency":"PLN","receipt_kind":"purchase","payment_method":"card",
+         "lines":[{"raw_name":"Fixture item","net_line_total":"4.50"}]},
+         "candidates":[{"account_id":"fixture-account-1","entry_reference":"${"0".repeat(64)}","amount":"4.50",
+          "currency":"PLN","credit_debit_indicator":"DBIT","transaction_date":"2030-01-03","booking_date":null,
+          "value_date":null,"merchant_token_hit":true,"match_strength":"nip","date_distance":0,
+          "candidate_token":"fixture-candidate-token-$index"}]}
+    """.trimIndent()
+
     /** Signs in, pairs this phone and opens the photo step. */
     private fun addReceipt() {
         restoration.setContent { MaterialTheme { VestaContent(hestia, scan, launchers) } }
@@ -735,12 +922,13 @@ class ReceiptStepsTest {
             "/api/discovery" -> HestiaResponse(403)
             "/api/auth/features" ->
                 HestiaResponse(200, """{"auth_contract":2,"features":["capabilities","device_exchange"]}""")
-            Capabilities -> check() ?: HestiaResponse(200, """
+            Capabilities -> check() ?: HestiaResponse(200, capabilitiesBody ?: """
                 {"user":"$Actor","own_budget":null,"delegated_receipts":{"can_use":true,"permissions":["budget.receipts.add"]}}
             """.trimIndent())
             "/api/auth/device-token" -> HestiaResponse(200, """
                 {"token":"hdt1.${"A".repeat(43)}","token_id":"test-slot","scope":"receipts","actor":"$Actor",
-                 "owner":"fixture-owner","owner_key":"${"a".repeat(43)}","issued_permissions":["budget.receipts.add"],
+                 "owner":"fixture-owner","owner_key":"${"a".repeat(43)}",
+                 "issued_permissions":[${tokenPermissions.joinToString(",") { "\"$it\"" }}],
                  "expires_at":"2099-01-02T00:00:00Z"}
             """.trimIndent())
             "/api/budget/receipts/device-token/revoke", "/api/logout" -> HestiaResponse(200, """{"ok":true}""")

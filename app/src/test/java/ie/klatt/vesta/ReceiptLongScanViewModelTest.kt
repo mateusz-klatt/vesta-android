@@ -600,6 +600,31 @@ class ReceiptLongScanViewModelTest {
         scan.onCameraUnavailable()
     }
 
+    @Test
+    fun lateLongReceiptFailureAfterBackCannotClearANewerRead() {
+        val pending = mutableListOf<Continuation<ReceiptPagesText>>()
+        val scan = viewModel { suspendCoroutine { pending += it } }
+        scan.beginSubmission(1)
+        scan.startStaging()
+        assertNotNull(scan.prepareStagedPhotoPicker())
+        scan.onPhotosPicked(listOf(picked[0]))
+        scan.recognizeStagedPhotos()
+        assertTrue(scan.ui.isReading)
+
+        assertTrue(scan.back())
+        scan.startStaging()
+        scan.recognizeStagedPhotos()
+        assertTrue(scan.ui.isReading)
+        pending.removeAt(0).resumeWithException(IllegalStateException("Late failure"))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(scan.ui.isReading)
+        assertNull(scan.ui.message)
+        pending.removeAt(0).resume(ReceiptPagesText("MERGED TEXT", null))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("MERGED TEXT", scan.ui.text)
+        assertFalse(scan.ui.isReading)
+    }
+
     private fun viewModel(
         state: SavedStateHandle = SavedStateHandle(),
         recognizePages: suspend (List<Uri>) -> ReceiptPagesText,

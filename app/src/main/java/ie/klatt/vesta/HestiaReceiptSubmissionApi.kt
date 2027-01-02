@@ -358,6 +358,12 @@ internal class HestiaReceiptDraft internal constructor(
     val candidates: List<HestiaReceiptCandidate>,
 )
 
+internal data class HestiaReceiptAccount(
+    val origin: HestiaOrigin,
+    val actor: String,
+    val ownerKey: String,
+)
+
 /**
  * A draft that nobody wants any more: what Hestia needs to delete it, and for whom it was read. It can outlive the
  * receipt's screens, so nothing of its contents is kept.
@@ -368,7 +374,9 @@ internal data class HestiaDiscardedReceiptDraft(
     val origin: HestiaOrigin,
     val actor: String,
     val ownerKey: String,
-)
+) {
+    val account: HestiaReceiptAccount get() = HestiaReceiptAccount(origin, actor, ownerKey)
+}
 
 internal enum class HestiaReceiptWriteCode(val status: Int, val wireValue: String) {
     /** The draft expired or was deleted. */
@@ -493,9 +501,13 @@ internal class HestiaReceiptSubmissionApi(
     private fun discarded(id: String, version: Int) =
         HestiaDiscardedReceiptDraft(id, version, credential.origin, credential.actor, credential.ownerKey)
 
+    val account: HestiaReceiptAccount get() = HestiaReceiptAccount(credential.origin, credential.actor, credential.ownerKey)
+
+    /** Whether [account] matches the origin, actor and owner that this flow writes for. */
+    fun owns(account: HestiaReceiptAccount): Boolean = this.account == account
+
     /** Whether [draft] was read for the account and the owner that this flow writes for. */
-    fun owns(draft: HestiaDiscardedReceiptDraft): Boolean =
-        draft.origin == credential.origin && draft.actor == credential.actor && draft.ownerKey == credential.ownerKey
+    fun owns(draft: HestiaDiscardedReceiptDraft): Boolean = owns(draft.account)
 
     /** @param onDeleted is called once Hestia deleted [draft], also when this flow ended before the answer came. */
     suspend fun discardDraft(draft: HestiaDiscardedReceiptDraft, onDeleted: () -> Unit = {}) {

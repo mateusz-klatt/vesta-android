@@ -7,6 +7,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlin.coroutines.suspendCoroutine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -375,6 +376,65 @@ class ReceiptScanViewModelTest {
         assertNull(scan.ui.text)
         scan.showText()
         assertFalse(scan.ui.showsText)
+    }
+
+    @Test
+    fun staleSubmissionActionsCannotReachOfflineOrNewerSubmission() {
+        val scan = ReceiptScanViewModel(application, SavedStateHandle()) { error("No photo was taken") }
+        scan.onTextRecognized("OFFLINE")
+
+        scan.beginSubmission(1)
+        val firstVisit = checkNotNull(scan.submissionVisit)
+        scan.useText("FIRST")
+        scan.abandonSubmission()
+        assertNull(scan.submittableSubmission(1, firstVisit))
+        scan.editSubmissionText(1, firstVisit, "BAD")
+        assertEquals("OFFLINE", scan.ui.text)
+
+        scan.beginSubmission(1)
+        val secondVisit = checkNotNull(scan.submissionVisit)
+        scan.useText("SECOND")
+        assertNull(scan.submittableSubmission(1, firstVisit))
+        scan.editSubmissionText(1, firstVisit, "STALE")
+        assertEquals("SECOND", scan.ui.text)
+        assertEquals("SECOND", scan.submittableSubmission(1, secondVisit)?.text)
+    }
+
+    @Test
+    fun lateOcrFailureAfterBackCannotOverwritePasteOrClearANewerRead() {
+        val pending = mutableListOf<Continuation<ReceiptPagesText>>()
+        val scan = ReceiptScanViewModel(application, SavedStateHandle()) {
+            suspendCoroutine { pending += it }
+        }
+        scan.beginSubmission(1)
+        scan.useText("INITIAL")
+        scan.back()
+        assertTrue(scan.preparePhotoPicker())
+        scan.onPhotoPicked(firstPhoto)
+        assertTrue(scan.ui.isReading)
+
+        assertTrue(scan.back())
+        scan.useText("PASTED")
+        pending.removeAt(0).resumeWithException(IllegalStateException("Late failure"))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("PASTED", scan.ui.text)
+        assertNull(scan.ui.message)
+        assertFalse(scan.ui.isReading)
+
+        scan.back()
+        assertTrue(scan.preparePhotoPicker())
+        scan.onPhotoPicked(firstPhoto)
+        assertTrue(scan.back())
+        assertTrue(scan.preparePhotoPicker())
+        scan.onPhotoPicked(secondPhoto)
+        pending.removeAt(0).resumeWithException(IllegalStateException("Late failure"))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(scan.ui.isReading)
+        assertNull(scan.ui.message)
+        pending.removeAt(0).resume(ReceiptPagesText("NEW RESULT", null))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("NEW RESULT", scan.ui.text)
+        assertFalse(scan.ui.isReading)
     }
 
     private fun hasCapture(uri: Uri): Boolean = runCatching {

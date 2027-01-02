@@ -241,6 +241,31 @@ class HestiaDeviceRenewalTest {
     }
 
     @Test
+    fun supersededRefreshInvokesOnCancelledAndNotVerifiedOrUnavailable() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val harness = createHarness(
+            initial = makeCredential("hdt1.synthetic-old", tokenId = "slot-old", presence = true),
+            capabilitiesGate = gate,
+            exchangeResponses = mutableListOf(),
+        )
+        harness.controller.bind(Session)
+        var verified = false
+        var unavailable = false
+        var cancelled = false
+        harness.controller.refresh(
+            onUnavailable = { unavailable = true },
+            onVerified = { verified = true },
+            onCancelled = { cancelled = true },
+        )
+        harness.controller.onCredentialExpired(fromPresenceReport = true)
+        gate.complete(Unit)
+        harness.awaitIdleRenewal { cancelled && !harness.isBusy() }
+        assertTrue(cancelled)
+        assertFalse(verified)
+        assertFalse(unavailable)
+    }
+
+    @Test
     fun onEnrolledDoesNotOverwriteUndeliveredPlace() = runTest {
         val harness = createHarness(
             initial = makeCredential("hdt1.synthetic-live", tokenId = "slot-live", presence = true),

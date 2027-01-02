@@ -251,8 +251,9 @@ internal fun VestaContent(hestia: HestiaConnectionViewModel, scan: ReceiptScanVi
         showOfflineScan = false
     }
     val login = scan.submissionLogin
+    val visit = scan.submissionVisit
     when {
-        login != null -> ReceiptSteps(login, hestia, scan, launchers, returnToHestia)
+        login != null && visit != null -> ReceiptSteps(login, visit, hestia, scan, launchers, returnToHestia)
         showOfflineScan -> ReceiptPhotoStep(scan, launchers, onPaste = null, returnToHestia)
         else -> HestiaConnectionScreen(
             viewModel = hestia,
@@ -266,6 +267,7 @@ internal fun VestaContent(hestia: HestiaConnectionViewModel, scan: ReceiptScanVi
 @Composable
 private fun ReceiptSteps(
     login: Long,
+    visit: Long,
     hestia: HestiaConnectionViewModel,
     scan: ReceiptScanViewModel,
     launchers: ReceiptLaunchers,
@@ -312,10 +314,10 @@ private fun ReceiptSteps(
             issue = scan.ui.message
                 ?: R.string.hestia_network_unavailable.takeIf { opening == HestiaReceiptSubmissionOpening.Unavailable },
             ReceiptTextActions(
-                onEdit = scan::editText,
+                onEdit = { text -> scan.editSubmissionText(login, visit, text) },
                 onRead = {
-                    scan.submittableText()?.let {
-                        hestia.readReceiptText(login, it, scan.textSource, scan.textCorrections)
+                    scan.submittableSubmission(login, visit)?.let {
+                        hestia.readReceiptText(login, it.text, it.source, it.corrections)
                     }
                 },
                 onStartOver = { if (!hestia.stopReceiptCheck()) scan.startOver() },
