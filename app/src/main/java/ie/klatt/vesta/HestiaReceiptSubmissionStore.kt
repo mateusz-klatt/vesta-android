@@ -5,11 +5,14 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -73,6 +76,30 @@ internal data class HestiaReceiptReviewFields(
     }
 }
 
+/** What the person corrected after Hestia had read [text]. It comes back when the same text is read again. */
+internal class HestiaReceiptCorrections(
+    val text: String,
+    private val read: HestiaReceiptReviewFields,
+    private val corrected: HestiaReceiptReviewFields,
+    /** Whether the person explicitly chose not to link the bank transaction that Hestia offered. */
+    val declinedLink: Boolean = false,
+) {
+    /** [fields] as Hestia read them now, except for those that the person had changed. */
+    fun applyTo(fields: HestiaReceiptReviewFields) = HestiaReceiptReviewFields(
+        shop = merge(fields, HestiaReceiptReviewFields::shop),
+        taxNumber = merge(fields, HestiaReceiptReviewFields::taxNumber),
+        date = merge(fields, HestiaReceiptReviewFields::date),
+        time = merge(fields, HestiaReceiptReviewFields::time),
+        kind = merge(fields, HestiaReceiptReviewFields::kind),
+        payment = merge(fields, HestiaReceiptReviewFields::payment),
+        total = merge(fields, HestiaReceiptReviewFields::total),
+        currency = merge(fields, HestiaReceiptReviewFields::currency),
+    )
+
+    private fun <T> merge(fields: HestiaReceiptReviewFields, field: (HestiaReceiptReviewFields) -> T): T =
+        field(if (field(corrected) == field(read)) fields else corrected)
+}
+
 internal data class HestiaReceiptReviewLine(
     val name: String,
     val net: String,
@@ -81,7 +108,7 @@ internal data class HestiaReceiptReviewLine(
 )
 
 internal sealed interface HestiaReceiptSubmissionPage {
-    data class Text(val text: String) : HestiaReceiptSubmissionPage
+    data class Text(val text: String, val corrections: HestiaReceiptCorrections? = null) : HestiaReceiptSubmissionPage
     data class Review(
         val draft: HestiaReceiptDraft,
         val fields: HestiaReceiptReviewFields,
@@ -90,6 +117,8 @@ internal sealed interface HestiaReceiptSubmissionPage {
         val candidates: List<HestiaReceiptCandidate>,
         /** The chosen bank transaction. Null saves the receipt unlinked. */
         val candidate: HestiaReceiptCandidate?,
+        /** Keeps an explicit Don't link when the same text is read again. */
+        val declinedLink: Boolean = false,
     ) : HestiaReceiptSubmissionPage {
         private val parsed = HestiaReceiptReviewFields.fromDraft(draft)
 
@@ -147,7 +176,89 @@ internal data class HestiaReceiptSubmissionUi(
     val requiresPairing: Boolean = false,
 )
 
-/** An in-memory editor for one scoped receipt. The host drops it when the live access changes. */
+/**
+ * The drafts at Hestia that nobody wants any more. Like `ReceiptDraftJanitor` on iOS it outlives one receipt, so that a
+ * draft is not forgotten when its deletion failed, or when the person left before it was known.
+ */
+internal class HestiaReceiptDraftCleanup {
+    private class PendingParse(val account: HestiaReceiptAccount, val done: CompletableDeferred<Unit>)
+
+    private val lock = Any()
+    private val drafts = linkedSetOf<HestiaDiscardedReceiptDraft>()
+    private val pendingParses = mutableSetOf<PendingParse>()
+    private val pass = Mutex()
+
+    fun add(draft: HestiaDiscardedReceiptDraft) {
+        synchronized(lock) { drafts += draft }
+    }
+
+    /**
+     * Marks a parse request as in flight for [api]'s account, so a later [settle] waits for its reply (and deletes any
+     * unclaimed draft it produces) before starting the next parse.
+     */
+    fun beginParse(api: HestiaReceiptSubmissionApi): () -> Unit {
+        val entry = PendingParse(api.account, CompletableDeferred())
+        synchronized(lock) { pendingParses += entry }
+        return {
+            synchronized(lock) { pendingParses.remove(entry) }
+            entry.done.complete(Unit)
+        }
+    }
+
+    /**
+     * Waits for cancelled parse requests of [api]'s account, then deletes its discarded drafts, failing with the first
+     * one that can't be deleted. A draft stays here for the next try unless Hestia's answer is final, above all a 409,
+     * or [onForbidden] freshly confirms receipt-add access after a 403.
+     */
+    suspend fun settle(
+        api: HestiaReceiptSubmissionApi,
+        onForbidden: (suspend () -> Boolean)? = null,
+    ) = settle(api, told = true, onForbidden = onForbidden)
+
+    /** The same when nobody can be told. So a draft with a final answer stays as well, and [settle] reports it. */
+    suspend fun settleUnseen(api: HestiaReceiptSubmissionApi) {
+        try {
+            settle(api, told = false, onForbidden = null)
+        } catch (_: HestiaReceiptWriteFailure) {
+            // It stays here and goes before the next text is read.
+        } catch (_: HestiaFailure) {
+            // Likewise.
+        }
+    }
+
+    private suspend fun settle(
+        api: HestiaReceiptSubmissionApi,
+        told: Boolean,
+        onForbidden: (suspend () -> Boolean)?,
+    ) = pass.withLock {
+        if (told) {
+            val inFlight = synchronized(lock) { pendingParses.filter { api.owns(it.account) }.map { it.done } }
+            inFlight.forEach { it.await() }
+        }
+        val queued = synchronized(lock) { drafts.filter(api::owns) }
+        for (draft in queued) {
+            try {
+                api.discardDraft(draft) { synchronized(lock) { drafts -= draft } }
+            } catch (failure: HestiaReceiptWriteFailure) {
+                if (failure.status == 403 && told && onForbidden != null && onForbidden()) {
+                    synchronized(lock) { drafts -= draft }
+                    throw HestiaReceiptDraftRefusedException(failure)
+                }
+                if (failure.draftMissing || told && failure.deleteIsFinal) {
+                    synchronized(lock) { drafts -= draft }
+                }
+                if (!failure.draftMissing) throw failure
+            }
+        }
+    }
+}
+
+private class HestiaReceiptDraftRefusedException(val failure: HestiaReceiptWriteFailure) : Exception(failure)
+
+/**
+ * One receipt at Hestia, in memory: its text is read, checked and saved. The host drops it when the live access
+ * changes, and once it is back at its text, which the scan keeps and edits.
+ */
 internal class HestiaReceiptSubmissionStore(
     private val api: HestiaReceiptSubmissionApi,
     private val requests: CoroutineScope,
@@ -155,19 +266,24 @@ internal class HestiaReceiptSubmissionStore(
     private val source: HestiaReceiptTextSource = HestiaReceiptTextSource.Paste,
     private val onTokenDenied: (HestiaDeviceTokenDenial) -> Unit = {},
     private val onTokenAccepted: () -> Unit = {},
+    corrections: HestiaReceiptCorrections? = null,
+    private val cleanup: HestiaReceiptDraftCleanup = HestiaReceiptDraftCleanup(),
+    /** Gets a draft that Hestia made after the person left. It has to be deleted. */
+    private val onUnclaimed: (HestiaDiscardedReceiptDraft) -> Unit = cleanup::add,
+    /** Confirms with Hestia that this phone may still add receipts after a 403 on deleting a discarded draft. */
+    private val stillAllowsReceiptAdd: suspend () -> Boolean = { false },
 ) {
-    private val mutableUi = MutableStateFlow(HestiaReceiptSubmissionUi(HestiaReceiptSubmissionPage.Text(initialText)))
+    private val mutableUi =
+        MutableStateFlow(HestiaReceiptSubmissionUi(HestiaReceiptSubmissionPage.Text(initialText, corrections)))
     val ui = mutableUi.asStateFlow()
 
     private val write = Mutex()
     private var previousText = ""
 
-    fun editText(text: String) {
-        val current = ui.value
-        if (!current.busy && current.page is HestiaReceiptSubmissionPage.Text) {
-            show(HestiaReceiptSubmissionPage.Text(text))
-        }
-    }
+    /** The draft of an open check, unless it is being saved or deleted: nobody else will delete it. */
+    val openDraft: HestiaDiscardedReceiptDraft?
+        get() = (ui.value.page as? HestiaReceiptSubmissionPage.Review)?.takeUnless { ui.value.busy }
+            ?.let { api.discarded(it.draft) }
 
     fun editFields(change: HestiaReceiptReviewFields.() -> HestiaReceiptReviewFields) {
         val current = ui.value
@@ -179,25 +295,34 @@ internal class HestiaReceiptSubmissionStore(
         val current = ui.value
         val review = current.page as? HestiaReceiptSubmissionPage.Review ?: return
         if (current.busy || candidate != null && (!candidate.isLinkable || review.offered.none { it === candidate })) return
-        show(review.copy(candidate = candidate))
+        val declined = candidate == null && (review.candidate != null || review.declinedLink)
+        show(review.copy(candidate = candidate, declinedLink = declined))
     }
 
     fun readText() = performWrite { page ->
-        val text = (page as? HestiaReceiptSubmissionPage.Text)?.text ?: return@performWrite
-        attempt(page) {
-            val draft = api.parseText(text, source)
-            onTokenAccepted()
-            previousText = text
-            val storedLines = draft.detail["lines"] as? JsonArray ?: throw HestiaFailure(HestiaFailureKind.InvalidResponse)
-            val lines = storedLines.map { item ->
-                val line = item as? JsonObject ?: throw HestiaFailure(HestiaFailureKind.InvalidResponse)
-                val name = line.text("raw_name") ?: throw HestiaFailure(HestiaFailureKind.InvalidResponse)
-                val net = line.text("net_line_total")?.takeIf(String::isReceiptDecimal)
-                    ?: throw HestiaFailure(HestiaFailureKind.InvalidResponse)
-                HestiaReceiptReviewLine(name, net, line.text("quantity"), line.text("unit_price_raw"))
+        val start = page as? HestiaReceiptSubmissionPage.Text ?: return@performWrite
+        // A discarded draft (or one still being parsed after Cancel) goes first, or the receipt could end up there twice.
+        if (!attempt(start, WriteKind.Settle) { cleanup.settle(api, stillAllowsReceiptAdd) }) return@performWrite
+        attempt(start) {
+            val finishedParse = cleanup.beginParse(api)
+            try {
+                val draft = api.parseText(start.text, source, onUnclaimed)
+                onTokenAccepted()
+                previousText = start.text
+                val lines = try {
+                    reviewLines(draft)
+                } catch (failure: HestiaFailure) {
+                    cleanup.add(api.discarded(draft))
+                    throw failure
+                }
+                val read = HestiaReceiptReviewFields.fromDraft(draft)
+                val fields = start.corrections?.applyTo(read) ?: read
+                val declined = start.corrections?.declinedLink == true
+                val selected = if (declined) null else preselected(draft, fields)
+                show(HestiaReceiptSubmissionPage.Review(draft, fields, lines, draft.candidates, selected, declined))
+            } finally {
+                finishedParse()
             }
-            val fields = HestiaReceiptReviewFields.fromDraft(draft)
-            show(HestiaReceiptSubmissionPage.Review(draft, fields, lines, draft.candidates, preselected(draft, fields)))
         }
     }
 
@@ -227,10 +352,15 @@ internal class HestiaReceiptSubmissionStore(
 
     fun backToText() = performWrite { page ->
         val review = page as? HestiaReceiptSubmissionPage.Review ?: return@performWrite
-        discard(review) {
-            show(HestiaReceiptSubmissionPage.Text(previousText))
-            previousText = ""
-        }
+        discard(review, WriteKind.BackToText) { showText(review) }
+    }
+
+    private fun showText(review: HestiaReceiptSubmissionPage.Review, @StringRes issue: Int? = null) {
+        val read = HestiaReceiptReviewFields.fromDraft(review.draft)
+        val corrections = HestiaReceiptCorrections(previousText, read, review.fields, review.declinedLink)
+            .takeIf { review.fields != read || review.declinedLink }
+        show(HestiaReceiptSubmissionPage.Text(previousText, corrections), issue)
+        previousText = ""
     }
 
     fun close() = performWrite { page ->
@@ -238,22 +368,22 @@ internal class HestiaReceiptSubmissionStore(
         if (review == null) {
             finishClose()
         } else {
-            discard(review, ::finishClose)
+            discard(review, WriteKind.Close, ::finishClose)
         }
     }
 
-    private suspend fun discard(review: HestiaReceiptSubmissionPage.Review, onDiscarded: () -> Unit) {
-        attempt(review, WriteKind.Discard) {
-            try {
-                api.discardDraft(review.draft)
-            } catch (failure: HestiaReceiptWriteFailure) {
-                if (!failure.draftMissing) throw failure
-            }
+    private suspend fun discard(review: HestiaReceiptSubmissionPage.Review, kind: WriteKind, onDiscarded: () -> Unit) {
+        cleanup.add(api.discarded(review.draft))
+        attempt(review, kind) {
+            cleanup.settle(api, stillAllowsReceiptAdd)
             onDiscarded()
         }
     }
 
-    private fun performWrite(action: suspend (HestiaReceiptSubmissionPage) -> Unit) = requests.launch {
+    /** Starts at once, so that a second tap and the host already find it busy. */
+    private fun performWrite(
+        action: suspend (HestiaReceiptSubmissionPage) -> Unit,
+    ) = requests.launch(start = CoroutineStart.UNDISPATCHED) {
         if (ui.value.closed || !write.tryLock()) return@launch
         try {
             action(ui.value.page)
@@ -262,17 +392,22 @@ internal class HestiaReceiptSubmissionStore(
         }
     }
 
+    /** @return whether [action] succeeded. Otherwise the page says what went wrong. */
     private suspend fun attempt(
         current: HestiaReceiptSubmissionPage,
         kind: WriteKind = WriteKind.Read,
         action: suspend () -> Unit,
-    ) {
+    ): Boolean {
         mutableUi.value = HestiaReceiptSubmissionUi(current, busy = true)
         try {
             action()
+            return true
         } catch (error: CancellationException) {
             stop(R.string.hestia_submission_access)
             throw error
+        } catch (_: HestiaReceiptDraftRefusedException) {
+            // Fresh access check confirmed receipt-add is still granted, so the 403 belongs to this draft.
+            showUnclear(current, kind, R.string.hestia_submission_changed)
         } catch (error: HestiaReceiptWriteFailure) {
             when {
                 error.status == 401 || error.status == 403 -> {
@@ -283,27 +418,22 @@ internal class HestiaReceiptSubmissionStore(
                         else -> Unit
                     }
                 }
+                kind.deletes && error.status == 409 -> showUnclear(current, kind, R.string.hestia_submission_changed)
+                // The check is left in any case, as on iOS. Its draft waits in [cleanup], which the message says.
+                kind.leavesCheck -> showUnclear(current, kind)
                 error.status == 429 -> show(current, R.string.hestia_submission_rate_limited)
+                error.receiptsDisabled -> show(current, R.string.hestia_receipt_group_disabled)
+                kind.deletes -> showUnclear(current, kind)
                 error.code == HestiaReceiptWriteCode.DraftQuota -> show(current, R.string.hestia_submission_draft_quota)
                 error.status == 413 -> show(current, R.string.hestia_submission_too_large)
-                // A draft that can't be deleted now is still there, so a discard keeps its own message.
-                error.receiptsDisabled && kind != WriteKind.Discard -> show(current, R.string.hestia_receipt_group_disabled)
                 error.draftMissing && kind == WriteKind.Save -> show(current, R.string.hestia_submission_draft_expired)
-                kind == WriteKind.Read && error.status !in DefiniteRejections ->
-                    stop(R.string.hestia_submission_draft_uncertain)
-                kind == WriteKind.Save && error.status !in DefiniteRejections ->
-                    stop(R.string.hestia_submission_uncertain)
-                kind == WriteKind.Discard && error.status == 409 -> stop(R.string.hestia_submission_changed)
-                kind == WriteKind.Discard -> stop(R.string.hestia_submission_draft_uncertain)
+                error.status !in DefiniteRejections -> showUnclear(current, kind)
                 else -> show(current, R.string.hestia_submission_rejected)
             }
         } catch (error: HestiaFailure) {
             when (error.kind) {
                 HestiaFailureKind.Unauthorized, HestiaFailureKind.Forbidden -> stop(R.string.hestia_submission_access)
-                else -> when (kind) {
-                    WriteKind.Save -> stop(R.string.hestia_submission_uncertain)
-                    WriteKind.Read, WriteKind.Discard -> stop(R.string.hestia_submission_draft_uncertain)
-                }
+                else -> showUnclear(current, kind)
             }
         } catch (_: IllegalArgumentException) {
             val issue = if (kind == WriteKind.Read && current is HestiaReceiptSubmissionPage.Text && current.text.isNotBlank()) {
@@ -313,6 +443,22 @@ internal class HestiaReceiptSubmissionStore(
             }
             show(current, issue)
         }
+        return false
+    }
+
+    /**
+     * Hestia may have done what it was asked, or not. As on iOS, the text survives that: it is shown with a
+     * warning, and only the person decides whether to have it read again.
+     */
+    private fun showUnclear(
+        current: HestiaReceiptSubmissionPage,
+        kind: WriteKind,
+        @StringRes issue: Int = R.string.hestia_submission_draft_uncertain,
+    ) = when {
+        kind == WriteKind.BackToText && current is HestiaReceiptSubmissionPage.Review -> showText(current, issue)
+        kind == WriteKind.Read || kind == WriteKind.Settle -> show(current, issue)
+        kind == WriteKind.Save -> stop(R.string.hestia_submission_uncertain)
+        else -> stop(issue)
     }
 
     private fun show(page: HestiaReceiptSubmissionPage, @StringRes issue: Int? = null) {
@@ -333,11 +479,28 @@ internal class HestiaReceiptSubmissionStore(
         mutableUi.value = HestiaReceiptSubmissionUi(HestiaReceiptSubmissionPage.Stopped, closed = true)
     }
 
-    private enum class WriteKind { Read, Save, Discard }
+    private enum class WriteKind(val deletes: Boolean = false) {
+        /** Deletes what earlier receipts left at Hestia, before the text is read. */
+        Settle(true),
+        Read, Save, BackToText(true), Close(true);
+
+        val leavesCheck: Boolean get() = this == BackToText || this == Close
+    }
 
     private companion object {
         val DefiniteRejections = setOf(400, 411, 413, 415, 429)
         val PreselectPayments = setOf(HestiaReceiptPayment.Card, HestiaReceiptPayment.Blik)
+
+        fun reviewLines(draft: HestiaReceiptDraft): List<HestiaReceiptReviewLine> {
+            val stored = draft.detail["lines"] as? JsonArray ?: throw HestiaFailure(HestiaFailureKind.InvalidResponse)
+            return stored.map { item ->
+                val line = item as? JsonObject ?: throw HestiaFailure(HestiaFailureKind.InvalidResponse)
+                val name = line.text("raw_name") ?: throw HestiaFailure(HestiaFailureKind.InvalidResponse)
+                val net = line.text("net_line_total")?.takeIf(String::isReceiptDecimal)
+                    ?: throw HestiaFailure(HestiaFailureKind.InvalidResponse)
+                HestiaReceiptReviewLine(name, net, line.text("quantity"), line.text("unit_price_raw"))
+            }
+        }
 
         /** Only an unambiguous match is chosen up front: one known-strength candidate on a card or BLIK payment. */
         fun preselected(draft: HestiaReceiptDraft, fields: HestiaReceiptReviewFields): HestiaReceiptCandidate? =

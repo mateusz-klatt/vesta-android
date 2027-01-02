@@ -358,6 +358,26 @@ internal class HestiaReceiptDraft internal constructor(
     val candidates: List<HestiaReceiptCandidate>,
 )
 
+internal data class HestiaReceiptAccount(
+    val origin: HestiaOrigin,
+    val actor: String,
+    val ownerKey: String,
+)
+
+/**
+ * A draft that nobody wants any more: what Hestia needs to delete it, and for whom it was read. It can outlive the
+ * receipt's screens, so nothing of its contents is kept.
+ */
+internal data class HestiaDiscardedReceiptDraft(
+    val id: String,
+    val version: Int,
+    val origin: HestiaOrigin,
+    val actor: String,
+    val ownerKey: String,
+) {
+    val account: HestiaReceiptAccount get() = HestiaReceiptAccount(origin, actor, ownerKey)
+}
+
 internal enum class HestiaReceiptWriteCode(val status: Int, val wireValue: String) {
     /** The draft expired or was deleted. */
     ReceiptNotFound(HttpURLConnection.HTTP_NOT_FOUND, "budget_receipt_not_found"),
@@ -394,6 +414,12 @@ internal class HestiaReceiptWriteFailure(
     val receiptsDisabled: Boolean get() =
         code == HestiaReceiptWriteCode.ReceiptsDisabled || code == HestiaReceiptWriteCode.BudgetDisabled
 
+    /**
+     * No other try can delete the draft either: it was changed elsewhere, or Hestia refuses the request. A 404 without
+     * Hestia's own code may come from a proxy, so the draft can still be there.
+     */
+    val deleteIsFinal: Boolean get() = status in FinalDeleteAnswers
+
     /** The draft is still unsaved: only the requested link was refused. */
     val linkRejected: Boolean get() = code == HestiaReceiptWriteCode.LinkTaken || code == HestiaReceiptWriteCode.LinkStale
 
@@ -403,6 +429,10 @@ internal class HestiaReceiptWriteFailure(
     /** Like iOS ReceiptError.requiresPairing: only an explicit device-token denial, never a bare 401. */
     val requiresPairing: Boolean get() = code == HestiaReceiptWriteCode.DeviceTokenExpired ||
         code == HestiaReceiptWriteCode.DeviceTokenRevoked || code == HestiaReceiptWriteCode.DeviceTokenInvalid
+
+    private companion object {
+        val FinalDeleteAnswers = setOf(400, 409, 411, 413, 415)
+    }
 }
 
 /** A write flow bound to one live installation session and one scoped receipt credential. */
@@ -414,22 +444,29 @@ internal class HestiaReceiptSubmissionApi(
 ) {
     private val binding = Any()
 
-    suspend fun parseText(text: String, source: HestiaReceiptTextSource): HestiaReceiptDraft {
+    /**
+     * Has Hestia read [text] into a draft.
+     *
+     * @param onUnclaimed gets a draft that Hestia made although this flow ended before the answer came.
+     */
+    suspend fun parseText(
+        text: String,
+        source: HestiaReceiptTextSource,
+        onUnclaimed: (HestiaDiscardedReceiptDraft) -> Unit = {},
+    ): HestiaReceiptDraft {
         val prepared = requireNotNull(preparedText(text)) { "Invalid receipt text" }
         val body = buildJsonObject {
             put("text", prepared)
             put("source_kind", source.wireValue)
         }
-        val response = write("parse-text", body, MaxParseBodyBytes, QuotaCodes)
-        val id = response.receiptId()
-        val version = response.receiptVersion()
-        val detail = response["draft"] as? JsonObject ?: invalidReceiptReply()
-        if (detail.receiptId() != id || detail.receiptVersion() != version || detail["status"] != JsonPrimitive("draft")) {
-            invalidReceiptReply()
+        val response = write("parse-text", body, MaxParseBodyBytes, QuotaCodes) { late ->
+            val detail = late.draftDetail()
+            onUnclaimed(discarded(detail.receiptId(), detail.receiptVersion()))
         }
+        val detail = response.draftDetail()
         val canMatch = ReceiptMatch in authorization.receiptGrants(credential)
         val candidates = if (canMatch) HestiaReceiptCandidate.decodeAll(response) else emptyList()
-        return HestiaReceiptDraft(id, version, detail, binding, canMatch, candidates)
+        return HestiaReceiptDraft(detail.receiptId(), detail.receiptVersion(), detail, binding, canMatch, candidates)
     }
 
     /** Confirms the draft, linking [link] when given. It must be one of the draft's own candidates. */
@@ -455,14 +492,35 @@ internal class HestiaReceiptSubmissionApi(
         return receipt
     }
 
-    suspend fun discardDraft(draft: HestiaReceiptDraft) {
+    /** What it takes to delete [draft], now or in a later flow. */
+    fun discarded(draft: HestiaReceiptDraft): HestiaDiscardedReceiptDraft {
         require(draft.binding === binding) { "Draft belongs to another submission flow" }
+        return discarded(draft.id, draft.version)
+    }
+
+    private fun discarded(id: String, version: Int) =
+        HestiaDiscardedReceiptDraft(id, version, credential.origin, credential.actor, credential.ownerKey)
+
+    val account: HestiaReceiptAccount get() = HestiaReceiptAccount(credential.origin, credential.actor, credential.ownerKey)
+
+    /** Whether [account] matches the origin, actor and owner that this flow writes for. */
+    fun owns(account: HestiaReceiptAccount): Boolean = this.account == account
+
+    /** Whether [draft] was read for the account and the owner that this flow writes for. */
+    fun owns(draft: HestiaDiscardedReceiptDraft): Boolean = owns(draft.account)
+
+    /** @param onDeleted is called once Hestia deleted [draft], also when this flow ended before the answer came. */
+    suspend fun discardDraft(draft: HestiaDiscardedReceiptDraft, onDeleted: () -> Unit = {}) {
+        require(owns(draft)) { "Draft belongs to another account" }
         val body = buildJsonObject {
             put("receipt_id", draft.id)
             put("expected_version", draft.version)
         }
-        val response = write("delete", body, MaxDeleteBodyBytes, DraftCodes)
-        if (response["ok"] != JsonPrimitive(true) || response["deleted"] != JsonPrimitive(true)) invalidReceiptReply()
+        val onReply = { reply: JsonObject ->
+            if (reply["ok"] != JsonPrimitive(true) || reply["deleted"] != JsonPrimitive(true)) invalidReceiptReply()
+            onDeleted()
+        }
+        onReply(write("delete", body, MaxDeleteBodyBytes, DraftCodes, onReply))
     }
 
     private suspend fun write(
@@ -470,6 +528,7 @@ internal class HestiaReceiptSubmissionApi(
         body: JsonObject,
         maxBytes: Int,
         codes: Set<HestiaReceiptWriteCode> = emptySet(),
+        onLateReply: (JsonObject) -> Unit = {},
     ): JsonObject {
         requireCurrent()
         if (ReceiptAdd !in authorization.receiptGrants(credential)) throw HestiaFailure(HestiaFailureKind.Forbidden)
@@ -482,6 +541,14 @@ internal class HestiaReceiptSubmissionApi(
         } catch (failure: HestiaFailure) {
             requireCurrent()
             throw failure
+        }
+        if (!isCurrent() && response.status == HttpURLConnection.HTTP_OK) {
+            // Hestia did it, although nobody waits for the answer any more.
+            try {
+                onLateReply(response.json())
+            } catch (_: HestiaFailure) {
+                // Not an answer that says what Hestia did.
+            }
         }
         requireCurrent()
         // Confirm uses the server's receipt ID and expected version. A 409 may
@@ -535,6 +602,16 @@ internal class HestiaReceiptSubmissionApi(
             HestiaReceiptWriteCode.InvalidRequest,
         )
         private val ReceiptId = Regex("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+
+        /** The draft in a parse reply. Anything else, above all a saved receipt, must never be taken for one. */
+        private fun JsonObject.draftDetail(): JsonObject {
+            val detail = get("draft") as? JsonObject ?: invalidReceiptReply()
+            if (detail.receiptId() != receiptId() || detail.receiptVersion() != receiptVersion() ||
+                detail["status"] != JsonPrimitive("draft")) {
+                invalidReceiptReply()
+            }
+            return detail
+        }
 
         private fun JsonObject.receiptId(): String = (get("receipt_id") as? JsonPrimitive)
             ?.takeIf { it.isString && ReceiptId.matches(it.content) }?.content ?: invalidReceiptReply()

@@ -72,7 +72,7 @@ class ReceiptEditorTest {
         compose.onNodeWithText("Server address").assertIsDisplayed()
         compose.onNodeWithText("Paste text").assertDoesNotExist()
         compose.onNodeWithText("Sample private receipt").assertDoesNotExist()
-        compose.runOnIdle { assertNull(scan.submissionGeneration) }
+        compose.runOnIdle { assertNull(scan.submissionLogin) }
     }
 
     @Test

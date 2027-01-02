@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -56,31 +57,40 @@ class ReceiptPhotoStagingTest {
         onHestia = { events += "cancel" },
         onEditText = { events += "edit $it" },
         onPaste = { events += "paste" },
-        onReview = { events += "review" },
+        onText = { events += "text" },
+    )
+    private val textActions = ReceiptTextActions(
+        onEdit = { events += "edit $it" },
+        onRead = { events += "read" },
+        onStartOver = { events += "start over" },
+        onBack = { events += "back" },
+        onCancel = { events += "cancel" },
     )
 
     @Test
-    fun captureOptionsOfferALongReceiptAndShowTheOverlapReviewWithTheText() {
+    fun captureOptionsOfferALongReceiptAndTheWayBackToAText() {
         var state by mutableStateOf(ReceiptScanUi())
         compose.setContent { MaterialTheme { ReceiptScreen(state, actions, staging) } }
 
         compose.onNodeWithText("Scan a long receipt").performScrollTo().performClick()
         compose.onNodeWithText("Paste text").performClick()
-        compose.onNodeWithText("Photo overlap was estimated. Check the receipt lines before confirming.")
-            .assertDoesNotExist()
+        compose.onNodeWithText("Back to text").assertDoesNotExist()
 
         compose.runOnIdle {
             state = ReceiptScanUi(text = "SHOP", overlapReview = R.string.receipt_photos_overlap_uncertain)
         }
-        compose.onNodeWithText("Some photos may overlap. Check the receipt lines before confirming.").assertIsDisplayed()
-        compose.onNode(hasSetTextAction()).assertIsDisplayed()
-        compose.runOnIdle { state = state.copy(stagedPhotos = emptyList()) }
+        // The text and what to check in it belong to the next step.
+        compose.onNodeWithText("SHOP").assertDoesNotExist()
         compose.onNode(hasSetTextAction()).assertDoesNotExist()
+        compose.onNodeWithText("Some photos may overlap. Check the receipt lines before confirming.").assertDoesNotExist()
+        compose.onNodeWithText("Back to text").performClick()
+        compose.runOnIdle { state = state.copy(stagedPhotos = emptyList()) }
+        compose.onNodeWithText("Back to text").assertDoesNotExist()
         compose.onNodeWithText("Scan a long receipt").assertDoesNotExist()
         compose.runOnIdle { state = state.copy(isReading = true) }
         compose.onNodeWithText("Scan a long receipt").assertDoesNotExist()
         compose.onNodeWithText("Choose photos").assertIsNotEnabled()
-        compose.runOnIdle { assertEquals(listOf("long receipt", "paste"), events) }
+        compose.runOnIdle { assertEquals(listOf("long receipt", "paste", "text"), events) }
     }
 
     @Test
@@ -197,7 +207,7 @@ class ReceiptPhotoStagingTest {
             overlapReview = R.string.receipt_photos_overlap_uncertain,
             trimmedSeams = listOf(2),
         )
-        compose.setContent { MaterialTheme { ReceiptScreen(state, actions, staging) } }
+        compose.setContent { MaterialTheme { ReceiptTextScreen(state, false, false, issue = null, textActions) } }
         compose.onNodeWithText("Some photos may overlap. Check the receipt lines before confirming.", substring = true)
             .assertIsDisplayed()
         compose.onNodeWithText("Repeated lines were removed where photos 2 and 3 overlap.", substring = true)
@@ -205,9 +215,50 @@ class ReceiptPhotoStagingTest {
     }
 
     @Test
-    fun aTextThatIsTooLongHasItsOwnTitle() {
+    fun theTextStepIsBusyWhileHestiaIsAskedAndLeavesOnlyBeforeTheTextIsSent() {
+        var checking by mutableStateOf(false)
+        var reading by mutableStateOf(false)
+        var text by mutableStateOf(" ")
+        compose.setContent {
+            MaterialTheme { ReceiptTextScreen(ReceiptScanUi(text = text), checking, reading, issue = null, textActions) }
+        }
+        compose.onNodeWithText("Read receipt").assertIsNotEnabled()
+        compose.onNodeWithText("Start over").performClick()
+        compose.runOnIdle { text = "SHOP" }
+        compose.onNodeWithText("Read receipt").performClick()
+        compose.onNode(hasSetTextAction()).performTextReplacement("SHOP 2")
+        compose.runOnIdle { assertEquals(listOf("start over", "read", "edit SHOP 2"), events) }
+
+        compose.runOnIdle { checking = true }
+        compose.onNodeWithText("SHOP").assertIsNotEnabled()
+        compose.onNodeWithText("Read receipt").assertIsNotEnabled()
+        compose.onNodeWithText("Start over").assertIsNotEnabled()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.runOnIdle {
+            assertEquals("cancel", events.last())
+            checking = false
+            reading = true
+        }
+        compose.onNodeWithText("SHOP").assertIsNotEnabled()
+        compose.onNodeWithText("Cancel").assertIsNotEnabled()
+    }
+
+    @Test
+    fun aTextThatIsTooLongHasItsOwnTitleOnBothSteps() {
         val state = ReceiptScanUi(text = "SHOP", message = R.string.receipt_text_too_long)
-        compose.setContent { MaterialTheme { ReceiptScreen(state, actions, staging) } }
+        var showsText by mutableStateOf(false)
+        compose.setContent {
+            MaterialTheme {
+                if (showsText) {
+                    ReceiptTextScreen(state, checking = false, reading = false, state.message, textActions)
+                } else {
+                    ReceiptScreen(state, actions, staging)
+                }
+            }
+        }
+        compose.onNodeWithText("Receipt text is too long").assertExists()
+        compose.onNodeWithText("The receipt is too large for the server. Shorten the text and read it again.").assertExists()
+        compose.runOnIdle { showsText = true }
         compose.onNodeWithText("Receipt text is too long").assertExists()
         compose.onNodeWithText("The receipt is too large for the server. Shorten the text and read it again.").assertExists()
     }
@@ -215,7 +266,7 @@ class ReceiptPhotoStagingTest {
     @Test
     fun theSignedOutScanNamesTheTextAsOnTheIPhone() {
         val signedOut = ReceiptScreenActions(
-            onCamera = {}, onPhotoPicker = {}, onLongReceipt = {}, onHestia = {}, onEditText = {}, onPaste = null, onReview = null,
+            onCamera = {}, onPhotoPicker = {}, onLongReceipt = {}, onHestia = {}, onEditText = {}, onPaste = null,
         )
         compose.setContent { MaterialTheme { ReceiptScreen(ReceiptScanUi(text = "SHOP"), signedOut, staging) } }
         compose.onNodeWithText("Recognised text").assertExists()

@@ -1,8 +1,6 @@
 package ie.klatt.vesta
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -17,6 +15,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.lifecycle.SavedStateHandle
+import androidx.test.core.app.ApplicationProvider
 import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.CompletableDeferred
@@ -41,7 +41,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [37], qualifiers = "en-rUS")
+@Config(sdk = [37], qualifiers = "en-rUS", application = ReceiptEditorTestApplication::class)
 class HestiaDevicePairingNavigationTest {
     @get:Rule val compose = createComposeRule()
     @get:Rule val files = TemporaryFolder()
@@ -49,6 +49,9 @@ class HestiaDevicePairingNavigationTest {
     private val requestScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val requests = mutableListOf<HestiaRequest>()
     private val origin = checkNotNull(HestiaOrigin.parse("https://house.example.test"))
+    private val scan by lazy {
+        ReceiptScanViewModel(ApplicationProvider.getApplicationContext(), SavedStateHandle()) { error("No photo was taken") }
+    }
 
     @After
     fun cancelRequests() = requestScope.cancel()
@@ -252,6 +255,7 @@ class HestiaDevicePairingNavigationTest {
         awaitAction("Add receipt")
         compose.runOnIdle { rejectDevice = true }
         compose.onNodeWithContentDescription("Add receipt").performClick()
+        compose.onNodeWithText("Paste text").performClick()
         awaitText("Read receipt")
         compose.onNodeWithText("Pair again").assertDoesNotExist()
         compose.onNodeWithText("Read receipt").performClick()
@@ -364,6 +368,7 @@ class HestiaDevicePairingNavigationTest {
         awaitAction("Add receipt")
         compose.onNodeWithContentDescription("Review receipts").assertDoesNotExist()
         compose.onNodeWithContentDescription("Add receipt").performClick()
+        compose.onNodeWithText("Paste text").performClick()
         awaitText("Read receipt")
         compose.runOnIdle { assertFalse(requests.any { it.path == ParseReceipt || it.path == ConfirmReceipt }) }
         compose.onNodeWithText("Read receipt").performClick()
@@ -395,20 +400,10 @@ class HestiaDevicePairingNavigationTest {
 
         compose.setContent {
             MaterialTheme {
-                val submission by viewModel.receiptSubmission.collectAsState()
-                val current = submission?.takeIf(viewModel::isCurrentReceiptSubmission)
-                if (current != null) {
-                    HestiaReceiptSubmissionScreen(current.store, viewModel::closeReceiptSubmission) {
-                        viewModel.closeReceiptSubmission()
-                        viewModel.openDevicePairingScreen()
-                    }
+                if (withSubmission) {
+                    VestaContent(viewModel, scan, ReceiptLaunchers({}, {}, {}) { "Fixture receipt text" })
                 } else {
-                    val onAddReceipt: (() -> Unit)? = if (withSubmission) {
-                        { viewModel.openReceiptSubmission("Fixture receipt text", HestiaReceiptTextSource.LocalOcr) }
-                    } else {
-                        null
-                    }
-                    HestiaConnectionScreen(viewModel, onReceipts = {}, onAddReceipt = onAddReceipt)
+                    HestiaConnectionScreen(viewModel, onReceipts = {}, onAddReceipt = null)
                 }
             }
         }
